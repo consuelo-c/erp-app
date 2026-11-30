@@ -27,16 +27,12 @@
 			"Bash(git push:*)",
 			"Bash(git stash:*)",
 			"Bash(gh issue:*)",
-			"Bash(gh pr create:*)",
 			"Bash(gh pr view:*)",
 			"Bash(gh pr checks:*)",
 			"Bash(gh pr edit:*)",
 			"Bash(gh run list:*)",
 			"Bash(gh run view:*)",
-			"Bash(gh project item-list:*)",
-			"Bash(git rm:*)",
-			"Bash(curl -sL https://github.com/user-attachments/files/*)",
-			"Bash(rm:*)"
+			"Bash(gh project item-list:*)"
 		],
 		"deny": [
 			"Bash(gh issue delete:*)",
@@ -45,7 +41,6 @@
 			"Bash(git push -f:*)",
 			"Bash(git push * --force*)",
 			"Bash(git push * -f*)",
-			"Bash(git push * main)",
 			"Bash(git push * main*)",
 			"Bash(npm ci:*)",
 			"Bash(npm i:*)",
@@ -81,8 +76,7 @@
 		"additionalDirectories": ["../branding"]
 	},
 	"enabledPlugins": {
-		"svelte@svelte": true,
-		"ponytail@ponytail": true
+		"svelte@svelte": true
 	},
 	"extraKnownMarketplaces": {
 		"svelte": {
@@ -90,16 +84,7 @@
 				"source": "github",
 				"repo": "sveltejs/ai-tools"
 			}
-		},
-		"ponytail": {
-			"source": {
-				"source": "github",
-				"repo": "DietrichGebert/ponytail"
-			}
 		}
-	},
-	"env": {
-		"PONYTAIL_DEFAULT_MODE": "full"
 	},
 	"hooks": {
 		"SessionStart": [
