@@ -22,13 +22,8 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	if (null === conversion) {
 		return { refusal: 'Esa cotización no existe.', quoteId: null };
 	}
-	const { id, state } = conversion.quote;
-	if ('CONVERTED' === state) {
-		return { refusal: `La cotización #${id} ya se convirtió en pedido.`, quoteId: id };
-	}
-	if ('EXPIRED' === state) {
-		const refusal = `La cotización #${id} está vencida: edítala con una nueva fecha de vigencia para convertirla.`;
-		return { refusal, quoteId: id };
+	if (null !== conversion.allows.convert) {
+		return { refusal: conversion.allows.convert, quoteId: conversion.quote.id };
 	}
 	const options = await getOrderFormOptions(db, locals.user);
 	return { refusal: null, options, conversion };

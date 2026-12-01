@@ -19,7 +19,7 @@ import {
 	type TransportedBy
 } from '$lib/quotes';
 import { POLICIES } from '$lib/roles';
-import { requireRole, type Actor } from '../actor';
+import { refusedFor, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, eventFieldsSchema } from '../audit';
 import { describeQuoteEdit, type OrderChange } from '../order-changes';
 import { createPublicToken } from '../public-token';
@@ -360,9 +360,12 @@ export async function createQuote(
 
 const NOT_FOUND: Refusal = messageRefusal('Esa cotización no existe');
 
-const NOT_EDITABLE: Refusal = messageRefusal(
-	'Esta cotización ya se convirtió en pedido: no se puede editar'
-);
+// Valid or expired, a quote is edited: that's how an expired one is renewed. A converted one isn't.
+function editRefusal(quote: Pick<Quote, 'orderId'>): string | null {
+	return null === quote.orderId
+		? null
+		: 'Esta cotización ya se convirtió en pedido: no se puede editar';
+}
 
 // `quote_items` and each JSON column are logged whole when anything in them changed.
 async function applyEdit(
@@ -410,14 +413,16 @@ export async function updateQuote(
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	if (null !== row.order_id) {
-		return NOT_EDITABLE;
+	const current = toQuote(row);
+	const notEditable = editRefusal(current);
+	if (null !== notEditable) {
+		return messageRefusal(notEditable);
 	}
 	const tooSoon = expiresTooSoon(parsed.data, getInstantDate(row.created_at));
 	if (null !== tooSoon) {
 		return tooSoon;
 	}
-	const resolved = await resolveColumns(db, parsed.data, toQuote(row));
+	const resolved = await resolveColumns(db, parsed.data, current);
 	return 'ok' in resolved ? resolved : applyEdit(db, actor, { row, resolved });
 }
 
@@ -538,14 +543,29 @@ export async function listQuotes(
 	return { quotes, total, pageCount, filters, hasQuotes };
 }
 
-/** The quote as its detail reads it: which of its lines hold a product deactivated since. */
-export type QuoteDetail = Quote & { inactiveProductIds: number[] };
+/** What may be done with a quote: null when allowed, else the Spanish reason. */
+export type QuoteAllows = { edit: string | null; convert: string | null };
+
+// Each entry is the one rule its write refuses with: the role, then the quote's state.
+function allowsFor(actor: Actor, quote: Quote): QuoteAllows {
+	return {
+		edit: refusedFor(actor, POLICIES.quotes, editRefusal(quote)),
+		convert: convertRefusalFor(actor, quote)
+	};
+}
+
+/**
+ * The quote as its detail reads it: which of its lines hold a product deactivated since, and what
+ * may be done with it.
+ */
+export type QuoteDetail = Quote & { inactiveProductIds: number[]; allows: QuoteAllows };
 
 export async function getQuoteDetail(
 	db: D1Database,
 	id: unknown,
 	actor: Actor | null
 ): Promise<QuoteDetail | null> {
+	requireRole(actor, POLICIES.quotes);
 	const quote = await getQuote(db, id, actor);
 	if (null === quote) {
 		return null;
@@ -554,7 +574,8 @@ export async function getQuoteDetail(
 		.prepare('select id from products where active = 0 and id in (select value from json_each(?))')
 		.bind(JSON.stringify(quote.items.map((item) => item.product_id)))
 		.all<{ id: number }>();
-	return { ...quote, inactiveProductIds: results.map((row) => row.id) };
+	const inactiveProductIds = results.map((row) => row.id);
+	return { ...quote, inactiveProductIds, allows: allowsFor(actor, quote) };
 }
 
 /** One row of a quote's timeline. The edit's fields stay in `events` until it's expanded. */
@@ -764,7 +785,45 @@ export type QuoteConversion = {
 	client: ClientCandidate;
 	methods: OrderMethods;
 	holidayDates: string[];
+	/** Null when the form may convert it, else why not. */
+	allows: Pick<QuoteAllows, 'convert'>;
 };
+
+// A converted quote is never converted again; an expired one is renewed first, by editing it.
+function convertRefusal(quote: Quote): string | null {
+	if ('CONVERTED' === quote.state) {
+		return `La cotización #${quote.id} ya se convirtió en pedido.`;
+	}
+	if ('EXPIRED' === quote.state) {
+		return `La cotización #${quote.id} está vencida: edítala con una nueva fecha de vigencia para convertirla.`;
+	}
+	return null;
+}
+
+function convertRefusalFor(actor: Actor, quote: Quote): string | null {
+	return refusedFor(actor, POLICIES.orders, convertRefusal(quote));
+}
+
+async function findConvertible(db: D1Database, id: unknown): Promise<QuoteRow | Refusal> {
+	const parsedId = quoteIdSchema.safeParse(id);
+	const row = parsedId.success ? await findRow(db, parsedId.data) : null;
+	if (null === row) {
+		return NOT_FOUND;
+	}
+	const reason = convertRefusal(toQuote(row));
+	return null === reason ? row : messageRefusal(reason);
+}
+
+/** The quote «Guardar pedido» may convert, or why it can't: missing, converted or expired. */
+export async function getConvertibleQuote(
+	db: D1Database,
+	id: unknown,
+	actor: Actor | null
+): Promise<Quote | Refusal> {
+	requireRole(actor, POLICIES.quotes);
+	const row = await findConvertible(db, id);
+	return 'ok' in row ? row : toQuote(row);
+}
 
 /** What the order form opens filled with. Writes nothing: only «Guardar pedido» converts. Null: no such quote. */
 export async function getQuoteConversion(
@@ -772,6 +831,7 @@ export async function getQuoteConversion(
 	id: unknown,
 	actor: Actor | null
 ): Promise<QuoteConversion | null> {
+	requireRole(actor, POLICIES.quotes);
 	const quote = await getQuote(db, id, actor);
 	if (null === quote) {
 		return null;
@@ -780,7 +840,14 @@ export async function getQuoteConversion(
 	const client = toClientCandidate((await getContact(db, quote.clientId, actor)) as Contact);
 	const { PAYROLL_HOLIDAYS: holidays } = await readSettings(db, ['PAYROLL_HOLIDAYS']);
 	const methods = toOrderMethods(quote.transportedBy);
-	return { quote, client, methods, holidayDates: holidays.map((holiday) => holiday.date) };
+	const holidayDates = holidays.map((holiday) => holiday.date);
+	return {
+		quote,
+		client,
+		methods,
+		holidayDates,
+		allows: { convert: convertRefusalFor(actor, quote) }
+	};
 }
 
 const conversionInputSchema = z.object({
@@ -788,12 +855,6 @@ const conversionInputSchema = z.object({
 	order: z.unknown(),
 	force: z.boolean().default(false)
 });
-
-const ALREADY_CONVERTED: Refusal = messageRefusal('Esta cotización ya se convirtió en pedido');
-
-const EXPIRED: Refusal = messageRefusal(
-	'Esta cotización está vencida: edítala con una nueva fecha de vigencia para convertirla'
-);
 
 type Link = { row: QuoteRow; publicToken: string };
 
@@ -825,17 +886,14 @@ export async function convertQuote(
 ): Promise<SaveResult<{ id: number }> | ShortageWarning> {
 	requireRole(actor, POLICIES.quotes);
 	const parsed = conversionInputSchema.safeParse(input);
-	const row = parsed.success ? await findRow(db, parsed.data.quote) : null;
-	if (!parsed.success || null === row) {
+	if (!parsed.success) {
 		return NOT_FOUND;
 	}
+	const row = await findConvertible(db, parsed.data.quote);
+	if ('ok' in row) {
+		return row;
+	}
 	const quote = toQuote(row);
-	if ('CONVERTED' === quote.state) {
-		return ALREADY_CONVERTED;
-	}
-	if ('EXPIRED' === quote.state) {
-		return EXPIRED;
-	}
 	const { order: form, force } = parsed.data;
 	const order = await prepareQuotedOrder(db, form, { actor, quotedItems: quote.items, force });
 	if ('ok' in order) {

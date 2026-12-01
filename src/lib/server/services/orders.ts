@@ -26,7 +26,7 @@ import {
 	type PricedLine
 } from '$lib/orders';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
-import { hasAnyRole, requireRole, type Actor } from '../actor';
+import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, eventFieldsSchema, type Row } from '../audit';
 import { describeOrderEdit, type OrderChange } from '../order-changes';
 import { createPublicToken } from '../public-token';
@@ -697,16 +697,13 @@ export async function prepareQuotedOrder(
 
 const NOT_FOUND: Refusal = messageRefusal('Ese pedido no existe');
 
-/** Why an action isn't offered to this actor, whatever the order's state. */
-const ROLE_REFUSED = 'Tu rol no permite hacerlo';
-
 /** What may be done with an order: null when allowed, else the Spanish reason. */
 export type OrderAllows = { edit: string | null; extend: string | null; cancel: string | null };
 
 // Each entry is the one rule its write refuses with: the role, then the order's state. The writes
 // check the role first with `requireRole`, so only the state's reason reaches them.
 function byRole(actor: Actor, reason: string | null): string | null {
-	return hasAnyRole(actor, POLICIES.orders) ? reason : ROLE_REFUSED;
+	return refusedFor(actor, POLICIES.orders, reason);
 }
 
 function editRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null {

@@ -1,9 +1,11 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { addDays } from '$lib/datetime';
 import { getQuoteState, QUOTE_STATE_SQL } from '$lib/quotes';
+import { POLICIES } from '$lib/roles';
+import { messageRefusal } from '../result';
 import { submitAndApproveCount } from './inventory';
 import {
 	cancelOrder,
@@ -15,6 +17,7 @@ import {
 import {
 	convertQuote,
 	createQuote,
+	getConvertibleQuote,
 	getQuoteConversion,
 	getQuoteAvailability,
 	getQuoteFormOptions,
@@ -31,6 +34,7 @@ import {
 	QUOTES_PAGE_SIZE,
 	quoteAttributesSchema,
 	updateQuote,
+	type QuoteAllows,
 	type QuoteDraft
 } from './quotes';
 import { getSystemSettings, updateSystemSettings } from './settings';
@@ -1178,4 +1182,83 @@ test("WAREHOUSE and DRIVER get a 403 asking for the quote form's availability", 
 		);
 		expect(isHttpError(refusal, 403)).toBe(true);
 	}
+});
+
+const NOT_EDITABLE = 'Esta cotización ya se convirtió en pedido: no se puede editar';
+const converted = (id: number) => `La cotización #${id} ya se convirtió en pedido.`;
+const expired = (id: number) =>
+	`La cotización #${id} está vencida: edítala con una nueva fecha de vigencia para convertirla.`;
+
+// Quotes in one state: valid as created, expired past their «Válida hasta», or converted.
+async function quotesIn(state: 'VALID' | 'EXPIRED' | 'CONVERTED', count = 1): Promise<number[]> {
+	const ids: number[] = [];
+	for (let i = 0; i < count; i++) {
+		const id = await fixture.quote(quote1043);
+		if ('CONVERTED' === state) {
+			await convert(id);
+		}
+		ids.push(id);
+	}
+	if ('EXPIRED' === state) {
+		vi.setSystemTime(new Date('2026-12-02T15:00:00Z'));
+	}
+	return ids;
+}
+
+test('the convertible read returns the quote, or why it can’t be converted', async () => {
+	const [valid] = await quotesIn('VALID');
+	expect(await getConvertibleQuote(db, valid, SALES)).toMatchObject({ id: valid, state: 'VALID' });
+	expect(await getConvertibleQuote(db, 99, SALES)).toEqual(
+		messageRefusal('Esa cotización no existe')
+	);
+	await convert(valid);
+	expect(await getConvertibleQuote(db, valid, SALES)).toEqual(messageRefusal(converted(valid)));
+	const old = await fixture.quote(quote1043);
+	vi.setSystemTime(new Date('2026-12-02T15:00:00Z'));
+	expect(await getConvertibleQuote(db, old, SALES)).toEqual(messageRefusal(expired(old)));
+});
+
+const QUOTE_ALLOWS: ['VALID' | 'EXPIRED' | 'CONVERTED', (id: number) => QuoteAllows][] = [
+	['VALID', () => ({ edit: null, convert: null })],
+	['EXPIRED', (id) => ({ edit: null, convert: expired(id) })],
+	['CONVERTED', (id) => ({ edit: NOT_EDITABLE, convert: converted(id) })]
+];
+
+test.each(QUOTE_ALLOWS)(
+	"a %s quote's detail and conversion allow what its state permits",
+	async (state, allows) => {
+		const [id] = await quotesIn(state);
+		expect((await getQuoteDetail(db, id, SALES))?.allows).toEqual(allows(id));
+		expect((await getQuoteConversion(db, id, SALES))?.allows).toEqual({
+			convert: allows(id).convert
+		});
+	}
+);
+
+test.each(QUOTE_ALLOWS)(
+	'on a %s quote the edit and the conversion agree with its allows',
+	async (state) => {
+		const [editedId, convertedId] = await quotesIn(state, 2);
+		// Each read before its write, which may change the quote.
+		const { edit } = (await getQuoteDetail(db, editedId, SALES))!.allows;
+		const { convert } = (await getQuoteDetail(db, convertedId, SALES))!.allows;
+		const result = await updateQuote(db, { ...quote1043, id: editedId }, SALES);
+		expect(result).toMatchObject(null === edit ? { ok: true } : { ok: false, message: edit });
+		const conversion = await convertQuote(db, { quote: convertedId, order: orderInput() }, SALES);
+		expect(conversion).toMatchObject(
+			null === convert ? { ok: true } : { ok: false, message: convert }
+		);
+	}
+);
+
+test("a role a key doesn't hold reads that action refused", async () => {
+	const [id] = await quotesIn('VALID');
+	const orders = POLICIES.orders;
+	// Today orders and quotes hold the same roles: drop SALES from orders to see the rule apart.
+	Object.assign(POLICIES, { orders: ['ADMIN', 'MANAGER'] });
+	onTestFinished(() => void Object.assign(POLICIES, { orders }));
+	expect((await getQuoteDetail(db, id, SALES))?.allows).toEqual({
+		edit: null,
+		convert: 'Tu rol no permite hacerlo'
+	});
 });

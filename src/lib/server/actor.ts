@@ -34,3 +34,18 @@ export function requireRole(actor: Actor | null, roles: readonly Role[]): assert
 		error(403, 'No tienes permiso para esta acción');
 	}
 }
+
+/** Why an action isn't offered to this actor, whatever the record's state. */
+export const ROLE_REFUSED = 'Tu rol no permite hacerlo';
+
+/**
+ * An `allows` entry: `ROLE_REFUSED` unless the actor holds one of `roles`, else the record's own
+ * `reason` (null when allowed). The writes check the role first with `requireRole`.
+ */
+export function refusedFor(
+	actor: Actor,
+	roles: readonly Role[],
+	reason: string | null
+): string | null {
+	return hasAnyRole(actor, roles) ? reason : ROLE_REFUSED;
+}
