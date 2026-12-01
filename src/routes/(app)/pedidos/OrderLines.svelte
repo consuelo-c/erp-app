@@ -7,7 +7,8 @@
 	import { fold, formatPesos } from '$lib/format';
 	import { parseQuantity } from '$lib/payroll';
 	import { toFormLine, type FormLine } from '$lib/priced-draft';
-	import type { OrderDetail, OrderItem } from '$lib/server/services/orders';
+	import type { OrderDetail } from '$lib/server/services/orders';
+	import type { OrderItem } from '$lib/server/services/priced-documents';
 	import type { CatalogProduct } from '$lib/server/services/products';
 	import { moveThroughResults } from './order-form';
 

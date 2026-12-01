@@ -7,15 +7,13 @@ import type { TransportedBy } from '$lib/quotes';
 import { publicTokenSchema } from '../public-token';
 import { DEPOSIT_HELD_SQL, readMoneyStatement, type MoneyStatement } from './order-money';
 import {
-	clientAttributesSchema,
 	deliveryAttributesSchema,
-	orderItemsSchema,
 	pickupAttributesSchema,
 	type DeliveryMethod,
-	type OrderItem,
 	type OrderStatus,
 	type ReturnMethod
 } from './orders';
+import { clientAttributesSchema, orderItemsSchema, type OrderItem } from './priced-documents';
 import { SELECT_QUOTE, toQuote, type QuoteRow } from './quotes';
 import { readSettings } from './settings';
 

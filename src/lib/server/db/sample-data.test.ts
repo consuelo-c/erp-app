@@ -15,13 +15,12 @@ import { contactAttributesSchema, isAutoDocument } from '../services/contacts';
 import { employeeAttributesSchema } from '../services/employees';
 import { inventoryItemsSchema, listCounts } from '../services/inventory';
 import {
-	clientAttributesSchema,
 	deliveryAttributesSchema,
 	orderAttributesSchema,
-	orderItemsSchema,
 	getOrderDetail,
 	pickupAttributesSchema
 } from '../services/orders';
+import { clientAttributesSchema, orderItemsSchema } from '../services/priced-documents';
 import { quoteAttributesSchema } from '../services/quotes';
 import { getReceivableDetail, getReceivablePrintout } from '../services/receivables';
 

@@ -24,7 +24,7 @@ import { auditedUpdate } from '../audit';
 import { describeQuoteEdit, type OrderChange } from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { foldedSql, optional, paginate, searchTextSchema } from '../query';
-import { getOrder, prepareQuotedOrder, type ShortageWarning } from './orders';
+import { getOrder, insertQuotedOrder, type ShortageWarning } from './orders';
 import {
 	blankable,
 	clientAttributesSchema,
@@ -36,6 +36,7 @@ import {
 	pricedDocuments,
 	type ClientAttributes,
 	type EditedFieldsOf,
+	type IdQuery,
 	type OrderItem
 } from './priced-documents';
 import { queryAvailability, type Availability } from './inventory';
@@ -303,7 +304,7 @@ function ownColumns(quote: QuoteInput) {
 /** The columns to store for `quote`, or why it can't be saved. `current` is the quote being edited. */
 async function resolveColumns(db: D1Database, quote: QuoteInput, current: Quote | null) {
 	const basis = { current, frozenItems: current?.items ?? [] };
-	const resolved = await quotes.resolve(db, quote, basis);
+	const resolved = await quotes.resolve(db, quote, { basis });
 	if ('ok' in resolved) {
 		return resolved;
 	}
@@ -754,12 +755,11 @@ const conversionInputSchema = z.object({
 	force: z.boolean().default(false)
 });
 
-type Link = { row: QuoteRow; publicToken: string };
+type Link = { row: QuoteRow; idQuery: IdQuery };
 
-// The quote's `order_id`, and its CONVERTED event's, from the order's token: by then
+// The quote's `order_id`, and its CONVERTED event's, from the order's id query: by then
 // `last_insert_rowid()` is the order's own event.
-function linkStatements(db: D1Database, actor: Actor, { row, publicToken }: Link) {
-	const orderId = { sql: 'select id from orders where public_token = ?', params: [publicToken] };
+function linkStatements(db: D1Database, actor: Actor, { row, idQuery }: Link) {
 	return auditedUpdate(db, {
 		table: 'quotes',
 		entityType: 'QUOTE',
@@ -767,7 +767,7 @@ function linkStatements(db: D1Database, actor: Actor, { row, publicToken }: Link
 		id: row.id,
 		current: row,
 		changes: {},
-		computed: { order_id: { ...orderId, isLogged: true } },
+		computed: { order_id: { ...idQuery, isLogged: true } },
 		action: 'CONVERTED'
 	});
 }
@@ -793,14 +793,9 @@ export async function convertQuote(
 	}
 	const quote = toQuote(row);
 	const { order: form, force } = parsed.data;
-	const order = await prepareQuotedOrder(db, form, { actor, quotedItems: quote.items, force });
-	if ('ok' in order) {
-		return order;
-	}
 	// ponytail: two saves racing on one quote both pass the check above; a guarded link if it ever happens.
-	const link = linkStatements(db, actor, { row, publicToken: order.publicToken });
-	const results = await db.batch([...order.statements, ...link]);
-	return { ok: true, id: results[order.insertAt].meta.last_row_id };
+	const link = (idQuery: IdQuery) => linkStatements(db, actor, { row, idQuery });
+	return insertQuotedOrder(db, form, { actor, quotedItems: quote.items, force, link });
 }
 
 /**

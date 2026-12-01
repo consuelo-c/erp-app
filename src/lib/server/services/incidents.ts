@@ -15,7 +15,8 @@ import {
 	type Refusal,
 	type SaveResult
 } from '../result';
-import { CANCELLED_FROM_SQL, orderItemsSchema, type OrderStatus } from './orders';
+import { CANCELLED_FROM_SQL, type OrderStatus } from './orders';
+import { orderItemsSchema } from './priced-documents';
 
 export const INCIDENT_OUTCOMES = ['LOST', 'UNRECOVERABLE', 'RECOVERABLE'] as const;
 export const RESPONSIBLE_PARTIES = ['UNDETERMINED', 'CLIENT', 'CARRIER', 'COMPANY'] as const;

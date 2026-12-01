@@ -4,7 +4,7 @@ import { formatPhone } from '$lib/phone';
 import { formatWhatsapp } from '$lib/whatsapp';
 import { calculateOrderTotals, type OrderTotals } from '$lib/orders';
 import type { ClientCandidate } from '$lib/server/services/contacts';
-import type { ClientAttributes, OrderItem } from '$lib/server/services/orders';
+import type { ClientAttributes, OrderItem } from '$lib/server/services/priced-documents';
 
 // The state the order and quote forms share: the client, the lines, the totals and what gets
 // posted. Plain, no runes: each form wraps a draft in `$state` and keeps its own `$derived`.

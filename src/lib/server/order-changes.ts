@@ -9,13 +9,12 @@ import { formatPhone } from '$lib/phone';
 import { formatWhatsapp } from '$lib/whatsapp';
 import type {
 	Carrier,
-	ClientAttributes,
 	DeliveryAttributes,
 	EditedFields,
 	OrderAttributes,
-	OrderItem,
 	PickupAttributes
 } from './services/orders';
+import type { ClientAttributes, OrderItem } from './services/priced-documents';
 import type { TransportedBy } from '$lib/quotes';
 import type { QuoteAttributes, QuoteEditedFields } from './services/quotes';
 

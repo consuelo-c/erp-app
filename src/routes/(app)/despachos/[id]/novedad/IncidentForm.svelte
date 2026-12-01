@@ -19,7 +19,8 @@
 	import { formatInstantTime, formatShortDay, getInstantDate } from '$lib/datetime';
 	import { INCIDENT_OUTCOME_LABELS } from '$lib/labels';
 	import type { Incident, IncidentOutcome } from '$lib/server/services/incidents';
-	import type { OrderDetail, OrderItem } from '$lib/server/services/orders';
+	import type { OrderDetail } from '$lib/server/services/orders';
+	import type { OrderItem } from '$lib/server/services/priced-documents';
 
 	// Filled standing in the warehouse, counting what came back: quantities with − and +, the
 	// outcome with chips. Only the order's lines, and the same product again with another outcome.

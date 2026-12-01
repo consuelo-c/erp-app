@@ -137,7 +137,7 @@ function newClient(input: ClientInput): ResolvedClient | Refusal {
 // The document keeps the name typed and the phone and username it was taken with: renaming the
 // contact, or changing either, later changes nothing. Picking a contact takes its values, never
 // the typed ones. No existing contact is ever written from here.
-export async function resolveClient(
+async function resolveClient(
 	db: D1Database,
 	input: ClientInput,
 	current: { clientId: number; client: ClientAttributes } | null
@@ -192,7 +192,7 @@ async function freezeLines(
 type LinesToResolve = { field: string; lines: LineInput[]; rentalDays: number };
 
 /** The lines to store, frozen, or why not; `field` names them in the refusal. */
-export async function resolveItems(
+async function resolveItems(
 	db: D1Database,
 	{ field, lines, rentalDays }: LinesToResolve,
 	currentItems: OrderItem[]
@@ -215,7 +215,7 @@ export type ClientWrite = ReturnType<typeof clientWrite>;
 
 // «Cliente nuevo»'s contact goes first in the document's batch, and the document finds its id by
 // the new contact's document: never `last_insert_rowid()`, which its own event already relies on.
-export function clientWrite<Values extends Row & { client_id: number | null }>(
+function clientWrite<Values extends Row & { client_id: number | null }>(
 	db: D1Database,
 	actor: Actor,
 	{ columns, newClient }: { columns: Values; newClient: NewClient | null }
@@ -413,14 +413,27 @@ function sharedColumns<Lines extends string, Total extends string>(
 	} as SharedColumns<Lines, Total>;
 }
 
-async function resolve<Lines extends string, Total extends string>(
+/** A table's own resolution, run between the client's and the lines', so its refusal wins over the lines'. */
+export type OwnResolution<Own> = () => Promise<Own | Refusal>;
+
+type Resolution<Lines extends string, Own> = {
+	input: PricedInput<Lines>;
+	basis: Basis;
+	own: OwnResolution<Own>;
+};
+
+async function resolve<Lines extends string, Total extends string, Own>(
 	db: D1Database,
 	config: Columns<Lines, Total>,
-	{ input, basis }: { input: PricedInput<Lines>; basis: Basis }
-): Promise<Resolved<SharedColumns<Lines, Total>> | Refusal> {
+	{ input, basis, own }: Resolution<Lines, Own>
+): Promise<(Resolved<SharedColumns<Lines, Total>> & { own: Own }) | Refusal> {
 	const client = await resolveClient(db, input, basis.current);
 	if ('ok' in client) {
 		return client;
+	}
+	const ownResolved = await own();
+	if (isRefusal(ownResolved)) {
+		return ownResolved;
 	}
 	const { linesColumn: field } = config;
 	const lines = { field, lines: input[field], rentalDays: input.rental_days };
@@ -429,8 +442,14 @@ async function resolve<Lines extends string, Total extends string>(
 		return items;
 	}
 	const columns = sharedColumns(config, input, { client: client.snapshot, items });
-	return { columns, newClient: client.newClient };
+	return { columns, newClient: client.newClient, own: ownResolved };
 }
+
+function isRefusal(value: unknown): value is Refusal {
+	return 'object' === typeof value && null !== value && 'ok' in value && false === value.ok;
+}
+
+const nothingOwn: OwnResolution<null> = async () => null;
 
 type Table = { table: string; entityType: string };
 
@@ -604,9 +623,15 @@ export function pricedDocuments<
 		read: (db: D1Database, id: unknown) => readDocument(db, config, id),
 		/** The document a client link names, with no actor: the caller decides what the client sees. */
 		readByToken: (db: D1Database, token: unknown) => readByToken(db, config, token),
-		/** The shared columns for `input`, or why it can't be saved. */
-		resolve: (db: D1Database, input: PricedInput<Lines>, basis: Basis) =>
-			resolve(db, config, { input, basis }),
+		/**
+		 * The shared columns for `input`, or why it can't be saved: the client's refusal first, then
+		 * `own`'s (the table's own resolution, its result returned as `own`), then the lines'.
+		 */
+		resolve: <Own = null>(
+			db: D1Database,
+			input: PricedInput<Lines>,
+			{ basis, own }: { basis: Basis; own?: OwnResolution<Own> }
+		) => resolve(db, config, { input, basis, own: own ?? (nothingOwn as OwnResolution<Own>) }),
 		/**
 		 * A new document, in one batch: «Cliente nuevo» first, then the row and its CREATED event, then
 		 * the follow-ups. The client link's key is set once here and stays out of events, which every

@@ -15,13 +15,8 @@ import { optional, paginate, searchTextSchema } from '../query';
 import { recordReceivableInstallments } from './cash';
 import { contactAttributesSchema, isAutoDocument, searchClause } from './contacts';
 import { BALANCE_DUE_SQL, INSTALLMENT_CONCEPTS_SQL, NET_INSTALLMENTS_SQL } from './order-money';
-import {
-	orderItemsSchema,
-	toPayment,
-	type OrderItem,
-	type OrderPayment,
-	type PaymentRow
-} from './orders';
+import { toPayment, type OrderPayment, type PaymentRow } from './orders';
+import { orderItemsSchema, type OrderItem } from './priced-documents';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
 const paymentTermsSchema = z.string().trim().min(1, 'Escribe la forma de pago');

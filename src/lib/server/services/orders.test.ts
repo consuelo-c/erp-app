@@ -11,7 +11,6 @@ import {
 	advanceOrder,
 	cancelOrder,
 	checkOrderSchedule,
-	clientAttributesSchema,
 	createExtension,
 	deliveryAttributesSchema,
 	getAvailability,
@@ -27,12 +26,12 @@ import {
 	getPublicToken,
 	listOrders,
 	ORDERS_PAGE_SIZE,
-	orderItemsSchema,
 	offeredPaymentConcepts,
 	recordOrderPayment,
 	updateOrder,
 	type OrderStatus
 } from './orders';
+import { clientAttributesSchema, orderItemsSchema } from './priced-documents';
 import type { MoneyRowKind } from './order-money';
 import { convertQuote } from './quotes';
 import { reportIncident, reverseIncident } from './incidents';
@@ -1333,6 +1332,31 @@ test('«Cliente nuevo» capitalizes the name, and the order freezes the capitali
 	expect((await read(id)).client.name).toBe('Luz Marina Restrepo');
 });
 
+test('one refusal at a time: the client first, then the carrier, then the lines', async () => {
+	const badClient = { client_id: 999 };
+	const badCarrier = {
+		delivery_attributes: {
+			...order1043.delivery_attributes,
+			method: 'EXTERNAL_CARRIER',
+			carrier_id: JORGE
+		}
+	};
+	const badLines = {
+		discount: 0,
+		order_items: [{ product_id: INACTIVE_TABLECLOTH, qty: 1, unit_price: 0 }]
+	};
+	const errorsOf = async (fields: object) => {
+		const result = await updateOrder(db, { ...order1043, id, ...fields }, SALES);
+		return result.ok ? null : Object.keys(result.errors);
+	};
+	const id = await create();
+	expect(await errorsOf({ ...badClient, ...badCarrier, ...badLines })).toEqual(['client_id']);
+	expect(await errorsOf({ ...badCarrier, ...badLines })).toEqual([
+		'delivery_attributes.carrier_id'
+	]);
+	expect(await errorsOf(badLines)).toEqual(['order_items.0.product_id']);
+});
+
 test('«Cliente nuevo» needs a typed phone that normalizes, and writes nothing otherwise', async () => {
 	const fresh = { ...order1043, client_id: null, client_name: 'Gloria', client_phone: '12' };
 	const result = await convert(fresh);
@@ -2192,6 +2216,12 @@ test('only an edit of that order opens, and only for whoever sees edits', async 
 	expect(await getOrderChange(db, { order: id, event: 'x' }, SALES)).toBeNull();
 	expect(await getOrderChange(db, { order: id, event }, WAREHOUSE)).toBeNull();
 	expect(await getOrderChange(db, { order: id, event }, MANAGER)).toHaveLength(11);
+});
+
+test('the timeline names the cuenta billing the order', async () => {
+	const [id, receivableId] = await billed();
+	const [linked] = await timeline(id);
+	expect(linked).toMatchObject({ action: 'RECEIVABLE_LINKED', receivableId, status: null });
 });
 
 test('the warehouse and the driver see only status changes and cancellations', async () => {
