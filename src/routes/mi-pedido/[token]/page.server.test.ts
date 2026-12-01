@@ -186,64 +186,79 @@ async function pageWith(
 	return render(Page, { props: { data: await open(token) } as never }).body;
 }
 
-test('«Depósito» reads «$20.000 de $50.000», received of agreed, right after «Total»', async () => {
-	expect(await pageWith('CONFIRMED', 50000, { deposits: [20000] })).toMatch(
-		/<span>Total<\/span><span>\$25\.000<\/span><\/li>\s*<!--\[0--><li class="detail-list__row--plain"><span>Depósito<\/span><span>\$20\.000 de \$50\.000<\/span><\/li>/
-	);
+/** The «Totales» rows from «Total» down, as `label amount`, `(strong)` marking a strong one. */
+function moneyRows(rendered: string): string[] {
+	const body = rendered.replaceAll(/<!--[^>]*-->/g, '');
+	const from = body.indexOf('<span>Transporte</span>');
+	return [
+		...body
+			.slice(from, body.indexOf('</ul>', from))
+			.matchAll(
+				/<li class="detail-list__row--(\w+)[^"]*"><span>([^<]*)<\/span><span[^>]*>([^<]*)<\/span>/g
+			)
+	].map(([, style, label, amount]) => `${label} ${amount}${'strong' === style ? ' (strong)' : ''}`);
+}
+
+test('«Totales» lists the statement’s rows under «Transporte», the deposit as two rows', async () => {
+	const body = await pageWith('CONFIRMED', 50000, { deposits: [20000], installments: [10000] });
+	expect(moneyRows(body)).toEqual([
+		'Total $25.000 (strong)',
+		'Pagado $10.000',
+		'Saldo $15.000 (strong)',
+		'Depósito acordado $50.000',
+		'Depósito recibido $20.000'
+	]);
+	expect(body).not.toContain('de $50.000');
 });
 
 test('received is net of «Devolución de depósito»', async () => {
 	const body = await pageWith('CONFIRMED', 50000, { deposits: [50000, -30000] });
-	expect(body).toContain('<span>Depósito</span><span>$20.000 de $50.000</span>');
+	expect(moneyRows(body)).toContain('Depósito recibido $20.000');
 });
 
-test.each([
-	['CONFIRMED', 0, []],
-	['COMPLETED', 50000, [50000, -50000]],
-	['CANCELLED', 50000, [50000]]
-])('no deposit line on a %s order agreeing %i', async (status, depositAmount, deposits) => {
-	const body = await pageWith(status, depositAmount, { deposits });
-	expect(body).toContain('<span>Total</span>');
-	expect(body).not.toContain('<span>Depósito</span>');
+test('an order with no deposit still reads both deposit rows, at $0', async () => {
+	expect(moneyRows(await pageWith('CONFIRMED', 0)).slice(-2)).toEqual([
+		'Depósito acordado $0',
+		'Depósito recibido $0'
+	]);
 });
 
-test('a CANCELLED order with nothing paid reads «Saldo a su favor $0», never its total as «Saldo»', async () => {
-	const body = await pageWith('CANCELLED', 0);
-	expect(body).toContain('<span>Pagado</span><span>$0</span>');
-	expect(body).toMatch(
-		/<li class="detail-list__row--strong"><span>Saldo a su favor<\/span><span class="credit[^"]*">\$0<\/span>/
-	);
-	expect(body).not.toContain('<span>Saldo</span>');
-});
-
-test('a CANCELLED order reads what the company holds: installments net of refunds, plus the deposit held', async () => {
+test('a CANCELLED order reads «A favor del cliente», Pagado plus the deposit received, never «Saldo»', async () => {
 	const body = await pageWith('CANCELLED', 50000, {
 		deposits: [50000],
 		installments: [20000, -10000]
 	});
-	expect(body).toContain('<span>Pagado</span><span>$10.000</span>');
-	expect(body).toMatch(/<span>Saldo a su favor<\/span><span class="credit[^"]*">\$60\.000<\/span>/);
-	expect(body).not.toContain('<span>Saldo</span>');
+	expect(moneyRows(body)).toEqual([
+		'Total $25.000 (strong)',
+		'Pagado $10.000',
+		'A favor del cliente $60.000 (strong)',
+		'Depósito acordado $50.000',
+		'Depósito recibido $50.000'
+	]);
+	expect(body).not.toContain('Saldo');
 });
 
-test('a CANCELLED order paid above its total has no «más del total» note', async () => {
-	const body = await pageWith('CANCELLED', 0, { installments: [30000] });
-	expect(body).toMatch(/<span>Saldo a su favor<\/span><span class="credit[^"]*">\$30\.000<\/span>/);
+test('an order paid above its total reads a negative Saldo, with no note of its own', async () => {
+	const body = await pageWith('CONFIRMED', 0, { installments: [30000] });
+	expect(moneyRows(body)).toContain('Saldo −$5.000 (strong)');
+	expect(body).not.toContain('a su favor');
 	expect(body).not.toContain('más del total');
 });
 
-test("an order that isn't CANCELLED still reads «Saldo»", async () => {
-	expect(await pageWith('CONFIRMED', 0, { installments: [10000] })).toContain(
-		'<span>Saldo</span><span>$15.000</span>'
-	);
-});
-
-test("an order that isn't CANCELLED, paid above its total, reads the overpayment", async () => {
-	const overpaid = await pageWith('CONFIRMED', 0, { installments: [30000] });
-	expect(overpaid).toMatch(
-		/<span>Saldo a su favor<\/span><span class="credit[^"]*">\$5\.000<\/span>/
-	);
-	expect(overpaid).toContain('Pagó $5.000 más del total del pedido.');
+test('a billed order reads «Cuenta de cobro Nº N», with no amount, and its own Pagado and Saldo', async () => {
+	const { id, token } = await create();
+	await pay(id, INSTALLMENT, 10000);
+	const receivableId = await fixture.receivable([id]);
+	const body = render(Page, { props: { data: await open(token) } as never }).body;
+	expect(moneyRows(body)).toEqual([
+		'Total $25.000 (strong)',
+		'Pagado $10.000',
+		'Saldo $15.000 (strong)',
+		`Cuenta de cobro Nº ${receivableId} `,
+		'Depósito acordado $0',
+		'Depósito recibido $0'
+	]);
+	expect(body).not.toContain('Saldo pendiente en cuenta de cobro');
 });
 
 test('with no session, the page, writing nothing: events and sessions unchanged', async () => {
