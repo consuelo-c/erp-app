@@ -140,7 +140,7 @@ export type Quote = {
 	createdAt: number;
 };
 
-export type QuoteRow = {
+type QuoteRow = {
 	id: number;
 	client_id: number;
 	order_id: number | null;
@@ -158,12 +158,12 @@ export type QuoteRow = {
 	created_at: number;
 };
 
-export const SELECT_QUOTE = `select id, client_id, order_id, event_date, valid_until, rental_days,
+const SELECT_QUOTE = `select id, client_id, order_id, event_date, valid_until, rental_days,
 	client_attributes, quote_items, items_total, discount, transport_cost, transported_by, quote_total,
 	attributes,
 	created_at from quotes`;
 
-export function toQuote(row: QuoteRow): Quote {
+function toQuote(row: QuoteRow): Quote {
 	const attributes = quoteAttributesSchema.parse(JSON.parse(row.attributes));
 	const validity = { orderId: row.order_id, validUntil: row.valid_until };
 	return {
@@ -226,6 +226,11 @@ export async function getQuote(
 ): Promise<Quote | null> {
 	requireRole(actor, POLICIES.quotes);
 	return quotes.read(db, id);
+}
+
+/** The quote a client link names, in any state, with no actor: the client's page trims it. */
+export async function getQuoteByToken(db: D1Database, token: unknown): Promise<Quote | null> {
+	return quotes.readByToken(db, token);
 }
 
 /** What the quote form picks from, read once when it opens. */

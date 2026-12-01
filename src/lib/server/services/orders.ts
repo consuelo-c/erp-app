@@ -441,6 +441,11 @@ export async function getOrder(
 	return orders.read(db, id);
 }
 
+/** The order a client link names, whatever its status or date, with no actor: the client's page trims it. */
+export async function getOrderByToken(db: D1Database, token: unknown): Promise<Order | null> {
+	return orders.readByToken(db, token);
+}
+
 type NewOrder = {
 	resolved: ResolvedOrder;
 	status: OrderStatus;
