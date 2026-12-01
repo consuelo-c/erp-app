@@ -5,11 +5,9 @@
 import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
 import type { TransportedBy } from '$lib/quotes';
 import { publicTokenSchema } from '../public-token';
+import { BALANCE_DUE_SQL, DAMAGE_CHARGED_SQL, DEPOSIT_HELD_SQL } from './order-money';
 import {
-	BALANCE_DUE_SQL,
 	clientAttributesSchema,
-	DAMAGE_CHARGED_SQL,
-	DEPOSIT_HELD_SQL,
 	deliveryAttributesSchema,
 	ORDER_RECEIVABLE_BALANCE_SQL,
 	orderItemsSchema,

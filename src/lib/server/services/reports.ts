@@ -9,7 +9,8 @@ import { requireRole, type Actor } from '../actor';
 import { eventFieldsSchema } from '../audit';
 import { optional, paginate } from '../query';
 import { type CashConcept } from './cash';
-import { DAMAGE_CHARGED_SQL, HELD_LINES_SQL } from './orders';
+import { DAMAGE_CHARGED_SQL } from './order-money';
+import { HELD_LINES_SQL } from './orders';
 
 /** Every `events.entity_type` the app writes: Auditoría's «Registro». */
 export const EVENT_ENTITY_TYPES = [

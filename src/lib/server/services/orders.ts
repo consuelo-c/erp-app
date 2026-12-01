@@ -40,6 +40,13 @@ import {
 	type LinkedMovement,
 	type PaymentMethod
 } from './cash';
+import {
+	BALANCE_DUE_SQL,
+	DAMAGE_CHARGED_SQL,
+	DEPOSIT_HELD_SQL,
+	INSTALLMENT_CONCEPTS_SQL,
+	NET_INSTALLMENTS_SQL
+} from './order-money';
 import { listProducts, type Product } from './products';
 import {
 	capitalizeName,
@@ -1293,15 +1300,10 @@ function listClauses(filters: OrderFilters): Clause[] {
 	return [...set, deliveryClause(filters.delivery), search].filter((clause) => null !== clause);
 }
 
-/** What the client still owes: the total less its installments and their refunds. */
-export const BALANCE_DUE_SQL = `order_total - coalesce((select sum(amount) from cash_movements
-	where entity_type = 'ORDER' and entity_id = orders.id
-	and concept in ('INSTALLMENT', 'INSTALLMENT_REFUND')), 0)`;
-
 // The movements `receivable_paid` sums, for the `receivables` row in scope: the cuenta's own and its
 // orders' installments and refunds. An offset keeps its original's concept and link, so it counts.
 export const RECEIVABLE_PAID_MOVEMENT_SQL = `((entity_type = 'ORDER'
-	and concept in ('INSTALLMENT', 'INSTALLMENT_REFUND')
+	and concept in ${INSTALLMENT_CONCEPTS_SQL}
 	and entity_id in (select id from orders where receivable_id = receivables.id))
 	or (entity_type = 'RECEIVABLE' and concept = 'INSTALLMENT' and entity_id = receivables.id))`;
 
@@ -1375,19 +1377,6 @@ export async function listOrders(
 	return { orders: results.map(toSummary), total, pageCount, filters };
 }
 
-/** What the client left as a guarantee and hasn't been given back: held, never income. */
-export const DEPOSIT_HELD_SQL = `coalesce((select sum(amount) from cash_movements
-	where entity_type = 'ORDER' and entity_id = orders.id
-	and concept in ('SECURITY_DEPOSIT', 'DEPOSIT_REFUND')), 0)`;
-
-/**
- * «Cobrado por novedades»: the damage charges' net, offsets included. Apart from the rental's money:
- * never in Pagado, Saldo or what the client is owed. A charge kept from the deposit already lowered
- * the deposit held through its paired refund.
- */
-export const DAMAGE_CHARGED_SQL = `coalesce((select sum(amount) from cash_movements
-	where entity_type = 'ORDER' and entity_id = orders.id and concept = 'DAMAGE_CHARGE'), 0)`;
-
 /**
  * The only rule for what a CANCELLED order owes its client, over `orders` in the caller's query: its
  * installments net of their refunds, plus the deposit held. A billed order's payments are its
@@ -1395,10 +1384,7 @@ export const DAMAGE_CHARGED_SQL = `coalesce((select sum(amount) from cash_moveme
  * CANCELLATION_FEE isn't in it: a fee kept from the payments already lowered it through its refund
  * half. The company owes the client when it's above 0.
  */
-export const OWED_TO_CLIENT_SQL = `iif(orders.receivable_id is null,
-	coalesce((select sum(amount) from cash_movements
-	where entity_type = 'ORDER' and entity_id = orders.id
-	and concept in ('INSTALLMENT', 'INSTALLMENT_REFUND')), 0),
+export const OWED_TO_CLIENT_SQL = `iif(orders.receivable_id is null, ${NET_INSTALLMENTS_SQL},
 	-${ORDER_RECEIVABLE_BALANCE_SQL}) + ${DEPOSIT_HELD_SQL}`;
 
 /** One of the order's movements, as its detail lists it. */
