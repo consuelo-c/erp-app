@@ -111,6 +111,23 @@ _Avoid_: costo, precio de compra
 Renting from another rental business the products the company is short of for a period, when its orders hold more of a product on some day than the company owns. Shown as «Subalquiler».
 _Avoid_: borrowing, «préstamo»
 
+## Payroll
+
+**Jornada**:
+A day's ordinary hours, the first ones worked; what's worked past them is overtime.
+_Avoid_: shift
+
+**Recargo nocturno**:
+A weekday hour within the jornada worked at night: paid as the surcharge only, since the hour itself is paid in the days worked.
+
+**Recargo festivo**:
+An hour within the jornada worked on a Sunday or festivo, by day or at night («Recargo nocturno festivo»): paid in full with its surcharge. A festivo's day stays among the days worked as the paid rest, and Sunday's is the descanso dominical.
+_Avoid_: Hora extra festiva for hours within the jornada
+
+**Hora extra**:
+An hour worked past the jornada, by day or at night; on a Sunday or festivo it's a hora extra festiva, paid at its own rate.
+_Avoid_: recargo
+
 ## Audit
 
 **Event**:
