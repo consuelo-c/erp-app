@@ -10,7 +10,7 @@ import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert } from '../audit';
 import { invalid, messageRefusal, type SaveResult } from '../result';
 import { optional } from '../query';
-import { movementAttributesSchema, type CashConcept, type PaymentMethod } from './cash';
+import { readMovementAttributes, type CashConcept, type PaymentMethod } from './cash';
 import { SELECT_LOGIN, toLogin, type Login, type LoginRow } from './logins';
 
 // Whose tab a movement is on, the one rule every reader of Efectivo por entregar shares. An
@@ -133,7 +133,7 @@ function groupKey(row: MovementRow, receivableId: number | null): string {
 function groupByEntity(rows: MovementRow[]): StatementGroup[] {
 	const groups = new Map<string, StatementGroup>();
 	for (const row of rows) {
-		const attributes = movementAttributesSchema.parse(JSON.parse(row.attributes));
+		const attributes = readMovementAttributes(row.attributes);
 		const receivableId = attributes.receivable_id ?? null;
 		const key = groupKey(row, receivableId);
 		const group = groups.get(key) ?? {

@@ -63,6 +63,11 @@ export const movementAttributesSchema = z.object({
 	receivable_payment: z.string().min(1).optional()
 });
 
+/** A movement's `attributes` column, checked. */
+export function readMovementAttributes(json: string): z.infer<typeof movementAttributesSchema> {
+	return movementAttributesSchema.parse(JSON.parse(json));
+}
+
 export const movementSchema = z
 	.object({
 		concept: z.enum(CASH_CONCEPTS),
@@ -448,7 +453,7 @@ async function findPaymentMovements(db: D1Database, id: number): Promise<Origina
 	if (null === movement) {
 		return [];
 	}
-	const key = movementAttributesSchema.parse(JSON.parse(movement.attributes)).receivable_payment;
+	const key = readMovementAttributes(movement.attributes).receivable_payment;
 	if (undefined === key) {
 		return [movement];
 	}
@@ -526,9 +531,7 @@ function toOffset(
 	original: OriginalRow,
 	form: EntryForm & { description?: string; payee?: string }
 ): Movement {
-	const { receivable_id, receivable_payment } = movementAttributesSchema.parse(
-		JSON.parse(original.attributes)
-	);
+	const { receivable_id, receivable_payment } = readMovementAttributes(original.attributes);
 	return {
 		concept: original.concept,
 		payment_method: form.payment_method,
@@ -676,7 +679,7 @@ type EntryRow = {
 };
 
 function toEntry(row: EntryRow): CashBookEntry {
-	const attributes = movementAttributesSchema.parse(JSON.parse(row.attributes));
+	const attributes = readMovementAttributes(row.attributes);
 	return {
 		id: row.id,
 		movementDate: row.movement_date,
@@ -764,7 +767,7 @@ function toReference(amount: number | null, receiptNumber: number | null): Recei
 }
 
 function toDetail(row: DetailRow): MovementDetail {
-	const attributes = movementAttributesSchema.parse(JSON.parse(row.attributes));
+	const attributes = readMovementAttributes(row.attributes);
 	const snapshot = row.employee_snapshot ? JSON.parse(row.employee_snapshot) : null;
 	return {
 		...toEntry({ ...row, full_name: null }),

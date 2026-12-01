@@ -1,6 +1,7 @@
 <script lang="ts">
+	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import { formatClockTime, formatLongDay, formatShortDay } from '$lib/datetime';
-	import { formatBalance, formatPesos } from '$lib/format';
+	import { formatPesos } from '$lib/format';
 	import type { OrderPrintout } from '$lib/server/services/orders';
 	import { printedContact } from '$lib/whatsapp';
 	import HalfLetterPrintout from './HalfLetterPrintout.svelte';
@@ -93,17 +94,7 @@
 		<div class="print-row">
 			<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
 		</div>
-		{#each order.money.rows as row (row.kind)}
-			<div
-				class={[
-					'print-row',
-					row.isStrong && 'print-row--strong',
-					'total' === row.kind && 'print-total'
-				]}
-			>
-				<span>{row.label}</span><span>{null === row.amount ? '' : formatBalance(row.amount)}</span>
-			</div>
-		{/each}
+		<MoneyRows rows={order.money.rows} print />
 	</div>
 {/snippet}
 

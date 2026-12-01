@@ -24,7 +24,7 @@ import {
 	type QuantityConcept
 } from '$lib/payroll';
 import {
-	movementAttributesSchema,
+	readMovementAttributes,
 	movementStatements,
 	PAYMENT_METHODS,
 	type Movement,
@@ -541,7 +541,7 @@ async function findPayment(db: D1Database, row: RunRow): Promise<Payment | null>
 	if (null === movement) {
 		throw new Error(`Paid settlement ${row.id} has no PAYROLL movement`);
 	}
-	const attributes = movementAttributesSchema.parse(JSON.parse(movement.attributes));
+	const attributes = readMovementAttributes(movement.attributes);
 	const employee = employeeSnapshotSchema.parse(JSON.parse(String(row.employee_snapshot)));
 	return {
 		method: movement.payment_method,

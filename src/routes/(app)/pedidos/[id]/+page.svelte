@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { afterNavigate, replaceState } from '$app/navigation';
@@ -371,21 +372,7 @@
 		<li class="detail-list__row--plain">
 			<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
 		</li>
-		{#each order.money.rows as row (row.kind)}
-			<li
-				class={[
-					row.isStrong ? 'detail-list__row--strong' : 'detail-list__row--plain',
-					'depositAgreed' === row.kind && 'deposit'
-				]}
-			>
-				<span
-					>{#if 'receivable' === row.kind && null !== order.receivableId}{@render receivableLink(
-							order.receivableId,
-							row.label
-						)}{:else}{row.label}{/if}</span
-				><span>{null === row.amount ? '' : formatBalance(row.amount)}</span>
-			</li>
-		{/each}
+		<MoneyRows rows={order.money.rows} linkedReceivableId={order.receivableId} />
 	</ul>
 
 	{#if data.incidents.length}
@@ -613,10 +600,6 @@
 
 	.detail-list .meta {
 		display: block;
-	}
-
-	.deposit {
-		margin-top: var(--space-4);
 	}
 
 	.incidents__money {

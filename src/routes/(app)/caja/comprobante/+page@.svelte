@@ -15,8 +15,11 @@
 	const { movement, company, payment } = $derived(data.receipt);
 	// A cuenta de cobro's payment prints all its movements, one per order, and their total.
 	const amount = $derived(payment?.total ?? movement.amount);
-	const receiptNumbers = $derived(
-		(payment?.lines ?? [movement]).map((line) => formatReceiptNumber(line.receiptNumber)).join(', ')
+	// A cuenta's payment is numbered by the cuenta; its lines keep their own receipt numbers.
+	const number = $derived(
+		null === payment
+			? `# ${formatReceiptNumber(movement.receiptNumber)}`
+			: `Cuenta de cobro Nº ${movement.receivableId}`
 	);
 	const isInflow = $derived(0 < amount);
 	const title = $derived(isInflow ? 'RECIBO DE CAJA' : 'COMPROBANTE DE EGRESO');
@@ -47,7 +50,8 @@
 
 <svelte:head>
 	<title>
-		{isInflow ? 'Recibo de caja' : 'Comprobante de egreso'} # {receiptNumbers} · {company.COMPANY_NAME}
+		{isInflow ? 'Recibo de caja' : 'Comprobante de egreso'}
+		{number} · {company.COMPANY_NAME}
 	</title>
 	<!-- Portrait letter, edge to edge: Chrome on macOS prints it unscaled on letter or half-letter
 	paper with the dialog's defaults; the sheet carries its own margins. In the head, so it leaves
@@ -80,7 +84,7 @@
 			</div>
 			<div class="print-head__title">
 				<div>{title}</div>
-				<div class="print-head__number"># {receiptNumbers}</div>
+				<div class="print-head__number">{number}</div>
 			</div>
 		</header>
 

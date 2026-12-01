@@ -4,6 +4,8 @@
 // as it's typed and the screens offer only the legal transitions.
 
 import { addDays, getDayOfWeek } from '$lib/datetime';
+import { formatBalance } from '$lib/format';
+import type { MoneyRow, MoneyRowKind } from '$lib/server/services/order-money';
 import type { DeliveryMethod, OrderStatus, ReturnMethod } from '$lib/server/services/orders';
 
 export type PricedLine = { qty: number; unit_price: number };
@@ -367,4 +369,11 @@ export function formatRemisiones(orderIds: number[]): string {
 /** Why a billed order's client can't change: its cuenta de cobro bills other orders too. */
 export function clientLockedMessage(receivableId: number): string {
 	return `Retire el pedido de la cuenta de cobro Nº ${receivableId} antes de cambiar el cliente.`;
+}
+
+/** The money statement's rows of `kinds`, each as «label $amount» (a cuenta's, the label alone). */
+export function summarizeMoney(rows: MoneyRow[], kinds: readonly MoneyRowKind[]): string[] {
+	return rows
+		.filter((row) => kinds.includes(row.kind))
+		.map((row) => (null === row.amount ? row.label : `${row.label} ${formatBalance(row.amount)}`));
 }

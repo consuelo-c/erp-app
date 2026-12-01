@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -357,16 +358,7 @@
 		<li class="detail-list__row--plain">
 			<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
 		</li>
-		{#each order.money.rows as row (row.kind)}
-			<li
-				class={[
-					row.isStrong ? 'detail-list__row--strong' : 'detail-list__row--plain',
-					'depositAgreed' === row.kind && 'deposit'
-				]}
-			>
-				<span>{row.label}</span><span>{null === row.amount ? '' : formatBalance(row.amount)}</span>
-			</li>
-		{/each}
+		<MoneyRows rows={order.money.rows} />
 	</ul>
 	{#if deliveryInstruction}
 		<p class="note balance-note">{deliveryInstruction}</p>
@@ -557,10 +549,6 @@
 	}
 
 	.balance-note {
-		margin-top: var(--space-4);
-	}
-
-	.deposit {
 		margin-top: var(--space-4);
 	}
 

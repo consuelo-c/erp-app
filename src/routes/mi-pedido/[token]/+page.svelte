@@ -1,7 +1,8 @@
 <script lang="ts">
+	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import { formatLongDay } from '$lib/datetime';
-	import { formatBalance, formatPesos } from '$lib/format';
+	import { formatPesos } from '$lib/format';
 	import {
 		CLIENT_DELIVERY_METHOD_LABELS,
 		CLIENT_RETURN_METHOD_LABELS,
@@ -90,18 +91,7 @@
 	<li class="detail-list__row--plain">
 		<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
 	</li>
-	{#each order.money.rows as row (row.kind)}
-		<li
-			class={[
-				row.isStrong ? 'detail-list__row--strong' : 'detail-list__row--plain',
-				'depositAgreed' === row.kind && 'deposit'
-			]}
-		>
-			<span>{row.label}</span><span class={{ credit: 'owedToClient' === row.kind }}
-				>{null === row.amount ? '' : formatBalance(row.amount)}</span
-			>
-		</li>
-	{/each}
+	<MoneyRows rows={order.money.rows} credit />
 </ul>
 
 {#if data.terms}
@@ -142,14 +132,6 @@
 
 	.rental-days {
 		margin: calc(-1 * var(--space-2)) 0 var(--space-4);
-	}
-
-	.credit {
-		color: var(--success-fg);
-	}
-
-	.deposit {
-		margin-top: var(--space-4);
 	}
 
 	.terms-title {
