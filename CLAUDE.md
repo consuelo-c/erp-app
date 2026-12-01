@@ -62,6 +62,7 @@ Where things live and which helper to reuse. What a screen or service does is re
   - `settings.ts` — `SETTINGS`: each key's module, label, unit and Zod schema
   - `roles.ts` — `ROLES`, `Role`, and `POLICIES`: each capability's roles, the key every guard and menu page names (`Policy`)
   - `orders.ts` — `calculateOrderTotals`; `isLegalTransition`, the only rule for status changes; `nextOperationalStatus`, `isEditableStatus`, `isIncidentReportable`
+  - `priced-draft.ts` — the state the order and quote forms share (`PricedDraft`): the client, its picking and notes (`pickClient`, `pickNewClient`), the lines (`FormLine`), `draftTotals` and the posted part (`orderPayloadPart`, `quotePayloadPart`)
   - `payroll.ts` — `calculateSettlement`, `deriveRates`, and the typed-text parsers both sides share
   - `dispatch.ts` — `receivableLine`, Despachos' «Entregar cuenta de cobro Nº N» instruction
   - `offline.ts` — Despachos' offline copy: `fetchJson`, `readDispatchCache` (its only reader), `clearDispatchCache`; the products checklist, ticks kept on the phone per order and status (`readChecklist`)

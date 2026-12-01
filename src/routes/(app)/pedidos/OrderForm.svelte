@@ -26,17 +26,22 @@
 		PAYMENT_METHOD_LABELS,
 		RETURN_METHOD_LABELS
 	} from '$lib/labels';
-	import {
-		calculateOrderTotals,
-		clientLockedMessage,
-		findEventDateWarnings,
-		followEventDate
-	} from '$lib/orders';
+	import { clientLockedMessage, findEventDateWarnings, followEventDate } from '$lib/orders';
 	import { describeConversionGaps, type OrderMethods } from '$lib/quotes';
 	import { parsePesos, parseQuantity } from '$lib/payroll';
 	import { formatPhone } from '$lib/phone';
-	import { formatNameAndReach, formatWhatsapp } from '$lib/whatsapp';
-	import type { ClientCandidate } from '$lib/server/services/contacts';
+	import {
+		draftFrom,
+		draftTotals,
+		emptyDraft,
+		orderPayloadPart,
+		pickClient,
+		pickNewClient,
+		whatsappOf,
+		type PickedClient,
+		type PricedDraft
+	} from '$lib/priced-draft';
+	import { formatNameAndReach } from '$lib/whatsapp';
 	import type {
 		DeliveryMethod,
 		OrderDetail,
@@ -49,7 +54,7 @@
 	import type { QuoteConversion } from '$lib/server/services/quotes';
 	import WhatsappField from '../WhatsappField.svelte';
 	import ClientSearch from './ClientSearch.svelte';
-	import OrderLines, { toFormLine, type FormLine } from './OrderLines.svelte';
+	import OrderLines from './OrderLines.svelte';
 	import OrderTotals from './OrderTotals.svelte';
 
 	// One screen, top to bottom, no wizard: the salesperson fills it in while the client talks.
@@ -99,7 +104,6 @@
 		address2: `Bodega ${options.company.name}`
 	});
 
-	type ClientChoice = number | 'new' | null;
 	type Trip = { carrierId: string; address1: string; address2: string };
 
 	type DialTime = { hour: string; minute: string; period: 'am' | 'pm' | '' };
@@ -118,45 +122,25 @@
 		};
 	}
 
-	// The order's client as its snapshot: the contact may have changed since.
-	function ownClient(saved: OrderDetail): ClientCandidate {
-		const { name: fullName, phone, whatsapp } = saved.client;
-		const client = { id: saved.clientId, fullName, phone, whatsapp, isBanned: isClientBanned };
-		return { ...client, address1: null, address2: null };
-	}
-
 	function pesosOf(amount: number): string {
 		return 0 === amount ? '' : formatPesos(amount);
 	}
 
-	// A username as the field shows it: with its `@`, or empty.
-	function whatsappOf(username: string | null): string {
-		return null === username ? '' : formatWhatsapp(username);
-	}
-
+	// What only an order has, beside the shared draft.
 	type Fields = {
-		phone: string;
-		whatsapp: string;
+		draft: PricedDraft;
 		eventDate: string;
-		choice: ClientChoice;
-		picked: ClientCandidate | null;
-		clientName: string;
 		deliveryDate: string;
 		pickupDate: string;
 		isDeliveryDateTyped: boolean;
 		isPickupDateTyped: boolean;
 		deliveryTime: DialTime;
 		pickupTime: DialTime;
-		rentalDays: string;
-		lines: FormLine[];
 		deliveryMethod: DeliveryMethod;
 		returnMethod: ReturnMethod;
 		delivery: Trip;
 		pickup: Trip;
 		isPickupTyped: boolean;
-		notes: string;
-		discount: string;
-		transport: string;
 		deposit: string;
 	};
 
@@ -164,12 +148,8 @@
 
 	// A new order starts empty, billed for one day.
 	const NEW_ORDER: Fields = {
-		phone: '',
-		whatsapp: '',
+		draft: emptyDraft(),
 		eventDate: '',
-		choice: null,
-		picked: null,
-		clientName: '',
 		deliveryDate: '',
 		pickupDate: '',
 		// Only a quote's new order has dates that follow the event date: the rest are typed.
@@ -177,16 +157,11 @@
 		isPickupDateTyped: true,
 		deliveryTime: EMPTY_TIME,
 		pickupTime: EMPTY_TIME,
-		rentalDays: '1',
-		lines: [],
 		deliveryMethod: 'COMPANY_DELIVERY',
 		returnMethod: 'COMPANY_PICKUP',
 		delivery: EMPTY_TRIP,
 		pickup: EMPTY_TRIP,
 		isPickupTyped: false,
-		notes: '',
-		discount: '',
-		transport: '',
 		deposit: ''
 	};
 
@@ -194,12 +169,9 @@
 	function savedFields(saved: OrderDetail): Fields {
 		const { delivery: trip, pickup: back } = saved;
 		return {
-			phone: formatPhone(saved.client.phone),
-			whatsapp: whatsappOf(saved.client.whatsapp),
+			// A $0 transport shows blank, as the server's default.
+			draft: { ...draftFrom(saved, isClientBanned), transport: pesosOf(saved.transportCost) },
 			eventDate: saved.eventDate,
-			choice: saved.clientId,
-			picked: ownClient(saved),
-			clientName: saved.client.name,
 			deliveryDate: saved.deliveryDate,
 			pickupDate: saved.pickupDate,
 			// Saved dates count as typed: moving the event never moves them.
@@ -207,17 +179,12 @@
 			isPickupDateTyped: true,
 			deliveryTime: dialOf(trip.time),
 			pickupTime: dialOf(back.time),
-			rentalDays: String(saved.rentalDays),
-			lines: saved.items.map(toFormLine),
 			deliveryMethod: trip.method,
 			returnMethod: back.method,
 			delivery: tripOf(trip),
 			pickup: tripOf(back),
 			// The pickup address follows the delivery address until it's typed by hand.
 			isPickupTyped: trip.address_1 !== back.address_1 || trip.address_2 !== back.address_2,
-			notes: saved.notes ?? '',
-			discount: pesosOf(saved.discount),
-			transport: pesosOf(saved.transportCost),
 			deposit: pesosOf(saved.depositAmount)
 		};
 	}
@@ -225,14 +192,13 @@
 	// An extension starts as its original: the client, the trips and every line. Its dates, from the
 	// day after the original's pickup, and its money are its own.
 	function extensionFields(from: OrderDetail): Fields {
+		const saved = savedFields(from);
+		const money = { rentalDays: '1', notes: '', discount: '', transport: '' };
 		return {
-			...savedFields(from),
+			...saved,
+			draft: { ...saved.draft, ...money },
 			deliveryDate: addDays(from.pickupDate, 1),
 			pickupDate: '',
-			rentalDays: '1',
-			notes: '',
-			discount: '',
-			transport: '',
 			deposit: ''
 		};
 	}
@@ -265,23 +231,21 @@
 			address2: quote.address2 ?? ''
 		};
 		const eventDate = quote.eventDate ?? '';
-		return {
-			...structuredClone(NEW_ORDER),
-			phone: formatPhone(client.phone),
-			whatsapp: whatsappOf(client.whatsapp),
-			eventDate,
-			...UNTYPED_DATES,
-			...followEventDate(eventDate, UNTYPED_DATES, holidayDates),
+		const asToday = {
 			choice: client.id,
 			picked: client,
 			clientName: client.fullName,
-			rentalDays: String(quote.rentalDays),
-			lines: quote.items.map(toFormLine),
+			phone: formatPhone(client.phone),
+			whatsapp: whatsappOf(client.whatsapp)
+		};
+		return {
+			...structuredClone(NEW_ORDER),
+			draft: { ...draftFrom(quote, client.isBanned), ...asToday },
+			eventDate,
+			...UNTYPED_DATES,
+			...followEventDate(eventDate, UNTYPED_DATES, holidayDates),
 			...methods,
-			...quotedTrips(address, methods),
-			notes: quote.notes ?? '',
-			discount: pesosOf(quote.discount),
-			transport: null === quote.transportCost ? '' : formatPesos(quote.transportCost)
+			...quotedTrips(address, methods)
 		};
 	}
 
@@ -299,50 +263,30 @@
 
 	// Read once: a refused save keeps this state, so what was typed is still there.
 	const fields = readFields();
-	let phone = $state(fields.phone);
-	let whatsapp = $state(fields.whatsapp);
+	let draft = $state(fields.draft);
 	let eventDate = $state(fields.eventDate);
-	let choice = $state(fields.choice);
-	let clientName = $state(fields.clientName);
 	let deliveryDate = $state(fields.deliveryDate);
 	let pickupDate = $state(fields.pickupDate);
 	let isDeliveryDateTyped = $state(fields.isDeliveryDateTyped);
 	let isPickupDateTyped = $state(fields.isPickupDateTyped);
 	let deliveryTime = $state(fields.deliveryTime);
 	let pickupTime = $state(fields.pickupTime);
-	let rentalDays = $state(fields.rentalDays);
-	let lines = $state(fields.lines);
 	let deliveryMethod = $state(fields.deliveryMethod);
 	let returnMethod = $state(fields.returnMethod);
 	let delivery = $state(fields.delivery);
 	let pickup = $state(fields.pickup);
 	let isPickupTyped = $state(fields.isPickupTyped);
-	let notes = $state(fields.notes);
-	let discount = $state(fields.discount);
-	let transport = $state(fields.transport);
 	let deposit = $state(fields.deposit);
 	let schedule = $state<OrderSchedule | null>(null);
 
 	const errorOf = (path: string): string | undefined => form?.errors[path];
 
-	let picked = $state(fields.picked);
-
 	const pickupAddress = $derived(
 		isPickupTyped ? pickup : { ...pickup, address1: delivery.address1, address2: delivery.address2 }
 	);
 
-	const rentalDayCount = $derived(parseQuantity(rentalDays) || 0);
-	const totals = $derived(
-		calculateOrderTotals({
-			lines: lines.map((line) => ({
-				qty: parseQuantity(line.qty) || 0,
-				unit_price: parsePesos(line.unitPrice)
-			})),
-			rentalDays: rentalDayCount,
-			discount: parsePesos(discount),
-			transportCost: parsePesos(transport)
-		})
-	);
+	const rentalDayCount = $derived(parseQuantity(draft.rentalDays) || 0);
+	const totals = $derived(draftTotals(draft));
 
 	const availability = $derived(
 		null === schedule
@@ -366,11 +310,6 @@
 		deliveryDate && pickupDate ? formatDayRange(deliveryDate, pickupDate) : ''
 	);
 
-	// A blank number posts nothing, so the server names the field to fill in.
-	function numberOrNull(typed: string): number | null {
-		return '' === typed.trim() ? null : parseQuantity(typed);
-	}
-
 	function pesosOrUndefined(typed: string): number | undefined {
 		return '' === typed.trim() ? undefined : parsePesos(typed);
 	}
@@ -382,14 +321,10 @@
 	// What's posted: the order as the service takes it. «Cliente nuevo» is a null client.
 	const payload = $derived(
 		JSON.stringify({
-			client_id: 'new' === choice ? null : (choice ?? undefined),
-			client_name: clientName,
-			client_phone: phone,
-			client_whatsapp: whatsapp,
+			...orderPayloadPart(draft),
 			event_date: eventDate,
 			delivery_date: deliveryDate,
 			pickup_date: pickupDate,
-			rental_days: numberOrNull(rentalDays),
 			delivery_attributes: {
 				method: deliveryMethod,
 				time: typedClockTime(deliveryTime),
@@ -404,15 +339,7 @@
 				address_2: pickupAddress.address2,
 				carrier_id: carrierIdOf(pickup.carrierId)
 			},
-			order_items: lines.map((line) => ({
-				product_id: line.productId,
-				qty: numberOrNull(line.qty),
-				unit_price: '' === line.unitPrice.trim() ? null : parsePesos(line.unitPrice)
-			})),
-			discount: pesosOrUndefined(discount),
-			transport_cost: pesosOrUndefined(transport),
-			deposit_amount: pesosOrUndefined(deposit),
-			notes
+			deposit_amount: pesosOrUndefined(deposit)
 		})
 	);
 
@@ -450,44 +377,18 @@
 	// An order being edited already has dates: its warnings show at once.
 	onMount(refreshSchedule);
 
-	// Under the phone, the username and the address, when picking a client changed them; typing
-	// there clears it.
-	let phoneNote = $state('');
-	let whatsappNote = $state('');
-	let addressNote = $state('');
+	// Picking a client fills the delivery address, unless it's the warehouse's: the client picks up.
+	const place = $derived(
+		'CLIENT_PICKUP' === deliveryMethod
+			? null
+			: { address1: delivery.address1, address2: delivery.address2 }
+	);
 
-	// The client's phone, username and address fill the order's, each with a note when it changed.
-	function pick(candidate: ClientCandidate) {
-		clientName = candidate.fullName;
-		const note = `Cambió al escoger a ${candidate.fullName}.`;
-		const newPhone = formatPhone(candidate.phone);
-		phoneNote = newPhone === phone ? '' : note;
-		phone = newPhone;
-		const newWhatsapp = whatsappOf(candidate.whatsapp);
-		whatsappNote = newWhatsapp === whatsapp ? '' : note;
-		whatsapp = newWhatsapp;
-		addressNote = '';
-		if ('CLIENT_PICKUP' !== deliveryMethod && null !== candidate.address1) {
-			const address2 = candidate.address2 ?? '';
-			const isSame = candidate.address1 === delivery.address1 && address2 === delivery.address2;
-			addressNote = isSame ? '' : note;
-			delivery.address1 = candidate.address1;
-			delivery.address2 = address2;
-		}
-	}
-
-	// A new client starts blank: name, phone, username and the delivery address, unless it's the
-	// warehouse's.
-	function pickNewClient() {
-		clientName = '';
-		phone = '';
-		whatsapp = '';
-		phoneNote = '';
-		whatsappNote = '';
-		addressNote = '';
-		if ('CLIENT_PICKUP' !== deliveryMethod) {
-			delivery.address1 = '';
-			delivery.address2 = '';
+	function apply({ draft: changed, place: filled }: PickedClient) {
+		draft = changed;
+		if (filled) {
+			delivery.address1 = filled.address1;
+			delivery.address2 = filled.address2;
 		}
 	}
 
@@ -593,10 +494,10 @@
 
 	<div class="order__main">
 		<ClientSearch
-			bind:choice
-			bind:picked
-			onpick={pick}
-			onnew={pickNewClient}
+			bind:choice={draft.choice}
+			bind:picked={draft.picked}
+			onpick={(candidate) => apply(pickClient(draft, candidate, place))}
+			onnew={() => apply(pickNewClient(draft, place))}
 			lockedNote={billing?.hasOtherOrders ? clientLockedMessage(billing.receivableId) : ''}
 			error={errorOf('client_id')}
 		/>
@@ -607,28 +508,28 @@
 					id="client-name"
 					placeholder="Ej. Luz Marina Restrepo"
 					aria-invalid={undefined !== errorOf('client_name')}
-					bind:value={clientName}
+					bind:value={draft.clientName}
 				/>
 			</Field>
-			<Field label="Teléfono" id="phone" error={errorOf('client_phone')} hint={phoneNote}>
+			<Field label="Teléfono" id="phone" error={errorOf('client_phone')} hint={draft.phoneNote}>
 				<Input
 					id="phone"
 					inputmode="tel"
 					autocomplete="off"
 					placeholder="310 442 8890"
 					aria-invalid={undefined !== errorOf('client_phone')}
-					bind:value={phone}
-					oninput={() => (phoneNote = '')}
+					bind:value={draft.phone}
+					oninput={() => (draft.phoneNote = '')}
 				/>
 			</Field>
 			<WhatsappField
 				label="Usuario de WhatsApp"
-				bind:value={whatsapp}
+				bind:value={draft.whatsapp}
 				exceptId={null}
-				checksOwner={'new' === choice}
-				note={whatsappNote}
+				checksOwner={'new' === draft.choice}
+				note={draft.whatsappNote}
 				error={errorOf('client_whatsapp')}
-				ontype={() => (whatsappNote = '')}
+				ontype={() => (draft.whatsappNote = '')}
 			/>
 		</div>
 
@@ -649,7 +550,7 @@
 						id="rental-days"
 						inputmode="numeric"
 						aria-invalid={undefined !== errorOf('rental_days')}
-						bind:value={rentalDays}
+						bind:value={draft.rentalDays}
 					/>
 				</Field>
 			</div>
@@ -705,9 +606,9 @@
 						error={errorOf('delivery_attributes.address_1')}
 						hint={'CLIENT_PICKUP' === deliveryMethod
 							? 'La de la empresa, porque recoge el cliente. Puedes cambiarla.'
-							: addressNote || '\u00a0'}
+							: draft.addressNote || '\u00a0'}
 					>
-						<div class="address" oninput={() => (addressNote = '')}>
+						<div class="address" oninput={() => (draft.addressNote = '')}>
 							<Input
 								id="delivery-address"
 								placeholder="Ej. Cra 43A #18-95, El Poblado"
@@ -803,12 +704,13 @@
 		</section>
 
 		<OrderLines
-			bind:lines
+			bind:lines={draft.lines}
 			products={options.products}
 			{availability}
 			{rangeLabel}
 			datesHint="Escribe las fechas para ver la disponibilidad"
 			rentalDays={rentalDayCount}
+			lineTotals={totals.lineTotals}
 			{errorOf}
 			{original}
 		/>
@@ -821,15 +723,15 @@
 				rows="3"
 				placeholder="Ej. Entrar por el portón de servicio"
 				aria-describedby="notes-hint"
-				bind:value={notes}></textarea>
+				bind:value={draft.notes}></textarea>
 			<p class="note" id="notes-hint">Opcional: lo que bodega y el conductor deben saber.</p>
 		</section>
 	</div>
 
 	<div class="order__side">
 		<OrderTotals
-			bind:discount
-			bind:transport
+			bind:discount={draft.discount}
+			bind:transport={draft.transport}
 			itemsTotal={totals.itemsTotal}
 			total={totals.orderTotal}
 			{errorOf}
