@@ -1,4 +1,5 @@
 <script lang="ts">
+	/* eslint-disable -- PROTOTYPE #770, never merged */
 	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
@@ -31,6 +32,12 @@
 	import PaymentList from '../../PaymentList.svelte';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
+	import PrototypeActionRow, {
+		PROTO_VARIANTS,
+		type ProtoAction,
+		type ProtoVariant
+	} from '../../PrototypeActionRow.svelte';
+	import PrototypeSwitcher from '../../PrototypeSwitcher.svelte';
 
 	// The order as everyone at the office reads it: who, where, when, what, and its money. The
 	// actions follow its state; an outstanding balance is shown, never treated as an error.
@@ -51,6 +58,95 @@
 	const canEdit = $derived(null === order.allows.edit);
 	const canExtend = $derived(null === order.allows.extend);
 	const canCancel = $derived(null === order.allows.cancel);
+
+	// PROTOTYPE #770
+	const protoVariant = $derived(page.url.searchParams.get('variant') as ProtoVariant | null);
+	const protoActions = $derived.by(() => {
+		const id = String(order.id);
+		const list: ProtoAction[] = [];
+		const add = (action: ProtoAction | false) => action && list.push(action);
+		add({
+			icon: 'printer',
+			label: 'Imprimir',
+			short: 'Imprimir',
+			href: resolve('/(app)/pedidos/[id]/impresion', { id })
+		});
+		add({
+			icon: 'clock',
+			label: 'Historial',
+			short: 'Historial',
+			href: resolve('/(app)/pedidos/[id]/historial', { id })
+		});
+		const token = data.publicToken;
+		add(
+			!!token && {
+				icon: 'copy',
+				label: 'Copiar enlace del cliente',
+				short: 'Enlace',
+				onclick: () => copyClientLink(token)
+			}
+		);
+		add(
+			('CANCELLED' !== order.status || isCancelledOnItsWay(order.cancellation)) && {
+				icon: 'truck',
+				label: 'Ver en Despachos',
+				short: 'Despachos',
+				href: resolve('/(app)/despachos/[id]', { id })
+			}
+		);
+		add(
+			canEdit && {
+				icon: 'edit',
+				label: 'Editar',
+				short: 'Editar',
+				href: resolve('/(app)/pedidos/[id]/editar', { id })
+			}
+		);
+		add(
+			canExtend && {
+				icon: 'plus',
+				label: 'Crear extensión',
+				short: 'Extensión',
+				rare: true,
+				href: resolve('/(app)/pedidos/[id]/extension', { id })
+			}
+		);
+		add({
+			icon: 'file',
+			label: 'Cotizar de nuevo',
+			short: 'Recotizar',
+			rare: true,
+			href: `${resolve('/(app)/cotizaciones/nueva')}?pedido=${id}`
+		});
+		add(
+			data.canIssueReceivable && {
+				icon: 'clipboard',
+				label: 'Emitir cuenta de cobro',
+				short: 'Cta. cobro',
+				rare: true,
+				href: `${resolve('/(app)/cuentas-de-cobro/nueva')}?pedido=${id}`
+			}
+		);
+		add(
+			canCancel && {
+				icon: 'close',
+				label: 'Cancelar pedido',
+				short: 'Cancelar',
+				rare: true,
+				onclick: startCancel
+			}
+		);
+		add(
+			canRecordPayment && {
+				icon: 'wallet',
+				label: 'Registrar pago',
+				short: 'Pago',
+				primary: isPaymentNext,
+				href: resolve('/(app)/pedidos/[id]/pago', { id })
+			}
+		);
+		return list;
+	});
 	// The pickup address only when the products come back from somewhere else.
 	const isPickupElsewhere = $derived(
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
@@ -183,32 +279,34 @@
 	{#snippet header()}
 		<ScreenHeader title="Pedido #{order.id}" backHref={resolve('/pedidos')}>
 			{#snippet actions()}
-				<IconButton
-					icon="printer"
-					label="Imprimir"
-					href={resolve('/(app)/pedidos/[id]/impresion', { id: String(order.id) })}
-				/>
-				<IconButton
-					icon="file"
-					label="Historial"
-					href={resolve('/(app)/pedidos/[id]/historial', { id: String(order.id) })}
-				/>
-				{#if data.publicToken}
-					{@const token = data.publicToken}
+				{#if !protoVariant}
 					<IconButton
-						icon="copy"
-						label="Copiar enlace del cliente"
-						onclick={() => copyClientLink(token)}
+						icon="printer"
+						label="Imprimir"
+						href={resolve('/(app)/pedidos/[id]/impresion', { id: String(order.id) })}
 					/>
-				{/if}
-				<!-- A cancelled order is never delivered: Despachos has nothing to do with it, unless it was
+					<IconButton
+						icon="file"
+						label="Historial"
+						href={resolve('/(app)/pedidos/[id]/historial', { id: String(order.id) })}
+					/>
+					{#if data.publicToken}
+						{@const token = data.publicToken}
+						<IconButton
+							icon="copy"
+							label="Copiar enlace del cliente"
+							onclick={() => copyClientLink(token)}
+						/>
+					{/if}
+					<!-- A cancelled order is never delivered: Despachos has nothing to do with it, unless it was
 				     cancelled on its way and came back, maybe damaged. -->
-				{#if 'CANCELLED' !== order.status || isCancelledOnItsWay(order.cancellation)}
-					<IconButton
-						icon="truck"
-						label="Ver en Despachos"
-						href={resolve('/(app)/despachos/[id]', { id: String(order.id) })}
-					/>
+					{#if 'CANCELLED' !== order.status || isCancelledOnItsWay(order.cancellation)}
+						<IconButton
+							icon="truck"
+							label="Ver en Despachos"
+							href={resolve('/(app)/despachos/[id]', { id: String(order.id) })}
+						/>
+					{/if}
 				{/if}
 			{/snippet}
 			<span class="badges">
@@ -219,6 +317,11 @@
 			</span>
 		</ScreenHeader>
 	{/snippet}
+
+	{#if protoVariant}
+		<PrototypeActionRow actions={protoActions} variant={protoVariant} />
+	{/if}
+	<PrototypeSwitcher variants={PROTO_VARIANTS} />
 
 	<!-- Set by the order form's redirect after a save; `nuevo` when it created the order. -->
 	{#if null !== savedNotice}
@@ -392,50 +495,60 @@
 	<PaymentList payments={order.payments} />
 
 	<!-- Payments are recorded in any state, a cancelled order's refunds included. -->
-	<div class="screen__action">
-		{#if canEdit}
-			<Button
-				variant="secondary"
-				href={resolve('/(app)/pedidos/[id]/editar', { id: String(order.id) })}
-			>
-				Editar
+	{#if protoVariant}
+		{#if 'A' === protoVariant && canRecordPayment && isPaymentNext}
+			<div class="screen__action">
+				<Button href={resolve('/(app)/pedidos/[id]/pago', { id: String(order.id) })}
+					>Registrar pago</Button
+				>
+			</div>
+		{/if}
+	{:else}
+		<div class="screen__action">
+			{#if canEdit}
+				<Button
+					variant="secondary"
+					href={resolve('/(app)/pedidos/[id]/editar', { id: String(order.id) })}
+				>
+					Editar
+				</Button>
+			{/if}
+			<!-- Products already at the client's, kept for more days: a new order. -->
+			{#if canExtend}
+				<Button
+					variant="secondary"
+					href={resolve('/(app)/pedidos/[id]/extension', { id: String(order.id) })}
+				>
+					Crear extensión
+				</Button>
+			{/if}
+			{#if canCancel}
+				<span class="actions__cancel">
+					<Button variant="secondary" onclick={startCancel}>Cancelar pedido</Button>
+				</span>
+			{/if}
+			<!-- In any state: a cancelled order booked again, or a past event repeated, is a new quote. -->
+			<Button variant="secondary" href="{resolve('/(app)/cotizaciones/nueva')}?pedido={order.id}">
+				Cotizar de nuevo
 			</Button>
-		{/if}
-		<!-- Products already at the client's, kept for more days: a new order. -->
-		{#if canExtend}
-			<Button
-				variant="secondary"
-				href={resolve('/(app)/pedidos/[id]/extension', { id: String(order.id) })}
-			>
-				Crear extensión
-			</Button>
-		{/if}
-		{#if canCancel}
-			<span class="actions__cancel">
-				<Button variant="secondary" onclick={startCancel}>Cancelar pedido</Button>
-			</span>
-		{/if}
-		<!-- In any state: a cancelled order booked again, or a past event repeated, is a new quote. -->
-		<Button variant="secondary" href="{resolve('/(app)/cotizaciones/nueva')}?pedido={order.id}">
-			Cotizar de nuevo
-		</Button>
-		{#if data.canIssueReceivable}
-			<Button
-				variant="secondary"
-				href="{resolve('/(app)/cuentas-de-cobro/nueva')}?pedido={order.id}"
-			>
-				Emitir cuenta de cobro
-			</Button>
-		{/if}
-		{#if canRecordPayment}
-			<Button
-				variant={isPaymentNext ? 'primary' : 'secondary'}
-				href={resolve('/(app)/pedidos/[id]/pago', { id: String(order.id) })}
-			>
-				Registrar pago
-			</Button>
-		{/if}
-	</div>
+			{#if data.canIssueReceivable}
+				<Button
+					variant="secondary"
+					href="{resolve('/(app)/cuentas-de-cobro/nueva')}?pedido={order.id}"
+				>
+					Emitir cuenta de cobro
+				</Button>
+			{/if}
+			{#if canRecordPayment}
+				<Button
+					variant={isPaymentNext ? 'primary' : 'secondary'}
+					href={resolve('/(app)/pedidos/[id]/pago', { id: String(order.id) })}
+				>
+					Registrar pago
+				</Button>
+			{/if}
+		</div>
+	{/if}
 
 	{#if copyNotice}
 		<p class="copy-notice" role="status">{copyNotice}</p>

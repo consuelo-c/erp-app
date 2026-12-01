@@ -1,4 +1,5 @@
 <script lang="ts">
+	/* eslint-disable -- PROTOTYPE #770, never merged */
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge, { QUOTE_STATE_TONES } from '$lib/components/Badge.svelte';
@@ -12,6 +13,12 @@
 	import { QUOTE_STATE_LABELS, TRANSPORTED_BY_LABELS } from '$lib/labels';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
+	import PrototypeActionRow, {
+		PROTO_VARIANTS,
+		type ProtoAction,
+		type ProtoVariant
+	} from '../../PrototypeActionRow.svelte';
+	import PrototypeSwitcher from '../../PrototypeSwitcher.svelte';
 
 	// The order detail's order without its trips or its money: client, event, validity, notes,
 	// products, totals. «Editar» and «Convertir en pedido» show while it can be edited: an expired
@@ -21,6 +28,59 @@
 	const quote = $derived(data.quote);
 	const id = $derived(String(quote.id));
 	const isOpen = $derived(null === quote.allows.edit);
+
+	// PROTOTYPE #770
+	const protoVariant = $derived(page.url.searchParams.get('variant') as ProtoVariant | null);
+	const protoActions = $derived.by(() => {
+		const list: ProtoAction[] = [];
+		const add = (action: ProtoAction | false) => action && list.push(action);
+		add({
+			icon: 'printer',
+			label: 'Imprimir',
+			short: 'Imprimir',
+			href: resolve('/(app)/cotizaciones/[id]/impresion', { id })
+		});
+		add({
+			icon: 'clock',
+			label: 'Historial',
+			short: 'Historial',
+			href: resolve('/(app)/cotizaciones/[id]/historial', { id })
+		});
+		const token = data.publicToken;
+		add(
+			!!token && {
+				icon: 'copy',
+				label: 'Copiar enlace del cliente',
+				short: 'Enlace',
+				onclick: () => copyClientLink(token)
+			}
+		);
+		add(
+			isOpen && {
+				icon: 'edit',
+				label: 'Editar',
+				short: 'Editar',
+				href: resolve('/(app)/cotizaciones/[id]/editar', { id })
+			}
+		);
+		add({
+			icon: 'plus',
+			label: 'Duplicar',
+			short: 'Duplicar',
+			rare: true,
+			href: `${resolve('/cotizaciones/nueva')}?desde=${id}`
+		});
+		add(
+			isOpen && {
+				icon: 'check',
+				label: 'Convertir en pedido',
+				short: 'Convertir',
+				primary: true,
+				href: `${resolve('/pedidos/nuevo')}?cotizacion=${id}`
+			}
+		);
+		return list;
+	});
 
 	// «Copiar enlace del cliente», in every state: the link is copied, never shown; the notice clears
 	// itself. An expired quote's link opens «ya no está disponible»; a converted one's, its order.
@@ -48,28 +108,35 @@
 	{#snippet header()}
 		<ScreenHeader title="Cotización #{quote.id}" backHref={resolve('/cotizaciones')}>
 			{#snippet actions()}
-				<IconButton
-					icon="printer"
-					label="Imprimir"
-					href={resolve('/(app)/cotizaciones/[id]/impresion', { id })}
-				/>
-				<IconButton
-					icon="file"
-					label="Historial"
-					href={resolve('/(app)/cotizaciones/[id]/historial', { id })}
-				/>
-				{#if data.publicToken}
-					{@const token = data.publicToken}
+				{#if !protoVariant}
 					<IconButton
-						icon="copy"
-						label="Copiar enlace del cliente"
-						onclick={() => copyClientLink(token)}
+						icon="printer"
+						label="Imprimir"
+						href={resolve('/(app)/cotizaciones/[id]/impresion', { id })}
 					/>
+					<IconButton
+						icon="file"
+						label="Historial"
+						href={resolve('/(app)/cotizaciones/[id]/historial', { id })}
+					/>
+					{#if data.publicToken}
+						{@const token = data.publicToken}
+						<IconButton
+							icon="copy"
+							label="Copiar enlace del cliente"
+							onclick={() => copyClientLink(token)}
+						/>
+					{/if}
 				{/if}
 			{/snippet}
 			<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
 		</ScreenHeader>
 	{/snippet}
+
+	{#if protoVariant}
+		<PrototypeActionRow actions={protoActions} variant={protoVariant} />
+	{/if}
+	<PrototypeSwitcher variants={PROTO_VARIANTS} />
 
 	<!-- Set by the quote form's redirect after a save. -->
 	{#if page.url.searchParams.has('guardado')}
@@ -175,17 +242,27 @@
 	</ul>
 
 	<!-- «Convertir en pedido», the main one, last. -->
-	<div class="screen__action">
-		{#if isOpen}
-			<Button variant="secondary" href={resolve('/(app)/cotizaciones/[id]/editar', { id })}>
-				Editar
-			</Button>
+	{#if protoVariant}
+		{#if 'A' === protoVariant && isOpen}
+			<div class="screen__action">
+				<Button href="{resolve('/pedidos/nuevo')}?cotizacion={id}">Convertir en pedido</Button>
+			</div>
 		{/if}
-		<Button variant="secondary" href="{resolve('/cotizaciones/nueva')}?desde={id}">Duplicar</Button>
-		{#if isOpen}
-			<Button href="{resolve('/pedidos/nuevo')}?cotizacion={id}">Convertir en pedido</Button>
-		{/if}
-	</div>
+	{:else}
+		<div class="screen__action">
+			{#if isOpen}
+				<Button variant="secondary" href={resolve('/(app)/cotizaciones/[id]/editar', { id })}>
+					Editar
+				</Button>
+			{/if}
+			<Button variant="secondary" href="{resolve('/cotizaciones/nueva')}?desde={id}"
+				>Duplicar</Button
+			>
+			{#if isOpen}
+				<Button href="{resolve('/pedidos/nuevo')}?cotizacion={id}">Convertir en pedido</Button>
+			{/if}
+		</div>
+	{/if}
 
 	{#if copyNotice}
 		<p class="copy-notice" role="status">{copyNotice}</p>
