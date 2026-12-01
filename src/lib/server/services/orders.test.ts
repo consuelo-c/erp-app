@@ -2784,6 +2784,20 @@ test('what is short comes back once, writing nothing; «Guardar de todos modos»
 	expect(countOrders()).toBe(1);
 });
 
+test('with nothing short it saves at once, and with $0 paid it offers «Registrar pago»', async () => {
+	const result = await convertWithoutForce(await quoteOf1043());
+	if (!result.ok) {
+		throw new Error(JSON.stringify(result));
+	}
+	const detail = await getOrderDetail(db, result.id, SALES);
+	if (null === detail) {
+		throw new Error('No order');
+	}
+	expect(detail.status).toBe('CONFIRMED');
+	expect(detail.money.rows.find((row) => 'paid' === row.kind)?.amount).toBe(0);
+	expect(offeredPaymentConcepts(detail, SALES)).toContain('INSTALLMENT');
+});
+
 test('a missing, converted or expired quote is refused with its message, and nothing is written', async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	onTestFinished(() => {

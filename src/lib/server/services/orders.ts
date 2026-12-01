@@ -552,15 +552,12 @@ export async function getOrderRequote(
 /** What may be done with an order: null when allowed, else the Spanish reason. */
 export type OrderAllows = { edit: string | null; extend: string | null; cancel: string | null };
 
-// Each entry is the one rule its write refuses with: the role, then the order's state. The writes
-// check the role first with `requireRole`, so only the state's reason reaches them.
-function byRole(actor: Actor, reason: string | null): string | null {
-	return refusedFor(actor, POLICIES.orders, reason);
-}
-
+// Each refusal is the one rule its read's `allows` and its write share: the role, then the order's
+// state. The writes check the role first with `requireRole`, so only the state's reason reaches them.
 function editRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null {
-	return byRole(
+	return refusedFor(
 		actor,
+		POLICIES.orders,
 		isEditableStatus(order.status)
 			? null
 			: 'Este pedido ya no se puede editar: está en recogida, completado o cancelado'
@@ -568,8 +565,9 @@ function editRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null 
 }
 
 function extendRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null {
-	return byRole(
+	return refusedFor(
 		actor,
+		POLICIES.orders,
 		'DELIVERED' === order.status ? null : 'Solo un pedido entregado se puede extender'
 	);
 }
@@ -582,7 +580,7 @@ function transitionRefusal(order: Order, to: OrderStatus): string | null {
 }
 
 function cancelRefusal(actor: Actor, order: Order): string | null {
-	return byRole(actor, transitionRefusal(order, 'CANCELLED'));
+	return refusedFor(actor, POLICIES.orders, transitionRefusal(order, 'CANCELLED'));
 }
 
 function allowsFor(actor: Actor, order: Order): OrderAllows {

@@ -5,7 +5,7 @@
 // nothing here checks a role, which stays the first line of every service function.
 
 import { z } from 'zod';
-import { calculateOrderTotals } from '$lib/orders';
+import { calculateOrderTotals, type PricedLine } from '$lib/orders';
 import type { Actor } from '../actor';
 import { auditedInsert, auditedUpdate, eventFieldsSchema, type Row } from '../audit';
 import { createPublicToken, publicTokenSchema } from '../public-token';
@@ -202,12 +202,18 @@ async function resolveItems(
 	if (-1 !== missing) {
 		return refusal(`${field}.${missing}.product_id`, 'Ese producto no existe o está inactivo');
 	}
-	const { lineTotals } = calculateOrderTotals({ lines, rentalDays, discount: 0, transportCost: 0 });
-	return lines.map((line, index) => {
+	const items = lines.map((line) => {
 		const { name, list_price } = frozen.get(line.product_id) as FrozenLine;
 		const { product_id, qty, unit_price } = line;
-		return { product_id, name, qty, list_price, unit_price, line_total: lineTotals[index] };
+		return { product_id, name, qty, list_price, unit_price };
 	});
+	return withLineTotals(items, rentalDays);
+}
+
+/** Each line with its `line_total`, by the one formula. */
+export function withLineTotals<Line extends PricedLine>(lines: Line[], rentalDays: number) {
+	const { lineTotals } = calculateOrderTotals({ lines, rentalDays, discount: 0, transportCost: 0 });
+	return lines.map((line, index) => ({ ...line, line_total: lineTotals[index] }));
 }
 
 /** The client's write, as a document's statements take it: its values, its id's subquery, its contact. */
@@ -428,7 +434,7 @@ async function resolve<Lines extends string, Total extends string, Own>(
 	{ input, basis, own }: Resolution<Lines, Own>
 ): Promise<(Resolved<SharedColumns<Lines, Total>> & { own: Own }) | Refusal> {
 	const client = await resolveClient(db, input, basis.current);
-	if ('ok' in client) {
+	if (isRefusal(client)) {
 		return client;
 	}
 	const ownResolved = await own();
@@ -438,7 +444,7 @@ async function resolve<Lines extends string, Total extends string, Own>(
 	const { linesColumn: field } = config;
 	const lines = { field, lines: input[field], rentalDays: input.rental_days };
 	const items = await resolveItems(db, lines, basis.frozenItems);
-	if ('ok' in items) {
+	if (isRefusal(items)) {
 		return items;
 	}
 	const columns = sharedColumns(config, input, { client: client.snapshot, items });

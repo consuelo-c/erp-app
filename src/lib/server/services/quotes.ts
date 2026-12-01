@@ -32,6 +32,7 @@ import {
 	orderItemsSchema,
 	pesosInputSchema,
 	pricedDocuments,
+	withLineTotals,
 	type ClientAttributes,
 	type EditedFieldsOf,
 	type IdQuery,
@@ -333,18 +334,28 @@ export async function createQuote(
 	return 'ok' in resolved ? resolved : { ok: true, id: await quotes.insert(db, actor, resolved) };
 }
 
+// Each refusal is the one rule its read's `allows` and its write share: the role, then the quote's
+// state. The writes check the role first with `requireRole`, so only the state's reason reaches them.
+
 // Valid or expired, a quote is edited: that's how an expired one is renewed. A converted one isn't.
-function editRefusal(quote: Pick<Quote, 'orderId'>): string | null {
-	return null === quote.orderId
-		? null
-		: 'Esta cotización ya se convirtió en pedido: no se puede editar';
+function editRefusal(actor: Actor, quote: Pick<Quote, 'orderId'>): string | null {
+	return refusedFor(
+		actor,
+		POLICIES.quotes,
+		null === quote.orderId ? null : 'Esta cotización ya se convirtió en pedido: no se puede editar'
+	);
 }
 
 type EditedQuote = { row: QuoteRow; document: Quote };
 
 // A converted quote is read-only, and «Válida hasta» never falls before the day it was made.
-async function prepareEdit(db: D1Database, quote: QuoteInput, { row, document }: EditedQuote) {
-	const notEditable = editRefusal(document);
+async function prepareEdit(
+	db: D1Database,
+	actor: Actor,
+	{ quote, edited }: { quote: QuoteInput; edited: EditedQuote }
+) {
+	const { row, document } = edited;
+	const notEditable = editRefusal(actor, document);
 	if (null !== notEditable) {
 		return messageRefusal(notEditable);
 	}
@@ -362,7 +373,8 @@ export async function updateQuote(
 	actor: Actor | null
 ): Promise<SaveResult<{ id: number }>> {
 	requireRole(actor, POLICIES.quotes);
-	const prepare = (quote: QuoteInput, current: EditedQuote) => prepareEdit(db, quote, current);
+	const prepare = (quote: QuoteInput, edited: EditedQuote) =>
+		prepareEdit(db, actor, { quote, edited });
 	return quotes.update(db, { input, actor, edit: { inputSchema: quoteInputSchema, prepare } });
 }
 
@@ -486,12 +498,8 @@ export async function listQuotes(
 /** What may be done with a quote: null when allowed, else the Spanish reason. */
 export type QuoteAllows = { edit: string | null; convert: string | null };
 
-// Each entry is the one rule its write refuses with: the role, then the quote's state.
 function allowsFor(actor: Actor, quote: Quote): QuoteAllows {
-	return {
-		edit: refusedFor(actor, POLICIES.quotes, editRefusal(quote)),
-		convert: convertRefusalFor(actor, quote)
-	};
+	return { edit: editRefusal(actor, quote), convert: convertRefusal(actor, quote) };
 }
 
 /**
@@ -609,13 +617,7 @@ function repriceLines(quote: QuoteDraft, prices: Map<number, CatalogPrice>) {
 			const { name, rental_price: price } = prices.get(item.product_id) as CatalogPrice;
 			return { ...item, name, list_price: price, unit_price: price };
 		});
-	const { lineTotals } = calculateOrderTotals({
-		lines: repriced,
-		rentalDays: quote.rentalDays,
-		discount: 0,
-		transportCost: 0
-	});
-	const items = repriced.map((item, index) => ({ ...item, line_total: lineTotals[index] }));
+	const items = withLineTotals(repriced, quote.rentalDays);
 	const removed = quote.items
 		.filter((item) => !prices.has(item.product_id))
 		.map((item) => item.name);
@@ -678,8 +680,13 @@ export type QuoteConversion = {
 	allows: Pick<QuoteAllows, 'convert'>;
 };
 
-// A converted quote is never converted again; an expired one is renewed first, by editing it.
-function convertRefusal(quote: Quote): string | null {
+// Converting creates an order, so it takes orders' roles. A converted quote is never converted
+// again; an expired one is renewed first, by editing it.
+function convertRefusal(actor: Actor, quote: Quote): string | null {
+	return refusedFor(actor, POLICIES.orders, convertStateRefusal(quote));
+}
+
+function convertStateRefusal(quote: Quote): string | null {
 	if ('CONVERTED' === quote.state) {
 		return `La cotización #${quote.id} ya se convirtió en pedido.`;
 	}
@@ -687,10 +694,6 @@ function convertRefusal(quote: Quote): string | null {
 		return `La cotización #${quote.id} está vencida: edítala con una nueva fecha de vigencia para convertirla.`;
 	}
 	return null;
-}
-
-function convertRefusalFor(actor: Actor, quote: Quote): string | null {
-	return refusedFor(actor, POLICIES.orders, convertRefusal(quote));
 }
 
 /** The quote «Guardar pedido» may convert, or why it can't: missing, converted or expired. */
@@ -704,7 +707,7 @@ export async function getConvertibleQuote(
 	if (null === quote) {
 		return NOT_FOUND;
 	}
-	const reason = convertRefusal(quote);
+	const reason = convertRefusal(actor, quote);
 	return null === reason ? quote : messageRefusal(reason);
 }
 
@@ -729,7 +732,7 @@ export async function getQuoteConversion(
 		client,
 		methods,
 		holidayDates,
-		allows: { convert: convertRefusalFor(actor, quote) }
+		allows: { convert: convertRefusal(actor, quote) }
 	};
 }
 
