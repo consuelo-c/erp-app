@@ -8,6 +8,7 @@ import {
 	type OrderPrintout as Printout,
 	type OrderStatus
 } from '$lib/server/services/orders';
+import type { MoneyRow } from '$lib/server/services/order-money';
 import DispatchPrintoutPage from '../despachos/[id]/impresion/+page@.svelte';
 import OrderPrintout from './OrderPrintout.svelte';
 
@@ -40,12 +41,13 @@ async function pay(orderId: number, { concept, refundConcept }: MovementKind, am
 }
 
 /**
- * A CONFIRMED order agreeing `depositAmount`, with these deposit and installment movements (a
+ * An order in `status` (CONFIRMED unless given) agreeing `depositAmount`, with these deposit and installment movements (a
  * negative one is its refund), read as its sheet.
  */
 async function printoutWith(
 	depositAmount: number,
-	{ deposits = [], installments = [] }: Movements = {}
+	{ deposits = [], installments = [] }: Movements = {},
+	status: OrderStatus = 'CONFIRMED'
 ): Promise<Printout> {
 	const id = await fixture.order({
 		client_id: LUZ_MARINA,
@@ -56,7 +58,8 @@ async function printoutWith(
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
 		pickup_attributes: { method: 'COMPANY_PICKUP', time: '09:00', ...address },
 		order_items: [{ product_id: TIFFANY, qty: 10, unit_price: 2500 }],
-		deposit_amount: depositAmount
+		deposit_amount: depositAmount,
+		status
 	});
 	for (const amount of deposits) {
 		await pay(id, DEPOSIT, amount);
@@ -83,59 +86,74 @@ beforeAll(async () => {
 	printout = await printoutWith(0);
 });
 
-function sheetOf(read: Printout, status: OrderStatus = 'CONFIRMED'): string {
-	const props = { printout: { ...read, order: { ...read.order, status } }, backHref: '/pedidos/1' };
+function sheetOf(read: Printout): string {
+	const props = { printout: read, backHref: '/pedidos/1' };
 	return render(OrderPrintout, { props }).body;
 }
 
-test('«Depósito: $20.000 de $50.000», received of agreed, right after «Total»', async () => {
-	const body = sheetOf(await printoutWith(50000, { deposits: [20000] }));
-	expect(body).toMatch(
-		/<span>Total<\/span><span>\$50\.000<\/span><\/div>\s*<!--\[0--><div class="print-row"><span>Depósito: \$20\.000 de \$50\.000<\/span><\/div>/
+/** The statement's rows as the sheet prints them, from «Total» down, `strong` marking a strong one. */
+function printedRows(body: string): string[] {
+	const closing = body.slice(body.lastIndexOf('<span>Transporte</span>'));
+	return [
+		...closing.matchAll(
+			/<div class="print-row( print-row--strong)?[^"]*"><span>([^<]*)<\/span><span>([^<]*)<\/span>/g
+		)
+	].map(([, strong, label, amount]) => `${label} ${amount}${strong ? ' (strong)' : ''}`);
+}
+
+test('the statement prints under «Transporte», in its order, the deposit as two rows', async () => {
+	const body = sheetOf(await printoutWith(50000, { deposits: [20000], installments: [10000] }));
+	expect(printedRows(body)).toEqual([
+		'Total $50.000 (strong)',
+		'Pagado $10.000',
+		'Saldo $40.000 (strong)',
+		'Depósito acordado $50.000',
+		'Depósito recibido $20.000'
+	]);
+	expect(body).not.toContain('de $50.000');
+});
+
+test('«Depósito recibido» is net of «Devolución de depósito»; $0 agreed still prints', async () => {
+	expect(printedRows(sheetOf(await printoutWith(50000, { deposits: [50000, -30000] })))).toContain(
+		'Depósito recibido $20.000'
 	);
+	expect(printedRows(sheetOf(printout))).toEqual([
+		'Total $50.000 (strong)',
+		'Pagado $0',
+		'Saldo $50.000 (strong)',
+		'Depósito acordado $0',
+		'Depósito recibido $0'
+	]);
 });
 
-test('received is net of «Devolución de depósito», as «Depósito recibido» reads it', async () => {
-	const read = await printoutWith(50000, { deposits: [50000, -30000] });
-	expect(read.order.depositHeld).toBe(20000);
-	expect(sheetOf(read)).toContain('<span>Depósito: $20.000 de $50.000</span>');
-});
-
-test('no deposit line with none agreed, nor on a COMPLETED or CANCELLED order', async () => {
-	const agreed = await printoutWith(50000, { deposits: [50000] });
-	for (const body of [
-		sheetOf(printout),
-		sheetOf(agreed, 'COMPLETED'),
-		sheetOf(agreed, 'CANCELLED')
-	]) {
-		expect(body).toContain('<span>Total</span>');
-		expect(body).not.toContain('Depósito');
-	}
-});
-
-test('a CANCELLED order with nothing paid reads «A favor del cliente $0», never its total as «Saldo»', () => {
-	const body = sheetOf(printout, 'CANCELLED');
-	expect(body).toContain('<span>Pagado</span><span>$0</span>');
-	expect(body).toMatch(
-		/<div class="print-row print-row--strong"><span>A favor del cliente<\/span><span>\$0<\/span>/
-	);
-	expect(body).not.toContain('Saldo');
-});
-
-test('a CANCELLED order reads what the company holds: installments plus the deposit held', async () => {
+test('a CANCELLED order reads «A favor del cliente», installments plus the deposit held, never «Saldo»', async () => {
 	const body = sheetOf(
-		await printoutWith(30000, { deposits: [30000], installments: [20000] }),
-		'CANCELLED'
+		await printoutWith(30000, { deposits: [30000], installments: [20000] }, 'CANCELLED')
 	);
-	expect(body).toContain('<span>Pagado</span><span>$20.000</span>');
-	expect(body).toContain('<span>A favor del cliente</span><span>$50.000</span>');
+	expect(printedRows(body)).toEqual([
+		'Total $50.000 (strong)',
+		'Pagado $20.000',
+		'A favor del cliente $50.000 (strong)',
+		'Depósito acordado $30.000',
+		'Depósito recibido $30.000'
+	]);
 	expect(body).not.toContain('Saldo');
 });
 
-test("an order that isn't CANCELLED still reads «Saldo»", async () => {
-	const body = sheetOf(await printoutWith(0, { installments: [20000] }));
-	expect(body).toContain('<span>Saldo</span><span>$30.000</span>');
-	expect(body).not.toContain('A favor del cliente');
+test('a billed order prints its own Pagado and Saldo and «Cuenta de cobro Nº N», with no amount', async () => {
+	const read = await printoutWith(0, { installments: [20000] });
+	const receivableId = await fixture.receivable([read.order.id]);
+	const billed = await getOrderPrintout(fixture.db, String(read.order.id), SALES);
+	const body = sheetOf(billed as Printout);
+	expect(printedRows(body)).toEqual([
+		'Total $50.000 (strong)',
+		'Pagado $20.000',
+		'Saldo $30.000 (strong)',
+		`Cuenta de cobro Nº ${receivableId} `,
+		'Depósito acordado $0',
+		'Depósito recibido $0'
+	]);
+	expect(body).not.toContain('Saldo pendiente');
 });
 
 function sheet(phone: string | null, whatsapp: string | null): string {
@@ -219,16 +237,46 @@ test('a 15-line order, like #4107, prints on one sheet, «1 de 1», with its clo
 	expect(body).toContain('1 de 1');
 	expect(body).toContain('Recibí');
 	expect(body).toContain('<span>Total</span>');
-	expect(body).toMatch(/Producto 8<[\s\S]*<\/table>[\s\S]*Producto 9</);
-	expect(body).not.toMatch(/Producto 8<[\s\S]*Producto 9<[\s\S]*<\/table>[\s\S]*<table/);
+	// 9 lines by the signature, 6 over the statement's 5 rows.
+	expect(body).toMatch(/Producto 9<[\s\S]*<\/table>[\s\S]*Producto 10</);
+	expect(body).not.toMatch(/Producto 9<[\s\S]*Producto 10<[\s\S]*<\/table>[\s\S]*<table/);
 });
 
-test('a 20-line order, like #1075, prints on one sheet: 12 lines by the signature, 8 over the totals', () => {
-	const body = sheetWithLines(20);
+test('a 19-line order prints on one sheet: 13 lines by the signature, 6 over the totals; #1075’s 20 take two', () => {
+	const body = sheetWithLines(19);
 	expect(body.split('<article')).toHaveLength(2);
 	expect(body).toContain('1 de 1');
-	expect(body).toMatch(/Producto 12<[\s\S]*<\/table>[\s\S]*Recibí[\s\S]*Producto 13</);
-	expect(body).toMatch(/Producto 20<[\s\S]*<\/table>[\s\S]*<span>Total<\/span>/);
+	expect(body).toMatch(/Producto 13<[\s\S]*<\/table>[\s\S]*Recibí[\s\S]*Producto 14</);
+	expect(body).toMatch(/Producto 19<[\s\S]*<\/table>[\s\S]*<span>Total<\/span>/);
+	expect(sheetWithLines(20)).toContain('1 de 2');
+});
+
+test('a statement with every optional row still fits the last sheet: the totals column keeps its lines', () => {
+	const { rows } = printout.order.money;
+	const longest: MoneyRow[] = [
+		...rows.slice(0, 2),
+		{ kind: 'owedToClient', label: 'A favor del cliente', amount: 0, isStrong: true },
+		{ kind: 'receivable', label: 'Cuenta de cobro Nº 1', amount: null, isStrong: false },
+		{ kind: 'damageCharged', label: 'Cobrado por novedades', amount: 0, isStrong: false },
+		...rows.slice(-2)
+	];
+	const [line] = printout.order.items;
+	const sheetOfLines = (count: number) => {
+		const items = Array.from({ length: count }, (_, index) => ({
+			...line,
+			product_id: index + 1,
+			name: `Producto ${index + 1}`
+		}));
+		const money = { ...printout.order.money, rows: longest };
+		const order = { ...printout.order, items, money };
+		return render(OrderPrintout, { props: { printout: { ...printout, order }, backHref: '/' } })
+			.body;
+	};
+	// 13 lines by the signature, 4 over the 11 rows of the totals.
+	const fitting = sheetOfLines(17);
+	expect(fitting.split('<article')).toHaveLength(2);
+	expect(fitting).toMatch(/Producto 17<[\s\S]*<\/table>[\s\S]*Cobrado por novedades/);
+	expect(sheetOfLines(18).split('<article')).toHaveLength(3);
 });
 
 test('the lines print alphabetically, accents aside and numbers by their value', () => {

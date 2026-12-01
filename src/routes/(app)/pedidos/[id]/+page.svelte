@@ -22,13 +22,7 @@
 		RESPONSIBLE_PARTY_LABELS,
 		RETURN_METHOD_LABELS
 	} from '$lib/labels';
-	import {
-		isCancelledOnItsWay,
-		isEditableStatus,
-		isLegalTransition,
-		readOwedOnReceivable,
-		readReceivableBalance
-	} from '$lib/orders';
+	import { isCancelledOnItsWay, isEditableStatus, isLegalTransition } from '$lib/orders';
 	import type { Incident, ResponsibleParty } from '$lib/server/services/incidents';
 	import type { Carrier } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
@@ -44,9 +38,12 @@
 	const order = $derived(data.order);
 	const delivery = $derived(order.delivery);
 	const pickup = $derived(order.pickup);
-	const receivable = $derived(readReceivableBalance(order));
-	// Cancelled and billed: what the company holds for the client is its cuenta's credit.
-	const owedOnReceivable = $derived(readOwedOnReceivable(order));
+	// «Depósito recibido» and what the order owes, or is owed when cancelled, for the incidents' line.
+	const incidentMoney = $derived(
+		(['depositReceived', 'balance', 'owedToClient'] as const).flatMap((kind) =>
+			order.money.rows.filter((row) => kind === row.kind)
+		)
+	);
 
 	const canRecordPayment = $derived(0 < data.paymentConcepts.length);
 	const canEdit = $derived(isEditableStatus(order.status));
@@ -269,10 +266,10 @@
 		</div>
 	{/if}
 
-	{#if receivable}
+	{#if null !== order.receivableId}
 		<div class="lead-notice">
 			<Notice tone="info">
-				{@render receivableLink(receivable.id, `Cuenta de cobro Nº ${receivable.id}`)}
+				{@render receivableLink(order.receivableId, `Cuenta de cobro Nº ${order.receivableId}`)}
 			</Notice>
 		</div>
 	{/if}
@@ -374,46 +371,27 @@
 		<li class="detail-list__row--plain">
 			<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
 		</li>
-		<li class="detail-list__row--strong">
-			<span>Total</span><span>{formatPesos(order.orderTotal)}</span>
-		</li>
-		{#if null === receivable}
-			<li class="detail-list__row--plain">
-				<span>Pagado</span><span>{formatBalance(order.paid)}</span>
+		{#each order.money.rows as row (row.kind)}
+			<li
+				class={[
+					row.isStrong ? 'detail-list__row--strong' : 'detail-list__row--plain',
+					'depositAgreed' === row.kind && 'deposit'
+				]}
+			>
+				<span
+					>{#if 'receivable' === row.kind && null !== order.receivableId}{@render receivableLink(
+							order.receivableId,
+							row.label
+						)}{:else}{row.label}{/if}</span
+				><span>{null === row.amount ? '' : formatBalance(row.amount)}</span>
 			</li>
-			<!-- Cancelled, nothing is delivered: what's left is what the company holds for the client. -->
-			{#if 'CANCELLED' === order.status}
-				<li class="detail-list__row--strong">
-					<span>A favor del cliente</span><span>{formatPesos(order.owedToClient)}</span>
-				</li>
-			{:else}
-				<li class="detail-list__row--strong">
-					<span>Saldo</span><span>{formatBalance(order.balanceDue)}</span>
-				</li>
-			{/if}
-		{:else if owedOnReceivable}
-			<li class="detail-list__row--strong">
-				<span>{owedOnReceivable.label}</span><span>{owedOnReceivable.amount}</span>
-			</li>
-		{/if}
-		{#if 0 !== order.damageCharged}
-			<li class="detail-list__row--plain">
-				<span>Cobrado por novedades</span><span>{formatBalance(order.damageCharged)}</span>
-			</li>
-		{/if}
-		<li class="detail-list__row--plain deposit">
-			<span>Depósito acordado</span><span>{formatPesos(order.depositAmount)}</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>Depósito recibido</span><span>{formatBalance(order.depositHeld)}</span>
-		</li>
+		{/each}
 	</ul>
 
 	{#if data.incidents.length}
 		<h2 class="section-title" id="novedades">Novedades ({data.incidents.length})</h2>
 		<p class="meta incidents__money">
-			Depósito recibido {formatBalance(order.depositHeld)} ·
-			{receivable?.text ?? `Saldo ${formatBalance(order.balanceDue)}`}
+			{incidentMoney.map((row) => `${row.label} ${formatBalance(row.amount ?? 0)}`).join(' · ')}
 		</p>
 		<IncidentCards
 			incidents={data.incidents}
@@ -430,11 +408,6 @@
 
 	<h2 class="section-title">Pagos</h2>
 	<PaymentList payments={order.payments} />
-	{#if receivable}
-		<p class="receivable-balance">
-			{@render receivableLink(receivable.id, owedOnReceivable?.text ?? receivable.text)}
-		</p>
-	{/if}
 
 	<!-- Payments are recorded in any state, a cancelled order's refunds included. -->
 	<div class="screen__action">
@@ -526,10 +499,10 @@
 	{@const incident = selected}
 	<Modal bind:open={isAssignOpen} title="Responsable de la novedad">
 		{#snippet body()}
-			Depósito recibido <b>{formatBalance(order.depositHeld)}</b> ·
-			{#if receivable}<b>{receivable.text}</b>{:else}Saldo
-				<b>{formatBalance(order.balanceDue)}</b>{/if}. Si no fue el cliente, el depósito no se
-			retiene.
+			{#each incidentMoney as row, index (row.kind)}{#if 0 < index}
+					·
+				{/if}{row.label} <b>{formatBalance(row.amount ?? 0)}</b>{/each}. Si no fue el cliente, el
+			depósito no se retiene.
 		{/snippet}
 		<form
 			id="assign"
@@ -640,12 +613,6 @@
 
 	.detail-list .meta {
 		display: block;
-	}
-
-	.receivable-balance {
-		margin: var(--space-5) 0 0;
-		font-size: var(--text-base);
-		font-weight: var(--weight-semibold);
 	}
 
 	.deposit {
