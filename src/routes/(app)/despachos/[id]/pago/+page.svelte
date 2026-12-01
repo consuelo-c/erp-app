@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { online } from 'svelte/reactivity/window';
-	import { formatBalance } from '$lib/format';
+	import { summarizeMoney } from '$lib/orders';
 	import type { MoneyRowKind } from '$lib/server/services/order-money';
 	import PaymentEntry from '../../../PaymentEntry.svelte';
 	import type { PageProps } from './$types';
@@ -26,11 +26,7 @@
 		[
 			`Pedido #${order.id}`,
 			order.client.name,
-			...order.money.rows
-				.filter((row) => summaryKinds.includes(row.kind))
-				.map((row) =>
-					null === row.amount ? row.label : `${row.label} ${formatBalance(row.amount)}`
-				)
+			...summarizeMoney(order.money.rows, summaryKinds)
 		].join(' · ')
 	);
 </script>

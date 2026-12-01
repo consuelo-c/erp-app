@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatBalance } from '$lib/format';
+	import { summarizeMoney } from '$lib/orders';
 	import type { MoneyRowKind } from '$lib/server/services/order-money';
 	import PaymentEntry from '../../../PaymentEntry.svelte';
 	import type { PageProps } from './$types';
@@ -15,14 +15,7 @@
 		null === order.receivableId ? ['balance', 'owedToClient'] : ['receivable']
 	);
 	const lead = $derived(
-		[
-			`Pedido #${order.id}`,
-			...order.money.rows
-				.filter((row) => summaryKinds.includes(row.kind))
-				.map((row) =>
-					null === row.amount ? row.label : `${row.label} ${formatBalance(row.amount)}`
-				)
-		].join(' · ')
+		[`Pedido #${order.id}`, ...summarizeMoney(order.money.rows, summaryKinds)].join(' · ')
 	);
 </script>
 
