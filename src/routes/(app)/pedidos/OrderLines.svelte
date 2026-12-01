@@ -32,7 +32,8 @@
 	import { fold } from '$lib/format';
 	import { calculateOrderTotals } from '$lib/orders';
 	import { parsePesos, parseQuantity } from '$lib/payroll';
-	import type { CatalogProduct, OrderDetail } from '$lib/server/services/orders';
+	import type { OrderDetail } from '$lib/server/services/orders';
+	import type { CatalogProduct } from '$lib/server/services/products';
 	import { moveThroughResults } from './order-form';
 
 	// The grid: an expandable compact row per line on a phone, one open at a time; an invoice table

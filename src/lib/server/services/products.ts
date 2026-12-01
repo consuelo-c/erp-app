@@ -387,3 +387,29 @@ export async function updateProduct(
 	}
 	return applyEdit(db, actor, { row, product: parsed.data });
 }
+
+/** A product the order and quote forms can add: active, with its catalog price and stock. */
+export type CatalogProduct = Pick<
+	Product,
+	'id' | 'name' | 'category' | 'variantGroup' | 'variantName' | 'rentalPrice' | 'totalQuantity'
+>;
+
+/** The active catalog the order and quote forms add lines from; a line holding an inactive one keeps it, frozen. */
+export async function listCatalogProducts(
+	db: D1Database,
+	actor: Actor | null
+): Promise<CatalogProduct[]> {
+	requireRole(actor, POLICIES.products);
+	const catalog = await listProducts(db, {}, actor);
+	return catalog.products
+		.filter((product) => product.isActive)
+		.map(({ id, name, category, variantGroup, variantName, rentalPrice, totalQuantity }) => ({
+			id,
+			name,
+			category,
+			variantGroup,
+			variantName,
+			rentalPrice,
+			totalQuantity
+		}));
+}

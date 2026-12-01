@@ -18,7 +18,7 @@
 	import { formatPhone } from '$lib/phone';
 	import { formatWhatsapp } from '$lib/whatsapp';
 	import type { ClientCandidate } from '$lib/server/services/contacts';
-	import type { Availability } from '$lib/server/services/orders';
+	import type { Availability } from '$lib/server/services/inventory';
 	import type {
 		Quote,
 		QuoteDraft,

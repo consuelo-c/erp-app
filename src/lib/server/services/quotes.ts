@@ -30,22 +30,20 @@ import {
 	clientAttributesSchema,
 	clientInputShape,
 	clientWrite,
-	getAvailability,
 	getOrder,
 	jsonColumn,
 	linesInputSchema,
-	listCatalogProducts,
 	orderItemsSchema,
 	pesosInputSchema,
 	prepareQuotedOrder,
 	resolveClient,
 	resolveItems,
-	type Availability,
-	type CatalogProduct,
 	type ClientAttributes,
 	type OrderItem,
 	type ShortageWarning
 } from './orders';
+import { queryAvailability, type Availability } from './inventory';
+import { listCatalogProducts, type CatalogProduct } from './products';
 import {
 	getContact,
 	isAutoDocument,
@@ -260,8 +258,12 @@ export async function getQuoteAvailability(
 		return null;
 	}
 	const eventDate = parsed.data.event_date;
-	const range = { delivery_date: addDays(eventDate, -1), pickup_date: addDays(eventDate, 1) };
-	return getAvailability(db, range, actor);
+	return queryAvailability(db, {
+		delivery_date: addDays(eventDate, -1),
+		pickup_date: addDays(eventDate, 1),
+		order_id: null,
+		product_ids: null
+	});
 }
 
 // A quote can't expire before the day it was made: today for a new one.

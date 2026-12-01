@@ -49,7 +49,8 @@ import {
 	type MoneySource,
 	type MoneyStatement
 } from './order-money';
-import { listProducts, type Product } from './products';
+import { queryAvailability, type Availability } from './inventory';
+import { listCatalogProducts, type CatalogProduct } from './products';
 import {
 	capitalizeName,
 	generateDocumentId,
@@ -892,16 +893,6 @@ export async function createExtension(
 	return 'ok' in resolved ? resolved : insertOrder(db, actor, { resolved, status: 'DELIVERED' });
 }
 
-// The orders whose products are out of the warehouse, or promised: a cancelled or completed order
-// no longer holds them, so cancelling releases them on its own.
-const RESERVING_STATUSES: readonly OrderStatus[] = [
-	'CONFIRMED',
-	'PICKED',
-	'OUT_FOR_DELIVERY',
-	'DELIVERED',
-	'OUT_FOR_PICKUP'
-];
-
 // An order is never deleted and there's no other to edit: `order_id` is the one being edited.
 const editedOrderSchema = z.coerce.number().int().positive().nullable().default(null);
 
@@ -918,41 +909,6 @@ const availabilitySchema = tripDatesSchema.safeExtend({
 	product_ids: z.array(z.coerce.number().int().positive()).nullable().default(null)
 });
 
-/** What's left of a product on the range's tightest day. Negative when it's overbooked: never clamped. */
-export type Availability = { productId: number; available: number };
-
-/**
- * The reserving rule, availability's and Subalquiler's alike: each line of each order holding stock
- * (`RESERVING_STATUSES`) on each day from `?1` to `?2`, as `held(order_id, product_id, day, qty)`. An
- * order holds its lines from its delivery day to its pickup day, both included. `?3` is an order
- * left out, the one being edited, or null. A query appends its own `select` after it.
- */
-export const HELD_LINES_SQL = `with recursive days(day) as (
-		select ?1 union all select date(day, '+1 day') from days where day < ?2
-	),
-	held(order_id, product_id, day, qty) as (
-		select orders.id, json_extract(item.value, '$.product_id'), days.day,
-			cast(json_extract(item.value, '$.qty') as integer)
-		from days
-		join orders on orders.delivery_date <= days.day and orders.pickup_date >= days.day
-		join json_each(orders.order_items) as item
-		where orders.status in (${RESERVING_STATUSES.map((status) => `'${status}'`).join(', ')})
-			and orders.id is not ?3
-	)`;
-
-// Each day subtracts what's held that day; a line's availability is its range's lowest day.
-const AVAILABILITY_SQL = `${HELD_LINES_SQL},
-	reserved(product_id, day, qty) as (
-		select product_id, day, sum(qty) from held group by 1, 2
-	)
-	select products.id as productId,
-		min(products.total_quantity - coalesce(reserved.qty, 0)) as available
-	from products
-	join days
-	left join reserved on reserved.product_id = products.id and reserved.day = days.day
-	where ?4 is null or products.id in (select value from json_each(?4))
-	group by products.id`;
-
 /**
  * Each product's availability for the range: a live query, never a reservation or a lock. It only
  * informs: nothing blocks on it. The order being edited leaves its own lines out.
@@ -964,24 +920,6 @@ export async function getAvailability(
 ): Promise<Availability[]> {
 	requireRole(actor, POLICIES.orders);
 	return queryAvailability(db, availabilitySchema.parse(input));
-}
-
-type AvailabilityRange = z.output<typeof availabilitySchema>;
-
-async function queryAvailability(
-	db: D1Database,
-	range: AvailabilityRange
-): Promise<Availability[]> {
-	const { results } = await db
-		.prepare(AVAILABILITY_SQL)
-		.bind(
-			range.delivery_date,
-			range.pickup_date,
-			range.order_id,
-			null === range.product_ids ? null : JSON.stringify(range.product_ids)
-		)
-		.all<Availability>();
-	return results;
 }
 
 export type TripKind = 'DELIVERY' | 'PICKUP';
@@ -2052,12 +1990,6 @@ async function findBankAccount(db: D1Database, contactId: number): Promise<strin
 	return null === row ? null : readBankAccount(row.attributes);
 }
 
-/** A product the order form can add: active, with its catalog price and stock. */
-export type CatalogProduct = Pick<
-	Product,
-	'id' | 'name' | 'category' | 'variantGroup' | 'variantName' | 'rentalPrice' | 'totalQuantity'
->;
-
 /** Everything the order form picks from, read once when it opens. */
 export type OrderFormOptions = {
 	products: CatalogProduct[];
@@ -2065,26 +1997,6 @@ export type OrderFormOptions = {
 	/** Where a client picks up or brings back: the warehouse, its address and the company's name. */
 	company: { name: string; address: string };
 };
-
-/** The active catalog the order and quote forms add lines from; a line holding an inactive one keeps it, frozen. */
-export async function listCatalogProducts(
-	db: D1Database,
-	actor: Actor | null
-): Promise<CatalogProduct[]> {
-	requireRole(actor, POLICIES.orders);
-	const catalog = await listProducts(db, {}, actor);
-	return catalog.products
-		.filter((product) => product.isActive)
-		.map(({ id, name, category, variantGroup, variantName, rentalPrice, totalQuantity }) => ({
-			id,
-			name,
-			category,
-			variantGroup,
-			variantName,
-			rentalPrice,
-			totalQuantity
-		}));
-}
 
 export async function getOrderFormOptions(
 	db: D1Database,

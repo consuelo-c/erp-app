@@ -12,6 +12,7 @@ import {
 	getSuggestedProducts,
 	getUnitsOnRent,
 	listCountableProducts,
+	queryAvailability,
 	rejectCount,
 	reverseCount,
 	submitAndApproveCount,
@@ -811,4 +812,24 @@ test('only ADMIN and MANAGER review: the others get a 403 and save nothing', asy
 	expect(countRows()).toBe(1);
 	expect(count(id).status).toBe('PENDING_APPROVAL');
 	expect(stock(CHAIR)).toBe(800);
+});
+
+test('availability: what reserving orders leave of each product on the range, the edited order left out', async () => {
+	const held = await rentChairs(120, 'CONFIRMED');
+	await rentChairs(300, 'CANCELLED');
+	const range = { delivery_date: '2026-08-16', pickup_date: '2026-08-20', order_id: null };
+	expect(await queryAvailability(db, { ...range, product_ids: null })).toEqual([
+		{ productId: CHAIR, available: 680 },
+		{ productId: TABLECLOTH, available: 120 }
+	]);
+	expect(await queryAvailability(db, { ...range, product_ids: [CHAIR] })).toEqual([
+		{ productId: CHAIR, available: 680 }
+	]);
+	expect(await queryAvailability(db, { ...range, order_id: held, product_ids: [CHAIR] })).toEqual([
+		{ productId: CHAIR, available: 800 }
+	]);
+	const after = { delivery_date: '2026-08-17', pickup_date: '2026-08-17', order_id: null };
+	expect(await queryAvailability(db, { ...after, product_ids: [CHAIR] })).toEqual([
+		{ productId: CHAIR, available: 800 }
+	]);
 });
