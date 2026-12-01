@@ -72,26 +72,6 @@ export function readOwedOnReceivable(
 	return { label, amount, text: `${label}: ${amount}` };
 }
 
-// The cuenta travels with the truck: until the order is delivered, the driver hands it over.
-const BEFORE_DELIVERY: readonly OrderStatus[] = ['CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY'];
-
-/**
- * A billed order's line on the operational detail: «Entregar cuenta de cobro Nº N» before
- * DELIVERED, «Cuenta de cobro Nº N» from it on. Null for an unbilled order. Never a balance: the
- * driver doesn't collect the cuenta.
- */
-export function receivableLine(order: {
-	receivableId: number | null;
-	status: OrderStatus;
-}): string | null {
-	if (null === order.receivableId) {
-		return null;
-	}
-	return BEFORE_DELIVERY.includes(order.status)
-		? `Entregar cuenta de cobro Nº ${order.receivableId}`
-		: `Cuenta de cobro Nº ${order.receivableId}`;
-}
-
 // A completed order's deposit went back, a cancelled one's is owed back: «$0 de $50.000» would read
 // as unpaid.
 const DEPOSIT_SETTLED: readonly OrderStatus[] = ['COMPLETED', 'CANCELLED'];

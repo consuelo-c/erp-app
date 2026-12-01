@@ -39,14 +39,17 @@ export const DISPATCH_CACHE_KEY = 'despachos';
 export const NO_CACHE_MESSAGE = 'No hay datos descargados para hoy';
 
 // ponytail: the envelope is checked, the rows and details are trusted as this app wrote them; a
-// deploy that reshapes them only matters until the next load with signal overwrites the copy.
+// deploy that reshapes them only matters until the next load with signal overwrites the copy. A
+// detail saved before the money statement has no `money`: the whole copy reads as missing.
 const dispatchCacheSchema = z.object({
 	date: z.iso.date(),
 	capturedAt: z.number().int(),
 	day: z.custom<DispatchDay>((day) => Array.isArray((day as DispatchDay | null)?.rows)),
 	details: z.record(
 		z.string(),
-		z.custom<OrderDetail>((detail) => 'object' === typeof detail && null !== detail)
+		z.custom<OrderDetail>(
+			(detail) => 'object' === typeof detail && null !== detail && 'money' in detail
+		)
 	)
 });
 
