@@ -458,12 +458,9 @@ Every session runs in this repository with Claude Code, using [Matt Pocock's ski
 
 ### Starting a session
 
-Every session runs in auto mode; project settings can't turn it on, so it goes on the command line. Planning sessions (`/wayfinder`, `/to-spec`, `/to-tickets`) also turn ponytail off:
+Every session runs in auto mode; project settings can't turn it on, so it goes on the command line:
 
 ```sh
-# Planning
-claude --permission-mode auto --settings '{"enabledPlugins":{"ponytail@ponytail":false}}'
-# Building (/implement-spec, /implement)
 claude --permission-mode auto
 ```
 

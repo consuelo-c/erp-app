@@ -25,7 +25,7 @@ SvelteKit app for Banquetes Consuelo C, a party rental business in Medellín, de
 
 ## When to read what
 
-- **Sessions** — every one is launched with `claude --permission-mode auto` (project settings can't turn it on; without it, `defaultMode` is `default` and a startup hook warns); planning sessions (`/wayfinder`, `/to-spec`, `/to-tickets`) also turn ponytail off with `--settings '{"enabledPlugins":{"ponytail@ponytail":false}}'`. Grilling asks with AskUserQuestion, one question per call, the recommended option first. The archive is read-only: the guard hook denies any write to a local `erp-planning` clone
+- **Sessions** — every one is launched with `claude --permission-mode auto` (project settings can't turn it on; without it, `defaultMode` is `default` and a startup hook warns). Grilling asks with AskUserQuestion, one question per call, the recommended option first. The archive is read-only: the guard hook denies any write to a local `erp-planning` clone
 - **Building a phase** — the workflow in [Agent skills](#agent-skills): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement-spec`. Asked to build a phase any other way, suggest it
 - **Starting a ticket** — its spec (the parent issue) and the decisions on the phase map; extending a frozen phase's code, its `erp-planning:phase-NN/planning.md` (the phase found through its `Phase NN` milestone), after the code
 - **Building a screen** — only the canvas pages (`project/<page>`, read with the Artifact tool) of the screens its issue names; ask before reading another of the same phase (in an `/implement-spec` run, build without it and say so)
