@@ -32,8 +32,8 @@ import {
 	updateOrder,
 	type OrderStatus
 } from './orders';
+import type { MoneyRowKind } from './order-money';
 import { convertQuote } from './quotes';
-import { readOwedOnReceivable } from '$lib/orders';
 import { reportIncident, reverseIncident } from './incidents';
 import { getReceivableDetail, issueReceivable, recordReceivablePayment } from './receivables';
 import { getCashStatement } from './cash-handovers';
@@ -1161,6 +1161,11 @@ async function detail(id: number) {
 	return found;
 }
 
+/** The order's money statement, each row's amount by its kind. */
+async function money(id: number): Promise<Partial<Record<MoneyRowKind, number | null>>> {
+	return Object.fromEntries((await detail(id)).money.rows.map((row) => [row.kind, row.amount]));
+}
+
 test('two installments and a refund: what was paid, and the balance left', async () => {
 	const id = await create();
 	await pay(id, [
@@ -1168,7 +1173,7 @@ test('two installments and a refund: what was paid, and the balance left', async
 		{ concept: 'INSTALLMENT', amount: '300.000' },
 		{ concept: 'INSTALLMENT_REFUND', amount: '100.000' }
 	]);
-	expect(await detail(id)).toMatchObject({ paid: 700000, balanceDue: 480000, depositHeld: 0 });
+	expect(await money(id)).toMatchObject({ paid: 700000, balance: 480000, depositReceived: 0 });
 });
 
 test('an installment offset from Caja counts as a negative one', async () => {
@@ -1181,7 +1186,7 @@ test('an installment offset from Caja counts as a negative one', async () => {
 		movement_date: '2026-08-01'
 	};
 	expect(await recordOffset(db, offset, MANAGER)).toMatchObject({ ok: true });
-	expect(await detail(id)).toMatchObject({ paid: 0, balanceDue: 1180000 });
+	expect(await money(id)).toMatchObject({ paid: 0, balance: 1180000 });
 });
 
 test('a deposit and its partial refund are held apart, never lowering the balance', async () => {
@@ -1190,12 +1195,12 @@ test('a deposit and its partial refund are held apart, never lowering the balanc
 		{ concept: 'SECURITY_DEPOSIT', amount: '200.000' },
 		{ concept: 'DEPOSIT_REFUND', amount: '150.000' }
 	]);
-	expect(await detail(id)).toMatchObject({
+	expect(await money(id)).toMatchObject({
+		total: 1180000,
 		paid: 0,
-		balanceDue: 1180000,
-		depositHeld: 50000,
-		depositAmount: 200000,
-		orderTotal: 1180000
+		balance: 1180000,
+		depositAgreed: 200000,
+		depositReceived: 50000
 	});
 });
 
@@ -1207,13 +1212,13 @@ test('a carrier payment changes neither the balance nor the total', async () => 
 	};
 	const id = await create({ ...order1043, delivery_attributes: delivery });
 	await pay(id, [{ concept: 'CARRIER_PAYMENT', amount: '120.000' }]);
-	expect(await detail(id)).toMatchObject({ paid: 0, balanceDue: 1180000, orderTotal: 1180000 });
+	expect(await money(id)).toMatchObject({ total: 1180000, paid: 0, balance: 1180000 });
 });
 
 test("an overpaid order's balance comes back negative: the client's credit", async () => {
 	const id = await create();
 	await pay(id, [{ concept: 'INSTALLMENT', amount: '1.200.000' }]);
-	expect((await detail(id)).balanceDue).toBe(-20000);
+	expect((await money(id)).balance).toBe(-20000);
 });
 
 test('the detail lists the order movements oldest first, and says who cancelled it and why', async () => {
@@ -1554,7 +1559,7 @@ test("an order payment is linked to its order, signed by its concept, its payee 
 		{ action: 'CREATED', entity_id: installment.id },
 		{ action: 'CREATED', entity_id: refund.id }
 	]);
-	expect(await detail(id)).toMatchObject({ paid: 250000, balanceDue: 930000 });
+	expect(await money(id)).toMatchObject({ paid: 250000, balance: 930000 });
 });
 
 test('a payment on an order that does not exist is rejected, and writes nothing', async () => {
@@ -1603,7 +1608,7 @@ test('a carrier payment needs an order with a carrier, and goes to its name, edi
 	expect(paid).toMatchObject({ amount: -60000, payee: 'Wilson Muñoz' });
 	const edited = await recordPayment(id, { concept: 'CARRIER_PAYMENT', payee: 'Wilson M.' });
 	expect(edited.payee).toBe('Wilson M.');
-	expect(await detail(id)).toMatchObject({ paid: 0, balanceDue: 1180000 });
+	expect(await money(id)).toMatchObject({ paid: 0, balance: 1180000 });
 });
 
 test('with two different carriers, the carrier payment says which one it pays', async () => {
@@ -1624,7 +1629,7 @@ test('payments are recorded on a cancelled order too', async () => {
 	const id = await create();
 	await cancelOrder(db, { id, reason: 'El cliente aplazó el evento' }, SALES);
 	await recordPayment(id, { concept: 'INSTALLMENT_REFUND' });
-	expect((await detail(id)).balanceDue).toBe(1480000);
+	expect((await money(id)).paid).toBe(-300000);
 });
 
 test('a transfer out needs the account, a copy the contact or order never change', async () => {
@@ -1815,7 +1820,7 @@ test('the driver records «Pago» and the deposit on the road, in cash or by tra
 	expect(await recordPayment(id, transfer, DRIVER)).toMatchObject({ created_by: 'driver' });
 	await fixture.advanceTo(id, 'OUT_FOR_PICKUP');
 	await recordPayment(id, { amount: '500.000' }, DRIVER);
-	expect(await detail(id)).toMatchObject({ paid: 1180000, balanceDue: 0, depositHeld: 200000 });
+	expect(await money(id)).toMatchObject({ paid: 1180000, balance: 0, depositReceived: 200000 });
 });
 
 test('the driver is refused off the road, with «Otro», a paid order and a complete deposit', async () => {
@@ -1918,16 +1923,12 @@ const fee = (source: string, amount: string) => ({
 
 test('owed to the client: payments net of refunds plus the deposit held; a fee from payments lowers it', async () => {
 	const id = await cancelledWithMoney();
-	expect(await detail(id)).toMatchObject({
-		orderTotal: 1500000,
-		balanceDue: 700000,
-		owedToClient: 1100000
-	});
+	expect(await money(id)).toMatchObject({ total: 1500000, paid: 800000, owedToClient: 1100000 });
 	await recordPayment(id, fee('INSTALLMENTS', '150.000'));
-	expect((await detail(id)).owedToClient).toBe(950000);
+	expect((await money(id)).owedToClient).toBe(950000);
 	await recordPayment(id, { concept: 'INSTALLMENT_REFUND', amount: '650.000' });
 	await recordPayment(id, { concept: 'DEPOSIT_REFUND', amount: '300.000' });
-	expect((await detail(id)).owedToClient).toBe(0);
+	expect((await money(id)).owedToClient).toBe(0);
 });
 
 test('«Retener de los pagos» and «Retener del depósito» write a pair that nets to 0, same date', async () => {
@@ -1955,7 +1956,7 @@ test('«Dinero nuevo» writes the fee alone, from the client', async () => {
 		payee: 'Luz Marina Restrepo'
 	});
 	expect(movementsOf(id)).toHaveLength(3);
-	expect((await detail(id)).owedToClient).toBe(1100000);
+	expect((await money(id)).owedToClient).toBe(1100000);
 });
 
 test("a retention above what its side holds is refused with the statement's message, and writes nothing", async () => {
@@ -2008,13 +2009,16 @@ test('a cancelled billed order stays in its cuenta, «Anulada», and is owed wha
 		balance: 0,
 		isVoid: true
 	});
-	const order = await detail(id);
-	expect(order.owedToClient).toBe(1500000);
-	expect(readOwedOnReceivable(order)?.text).toBe(
-		`A favor del cliente · cuenta de cobro Nº ${receivableId}: $1.500.000`
-	);
+	expect((await detail(id)).money.rows.map((row) => [row.label, row.amount])).toEqual([
+		['Total', 1500000],
+		['Pagado', 1500000],
+		['A favor del cliente', 1500000],
+		[`Cuenta de cobro Nº ${receivableId}`, null],
+		['Depósito acordado', 200000],
+		['Depósito recibido', 0]
+	]);
 	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
-	expect((await detail(id)).owedToClient).toBe(1700000);
+	expect((await money(id)).owedToClient).toBe(1700000);
 });
 
 test('«Retener de los pagos» on a cancelled billed order goes up to its own Pagado', async () => {
@@ -2029,16 +2033,21 @@ test('«Retener de los pagos» on a cancelled billed order goes up to its own Pa
 		errors: { amount: 'Supera lo pagado ($1.500.000).' }
 	});
 	await recordPayment(id, fee('INSTALLMENTS', '1.500.000'));
-	expect((await detail(id)).owedToClient).toBe(0);
+	expect((await money(id)).owedToClient).toBe(0);
 	expect((await getReceivableDetail(db, receivableId, SALES))?.balance).toBe(0);
 });
 
-test('an unbilled or uncancelled order has no «A favor del cliente» from a cuenta', async () => {
+test('only a cancelled order reads «A favor del cliente», and only a billed one names its cuenta', async () => {
 	const [billedId] = await billed();
 	const unbilled = await cancelledWithMoney();
-	expect(readOwedOnReceivable(await detail(billedId))).toBeNull();
-	expect(readOwedOnReceivable(await detail(unbilled))).toBeNull();
-	expect((await detail(unbilled)).owedToClient).toBe(1100000);
+	const billedMoney = await money(billedId);
+	expect(billedMoney).toHaveProperty('balance');
+	expect(billedMoney).toHaveProperty('receivable', null);
+	expect(billedMoney).not.toHaveProperty('owedToClient');
+	const unbilledMoney = await money(unbilled);
+	expect(unbilledMoney).toMatchObject({ owedToClient: 1100000 });
+	expect(unbilledMoney).not.toHaveProperty('balance');
+	expect(unbilledMoney).not.toHaveProperty('receivable');
 });
 
 test('the fee is only for a cancelled order, and only for the manager', async () => {
@@ -2084,7 +2093,7 @@ test('nothing blocks on the amounts: above the balance, what was paid, or the de
 	await recordPayment(id, { amount: '1.500.000' }, SALES);
 	await recordPayment(id, { concept: 'INSTALLMENT_REFUND', amount: '2.000.000' });
 	await recordPayment(id, { concept: 'DEPOSIT_REFUND', amount: '100.000' });
-	expect(await detail(id)).toMatchObject({ paid: -500000, depositHeld: -100000 });
+	expect(await money(id)).toMatchObject({ paid: -500000, depositReceived: -100000 });
 });
 
 test("the payment entry pre-fills from the client's and each carrier's saved account", async () => {
@@ -2449,10 +2458,10 @@ test('with an active incident, the office and the driver record a damage charge 
 	expect(JSON.parse(String(byDriver.attributes))).toMatchObject({
 		description: '2 sillas perdidas en el evento'
 	});
-	expect(await detail(id)).toMatchObject({
+	expect(await money(id)).toMatchObject({
 		paid: 1180000,
-		balanceDue: 0,
-		depositHeld: 200000,
+		balance: 0,
+		depositReceived: 200000,
 		damageCharged: 100000
 	});
 });
@@ -2469,10 +2478,10 @@ test('«Retener del depósito» writes the charge with its paired retention, no 
 	expect(JSON.parse(String(kept.attributes))).toMatchObject({
 		other_method: 'Retenido del depósito'
 	});
-	expect(await detail(id)).toMatchObject({
+	expect(await money(id)).toMatchObject({
 		paid: 1180000,
-		balanceDue: 0,
-		depositHeld: 50000,
+		balance: 0,
+		depositReceived: 50000,
 		damageCharged: 150000
 	});
 });
@@ -2490,7 +2499,7 @@ test('«Retener del depósito» is capped at the deposit held, and charging more
 	expect(movementsOf(id)).toHaveLength(2);
 	await recordPayment(id, damage('DEPOSIT', '200.000'));
 	await recordPayment(id, damage('NEW', '100.000'));
-	expect(await detail(id)).toMatchObject({ depositHeld: 0, damageCharged: 300000 });
+	expect(await money(id)).toMatchObject({ depositReceived: 0, damageCharged: 300000 });
 });
 
 test('a damage charge needs a description, and never comes from the payments', async () => {
@@ -2533,7 +2542,7 @@ test('the payment list pairs a deposit-sourced charge with its retention, and ea
 		movement_date: '2026-08-02'
 	};
 	expect(await recordOffset(db, offset, MANAGER)).toMatchObject({ ok: true });
-	expect((await detail(id)).damageCharged).toBe(30000);
+	expect((await money(id)).damageCharged).toBe(30000);
 });
 
 test('a new-money charge right after an ordinary deposit refund of the same amount pairs with nothing', async () => {
@@ -2559,11 +2568,7 @@ test('a damage charge stays out of Pagado, Saldo, what the client is owed and th
 		return orderId;
 	};
 	const id = await charged({ status: 'OUT_FOR_PICKUP' });
-	expect(await detail(id)).toMatchObject({
-		paid: 500000,
-		balanceDue: 680000,
-		damageCharged: 90000
-	});
+	expect(await money(id)).toMatchObject({ paid: 500000, balance: 680000, damageCharged: 90000 });
 	const issued = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
 	if (!issued.ok) {
 		throw new Error(issued.message);
@@ -2572,7 +2577,7 @@ test('a damage charge stays out of Pagado, Saldo, what the client is owed and th
 	expect(receivable).toMatchObject({ paid: 500000, balance: 680000 });
 	expect(receivable?.payments.map((payment) => payment.concept)).toEqual(['INSTALLMENT']);
 	const cancelled = await charged({ status: 'CANCELLED', cancelledFrom: 'OUT_FOR_DELIVERY' });
-	expect((await detail(cancelled)).owedToClient).toBe(700000);
+	expect((await money(cancelled)).owedToClient).toBe(700000);
 });
 
 test("cash from a damage charge counts on the driver's Efectivo por entregar; one kept from the deposit doesn't", async () => {

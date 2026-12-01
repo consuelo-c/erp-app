@@ -8,7 +8,6 @@ import {
 	isIncidentReportable,
 	isLegalTransition,
 	nextOperationalStatus,
-	readReceivableBalance,
 	formatRemisiones,
 	splitIntoColumnPages,
 	splitOrdersIntoPages
@@ -251,40 +250,6 @@ test("the concept lists every order's number", () => {
 	expect(formatRemisiones([1043])).toBe('Remisión 1043');
 	expect(formatRemisiones([1043, 1060])).toBe('Remisiones 1043 y 1060');
 	expect(formatRemisiones([1060, 1061, 1072])).toBe('Remisiones 1060, 1061 y 1072');
-});
-
-test('a billed order with a balance reads what is pending on its cuenta', () => {
-	expect(readReceivableBalance({ receivableId: 4794, receivableBalance: 500000 })).toEqual({
-		id: 4794,
-		text: 'Saldo pendiente en cuenta de cobro Nº 4794: $500.000',
-		label: 'Saldo pendiente en cuenta de cobro Nº 4794',
-		amount: '$500.000',
-		credit: 0
-	});
-});
-
-test('a billed order at 0 reads paid, with no amount', () => {
-	expect(readReceivableBalance({ receivableId: 4794, receivableBalance: 0 })).toEqual({
-		id: 4794,
-		text: 'Pagado · cuenta de cobro Nº 4794',
-		label: 'Pagado · cuenta de cobro Nº 4794',
-		amount: '',
-		credit: 0
-	});
-});
-
-test("a billed order below 0 reads paid and the client's credit", () => {
-	expect(readReceivableBalance({ receivableId: 4794, receivableBalance: -20000 })).toEqual({
-		id: 4794,
-		text: 'Pagado · cuenta de cobro Nº 4794 · Saldo a favor $20.000',
-		label: 'Pagado · cuenta de cobro Nº 4794',
-		amount: '',
-		credit: 20000
-	});
-});
-
-test('an unbilled order has no reading: it keeps its own balance', () => {
-	expect(readReceivableBalance({ receivableId: null, receivableBalance: null })).toBeNull();
 });
 
 // 8 December 2026 is a holiday in PAYROLL_HOLIDAYS.

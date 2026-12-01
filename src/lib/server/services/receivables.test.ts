@@ -875,7 +875,8 @@ function movementsOf(receivableId: number) {
 }
 
 async function balanceDueOf(orderId: number) {
-	return (await getOrderDetail(db, orderId, MANAGER))?.balanceDue;
+	const order = await getOrderDetail(db, orderId, MANAGER);
+	return order?.money.rows.find((row) => 'balance' === row.kind)?.amount;
 }
 
 test('a payment lands on each order with a Saldo, for its Saldo, tied to the cuenta, whatever concept is posted', async () => {

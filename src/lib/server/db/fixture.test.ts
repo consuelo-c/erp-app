@@ -215,7 +215,11 @@ test('a payment shows on the order balance and in the cash book', async () => {
 	const total = (await getOrderDetail(db, id, SALES))!.orderTotal;
 	const movement = await payment(id, { amount: '4.000' });
 	const read = await getOrderDetail(db, id, SALES);
-	expect(read).toMatchObject({ paid: 4000, balanceDue: total - 4000 });
+	expect(read!.money.rows.slice(0, 3).map((row) => row.amount)).toEqual([
+		total,
+		4000,
+		total - 4000
+	]);
 	expect(read!.payments).toMatchObject([{ id: movement, concept: 'INSTALLMENT', amount: 4000 }]);
 	const { entries } = await getCashBook(db, {}, MANAGER);
 	expect(entries).toMatchObject([{ id: movement, amount: 4000 }]);

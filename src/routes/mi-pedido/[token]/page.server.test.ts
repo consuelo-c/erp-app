@@ -139,12 +139,7 @@ test("the load sends neither the client's phone nor username: its keys, listed",
 			'orderTotal',
 			'depositAmount',
 			'depositHeld',
-			'paid',
-			'balanceDue',
-			'damageCharged',
-			'owedToClient',
 			'receivableId',
-			'receivableBalance',
 			'money'
 		].sort()
 	);

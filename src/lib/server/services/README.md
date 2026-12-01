@@ -11,3 +11,4 @@ The rule (with the rest in [`.claude/rules/server.md`](../../../../.claude/rules
 - Lists use `../query.ts` (`optional`, `searchTextSchema`, `containing`, `foldedSql`, `paginate`).
 - A detail read a ticket touches returns `allows`, each action's `null` or Spanish refusal, by the same rule its write refuses with.
 - Every write goes through `auditedInsert` / `auditedUpdate` (`../audit.ts`), and their statements run in a single `db.batch()`, so the row and its `events` row can't drift apart.
+- An order's money is read only through `order-money.ts`' statement (`money` on `getOrderDetail` and `getPublicOrder`): screens render its rows, Pago and the payment checks read its `concepts`. Payments are recorded only on orders: a cuenta de cobro takes no payments of its own, and paying it writes one «Pago» per order.
