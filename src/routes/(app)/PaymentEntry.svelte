@@ -31,6 +31,7 @@
 	import { parsePesos } from '$lib/payroll';
 	import type { PaymentMethod } from '$lib/server/services/cash';
 	import type { ActiveIncident } from '$lib/server/services/incidents';
+	import type { MoneySource, MoneyStatement } from '$lib/server/services/order-money';
 	import type { PayableCarrier } from '$lib/server/services/orders';
 
 	// The payment entry of an order, of a cuenta de cobro and of Despachos: a sheet over it, its own
@@ -59,16 +60,15 @@
 		carriers?: PayableCarrier[];
 		today: string;
 		form: { message?: string; errors?: Record<string, string> } | null | undefined;
-		/** What Valor starts at under a concept; picking another fills it again. */
-		pendingOf: (concept: OrderPaymentConcept) => number;
+		/**
+		 * The statement's word on each offered concept: what Valor starts at (picking another fills it
+		 * again), the limit the confirmation warns over, and what a retaining concept's sides can keep.
+		 */
+		money: Partial<MoneyStatement['concepts']>;
 		/** Why Valor can't be changed from what it starts at under a concept. */
 		amountLockNoteOf?: (concept: OrderPaymentConcept) => string | undefined;
-		/** What the confirmation warns about, without blocking. */
-		warningOf?: (concept: OrderPaymentConcept, amount: number) => string | null;
 		/** The order's active incidents, which a «Cobro por novedad» charges for. */
 		activeIncidents?: ActiveIncident[];
-		/** What «Retener del depósito» can keep, at most. */
-		depositHeld?: number;
 	};
 
 	let {
@@ -87,11 +87,9 @@
 		carriers = [],
 		today,
 		form,
-		pendingOf,
+		money,
 		amountLockNoteOf,
-		warningOf,
-		activeIncidents = [],
-		depositHeld = 0
+		activeIncidents = []
 	}: Props = $props();
 
 	let entered = $state<FormData | null>(null);
@@ -115,13 +113,22 @@
 	const carrier = $derived(carriers.find((option) => option.trip === trip) ?? carriers[0]);
 	const payee = $derived(isCarrierPayment ? typed('payee', carrier.name) : clientName);
 	const amount = $derived(parsePesos(typed('amount', '')));
-	const pending = $derived(pendingOf(concept));
-	const warning = $derived(warningOf?.(concept, amount) ?? null);
-	const overDeposit = $derived(
-		isRetained && amount > depositHeld
-			? `Supera el depósito recibido (${formatPesos(depositHeld)}). Cobra el resto con «Dinero nuevo».`
-			: null
+	const conceptMoney = $derived(money[concept]);
+	const pending = $derived(conceptMoney?.pending ?? 0);
+	const limit = $derived(conceptMoney?.limit ?? null);
+	// Over the limit only warns: the confirmation says so, and saving goes on.
+	const warning = $derived(
+		null !== limit && amount > limit ? (conceptMoney?.overLimitMessage ?? null) : null
 	);
+	const depositKept = $derived(money.DAMAGE_CHARGE?.sources.DEPOSIT.cap ?? 0);
+	// What the side a fee or a damage charge is kept from holds: over it, the service refuses.
+	const source = $derived.by((): MoneySource | undefined => {
+		if (isFee) {
+			return 'NEW' === feeSource ? undefined : money.CANCELLATION_FEE?.sources[feeSource];
+		}
+		return isRetained ? money.DAMAGE_CHARGE?.sources.DEPOSIT : undefined;
+	});
+	const overSource = $derived(undefined !== source && amount > source.cap ? source.message : null);
 
 	// «6 × Silla Tiffany dorada · Perdido · Responsable: Cliente», each active incident in turn.
 	function describeIncident(incident: ActiveIncident): string {
@@ -218,7 +225,7 @@
 					legend="¿De dónde sale?"
 					layout="stack"
 					hint={isRetained
-						? `Se queda con parte del depósito recibido (${formatPesos(depositHeld)}): el depósito baja y lo retenido pasa a ser ingreso.`
+						? `Se queda con parte del depósito recibido (${formatPesos(depositKept)}): el depósito baja y lo retenido pasa a ser ingreso.`
 						: undefined}
 				>
 					{#each sources as value (value)}
@@ -334,8 +341,8 @@
 					/>
 				</Field>
 			</div>
-			{#if overDeposit}
-				<Notice tone="warning">{overDeposit}</Notice>
+			{#if overSource}
+				<Notice tone="warning">{overSource}</Notice>
 			{/if}
 
 			<Field label="Notas (opcional)" id="notes">
@@ -354,7 +361,7 @@
 		{/if}
 
 		<div class="screen__action">
-			<Button type="button" disabled={isOffline || null !== overDeposit} onclick={askToConfirm}>
+			<Button type="button" disabled={isOffline || null !== overSource} onclick={askToConfirm}>
 				Guardar pago
 			</Button>
 		</div>

@@ -22,6 +22,8 @@
 	clientName={receivable.client.name}
 	today={data.today}
 	{form}
-	pendingOf={() => receivable.balance}
+	money={{
+		INSTALLMENT: { pending: receivable.balance, limit: null, overLimitMessage: null, refusal: null }
+	}}
 	amountLockNoteOf={() => 'La cuenta de cobro se paga completa.'}
 />

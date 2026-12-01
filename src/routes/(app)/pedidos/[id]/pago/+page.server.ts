@@ -13,7 +13,7 @@ import {
 import { listActiveIncidents } from '$lib/server/services/incidents';
 import type { Actions, PageServerLoad } from './$types';
 
-// The payment entry: the order's balances for the confirmation's warnings, the accounts Cuenta de
+// The payment entry: the order's money statement, which Valor and the warnings read, the accounts Cuenta de
 // destino is pre-filled from, and its concepts. With none to offer, back to the order.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.orders);

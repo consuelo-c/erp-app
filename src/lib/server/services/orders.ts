@@ -2016,14 +2016,15 @@ function retentionOf(
 export function offeredPaymentConcepts(order: OrderDetail, actor: Actor): OrderPaymentConcept[] {
 	const isOffice = hasAnyRole(actor, POLICIES.orders);
 	const canPayOut = hasAnyRole(actor, POLICIES.paysOut);
+	const { concepts } = order.money;
 	const offered: Record<OrderPaymentConcept, boolean> = {
-		INSTALLMENT: isOffice && null === order.receivableId && 0 < order.balanceDue,
-		SECURITY_DEPOSIT: isOffice && order.depositHeld < order.depositAmount,
+		INSTALLMENT: isOffice && null === concepts.INSTALLMENT.refusal,
+		SECURITY_DEPOSIT: isOffice && 0 < concepts.SECURITY_DEPOSIT.pending,
 		INSTALLMENT_REFUND: canPayOut,
 		DEPOSIT_REFUND: canPayOut,
 		CARRIER_PAYMENT: canPayOut && 0 < carriersOf(order).length,
 		CANCELLATION_FEE: canPayOut && 'CANCELLED' === order.status,
-		DAMAGE_CHARGE: isOffice && order.hasIncident
+		DAMAGE_CHARGE: isOffice && null === concepts.DAMAGE_CHARGE.refusal
 	};
 	return ORDER_PAYMENT_CONCEPTS.filter((concept) => offered[concept]);
 }
