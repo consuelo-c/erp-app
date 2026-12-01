@@ -34,6 +34,10 @@ A printed sheet (order, quote, receipt, payroll slip), drawn in frames like a sc
 **Priced document**:
 A quote or an order: a client's snapshot, its lines at frozen prices, and the totals they make. An order adds its trips, its money and its status; a quote adds its validity.
 
+**Transportador externo**:
+A carrier the company hires to move an order's products to or from the client. A carrier the client hires isn't one: that trip counts as the client's.
+_Avoid_: Carrier the client hires
+
 ## Money
 
 **Cuenta de cobro**:
