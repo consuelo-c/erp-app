@@ -7,22 +7,14 @@
 		CLIENT_RETURN_METHOD_LABELS,
 		ORDER_STATUS_LABELS
 	} from '$lib/labels';
-	import { depositReceivedOfAgreed, readReceivableBalance } from '$lib/orders';
 	import type { PageProps } from './$types';
 
 	// «Su pedido»: the order as the client holds it on paper, read-only. The event's date only,
 	// never the trips' or times; the method as the client sees it, never who carries it; the
-	// printout's figures; the terms and conditions last.
+	// money statement the office reads; the terms and conditions last.
 	let { data }: PageProps = $props();
 
 	const order = $derived(data.order);
-	const receivable = $derived(readReceivableBalance(order));
-	// Cancelled, nothing is delivered: what's left is what the company holds, never an overpayment.
-	const isCancelledUnbilled = $derived(null === receivable && 'CANCELLED' === order.status);
-	const credit = $derived(receivable?.credit ?? -order.balanceDue);
-	// Over the order's own total: a billed order's credit is over its cuenta's.
-	const isPaidOverTotal = $derived(null === receivable && !isCancelledUnbilled && credit > 0);
-	const deposit = $derived(depositReceivedOfAgreed(order));
 </script>
 
 <svelte:head>
@@ -98,44 +90,19 @@
 	<li class="detail-list__row--plain">
 		<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
 	</li>
-	<li class="detail-list__row--strong">
-		<span>Total</span><span>{formatPesos(order.orderTotal)}</span>
-	</li>
-	{#if deposit}
-		<li class="detail-list__row--plain"><span>Depósito</span><span>{deposit}</span></li>
-	{/if}
-	{#if null === receivable}
-		<li class="detail-list__row--plain">
-			<span>Pagado</span><span>{formatBalance(order.paid)}</span>
+	{#each order.money.rows as row (row.kind)}
+		<li
+			class={[
+				row.isStrong ? 'detail-list__row--strong' : 'detail-list__row--plain',
+				'depositAgreed' === row.kind && 'deposit'
+			]}
+		>
+			<span>{row.label}</span><span class={{ credit: 'owedToClient' === row.kind }}
+				>{null === row.amount ? '' : formatBalance(row.amount)}</span
+			>
 		</li>
-	{:else}
-		<li class="detail-list__row--strong">
-			<span>{receivable.label}</span><span>{receivable.amount}</span>
-		</li>
-	{/if}
-	{#if isCancelledUnbilled}
-		<li class="detail-list__row--strong">
-			<span>Saldo a su favor</span><span class="credit">{formatPesos(order.owedToClient)}</span>
-		</li>
-	{:else if credit > 0}
-		<li class="detail-list__row--strong">
-			<span>Saldo a su favor</span><span class="credit">{formatPesos(credit)}</span>
-		</li>
-	{:else if null === receivable}
-		<li class="detail-list__row--strong">
-			<span>Saldo</span><span>{formatPesos(order.balanceDue)}</span>
-		</li>
-	{/if}
-	<!-- Apart from the rental's Total and Saldo: what was charged for damaged or lost products. -->
-	{#if 0 !== order.damageCharged}
-		<li class="detail-list__row--plain">
-			<span>Cobrado por novedades</span><span>{formatBalance(order.damageCharged)}</span>
-		</li>
-	{/if}
+	{/each}
 </ul>
-{#if isPaidOverTotal}
-	<p class="note credit-note">Pagó {formatPesos(credit)} más del total del pedido.</p>
-{/if}
 
 {#if data.terms}
 	<h2 class="section-title terms-title">Términos y condiciones</h2>
@@ -181,7 +148,7 @@
 		color: var(--success-fg);
 	}
 
-	.credit-note {
+	.deposit {
 		margin-top: var(--space-4);
 	}
 
