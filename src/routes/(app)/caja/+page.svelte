@@ -96,25 +96,25 @@
 		current: filters.method ?? ''
 	});
 
-	// The link: the order or cuenta de cobro it belongs to, the payroll week it pays, or a standalone
-	// movement's party.
+	// The link: the cuenta de cobro whose payment it's part of, else the order it belongs to, the
+	// payroll week it pays, or a standalone movement's party.
 	function link(entry: CashBookEntry): string {
-		if (null !== entry.orderId) {
-			return `pedido #${entry.orderId}`;
-		}
 		if (null !== entry.receivableId) {
 			return `cuenta de cobro Nº ${entry.receivableId}`;
+		}
+		if (null !== entry.orderId) {
+			return `pedido #${entry.orderId}`;
 		}
 		return null === entry.weekNumber ? (entry.payee ?? '') : `Semana ${entry.weekNumber}`;
 	}
 
 	// Where its link opens, when it has somewhere to.
 	function originHref(entry: CashBookEntry): string | undefined {
-		if (null !== entry.orderId) {
-			return resolve('/(app)/pedidos/[id]', { id: String(entry.orderId) });
-		}
 		if (null !== entry.receivableId) {
 			return resolve('/(app)/cuentas-de-cobro/[id]', { id: String(entry.receivableId) });
+		}
+		if (null !== entry.orderId) {
+			return resolve('/(app)/pedidos/[id]', { id: String(entry.orderId) });
 		}
 		return undefined;
 	}
@@ -183,11 +183,11 @@
 	// A PAYROLL movement says which week it paid, an order's which order, a cuenta's which cuenta.
 	function detailTitle(detail: MovementDetail): string {
 		const concept = CASH_CONCEPT_LABELS[detail.concept];
-		if (null !== detail.orderId) {
-			return `${concept} · #${detail.orderId}`;
-		}
 		if (null !== detail.receivableId) {
 			return `${concept} · Nº ${detail.receivableId}`;
+		}
+		if (null !== detail.orderId) {
+			return `${concept} · #${detail.orderId}`;
 		}
 		return null === detail.weekNumber ? concept : `${concept} · semana ${detail.weekNumber}`;
 	}
@@ -566,15 +566,15 @@
 											</td>
 											<td>{PAYMENT_METHOD_LABELS[entry.method]}</td>
 											<td>
-												{#if null !== entry.orderId}
-													<a href={resolve('/(app)/pedidos/[id]', { id: String(entry.orderId) })}
-														>{link(entry)}</a
-													>
-												{:else if null !== entry.receivableId}
+												{#if null !== entry.receivableId}
 													<a
 														href={resolve('/(app)/cuentas-de-cobro/[id]', {
 															id: String(entry.receivableId)
 														})}>{link(entry)}</a
+													>
+												{:else if null !== entry.orderId}
+													<a href={resolve('/(app)/pedidos/[id]', { id: String(entry.orderId) })}
+														>{link(entry)}</a
 													>
 												{:else}
 													{link(entry)}

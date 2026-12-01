@@ -119,8 +119,12 @@ async function listGroups(
 	return groupByEntity(results);
 }
 
-// An order's or a cuenta de cobro's movements share a group; a standalone one shares its offset's.
-function groupKey(row: MovementRow): string {
+// A cuenta de cobro's payment, across its orders, is one group; any other movement of an order
+// shares the order's; a standalone one shares its offset's.
+function groupKey(row: MovementRow, receivableId: number | null): string {
+	if (null !== receivableId) {
+		return `RECEIVABLE:${receivableId}`;
+	}
 	return null === row.entity_type
 		? `movement:${row.reverses_id ?? row.id}`
 		: `${row.entity_type}:${row.entity_id}`;
@@ -129,10 +133,12 @@ function groupKey(row: MovementRow): string {
 function groupByEntity(rows: MovementRow[]): StatementGroup[] {
 	const groups = new Map<string, StatementGroup>();
 	for (const row of rows) {
-		const key = groupKey(row);
+		const attributes = movementAttributesSchema.parse(JSON.parse(row.attributes));
+		const receivableId = attributes.receivable_id ?? null;
+		const key = groupKey(row, receivableId);
 		const group = groups.get(key) ?? {
-			orderId: 'ORDER' === row.entity_type ? row.entity_id : null,
-			receivableId: 'RECEIVABLE' === row.entity_type ? row.entity_id : null,
+			orderId: null === receivableId && 'ORDER' === row.entity_type ? row.entity_id : null,
+			receivableId,
 			movements: []
 		};
 		group.movements.push({
@@ -143,7 +149,7 @@ function groupByEntity(rows: MovementRow[]): StatementGroup[] {
 			movementDate: row.movement_date,
 			receiptNumber: row.receipt_number,
 			isCounted: 'CASH' === row.payment_method,
-			description: movementAttributesSchema.parse(JSON.parse(row.attributes)).description ?? null,
+			description: attributes.description ?? null,
 			recordedBy: row.created_by
 		});
 		groups.set(key, group);

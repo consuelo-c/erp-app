@@ -8,7 +8,7 @@ import { calculateOrderTotals, receivableLine } from '$lib/orders';
 import { createMemoryD1 } from './memory-d1';
 import { MANAGER } from './fixture';
 import { openWeek } from '../services/payroll';
-import { movementSchema } from '../services/cash';
+import { getCashBook, movementSchema } from '../services/cash';
 import { SETTINGS } from '$lib/settings';
 import { contactAttributesSchema, isAutoDocument } from '../services/contacts';
 import { employeeAttributesSchema } from '../services/employees';
@@ -505,11 +505,14 @@ test("#1072 is Postobón's too, COMPLETED and unbilled", () => {
 	expect(unbilled?.client_id).toBe(billed?.client_id);
 });
 
-test("Nº 4795 bills Postobón's cancelled #1073 alone, paid: «Anulada», and #1073 is owed it", async () => {
+test("Nº 4795 bills Postobón's cancelled #1073 alone, paid on it: «Anulada», and #1073 is owed it", async () => {
 	const db = openSeededD1();
 	const receivable = await getReceivableDetail(db, 4795, MANAGER);
-	expect(receivable).toMatchObject({ total: 0, paid: 770000, balance: -770000, isVoid: true });
+	expect(receivable).toMatchObject({ total: 0, paid: 770000, balance: 0, isVoid: true });
 	expect(receivable?.orders).toEqual([expect.objectContaining({ id: 1073, isCancelled: true })]);
+	expect(receivable?.payments).toMatchObject([{ id: 18, orderId: 1073, amount: 770000 }]);
+	const { entries } = await getCashBook(db, { from: '2026-10-12', to: '2026-10-12' }, MANAGER);
+	expect(entries).toMatchObject([{ id: 18, orderId: 1073, receivableId: 4795 }]);
 	const order = await getOrderDetail(db, 1073, MANAGER);
 	expect(order).toMatchObject({ status: 'CANCELLED', receivableId: 4795, owedToClient: 770000 });
 });

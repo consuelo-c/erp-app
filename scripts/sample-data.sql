@@ -486,8 +486,10 @@ ON CONFLICT (id) DO NOTHING;
 -- #1035, #1009 paid in two, #1012 paid with its deposit given back, #1004 cancelled and refunded.
 -- October's standalone ones include an expense typed as $850.000, its offset and the right one.
 -- Nº 4794 has no payment: a cuenta de cobro is paid once and in full, so it's left to try it. Nº
--- 4795 was paid in full by transfer before #1073 was cancelled: the client's credit. #1074's advance,
--- paid on the order before it was billed, counts as paid on Nº 4796.
+-- 4795 was paid in full by transfer before #1073 was cancelled: the client's credit. A cuenta takes
+-- no payment of its own: its payment is one INSTALLMENT per order with a Saldo (here #1073 alone),
+-- each carrying the cuenta and the payment's shared key. #1074's advance, paid on the order before
+-- it was billed, counts as paid on Nº 4796.
 -- `receipt_number` per sign as the cash service's INSERT works it out, each sign's highest plus one,
 -- here in id order; explicit ids, so a second run finds them and `reverses_id` can name its original.
 INSERT INTO cash_movements (id, concept, payment_method, amount, movement_date, entity_type, entity_id, payee, attributes, reverses_id, receipt_number, created_at, created_by, updated_at, updated_by)
@@ -513,7 +515,7 @@ FROM (VALUES
 	(15, 'OTHER_EXPENSE', 'CASH', 850000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega","notes":"El valor era $85.000"}', 14),
 	(16, 'OTHER_EXPENSE', 'CASH', -85000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega"}', NULL),
 	(17, 'OTHER_EXPENSE', 'TRANSFER', -320000, '2026-10-20', NULL, NULL, 'EPM', '{"description":"Servicios públicos de la bodega, septiembre","bank_account":"Convenio EPM 0045821"}', NULL),
-	(18, 'INSTALLMENT', 'TRANSFER', 770000, '2026-10-12', 'RECEIVABLE', 4795, 'Postobón S.A.', '{"bank_account":"Bancolombia"}', NULL),
+	(18, 'INSTALLMENT', 'TRANSFER', 770000, '2026-10-12', 'ORDER', 1073, 'Postobón S.A.', '{"bank_account":"Bancolombia","receivable_id":4795,"receivable_payment":"sample-4795-1"}', NULL),
 	(19, 'INSTALLMENT', 'TRANSFER', 300000, '2026-10-13', 'ORDER', 1074, 'Postobón S.A.', '{"bank_account":"Bancolombia"}', NULL)
 ) AS sample
 WHERE NOT EXISTS (SELECT 1 FROM cash_movements WHERE cash_movements.id = sample.column1)

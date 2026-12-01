@@ -1,7 +1,7 @@
 // An order's money, read in SQL: the fragments the reads that select over `orders` use. The concept
 // list of a client's installments is written here and nowhere else.
 
-/** Kept only until `RECEIVABLE_PAID_MOVEMENT_SQL` folds into the cuenta's sums over its orders. */
+/** A client's installments and their refunds: the cuenta de cobro's detail lists them by these too. */
 export const INSTALLMENT_CONCEPTS_SQL = `('INSTALLMENT', 'INSTALLMENT_REFUND')`;
 
 /** Over `orders` in the caller's query: its installments net of their refunds. */

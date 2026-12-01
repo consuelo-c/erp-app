@@ -8,6 +8,7 @@ import { recordMovement, recordOffset } from './cash';
 import { getCashStatement, listPeopleWithTab, recordHandover } from './cash-handovers';
 import { createLogin, deactivateLogin } from './logins';
 import { recordOrderPayment } from './orders';
+import { recordReceivablePayment } from './receivables';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -83,6 +84,34 @@ test("the manager's offset of the person's movement comes off their tab, not the
 	const offset = { reverses_id: String(collected), payment_method: 'CASH' };
 	await recordOffset(db, { ...offset, movement_date: '2026-11-20' }, MANAGER);
 	expect((await getCashStatement(db, today(), driver))?.pending).toBe(0);
+});
+
+test("a cuenta de cobro's payment taken in cash is one group under the cuenta, on its taker's tab", async () => {
+	const sales = await fixture.employee({ roles: ['SALES'] });
+	const client = await fixture.contact();
+	const line = async () => [{ product_id: await fixture.product(), qty: 1, unit_price: 300_000 }];
+	const first = await fixture.order({ client_id: client, order_items: await line() });
+	const second = await fixture.order({ client_id: client, order_items: await line() });
+	const receivableId = await fixture.receivable([first, second]);
+	const payment = {
+		id: String(receivableId),
+		payment_method: 'CASH',
+		amount: '600.000',
+		movement_date: '2026-11-20'
+	};
+	expect(await recordReceivablePayment(db, payment, sales)).toMatchObject({ ok: true });
+	const statement = await getCashStatement(db, { ...today(), username: sales.username }, sales);
+	expect(statement?.pending).toBe(600000);
+	expect(statement?.groups).toMatchObject([
+		{
+			orderId: null,
+			receivableId,
+			movements: [
+				{ concept: 'INSTALLMENT', amount: 300000 },
+				{ concept: 'INSTALLMENT', amount: 300000 }
+			]
+		}
+	]);
 });
 
 type HandoverRow = { username: string; amount: number; date: string; note?: string };

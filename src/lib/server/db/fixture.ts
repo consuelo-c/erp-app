@@ -19,6 +19,7 @@ import {
 } from '../services/orders';
 import { createProduct, getProduct, updateProduct } from '../services/products';
 import { convertQuote, createQuote } from '../services/quotes';
+import { issueReceivable } from '../services/receivables';
 import { createMemoryD1 } from './memory-d1';
 
 /** A partial of a service's own input, as its form posts it: merged over the builder's defaults. */
@@ -278,6 +279,16 @@ async function payment({ db }: Context, orderId: number, fields: Fields = {}): P
 	return savedId('payment', await recordOrderPayment(db, { ...defaults, ...fields }, MANAGER));
 }
 
+/** A cuenta de cobro billing `orderIds`, issued through «Emitir cuenta de cobro». */
+async function receivable(
+	{ db }: Context,
+	orderIds: number[],
+	fields: Fields = {}
+): Promise<number> {
+	const input = { orders: orderIds, payment_terms: 'Contado', ...fields };
+	return savedId('receivable', await issueReceivable(db, input, MANAGER));
+}
+
 // On payroll since 2024, so any week a test settles finds them employed.
 async function hire({ db, next }: Context, fields: Fields): Promise<number> {
 	const number = next();
@@ -339,6 +350,7 @@ export function createFixture({ catalog = false }: { catalog?: boolean } = {}) {
 		editProduct: (id: number, changes: Fields, actor: Actor = MANAGER) =>
 			editProduct(context, { id, changes, actor }),
 		payment: (orderId: number, fields?: Fields) => payment(context, orderId, fields),
+		receivable: (orderIds: number[], fields?: Fields) => receivable(context, orderIds, fields),
 		employee: (fields: EmployeeFields) => employee(context, fields)
 	};
 }

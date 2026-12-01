@@ -12,14 +12,11 @@ import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, type Diff } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 import { optional, paginate, searchTextSchema } from '../query';
-import { recordLinkedMovement } from './cash';
+import { recordReceivableInstallments } from './cash';
 import { contactAttributesSchema, isAutoDocument, searchClause } from './contacts';
+import { BALANCE_DUE_SQL, INSTALLMENT_CONCEPTS_SQL, NET_INSTALLMENTS_SQL } from './order-money';
 import {
 	orderItemsSchema,
-	RECEIVABLE_BALANCE_SQL,
-	RECEIVABLE_PAID_MOVEMENT_SQL,
-	RECEIVABLE_PAID_SQL,
-	RECEIVABLE_TOTAL_SQL,
 	toPayment,
 	type OrderItem,
 	type OrderPayment,
@@ -287,36 +284,46 @@ export async function updateReceivable(
 
 const paymentInputSchema = z.object({ id: idSchema, amount: z.string().default('') });
 
-// A cuenta is paid once and in full: only its whole balance, and nothing once it's paid.
-async function paymentRefusal(
-	db: D1Database,
-	receivableId: number,
-	typedAmount: string
-): Promise<Refusal | null> {
-	const row = await db
+type Share = { orderId: number; amount: number };
+
+// What each of the cuenta's orders still owes, its Saldo; a CANCELLED one owes nothing.
+async function findShares(db: D1Database, receivableId: number): Promise<Share[]> {
+	const { results } = await db
 		.prepare(
-			`select ${RECEIVABLE_BALANCE_SQL} as balance, ${RECEIVABLE_VOID_SQL} as is_void
-			from receivables where id = ?`
+			`select id as orderId, ${BALANCE_DUE_SQL} as amount from orders
+			where receivable_id = ? and status <> 'CANCELLED' order by id`
 		)
 		.bind(receivableId)
-		.first<{ balance: number; is_void: number }>();
-	const balance = row?.balance ?? 0;
-	if (1 === row?.is_void) {
+		.all<Share>();
+	return results;
+}
+
+// A cuenta is paid once and in full: only its whole balance, and nothing once it's paid. An order
+// paid over its total would need the split to place a credit, so it's corrected first.
+function paymentRefusal(shares: Share[], typedAmount: string): Refusal | null {
+	if (0 === shares.length) {
 		return messageRefusal('Esta cuenta de cobro está anulada.');
 	}
-	if (balance <= 0) {
+	const overpaid = shares.find(({ amount }) => amount < 0);
+	if (undefined !== overpaid) {
+		return messageRefusal(
+			`El pedido #${overpaid.orderId} quedó pagado de más: corrígelo antes de pagar la cuenta.`
+		);
+	}
+	const balance = shares.reduce((sum, { amount }) => sum + amount, 0);
+	if (0 === balance) {
 		return messageRefusal('Esta cuenta de cobro ya está pagada.');
 	}
 	if (parsePesos(typedAmount) === balance) {
 		return null;
 	}
-	const message = `La cuenta de cobro se paga completa: ${formatPesos(balance)}.`;
-	return messageRefusal(message);
+	return messageRefusal(`La cuenta de cobro se paga completa: ${formatPesos(balance)}.`);
 }
 
 /**
- * «Registrar pago»: one movement on the cuenta, never split across its orders, whatever the form
- * posts as its concept. `payee` copies the client's current name.
+ * «Registrar pago»: the cuenta takes no payment of its own. The whole balance, typed once, lands as
+ * one INSTALLMENT on each order with a Saldo, for that Saldo, whatever the form posts as its concept.
+ * `payee` copies the client's current name. Returns the first movement's id.
  */
 export async function recordReceivablePayment(
 	db: D1Database,
@@ -332,23 +339,24 @@ export async function recordReceivablePayment(
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	const refusal = await paymentRefusal(db, row.id, parsed.data.amount);
+	const shares = await findShares(db, row.id);
+	const refusal = paymentRefusal(shares, parsed.data.amount);
 	if (null !== refusal) {
 		return refusal;
 	}
 	const { name: payee } = await findClient(db, row.client_id);
-	const link = {
-		concept: 'INSTALLMENT',
-		entityType: 'RECEIVABLE',
-		entityId: row.id,
-		payee
-	} as const;
-	return recordLinkedMovement(db, { form: input, ...link }, actor);
+	const payment = {
+		form: input,
+		receivableId: row.id,
+		payee,
+		shares: shares.filter(({ amount }) => 0 < amount)
+	};
+	return recordReceivableInstallments(db, payment, actor);
 }
 
 export type ReceivablePayment = OrderPayment & {
-	/** The order it was recorded on, or null when it's the cuenta's own. */
-	orderId: number | null;
+	/** The order it was recorded on: a cuenta takes no payment of its own. */
+	orderId: number;
 };
 
 export type ReceivableOrder = {
@@ -361,6 +369,18 @@ export type ReceivableOrder = {
 /** Over `receivables` in the caller's query: 1 when every one of its orders is CANCELLED, «Anulada». */
 const RECEIVABLE_VOID_SQL = `not exists (select 1 from orders
 	where receivable_id = receivables.id and status <> 'CANCELLED')`;
+
+// The cuenta's figures are its orders': a CANCELLED order stays in it but adds nothing to its total
+// or balance, and its payments still count as paid.
+const RECEIVABLE_TOTAL_SQL = `coalesce((select sum(order_total) from orders
+	where receivable_id = receivables.id and status <> 'CANCELLED'), 0)`;
+
+const RECEIVABLE_PAID_SQL = `coalesce((select sum(${NET_INSTALLMENTS_SQL}) from orders
+	where receivable_id = receivables.id), 0)`;
+
+/** The non-cancelled orders' Saldo: negative is the client's credit. */
+const RECEIVABLE_BALANCE_SQL = `coalesce((select sum(${BALANCE_DUE_SQL}) from orders
+	where receivable_id = receivables.id and status <> 'CANCELLED'), 0)`;
 
 export type ReceivableClient = {
 	name: string;
@@ -430,13 +450,13 @@ async function findPayments(db: D1Database, id: number): Promise<ReceivablePayme
 			`select cash_movements.id, movement_date, concept, amount, payment_method,
 			json_extract(cash_movements.attributes, '$.other_method') as other_method, payee,
 			receipt_number, json_extract(cash_movements.attributes, '$.description') as description,
-			iif('ORDER' = entity_type, entity_id, null) as order_id
-			from cash_movements join receivables on receivables.id = ?
-			where ${RECEIVABLE_PAID_MOVEMENT_SQL}
-			order by movement_date, cash_movements.id`
+			entity_id as order_id from cash_movements
+			where entity_type = 'ORDER' and concept in ${INSTALLMENT_CONCEPTS_SQL}
+			and entity_id in (select id from orders where receivable_id = ?)
+			order by movement_date, id`
 		)
 		.bind(id)
-		.all<PaymentRow & { order_id: number | null }>();
+		.all<PaymentRow & { order_id: number }>();
 	return results.map((row) => ({ ...toPayment(row), orderId: row.order_id }));
 }
 

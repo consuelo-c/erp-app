@@ -758,6 +758,28 @@ describe('getProfitAndLoss', () => {
 		return orderId;
 	}
 
+	test("Recaudado counts a cuenta de cobro's payment once, split across its orders", async () => {
+		const client = await fixture.contact();
+		const line = async (price: number) => [
+			{ product_id: await fixture.product(), qty: 1, unit_price: price }
+		];
+		const first = await sale({ client_id: client, order_items: await line(300_000) });
+		const second = await sale({ client_id: client, order_items: await line(200_000) });
+		await pay(first, { concept: 'INSTALLMENT', amount: 50_000, date: '2026-10-30' });
+		const cuenta = await fixture.receivable([first, second]);
+		const payment = {
+			id: String(cuenta),
+			payment_method: 'TRANSFER',
+			amount: '450000',
+			movement_date: '2026-11-12'
+		};
+		savedId(await recordReceivablePayment(db, payment, MANAGER));
+
+		const report = await getProfitAndLoss(db, NOVEMBER, MANAGER);
+
+		expect(report.income.collected.amount).toBe(450_000);
+	});
+
 	test('Recaudado nets payments, payment refunds and cancellation fees by movement date, offsets included', async () => {
 		const order = await sale();
 		const cancelled = await sale({ status: 'CANCELLED' });

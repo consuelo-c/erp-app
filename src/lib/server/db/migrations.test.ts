@@ -402,15 +402,16 @@ test('receipt_number is required and unique per sign', () => {
 	expect(() => insert(-50, null)).toThrow(/NOT NULL/);
 });
 
-test('cash_movements: an INSTALLMENT links to an order or a cuenta de cobro, nothing else does', () => {
-	insertMovement({ concept: 'INSTALLMENT', amount: 100, entityType: 'RECEIVABLE' });
-	insertMovement({ concept: 'INSTALLMENT', amount: -100, entityType: 'RECEIVABLE', reversesId: 1 });
+test('cash_movements: an INSTALLMENT links to an order only, a cuenta de cobro takes none', () => {
 	insertMovement({ concept: 'INSTALLMENT', amount: 100, entityType: 'ORDER' });
+	insertMovement({ concept: 'INSTALLMENT', amount: -100, entityType: 'ORDER', reversesId: 1 });
 	const refused = [
+		{ concept: 'INSTALLMENT', amount: 100, entityType: 'RECEIVABLE' },
 		{ concept: 'SECURITY_DEPOSIT', amount: 100, entityType: 'RECEIVABLE' },
 		{ concept: 'INSTALLMENT_REFUND', amount: -100, entityType: 'RECEIVABLE' },
 		{ concept: 'CARRIER_PAYMENT', amount: -100, entityType: 'RECEIVABLE' },
-		{ concept: 'INSTALLMENT', amount: -100, entityType: 'RECEIVABLE' },
+		{ concept: 'INSTALLMENT', amount: -100, entityType: 'ORDER' },
+		{ concept: 'INSTALLMENT', amount: 100 },
 		{ concept: 'INSTALLMENT', amount: 100, entityType: 'PAYROLL_RUN' }
 	];
 	for (const movement of refused) {
@@ -577,6 +578,37 @@ test("the new cash concepts' migration keeps every row, the receipt index and th
 	expect(() => insertMovement({ concept: 'OTHER_INCOME', amount: -100, reversesId: 99 })).toThrow(
 		/FOREIGN KEY/
 	);
+});
+
+test("the order-only INSTALLMENT's migration keeps every row, the indexes, the self reference and events' triggers", () => {
+	const index = MIGRATION_FILES.findIndex((file) => file.startsWith('0005_'));
+	database = new DatabaseSync(':memory:');
+	applyMigrations(MIGRATION_FILES.slice(0, index));
+	insertMovement({ concept: 'INSTALLMENT', amount: 100, entityType: 'ORDER' });
+	insertMovement({ concept: 'INSTALLMENT', amount: -100, entityType: 'ORDER', reversesId: 1 });
+	insertMovement({ concept: 'OTHER_EXPENSE', amount: -100 });
+	database.exec(
+		"insert into events (entity_type, action, actor_username, actor_kind, created_at) values ('SETTINGS', 'EDITED', 'admin', 'user', 0)"
+	);
+	const rows = database.prepare('select * from cash_movements order by id').all();
+	const before = readSchema();
+	database.exec('PRAGMA foreign_keys = ON');
+	database.exec('begin');
+	applyMigrations(MIGRATION_FILES.slice(index, index + 1));
+	database.exec('commit');
+	expect(database.prepare('select * from cash_movements order by id').all()).toEqual(rows);
+	const changed = readSchema().filter((entry) => !before.includes(entry));
+	expect(changed).toHaveLength(1);
+	expect(changed[0]).toMatch(/^table cash_movements cash_movements CREATE TABLE `cash_movements`/);
+	expect(changed[0]).not.toContain("'RECEIVABLE'");
+	expect(() =>
+		insertMovement({ concept: 'INSTALLMENT', amount: 100, entityType: 'RECEIVABLE' })
+	).toThrow(/CHECK/);
+	expect(() => insertMovement({ concept: 'OTHER_INCOME', amount: -100, reversesId: 99 })).toThrow(
+		/FOREIGN KEY/
+	);
+	expect(() => database.exec("update events set reason = 'x'")).toThrow(/append-only/);
+	expect(() => database.exec('delete from events')).toThrow(/append-only/);
 });
 
 test('cash_movements: the three new expense concepts go out on no link, like OTHER_EXPENSE', () => {

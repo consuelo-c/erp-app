@@ -44,7 +44,6 @@ import {
 	BALANCE_DUE_SQL,
 	DAMAGE_CHARGED_SQL,
 	DEPOSIT_HELD_SQL,
-	INSTALLMENT_CONCEPTS_SQL,
 	NET_INSTALLMENTS_SQL
 } from './order-money';
 import { listProducts, type Product } from './products';
@@ -1300,26 +1299,13 @@ function listClauses(filters: OrderFilters): Clause[] {
 	return [...set, deliveryClause(filters.delivery), search].filter((clause) => null !== clause);
 }
 
-// The movements `receivable_paid` sums, for the `receivables` row in scope: the cuenta's own and its
-// orders' installments and refunds. An offset keeps its original's concept and link, so it counts.
-export const RECEIVABLE_PAID_MOVEMENT_SQL = `((entity_type = 'ORDER'
-	and concept in ${INSTALLMENT_CONCEPTS_SQL}
-	and entity_id in (select id from orders where receivable_id = receivables.id))
-	or (entity_type = 'RECEIVABLE' and concept = 'INSTALLMENT' and entity_id = receivables.id))`;
-
-// A CANCELLED order stays in its cuenta but adds nothing to it; its payments still count as paid.
-export const RECEIVABLE_TOTAL_SQL = `coalesce((select sum(order_total) from orders
-	where receivable_id = receivables.id and status <> 'CANCELLED'), 0)`;
-
-export const RECEIVABLE_PAID_SQL = `coalesce((select sum(amount) from cash_movements
-	where ${RECEIVABLE_PAID_MOVEMENT_SQL}), 0)`;
-
-/** The orders' totals less what was paid: negative is the client's credit. */
-export const RECEIVABLE_BALANCE_SQL = `${RECEIVABLE_TOTAL_SQL} - ${RECEIVABLE_PAID_SQL}`;
-
-/** Over `orders` in the caller's query: the balance of the cuenta billing it, null if none does. */
-export const ORDER_RECEIVABLE_BALANCE_SQL = `(select ${RECEIVABLE_BALANCE_SQL} from receivables
-	where receivables.id = orders.receivable_id)`;
+/**
+ * Over `orders` in the caller's query: the balance of the cuenta billing it, its non-cancelled
+ * orders' Saldo, null if none does.
+ */
+export const ORDER_RECEIVABLE_BALANCE_SQL = `(select coalesce((select sum(${BALANCE_DUE_SQL})
+	from orders where receivable_id = receivables.id and status <> 'CANCELLED'), 0)
+	from receivables where receivables.id = orders.receivable_id)`;
 
 type SummaryRow = {
 	id: number;
@@ -1379,13 +1365,11 @@ export async function listOrders(
 
 /**
  * The only rule for what a CANCELLED order owes its client, over `orders` in the caller's query: its
- * installments net of their refunds, plus the deposit held. A billed order's payments are its
- * cuenta's, so it reads the cuenta's credit, `−receivable_balance`, in their place. A
- * CANCELLATION_FEE isn't in it: a fee kept from the payments already lowered it through its refund
- * half. The company owes the client when it's above 0.
+ * installments net of their refunds, plus the deposit held, billed or not: a cuenta's payment lands
+ * on its orders. A CANCELLATION_FEE isn't in it: a fee kept from the payments already lowered it
+ * through its refund half. The company owes the client when it's above 0.
  */
-export const OWED_TO_CLIENT_SQL = `iif(orders.receivable_id is null, ${NET_INSTALLMENTS_SQL},
-	-${ORDER_RECEIVABLE_BALANCE_SQL}) + ${DEPOSIT_HELD_SQL}`;
+export const OWED_TO_CLIENT_SQL = `${NET_INSTALLMENTS_SQL} + ${DEPOSIT_HELD_SQL}`;
 
 /** One of the order's movements, as its detail lists it. */
 export type OrderPayment = {
