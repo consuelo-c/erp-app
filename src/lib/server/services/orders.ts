@@ -7,7 +7,6 @@ import { TRANSPORTER } from '$lib/contact-labels';
 import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import { formatPesos } from '$lib/format';
 import { parsePesos } from '$lib/payroll';
-import { INVALID_WHATSAPP } from '$lib/whatsapp';
 import {
 	calculateOrderTotals,
 	clientLockedMessage,
@@ -27,7 +26,7 @@ import {
 } from '$lib/orders';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
-import { auditedInsert, auditedUpdate, eventFieldsSchema, type Row } from '../audit';
+import { auditedInsert, auditedUpdate, eventFieldsSchema } from '../audit';
 import { describeOrderEdit, type OrderChange } from '../order-changes';
 import { createPublicToken } from '../public-token';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
@@ -52,18 +51,39 @@ import {
 import { queryAvailability, type Availability } from './inventory';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import {
-	capitalizeName,
-	generateDocumentId,
-	INVALID_PHONE,
 	listTransporters,
-	newClientStatements,
-	phoneSchema,
 	readBankAccount,
 	searchClause,
-	whatsappSchema,
 	type NewClient,
 	type Transporter
 } from './contacts';
+import {
+	blankable,
+	clientAttributesSchema,
+	clientInputShape,
+	clientWrite,
+	jsonColumn,
+	linesInputSchema,
+	orderItemsSchema,
+	pesosInputSchema,
+	resolveClient,
+	resolveItems,
+	type ClientAttributes,
+	type OrderItem
+} from './priced-documents';
+
+// STUB: #759 moves every importer of the shared schemas to the core and drops this re-export.
+export {
+	blankable,
+	clientAttributesSchema,
+	clientInputShape,
+	jsonColumn,
+	linesInputSchema,
+	orderItemsSchema,
+	pesosInputSchema,
+	type ClientAttributes,
+	type OrderItem
+} from './priced-documents';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
 export const ORDER_STATUSES = [
@@ -95,13 +115,6 @@ const textSchema = z.string().min(1);
 const clockTimeSchema = z.iso.time({ precision: -1 });
 
 // SQLite validates nothing: each JSON is checked on write and on read. A new key is a code change.
-// The phone and the WhatsApp username are each null when not given, and both keys are required.
-export const clientAttributesSchema = z.strictObject({
-	name: textSchema,
-	phone: textSchema.nullable(),
-	whatsapp: textSchema.nullable()
-});
-
 const carrierSchema = z.strictObject({
 	id: idSchema,
 	name: textSchema,
@@ -133,47 +146,10 @@ export const orderAttributesSchema = z.strictObject({
 	notes: textSchema.optional()
 });
 
-// Adding a product again goes to its line: each product appears once.
-function hasDistinctProducts(lines: { product_id: number }[]): boolean {
-	return new Set(lines.map((line) => line.product_id)).size === lines.length;
-}
-
-const ONE_LINE_PER_PRODUCT = 'Ese producto ya está en otra línea: cambia su cantidad';
-const AT_LEAST_ONE_LINE = 'Agrega al menos un producto';
-
-const qtySchema = z.number('Escribe la cantidad').int().min(1, 'La cantidad es al menos 1');
-
-// A $0 line is a courtesy, not a mistake.
-const orderItemSchema = z.strictObject({
-	product_id: idSchema,
-	name: textSchema, // frozen when the line is added
-	qty: qtySchema,
-	list_price: pesosSchema, // frozen when the line is added
-	unit_price: pesosSchema,
-	line_total: pesosSchema
-});
-
-export const orderItemsSchema = z
-	.array(orderItemSchema)
-	.min(1, AT_LEAST_ONE_LINE)
-	.refine(hasDistinctProducts, ONE_LINE_PER_PRODUCT);
-
-export type ClientAttributes = z.infer<typeof clientAttributesSchema>;
 export type Carrier = z.infer<typeof carrierSchema>;
 export type DeliveryAttributes = z.infer<typeof deliveryAttributesSchema>;
 export type PickupAttributes = z.infer<typeof pickupAttributesSchema>;
-export type OrderItem = z.infer<typeof orderItemSchema>;
 export type OrderAttributes = z.infer<typeof orderAttributesSchema>;
-
-export function pesosInputSchema(message: string) {
-	return z.number(message).int(message).min(0, 'No puede ser negativo').default(0);
-}
-
-export const blankable = z
-	.string()
-	.trim()
-	.nullish()
-	.transform((value) => value || null);
 
 // The service fills the carrier's name, phone and username, and the line's name and list price.
 function tripInputSchema<Methods extends readonly [string, ...string[]]>(
@@ -196,31 +172,6 @@ function tripInputSchema<Methods extends readonly [string, ...string[]]>(
 			path: ['carrier_id']
 		});
 }
-
-const lineInputSchema = z.strictObject({
-	product_id: idSchema,
-	qty: qtySchema,
-	unit_price: z.number('Escribe el precio').int().min(0, 'El precio no puede ser negativo')
-});
-
-/** The lines as typed: the service fills each one's frozen name and list price. */
-export const linesInputSchema = z
-	.array(lineInputSchema)
-	.min(1, AT_LEAST_ONE_LINE)
-	.refine(hasDistinctProducts, ONE_LINE_PER_PRODUCT);
-
-/** The «Cliente» fields an order and a quote share. */
-export const clientInputShape = {
-	// Null is «Cliente nuevo»: a contact made from the name, the phone and the username typed.
-	client_id: z.number('Escoge el cliente').int().positive('Escoge el cliente').nullable(),
-	// The order's own snapshot of the name: it may say more than the contact does.
-	client_name: z
-		.string('Escribe el nombre del cliente')
-		.trim()
-		.min(1, 'Escribe el nombre del cliente'),
-	client_phone: z.string().optional(),
-	client_whatsapp: z.string().optional()
-};
 
 // Any total sent along is ignored: the service works them out.
 const orderInputSchema = z
@@ -359,56 +310,6 @@ async function findRow(db: D1Database, id: number): Promise<OrderRow | null> {
 	return db.prepare(`${SELECT_ORDER} where id = ?`).bind(id).first<OrderRow>();
 }
 
-type ResolvedClient = { snapshot: ClientAttributes; newClient: NewClient | null };
-
-type ClientInput = Pick<
-	OrderInput,
-	'client_id' | 'client_name' | 'client_phone' | 'client_whatsapp'
->;
-
-// «Cliente nuevo» is made from the name typed, capitalized as Contactos › Nuevo saves it, and the
-// phone and username typed, normalized: each optional, and refused only when typed and not valid.
-// The order freezes the contact's name, so its printout matches Contactos.
-function newClient(order: ClientInput): ResolvedClient | Refusal {
-	const phone = phoneSchema.safeParse(order.client_phone);
-	if (!phone.success) {
-		return refusal('client_phone', INVALID_PHONE);
-	}
-	const whatsapp = whatsappSchema.safeParse(order.client_whatsapp);
-	if (!whatsapp.success) {
-		return refusal('client_whatsapp', INVALID_WHATSAPP);
-	}
-	const contact = { phone: phone.data, whatsapp: whatsapp.data };
-	const fullName = capitalizeName(order.client_name);
-	const client = { ...contact, fullName, documentId: generateDocumentId() };
-	return { snapshot: { name: fullName, ...contact }, newClient: client };
-}
-
-// The order keeps the name typed and the phone and username it was taken with: renaming the
-// contact, or changing either, later changes nothing. Picking a contact takes its values, never
-// the typed ones. No existing contact is ever written from here. A quote takes its client the
-// same way.
-export async function resolveClient(
-	db: D1Database,
-	order: ClientInput,
-	current: { clientId: number; client: ClientAttributes } | null
-): Promise<ResolvedClient | Refusal> {
-	if (null === order.client_id) {
-		return newClient(order);
-	}
-	if (order.client_id === current?.clientId) {
-		return { snapshot: { ...current.client, name: order.client_name }, newClient: null };
-	}
-	const contact = await db
-		.prepare('select phone, whatsapp from contacts where id = ?')
-		.bind(order.client_id)
-		.first<{ phone: string | null; whatsapp: string | null }>();
-	if (null === contact) {
-		return refusal('client_id', 'Ese cliente no existe');
-	}
-	return { snapshot: { name: order.client_name, ...contact }, newClient: null };
-}
-
 // A JSON key has no foreign key: the carrier must be a contact carrying TRANSPORTER. One already
 // on the trip keeps its snapshot, as the client does.
 async function snapshotCarrier(
@@ -441,58 +342,6 @@ async function resolveTrip(
 	}
 	const carrier = await snapshotCarrier(db, carrier_id ?? 0, current?.carrier ?? null);
 	return null === carrier ? null : { ...details, carrier, notes };
-}
-
-type FrozenLine = { name: string; list_price: number };
-
-// A new line takes the catalog's name and price; an inactive product can't be added.
-async function readCatalog(db: D1Database, productIds: number[]): Promise<Map<number, FrozenLine>> {
-	if (0 === productIds.length) {
-		return new Map();
-	}
-	const { results } = await db
-		.prepare(
-			`select id, name, rental_price as list_price from products
-			where active = 1 and id in (select value from json_each(?))`
-		)
-		.bind(JSON.stringify(productIds))
-		.all<FrozenLine & { id: number }>();
-	return new Map(results.map(({ id, ...frozen }) => [id, frozen]));
-}
-
-// A line already on the order keeps the name and price it froze with: the product may have been
-// renamed, repriced or deactivated since.
-async function freezeLines(
-	db: D1Database,
-	lines: LineInput[],
-	currentItems: OrderItem[]
-): Promise<Map<number, FrozenLine>> {
-	const frozen = new Map(
-		currentItems.map((item) => [item.product_id, { name: item.name, list_price: item.list_price }])
-	);
-	const added = lines.map((line) => line.product_id).filter((id) => !frozen.has(id));
-	return new Map([...frozen, ...(await readCatalog(db, added))]);
-}
-
-type LinesToResolve = { field: string; lines: LineInput[]; rentalDays: number };
-
-/** The lines to store, frozen, or why not; `field` names them in the refusal. A quote's too. */
-export async function resolveItems(
-	db: D1Database,
-	{ field, lines, rentalDays }: LinesToResolve,
-	currentItems: OrderItem[]
-): Promise<OrderItem[] | Refusal> {
-	const frozen = await freezeLines(db, lines, currentItems);
-	const missing = lines.findIndex((line) => !frozen.has(line.product_id));
-	if (-1 !== missing) {
-		return refusal(`${field}.${missing}.product_id`, 'Ese producto no existe o está inactivo');
-	}
-	const { lineTotals } = calculateOrderTotals({ lines, rentalDays, discount: 0, transportCost: 0 });
-	return lines.map((line, index) => {
-		const { name, list_price } = frozen.get(line.product_id) as FrozenLine;
-		const { product_id, qty, unit_price } = line;
-		return { product_id, name, qty, list_price, unit_price, line_total: lineTotals[index] };
-	});
 }
 
 type Resolved = {
@@ -586,26 +435,6 @@ export async function getOrder(
 	requireRole(actor, POLICIES.orders);
 	const row = await findRow(db, id);
 	return null === row ? null : toOrder(row);
-}
-
-// «Cliente nuevo»'s contact goes first in the order's batch, and the order finds its id by the
-// new document: never `last_insert_rowid()`, which its own event already relies on. A quote's too.
-export function clientWrite<Values extends Row & { client_id: number | null }>(
-	db: D1Database,
-	actor: Actor,
-	{ columns, newClient }: { columns: Values; newClient: NewClient | null }
-) {
-	const { client_id: clientId, ...values } = columns;
-	if (null === newClient) {
-		return { values: { ...values, client_id: clientId }, computed: {}, clientStatements: [] };
-	}
-	const computed = {
-		client_id: {
-			sql: 'select id from contacts where document_id = ?',
-			params: [newClient.documentId]
-		}
-	};
-	return { values, computed, clientStatements: newClientStatements(db, actor, newClient) };
 }
 
 type NewOrder = { resolved: ResolvedOrder; status: OrderStatus };
@@ -2107,14 +1936,6 @@ export async function getOrderTimeline(
 
 // What an edit logs, read back through each column's schema. The client shows as its name, and the
 // totals the lines and the discount work out aren't changes of their own: z.object drops them.
-export function jsonColumn<T extends z.ZodType>(schema: T) {
-	return z
-		.string()
-		.transform((json): unknown => JSON.parse(json))
-		.pipe(schema)
-		.optional();
-}
-
 const editedFieldsSchema = z.object({
 	event_date: z.iso.date().optional(),
 	delivery_date: z.iso.date().optional(),

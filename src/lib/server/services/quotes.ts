@@ -1,8 +1,8 @@
-// Cotizaciones: an order without its trips or its money. What it shares with the order is code,
-// not rows: its lines are validated with `orderItemsSchema` and its client's snapshot with
-// `clientAttributesSchema`, and the «Cliente» and the lines are resolved by the order's own
-// helpers, all imported from the order service, never redefined here. Nothing here reaches
-// `orders`' readers or `cash_movements`, and no quote is ever deleted.
+// Cotizaciones: an order without its trips or its money, and with a validity of its own. What it
+// shares with the order is code, not rows: its client, lines, money columns, audited writes,
+// timeline, edit diff and client link run on the priced-document core (`priced-documents.ts`),
+// never redefined here. Nothing here reaches `orders`' readers or `cash_movements`, and no quote is
+// ever deleted.
 
 import { z } from 'zod';
 import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
@@ -20,28 +20,24 @@ import {
 } from '$lib/quotes';
 import { POLICIES } from '$lib/roles';
 import { refusedFor, requireRole, type Actor } from '../actor';
-import { auditedInsert, auditedUpdate, eventFieldsSchema } from '../audit';
+import { auditedUpdate } from '../audit';
 import { describeQuoteEdit, type OrderChange } from '../order-changes';
-import { createPublicToken } from '../public-token';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { foldedSql, optional, paginate, searchTextSchema } from '../query';
+import { getOrder, prepareQuotedOrder, type ShortageWarning } from './orders';
 import {
 	blankable,
 	clientAttributesSchema,
 	clientInputShape,
-	clientWrite,
-	getOrder,
 	jsonColumn,
 	linesInputSchema,
 	orderItemsSchema,
 	pesosInputSchema,
-	prepareQuotedOrder,
-	resolveClient,
-	resolveItems,
+	pricedDocuments,
 	type ClientAttributes,
-	type OrderItem,
-	type ShortageWarning
-} from './orders';
+	type EditedFieldsOf,
+	type OrderItem
+} from './priced-documents';
 import { queryAvailability, type Availability } from './inventory';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import {
@@ -50,8 +46,7 @@ import {
 	searchClause,
 	toClientCandidate,
 	type ClientCandidate,
-	type Contact,
-	type NewClient
+	type Contact
 } from './contacts';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
@@ -146,8 +141,10 @@ export type Quote = {
 	createdAt: number;
 };
 
-type Columns = {
-	client_id: number | null; // null until «Cliente nuevo»'s contact exists, in the same batch
+export type QuoteRow = {
+	id: number;
+	client_id: number;
+	order_id: number | null;
 	event_date: string | null;
 	valid_until: string;
 	rental_days: number;
@@ -159,12 +156,6 @@ type Columns = {
 	transported_by: TransportedBy;
 	quote_total: number;
 	attributes: string;
-};
-
-export type QuoteRow = Omit<Columns, 'client_id'> & {
-	id: number;
-	client_id: number;
-	order_id: number | null;
 	created_at: number;
 };
 
@@ -200,9 +191,33 @@ export function toQuote(row: QuoteRow): Quote {
 
 const quoteIdSchema = z.coerce.number().int().positive();
 
-async function findRow(db: D1Database, id: number): Promise<QuoteRow | null> {
-	return db.prepare(`${SELECT_QUOTE} where id = ?`).bind(id).first<QuoteRow>();
-}
+const NOT_FOUND: Refusal = messageRefusal('Esa cotización no existe');
+
+// What an edit logs beyond the client and the lines, read back through each column's schema. The
+// totals the lines and the discount work out aren't changes of their own: z.object drops them.
+const QUOTE_EDITED_FIELDS = {
+	event_date: z.iso.date().nullable().optional(),
+	valid_until: z.iso.date().optional(),
+	rental_days: z.number().int().optional(),
+	discount: z.number().int().optional(),
+	transport_cost: z.number().int().nullable().optional(),
+	transported_by: z.enum(TRANSPORTED_BY).optional(),
+	attributes: jsonColumn(quoteAttributesSchema)
+};
+
+export type QuoteEditedFields = EditedFieldsOf<'quote_items', typeof QUOTE_EDITED_FIELDS>;
+
+const quotes = pricedDocuments({
+	table: 'quotes',
+	entityType: 'QUOTE',
+	linesColumn: 'quote_items',
+	totalColumn: 'quote_total',
+	select: SELECT_QUOTE,
+	toDocument: toQuote,
+	notFound: NOT_FOUND,
+	editedFields: QUOTE_EDITED_FIELDS,
+	timelineColumns: { orderId: "json_extract(after, '$.order_id')" }
+});
 
 /** The quote, with its state as of today in Bogotá, or null when there's no such quote. */
 export async function getQuote(
@@ -211,12 +226,7 @@ export async function getQuote(
 	actor: Actor | null
 ): Promise<Quote | null> {
 	requireRole(actor, POLICIES.quotes);
-	const parsedId = quoteIdSchema.safeParse(id);
-	if (!parsedId.success) {
-		return null;
-	}
-	const row = await findRow(db, parsedId.data);
-	return null === row ? null : toQuote(row);
+	return quotes.read(db, id);
 }
 
 /** What the quote form picks from, read once when it opens. */
@@ -274,69 +284,30 @@ function expiresTooSoon(quote: QuoteInput, createdOn: string): Refusal | null {
 	return refusal('valid_until', 'No puede ser antes del día en que se hizo la cotización');
 }
 
-// Through the schemas, so the JSON always has the same keys in the same order: an edit that
-// changes nothing produces the same text and logs nothing.
-function toColumns(quote: QuoteInput, resolved: { client: ClientAttributes; items: OrderItem[] }) {
-	const { itemsTotal, orderTotal } = totalsOf(quote);
+// Through the schema, so the JSON always has the same keys in the same order: an edit that changes
+// nothing produces the same text and logs nothing.
+function ownColumns(quote: QuoteInput) {
 	const attributes = {
 		address_1: quote.address_1 ?? undefined,
 		address_2: quote.address_2 ?? undefined,
 		notes: quote.notes ?? undefined
 	};
 	return {
-		client_id: quote.client_id,
 		event_date: quote.event_date,
 		valid_until: quote.valid_until,
-		rental_days: quote.rental_days,
-		client_attributes: JSON.stringify(clientAttributesSchema.parse(resolved.client)),
-		quote_items: JSON.stringify(orderItemsSchema.parse(resolved.items)),
-		items_total: itemsTotal,
-		discount: quote.discount,
-		transport_cost: quote.transport_cost,
 		transported_by: quote.transported_by,
-		quote_total: orderTotal,
 		attributes: JSON.stringify(quoteAttributesSchema.parse(attributes))
-	} satisfies Columns;
+	};
 }
-
-type ResolvedQuote = { columns: Columns; newClient: NewClient | null };
 
 /** The columns to store for `quote`, or why it can't be saved. `current` is the quote being edited. */
-async function resolveColumns(
-	db: D1Database,
-	quote: QuoteInput,
-	current: Quote | null
-): Promise<ResolvedQuote | Refusal> {
-	const client = await resolveClient(db, quote, current);
-	if ('ok' in client) {
-		return client;
+async function resolveColumns(db: D1Database, quote: QuoteInput, current: Quote | null) {
+	const basis = { current, frozenItems: current?.items ?? [] };
+	const resolved = await quotes.resolve(db, quote, basis);
+	if ('ok' in resolved) {
+		return resolved;
 	}
-	const lines = { field: 'quote_items', lines: quote.quote_items, rentalDays: quote.rental_days };
-	const items = await resolveItems(db, lines, current?.items ?? []);
-	if ('ok' in items) {
-		return items;
-	}
-	const columns = toColumns(quote, { client: client.snapshot, items });
-	return { columns, newClient: client.newClient };
-}
-
-async function insertQuote(
-	db: D1Database,
-	actor: Actor,
-	resolved: ResolvedQuote
-): Promise<SaveResult<{ id: number }>> {
-	const { values, computed, clientStatements } = clientWrite(db, actor, resolved);
-	// The client's page key, set once and never changed: like the order's, it stays out of events.
-	const statements = auditedInsert(db, {
-		table: 'quotes',
-		entityType: 'QUOTE',
-		actor,
-		values,
-		unlogged: { public_token: createPublicToken() },
-		computed
-	});
-	const results = await db.batch([...clientStatements, ...statements]);
-	return { ok: true, id: results[clientStatements.length].meta.last_row_id };
+	return { ...resolved, columns: { ...resolved.columns, ...ownColumns(quote) } };
 }
 
 /** A new quote, on a client picked or a new one, valid from today. */
@@ -355,10 +326,8 @@ export async function createQuote(
 		return tooSoon;
 	}
 	const resolved = await resolveColumns(db, parsed.data, null);
-	return 'ok' in resolved ? resolved : insertQuote(db, actor, resolved);
+	return 'ok' in resolved ? resolved : { ok: true, id: await quotes.insert(db, actor, resolved) };
 }
-
-const NOT_FOUND: Refusal = messageRefusal('Esa cotización no existe');
 
 // Valid or expired, a quote is edited: that's how an expired one is renewed. A converted one isn't.
 function editRefusal(quote: Pick<Quote, 'orderId'>): string | null {
@@ -367,29 +336,17 @@ function editRefusal(quote: Pick<Quote, 'orderId'>): string | null {
 		: 'Esta cotización ya se convirtió en pedido: no se puede editar';
 }
 
-// `quote_items` and each JSON column are logged whole when anything in them changed.
-async function applyEdit(
-	db: D1Database,
-	actor: Actor,
-	{ row, resolved }: { row: QuoteRow; resolved: ResolvedQuote }
-): Promise<SaveResult<{ id: number }>> {
-	const { values, computed, clientStatements } = clientWrite(db, actor, resolved);
-	const statements = auditedUpdate(db, {
-		table: 'quotes',
-		entityType: 'QUOTE',
-		actor,
-		id: row.id,
-		current: row,
-		changes: values,
-		computed
-	});
-	if (0 < statements.length) {
-		await db.batch([...clientStatements, ...statements]);
-	}
-	return { ok: true, id: row.id };
-}
+type EditedQuote = { row: QuoteRow; document: Quote };
 
-const editInputSchema = z.object({ id: quoteIdSchema });
+// A converted quote is read-only, and «Válida hasta» never falls before the day it was made.
+async function prepareEdit(db: D1Database, quote: QuoteInput, { row, document }: EditedQuote) {
+	const notEditable = editRefusal(document);
+	if (null !== notEditable) {
+		return messageRefusal(notEditable);
+	}
+	const tooSoon = expiresTooSoon(quote, getInstantDate(row.created_at));
+	return tooSoon ?? resolveColumns(db, quote, document);
+}
 
 /**
  * The whole form, valid or expired: editing is how an expired quote is renewed. A converted one is
@@ -401,29 +358,8 @@ export async function updateQuote(
 	actor: Actor | null
 ): Promise<SaveResult<{ id: number }>> {
 	requireRole(actor, POLICIES.quotes);
-	const parsedId = editInputSchema.safeParse(input);
-	const parsed = quoteInputSchema.safeParse(input);
-	if (!parsedId.success) {
-		return invalid(parsedId.error);
-	}
-	if (!parsed.success) {
-		return invalid(parsed.error);
-	}
-	const row = await findRow(db, parsedId.data.id);
-	if (null === row) {
-		return NOT_FOUND;
-	}
-	const current = toQuote(row);
-	const notEditable = editRefusal(current);
-	if (null !== notEditable) {
-		return messageRefusal(notEditable);
-	}
-	const tooSoon = expiresTooSoon(parsed.data, getInstantDate(row.created_at));
-	if (null !== tooSoon) {
-		return tooSoon;
-	}
-	const resolved = await resolveColumns(db, parsed.data, current);
-	return 'ok' in resolved ? resolved : applyEdit(db, actor, { row, resolved });
+	const prepare = (quote: QuoteInput, current: EditedQuote) => prepareEdit(db, quote, current);
+	return quotes.update(db, { input, actor, edit: { inputSchema: quoteInputSchema, prepare } });
 }
 
 /** A page of the quote list: it never loads the whole table. */
@@ -595,39 +531,7 @@ export async function getQuoteTimeline(
 	actor: Actor | null
 ): Promise<QuoteTimelineEntry[] | null> {
 	requireRole(actor, POLICIES.quotes);
-	const parsedId = quoteIdSchema.safeParse(id);
-	if (!parsedId.success || null === (await findRow(db, parsedId.data))) {
-		return null;
-	}
-	const { results } = await db
-		.prepare(
-			`select id, action, json_extract(after, '$.order_id') as orderId,
-			actor_username as actorUsername, created_at as createdAt from events
-			where entity_type = 'QUOTE' and entity_id = ? order by created_at desc, id desc`
-		)
-		.bind(parsedId.data)
-		.all<QuoteTimelineEntry>();
-	return results;
-}
-
-// What an edit logs, read back through each column's schema. The client shows as its name, and the
-// totals the lines and the discount work out aren't changes of their own: z.object drops them.
-const editedFieldsSchema = z.object({
-	event_date: z.iso.date().nullable().optional(),
-	valid_until: z.iso.date().optional(),
-	rental_days: z.number().int().optional(),
-	discount: z.number().int().optional(),
-	transport_cost: z.number().int().nullable().optional(),
-	transported_by: z.enum(TRANSPORTED_BY).optional(),
-	client_attributes: jsonColumn(clientAttributesSchema),
-	quote_items: jsonColumn(orderItemsSchema),
-	attributes: jsonColumn(quoteAttributesSchema)
-});
-
-export type QuoteEditedFields = z.infer<typeof editedFieldsSchema>;
-
-function toEditedFields(json: string | null): QuoteEditedFields {
-	return editedFieldsSchema.parse(eventFieldsSchema.parse(JSON.parse(json ?? '{}')));
+	return quotes.readTimeline<QuoteTimelineEntry>(db, id);
 }
 
 const changeInputSchema = z.object({ quote: quoteIdSchema, event: quoteIdSchema });
@@ -643,16 +547,11 @@ export async function getQuoteChange(
 	if (!parsed.success) {
 		return null;
 	}
-	const row = await db
-		.prepare(
-			`select before, after from events
-			where id = ? and entity_type = 'QUOTE' and entity_id = ? and action = 'EDITED'`
-		)
-		.bind(parsed.data.event, parsed.data.quote)
-		.first<{ before: string | null; after: string | null }>();
-	return null === row
-		? null
-		: describeQuoteEdit(toEditedFields(row.before), toEditedFields(row.after));
+	const edit = await quotes.readEdit(db, {
+		documentId: parsed.data.quote,
+		eventId: parsed.data.event
+	});
+	return null === edit ? null : describeQuoteEdit(edit.before, edit.after);
 }
 
 /** A quote's terms, as the form fills a new one from them. */
@@ -805,8 +704,7 @@ function convertRefusalFor(actor: Actor, quote: Quote): string | null {
 }
 
 async function findConvertible(db: D1Database, id: unknown): Promise<QuoteRow | Refusal> {
-	const parsedId = quoteIdSchema.safeParse(id);
-	const row = parsedId.success ? await findRow(db, parsedId.data) : null;
+	const row = await quotes.findRow(db, id);
 	if (null === row) {
 		return NOT_FOUND;
 	}
@@ -915,11 +813,7 @@ export async function getQuotePublicToken(
 	actor: Actor | null
 ): Promise<string | null> {
 	requireRole(actor, POLICIES.quotes);
-	const row = await db
-		.prepare('select public_token from quotes where id = ?')
-		.bind(id)
-		.first<{ public_token: string }>();
-	return row?.public_token ?? null;
+	return quotes.readPublicToken(db, id);
 }
 
 /** The quote order `orderId` came from, read through `quotes.order_id`: null for most orders. */

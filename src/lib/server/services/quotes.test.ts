@@ -311,6 +311,22 @@ test('«Cliente nuevo» creates its contact, automatic document, in the same bat
 	expect(Object.keys(errorsOf(refused))).toEqual(['client_phone']);
 });
 
+test('«Cliente nuevo» on an edit makes one contact, the quote moves to it, and the edit logs its snapshot', async () => {
+	const id = await fixture.quote(quote1043);
+	const fresh = { ...quote1043, id, client_id: null, client_name: 'Colegio San José' };
+	expect(await updateQuote(db, fresh, SALES)).toEqual({ ok: true, id });
+	const contacts = database
+		.prepare("select id from contacts where full_name = 'Colegio San José'")
+		.all();
+	expect(contacts).toHaveLength(1);
+	expect((await read(id)).clientId).toBe(contacts[0].id);
+	expect(quoteEvents()[1]).toMatchObject({
+		action: 'EDITED',
+		before: { client_attributes: expect.stringContaining('Luz Marina Restrepo') },
+		after: { client_attributes: expect.stringContaining('Colegio San José') }
+	});
+});
+
 test('«Cliente nuevo» capitalizes the name, and the quote freezes the capitalized one', async () => {
 	const fresh = { ...quote1043, client_id: null, client_name: 'luz marina restrepo' };
 	const id = await fixture.quote({ ...fresh, client_phone: '315 220 7781' });
