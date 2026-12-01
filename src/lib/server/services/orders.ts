@@ -24,6 +24,7 @@ import {
 	type OrderTotals,
 	type PricedLine
 } from '$lib/orders';
+import { transportedByOf } from '$lib/quotes';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
@@ -68,6 +69,12 @@ import {
 	type Resolved,
 	type SharedColumns
 } from './priced-documents';
+import {
+	freshDraft,
+	getConvertibleQuote,
+	quoteLinkStatements,
+	type QuoteDuplicate
+} from './quotes';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
 export const ORDER_STATUSES = [
@@ -462,33 +469,43 @@ const quotedOrderInputSchema = orderInputSchema.safeExtend({
 /** «Guardar pedido» held back once to show what's short; «Guardar de todos modos» sends `force`. */
 export type ShortageWarning = Refusal & { shortages: Shortage[] };
 
-type QuotedOrder = {
-	actor: Actor | null;
-	quotedItems: OrderItem[];
-	force: boolean;
-	/** The quote's link to the new order, in the order's batch. */
-	link: (idQuery: IdQuery) => D1PreparedStatement[];
-};
+const conversionInputSchema = z.object({
+	quote: z.unknown(),
+	order: z.unknown(),
+	force: z.boolean().default(false)
+});
+
+// A malformed post reads as no quote: «Esa cotización no existe».
+function readConversion(input: unknown): z.output<typeof conversionInputSchema> {
+	const parsed = conversionInputSchema.safeParse(input);
+	return parsed.success ? parsed.data : { quote: null, order: null, force: false };
+}
 
 /**
- * A quote's order, born CONFIRMED, written in one batch with the quote's link. The lines quoted keep
- * their name and list price, an inactive product's too: the quote is what the company holds on
- * paper. A line added on the form takes today's catalog. Availability is checked as it's saved and
- * never blocks: what's short comes back once, unless `force`.
+ * «Guardar pedido» on the form a quote filled: the only way an order is born, CONFIRMED, with its
+ * CREATED event, and the quote linked to it with its CONVERTED event, in one batch. Only a VALID
+ * quote converts. The lines quoted keep their name and list price, an inactive product's too: the
+ * quote is what the company holds on paper. A line added on the form takes today's catalog.
+ * Availability is checked as it's saved and never blocks: what's short comes back once, unless
+ * `force` («Guardar de todos modos»).
  */
-// STUB: #760 moves `convertQuote` into orders, which replaces this export.
-export async function insertQuotedOrder(
+export async function convertQuote(
 	db: D1Database,
 	input: unknown,
-	{ actor, quotedItems, force, link }: QuotedOrder
+	actor: Actor | null
 ): Promise<SaveResult<{ id: number }> | ShortageWarning> {
 	requireRole(actor, POLICIES.orders);
-	const parsed = quotedOrderInputSchema.safeParse(input);
-	if (!parsed.success) {
-		return invalid(parsed.error);
+	const { quote: quoteId, order: form, force } = readConversion(input);
+	const quote = await getConvertibleQuote(db, quoteId, actor);
+	if ('ok' in quote) {
+		return quote;
 	}
-	const basis = { current: null, frozenItems: quotedItems };
-	const resolved = await resolveColumns(db, parsed.data, basis);
+	const order = quotedOrderInputSchema.safeParse(form);
+	if (!order.success) {
+		return invalid(order.error);
+	}
+	const basis = { current: null, frozenItems: quote.items };
+	const resolved = await resolveColumns(db, order.data, basis);
 	if ('ok' in resolved) {
 		return resolved;
 	}
@@ -496,7 +513,35 @@ export async function insertQuotedOrder(
 	if (0 < shortages.length) {
 		return { ok: false, message: '', errors: {}, shortages };
 	}
-	return insertOrder(db, actor, { resolved, status: 'CONFIRMED', followUps: link });
+	// ponytail: two saves racing on one quote both pass the check above; a guarded link if it ever happens.
+	const followUps = (idQuery: IdQuery) => quoteLinkStatements(db, actor, { quote, idQuery });
+	return insertOrder(db, actor, { resolved, status: 'CONFIRMED', followUps });
+}
+
+const requoteIdSchema = z.coerce.number().int().positive();
+
+/**
+ * «Cotizar de nuevo»: order `id`'s terms as a fresh quote's draft, in any status, through
+ * «Duplicar»'s rule: «Lugar del evento» is its delivery address, and who transports is read from
+ * its delivery method. Null: no such order.
+ */
+export async function getOrderRequote(
+	db: D1Database,
+	id: unknown,
+	actor: Actor | null
+): Promise<QuoteDuplicate | null> {
+	requireRole(actor, POLICIES.quotes);
+	const orderId = requoteIdSchema.safeParse(id);
+	const order = orderId.success ? await orders.read(db, orderId.data) : null;
+	if (null === order) {
+		return null;
+	}
+	const { clientId, client, rentalDays, items, discount, transportCost, notes } = order;
+	const { address_1: address1, address_2: address2 } = order.delivery;
+	const transportedBy = transportedByOf(order.delivery.method);
+	const terms = { clientId, client, rentalDays, items, discount, transportCost, notes };
+	const fresh = await freshDraft(db, { ...terms, address1, address2, transportedBy });
+	return { source: { kind: 'ORDER', id: order.id }, ...fresh };
 }
 
 /** What may be done with an order: null when allowed, else the Spanish reason. */

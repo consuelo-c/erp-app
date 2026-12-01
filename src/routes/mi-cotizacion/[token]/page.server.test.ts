@@ -4,13 +4,8 @@ import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
 import { createPublicToken } from '$lib/server/public-token';
-import { getPublicToken } from '$lib/server/services/orders';
-import {
-	convertQuote,
-	getQuotePublicToken,
-	getSourceQuoteId,
-	updateQuote
-} from '$lib/server/services/quotes';
+import { convertQuote, getPublicToken } from '$lib/server/services/orders';
+import { getQuotePublicToken, getSourceQuoteId, updateQuote } from '$lib/server/services/quotes';
 import {
 	getSystemSettings,
 	updateSystemSettings,

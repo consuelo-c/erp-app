@@ -4,12 +4,8 @@ import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
 import { isBannedClient } from '$lib/server/services/contacts';
-import {
-	createQuote,
-	getOrderRequote,
-	getQuoteDuplicate,
-	getQuoteFormOptions
-} from '$lib/server/services/quotes';
+import { getOrderRequote } from '$lib/server/services/orders';
+import { createQuote, getQuoteDuplicate, getQuoteFormOptions } from '$lib/server/services/quotes';
 import { readPostedJson } from '$lib/server/posted-json';
 import type { Actions, PageServerLoad } from './$types';
 

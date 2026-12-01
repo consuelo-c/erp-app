@@ -13,7 +13,6 @@ import {
 	QUOTE_STATES,
 	toOrderMethods,
 	TRANSPORTED_BY,
-	transportedByOf,
 	type OrderMethods,
 	type QuoteState,
 	type TransportedBy
@@ -24,7 +23,6 @@ import { auditedUpdate } from '../audit';
 import { describeQuoteEdit, type OrderChange } from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { foldedSql, optional, paginate, searchTextSchema } from '../query';
-import { getOrder, insertQuotedOrder, type ShortageWarning } from './orders';
 import {
 	blankable,
 	clientAttributesSchema,
@@ -597,16 +595,22 @@ async function readActivePrices(
 	return new Map(results.map((product) => [product.id, product]));
 }
 
-// Each line at today's catalog name and list price, charged at that price; an inactive product's
-// line is left out and named.
+// Each line at today's catalog name and list price, charged at that price and totalled by the one
+// formula; an inactive product's line is left out and named. The discount is the caller's, as it was.
 function repriceLines(quote: QuoteDraft, prices: Map<number, CatalogPrice>) {
-	const items = quote.items
+	const repriced = quote.items
 		.filter((item) => prices.has(item.product_id))
 		.map((item) => {
 			const { name, rental_price: price } = prices.get(item.product_id) as CatalogPrice;
-			const lineTotal = item.qty * price * quote.rentalDays;
-			return { ...item, name, list_price: price, unit_price: price, line_total: lineTotal };
+			return { ...item, name, list_price: price, unit_price: price };
 		});
+	const { lineTotals } = calculateOrderTotals({
+		lines: repriced,
+		rentalDays: quote.rentalDays,
+		discount: 0,
+		transportCost: 0
+	});
+	const items = repriced.map((item, index) => ({ ...item, line_total: lineTotals[index] }));
 	const removed = quote.items
 		.filter((item) => !prices.has(item.product_id))
 		.map((item) => item.name);
@@ -619,7 +623,10 @@ function repriceLines(quote: QuoteDraft, prices: Map<number, CatalogPrice>) {
  * charges that price; what was negotiated isn't carried. An inactive product is left out and named.
  * The event date and «Válida hasta» are the form's: empty, and today's default. Writes nothing.
  */
-async function freshDraft(db: D1Database, terms: QuoteDraft) {
+export async function freshDraft(
+	db: D1Database,
+	terms: QuoteDraft
+): Promise<Pick<QuoteDuplicate, 'draft' | 'removed'>> {
 	const productIds = terms.items.map((item) => item.product_id);
 	const { items, removed } = repriceLines(terms, await readActivePrices(db, productIds));
 	return { draft: { ...terms, items }, removed };
@@ -653,29 +660,6 @@ export async function getQuoteDuplicate(
 }
 
 /**
- * «Cotizar de nuevo»: order `id`'s terms, fresh, in any state: «Lugar del evento» is its delivery
- * address. Null: no such order.
- */
-export async function getOrderRequote(
-	db: D1Database,
-	id: unknown,
-	actor: Actor | null
-): Promise<QuoteDuplicate | null> {
-	requireRole(actor, POLICIES.quotes);
-	const orderId = quoteIdSchema.safeParse(id);
-	const order = orderId.success ? await getOrder(db, orderId.data, actor) : null;
-	if (null === order) {
-		return null;
-	}
-	const { clientId, client, rentalDays, items, discount, transportCost, notes } = order;
-	const { address_1: address1, address_2: address2 } = order.delivery;
-	const terms = { clientId, client, address1, address2, rentalDays, items, discount, notes };
-	const transportedBy = transportedByOf(order.delivery.method);
-	const fresh = await freshDraft(db, { ...terms, transportCost, transportedBy });
-	return { source: { kind: 'ORDER', id: order.id }, ...fresh };
-}
-
-/**
  * «Convertir en pedido»: the quote, and its client as the contact is today, for the order form;
  * the trips' methods «Quién transporta» starts them with, still editable; the holidays' dates,
  * which the trips' default dates skip.
@@ -704,15 +688,6 @@ function convertRefusalFor(actor: Actor, quote: Quote): string | null {
 	return refusedFor(actor, POLICIES.orders, convertRefusal(quote));
 }
 
-async function findConvertible(db: D1Database, id: unknown): Promise<QuoteRow | Refusal> {
-	const row = await quotes.findRow(db, id);
-	if (null === row) {
-		return NOT_FOUND;
-	}
-	const reason = convertRefusal(toQuote(row));
-	return null === reason ? row : messageRefusal(reason);
-}
-
 /** The quote «Guardar pedido» may convert, or why it can't: missing, converted or expired. */
 export async function getConvertibleQuote(
 	db: D1Database,
@@ -720,8 +695,12 @@ export async function getConvertibleQuote(
 	actor: Actor | null
 ): Promise<Quote | Refusal> {
 	requireRole(actor, POLICIES.quotes);
-	const row = await findConvertible(db, id);
-	return 'ok' in row ? row : toQuote(row);
+	const quote = await quotes.read(db, id);
+	if (null === quote) {
+		return NOT_FOUND;
+	}
+	const reason = convertRefusal(quote);
+	return null === reason ? quote : messageRefusal(reason);
 }
 
 /** What the order form opens filled with. Writes nothing: only «Guardar pedido» converts. Null: no such quote. */
@@ -749,53 +728,25 @@ export async function getQuoteConversion(
 	};
 }
 
-const conversionInputSchema = z.object({
-	quote: quoteIdSchema,
-	order: z.unknown(),
-	force: z.boolean().default(false)
-});
-
-type Link = { row: QuoteRow; idQuery: IdQuery };
-
-// The quote's `order_id`, and its CONVERTED event's, from the order's id query: by then
-// `last_insert_rowid()` is the order's own event.
-function linkStatements(db: D1Database, actor: Actor, { row, idQuery }: Link) {
+/**
+ * The converted quote's side of its order's batch: its `order_id`, and its CONVERTED event's, from
+ * the order's id query: by then `last_insert_rowid()` is the order's own event.
+ */
+export function quoteLinkStatements(
+	db: D1Database,
+	actor: Actor,
+	{ quote, idQuery }: { quote: Pick<Quote, 'id' | 'orderId'>; idQuery: IdQuery }
+): D1PreparedStatement[] {
 	return auditedUpdate(db, {
 		table: 'quotes',
 		entityType: 'QUOTE',
 		actor,
-		id: row.id,
-		current: row,
+		id: quote.id,
+		current: { order_id: quote.orderId },
 		changes: {},
 		computed: { order_id: { ...idQuery, isLogged: true } },
 		action: 'CONVERTED'
 	});
-}
-
-/**
- * «Guardar pedido» on the form a quote filled: the only way an order is born, CONFIRMED, with its
- * CREATED event, and the quote linked to it with its CONVERTED event, in one batch. Only a VALID
- * quote converts; what's short comes back once, unless `force` («Guardar de todos modos»).
- */
-export async function convertQuote(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<SaveResult<{ id: number }> | ShortageWarning> {
-	requireRole(actor, POLICIES.quotes);
-	const parsed = conversionInputSchema.safeParse(input);
-	if (!parsed.success) {
-		return NOT_FOUND;
-	}
-	const row = await findConvertible(db, parsed.data.quote);
-	if ('ok' in row) {
-		return row;
-	}
-	const quote = toQuote(row);
-	const { order: form, force } = parsed.data;
-	// ponytail: two saves racing on one quote both pass the check above; a guarded link if it ever happens.
-	const link = (idQuery: IdQuery) => linkStatements(db, actor, { row, idQuery });
-	return insertQuotedOrder(db, form, { actor, quotedItems: quote.items, force, link });
 }
 
 /**
