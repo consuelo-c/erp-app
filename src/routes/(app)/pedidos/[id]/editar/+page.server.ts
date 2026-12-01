@@ -1,6 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { isEditableStatus } from '$lib/orders';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
@@ -25,7 +24,7 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	if (null === order) {
 		error(404, 'Ese pedido no existe');
 	}
-	if (!isEditableStatus(order.status)) {
+	if (null !== order.allows.edit) {
 		redirect(303, resolve('/(app)/pedidos/[id]', { id: String(order.id) }));
 	}
 	const [billing, isClientBanned] = await Promise.all([

@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Role } from '$lib/roles';
 import type { Actor } from '../actor';
+import type { SaveResult } from '../result';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { recordOffset } from './cash';
 import { getContact } from './contacts';
@@ -2589,3 +2590,67 @@ test("cash from a damage charge counts on the driver's Efectivo por entregar; on
 	const tab = { username: driver.username, from: '2026-08-01', to: '2026-08-01' };
 	expect((await getCashStatement(db, tab, MANAGER))?.pending).toBe(40000);
 });
+
+const EDIT_REFUSED = 'Este pedido ya no se puede editar: está en recogida, completado o cancelado';
+const EXTEND_REFUSED = 'Solo un pedido entregado se puede extender';
+const CANCEL_REFUSED = 'El pedido no puede pasar a ese estado desde el que tiene';
+
+// What the detail allows at each status, by the spec: «Editar» CONFIRMED through DELIVERED,
+// «Crear extensión» only DELIVERED, «Cancelar pedido» up to OUT_FOR_DELIVERY.
+const ALLOWS_BY_STATUS: [
+	OrderStatus,
+	{ edit: string | null; extend: string | null; cancel: string | null }
+][] = [
+	['CONFIRMED', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
+	['PICKED', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
+	['OUT_FOR_DELIVERY', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
+	['DELIVERED', { edit: null, extend: null, cancel: CANCEL_REFUSED }],
+	['OUT_FOR_PICKUP', { edit: EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
+	['COMPLETED', { edit: EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
+	['CANCELLED', { edit: EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }]
+];
+
+test.each(ALLOWS_BY_STATUS)(
+	"a %s order's detail allows what its status permits",
+	async (status, allows) => {
+		const id = await create({ status });
+		expect((await getOrderDetail(db, id, SALES))?.allows).toEqual(allows);
+	}
+);
+
+test('DRIVER and WAREHOUSE read the detail with every action refused by role', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	const refused = 'Tu rol no permite hacerlo';
+	for (const actor of [DRIVER, WAREHOUSE]) {
+		expect((await getOrderDetail(db, id, actor))?.allows).toEqual({
+			edit: refused,
+			extend: refused,
+			cancel: refused
+		});
+	}
+});
+
+// The write saves when the read allows it, and refuses with the read's message when it doesn't.
+function refusedWith(result: SaveResult, reason: string | null) {
+	expect(result).toMatchObject(null === reason ? { ok: true } : { ok: false, message: reason });
+}
+
+test.each(ALLOWS_BY_STATUS)(
+	'on a %s order each write agrees with its allows entry',
+	async (status) => {
+		const [edited, extended, cancelled] = [
+			await create({ status }),
+			await create({ status }),
+			await create({ status })
+		];
+		// Each read before its write, which may change the order.
+		const allowsOf = async (id: number) => (await getOrderDetail(db, id, SALES))!.allows;
+		const { edit } = await allowsOf(edited);
+		const { extend: extendable } = await allowsOf(extended);
+		const { cancel } = await allowsOf(cancelled);
+		refusedWith(await updateOrder(db, { ...order1043, id: edited }, SALES), edit);
+		refusedWith(await extend(extended), extendable);
+		const reason = 'El cliente aplazó el evento';
+		refusedWith(await cancelOrder(db, { id: cancelled, reason }, SALES), cancel);
+	}
+);

@@ -697,9 +697,52 @@ export async function prepareQuotedOrder(
 
 const NOT_FOUND: Refusal = messageRefusal('Ese pedido no existe');
 
-const NOT_EDITABLE: Refusal = messageRefusal(
-	'Este pedido ya no se puede editar: está en recogida, completado o cancelado'
-);
+/** Why an action isn't offered to this actor, whatever the order's state. */
+const ROLE_REFUSED = 'Tu rol no permite hacerlo';
+
+/** What may be done with an order: null when allowed, else the Spanish reason. */
+export type OrderAllows = { edit: string | null; extend: string | null; cancel: string | null };
+
+// Each entry is the one rule its write refuses with: the role, then the order's state. The writes
+// check the role first with `requireRole`, so only the state's reason reaches them.
+function byRole(actor: Actor, reason: string | null): string | null {
+	return hasAnyRole(actor, POLICIES.orders) ? reason : ROLE_REFUSED;
+}
+
+function editRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null {
+	return byRole(
+		actor,
+		isEditableStatus(order.status)
+			? null
+			: 'Este pedido ya no se puede editar: está en recogida, completado o cancelado'
+	);
+}
+
+function extendRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null {
+	return byRole(
+		actor,
+		'DELIVERED' === order.status ? null : 'Solo un pedido entregado se puede extender'
+	);
+}
+
+function transitionRefusal(order: Order, to: OrderStatus): string | null {
+	const methods = { deliveryMethod: order.delivery.method, returnMethod: order.pickup.method };
+	return isLegalTransition({ from: order.status, to, ...methods })
+		? null
+		: 'El pedido no puede pasar a ese estado desde el que tiene';
+}
+
+function cancelRefusal(actor: Actor, order: Order): string | null {
+	return byRole(actor, transitionRefusal(order, 'CANCELLED'));
+}
+
+function allowsFor(actor: Actor, order: Order): OrderAllows {
+	return {
+		edit: editRefusal(actor, order),
+		extend: extendRefusal(actor, order),
+		cancel: cancelRefusal(actor, order)
+	};
+}
 
 /** The cuenta de cobro billing an order: its number, its client, and whether it bills other orders. */
 export type Billing = { receivableId: number; clientId: number; hasOtherOrders: boolean };
@@ -813,21 +856,20 @@ export async function updateOrder(
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	if (!isEditableStatus(row.status)) {
-		return NOT_EDITABLE;
+	const current = toOrder(row);
+	const notEditable = editRefusal(actor, current);
+	if (null !== notEditable) {
+		return messageRefusal(notEditable);
 	}
 	const billing = await clientChangeBilling(db, row, parsed.data.client_id);
 	if (null !== billing && 'ok' in billing) {
 		return billing;
 	}
-	const current = toOrder(row);
 	const resolved = await resolveColumns(db, parsed.data, { current, frozenItems: current.items });
 	return 'ok' in resolved ? resolved : applyEdit(db, actor, { row, resolved, billing });
 }
 
 const extensionInputSchema = z.object({ parent_order_id: z.coerce.number().int().positive() });
-
-const NOT_EXTENDABLE: Refusal = messageRefusal('Solo un pedido entregado se puede extender');
 
 // Only the original's products, each up to the quantity the client has.
 function exceedsOriginal(lines: LineInput[], original: Order): Refusal | null {
@@ -847,7 +889,11 @@ function exceedsOriginal(lines: LineInput[], original: Order): Refusal | null {
 	return null;
 }
 
-async function findExtendable(db: D1Database, input: unknown): Promise<Order | Refusal> {
+async function findExtendable(
+	db: D1Database,
+	actor: Actor,
+	input: unknown
+): Promise<Order | Refusal> {
 	const parsed = extensionInputSchema.safeParse(input);
 	if (!parsed.success) {
 		return invalid(parsed.error);
@@ -856,7 +902,9 @@ async function findExtendable(db: D1Database, input: unknown): Promise<Order | R
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	return 'DELIVERED' === row.status ? toOrder(row) : NOT_EXTENDABLE;
+	const original = toOrder(row);
+	const notExtendable = extendRefusal(actor, original);
+	return null === notExtendable ? original : messageRefusal(notExtendable);
 }
 
 /**
@@ -870,7 +918,7 @@ export async function createExtension(
 	actor: Actor | null
 ): Promise<SaveResult<{ id: number }>> {
 	requireRole(actor, POLICIES.orders);
-	const original = await findExtendable(db, input);
+	const original = await findExtendable(db, actor, input);
 	if ('ok' in original) {
 		return original;
 	}
@@ -1037,10 +1085,6 @@ const advanceSchema = transitionSchema.extend({
 	notes: z.string().trim().optional()
 });
 
-const ILLEGAL_TRANSITION: Refusal = messageRefusal(
-	'El pedido no puede pasar a ese estado desde el que tiene'
-);
-
 type Transition = {
 	id: number;
 	to: OrderStatus;
@@ -1065,12 +1109,6 @@ function noteChange(row: OrderRow, to: OrderStatus, notes: string): Partial<Orde
 			};
 }
 
-function isLegalFrom(row: OrderRow, to: OrderStatus): boolean {
-	const { delivery, pickup } = toOrder(row);
-	const methods = { deliveryMethod: delivery.method, returnMethod: pickup.method };
-	return isLegalTransition({ from: row.status, to, ...methods });
-}
-
 function transitionStatements(
 	db: D1Database,
 	actor: Actor,
@@ -1083,18 +1121,19 @@ function transitionStatements(
 	return auditedUpdate(db, { ...write, ...event, jsonColumns: TRIP_COLUMNS });
 }
 
-// Every status change goes through here: the one rule decides, whoever asks.
+// Every status change goes through here: `refuse` is the one rule for it, whoever asks.
 async function applyTransition(
 	db: D1Database,
 	actor: Actor,
-	transition: Transition
+	{ transition, refuse }: { transition: Transition; refuse: (order: Order) => string | null }
 ): Promise<SaveResult<{ id: number }>> {
 	const row = await findRow(db, transition.id);
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	if (!isLegalFrom(row, transition.to)) {
-		return ILLEGAL_TRANSITION;
+	const refused = refuse(toOrder(row));
+	if (null !== refused) {
+		return messageRefusal(refused);
 	}
 	await db.batch(transitionStatements(db, actor, { row, transition }));
 	return { ok: true, id: transition.id };
@@ -1115,7 +1154,11 @@ export async function cancelOrder(
 		return invalid(parsed.error);
 	}
 	const { id, reason } = parsed.data;
-	return applyTransition(db, actor, { id, to: 'CANCELLED', action: 'CANCELLED', reason });
+	const cancellation = { id, to: 'CANCELLED', action: 'CANCELLED', reason } as const;
+	return applyTransition(db, actor, {
+		transition: cancellation,
+		refuse: (order) => cancelRefusal(actor, order)
+	});
 }
 
 /**
@@ -1133,7 +1176,11 @@ export async function advanceOrder(
 		return invalid(parsed.error);
 	}
 	const { id, status, notes } = parsed.data;
-	return applyTransition(db, actor, { id, to: status, action: 'STATUS_CHANGED', notes });
+	const advance = { id, to: status, action: 'STATUS_CHANGED', notes };
+	return applyTransition(db, actor, {
+		transition: advance,
+		refuse: (order) => transitionRefusal(order, status)
+	});
 }
 
 /** A line the order asks more of than its range has left. */
@@ -1345,6 +1392,8 @@ export type OrderDetail = Order & {
 	extensions: Extension[];
 	/** When it was edited after the warehouse staged it (epoch seconds), or null. */
 	modifiedAfterStagingAt: number | null;
+	/** What the actor may do with it; Despachos ignores it. */
+	allows: OrderAllows;
 };
 
 // Staged from PICKED on.
@@ -1536,8 +1585,9 @@ export async function getOrderDetail(
 	if (null === row || null === money) {
 		return null;
 	}
+	const order = toOrder(row);
 	const linked = { payments, cancellation, extensions, modifiedAfterStagingAt };
-	return { ...toOrder(row), ...money, ...linked };
+	return { ...order, ...money, ...linked, allows: allowsFor(actor, order) };
 }
 
 /**

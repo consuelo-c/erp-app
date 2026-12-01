@@ -23,7 +23,7 @@
 		RESPONSIBLE_PARTY_LABELS,
 		RETURN_METHOD_LABELS
 	} from '$lib/labels';
-	import { isCancelledOnItsWay, isEditableStatus, isLegalTransition } from '$lib/orders';
+	import { isCancelledOnItsWay } from '$lib/orders';
 	import type { Incident, ResponsibleParty } from '$lib/server/services/incidents';
 	import type { Carrier } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
@@ -47,15 +47,10 @@
 	);
 
 	const canRecordPayment = $derived(0 < data.paymentConcepts.length);
-	const canEdit = $derived(isEditableStatus(order.status));
-	const canCancel = $derived(
-		isLegalTransition({
-			from: order.status,
-			to: 'CANCELLED',
-			deliveryMethod: delivery.method,
-			returnMethod: pickup.method
-		})
-	);
+	// What may be done is the service's answer, the same rule its save refuses with.
+	const canEdit = $derived(null === order.allows.edit);
+	const canExtend = $derived(null === order.allows.extend);
+	const canCancel = $derived(null === order.allows.cancel);
 	// The pickup address only when the products come back from somewhere else.
 	const isPickupElsewhere = $derived(
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
@@ -407,7 +402,7 @@
 			</Button>
 		{/if}
 		<!-- Products already at the client's, kept for more days: a new order. -->
-		{#if 'DELIVERED' === order.status}
+		{#if canExtend}
 			<Button
 				variant="secondary"
 				href={resolve('/(app)/pedidos/[id]/extension', { id: String(order.id) })}
