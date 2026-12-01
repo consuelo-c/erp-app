@@ -51,11 +51,11 @@ What the company holds for the client of a cancelled order: Pagado plus the depo
 _Avoid_: Saldo a favor, Saldo a su favor
 
 **Entrega de efectivo**:
-Cash a driver or Sales rep hands to the manager, recorded by the manager as received. It moves the company's own cash from a pocket to the drawer, so it isn't income or expense.
+What a driver or Sales rep hands to a Sales rep or the manager in one go, recorded by whoever receives it: the company's cash they hold, the cash deposits they hold for clients, or both. It moves money from one pocket to another, or to the drawer when the manager receives it, so it isn't income or expense.
 _Avoid_: reconciliation, settlement
 
 **Efectivo por entregar**:
-The cash a driver or Sales rep is holding for the company: the cash they've collected, less the cash they've given back, less the expenses they paid out of it, less their entregas de efectivo. Deposits aren't in it until the company keeps them: a deposit refunded by transfer, or kept for a cobro por novedad, becomes cash for the company in its holder's hands. The manager and admin don't have one: they are the drawer.
+The cash a driver or Sales rep is holding for the company: the cash they've collected or received in entregas de efectivo, less the cash they've given back, less the expenses they paid out of it, less the cash they've handed over in entregas de efectivo. Deposits aren't in it until the company keeps them: a deposit refunded by transfer, or kept for a cobro por novedad, becomes cash for the company in its holder's hands. The manager and admin don't have one: they are the drawer.
 _Avoid_: cash on hand, running balance
 
 **Depósitos en poder**:
