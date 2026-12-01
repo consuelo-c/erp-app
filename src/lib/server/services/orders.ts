@@ -44,8 +44,6 @@ import {
 	BALANCE_DUE_SQL,
 	billedPaymentMessage,
 	buildMoneyStatement,
-	DEPOSIT_HELD_SQL,
-	NET_INSTALLMENTS_SQL,
 	readMoneyFigures,
 	readMoneyStatement,
 	type MoneySource,
@@ -1304,14 +1302,6 @@ function listClauses(filters: OrderFilters): Clause[] {
 	return [...set, deliveryClause(filters.delivery), search].filter((clause) => null !== clause);
 }
 
-/**
- * Over `orders` in the caller's query: the balance of the cuenta billing it, its non-cancelled
- * orders' Saldo, null if none does.
- */
-export const ORDER_RECEIVABLE_BALANCE_SQL = `(select coalesce((select sum(${BALANCE_DUE_SQL})
-	from orders where receivable_id = receivables.id and status <> 'CANCELLED'), 0)
-	from receivables where receivables.id = orders.receivable_id)`;
-
 type SummaryRow = {
 	id: number;
 	client_name: string;
@@ -1368,14 +1358,6 @@ export async function listOrders(
 	return { orders: results.map(toSummary), total, pageCount, filters };
 }
 
-/**
- * The only rule for what a CANCELLED order owes its client, over `orders` in the caller's query: its
- * installments net of their refunds, plus the deposit held, billed or not: a cuenta's payment lands
- * on its orders. A CANCELLATION_FEE isn't in it: a fee kept from the payments already lowered it
- * through its refund half. The company owes the client when it's above 0.
- */
-export const OWED_TO_CLIENT_SQL = `${NET_INSTALLMENTS_SQL} + ${DEPOSIT_HELD_SQL}`;
-
 /** One of the order's movements, as its detail lists it. */
 export type OrderPayment = {
 	id: number;
@@ -1414,22 +1396,11 @@ export const CANCELLED_FROM_SQL = `(select json_extract(cancelled.before, '$.sta
 	and cancelled.entity_id = orders.id and cancelled.action = 'CANCELLED'
 	order by cancelled.id desc limit 1)`;
 
-/**
- * The order with its money: «Pagado» is what its installments and refunds add up to, the deposit
- * held what its deposits and their refunds do. A carrier payment touches neither: it's the
- * company's money out, not the client's.
- */
+/** The order with its money: the statement is the only reading of it. */
 export type OrderDetail = Order & {
-	paid: number;
-	balanceDue: number;
+	/** The deposits net of their refunds, for the payment entry's state; never rendered as a row. */
 	depositHeld: number;
-	/** «Cobrado por novedades»: the damage charges' net, shown apart from Pagado and Saldo. */
-	damageCharged: number;
-	/** «A favor del cliente»: what it owes the client, read only once it's CANCELLED. */
-	owedToClient: number;
-	/** The balance of the cuenta de cobro billing it, or null. Negative is the client's credit. */
-	receivableBalance: number | null;
-	/** The money statement: the only reading of the order's money the screens move to. */
+	/** The money statement: the only reading of the order's money. */
 	money: MoneyStatement;
 	payments: OrderPayment[];
 	cancellation: Cancellation | null;
@@ -1587,40 +1558,15 @@ async function findCancellation(db: D1Database, orderId: number): Promise<Cancel
 		.first<Cancellation>();
 }
 
-// Only the detail's old field reads it, until its last screen moves to the statement (#750).
-async function findReceivableBalance(db: D1Database, orderId: number): Promise<number | null> {
-	const row = await db
-		.prepare(`select ${ORDER_RECEIVABLE_BALANCE_SQL} as receivableBalance from orders where id = ?`)
-		.bind(orderId)
-		.first<{ receivableBalance: number | null }>();
-	return row?.receivableBalance ?? null;
-}
-
-type DetailMoney = Pick<
-	OrderDetail,
-	| 'paid'
-	| 'balanceDue'
-	| 'depositHeld'
-	| 'damageCharged'
-	| 'owedToClient'
-	| 'receivableBalance'
-	| 'money'
->;
-
-// The statement, and the detail's old money fields until their last screen moves to it (#750).
-async function findDetailMoney(db: D1Database, orderId: number): Promise<DetailMoney | null> {
-	const [figures, receivableBalance] = await Promise.all([
-		readMoneyFigures(db, orderId),
-		findReceivableBalance(db, orderId)
-	]);
-	if (null === figures) {
-		return null;
-	}
-	const { netInstallments: paid, depositHeld, damageCharged } = figures;
-	const balanceDue = figures.orderTotal - paid;
-	const owedToClient = paid + depositHeld;
-	const money = buildMoneyStatement(figures);
-	return { paid, balanceDue, depositHeld, damageCharged, owedToClient, receivableBalance, money };
+// The statement, and the deposit held the payment entry's state reads.
+async function findDetailMoney(
+	db: D1Database,
+	orderId: number
+): Promise<Pick<OrderDetail, 'depositHeld' | 'money'> | null> {
+	const figures = await readMoneyFigures(db, orderId);
+	return null === figures
+		? null
+		: { depositHeld: figures.depositHeld, money: buildMoneyStatement(figures) };
 }
 
 const orderIdSchema = z.coerce.number().int().positive();

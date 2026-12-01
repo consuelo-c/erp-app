@@ -942,7 +942,8 @@ test('with nothing short it saves at once, and with $0 paid it offers «Registra
 	if (null === detail) {
 		throw new Error('No order');
 	}
-	expect(detail).toMatchObject({ status: 'CONFIRMED', paid: 0 });
+	expect(detail.status).toBe('CONFIRMED');
+	expect(detail.money.rows.find((row) => 'paid' === row.kind)?.amount).toBe(0);
 	expect(offeredPaymentConcepts(detail, SALES)).toContain('INSTALLMENT');
 });
 

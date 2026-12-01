@@ -116,27 +116,22 @@ test("#1043's page: the printout's figures, and exactly the fields the client se
 		orderTotal: 1180000,
 		depositAmount: 200000,
 		depositHeld: 0,
-		paid: 500000,
-		balanceDue: 680000,
-		damageCharged: 0,
-		owedToClient: 500000,
 		receivableId: null,
-		receivableBalance: null,
 		money: expect.objectContaining({ rows: expect.any(Array) })
 	});
 });
 
-test("a billed order carries its cuenta's balance, net of the cuenta's own payment", async () => {
+test('a billed order reads its own Saldo, and $0 once its cuenta is paid', async () => {
 	const { id, token } = await create('COMPLETED');
 	const issued = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
 	if (!issued.ok) {
 		throw new Error(issued.message);
 	}
-	expect(await getPublicOrder(db, token)).toMatchObject({
-		receivableId: issued.id,
-		receivableBalance: 1180000
-	});
-	// A cuenta is paid once and in full: its own payment leaves nothing.
+	const amountOf = async (kind: string) =>
+		(await getPublicOrder(db, token))?.money.rows.find((row) => kind === row.kind)?.amount;
+	expect(await getPublicOrder(db, token)).toMatchObject({ receivableId: issued.id });
+	expect(await amountOf('balance')).toBe(1180000);
+	// A cuenta is paid once and in full: its payment lands on the order.
 	const payment = {
 		id: String(issued.id),
 		payment_method: 'CASH',
@@ -144,10 +139,8 @@ test("a billed order carries its cuenta's balance, net of the cuenta's own payme
 		movement_date: '2026-10-17'
 	};
 	expect(await recordReceivablePayment(db, payment, MANAGER)).toMatchObject({ ok: true });
-	expect(await getPublicOrder(db, token)).toMatchObject({
-		receivableId: issued.id,
-		receivableBalance: 0
-	});
+	expect(await amountOf('paid')).toBe(1180000);
+	expect(await amountOf('balance')).toBe(0);
 });
 
 test('never the carrier, trip dates, times, notes, list prices, phone, incident or payments', async () => {
@@ -256,12 +249,16 @@ test('the client sees «Cobrado por novedades», kept from the deposit, apart fr
 		fee_source: 'DEPOSIT',
 		description: 'Copas rotas'
 	});
-	expect(await getPublicOrder(db, token)).toMatchObject({
-		paid: 500000,
-		balanceDue: 680000,
-		depositHeld: 50000,
-		damageCharged: 150000
-	});
+	const order = await getPublicOrder(db, token);
+	expect(order?.depositHeld).toBe(50000);
+	expect(order?.money.rows.map((row) => [row.label, row.amount])).toEqual([
+		['Total', 1180000],
+		['Pagado', 500000],
+		['Saldo', 680000],
+		['Cobrado por novedades', 150000],
+		['Depósito acordado', 200000],
+		['Depósito recibido', 50000]
+	]);
 });
 
 test("the client's page and the staff's detail read the same money statement", async () => {

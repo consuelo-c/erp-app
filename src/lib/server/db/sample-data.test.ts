@@ -393,16 +393,25 @@ test('loads two pending counts sharing a product, one stale, and a rejected one'
 	expect(readAll('payroll_runs')).toEqual([]);
 });
 
+/** An order's money statement, each row's amount by its kind. */
+async function moneyOf(db: D1Database, id: number) {
+	const order = await getOrderDetail(db, id, MANAGER);
+	return Object.fromEntries((order?.money.rows ?? []).map((row) => [row.kind, row.amount]));
+}
+
 test('#1043 is paid $500.000 of $1.980.000 and holds a $200.000 deposit', async () => {
-	const order = await getOrderDetail(openSeededD1(), 1043, MANAGER);
-	expect([order?.paid, order?.balanceDue, order?.depositHeld]).toEqual([500000, 1480000, 200000]);
+	expect(await moneyOf(openSeededD1(), 1043)).toMatchObject({
+		paid: 500000,
+		balance: 1480000,
+		depositReceived: 200000
+	});
 });
 
 test('#1009, paid in two, and #1012, its deposit given back, owe and hold nothing', async () => {
 	const db = openSeededD1();
 	for (const id of [1009, 1012]) {
-		const order = await getOrderDetail(db, id, MANAGER);
-		expect([order?.balanceDue, order?.depositHeld], String(id)).toEqual([0, 0]);
+		const money = await moneyOf(db, id);
+		expect([money.balance, money.depositReceived], String(id)).toEqual([0, 0]);
 	}
 });
 
@@ -492,11 +501,14 @@ test("Nº 4794 groups Postobón's #1060 and #1061 and is unpaid", async () => {
 	expect(receivable?.payments).toEqual([]);
 });
 
-test("#1060 and #1061 carry Nº 4794's balance, and #1072 none", async () => {
+test('#1060 and #1061 read Nº 4794 and their own Saldo, adding up to its balance, and #1072 none', async () => {
 	const db = openSeededD1();
-	const balanceOf = async (id: number) =>
-		(await getOrderDetail(db, id, MANAGER))?.receivableBalance;
-	expect(await Promise.all([1060, 1061, 1072].map(balanceOf))).toEqual([2390000, 2390000, null]);
+	const [first, second, unbilled] = await Promise.all(
+		[1060, 1061, 1072].map((id) => moneyOf(db, id))
+	);
+	expect([first.receivable, second.receivable]).toEqual([null, null]);
+	expect(Number(first.balance) + Number(second.balance)).toBe(2390000);
+	expect(unbilled).not.toHaveProperty('receivable');
 });
 
 test("#1072 is Postobón's too, COMPLETED and unbilled", () => {
@@ -515,7 +527,8 @@ test("Nº 4795 bills Postobón's cancelled #1073 alone, paid on it: «Anulada»,
 	const { entries } = await getCashBook(db, { from: '2026-10-12', to: '2026-10-12' }, MANAGER);
 	expect(entries).toMatchObject([{ id: 18, orderId: 1073, receivableId: 4795 }]);
 	const order = await getOrderDetail(db, 1073, MANAGER);
-	expect(order).toMatchObject({ status: 'CANCELLED', receivableId: 4795, owedToClient: 770000 });
+	expect(order).toMatchObject({ status: 'CANCELLED', receivableId: 4795 });
+	expect(await moneyOf(db, 1073)).toMatchObject({ owedToClient: 770000, receivable: null });
 });
 
 test("Nº 4796 bills Postobón's CONFIRMED #1074 alone, with its advance paid on the order", async () => {
