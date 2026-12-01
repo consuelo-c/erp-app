@@ -222,7 +222,10 @@ test("SALES prints an order movement's receipt, never a standalone one's", async
 	await record(income);
 	await installment(orderId);
 	const actor = SALES;
-	expect(await getReceipt(db, 2, actor)).toMatchObject({ movement: { id: 2, orderId } });
+	expect(await getReceipt(db, 2, actor)).toMatchObject({
+		movement: { id: 2, orderId },
+		payment: null
+	});
 	await expect(getReceipt(db, 1, actor)).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
 	for (const role of ['WAREHOUSE', 'DRIVER'] as const) {
 		await expect(getReceipt(db, 2, actorWith(role))).rejects.toSatisfy((thrown) =>

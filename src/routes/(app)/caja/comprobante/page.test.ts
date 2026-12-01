@@ -33,16 +33,33 @@ const company = {
 };
 
 test('the receipt prints on a portrait letter page with no margin', () => {
-	const data = { receipt: { movement, company, receivableOrderIds: [] }, opensCashBook: false };
+	const data = { receipt: { movement, company, payment: null }, opensCashBook: false };
 	const { head, body } = render(Page, { props: { data } as never });
 	expect(body).toContain('RECIBO DE CAJA');
 	expect(head).toMatch(/@page\s*\{\s*size:\s*letter;\s*margin:\s*0;?\s*\}/);
 });
 
 test("the receipt's header reads the company's address and bare WhatsApp, no phone", () => {
-	const data = { receipt: { movement, company, receivableOrderIds: [] }, opensCashBook: false };
+	const data = { receipt: { movement, company, payment: null }, opensCashBook: false };
 	const { body } = render(Page, { props: { data } as never });
 	expect(body).toMatch(
 		/<div class="print-small[^"]*">Calle 38a #79-18, Medellín, Colombia · 300 611 3392<\/div>/
 	);
+});
+
+test("a cuenta's payment prints each order's movement and their total under the cuenta", () => {
+	const payment = {
+		lines: [
+			{ id: 7, orderId: 1043, receiptNumber: 12, amount: 860000 },
+			{ id: 8, orderId: 1044, receiptNumber: 13, amount: 500000 }
+		],
+		total: 1360000
+	};
+	const receipt = { movement: { ...movement, receivableId: 5 }, company, payment };
+	const { body } = render(Page, { props: { data: { receipt, opensCashBook: true } } as never });
+	expect(body).toContain('Nº 5');
+	expect(body).toContain('Pedido #1043');
+	expect(body).toContain('Pedido #1044');
+	expect(body).toContain('$1.360.000');
+	expect(body).not.toContain('Pedido relacionado');
 });

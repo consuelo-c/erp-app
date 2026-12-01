@@ -58,7 +58,10 @@
 	// An order's or a settlement's movement takes who and what from its link, not from the form.
 	const isStandalone = $derived(STANDALONE_CONCEPTS.includes(conceptKey));
 	const party = $derived(original?.employeeName ?? original?.payee ?? '');
-	const amount = $derived(original ? Math.abs(original.amount) : parsePesos(typed('amount', '')));
+	// A cuenta de cobro's payment is offset whole: every order's movement of it.
+	const amount = $derived(
+		original ? Math.abs(original.paymentTotal) : parsePesos(typed('amount', ''))
+	);
 	// «Pagado por»: a cash «Salida» may come out of what an employee holds; '' is «La caja».
 	const isPaidByShown = $derived(isConceptPicked && 'CASH' === method);
 	const payer = $derived(
@@ -262,7 +265,13 @@
 			<div class="field-row">
 				{#if original}
 					<!-- The original's amount, not the form's: it isn't posted. -->
-					<Field label="Valor" id="amount" hint="El del movimiento original.">
+					<Field
+						label="Valor"
+						id="amount"
+						hint={null === original.receivableId
+							? 'El del movimiento original.'
+							: `El del pago completo de la cuenta de cobro Nº ${original.receivableId}.`}
+					>
 						<Input id="amount" value={formatInteger(amount)} readonly />
 					</Field>
 				{:else}

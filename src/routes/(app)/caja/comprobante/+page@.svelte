@@ -12,8 +12,13 @@
 	// An offsetting movement prints by its own sign: correcting an egreso prints a recibo.
 	let { data }: PageProps = $props();
 
-	const { movement, company, receivableOrderIds } = $derived(data.receipt);
-	const isInflow = $derived(0 < movement.amount);
+	const { movement, company, payment } = $derived(data.receipt);
+	// A cuenta de cobro's payment prints all its movements, one per order, and their total.
+	const amount = $derived(payment?.total ?? movement.amount);
+	const receiptNumbers = $derived(
+		(payment?.lines ?? [movement]).map((line) => formatReceiptNumber(line.receiptNumber)).join(', ')
+	);
+	const isInflow = $derived(0 < amount);
 	const title = $derived(isInflow ? 'RECIBO DE CAJA' : 'COMPROBANTE DE EGRESO');
 	// Sales came from the order or the cuenta de cobro: Caja isn't theirs.
 	const back = $derived.by(() => {
@@ -32,9 +37,6 @@
 		const query = new URLSearchParams({ movimiento: String(movement.id) });
 		return { href: `${resolve('/(app)/caja')}?${query}`, label: 'Volver al movimiento' };
 	});
-	const billedOrders = $derived(
-		`${1 === receivableOrderIds.length ? 'Pedido' : 'Pedidos'} ${receivableOrderIds.join(', ')}`
-	);
 	// A PAYROLL movement names its week; a standalone one, its description.
 	const concept = $derived(
 		null === movement.weekNumber
@@ -45,9 +47,7 @@
 
 <svelte:head>
 	<title>
-		{isInflow ? 'Recibo de caja' : 'Comprobante de egreso'} # {formatReceiptNumber(
-			movement.receiptNumber
-		)} · {company.COMPANY_NAME}
+		{isInflow ? 'Recibo de caja' : 'Comprobante de egreso'} # {receiptNumbers} · {company.COMPANY_NAME}
 	</title>
 	<!-- Portrait letter, edge to edge: Chrome on macOS prints it unscaled on letter or half-letter
 	paper with the dialog's defaults; the sheet carries its own margins. In the head, so it leaves
@@ -80,7 +80,7 @@
 			</div>
 			<div class="print-head__title">
 				<div>{title}</div>
-				<div class="print-head__number"># {formatReceiptNumber(movement.receiptNumber)}</div>
+				<div class="print-head__number"># {receiptNumbers}</div>
 			</div>
 		</header>
 
@@ -94,15 +94,19 @@
 					<span>{movement.employeeName ?? movement.payee ?? ''}</span>
 				</div>
 				<div class="print-row"><span>Concepto</span><span>{concept}</span></div>
-				{#if null !== movement.orderId}
+				{#if null !== payment}
+					<div class="print-row">
+						<span>Cuenta de cobro relacionada</span><span>Nº {movement.receivableId}</span>
+					</div>
+					{#each payment.lines as line (line.id)}
+						<div class="print-row">
+							<span>Pedido #{line.orderId} · # {formatReceiptNumber(line.receiptNumber)}</span>
+							<span>{formatPesos(Math.abs(line.amount))}</span>
+						</div>
+					{/each}
+				{:else if null !== movement.orderId}
 					<div class="print-row">
 						<span>Pedido relacionado</span><span>#{movement.orderId}</span>
-					</div>
-				{/if}
-				{#if null !== movement.receivableId}
-					<div class="print-row">
-						<span>Cuenta de cobro relacionada</span>
-						<span>Nº {movement.receivableId} · {billedOrders}</span>
 					</div>
 				{/if}
 				<div class="print-row">
@@ -113,9 +117,9 @@
 			<div class="print-amount">
 				<div class="print-row print-row--strong">
 					<span>Valor</span>
-					<span class="print-amount__number">{formatPesos(Math.abs(movement.amount))}</span>
+					<span class="print-amount__number">{formatPesos(Math.abs(amount))}</span>
 				</div>
-				<div class="print-small print-amount__words">{formatPesosInWords(movement.amount)}</div>
+				<div class="print-small print-amount__words">{formatPesosInWords(amount)}</div>
 			</div>
 		</div>
 

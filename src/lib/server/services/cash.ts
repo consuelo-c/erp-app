@@ -398,23 +398,25 @@ function offsetRefusal(movement: { isOffset: boolean; isCorrected: boolean }): s
 }
 
 /**
- * The movement `?corrige=` names, to pre-fill its offsetting movement: null when there's none, a
- * refusal when it can't be offset.
+ * The movement `?corrige=` names, to pre-fill its offsetting movement, with the total its correction
+ * offsets: a cuenta de cobro's whole payment. Null when there's none, a refusal when it can't be
+ * offset.
  */
 export async function getOffsetOriginal(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
-): Promise<MovementDetail | Refusal | null> {
+): Promise<(MovementDetail & { paymentTotal: number }) | Refusal | null> {
 	const original = await getMovement(db, input, actor);
 	if (null === original) {
 		return null;
 	}
-	const refusal = offsetRefusal({
-		isOffset: null !== original.reverses,
-		isCorrected: null !== original.reversedBy
-	});
-	return null === refusal ? original : messageRefusal(refusal);
+	const payment = await findPaymentMovements(db, original.id);
+	const refusal = paymentOffsetRefusal(payment);
+	if (null !== refusal) {
+		return messageRefusal(refusal);
+	}
+	return { ...original, paymentTotal: sumAmounts(payment) };
 }
 
 type OriginalRow = {
@@ -425,22 +427,53 @@ type OriginalRow = {
 	entity_id: number | null;
 	payee: string | null;
 	reverses_id: number | null;
+	attributes: string;
+	receipt_number: number;
 	corrected_by: number | null;
 };
 
-async function findOriginal(db: D1Database, input: unknown): Promise<OriginalRow | null> {
-	const id = z.coerce.number().int().positive().safeParse(input);
-	if (!id.success) {
-		return null;
-	}
-	return db
-		.prepare(
-			`select id, concept, amount, entity_type, entity_id, payee, reverses_id,
-				(select correction.id from cash_movements as correction where correction.reverses_id = cash_movements.id) as corrected_by
-			from cash_movements where id = ?`
-		)
-		.bind(id.data)
+const ORIGINAL_COLUMNS = `id, concept, amount, entity_type, entity_id, payee, reverses_id, attributes, receipt_number,
+	(select correction.id from cash_movements as correction where correction.reverses_id = cash_movements.id) as corrected_by`;
+
+/**
+ * The movements of the payment `id` is part of, by id: a cuenta de cobro's payment is one movement
+ * per order, sharing `receivable_payment`, and so are its offsets; any other movement stands alone.
+ * Empty when there's no such movement.
+ */
+async function findPaymentMovements(db: D1Database, id: number): Promise<OriginalRow[]> {
+	const movement = await db
+		.prepare(`select ${ORIGINAL_COLUMNS} from cash_movements where id = ?`)
+		.bind(id)
 		.first<OriginalRow>();
+	if (null === movement) {
+		return [];
+	}
+	const key = movementAttributesSchema.parse(JSON.parse(movement.attributes)).receivable_payment;
+	if (undefined === key) {
+		return [movement];
+	}
+	// The payment and its offsets share the key: the side `id` is on is the payment.
+	const { results } = await db
+		.prepare(
+			`select ${ORIGINAL_COLUMNS} from cash_movements
+			where json_extract(attributes, '$.receivable_payment') = ? and (reverses_id is null) = ?
+			order by id`
+		)
+		.bind(key, Number(null === movement.reverses_id))
+		.all<OriginalRow>();
+	return results;
+}
+
+/** Why a payment can't be offset, or null when it can: as a whole, once, and never a correction. */
+function paymentOffsetRefusal(payment: OriginalRow[]): string | null {
+	return offsetRefusal({
+		isOffset: payment.some((movement) => null !== movement.reverses_id),
+		isCorrected: payment.some((movement) => null !== movement.corrected_by)
+	});
+}
+
+function sumAmounts(movements: { amount: number }[]): number {
+	return movements.reduce((total, movement) => total + movement.amount, 0);
 }
 
 // A standalone movement's correction says again what it was and who it was with; a linked one
@@ -453,7 +486,8 @@ function offsetSchema(isInflow: boolean, original: OriginalRow) {
 /**
  * Records the offsetting movement of `reverses_id`: its concept and link, the opposite amount, and
  * `reverses_id` pointing to it. The rest is the manager's, as in the entry tab. A movement is offset
- * once, a correction never; a PAYROLL one's settlement stays PAID, as it was.
+ * once, a correction never; a PAYROLL one's settlement stays PAID, as it was. A cuenta de cobro's
+ * payment is offset whole, one batch, so the cuenta never ends half-paid: the first offset's id.
  */
 export async function recordOffset(
 	db: D1Database,
@@ -461,30 +495,40 @@ export async function recordOffset(
 	actor: Actor | null
 ): Promise<SaveResult<{ id: number }>> {
 	requireRole(actor, POLICIES.managesCash);
-	const original = await findOriginal(db, (input as { reverses_id?: unknown })?.reverses_id);
-	if (null === original) {
+	const id = z.coerce
+		.number()
+		.int()
+		.positive()
+		.safeParse((input as { reverses_id?: unknown })?.reverses_id);
+	const payment = id.success ? await findPaymentMovements(db, id.data) : [];
+	if (0 === payment.length) {
 		return messageRefusal('Ese movimiento no existe.');
 	}
-	const refusal = offsetRefusal({
-		isOffset: null !== original.reverses_id,
-		isCorrected: null !== original.corrected_by
-	});
+	const refusal = paymentOffsetRefusal(payment);
 	if (null !== refusal) {
 		return messageRefusal(refusal);
 	}
-	const isInflow = original.amount < 0;
-	const form = offsetSchema(isInflow, original).safeParse(input);
+	const isInflow = payment[0].amount < 0;
+	const form = offsetSchema(isInflow, payment[0]).safeParse(input);
 	if (!form.success) {
 		return invalid(form.error);
 	}
+	const statements = payment.map((original) =>
+		movementStatements(db, actor, toOffset(original, form.data))
+	);
 	// ponytail: two corrections racing past the check: the UNIQUE on reverses_id rejects the second as a 500.
-	return insertMovement(db, actor, toOffset(original, form.data));
+	const results = await db.batch(statements.flat());
+	return { ok: true, id: results[0].meta.last_row_id };
 }
 
+// The offset keeps the cuenta de cobro's link, so it lands in the cuenta's groups as its original.
 function toOffset(
 	original: OriginalRow,
 	form: EntryForm & { description?: string; payee?: string }
 ): Movement {
+	const { receivable_id, receivable_payment } = movementAttributesSchema.parse(
+		JSON.parse(original.attributes)
+	);
 	return {
 		concept: original.concept,
 		payment_method: form.payment_method,
@@ -494,7 +538,7 @@ function toOffset(
 		entity_id: original.entity_id,
 		payee: form.payee ?? original.payee,
 		reverses_id: original.id,
-		attributes: toAttributes(form)
+		attributes: { ...toAttributes(form), receivable_id, receivable_payment }
 	};
 }
 
@@ -769,19 +813,13 @@ async function findDetail(db: D1Database, input: unknown): Promise<MovementDetai
 	return null === row ? null : toDetail(row);
 }
 
-// Live, as the cuenta's own lines are: the receipt names the orders it bills today.
-async function findReceivableOrderIds(db: D1Database, receivableId: number): Promise<number[]> {
-	const { results } = await db
-		.prepare('select id from orders where receivable_id = ? order by id')
-		.bind(receivableId)
-		.all<{ id: number }>();
-	return results.map(({ id }) => id);
-}
+/** One movement of a cuenta de cobro's payment, as its receipt prints it. */
+export type ReceiptLine = { id: number; orderId: number; receiptNumber: number; amount: number };
 
 /**
- * A movement's printed receipt: its detail, the company's header and, on a cuenta de cobro's, the
- * orders it bills. Sales prints an order movement's from the order and a cuenta movement's from
- * the cuenta; the rest of Caja stays the manager's.
+ * A movement's printed receipt: its detail, the company's header and, on a cuenta de cobro's
+ * payment, every movement of that payment and their total. Sales prints an order movement's from
+ * the order and a cuenta payment's from the cuenta; the rest of Caja stays the manager's.
  */
 export async function getReceipt(
 	db: D1Database,
@@ -790,7 +828,7 @@ export async function getReceipt(
 ): Promise<{
 	movement: MovementDetail;
 	company: CompanySettings;
-	receivableOrderIds: number[];
+	payment: { lines: ReceiptLine[]; total: number } | null;
 } | null> {
 	requireRole(actor, POLICIES.paymentReceipts);
 	const [movement, company] = await Promise.all([
@@ -803,9 +841,22 @@ export async function getReceipt(
 	if (null === movement.orderId && null === movement.receivableId) {
 		requireRole(actor, POLICIES.managesCash);
 	}
-	const receivableOrderIds =
-		null === movement.receivableId ? [] : await findReceivableOrderIds(db, movement.receivableId);
-	return { movement, company, receivableOrderIds };
+	const payment = null === movement.receivableId ? null : await findReceiptLines(db, movement.id);
+	return { movement, company, payment };
+}
+
+// A cuenta de cobro's payment is only ever on orders: every line has one.
+async function findReceiptLines(
+	db: D1Database,
+	id: number
+): Promise<{ lines: ReceiptLine[]; total: number }> {
+	const lines = (await findPaymentMovements(db, id)).map((line) => ({
+		id: line.id,
+		orderId: Number(line.entity_id),
+		receiptNumber: line.receipt_number,
+		amount: line.amount
+	}));
+	return { lines, total: sumAmounts(lines) };
 }
 
 /** Every movement the filters let through, newest first, and the period's three totals. */
