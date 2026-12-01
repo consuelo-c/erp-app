@@ -13,7 +13,7 @@ const cache = {
 	date: '2026-10-26',
 	capturedAt: 1793020440,
 	day: { today: '2026-10-26', date: '2026-10-26', rows: [] },
-	details: { 1043: { id: 1043 } }
+	details: { 1043: { id: 1043, money: { rows: [], concepts: {} } } }
 };
 
 test("today's copy is returned", () => {
@@ -32,6 +32,11 @@ test('a missing or malformed copy is nothing', () => {
 	expect(
 		readDispatchCache(JSON.stringify({ ...cache, details: { 1043: null } }), '2026-10-26')
 	).toBeNull();
+});
+
+test("a copy saved before the money statement is missing: it's refetched, never shown without its rows", () => {
+	const old = { ...cache, details: { 1043: { id: 1043 } } };
+	expect(readDispatchCache(JSON.stringify(old), '2026-10-26')).toBeNull();
 });
 
 test("a 401 clears the copy: without a session the phone keeps no clients' data", async () => {

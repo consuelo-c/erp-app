@@ -19,6 +19,7 @@
 		formatLongDay,
 		formatShortDay
 	} from '$lib/datetime';
+	import { receivableLine } from '$lib/dispatch';
 	import { formatBalance, formatPesos, formatReceiptNumber } from '$lib/format';
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, RETURN_METHOD_LABELS } from '$lib/labels';
 	import { lineMark, loadChecklist, saveChecklist } from '$lib/offline';
@@ -26,7 +27,6 @@
 		isIncidentReportable,
 		isPickupStatus,
 		nextOperationalStatus,
-		receivableLine,
 		type OperationalStatus
 	} from '$lib/orders';
 	import type { Carrier, OrderDetail, OrderPayment } from '$lib/server/services/orders';
@@ -112,7 +112,9 @@
 		const receipt = 0 < payment.amount ? 'Recibo de caja' : 'Comprobante de egreso';
 		const amount = formatPesos(Math.abs(payment.amount));
 		const number = formatReceiptNumber(payment.receiptNumber);
-		return `Pago registrado: ${amount} ${method} · ${receipt} # ${number}. Saldo ${formatBalance(order.balanceDue)}.`;
+		const standing = order.money.rows.find((row) => ['balance', 'owedToClient'].includes(row.kind));
+		const after = standing ? ` ${standing.label} ${formatBalance(standing.amount ?? 0)}.` : '';
+		return `Pago registrado: ${amount} ${method} · ${receipt} # ${number}.${after}`;
 	}
 
 	// The day the order was opened from (`?fecha=`): «Atrás» goes back to it, through the printout,
@@ -143,6 +145,8 @@
 			{ label: 'Notas del pedido', text: order.notes }
 		].filter((note) => null !== note.text)
 	);
+	// Handing the cuenta over is a delivery instruction, apart from the money rows.
+	const deliveryInstruction = $derived(receivableLine(order));
 	const days = $derived(`${order.rentalDays} ${1 === order.rentalDays ? 'día' : 'días'}`);
 
 	function tripWhen(date: string, time: string | null): string {
@@ -353,35 +357,23 @@
 		<li class="detail-list__row--plain">
 			<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
 		</li>
-		<li class="detail-list__row--strong">
-			<span>Total</span><span>{formatPesos(order.orderTotal)}</span>
-		</li>
-		{#if null !== order.receivableId}
-			<li class="detail-list__row--plain">
-				<span>{receivableLine(order)}</span><span></span>
+		{#each order.money.rows as row (row.kind)}
+			<li
+				class={[
+					row.isStrong ? 'detail-list__row--strong' : 'detail-list__row--plain',
+					'depositAgreed' === row.kind && 'deposit'
+				]}
+			>
+				<span>{row.label}</span><span>{null === row.amount ? '' : formatBalance(row.amount)}</span>
 			</li>
-		{:else}
-			<li class="detail-list__row--plain">
-				<span>Pagado</span><span>{formatBalance(order.paid)}</span>
-			</li>
-			<li class="detail-list__row--strong">
-				<span>Saldo</span><span>{formatBalance(order.balanceDue)}</span>
-			</li>
-		{/if}
-		{#if 0 !== order.damageCharged}
-			<li class="detail-list__row--plain">
-				<span>Cobrado por novedades</span><span>{formatBalance(order.damageCharged)}</span>
-			</li>
-		{/if}
-		<li class="detail-list__row--plain">
-			<span>Depósito acordado</span><span>{formatPesos(order.depositAmount)}</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>Depósito recibido</span><span>{formatBalance(order.depositHeld)}</span>
-		</li>
+		{/each}
 	</ul>
-	<!-- A balance informs and blocks nothing: the driver may collect it, or not. -->
-	{#if null === order.receivableId && 0 < order.balanceDue}
+	{#if deliveryInstruction}
+		<p class="note balance-note">{deliveryInstruction}</p>
+	{/if}
+	<!-- A balance informs and blocks nothing: the driver may collect it, or not. Never a billed or a
+	paid order's: that Saldo isn't the driver's to collect. -->
+	{#if null === order.money.concepts.INSTALLMENT.refusal}
 		<p class="note balance-note">Saldo pendiente. No impide entregar.</p>
 	{/if}
 
@@ -565,6 +557,10 @@
 	}
 
 	.balance-note {
+		margin-top: var(--space-4);
+	}
+
+	.deposit {
 		margin-top: var(--space-4);
 	}
 
