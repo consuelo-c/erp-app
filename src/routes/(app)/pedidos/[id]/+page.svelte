@@ -279,7 +279,18 @@
 	{#snippet header()}
 		<ScreenHeader title="Pedido #{order.id}" backHref={resolve('/pedidos')}>
 			{#snippet actions()}
-				{#if !protoVariant}
+				{#if 'D' === protoVariant}
+					<span class="badges">
+						<Badge tone={ORDER_STATUS_TONES[order.status]}
+							>{ORDER_STATUS_LABELS[order.status]}</Badge
+						>
+						{#if order.hasIncident}<Badge tone="error">Con novedad</Badge>{/if}
+					</span>
+					<PrototypeActionRow
+						actions={protoActions.filter((action) => 'Registrar pago' !== action.label)}
+						variant="D"
+					/>
+				{:else if !protoVariant}
 					<IconButton
 						icon="printer"
 						label="Imprimir"
@@ -309,16 +320,18 @@
 					{/if}
 				{/if}
 			{/snippet}
-			<span class="badges">
-				<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
-				{#if order.hasIncident}
-					<Badge tone="error">Con novedad</Badge>
-				{/if}
-			</span>
+			{#if 'D' !== protoVariant}
+				<span class="badges">
+					<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
+					{#if order.hasIncident}
+						<Badge tone="error">Con novedad</Badge>
+					{/if}
+				</span>
+			{/if}
 		</ScreenHeader>
 	{/snippet}
 
-	{#if protoVariant}
+	{#if protoVariant && 'D' !== protoVariant}
 		<PrototypeActionRow actions={protoActions} variant={protoVariant} />
 	{/if}
 	<PrototypeSwitcher variants={PROTO_VARIANTS} />
@@ -491,7 +504,19 @@
 		/>
 	{/if}
 
-	<h2 class="section-title">Pagos</h2>
+	{#if 'D' === protoVariant && canRecordPayment}
+		<div class="proto-payments">
+			<h2 class="section-title">Pagos</h2>
+			<Button
+				size="sm"
+				inline
+				variant={isPaymentNext ? 'primary' : 'secondary'}
+				href={resolve('/(app)/pedidos/[id]/pago', { id: String(order.id) })}>Registrar pago</Button
+			>
+		</div>
+	{:else}
+		<h2 class="section-title">Pagos</h2>
+	{/if}
 	<PaymentList payments={order.payments} />
 
 	<!-- Payments are recorded in any state, a cancelled order's refunds included. -->
@@ -633,6 +658,12 @@
 {/if}
 
 <style>
+	.proto-payments {
+		display: flex;
+		gap: var(--space-6);
+		align-items: center;
+	}
+
 	p {
 		margin: 0;
 	}

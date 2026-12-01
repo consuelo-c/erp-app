@@ -18,7 +18,8 @@
 	export const PROTO_VARIANTS = {
 		A: 'Solo íconos, tooltip; pantalla táctil: mantener presionado',
 		B: 'Íconos con etiqueta debajo',
-		C: 'Íconos frecuentes + «Más» + botón principal'
+		C: 'Íconos frecuentes + «Más» + botón principal',
+		D: '«Más» arriba a la derecha con todo; «Registrar pago» junto a Pagos'
 	} as const;
 	export type ProtoVariant = keyof typeof PROTO_VARIANTS;
 </script>
@@ -104,54 +105,93 @@
 	{/if}
 {/snippet}
 
-<div class="row row--{variant.toLowerCase()}">
-	{#if 'A' === variant}
-		{#each iconActions as action (action.label)}{@render iconItem(action, false)}{/each}
-	{:else if 'B' === variant}
-		{#each actions as action (action.label)}{@render iconItem(action, true)}{/each}
-	{:else}
-		{#each frequent as action (action.label)}{@render iconItem(action, false)}{/each}
-		{#if rare.length}
-			<span class="more">
-				<button
-					type="button"
-					class="item"
-					aria-label="Más acciones"
-					data-tip="Más acciones"
-					aria-expanded={isMoreOpen}
-					onclick={() => (isMoreOpen = !isMoreOpen)}
+{#snippet moreMenu(items: ProtoAction[], isRightAligned: boolean)}
+	<span class="more">
+		<button
+			type="button"
+			class="item"
+			aria-label="Más acciones"
+			data-tip="Más acciones"
+			aria-expanded={isMoreOpen}
+			onclick={() => (isMoreOpen = !isMoreOpen)}
+		>
+			<IconComponent name="more" />
+		</button>
+		{#if isMoreOpen}
+			<ul class="menu" class:menu--right={isRightAligned}>
+				{#each items as action (action.label)}
+					<li>
+						{#if action.href}
+							<a href={action.href}><IconComponent name={action.icon} />{action.label}</a>
+						{:else}
+							<button
+								type="button"
+								onclick={() => {
+									isMoreOpen = false;
+									action.onclick?.();
+								}}><IconComponent name={action.icon} />{action.label}</button
+							>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</span>
+{/snippet}
+
+{#if 'D' === variant}
+	{@render moreMenu(actions, true)}
+{:else}
+	<div class="row row--{variant.toLowerCase()}">
+		{#if 'A' === variant}
+			{#each iconActions as action (action.label)}{@render iconItem(action, false)}{/each}
+		{:else if 'B' === variant}
+			{#each actions as action (action.label)}{@render iconItem(action, true)}{/each}
+		{:else}
+			{#each frequent as action (action.label)}{@render iconItem(action, false)}{/each}
+			{#if rare.length}
+				<span class="more">
+					<button
+						type="button"
+						class="item"
+						aria-label="Más acciones"
+						data-tip="Más acciones"
+						aria-expanded={isMoreOpen}
+						onclick={() => (isMoreOpen = !isMoreOpen)}
+					>
+						<IconComponent name="more" />
+					</button>
+					{#if isMoreOpen}
+						<ul class="menu">
+							{#each rare as action (action.label)}
+								<li>
+									{#if action.href}
+										<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- prototype -->
+										<a href={action.href}><IconComponent name={action.icon} />{action.label}</a>
+									{:else}
+										<button
+											type="button"
+											onclick={() => {
+												isMoreOpen = false;
+												action.onclick?.();
+											}}><IconComponent name={action.icon} />{action.label}</button
+										>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</span>
+			{/if}
+			{#if primary}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- prototype -->
+				<a class="primary" href={primary.href}
+					><IconComponent name={primary.icon} />{primary.short}</a
 				>
-					<IconComponent name="more" />
-				</button>
-				{#if isMoreOpen}
-					<ul class="menu">
-						{#each rare as action (action.label)}
-							<li>
-								{#if action.href}
-									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- prototype -->
-									<a href={action.href}><IconComponent name={action.icon} />{action.label}</a>
-								{:else}
-									<button
-										type="button"
-										onclick={() => {
-											isMoreOpen = false;
-											action.onclick?.();
-										}}><IconComponent name={action.icon} />{action.label}</button
-									>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</span>
+			{/if}
 		{/if}
-		{#if primary}
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- prototype -->
-			<a class="primary" href={primary.href}><IconComponent name={primary.icon} />{primary.short}</a
-			>
-		{/if}
-	{/if}
-</div>
+	</div>
+{/if}
 
 {#if tip}
 	<p class="touch-tip" role="status">{tip}</p>
@@ -248,6 +288,11 @@
 		background: var(--surface-card);
 		border-radius: var(--radius-card);
 		box-shadow: var(--shadow-dialog);
+	}
+
+	.menu--right {
+		right: 0;
+		left: auto;
 	}
 
 	.menu a,

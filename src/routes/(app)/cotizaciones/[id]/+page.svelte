@@ -108,7 +108,10 @@
 	{#snippet header()}
 		<ScreenHeader title="Cotización #{quote.id}" backHref={resolve('/cotizaciones')}>
 			{#snippet actions()}
-				{#if !protoVariant}
+				{#if 'D' === protoVariant}
+					<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
+					<PrototypeActionRow actions={protoActions} variant="D" />
+				{:else if !protoVariant}
 					<IconButton
 						icon="printer"
 						label="Imprimir"
@@ -129,11 +132,13 @@
 					{/if}
 				{/if}
 			{/snippet}
-			<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
+			{#if 'D' !== protoVariant}
+				<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
+			{/if}
 		</ScreenHeader>
 	{/snippet}
 
-	{#if protoVariant}
+	{#if protoVariant && 'D' !== protoVariant}
 		<PrototypeActionRow actions={protoActions} variant={protoVariant} />
 	{/if}
 	<PrototypeSwitcher variants={PROTO_VARIANTS} />
