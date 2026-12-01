@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
 import { getContact, updateContact } from '$lib/server/services/contacts';
+import { reportIncident } from '$lib/server/services/incidents';
 import {
 	actions as quoteEditActions,
 	load as loadQuoteEdit
@@ -113,6 +114,80 @@ test('a saved edit shows only the green notice; a later visit or a payment, neit
 		expect(later).not.toContain(GREEN);
 		expect(later).not.toContain('no pagos recibidos');
 	}
+});
+
+/** The «Totales» rows from «Total» down, as `label amount`, `(strong)` marking a strong one. */
+function moneyRows(rendered: string): string[] {
+	const body = rendered.replaceAll(/<!--[^>]*-->/g, '');
+	const totals = body.slice(
+		body.indexOf('<span>Transporte</span>'),
+		body.indexOf('</ul>', body.indexOf('<span>Transporte</span>'))
+	);
+	return [
+		...totals.matchAll(
+			/<li class="detail-list__row--(\w+)[^"]*"><span>(?:<a[^>]*>)?([^<]*)(?:<\/a>)?<\/span><span>([^<]*)<\/span>/g
+		)
+	].map(([, style, label, amount]) => `${label} ${amount}${'strong' === style ? ' (strong)' : ''}`);
+}
+
+test('«Totales» lists the statement’s rows under «Transporte», in its order', async () => {
+	const id = await newOrder();
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
+	expect(moneyRows(await detailAt(id, ''))).toEqual([
+		'Total $230.000 (strong)',
+		'Pagado $100.000',
+		'Saldo $130.000 (strong)',
+		'Depósito acordado $200.000',
+		'Depósito recibido $50.000'
+	]);
+});
+
+test('a billed order reads its own Pagado and Saldo and «Cuenta de cobro Nº N», linked, with no amount', async () => {
+	const id = await newOrder();
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
+	const receivableId = await fixture.receivable([id]);
+	const body = await detailAt(id, '');
+	expect(moneyRows(body)).toEqual([
+		'Total $230.000 (strong)',
+		'Pagado $100.000',
+		'Saldo $130.000 (strong)',
+		`Cuenta de cobro Nº ${receivableId} `,
+		'Depósito acordado $200.000',
+		'Depósito recibido $0'
+	]);
+	expect(body).toContain(`href="/cuentas-de-cobro/${receivableId}"`);
+	expect(body).not.toContain('Saldo pendiente en cuenta de cobro');
+	expect(body).not.toContain('Pagado · cuenta de cobro');
+});
+
+test('a cancelled order reads «A favor del cliente», Pagado plus the deposit received, never «Saldo»', async () => {
+	const id = await newOrder({ status: 'CANCELLED' });
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
+	const body = await detailAt(id, '');
+	expect(moneyRows(body)).toEqual([
+		'Total $230.000 (strong)',
+		'Pagado $100.000',
+		'A favor del cliente $150.000 (strong)',
+		'Depósito acordado $200.000',
+		'Depósito recibido $50.000'
+	]);
+	expect(body).not.toContain('Saldo');
+});
+
+test('«Novedades» reads «Depósito recibido» and Saldo from the statement, on a billed order too', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '5.000' });
+	const receivableId = await fixture.receivable([id]);
+	const [{ product_id }] = orderInput.order_items as { product_id: number }[];
+	const items = [{ product_id, qty: 1, outcome: 'LOST' }];
+	const incident = { order_id: id, incident_description: 'Se perdió una silla', items };
+	expect(await reportIncident(db, incident, MANAGER)).toMatchObject({ ok: true });
+	const body = await detailAt(id, '');
+	expect(body).toMatch(/Depósito recibido \$50\.000 ·\s*Saldo \$225\.000/);
+	expect(body).not.toContain(`cuenta de cobro Nº ${receivableId}:`);
 });
 
 test('«Convertir en pedido» › «Guardar pedido» lands on the new order with `guardado=nuevo`', async () => {

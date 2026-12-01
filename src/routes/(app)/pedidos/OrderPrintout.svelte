@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { formatClockTime, formatLongDay, formatShortDay } from '$lib/datetime';
 	import { formatBalance, formatPesos } from '$lib/format';
-	import { depositReceivedOfAgreed, readReceivableBalance } from '$lib/orders';
 	import type { OrderPrintout } from '$lib/server/services/orders';
 	import { printedContact } from '$lib/whatsapp';
 	import HalfLetterPrintout from './HalfLetterPrintout.svelte';
@@ -14,8 +13,8 @@
 	const { order, company } = $derived(printout);
 	const delivery = $derived(order.delivery);
 	const pickup = $derived(order.pickup);
-	const receivable = $derived(readReceivableBalance(order));
-	const deposit = $derived(depositReceivedOfAgreed(order));
+	// «Productos», Subtotal, Descuento and Transporte, above the statement's rows.
+	const TOTALS_PRICE_ROWS = 4;
 	const contact = $derived(printedContact(order.client.phone, order.client.whatsapp));
 	// The pickup address only when the products come back from somewhere else.
 	const isPickupElsewhere = $derived(
@@ -94,34 +93,17 @@
 		<div class="print-row">
 			<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
 		</div>
-		<div class="print-row print-row--strong print-total">
-			<span>Total</span><span>{formatPesos(order.orderTotal)}</span>
-		</div>
-		{#if deposit}
-			<div class="print-row"><span>Depósito: {deposit}</span></div>
-		{/if}
-		{#if null === receivable}
-			<div class="print-row"><span>Pagado</span><span>{formatBalance(order.paid)}</span></div>
-			<!-- Cancelled, nothing is delivered: what's left is what the company holds for the client. -->
-			{#if 'CANCELLED' === order.status}
-				<div class="print-row print-row--strong">
-					<span>A favor del cliente</span><span>{formatPesos(order.owedToClient)}</span>
-				</div>
-			{:else}
-				<div class="print-row print-row--strong">
-					<span>Saldo</span><span>{formatBalance(order.balanceDue)}</span>
-				</div>
-			{/if}
-		{:else}
-			<div class="print-row print-row--strong">
-				<span>{receivable.label}</span><span>{receivable.amount}</span>
+		{#each order.money.rows as row (row.kind)}
+			<div
+				class={[
+					'print-row',
+					row.isStrong && 'print-row--strong',
+					'total' === row.kind && 'print-total'
+				]}
+			>
+				<span>{row.label}</span><span>{null === row.amount ? '' : formatBalance(row.amount)}</span>
 			</div>
-			{#if receivable.credit > 0}
-				<div class="print-row">
-					<span>Saldo a favor</span><span>{formatPesos(receivable.credit)}</span>
-				</div>
-			{/if}
-		{/if}
+		{/each}
 	</div>
 {/snippet}
 
@@ -133,7 +115,7 @@
 	{opening}
 	closingLeft={signature}
 	closingRight={totals}
-	closingRows={{ left: 2, right: 7 }}
+	closingRows={{ left: 2, right: TOTALS_PRICE_ROWS + order.money.rows.length }}
 />
 
 <style>
