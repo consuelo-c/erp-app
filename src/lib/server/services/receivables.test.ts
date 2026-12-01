@@ -2,7 +2,7 @@ import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
-import { getCashBook, getMovement, getReceipt, recordOffset } from './cash';
+import { getCashBook, getMovement, getOffsetOriginal, getReceipt, recordOffset } from './cash';
 import {
 	cancelOrder,
 	createExtension,
@@ -475,16 +475,16 @@ test("the balance is the orders' total less their advance and the cuenta's payme
 	expect(await detailOf(id)).toMatchObject({ total: 1360000, paid: 1360000, balance: 0 });
 });
 
-test("an offset of the payment's movement on an order reopens its Saldo, and an order's refund counts", async () => {
+test("an offset of the payment's movement on an order reopens the cuenta's balance, and an order's refund counts", async () => {
 	const [first, second] = await orderPair();
 	await advance(first, '100.000');
 	const id = await issued([first, second]);
 	const payment = await paid(id, { amount: '$1.260.000' });
 	const offset = { reverses_id: String(payment), payment_method: 'CASH' };
 	await recordOffset(db, { ...offset, movement_date: '2026-11-01' }, MANAGER);
-	expect((await detailOf(id)).balance).toBe(760000);
+	expect((await detailOf(id)).balance).toBe(1260000);
 	await fixture.payment(first, { concept: 'INSTALLMENT_REFUND', amount: '40.000' });
-	expect((await detailOf(id)).balance).toBe(800000);
+	expect((await detailOf(id)).balance).toBe(1300000);
 });
 
 test('deposits and carrier payments stay out of the balance and the payments', async () => {
@@ -858,6 +858,7 @@ async function repriced(orderId: number, total: number) {
 
 type MovementRow = {
 	id: number;
+	amount: number;
 	entity_id: number;
 	receipt_number: number;
 	reverses_id: number | null;
@@ -919,7 +920,7 @@ test("two payments of one cuenta don't share their key", async () => {
 	const movementId = await paid(id);
 	const offset = { reverses_id: String(movementId), payment_method: 'CASH' };
 	await recordOffset(db, { ...offset, movement_date: '2026-11-01' }, MANAGER);
-	await paid(id, { amount: '$860.000' });
+	await paid(id);
 	const keys = movementsOf(id)
 		.filter((movement) => first === movement.entity_id && null === movement.reverses_id)
 		.map((movement) => movement.attributes.receivable_payment);
@@ -968,7 +969,7 @@ test('a paid cuenta takes no more payments, until an offset opens it again', asy
 	expect(again).toMatchObject({ ok: false, message: 'Esta cuenta de cobro ya está pagada.' });
 	const offset = { reverses_id: String(movementId), payment_method: 'CASH' };
 	await recordOffset(db, { ...offset, movement_date: '2026-11-01' }, MANAGER);
-	const reopened = typedPayment(id, { amount: '$860.000' });
+	const reopened = typedPayment(id, { amount: '$1.360.000' });
 	expect(await recordReceivablePayment(db, reopened, MANAGER)).toMatchObject({ ok: true });
 });
 
@@ -1033,17 +1034,36 @@ test("the cash book lists a cuenta's payment as one row per order, each naming t
 	expect((await getMovement(db, own, MANAGER))?.receivableId).toBeNull();
 });
 
-test("a cuenta's receipt names its orders, for the manager and SALES; never WAREHOUSE", async () => {
+test("a cuenta's receipt, opened on any of its payment's movements, prints them all, for the manager and SALES; never WAREHOUSE", async () => {
 	const { id, first, second } = await billedPair();
 	const movementId = await paid(id);
+	const [payment, share] = movementsOf(id);
+	const lines = [
+		{ id: movementId, orderId: first, receiptNumber: payment.receipt_number, amount: 860000 },
+		{ id: share.id, orderId: second, receiptNumber: share.receipt_number, amount: 500000 }
+	];
 	for (const actor of [MANAGER, SALES]) {
-		expect(await getReceipt(db, movementId, actor), actor.username).toMatchObject({
-			movement: { receivableId: id, orderId: first },
-			receivableOrderIds: [first, second]
+		expect(await getReceipt(db, share.id, actor), actor.username).toMatchObject({
+			movement: { id: share.id, receivableId: id },
+			payment: { lines, total: 1360000 }
 		});
 	}
 	const caught = await getReceipt(db, movementId, WAREHOUSE).catch((error) => error);
 	expect(isHttpError(caught, 403)).toBe(true);
+});
+
+test("the receipt of a cuenta payment's offset prints every offset of it", async () => {
+	const { id } = await billedPair();
+	const movementId = await paid(id);
+	const correction = { reverses_id: String(movementId), payment_method: 'CASH' };
+	await recordOffset(db, { ...correction, movement_date: '2026-11-01' }, MANAGER);
+	const offsets = movementsOf(id).slice(2);
+	expect(await getReceipt(db, offsets[1].id, MANAGER)).toMatchObject({
+		payment: {
+			lines: offsets.map((offset) => ({ id: offset.id, amount: offset.amount })),
+			total: -1360000
+		}
+	});
 });
 
 test("SALES can't offset a cuenta's payment: Caja's money out stays the manager's", async () => {
@@ -1060,29 +1080,62 @@ test("SALES can't offset a cuenta's payment: Caja's money out stays the manager'
 	expect(isHttpError(book, 403)).toBe(true);
 });
 
-test("the cuenta's offsetting movement, made from Caja, keeps its link and cancels it", async () => {
-	const { id, first } = await billedPair();
-	const movementId = await paid(id);
+test("correcting any movement of a cuenta's payment offsets all of them in one batch, each keeping its link", async () => {
+	const { id, first, second } = await billedPair();
+	await paid(id);
+	const [payment, share] = movementsOf(id);
 	const result = await recordOffset(
 		db,
-		{
-			reverses_id: String(movementId),
-			payment_method: 'CASH',
-			movement_date: '2026-11-01'
-		},
+		{ reverses_id: String(share.id), payment_method: 'CASH', movement_date: '2026-11-02' },
 		MANAGER
 	);
 	if (!result.ok) {
 		throw new Error(JSON.stringify(result));
 	}
-	expect(readMovement(result.id)).toMatchObject({
-		concept: 'INSTALLMENT',
-		amount: -860000,
-		entity_type: 'ORDER',
-		entity_id: first,
-		reverses_id: movementId
+	const link = { receivable_id: id, receivable_payment: payment.attributes.receivable_payment };
+	const offsets = movementsOf(id).slice(2);
+	expect(offsets).toMatchObject([
+		{
+			concept: 'INSTALLMENT',
+			amount: -860000,
+			payment_method: 'CASH',
+			movement_date: '2026-11-02',
+			entity_type: 'ORDER',
+			entity_id: first,
+			reverses_id: payment.id,
+			attributes: link
+		},
+		{ amount: -500000, entity_id: second, reverses_id: share.id, attributes: link }
+	]);
+	expect(result.id).toBe(offsets[0].id);
+	expect((await detailOf(id)).balance).toBe(1360000);
+});
+
+test("a cuenta's payment is corrected once, as a whole, and its offsets never", async () => {
+	const { id } = await billedPair();
+	await paid(id);
+	const [payment, share] = movementsOf(id);
+	const offsetOf = (movementId: number) => ({
+		reverses_id: String(movementId),
+		payment_method: 'CASH',
+		movement_date: '2026-11-01'
 	});
-	expect((await detailOf(id)).balance).toBe(860000);
+	expect(await getOffsetOriginal(db, share.id, MANAGER)).toMatchObject({
+		id: share.id,
+		paymentTotal: 1360000
+	});
+	await recordOffset(db, offsetOf(payment.id), MANAGER);
+	const corrected = { ok: false, message: 'Ese movimiento ya tiene su movimiento contrario.' };
+	expect(await recordOffset(db, offsetOf(share.id), MANAGER)).toMatchObject(corrected);
+	expect(await getOffsetOriginal(db, share.id, MANAGER)).toMatchObject(corrected);
+	const offset = movementsOf(id)[3];
+	const isOffset = {
+		ok: false,
+		message: expect.stringContaining('Un movimiento contrario no se corrige')
+	};
+	expect(await recordOffset(db, offsetOf(offset.id), MANAGER)).toMatchObject(isOffset);
+	expect(await getOffsetOriginal(db, offset.id, MANAGER)).toMatchObject(isOffset);
+	expect(movementsOf(id)).toHaveLength(4);
 });
 
 test('the printout reads the client live, and each order with its lines, by number', async () => {

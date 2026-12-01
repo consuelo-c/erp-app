@@ -18,7 +18,7 @@ async function findOriginal(
 	db: D1Database,
 	correctedId: string,
 	actor: Actor
-): Promise<MovementDetail> {
+): Promise<MovementDetail & { paymentTotal: number }> {
 	const original = await getOffsetOriginal(db, correctedId, actor);
 	if (null === original) {
 		error(404, 'Ese movimiento no existe');
