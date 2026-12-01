@@ -1958,17 +1958,19 @@ test('«Dinero nuevo» writes the fee alone, from the client', async () => {
 	expect((await detail(id)).owedToClient).toBe(1100000);
 });
 
-test('a retention above what its side holds is refused, and writes nothing', async () => {
+test("a retention above what its side holds is refused with the statement's message, and writes nothing", async () => {
 	const id = await cancelledWithMoney();
+	const { sources } = (await detail(id)).money.concepts.CANCELLATION_FEE;
+	expect(sources).toEqual({
+		INSTALLMENTS: { cap: 800000, message: 'Supera lo pagado ($800.000).' },
+		DEPOSIT: { cap: 300000, message: 'Supera el depósito recibido ($300.000).' }
+	});
 	for (const [source, amount] of [
 		['INSTALLMENTS', '800.001'],
 		['DEPOSIT', '300.001']
-	]) {
+	] as const) {
 		const result = await recordOrderPayment(db, typedPayment(id, fee(source, amount)), MANAGER);
-		expect(result).toMatchObject({
-			ok: false,
-			errors: { amount: expect.stringContaining('Supera') }
-		});
+		expect(result).toMatchObject({ ok: false, errors: { amount: sources[source].message } });
 	}
 	expect(movementsOf(id)).toHaveLength(2);
 });
@@ -2015,7 +2017,7 @@ test('a cancelled billed order stays in its cuenta, «Anulada», and is owed wha
 	expect((await detail(id)).owedToClient).toBe(1700000);
 });
 
-test("«Retener de los pagos» on a billed order goes up to its cuenta's credit", async () => {
+test('«Retener de los pagos» on a cancelled billed order goes up to its own Pagado', async () => {
 	const [id, receivableId] = await cancelledInCuenta();
 	const over = await recordOrderPayment(
 		db,
@@ -2024,7 +2026,7 @@ test("«Retener de los pagos» on a billed order goes up to its cuenta's credit"
 	);
 	expect(over).toMatchObject({
 		ok: false,
-		errors: { amount: expect.stringContaining(`cuenta de cobro Nº ${receivableId}`) }
+		errors: { amount: 'Supera lo pagado ($1.500.000).' }
 	});
 	await recordPayment(id, fee('INSTALLMENTS', '1.500.000'));
 	expect((await detail(id)).owedToClient).toBe(0);

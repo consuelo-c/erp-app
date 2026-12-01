@@ -2,7 +2,7 @@ import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES } from '../db/fixture';
 import { createPublicToken } from '../public-token';
 import { reportIncident } from './incidents';
-import { advanceOrder, getPublicToken, type OrderStatus } from './orders';
+import { advanceOrder, getOrderDetail, getPublicToken, type OrderStatus } from './orders';
 import {
 	findOrderIdByToken,
 	getClientTerms,
@@ -121,7 +121,8 @@ test("#1043's page: the printout's figures, and exactly the fields the client se
 		damageCharged: 0,
 		owedToClient: 500000,
 		receivableId: null,
-		receivableBalance: null
+		receivableBalance: null,
+		money: expect.objectContaining({ rows: expect.any(Array) })
 	});
 });
 
@@ -261,4 +262,22 @@ test('the client sees «Cobrado por novedades», kept from the deposit, apart fr
 		depositHeld: 50000,
 		damageCharged: 150000
 	});
+});
+
+test("the client's page and the staff's detail read the same money statement", async () => {
+	const { id, token } = await create('OUT_FOR_PICKUP');
+	await fixture.payment(id, { amount: '500.000' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	const issued = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
+	expect(issued).toMatchObject({ ok: true });
+	const publicMoney = (await getPublicOrder(db, token))?.money;
+	expect(publicMoney?.rows.map((row) => [row.label, row.amount])).toEqual([
+		['Total', 1180000],
+		['Pagado', 500000],
+		['Saldo', 680000],
+		[`Cuenta de cobro Nº ${issued.ok ? issued.id : 0}`, null],
+		['Depósito acordado', 200000],
+		['Depósito recibido', 200000]
+	]);
+	expect((await getOrderDetail(db, id, SALES))?.money).toEqual(publicMoney);
 });

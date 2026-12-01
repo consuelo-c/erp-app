@@ -144,7 +144,8 @@ test("the load sends neither the client's phone nor username: its keys, listed",
 			'damageCharged',
 			'owedToClient',
 			'receivableId',
-			'receivableBalance'
+			'receivableBalance',
+			'money'
 		].sort()
 	);
 	const shown = JSON.stringify(data).toLowerCase();
