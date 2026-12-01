@@ -5,7 +5,13 @@
 import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
 import type { TransportedBy } from '$lib/quotes';
 import { publicTokenSchema } from '../public-token';
-import { BALANCE_DUE_SQL, DAMAGE_CHARGED_SQL, DEPOSIT_HELD_SQL } from './order-money';
+import {
+	BALANCE_DUE_SQL,
+	DAMAGE_CHARGED_SQL,
+	DEPOSIT_HELD_SQL,
+	readMoneyStatement,
+	type MoneyStatement
+} from './order-money';
 import {
 	clientAttributesSchema,
 	deliveryAttributesSchema,
@@ -60,6 +66,8 @@ export type PublicOrder = {
 	/** The cuenta de cobro billing it: only its balance line reaches the page, never a link. */
 	receivableId: number | null;
 	receivableBalance: number | null;
+	/** The same statement the staff's detail reads. */
+	money: MoneyStatement;
 };
 
 type PublicOrderRow = {
@@ -94,21 +102,22 @@ function toPublicItem(item: OrderItem): PublicItem {
 	};
 }
 
-function toPublicOrder(row: PublicOrderRow): PublicOrder {
+// The delivery's method and address only: never its date, time, carrier or notes.
+function toPublicDelivery(row: PublicOrderRow): PublicOrder['delivery'] {
 	const delivery = deliveryAttributesSchema.parse(JSON.parse(row.delivery_attributes));
-	const pickup = pickupAttributesSchema.parse(JSON.parse(row.pickup_attributes));
+	return { method: delivery.method, address_1: delivery.address_1, address_2: delivery.address_2 };
+}
+
+function toPublicOrder(row: PublicOrderRow, money: MoneyStatement): PublicOrder {
+	const { method: pickupMethod } = pickupAttributesSchema.parse(JSON.parse(row.pickup_attributes));
 	return {
 		id: row.id,
 		status: row.status,
 		clientName: clientAttributesSchema.parse(JSON.parse(row.client_attributes)).name,
 		eventDate: row.event_date,
 		rentalDays: row.rental_days,
-		delivery: {
-			method: delivery.method,
-			address_1: delivery.address_1,
-			address_2: delivery.address_2
-		},
-		pickup: { method: pickup.method },
+		delivery: toPublicDelivery(row),
+		pickup: { method: pickupMethod },
 		items: orderItemsSchema.parse(JSON.parse(row.order_items)).map(toPublicItem),
 		itemsTotal: row.items_total,
 		discount: row.discount,
@@ -121,7 +130,8 @@ function toPublicOrder(row: PublicOrderRow): PublicOrder {
 		damageCharged: row.damage_charged,
 		owedToClient: row.owed_to_client,
 		receivableId: row.receivable_id,
-		receivableBalance: row.receivable_balance
+		receivableBalance: row.receivable_balance,
+		money
 	};
 }
 
@@ -145,7 +155,11 @@ export async function getPublicOrder(db: D1Database, token: unknown): Promise<Pu
 		)
 		.bind(parsed.data, getClientWindowStart())
 		.first<PublicOrderRow>();
-	return null === row ? null : toPublicOrder(row);
+	if (null === row) {
+		return null;
+	}
+	const money = await readMoneyStatement(db, row.id);
+	return null === money ? null : toPublicOrder(row, money);
 }
 
 /**

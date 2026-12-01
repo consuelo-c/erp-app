@@ -42,9 +42,14 @@ import {
 } from './cash';
 import {
 	BALANCE_DUE_SQL,
-	DAMAGE_CHARGED_SQL,
+	billedPaymentMessage,
+	buildMoneyStatement,
 	DEPOSIT_HELD_SQL,
-	NET_INSTALLMENTS_SQL
+	NET_INSTALLMENTS_SQL,
+	readMoneyFigures,
+	readMoneyStatement,
+	type MoneySource,
+	type MoneyStatement
 } from './order-money';
 import { listProducts, type Product } from './products';
 import {
@@ -1424,6 +1429,8 @@ export type OrderDetail = Order & {
 	owedToClient: number;
 	/** The balance of the cuenta de cobro billing it, or null. Negative is the client's credit. */
 	receivableBalance: number | null;
+	/** The money statement: the only reading of the order's money the screens move to. */
+	money: MoneyStatement;
 	payments: OrderPayment[];
 	cancellation: Cancellation | null;
 	extensions: Extension[];
@@ -1580,30 +1587,40 @@ async function findCancellation(db: D1Database, orderId: number): Promise<Cancel
 		.first<Cancellation>();
 }
 
-type OrderBalances = Pick<
+// Only the detail's old field reads it, until its last screen moves to the statement (#750).
+async function findReceivableBalance(db: D1Database, orderId: number): Promise<number | null> {
+	const row = await db
+		.prepare(`select ${ORDER_RECEIVABLE_BALANCE_SQL} as receivableBalance from orders where id = ?`)
+		.bind(orderId)
+		.first<{ receivableBalance: number | null }>();
+	return row?.receivableBalance ?? null;
+}
+
+type DetailMoney = Pick<
 	OrderDetail,
-	'balanceDue' | 'depositHeld' | 'damageCharged' | 'owedToClient' | 'receivableBalance'
+	| 'paid'
+	| 'balanceDue'
+	| 'depositHeld'
+	| 'damageCharged'
+	| 'owedToClient'
+	| 'receivableBalance'
+	| 'money'
 >;
 
-async function findBalances(db: D1Database, orderId: number): Promise<OrderBalances> {
-	const balances = await db
-		.prepare(
-			`select ${BALANCE_DUE_SQL} as balanceDue, ${DEPOSIT_HELD_SQL} as depositHeld,
-			${DAMAGE_CHARGED_SQL} as damageCharged, ${OWED_TO_CLIENT_SQL} as owedToClient,
-			${ORDER_RECEIVABLE_BALANCE_SQL} as receivableBalance
-			from orders where id = ?`
-		)
-		.bind(orderId)
-		.first<OrderBalances>();
-	return (
-		balances ?? {
-			balanceDue: 0,
-			depositHeld: 0,
-			damageCharged: 0,
-			owedToClient: 0,
-			receivableBalance: null
-		}
-	);
+// The statement, and the detail's old money fields until their last screen moves to it (#750).
+async function findDetailMoney(db: D1Database, orderId: number): Promise<DetailMoney | null> {
+	const [figures, receivableBalance] = await Promise.all([
+		readMoneyFigures(db, orderId),
+		findReceivableBalance(db, orderId)
+	]);
+	if (null === figures) {
+		return null;
+	}
+	const { netInstallments: paid, depositHeld, damageCharged } = figures;
+	const balanceDue = figures.orderTotal - paid;
+	const owedToClient = paid + depositHeld;
+	const money = buildMoneyStatement(figures);
+	return { paid, balanceDue, depositHeld, damageCharged, owedToClient, receivableBalance, money };
 }
 
 const orderIdSchema = z.coerce.number().int().positive();
@@ -1623,22 +1640,20 @@ export async function getOrderDetail(
 		return null;
 	}
 	const orderId = parsedId.data;
-	const [row, payments, cancellation, balances, extensions, modifiedAfterStagingAt] =
+	const [row, payments, cancellation, money, extensions, modifiedAfterStagingAt] =
 		await Promise.all([
 			findRow(db, orderId),
 			findPayments(db, orderId),
 			findCancellation(db, orderId),
-			findBalances(db, orderId),
+			findDetailMoney(db, orderId),
 			findExtensions(db, orderId),
 			findModifiedAfterStagingAt(db, orderId)
 		]);
-	if (null === row) {
+	if (null === row || null === money) {
 		return null;
 	}
-	const order = toOrder(row);
-	const paid = order.orderTotal - balances.balanceDue;
 	const linked = { payments, cancellation, extensions, modifiedAfterStagingAt };
-	return { ...order, ...balances, paid, ...linked };
+	return { ...toOrder(row), ...money, ...linked };
 }
 
 /**
@@ -1750,64 +1765,48 @@ function payeeOf(order: Order, payment: PaymentInput): string | Refusal {
 	return payment.payee ?? chosen.carrier.name;
 }
 
-// A billed order's «Pago» goes on its cuenta de cobro, and a paid one owes nothing.
-async function installmentRefusal(db: D1Database, order: Order): Promise<Refusal | null> {
-	if (null !== order.receivableId) {
-		const message = `El pago va en la cuenta de cobro Nº ${order.receivableId}.`;
-		return messageRefusal(message);
-	}
-	const { balanceDue } = await findBalances(db, order.id);
-	return 0 < balanceDue ? null : messageRefusal('Este pedido ya está pagado.');
-}
-
 type Retention = { concept: CashConcept; available: number; message: string };
+
+// What a side gives back when a retention keeps from it, capped by what the statement says it holds.
+const RETAINED_BY: Record<'INSTALLMENTS' | 'DEPOSIT', CashConcept> = {
+	INSTALLMENTS: 'INSTALLMENT_REFUND',
+	DEPOSIT: 'DEPOSIT_REFUND'
+};
+
+function retentionFrom(source: 'INSTALLMENTS' | 'DEPOSIT', side: MoneySource): Retention {
+	return { concept: RETAINED_BY[source], available: side.cap, message: side.message };
+}
 
 /**
  * «Cargo por cancelación», only on a CANCELLED order. «Dinero nuevo» is the fee alone; a fee kept
  * from what the order already holds is paired with a refund from that side, up to what it holds.
  */
-async function feeRetention(
-	db: D1Database,
-	order: Order,
+function feeRetention(
+	money: MoneyStatement,
 	source: FeeSource | undefined
-): Promise<Retention | undefined | Refusal> {
-	if ('CANCELLED' !== order.status) {
-		return messageRefusal('Solo un pedido cancelado tiene cargo por cancelación.');
+): Retention | undefined | Refusal {
+	const fee = money.concepts.CANCELLATION_FEE;
+	if (null !== fee.refusal) {
+		return messageRefusal(fee.refusal);
 	}
 	if (undefined === source) {
 		return refusal('fee_source', 'Escoge de dónde sale el cargo');
 	}
-	if ('NEW' === source) {
-		return undefined;
-	}
-	const { owedToClient, depositHeld } = await findBalances(db, order.id);
-	if ('DEPOSIT' === source) {
-		const message = `Supera el depósito recibido (${formatPesos(depositHeld)}).`;
-		return { concept: 'DEPOSIT_REFUND', available: depositHeld, message };
-	}
-	// A billed order's payments are its cuenta's: the fee is kept up to the cuenta's credit.
-	const paid = owedToClient - depositHeld;
-	const message =
-		null === order.receivableId
-			? `Supera lo pagado (${formatPesos(paid)}).`
-			: `Supera el saldo a favor de la cuenta de cobro Nº ${order.receivableId} (${formatPesos(paid)}).`;
-	return { concept: 'INSTALLMENT_REFUND', available: paid, message };
+	return 'NEW' === source ? undefined : retentionFrom(source, fee.sources[source]);
 }
-
-const NO_ACTIVE_INCIDENT_MESSAGE = 'El cobro por novedad necesita una novedad activa en el pedido.';
 
 /**
  * «Cobro por novedad», only while the order has an active incident, whoever's fault: new money, or
  * kept from the deposit through a paired refund, up to the deposit held. Never from the payments,
  * which pay the order's Total.
  */
-async function damageRetention(
-	db: D1Database,
-	order: Order,
+function damageRetention(
+	money: MoneyStatement,
 	payment: PaymentInput
-): Promise<Retention | undefined | Refusal> {
-	if (!order.hasIncident) {
-		return messageRefusal(NO_ACTIVE_INCIDENT_MESSAGE);
+): Retention | undefined | Refusal {
+	const charge = money.concepts.DAMAGE_CHARGE;
+	if (null !== charge.refusal) {
+		return messageRefusal(charge.refusal);
 	}
 	if (null === payment.description) {
 		return refusal('description', 'Escribe qué se cobra');
@@ -1816,12 +1815,7 @@ async function damageRetention(
 	if (undefined === source) {
 		return refusal('fee_source', 'Escoge de dónde sale el cobro');
 	}
-	if ('NEW' === source) {
-		return undefined;
-	}
-	const { depositHeld } = await findBalances(db, order.id);
-	const message = `Supera el depósito recibido (${formatPesos(depositHeld)}). Cobra el resto con «Dinero nuevo».`;
-	return { concept: 'DEPOSIT_REFUND', available: depositHeld, message };
+	return 'NEW' === source ? undefined : retentionFrom(source, charge.sources[source]);
 }
 
 function isRetainedFromDeposit(payment: PaymentInput): boolean {
@@ -1856,20 +1850,27 @@ export async function recordOrderPayment(
 	if (!isOfficeEntry) {
 		requireRole(actor, roadRolesFor(concept));
 	}
-	const row = await findRow(db, parsed.data.order_id);
-	if (null === row) {
+	const found = await findPaidOrder(db, parsed.data.order_id);
+	if (null === found) {
 		return messageRefusal('Ese pedido no existe.');
 	}
-	const order = toOrder(row);
+	const { order, money } = found;
 	if (!isOfficeEntry) {
-		const balances = await findBalances(db, order.id);
-		const driverRefused = driverRefusal({ ...order, ...balances }, parsed.data);
+		const driverRefused = driverRefusal(order, money, parsed.data);
 		if (null !== driverRefused) {
 			return driverRefused;
 		}
 	}
-	const link = await linkOf(db, order, { form: input, payment: parsed.data });
+	const link = linkOf(order, money, { form: input, payment: parsed.data });
 	return 'ok' in link ? link : recordLinkedMovement(db, link, actor);
+}
+
+async function findPaidOrder(
+	db: D1Database,
+	orderId: number
+): Promise<{ order: Order; money: MoneyStatement } | null> {
+	const [row, money] = await Promise.all([findRow(db, orderId), readMoneyStatement(db, orderId)]);
+	return null === row || null === money ? null : { order: toOrder(row), money };
 }
 
 // Sales records the money in; the manager the money out and the fee.
@@ -1895,34 +1896,35 @@ const ON_THE_ROAD: readonly OrderStatus[] = ['OUT_FOR_DELIVERY', 'DELIVERED', 'O
 
 const DRIVER_METHODS: readonly PaymentMethod[] = ['CASH', 'TRANSFER'];
 
-/** What the driver's rules read: the order's status, incidents, billing and balances. */
-type PaymentState = Pick<
-	OrderDetail,
-	'status' | 'hasIncident' | 'receivableId' | 'balanceDue' | 'depositHeld' | 'depositAmount'
->;
+/** What the driver's rules read of the order besides its money: its status and billing. */
+type PaymentState = Pick<Order, 'status' | 'receivableId'>;
 
 // A billed order's payments are the cuenta's: the driver only hands the cuenta over.
-function onTheRoadConcepts(order: PaymentState): Partial<Record<OrderPaymentConcept, boolean>> {
+function onTheRoadConcepts(
+	order: PaymentState,
+	{ concepts }: MoneyStatement
+): Partial<Record<OrderPaymentConcept, boolean>> {
 	const isCollecting = null === order.receivableId && ON_THE_ROAD.includes(order.status);
+	const isRefundable = 'OUT_FOR_PICKUP' === order.status && 0 < concepts.DEPOSIT_REFUND.pending;
 	return {
-		INSTALLMENT: isCollecting && 0 < order.balanceDue,
-		SECURITY_DEPOSIT: isCollecting && order.depositHeld < order.depositAmount,
-		DEPOSIT_REFUND: isCollecting && isDriverRefundable(order),
-		DAMAGE_CHARGE: isCollecting && order.hasIncident
+		INSTALLMENT: isCollecting && null === concepts.INSTALLMENT.refusal,
+		SECURITY_DEPOSIT: isCollecting && 0 < concepts.SECURITY_DEPOSIT.pending,
+		DEPOSIT_REFUND: isCollecting && isRefundable,
+		DAMAGE_CHARGE: isCollecting && null === concepts.DAMAGE_CHARGE.refusal
 	};
 }
 
-function isDriverRefundable(order: PaymentState): boolean {
-	return 'OUT_FOR_PICKUP' === order.status && 0 < order.depositHeld;
-}
-
 // Why the driver can't record this entry, or null: the service's own check, not just the screen's.
-function driverRefusal(order: PaymentState, payment: PaymentInput): Refusal | null {
+function driverRefusal(
+	order: PaymentState,
+	money: MoneyStatement,
+	payment: PaymentInput
+): Refusal | null {
 	if (!isRetainedFromDeposit(payment) && !isDriverMethod(payment.payment_method)) {
 		return refusal('payment_method', 'Escoge «Efectivo» o «Transferencia»');
 	}
 	if (null !== order.receivableId) {
-		return messageRefusal(`El pago va en la cuenta de cobro Nº ${order.receivableId}.`);
+		return messageRefusal(billedPaymentMessage(order.receivableId));
 	}
 	if (!ON_THE_ROAD.includes(order.status)) {
 		return messageRefusal(
@@ -1930,52 +1932,52 @@ function driverRefusal(order: PaymentState, payment: PaymentInput): Refusal | nu
 		);
 	}
 	if ('DEPOSIT_REFUND' === payment.concept) {
-		return driverRefundRefusal(order, parsePesos(payment.amount));
+		const depositHeld = money.concepts.DEPOSIT_REFUND.pending;
+		return driverRefundRefusal(order, depositHeld, parsePesos(payment.amount));
 	}
-	if (onTheRoadConcepts(order)[payment.concept]) {
+	if (onTheRoadConcepts(order, money)[payment.concept]) {
 		return null;
 	}
-	return messageRefusal(DRIVER_REFUSALS[payment.concept] ?? 'El depósito ya está completo.');
+	return messageRefusal(money.concepts[payment.concept].refusal ?? 'El depósito ya está completo.');
 }
-
-const DRIVER_REFUSALS: Partial<Record<OrderPaymentConcept, string>> = {
-	INSTALLMENT: 'Este pedido ya está pagado.',
-	DAMAGE_CHARGE: NO_ACTIVE_INCIDENT_MESSAGE
-};
 
 function isDriverMethod(method: PaymentMethod | undefined): boolean {
 	return undefined !== method && DRIVER_METHODS.includes(method);
 }
 
 // Only the whole deposit held, at pickup: what a damage charge kept is no longer held.
-function driverRefundRefusal(order: PaymentState, amount: number): Refusal | null {
+function driverRefundRefusal(
+	order: PaymentState,
+	depositHeld: number,
+	amount: number
+): Refusal | null {
 	if ('OUT_FOR_PICKUP' !== order.status) {
 		return messageRefusal('El depósito se devuelve en la recogida.');
 	}
-	if (order.depositHeld <= 0) {
+	if (depositHeld <= 0) {
 		return messageRefusal('Este pedido no tiene depósito para devolver.');
 	}
-	if (amount !== order.depositHeld) {
+	if (amount !== depositHeld) {
 		return refusal(
 			'amount',
-			`Se devuelve todo el depósito recibido (${formatPesos(order.depositHeld)}). Una devolución parcial la hace la oficina.`
+			`Se devuelve todo el depósito recibido (${formatPesos(depositHeld)}). Una devolución parcial la hace la oficina.`
 		);
 	}
 	return null;
 }
 
 // What the movement links to and who it's with, or why the order refuses it.
-async function linkOf(
-	db: D1Database,
+function linkOf(
 	order: Order,
+	money: MoneyStatement,
 	{ form, payment }: { form: unknown; payment: PaymentInput }
-): Promise<LinkedMovement | Refusal> {
+): LinkedMovement | Refusal {
 	const { concept } = payment;
-	const refusal = 'INSTALLMENT' === concept ? await installmentRefusal(db, order) : null;
-	if (null !== refusal) {
-		return refusal;
+	const installmentRefusal = money.concepts.INSTALLMENT.refusal;
+	if ('INSTALLMENT' === concept && null !== installmentRefusal) {
+		return messageRefusal(installmentRefusal);
 	}
-	const retention = await retentionOf(db, order, payment);
+	const retention = retentionOf(money, payment);
 	if (undefined !== retention && 'ok' in retention) {
 		return retention;
 	}
@@ -1995,15 +1997,14 @@ async function linkOf(
 	};
 }
 
-async function retentionOf(
-	db: D1Database,
-	order: Order,
+function retentionOf(
+	money: MoneyStatement,
 	payment: PaymentInput
-): Promise<Retention | undefined | Refusal> {
+): Retention | undefined | Refusal {
 	if ('CANCELLATION_FEE' === payment.concept) {
-		return feeRetention(db, order, payment.fee_source);
+		return feeRetention(money, payment.fee_source);
 	}
-	return 'DAMAGE_CHARGE' === payment.concept ? damageRetention(db, order, payment) : undefined;
+	return 'DAMAGE_CHARGE' === payment.concept ? damageRetention(money, payment) : undefined;
 }
 
 /**
@@ -2054,7 +2055,7 @@ function canRecordOnTheRoad(actor: Actor, concept: OrderPaymentConcept): boolean
  * the service lets the login record, in cash or by transfer. Empty, «Registrar pago» isn't shown.
  */
 export function getDespachosPaymentEntry(order: OrderDetail, actor: Actor): DespachosPaymentEntry {
-	const onTheRoad = onTheRoadConcepts(order);
+	const onTheRoad = onTheRoadConcepts(order, order.money);
 	const concepts = DRIVER_CONCEPTS.filter(
 		(concept) => true === onTheRoad[concept] && canRecordOnTheRoad(actor, concept)
 	);
