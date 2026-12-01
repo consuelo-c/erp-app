@@ -4,7 +4,7 @@ import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
 import { isBannedClient } from '$lib/server/services/contacts';
-import { getQuote, getQuoteFormOptions, updateQuote } from '$lib/server/services/quotes';
+import { getQuoteDetail, getQuoteFormOptions, updateQuote } from '$lib/server/services/quotes';
 import { readPostedJson } from '$lib/server/posted-json';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -13,13 +13,13 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.quotes);
 	const db = getDb(platform);
 	const [quote, options] = await Promise.all([
-		getQuote(db, params.id, locals.user),
+		getQuoteDetail(db, params.id, locals.user),
 		getQuoteFormOptions(db, locals.user)
 	]);
 	if (null === quote) {
 		error(404, 'Esa cotización no existe');
 	}
-	if ('CONVERTED' === quote.state) {
+	if (null !== quote.allows.edit) {
 		redirect(303, resolve('/(app)/cotizaciones/[id]', { id: String(quote.id) }));
 	}
 	const isClientBanned = await isBannedClient(db, quote.clientId, locals.user);

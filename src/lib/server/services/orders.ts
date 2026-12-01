@@ -7,7 +7,6 @@ import { TRANSPORTER } from '$lib/contact-labels';
 import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import { formatPesos } from '$lib/format';
 import { parsePesos } from '$lib/payroll';
-import { INVALID_WHATSAPP } from '$lib/whatsapp';
 import {
 	calculateOrderTotals,
 	clientLockedMessage,
@@ -25,11 +24,11 @@ import {
 	type OrderTotals,
 	type PricedLine
 } from '$lib/orders';
+import { transportedByOf } from '$lib/quotes';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
-import { hasAnyRole, requireRole, type Actor } from '../actor';
-import { auditedInsert, auditedUpdate, eventFieldsSchema, type Row } from '../audit';
+import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
+import { auditedUpdate } from '../audit';
 import { describeOrderEdit, type OrderChange } from '../order-changes';
-import { createPublicToken } from '../public-token';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { foldedSql, optional, paginate, searchTextSchema } from '../query';
 import { filterTimelineForActor } from '../timeline';
@@ -49,20 +48,33 @@ import {
 	type MoneySource,
 	type MoneyStatement
 } from './order-money';
-import { listProducts, type Product } from './products';
+import { queryAvailability, type Availability } from './inventory';
+import { listCatalogProducts, type CatalogProduct } from './products';
+import { listTransporters, readBankAccount, searchClause, type Transporter } from './contacts';
 import {
-	capitalizeName,
-	generateDocumentId,
-	INVALID_PHONE,
-	listTransporters,
-	newClientStatements,
-	phoneSchema,
-	readBankAccount,
-	searchClause,
-	whatsappSchema,
-	type NewClient,
-	type Transporter
-} from './contacts';
+	blankable,
+	clientAttributesSchema,
+	clientInputShape,
+	jsonColumn,
+	linesInputSchema,
+	orderItemsSchema,
+	pesosInputSchema,
+	pricedDocuments,
+	type Basis,
+	type ClientAttributes,
+	type ClientWrite,
+	type EditedFieldsOf,
+	type IdQuery,
+	type OrderItem,
+	type Resolved,
+	type SharedColumns
+} from './priced-documents';
+import {
+	freshDraft,
+	getConvertibleQuote,
+	quoteLinkStatements,
+	type QuoteDuplicate
+} from './quotes';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
 export const ORDER_STATUSES = [
@@ -94,13 +106,6 @@ const textSchema = z.string().min(1);
 const clockTimeSchema = z.iso.time({ precision: -1 });
 
 // SQLite validates nothing: each JSON is checked on write and on read. A new key is a code change.
-// The phone and the WhatsApp username are each null when not given, and both keys are required.
-export const clientAttributesSchema = z.strictObject({
-	name: textSchema,
-	phone: textSchema.nullable(),
-	whatsapp: textSchema.nullable()
-});
-
 const carrierSchema = z.strictObject({
 	id: idSchema,
 	name: textSchema,
@@ -132,47 +137,10 @@ export const orderAttributesSchema = z.strictObject({
 	notes: textSchema.optional()
 });
 
-// Adding a product again goes to its line: each product appears once.
-function hasDistinctProducts(lines: { product_id: number }[]): boolean {
-	return new Set(lines.map((line) => line.product_id)).size === lines.length;
-}
-
-const ONE_LINE_PER_PRODUCT = 'Ese producto ya está en otra línea: cambia su cantidad';
-const AT_LEAST_ONE_LINE = 'Agrega al menos un producto';
-
-const qtySchema = z.number('Escribe la cantidad').int().min(1, 'La cantidad es al menos 1');
-
-// A $0 line is a courtesy, not a mistake.
-const orderItemSchema = z.strictObject({
-	product_id: idSchema,
-	name: textSchema, // frozen when the line is added
-	qty: qtySchema,
-	list_price: pesosSchema, // frozen when the line is added
-	unit_price: pesosSchema,
-	line_total: pesosSchema
-});
-
-export const orderItemsSchema = z
-	.array(orderItemSchema)
-	.min(1, AT_LEAST_ONE_LINE)
-	.refine(hasDistinctProducts, ONE_LINE_PER_PRODUCT);
-
-export type ClientAttributes = z.infer<typeof clientAttributesSchema>;
 export type Carrier = z.infer<typeof carrierSchema>;
 export type DeliveryAttributes = z.infer<typeof deliveryAttributesSchema>;
 export type PickupAttributes = z.infer<typeof pickupAttributesSchema>;
-export type OrderItem = z.infer<typeof orderItemSchema>;
 export type OrderAttributes = z.infer<typeof orderAttributesSchema>;
-
-export function pesosInputSchema(message: string) {
-	return z.number(message).int(message).min(0, 'No puede ser negativo').default(0);
-}
-
-export const blankable = z
-	.string()
-	.trim()
-	.nullish()
-	.transform((value) => value || null);
 
 // The service fills the carrier's name, phone and username, and the line's name and list price.
 function tripInputSchema<Methods extends readonly [string, ...string[]]>(
@@ -195,31 +163,6 @@ function tripInputSchema<Methods extends readonly [string, ...string[]]>(
 			path: ['carrier_id']
 		});
 }
-
-const lineInputSchema = z.strictObject({
-	product_id: idSchema,
-	qty: qtySchema,
-	unit_price: z.number('Escribe el precio').int().min(0, 'El precio no puede ser negativo')
-});
-
-/** The lines as typed: the service fills each one's frozen name and list price. */
-export const linesInputSchema = z
-	.array(lineInputSchema)
-	.min(1, AT_LEAST_ONE_LINE)
-	.refine(hasDistinctProducts, ONE_LINE_PER_PRODUCT);
-
-/** The «Cliente» fields an order and a quote share. */
-export const clientInputShape = {
-	// Null is «Cliente nuevo»: a contact made from the name, the phone and the username typed.
-	client_id: z.number('Escoge el cliente').int().positive('Escoge el cliente').nullable(),
-	// The order's own snapshot of the name: it may say more than the contact does.
-	client_name: z
-		.string('Escribe el nombre del cliente')
-		.trim()
-		.min(1, 'Escribe el nombre del cliente'),
-	client_phone: z.string().optional(),
-	client_whatsapp: z.string().optional()
-};
 
 // Any total sent along is ignored: the service works them out.
 const orderInputSchema = z
@@ -247,8 +190,6 @@ const orderInputSchema = z
 		message: 'El descuento no puede ser mayor que el subtotal',
 		path: ['discount']
 	});
-
-const idInputSchema = z.object({ id: z.coerce.number().int().positive() });
 
 type OrderInput = z.output<typeof orderInputSchema>;
 type TripInput = OrderInput['delivery_attributes'] | OrderInput['pickup_attributes'];
@@ -295,27 +236,24 @@ export type Order = {
 	receivableId: number | null;
 };
 
-type Columns = {
-	client_id: number | null; // null until «Cliente nuevo»'s contact exists, in the same batch
+// The order's own columns; the core works out the client, the lines and the money.
+type OwnColumns = {
 	event_date: string;
 	delivery_date: string;
 	pickup_date: string;
-	rental_days: number;
-	client_attributes: string;
 	delivery_attributes: string;
 	pickup_attributes: string;
-	order_items: string;
-	items_total: number;
-	discount: number;
-	transport_cost: number;
-	order_total: number;
 	deposit_amount: number;
 	attributes: string;
 };
 
-type OrderRow = Omit<Columns, 'client_id'> & {
+type Columns = SharedColumns<'order_items', 'order_total'> & OwnColumns;
+
+// An order's transport is never «por acordar»: 0 when nobody charges it.
+type OrderRow = Omit<Columns, 'client_id' | 'transport_cost'> & {
 	id: number;
 	client_id: number;
+	transport_cost: number;
 	status: OrderStatus;
 	has_incident: number;
 	receivable_id: number | null;
@@ -354,58 +292,44 @@ function toOrder(row: OrderRow): Order {
 	};
 }
 
-async function findRow(db: D1Database, id: number): Promise<OrderRow | null> {
-	return db.prepare(`${SELECT_ORDER} where id = ?`).bind(id).first<OrderRow>();
-}
+const NOT_FOUND: Refusal = messageRefusal('Ese pedido no existe');
 
-type ResolvedClient = { snapshot: ClientAttributes; newClient: NewClient | null };
+// What an edit logs beyond the client and the lines, read back through each column's schema. The
+// totals the lines and the discount work out aren't changes of their own: z.object drops them.
+const ORDER_EDITED_FIELDS = {
+	event_date: z.iso.date().optional(),
+	delivery_date: z.iso.date().optional(),
+	pickup_date: z.iso.date().optional(),
+	rental_days: z.number().int().optional(),
+	discount: pesosSchema.optional(),
+	transport_cost: pesosSchema.optional(),
+	deposit_amount: pesosSchema.optional(),
+	delivery_attributes: jsonColumn(deliveryAttributesSchema),
+	pickup_attributes: jsonColumn(pickupAttributesSchema),
+	attributes: jsonColumn(orderAttributesSchema)
+};
 
-type ClientInput = Pick<
-	OrderInput,
-	'client_id' | 'client_name' | 'client_phone' | 'client_whatsapp'
->;
+export type EditedFields = EditedFieldsOf<'order_items', typeof ORDER_EDITED_FIELDS>;
 
-// «Cliente nuevo» is made from the name typed, capitalized as Contactos › Nuevo saves it, and the
-// phone and username typed, normalized: each optional, and refused only when typed and not valid.
-// The order freezes the contact's name, so its printout matches Contactos.
-function newClient(order: ClientInput): ResolvedClient | Refusal {
-	const phone = phoneSchema.safeParse(order.client_phone);
-	if (!phone.success) {
-		return refusal('client_phone', INVALID_PHONE);
+const orders = pricedDocuments({
+	table: 'orders',
+	entityType: 'ORDER',
+	linesColumn: 'order_items',
+	totalColumn: 'order_total',
+	select: SELECT_ORDER,
+	toDocument: toOrder,
+	notFound: NOT_FOUND,
+	editedFields: ORDER_EDITED_FIELDS,
+	timelineColumns: {
+		status: "json_extract(after, '$.status')",
+		reason: 'reason',
+		receivableId:
+			"coalesce(json_extract(after, '$.receivable_id'), json_extract(before, '$.receivable_id'))"
 	}
-	const whatsapp = whatsappSchema.safeParse(order.client_whatsapp);
-	if (!whatsapp.success) {
-		return refusal('client_whatsapp', INVALID_WHATSAPP);
-	}
-	const contact = { phone: phone.data, whatsapp: whatsapp.data };
-	const fullName = capitalizeName(order.client_name);
-	const client = { ...contact, fullName, documentId: generateDocumentId() };
-	return { snapshot: { name: fullName, ...contact }, newClient: client };
-}
+});
 
-// The order keeps the name typed and the phone and username it was taken with: renaming the
-// contact, or changing either, later changes nothing. Picking a contact takes its values, never
-// the typed ones. No existing contact is ever written from here. A quote takes its client the
-// same way.
-export async function resolveClient(
-	db: D1Database,
-	order: ClientInput,
-	current: { clientId: number; client: ClientAttributes } | null
-): Promise<ResolvedClient | Refusal> {
-	if (null === order.client_id) {
-		return newClient(order);
-	}
-	if (order.client_id === current?.clientId) {
-		return { snapshot: { ...current.client, name: order.client_name }, newClient: null };
-	}
-	const contact = await db
-		.prepare('select phone, whatsapp from contacts where id = ?')
-		.bind(order.client_id)
-		.first<{ phone: string | null; whatsapp: string | null }>();
-	if (null === contact) {
-		return refusal('client_id', 'Ese cliente no existe');
-	}
-	return { snapshot: { name: order.client_name, ...contact }, newClient: null };
+function findRow(db: D1Database, id: number): Promise<OrderRow | null> {
+	return orders.findRow(db, id);
 }
 
 // A JSON key has no foreign key: the carrier must be a contact carrying TRANSPORTER. One already
@@ -442,88 +366,21 @@ async function resolveTrip(
 	return null === carrier ? null : { ...details, carrier, notes };
 }
 
-type FrozenLine = { name: string; list_price: number };
-
-// A new line takes the catalog's name and price; an inactive product can't be added.
-async function readCatalog(db: D1Database, productIds: number[]): Promise<Map<number, FrozenLine>> {
-	if (0 === productIds.length) {
-		return new Map();
-	}
-	const { results } = await db
-		.prepare(
-			`select id, name, rental_price as list_price from products
-			where active = 1 and id in (select value from json_each(?))`
-		)
-		.bind(JSON.stringify(productIds))
-		.all<FrozenLine & { id: number }>();
-	return new Map(results.map(({ id, ...frozen }) => [id, frozen]));
-}
-
-// A line already on the order keeps the name and price it froze with: the product may have been
-// renamed, repriced or deactivated since.
-async function freezeLines(
-	db: D1Database,
-	lines: LineInput[],
-	currentItems: OrderItem[]
-): Promise<Map<number, FrozenLine>> {
-	const frozen = new Map(
-		currentItems.map((item) => [item.product_id, { name: item.name, list_price: item.list_price }])
-	);
-	const added = lines.map((line) => line.product_id).filter((id) => !frozen.has(id));
-	return new Map([...frozen, ...(await readCatalog(db, added))]);
-}
-
-type LinesToResolve = { field: string; lines: LineInput[]; rentalDays: number };
-
-/** The lines to store, frozen, or why not; `field` names them in the refusal. A quote's too. */
-export async function resolveItems(
-	db: D1Database,
-	{ field, lines, rentalDays }: LinesToResolve,
-	currentItems: OrderItem[]
-): Promise<OrderItem[] | Refusal> {
-	const frozen = await freezeLines(db, lines, currentItems);
-	const missing = lines.findIndex((line) => !frozen.has(line.product_id));
-	if (-1 !== missing) {
-		return refusal(`${field}.${missing}.product_id`, 'Ese producto no existe o está inactivo');
-	}
-	const { lineTotals } = calculateOrderTotals({ lines, rentalDays, discount: 0, transportCost: 0 });
-	return lines.map((line, index) => {
-		const { name, list_price } = frozen.get(line.product_id) as FrozenLine;
-		const { product_id, qty, unit_price } = line;
-		return { product_id, name, qty, list_price, unit_price, line_total: lineTotals[index] };
-	});
-}
-
-type Resolved = {
-	client: ClientAttributes;
-	delivery: Trip;
-	pickup: Trip;
-	items: OrderItem[];
-	parentOrderId: number | null;
-};
+type OwnResolved = { delivery: Trip; pickup: Trip; parentOrderId: number | null };
 
 // Through the schemas, so the JSON always has the same keys in the same order: an edit that
 // changes nothing produces the same text and logs nothing.
-function toColumns(order: OrderInput, resolved: Resolved): Columns {
-	const { itemsTotal, orderTotal } = totalsOf(order);
+function ownColumns(order: OrderInput, resolved: OwnResolved): OwnColumns {
 	const attributes = {
 		parent_order_id: resolved.parentOrderId ?? undefined,
 		notes: order.notes ?? undefined
 	};
 	return {
-		client_id: order.client_id,
 		event_date: order.event_date,
 		delivery_date: order.delivery_date,
 		pickup_date: order.pickup_date,
-		rental_days: order.rental_days,
-		client_attributes: JSON.stringify(clientAttributesSchema.parse(resolved.client)),
 		delivery_attributes: JSON.stringify(deliveryAttributesSchema.parse(resolved.delivery)),
 		pickup_attributes: JSON.stringify(pickupAttributesSchema.parse(resolved.pickup)),
-		order_items: JSON.stringify(orderItemsSchema.parse(resolved.items)),
-		items_total: itemsTotal,
-		discount: order.discount,
-		transport_cost: order.transport_cost,
-		order_total: orderTotal,
 		deposit_amount: order.deposit_amount,
 		attributes: JSON.stringify(orderAttributesSchema.parse(attributes))
 	};
@@ -545,36 +402,34 @@ async function resolveTrips(
 	return { delivery, pickup };
 }
 
-type ResolvedOrder = { columns: Columns; newClient: NewClient | null };
+type ResolvedOrder = Resolved<Columns>;
 
 /**
- * What an order is resolved against: `current`, the order being edited, and `frozenItems`, the
- * lines that keep their name and list price.
+ * What an order is resolved against: `current`, the order being edited, whose client and trips
+ * keep their snapshots, and `frozenItems`, the lines that keep their name and list price.
  */
-type Basis = { current: Order | null; frozenItems: OrderItem[] };
+type OrderBasis = Omit<Basis, 'current'> & { current: Order | null };
 
-/** The columns to store for `order`, or why it can't be saved. */
+/**
+ * The columns to store for `order`, or why it can't be saved. The client is refused first, then
+ * the trips, then the lines.
+ */
 async function resolveColumns(
 	db: D1Database,
 	order: OrderInput,
-	{ current, frozenItems }: Basis
+	basis: OrderBasis
 ): Promise<ResolvedOrder | Refusal> {
-	const client = await resolveClient(db, order, current);
-	if ('ok' in client) {
-		return client;
+	const resolved = await orders.resolve(db, order, {
+		basis,
+		own: () => resolveTrips(db, order, basis.current)
+	});
+	if ('ok' in resolved) {
+		return resolved;
 	}
-	const trips = await resolveTrips(db, order, current);
-	if ('ok' in trips) {
-		return trips;
-	}
-	const lines = { field: 'order_items', lines: order.order_items, rentalDays: order.rental_days };
-	const items = await resolveItems(db, lines, frozenItems);
-	if ('ok' in items) {
-		return items;
-	}
-	const parentOrderId = current?.parentOrderId ?? null;
-	const resolved = { client: client.snapshot, ...trips, items, parentOrderId };
-	return { columns: toColumns(order, resolved), newClient: client.newClient };
+	const { columns, newClient, own: trips } = resolved;
+	const parentOrderId = basis.current?.parentOrderId ?? null;
+	const own = ownColumns(order, { ...trips, parentOrderId });
+	return { columns: { ...columns, ...own }, newClient };
 }
 
 export async function getOrder(
@@ -583,73 +438,28 @@ export async function getOrder(
 	actor: Actor | null
 ): Promise<Order | null> {
 	requireRole(actor, POLICIES.orders);
-	const row = await findRow(db, id);
-	return null === row ? null : toOrder(row);
+	return orders.read(db, id);
 }
 
-// «Cliente nuevo»'s contact goes first in the order's batch, and the order finds its id by the
-// new document: never `last_insert_rowid()`, which its own event already relies on. A quote's too.
-export function clientWrite<Values extends Row & { client_id: number | null }>(
-	db: D1Database,
-	actor: Actor,
-	{ columns, newClient }: { columns: Values; newClient: NewClient | null }
-) {
-	const { client_id: clientId, ...values } = columns;
-	if (null === newClient) {
-		return { values: { ...values, client_id: clientId }, computed: {}, clientStatements: [] };
-	}
-	const computed = {
-		client_id: {
-			sql: 'select id from contacts where document_id = ?',
-			params: [newClient.documentId]
-		}
-	};
-	return { values, computed, clientStatements: newClientStatements(db, actor, newClient) };
+/** The order a client link names, whatever its status or date, with no actor: the client's page trims it. */
+export async function getOrderByToken(db: D1Database, token: unknown): Promise<Order | null> {
+	return orders.readByToken(db, token);
 }
 
-type NewOrder = { resolved: ResolvedOrder; status: OrderStatus };
-
-/**
- * A new order's statements, «Cliente nuevo»'s first, for one `db.batch()`. `insertAt` is the
- * order's own insert among them; `publicToken` finds its id from a later statement in the batch.
- */
-export type OrderStatements = {
-	statements: D1PreparedStatement[];
-	insertAt: number;
-	publicToken: string;
+type NewOrder = {
+	resolved: ResolvedOrder;
+	status: OrderStatus;
+	/** Statements after the order's, in the same batch, that need its id. */
+	followUps?: (idQuery: IdQuery) => D1PreparedStatement[];
 };
-
-function orderStatements(
-	db: D1Database,
-	actor: Actor,
-	{ resolved, status }: NewOrder
-): OrderStatements {
-	const { values, computed, clientStatements } = clientWrite(db, actor, resolved);
-	// The client link's key: it stays out of events, which every role's timeline reads.
-	const publicToken = createPublicToken();
-	const statements = auditedInsert(db, {
-		table: 'orders',
-		entityType: 'ORDER',
-		actor,
-		values: { ...values, status },
-		unlogged: { public_token: publicToken },
-		computed
-	});
-	return {
-		statements: [...clientStatements, ...statements],
-		insertAt: clientStatements.length,
-		publicToken
-	};
-}
 
 async function insertOrder(
 	db: D1Database,
 	actor: Actor,
-	order: NewOrder
+	{ resolved, status, followUps }: NewOrder
 ): Promise<SaveResult<{ id: number }>> {
-	const { statements, insertAt } = orderStatements(db, actor, order);
-	const results = await db.batch(statements);
-	return { ok: true, id: results[insertAt].meta.last_row_id };
+	const id = await orders.insert(db, actor, { ...resolved, extra: { status }, followUps });
+	return { ok: true, id };
 }
 
 // A quote's «por acordar» transport arrives empty: the order never gets it free because nobody
@@ -664,26 +474,43 @@ const quotedOrderInputSchema = orderInputSchema.safeExtend({
 /** «Guardar pedido» held back once to show what's short; «Guardar de todos modos» sends `force`. */
 export type ShortageWarning = Refusal & { shortages: Shortage[] };
 
-type QuotedOrder = { actor: Actor | null; quotedItems: OrderItem[]; force: boolean };
+const conversionInputSchema = z.object({
+	quote: z.unknown(),
+	order: z.unknown(),
+	force: z.boolean().default(false)
+});
+
+// A malformed post reads as no quote: «Esa cotización no existe».
+function readConversion(input: unknown): z.output<typeof conversionInputSchema> {
+	const parsed = conversionInputSchema.safeParse(input);
+	return parsed.success ? parsed.data : { quote: null, order: null, force: false };
+}
 
 /**
- * A quote's order, born CONFIRMED, not yet written: its statements, for the batch that also links the
- * quote. The lines quoted keep their name and list price, an inactive product's too: the quote is
- * what the company holds on paper. A line added on the form takes today's catalog. Availability is
- * checked as it's saved and never blocks: what's short comes back once, unless `force`.
+ * «Guardar pedido» on the form a quote filled: the only way an order is born, CONFIRMED, with its
+ * CREATED event, and the quote linked to it with its CONVERTED event, in one batch. Only a VALID
+ * quote converts. The lines quoted keep their name and list price, an inactive product's too: the
+ * quote is what the company holds on paper. A line added on the form takes today's catalog.
+ * Availability is checked as it's saved and never blocks: what's short comes back once, unless
+ * `force` («Guardar de todos modos»).
  */
-export async function prepareQuotedOrder(
+export async function convertQuote(
 	db: D1Database,
 	input: unknown,
-	{ actor, quotedItems, force }: QuotedOrder
-): Promise<OrderStatements | Refusal | ShortageWarning> {
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }> | ShortageWarning> {
 	requireRole(actor, POLICIES.orders);
-	const parsed = quotedOrderInputSchema.safeParse(input);
-	if (!parsed.success) {
-		return invalid(parsed.error);
+	const { quote: quoteId, order: form, force } = readConversion(input);
+	const quote = await getConvertibleQuote(db, quoteId, actor);
+	if ('ok' in quote) {
+		return quote;
 	}
-	const basis = { current: null, frozenItems: quotedItems };
-	const resolved = await resolveColumns(db, parsed.data, basis);
+	const order = quotedOrderInputSchema.safeParse(form);
+	if (!order.success) {
+		return invalid(order.error);
+	}
+	const basis = { current: null, frozenItems: quote.items };
+	const resolved = await resolveColumns(db, order.data, basis);
 	if ('ok' in resolved) {
 		return resolved;
 	}
@@ -691,14 +518,78 @@ export async function prepareQuotedOrder(
 	if (0 < shortages.length) {
 		return { ok: false, message: '', errors: {}, shortages };
 	}
-	return orderStatements(db, actor, { resolved, status: 'CONFIRMED' });
+	// ponytail: two saves racing on one quote both pass the check above; a guarded link if it ever happens.
+	const followUps = (idQuery: IdQuery) => quoteLinkStatements(db, actor, { quote, idQuery });
+	return insertOrder(db, actor, { resolved, status: 'CONFIRMED', followUps });
 }
 
-const NOT_FOUND: Refusal = messageRefusal('Ese pedido no existe');
+const requoteIdSchema = z.coerce.number().int().positive();
 
-const NOT_EDITABLE: Refusal = messageRefusal(
-	'Este pedido ya no se puede editar: está en recogida, completado o cancelado'
-);
+/**
+ * «Cotizar de nuevo»: order `id`'s terms as a fresh quote's draft, in any status, through
+ * «Duplicar»'s rule: «Lugar del evento» is its delivery address, and who transports is read from
+ * its delivery method. Null: no such order.
+ */
+export async function getOrderRequote(
+	db: D1Database,
+	id: unknown,
+	actor: Actor | null
+): Promise<QuoteDuplicate | null> {
+	requireRole(actor, POLICIES.quotes);
+	const orderId = requoteIdSchema.safeParse(id);
+	const order = orderId.success ? await orders.read(db, orderId.data) : null;
+	if (null === order) {
+		return null;
+	}
+	const { clientId, client, rentalDays, items, discount, transportCost, notes } = order;
+	const { address_1: address1, address_2: address2 } = order.delivery;
+	const transportedBy = transportedByOf(order.delivery.method);
+	const terms = { clientId, client, rentalDays, items, discount, transportCost, notes };
+	const fresh = await freshDraft(db, { ...terms, address1, address2, transportedBy });
+	return { source: { kind: 'ORDER', id: order.id }, ...fresh };
+}
+
+/** What may be done with an order: null when allowed, else the Spanish reason. */
+export type OrderAllows = { edit: string | null; extend: string | null; cancel: string | null };
+
+// Each refusal is the one rule its read's `allows` and its write share: the role, then the order's
+// state. The writes check the role first with `requireRole`, so only the state's reason reaches them.
+function editRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null {
+	return refusedFor(
+		actor,
+		POLICIES.orders,
+		isEditableStatus(order.status)
+			? null
+			: 'Este pedido ya no se puede editar: está en recogida, completado o cancelado'
+	);
+}
+
+function extendRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null {
+	return refusedFor(
+		actor,
+		POLICIES.orders,
+		'DELIVERED' === order.status ? null : 'Solo un pedido entregado se puede extender'
+	);
+}
+
+function transitionRefusal(order: Order, to: OrderStatus): string | null {
+	const methods = { deliveryMethod: order.delivery.method, returnMethod: order.pickup.method };
+	return isLegalTransition({ from: order.status, to, ...methods })
+		? null
+		: 'El pedido no puede pasar a ese estado desde el que tiene';
+}
+
+function cancelRefusal(actor: Actor, order: Order): string | null {
+	return refusedFor(actor, POLICIES.orders, transitionRefusal(order, 'CANCELLED'));
+}
+
+function allowsFor(actor: Actor, order: Order): OrderAllows {
+	return {
+		edit: editRefusal(actor, order),
+		extend: extendRefusal(actor, order),
+		cancel: cancelRefusal(actor, order)
+	};
+}
 
 /** The cuenta de cobro billing an order: its number, its client, and whether it bills other orders. */
 export type Billing = { receivableId: number; clientId: number; hasOtherOrders: boolean };
@@ -736,7 +627,7 @@ export async function getOrderBilling(
 function billingStatements(
 	db: D1Database,
 	actor: Actor,
-	{ billing, edit }: { billing: Billing; edit: ReturnType<typeof clientWrite> }
+	{ billing, edit }: { billing: Billing; edit: ClientWrite }
 ): D1PreparedStatement[] {
 	const write = {
 		table: 'receivables',
@@ -764,29 +655,30 @@ async function clientChangeBilling(
 		: billing;
 }
 
-type Edit = { row: OrderRow; resolved: ResolvedOrder; billing: Billing | null };
+type EditedOrder = { row: OrderRow; document: Order };
 
-// `order_items` and each JSON column are logged whole when anything in them changed.
-async function applyEdit(
+// A billed order's changed client takes its cuenta along, in the edit's batch. `order_items` and
+// each JSON column are logged whole when anything in them changed.
+async function prepareEdit(
 	db: D1Database,
 	actor: Actor,
-	{ row, resolved, billing }: Edit
-): Promise<SaveResult<{ id: number }>> {
-	const edit = clientWrite(db, actor, resolved);
-	const statements = auditedUpdate(db, {
-		table: 'orders',
-		entityType: 'ORDER',
-		actor,
-		id: row.id,
-		current: row,
-		changes: edit.values,
-		computed: edit.computed
-	});
-	const receivable = null === billing ? [] : billingStatements(db, actor, { billing, edit });
-	if (0 < statements.length) {
-		await db.batch([...edit.clientStatements, ...statements, ...receivable]);
+	{ order, edited }: { order: OrderInput; edited: EditedOrder }
+) {
+	const { row, document: current } = edited;
+	const notEditable = editRefusal(actor, current);
+	if (null !== notEditable) {
+		return messageRefusal(notEditable);
 	}
-	return { ok: true, id: row.id };
+	const billing = await clientChangeBilling(db, row, order.client_id);
+	if (null !== billing && 'ok' in billing) {
+		return billing;
+	}
+	const resolved = await resolveColumns(db, order, { current, frozenItems: current.items });
+	if ('ok' in resolved || null === billing) {
+		return resolved;
+	}
+	const followUps = (edit: ClientWrite) => billingStatements(db, actor, { billing, edit });
+	return { ...resolved, followUps };
 }
 
 /**
@@ -800,33 +692,12 @@ export async function updateOrder(
 	actor: Actor | null
 ): Promise<SaveResult<{ id: number }>> {
 	requireRole(actor, POLICIES.orders);
-	const parsedId = idInputSchema.safeParse(input);
-	const parsed = orderInputSchema.safeParse(input);
-	if (!parsedId.success) {
-		return invalid(parsedId.error);
-	}
-	if (!parsed.success) {
-		return invalid(parsed.error);
-	}
-	const row = await findRow(db, parsedId.data.id);
-	if (null === row) {
-		return NOT_FOUND;
-	}
-	if (!isEditableStatus(row.status)) {
-		return NOT_EDITABLE;
-	}
-	const billing = await clientChangeBilling(db, row, parsed.data.client_id);
-	if (null !== billing && 'ok' in billing) {
-		return billing;
-	}
-	const current = toOrder(row);
-	const resolved = await resolveColumns(db, parsed.data, { current, frozenItems: current.items });
-	return 'ok' in resolved ? resolved : applyEdit(db, actor, { row, resolved, billing });
+	const prepare = (order: OrderInput, edited: EditedOrder) =>
+		prepareEdit(db, actor, { order, edited });
+	return orders.update(db, { input, actor, edit: { inputSchema: orderInputSchema, prepare } });
 }
 
 const extensionInputSchema = z.object({ parent_order_id: z.coerce.number().int().positive() });
-
-const NOT_EXTENDABLE: Refusal = messageRefusal('Solo un pedido entregado se puede extender');
 
 // Only the original's products, each up to the quantity the client has.
 function exceedsOriginal(lines: LineInput[], original: Order): Refusal | null {
@@ -846,7 +717,11 @@ function exceedsOriginal(lines: LineInput[], original: Order): Refusal | null {
 	return null;
 }
 
-async function findExtendable(db: D1Database, input: unknown): Promise<Order | Refusal> {
+async function findExtendable(
+	db: D1Database,
+	actor: Actor,
+	input: unknown
+): Promise<Order | Refusal> {
 	const parsed = extensionInputSchema.safeParse(input);
 	if (!parsed.success) {
 		return invalid(parsed.error);
@@ -855,7 +730,9 @@ async function findExtendable(db: D1Database, input: unknown): Promise<Order | R
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	return 'DELIVERED' === row.status ? toOrder(row) : NOT_EXTENDABLE;
+	const original = toOrder(row);
+	const notExtendable = extendRefusal(actor, original);
+	return null === notExtendable ? original : messageRefusal(notExtendable);
 }
 
 /**
@@ -869,7 +746,7 @@ export async function createExtension(
 	actor: Actor | null
 ): Promise<SaveResult<{ id: number }>> {
 	requireRole(actor, POLICIES.orders);
-	const original = await findExtendable(db, input);
+	const original = await findExtendable(db, actor, input);
 	if ('ok' in original) {
 		return original;
 	}
@@ -892,16 +769,6 @@ export async function createExtension(
 	return 'ok' in resolved ? resolved : insertOrder(db, actor, { resolved, status: 'DELIVERED' });
 }
 
-// The orders whose products are out of the warehouse, or promised: a cancelled or completed order
-// no longer holds them, so cancelling releases them on its own.
-const RESERVING_STATUSES: readonly OrderStatus[] = [
-	'CONFIRMED',
-	'PICKED',
-	'OUT_FOR_DELIVERY',
-	'DELIVERED',
-	'OUT_FOR_PICKUP'
-];
-
 // An order is never deleted and there's no other to edit: `order_id` is the one being edited.
 const editedOrderSchema = z.coerce.number().int().positive().nullable().default(null);
 
@@ -918,41 +785,6 @@ const availabilitySchema = tripDatesSchema.safeExtend({
 	product_ids: z.array(z.coerce.number().int().positive()).nullable().default(null)
 });
 
-/** What's left of a product on the range's tightest day. Negative when it's overbooked: never clamped. */
-export type Availability = { productId: number; available: number };
-
-/**
- * The reserving rule, availability's and Subalquiler's alike: each line of each order holding stock
- * (`RESERVING_STATUSES`) on each day from `?1` to `?2`, as `held(order_id, product_id, day, qty)`. An
- * order holds its lines from its delivery day to its pickup day, both included. `?3` is an order
- * left out, the one being edited, or null. A query appends its own `select` after it.
- */
-export const HELD_LINES_SQL = `with recursive days(day) as (
-		select ?1 union all select date(day, '+1 day') from days where day < ?2
-	),
-	held(order_id, product_id, day, qty) as (
-		select orders.id, json_extract(item.value, '$.product_id'), days.day,
-			cast(json_extract(item.value, '$.qty') as integer)
-		from days
-		join orders on orders.delivery_date <= days.day and orders.pickup_date >= days.day
-		join json_each(orders.order_items) as item
-		where orders.status in (${RESERVING_STATUSES.map((status) => `'${status}'`).join(', ')})
-			and orders.id is not ?3
-	)`;
-
-// Each day subtracts what's held that day; a line's availability is its range's lowest day.
-const AVAILABILITY_SQL = `${HELD_LINES_SQL},
-	reserved(product_id, day, qty) as (
-		select product_id, day, sum(qty) from held group by 1, 2
-	)
-	select products.id as productId,
-		min(products.total_quantity - coalesce(reserved.qty, 0)) as available
-	from products
-	join days
-	left join reserved on reserved.product_id = products.id and reserved.day = days.day
-	where ?4 is null or products.id in (select value from json_each(?4))
-	group by products.id`;
-
 /**
  * Each product's availability for the range: a live query, never a reservation or a lock. It only
  * informs: nothing blocks on it. The order being edited leaves its own lines out.
@@ -964,24 +796,6 @@ export async function getAvailability(
 ): Promise<Availability[]> {
 	requireRole(actor, POLICIES.orders);
 	return queryAvailability(db, availabilitySchema.parse(input));
-}
-
-type AvailabilityRange = z.output<typeof availabilitySchema>;
-
-async function queryAvailability(
-	db: D1Database,
-	range: AvailabilityRange
-): Promise<Availability[]> {
-	const { results } = await db
-		.prepare(AVAILABILITY_SQL)
-		.bind(
-			range.delivery_date,
-			range.pickup_date,
-			range.order_id,
-			null === range.product_ids ? null : JSON.stringify(range.product_ids)
-		)
-		.all<Availability>();
-	return results;
 }
 
 export type TripKind = 'DELIVERY' | 'PICKUP';
@@ -1099,10 +913,6 @@ const advanceSchema = transitionSchema.extend({
 	notes: z.string().trim().optional()
 });
 
-const ILLEGAL_TRANSITION: Refusal = messageRefusal(
-	'El pedido no puede pasar a ese estado desde el que tiene'
-);
-
 type Transition = {
 	id: number;
 	to: OrderStatus;
@@ -1127,12 +937,6 @@ function noteChange(row: OrderRow, to: OrderStatus, notes: string): Partial<Orde
 			};
 }
 
-function isLegalFrom(row: OrderRow, to: OrderStatus): boolean {
-	const { delivery, pickup } = toOrder(row);
-	const methods = { deliveryMethod: delivery.method, returnMethod: pickup.method };
-	return isLegalTransition({ from: row.status, to, ...methods });
-}
-
 function transitionStatements(
 	db: D1Database,
 	actor: Actor,
@@ -1145,18 +949,19 @@ function transitionStatements(
 	return auditedUpdate(db, { ...write, ...event, jsonColumns: TRIP_COLUMNS });
 }
 
-// Every status change goes through here: the one rule decides, whoever asks.
+// Every status change goes through here: `refuse` is the one rule for it, whoever asks.
 async function applyTransition(
 	db: D1Database,
 	actor: Actor,
-	transition: Transition
+	{ transition, refuse }: { transition: Transition; refuse: (order: Order) => string | null }
 ): Promise<SaveResult<{ id: number }>> {
 	const row = await findRow(db, transition.id);
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	if (!isLegalFrom(row, transition.to)) {
-		return ILLEGAL_TRANSITION;
+	const refused = refuse(toOrder(row));
+	if (null !== refused) {
+		return messageRefusal(refused);
 	}
 	await db.batch(transitionStatements(db, actor, { row, transition }));
 	return { ok: true, id: transition.id };
@@ -1177,7 +982,11 @@ export async function cancelOrder(
 		return invalid(parsed.error);
 	}
 	const { id, reason } = parsed.data;
-	return applyTransition(db, actor, { id, to: 'CANCELLED', action: 'CANCELLED', reason });
+	const cancellation = { id, to: 'CANCELLED', action: 'CANCELLED', reason } as const;
+	return applyTransition(db, actor, {
+		transition: cancellation,
+		refuse: (order) => cancelRefusal(actor, order)
+	});
 }
 
 /**
@@ -1195,7 +1004,11 @@ export async function advanceOrder(
 		return invalid(parsed.error);
 	}
 	const { id, status, notes } = parsed.data;
-	return applyTransition(db, actor, { id, to: status, action: 'STATUS_CHANGED', notes });
+	const advance = { id, to: status, action: 'STATUS_CHANGED', notes };
+	return applyTransition(db, actor, {
+		transition: advance,
+		refuse: (order) => transitionRefusal(order, status)
+	});
 }
 
 /** A line the order asks more of than its range has left. */
@@ -1407,6 +1220,8 @@ export type OrderDetail = Order & {
 	extensions: Extension[];
 	/** When it was edited after the warehouse staged it (epoch seconds), or null. */
 	modifiedAfterStagingAt: number | null;
+	/** What the actor may do with it; Despachos ignores it. */
+	allows: OrderAllows;
 };
 
 // Staged from PICKED on.
@@ -1598,8 +1413,9 @@ export async function getOrderDetail(
 	if (null === row || null === money) {
 		return null;
 	}
+	const order = toOrder(row);
 	const linked = { payments, cancellation, extensions, modifiedAfterStagingAt };
-	return { ...toOrder(row), ...money, ...linked };
+	return { ...order, ...money, ...linked, allows: allowsFor(actor, order) };
 }
 
 /**
@@ -1612,11 +1428,7 @@ export async function getPublicToken(
 	actor: Actor | null
 ): Promise<string | null> {
 	requireRole(actor, POLICIES.orders);
-	const row = await db
-		.prepare('select public_token from orders where id = ?')
-		.bind(id)
-		.first<{ public_token: string }>();
-	return row?.public_token ?? null;
+	return orders.readPublicToken(db, id);
 }
 
 /** A trip as the printout carries it: the client signs that paper and never sees the carrier. */
@@ -2052,12 +1864,6 @@ async function findBankAccount(db: D1Database, contactId: number): Promise<strin
 	return null === row ? null : readBankAccount(row.attributes);
 }
 
-/** A product the order form can add: active, with its catalog price and stock. */
-export type CatalogProduct = Pick<
-	Product,
-	'id' | 'name' | 'category' | 'variantGroup' | 'variantName' | 'rentalPrice' | 'totalQuantity'
->;
-
 /** Everything the order form picks from, read once when it opens. */
 export type OrderFormOptions = {
 	products: CatalogProduct[];
@@ -2065,26 +1871,6 @@ export type OrderFormOptions = {
 	/** Where a client picks up or brings back: the warehouse, its address and the company's name. */
 	company: { name: string; address: string };
 };
-
-/** The active catalog the order and quote forms add lines from; a line holding an inactive one keeps it, frozen. */
-export async function listCatalogProducts(
-	db: D1Database,
-	actor: Actor | null
-): Promise<CatalogProduct[]> {
-	requireRole(actor, POLICIES.orders);
-	const catalog = await listProducts(db, {}, actor);
-	return catalog.products
-		.filter((product) => product.isActive)
-		.map(({ id, name, category, variantGroup, variantName, rentalPrice, totalQuantity }) => ({
-			id,
-			name,
-			category,
-			variantGroup,
-			variantName,
-			rentalPrice,
-			totalQuantity
-		}));
-}
 
 export async function getOrderFormOptions(
 	db: D1Database,
@@ -2130,56 +1916,16 @@ export async function getOrderTimeline(
 	actor: Actor | null
 ): Promise<TimelineEntry[] | null> {
 	requireRole(actor, POLICIES.anyLogin);
-	const parsedId = orderIdSchema.safeParse(id);
-	if (!parsedId.success || null === (await findRow(db, parsedId.data))) {
-		return null;
-	}
-	const { results } = await db
-		.prepare(
-			`select id, action, json_extract(after, '$.status') as status, reason,
-			coalesce(json_extract(after, '$.receivable_id'), json_extract(before, '$.receivable_id')) as receivableId,
-			actor_username as actorUsername, created_at as createdAt from events
-			where entity_type = 'ORDER' and entity_id = ? order by created_at desc, id desc`
-		)
-		.bind(parsedId.data)
-		.all<TimelineEntry>();
-	return filterTimelineForActor(results, actor);
-}
-
-// What an edit logs, read back through each column's schema. The client shows as its name, and the
-// totals the lines and the discount work out aren't changes of their own: z.object drops them.
-export function jsonColumn<T extends z.ZodType>(schema: T) {
-	return z
-		.string()
-		.transform((json): unknown => JSON.parse(json))
-		.pipe(schema)
-		.optional();
-}
-
-const editedFieldsSchema = z.object({
-	event_date: z.iso.date().optional(),
-	delivery_date: z.iso.date().optional(),
-	pickup_date: z.iso.date().optional(),
-	rental_days: z.number().int().optional(),
-	discount: pesosSchema.optional(),
-	transport_cost: pesosSchema.optional(),
-	deposit_amount: pesosSchema.optional(),
-	client_attributes: jsonColumn(clientAttributesSchema),
-	delivery_attributes: jsonColumn(deliveryAttributesSchema),
-	pickup_attributes: jsonColumn(pickupAttributesSchema),
-	order_items: jsonColumn(orderItemsSchema),
-	attributes: jsonColumn(orderAttributesSchema)
-});
-
-export type EditedFields = z.infer<typeof editedFieldsSchema>;
-
-function toEditedFields(json: string | null): EditedFields {
-	return editedFieldsSchema.parse(eventFieldsSchema.parse(JSON.parse(json ?? '{}')));
+	const timeline = await orders.readTimeline<TimelineEntry>(db, id);
+	return null === timeline ? null : filterTimelineForActor(timeline, actor);
 }
 
 const changeInputSchema = z.object({ order: orderIdSchema, event: orderIdSchema });
 
-type EditRow = { action: string; before: string | null; after: string | null };
+// Whoever doesn't see edits on the timeline doesn't open one either.
+function canSeeEdits(actor: Actor): boolean {
+	return 0 < filterTimelineForActor([{ action: 'EDITED' }], actor).length;
+}
 
 /**
  * One edit's diff, fetched when its timeline row opens. Null for an event that isn't an edit of
@@ -2192,22 +1938,10 @@ export async function getOrderChange(
 ): Promise<OrderChange[] | null> {
 	requireRole(actor, POLICIES.anyLogin);
 	const parsed = changeInputSchema.safeParse(input);
-	if (!parsed.success) {
+	if (!parsed.success || !canSeeEdits(actor)) {
 		return null;
 	}
-	const row = await db
-		.prepare(
-			`select action, before, after from events
-			where id = ? and entity_type = 'ORDER' and entity_id = ?`
-		)
-		.bind(parsed.data.event, parsed.data.order)
-		.first<EditRow>();
-	if (
-		null === row ||
-		'EDITED' !== row.action ||
-		0 === filterTimelineForActor([row], actor).length
-	) {
-		return null;
-	}
-	return describeOrderEdit(toEditedFields(row.before), toEditedFields(row.after));
+	const key = { documentId: parsed.data.order, eventId: parsed.data.event };
+	const edit = await orders.readEdit(db, key);
+	return null === edit ? null : describeOrderEdit(edit.before, edit.after);
 }

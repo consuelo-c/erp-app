@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Role } from '$lib/roles';
 import type { Actor } from '../actor';
+import type { SaveResult } from '../result';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { recordOffset } from './cash';
 import { getContact } from './contacts';
@@ -10,7 +11,7 @@ import {
 	advanceOrder,
 	cancelOrder,
 	checkOrderSchedule,
-	clientAttributesSchema,
+	convertQuote,
 	createExtension,
 	deliveryAttributesSchema,
 	getAvailability,
@@ -20,20 +21,21 @@ import {
 	getOrderChange,
 	getOrderDetail,
 	getOrderPrintout,
+	getOrderRequote,
 	getOrderTimeline,
 	getOrderWarnings,
 	getPaymentOptions,
 	getPublicToken,
 	listOrders,
 	ORDERS_PAGE_SIZE,
-	orderItemsSchema,
 	offeredPaymentConcepts,
 	recordOrderPayment,
 	updateOrder,
 	type OrderStatus
 } from './orders';
+import { clientAttributesSchema, orderItemsSchema } from './priced-documents';
 import type { MoneyRowKind } from './order-money';
-import { convertQuote } from './quotes';
+import { getQuote, getSourceQuoteId } from './quotes';
 import { reportIncident, reverseIncident } from './incidents';
 import { getReceivableDetail, issueReceivable, recordReceivablePayment } from './receivables';
 import { getCashStatement } from './cash-handovers';
@@ -1332,6 +1334,31 @@ test('«Cliente nuevo» capitalizes the name, and the order freezes the capitali
 	expect((await read(id)).client.name).toBe('Luz Marina Restrepo');
 });
 
+test('one refusal at a time: the client first, then the carrier, then the lines', async () => {
+	const badClient = { client_id: 999 };
+	const badCarrier = {
+		delivery_attributes: {
+			...order1043.delivery_attributes,
+			method: 'EXTERNAL_CARRIER',
+			carrier_id: JORGE
+		}
+	};
+	const badLines = {
+		discount: 0,
+		order_items: [{ product_id: INACTIVE_TABLECLOTH, qty: 1, unit_price: 0 }]
+	};
+	const errorsOf = async (fields: object) => {
+		const result = await updateOrder(db, { ...order1043, id, ...fields }, SALES);
+		return result.ok ? null : Object.keys(result.errors);
+	};
+	const id = await create();
+	expect(await errorsOf({ ...badClient, ...badCarrier, ...badLines })).toEqual(['client_id']);
+	expect(await errorsOf({ ...badCarrier, ...badLines })).toEqual([
+		'delivery_attributes.carrier_id'
+	]);
+	expect(await errorsOf(badLines)).toEqual(['order_items.0.product_id']);
+});
+
 test('«Cliente nuevo» needs a typed phone that normalizes, and writes nothing otherwise', async () => {
 	const fresh = { ...order1043, client_id: null, client_name: 'Gloria', client_phone: '12' };
 	const result = await convert(fresh);
@@ -2193,6 +2220,12 @@ test('only an edit of that order opens, and only for whoever sees edits', async 
 	expect(await getOrderChange(db, { order: id, event }, MANAGER)).toHaveLength(11);
 });
 
+test('the timeline names the cuenta billing the order', async () => {
+	const [id, receivableId] = await billed();
+	const [linked] = await timeline(id);
+	expect(linked).toMatchObject({ action: 'RECEIVABLE_LINKED', receivableId, status: null });
+});
+
 test('the warehouse and the driver see only status changes and cancellations', async () => {
 	const id = await create();
 	await updateOrder(db, { ...edited1043, id }, SALES);
@@ -2588,4 +2621,316 @@ test("cash from a damage charge counts on the driver's Efectivo por entregar; on
 	await recordPayment(id, damage('DEPOSIT', '100.000'), driver);
 	const tab = { username: driver.username, from: '2026-08-01', to: '2026-08-01' };
 	expect((await getCashStatement(db, tab, MANAGER))?.pending).toBe(40000);
+});
+
+const EDIT_REFUSED = 'Este pedido ya no se puede editar: está en recogida, completado o cancelado';
+const EXTEND_REFUSED = 'Solo un pedido entregado se puede extender';
+const CANCEL_REFUSED = 'El pedido no puede pasar a ese estado desde el que tiene';
+
+// What the detail allows at each status, by the spec: «Editar» CONFIRMED through DELIVERED,
+// «Crear extensión» only DELIVERED, «Cancelar pedido» up to OUT_FOR_DELIVERY.
+const ALLOWS_BY_STATUS: [
+	OrderStatus,
+	{ edit: string | null; extend: string | null; cancel: string | null }
+][] = [
+	['CONFIRMED', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
+	['PICKED', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
+	['OUT_FOR_DELIVERY', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
+	['DELIVERED', { edit: null, extend: null, cancel: CANCEL_REFUSED }],
+	['OUT_FOR_PICKUP', { edit: EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
+	['COMPLETED', { edit: EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
+	['CANCELLED', { edit: EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }]
+];
+
+test.each(ALLOWS_BY_STATUS)(
+	"a %s order's detail allows what its status permits",
+	async (status, allows) => {
+		const id = await create({ status });
+		expect((await getOrderDetail(db, id, SALES))?.allows).toEqual(allows);
+	}
+);
+
+test('DRIVER and WAREHOUSE read the detail with every action refused by role', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	const refused = 'Tu rol no permite hacerlo';
+	for (const actor of [DRIVER, WAREHOUSE]) {
+		expect((await getOrderDetail(db, id, actor))?.allows).toEqual({
+			edit: refused,
+			extend: refused,
+			cancel: refused
+		});
+	}
+});
+
+// The write saves when the read allows it, and refuses with the read's message when it doesn't.
+function refusedWith(result: SaveResult, reason: string | null) {
+	expect(result).toMatchObject(null === reason ? { ok: true } : { ok: false, message: reason });
+}
+
+test.each(ALLOWS_BY_STATUS)(
+	'on a %s order each write agrees with its allows entry',
+	async (status) => {
+		const [edited, extended, cancelled] = [
+			await create({ status }),
+			await create({ status }),
+			await create({ status })
+		];
+		// Each read before its write, which may change the order.
+		const allowsOf = async (id: number) => (await getOrderDetail(db, id, SALES))!.allows;
+		const { edit } = await allowsOf(edited);
+		const { extend: extendable } = await allowsOf(extended);
+		const { cancel } = await allowsOf(cancelled);
+		refusedWith(await updateOrder(db, { ...order1043, id: edited }, SALES), edit);
+		refusedWith(await extend(extended), extendable);
+		const reason = 'El cliente aplazó el evento';
+		refusedWith(await cancelOrder(db, { id: cancelled, reason }, SALES), cancel);
+	}
+);
+
+// #1043 quoted: the lines, terms and money «Convertir en pedido» fills the order form from.
+function quoteOf1043(fields: Record<string, unknown> = {}) {
+	return fixture.quote({
+		client_id: LUZ_MARINA,
+		client_name: 'Luz Marina Restrepo',
+		event_date: order1043.event_date,
+		rental_days: 2,
+		quote_items: order1043.order_items,
+		discount: 104000,
+		transport_cost: 180000,
+		...address,
+		...fields
+	});
+}
+
+// «Guardar pedido» on the form quote `quote` filled, without «Guardar de todos modos».
+function convertWithoutForce(quote: number, fields: Record<string, unknown> = {}) {
+	return convertQuote(db, { quote, order: { ...order1043, ...fields } }, SALES);
+}
+
+function countOrders(): number {
+	return Number(database.prepare('select count(*) as total from orders').get()?.total);
+}
+
+test('converting saves a CONFIRMED order and links the quote, ORDER CREATED and QUOTE CONVERTED in one batch', async () => {
+	const quote = await quoteOf1043();
+	const result = await convertWithoutForce(quote);
+	if (!result.ok) {
+		throw new Error(JSON.stringify(result));
+	}
+	expect(await read(result.id)).toMatchObject({
+		status: 'CONFIRMED',
+		clientId: LUZ_MARINA,
+		orderTotal: 1180000
+	});
+	expect(await getQuote(db, quote, SALES)).toMatchObject({
+		orderId: result.id,
+		state: 'CONVERTED'
+	});
+	const events = database
+		.prepare(
+			`select entity_type, entity_id, action, before, after from events
+			where action != 'CREATED' or entity_type = 'ORDER' order by id`
+		)
+		.all();
+	expect(events).toEqual([
+		expect.objectContaining({ entity_type: 'ORDER', entity_id: result.id, action: 'CREATED' }),
+		{
+			entity_type: 'QUOTE',
+			entity_id: quote,
+			action: 'CONVERTED',
+			before: '{"order_id":null}',
+			after: `{"order_id":${result.id}}`
+		}
+	]);
+	expect(orderEvents()).toEqual([
+		expect.objectContaining({
+			action: 'CREATED',
+			after: expect.objectContaining({ status: 'CONFIRMED' })
+		})
+	]);
+	expect(await getSourceQuoteId(db, result.id, SALES)).toBe(quote);
+});
+
+test('the quoted lines stay frozen, an inactive product’s too; a line added takes the catalog', async () => {
+	const lines = [
+		{ product_id: CHAIRS, qty: 120, unit_price: 2200 },
+		{ product_id: GLASSES, qty: 120, unit_price: 900 }
+	];
+	const quote = await quoteOf1043({ quote_items: lines, discount: 0 });
+	await fixture.editProduct(CHAIRS, { name: 'Silla Tiffany', rental_price: '2800' });
+	await fixture.editProduct(GLASSES, { active: 'off' });
+	const added = [...lines, { product_id: TABLES, qty: 12, unit_price: 12000 }];
+	const result = await convertWithoutForce(quote, { order_items: added, discount: 0 });
+	const order = await read(result.ok ? result.id : 0);
+	expect(order.items.map((item) => [item.name, item.list_price, item.unit_price])).toEqual([
+		['Silla Tiffany dorada', 2500, 2200],
+		['Copa para vino tinto', 900, 900],
+		['Mesa redonda 10 puestos', 12000, 12000]
+	]);
+});
+
+test('what is short comes back once, writing nothing; «Guardar de todos modos» saves', async () => {
+	const lines = [{ product_id: CHAIRS, qty: 600, unit_price: 2500 }];
+	const quote = await quoteOf1043({ quote_items: lines, discount: 0 });
+	const short = await convertWithoutForce(quote, { order_items: lines, discount: 0 });
+	expect(short).toMatchObject({
+		ok: false,
+		shortages: [{ productId: CHAIRS, name: 'Silla Tiffany dorada', short: 100 }]
+	});
+	expect([countOrders(), (await getQuote(db, quote, SALES))?.state]).toEqual([0, 'VALID']);
+	const order = { ...order1043, order_items: lines, discount: 0 };
+	const forced = await convertQuote(db, { quote, order, force: true }, SALES);
+	expect(forced).toMatchObject({ ok: true });
+	expect(countOrders()).toBe(1);
+});
+
+test('with nothing short it saves at once, and with $0 paid it offers «Registrar pago»', async () => {
+	const result = await convertWithoutForce(await quoteOf1043());
+	if (!result.ok) {
+		throw new Error(JSON.stringify(result));
+	}
+	const detail = await getOrderDetail(db, result.id, SALES);
+	if (null === detail) {
+		throw new Error('No order');
+	}
+	expect(detail.status).toBe('CONFIRMED');
+	expect(detail.money.rows.find((row) => 'paid' === row.kind)?.amount).toBe(0);
+	expect(offeredPaymentConcepts(detail, SALES)).toContain('INSTALLMENT');
+});
+
+test('a missing, converted or expired quote is refused with its message, and nothing is written', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+	vi.setSystemTime(new Date('2026-08-01T15:00:00Z'));
+	const converted = await quoteOf1043();
+	expect(await convertWithoutForce(converted)).toMatchObject({ ok: true });
+	const expiring = await quoteOf1043({ valid_until: '2026-08-01' });
+	vi.setSystemTime(new Date('2026-08-02T15:00:00Z'));
+	expect(await convertWithoutForce(99)).toMatchObject({
+		ok: false,
+		message: 'Esa cotización no existe'
+	});
+	expect(await convertWithoutForce(converted)).toMatchObject({
+		ok: false,
+		message: `La cotización #${converted} ya se convirtió en pedido.`
+	});
+	expect(await convertWithoutForce(expiring)).toMatchObject({
+		ok: false,
+		message: `La cotización #${expiring} está vencida: edítala con una nueva fecha de vigencia para convertirla.`
+	});
+	expect(countOrders()).toBe(1);
+});
+
+test('«Cliente nuevo» on a conversion makes one contact, the order’s', async () => {
+	const quote = await quoteOf1043();
+	const fresh = { client_id: null, client_name: 'Gloria Henao', client_phone: '315 220 7781' };
+	const result = await convertWithoutForce(quote, fresh);
+	const [contact] = contactsByPhone('573152207781');
+	expect(contactsByPhone('573152207781')).toHaveLength(1);
+	expect((await read(result.ok ? result.id : 0)).clientId).toBe(contact.id);
+});
+
+test('a quote’s «Por acordar» transport is refused on its order until a number is typed; 0 saves', async () => {
+	const quote = await quoteOf1043({ transport_cost: null });
+	const empty = await convertWithoutForce(quote, { transport_cost: undefined });
+	expect(empty).toMatchObject({ ok: false, errors: { transport_cost: expect.any(String) } });
+	expect([countOrders(), (await getQuote(db, quote, SALES))?.state]).toEqual([0, 'VALID']);
+	const result = await convertWithoutForce(quote, { transport_cost: 0 });
+	expect(await read(result.ok ? result.id : 0)).toMatchObject({
+		transportCost: 0,
+		orderTotal: 1000000
+	});
+});
+
+test('WAREHOUSE and DRIVER get a 403 converting a quote, and nothing is written', async () => {
+	const quote = await quoteOf1043();
+	for (const actor of [WAREHOUSE, DRIVER]) {
+		const refusal = await convertQuote(db, { quote, order: order1043 }, actor).catch(
+			(caught) => caught
+		);
+		expect(isHttpError(refusal, 403)).toBe(true);
+	}
+	expect(countOrders()).toBe(0);
+});
+
+// «Cotizar de nuevo»: #1043 charged below list, then the catalog moves: chairs relisted, tables off.
+async function requotedOrder(fields: Record<string, unknown> = {}) {
+	const id = await create({
+		order_items: [
+			{ product_id: CHAIRS, qty: 120, unit_price: 2200 },
+			{ product_id: TABLES, qty: 12, unit_price: 12000 }
+		],
+		discount: 50000,
+		transport_cost: 90000,
+		notes: 'Entrar por el portón de servicio',
+		...fields
+	});
+	await fixture.editProduct(CHAIRS, { name: 'Silla Tiffany oro', rental_price: '2800' });
+	await fixture.editProduct(TABLES, { active: 'off' });
+	return id;
+}
+
+test('«Cotizar de nuevo» fills the quote from the order at today’s prices, in any status', async () => {
+	for (const status of ['CONFIRMED', 'COMPLETED', 'CANCELLED'] satisfies OrderStatus[]) {
+		const id = await requotedOrder({ status });
+		expect(await getOrderRequote(db, String(id), SALES)).toEqual({
+			source: { kind: 'ORDER', id },
+			removed: ['Mesa redonda 10 puestos'],
+			draft: {
+				clientId: LUZ_MARINA,
+				client: { name: 'Luz Marina Restrepo', phone: '573104428890', whatsapp: null },
+				address1: address.address_1,
+				address2: address.address_2,
+				rentalDays: 2,
+				discount: 50000,
+				transportCost: 90000,
+				transportedBy: 'COMPANY',
+				notes: 'Entrar por el portón de servicio',
+				items: [
+					{
+						product_id: CHAIRS,
+						name: 'Silla Tiffany oro',
+						qty: 120,
+						list_price: 2800,
+						unit_price: 2800,
+						line_total: 672000
+					}
+				]
+			}
+		});
+		await fixture.editProduct(CHAIRS, { name: 'Silla Tiffany dorada', rental_price: '2500' });
+		await fixture.editProduct(TABLES, { active: 'on' });
+	}
+});
+
+test('«Cotizar de nuevo» keeps a discount over the new subtotal as it was', async () => {
+	const id = await requotedOrder({ discount: 300000 });
+	const copy = await getOrderRequote(db, id, SALES);
+	expect([copy?.draft.discount, copy?.draft.items[0].line_total]).toEqual([300000, 672000]);
+});
+
+test('«Cotizar de nuevo» reads who transports from the delivery method: a client pickup is the client', async () => {
+	const pickedUp = await create({
+		delivery_attributes: { ...address, method: 'CLIENT_PICKUP' },
+		pickup_attributes: { ...address, method: 'COMPANY_PICKUP' }
+	});
+	expect((await getOrderRequote(db, pickedUp, SALES))?.draft.transportedBy).toBe('CLIENT');
+	const mixed = await create({ pickup_attributes: { ...address, method: 'CLIENT_RETURN' } });
+	expect((await getOrderRequote(db, mixed, SALES))?.draft.transportedBy).toBe('COMPANY');
+});
+
+test('«Cotizar de nuevo» writes nothing; no such order is null; WAREHOUSE and DRIVER get a 403', async () => {
+	const id = await requotedOrder();
+	const count = () => database.prepare('select count(*) as total from events').get()?.total;
+	const before = count();
+	expect(await getOrderRequote(db, id, SALES)).not.toBeNull();
+	expect(count()).toBe(before);
+	expect(await getOrderRequote(db, 99, SALES)).toBeNull();
+	expect(await getOrderRequote(db, 'x', SALES)).toBeNull();
+	for (const actor of [WAREHOUSE, DRIVER]) {
+		const refusal = await getOrderRequote(db, id, actor).catch((caught) => caught);
+		expect(isHttpError(refusal, 403)).toBe(true);
+	}
 });

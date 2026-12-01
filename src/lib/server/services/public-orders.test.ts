@@ -4,11 +4,15 @@ import { createPublicToken } from '../public-token';
 import { reportIncident } from './incidents';
 import { advanceOrder, getOrderDetail, getPublicToken, type OrderStatus } from './orders';
 import {
+	findConvertedOrderToken,
 	findOrderIdByToken,
+	findQuoteIdByToken,
 	getClientTerms,
 	getPublicOrder,
+	getPublicQuote,
 	getWhatsAppHref
 } from './public-orders';
+import { getQuotePublicToken, getSourceQuoteId } from './quotes';
 import { issueReceivable, recordReceivablePayment } from './receivables';
 import { getSystemSettings, updateSystemSettings, updateTerms } from './settings';
 
@@ -218,6 +222,75 @@ test("the staff's link finds any order by its token, old included, never by its 
 	expect(await findOrderIdByToken(db, old.token)).toBe(old.id);
 	expect(await findOrderIdByToken(db, createPublicToken())).toBeNull();
 	expect(await findOrderIdByToken(db, String(old.id))).toBeNull();
+});
+
+/** #1043 as a quote valid until `validUntil`, and its client link's token. */
+async function quote(validUntil = '2026-10-31'): Promise<{ id: number; token: string }> {
+	const id = await fixture.quote({
+		client_id: LUZ_MARINA,
+		event_date: '2026-10-17',
+		valid_until: validUntil,
+		rental_days: 2,
+		quote_items: order1043().order_items,
+		discount: 104000,
+		transport_cost: null,
+		transported_by: 'COMPANY',
+		...address,
+		notes: 'Incluye montaje'
+	});
+	return { id, token: String(await getQuotePublicToken(db, id, SALES)) };
+}
+
+test('«Su cotización»: exactly the fields the client sees, no list price on a line', async () => {
+	const { id, token } = await quote();
+	const shown = await getPublicQuote(db, token);
+	expect(shown).toEqual({
+		id,
+		createdOn: '2026-10-17',
+		validUntil: '2026-10-31',
+		clientName: 'Luz Marina Restrepo',
+		eventDate: '2026-10-17',
+		address1: address.address_1,
+		address2: address.address_2,
+		rentalDays: 2,
+		items: [
+			{ name: 'Silla Tiffany dorada', qty: 120, unit_price: 2500, line_total: 600000 },
+			{ name: 'Mesa redonda 10 puestos', qty: 12, unit_price: 12000, line_total: 288000 },
+			{ name: 'Copa para vino tinto', qty: 120, unit_price: 900, line_total: 216000 }
+		],
+		itemsTotal: 1104000,
+		discount: 104000,
+		transportCost: null,
+		transportedBy: 'COMPANY',
+		quoteTotal: 1000000,
+		notes: 'Incluye montaje'
+	});
+	expect(JSON.stringify(shown)).not.toMatch(/"(list_price|phone|clientId|client_id)":/);
+});
+
+test("an expired quote has no page, but the staff's link still finds it", async () => {
+	const { id, token } = await quote('2026-10-20');
+	vi.setSystemTime(new Date('2026-10-21T14:00:00Z'));
+	expect(await getPublicQuote(db, token)).toBeNull();
+	expect(await findQuoteIdByToken(db, token)).toBe(id);
+	expect(await findConvertedOrderToken(db, token)).toBeNull();
+});
+
+test('an unknown token or an id: no quote page', async () => {
+	expect(await getPublicQuote(db, createPublicToken())).toBeNull();
+	const { id } = await quote();
+	expect(await getPublicQuote(db, String(id))).toBeNull();
+	expect(await findQuoteIdByToken(db, String(id))).toBeNull();
+	expect(await findQuoteIdByToken(db, createPublicToken())).toBeNull();
+});
+
+test("a converted quote's link leads to its order's, and the staff's to the quote", async () => {
+	const { id: orderId, token: orderToken } = await create();
+	const quoteId = Number(await getSourceQuoteId(db, orderId, SALES));
+	const token = String(await getQuotePublicToken(db, quoteId, SALES));
+	expect(await getPublicQuote(db, token)).toBeNull();
+	expect(await findConvertedOrderToken(db, token)).toBe(orderToken);
+	expect(await findQuoteIdByToken(db, token)).toBe(quoteId);
 });
 
 test("the WhatsApp link: the company's number, its text encoded", async () => {

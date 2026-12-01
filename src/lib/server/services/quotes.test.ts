@@ -1,20 +1,15 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { addDays } from '$lib/datetime';
 import { getQuoteState, QUOTE_STATE_SQL } from '$lib/quotes';
-import { submitAndApproveCount } from './inventory';
+import { POLICIES } from '$lib/roles';
+import { messageRefusal } from '../result';
+import { cancelOrder, convertQuote, getOrder } from './orders';
 import {
-	cancelOrder,
-	getOrder,
-	getOrderDetail,
-	offeredPaymentConcepts,
-	type OrderStatus
-} from './orders';
-import {
-	convertQuote,
 	createQuote,
+	getConvertibleQuote,
 	getQuoteConversion,
 	getQuoteAvailability,
 	getQuoteFormOptions,
@@ -22,7 +17,6 @@ import {
 	getQuote,
 	getQuoteChange,
 	getQuoteDetail,
-	getOrderRequote,
 	getQuoteDuplicate,
 	getQuotePublicToken,
 	getQuoteTimeline,
@@ -31,6 +25,7 @@ import {
 	QUOTES_PAGE_SIZE,
 	quoteAttributesSchema,
 	updateQuote,
+	type QuoteAllows,
 	type QuoteDraft
 } from './quotes';
 import { getSystemSettings, updateSystemSettings } from './settings';
@@ -305,6 +300,22 @@ test('«Cliente nuevo» creates its contact, automatic document, in the same bat
 	]);
 	const refused = await createQuote(db, { ...input, client_phone: '123' }, SALES);
 	expect(Object.keys(errorsOf(refused))).toEqual(['client_phone']);
+});
+
+test('«Cliente nuevo» on an edit makes one contact, the quote moves to it, and the edit logs its snapshot', async () => {
+	const id = await fixture.quote(quote1043);
+	const fresh = { ...quote1043, id, client_id: null, client_name: 'Colegio San José' };
+	expect(await updateQuote(db, fresh, SALES)).toEqual({ ok: true, id });
+	const contacts = database
+		.prepare("select id from contacts where full_name = 'Colegio San José'")
+		.all();
+	expect(contacts).toHaveLength(1);
+	expect((await read(id)).clientId).toBe(contacts[0].id);
+	expect(quoteEvents()[1]).toMatchObject({
+		action: 'EDITED',
+		before: { client_attributes: expect.stringContaining('Luz Marina Restrepo') },
+		after: { client_attributes: expect.stringContaining('Colegio San José') }
+	});
 });
 
 test('«Cliente nuevo» capitalizes the name, and the quote freezes the capitalized one', async () => {
@@ -693,6 +704,18 @@ test('«Duplicar» keeps «por acordar», and leaves inactive products out, nami
 	expect(copy?.removed).toEqual(['Mesa redonda 10 puestos', 'Silla Rimax']);
 });
 
+test('«Duplicar» keeps a discount over the new subtotal as it was', async () => {
+	const id = await fixture.quote(quote1043);
+	await fixture.editProduct(TIFFANY, { active: 'off' });
+	await fixture.editProduct(WINE_GLASS, { active: 'off' });
+	const copy = await getQuoteDuplicate(db, id, SALES);
+	// Only the tables are left: 12 × $12.000 × 2 days, under the $104.000 discount quoted.
+	expect(copy?.draft.items.map((item) => item.line_total)).toEqual([288000]);
+	await fixture.editProduct(ROUND_TABLE, { rental_price: '1000' });
+	const cheaper = await getQuoteDuplicate(db, id, SALES);
+	expect([cheaper?.draft.items[0].line_total, cheaper?.draft.discount]).toEqual([24000, 104000]);
+});
+
 test('a quote whose every product is inactive opens empty, and saving it needs a line', async () => {
 	const id = await fixture.quote(quote1043);
 	for (const productId of [TIFFANY, ROUND_TABLE, WINE_GLASS]) {
@@ -834,127 +857,6 @@ test('a client carrying Vetado saves a quote like any other, with no extra step'
 	expect((await read(await fixture.quote(quote1043))).clientId).toBe(LUZ_MARINA);
 });
 
-test('saving creates a CONFIRMED order and links the quote, with ORDER CREATED and QUOTE CONVERTED', async () => {
-	const id = await fixture.quote(quote1043);
-	const orderId = await convert(id);
-	expect(await getOrder(db, orderId, SALES)).toMatchObject({
-		status: 'CONFIRMED',
-		clientId: LUZ_MARINA,
-		orderTotal: 1180000
-	});
-	expect(await read(id)).toMatchObject({ orderId, state: 'CONVERTED' });
-	const events = database
-		.prepare(
-			"select entity_type, entity_id, action, before, after from events where action != 'CREATED' or entity_type = 'ORDER'"
-		)
-		.all();
-	expect(events).toEqual([
-		expect.objectContaining({ entity_type: 'ORDER', entity_id: orderId, action: 'CREATED' }),
-		{
-			entity_type: 'QUOTE',
-			entity_id: id,
-			action: 'CONVERTED',
-			before: '{"order_id":null}',
-			after: `{"order_id":${orderId}}`
-		}
-	]);
-	expect(await getSourceQuoteId(db, orderId, SALES)).toBe(id);
-});
-
-test('the lines come exactly as quoted, a product deactivated since included', async () => {
-	const lines = [
-		{ product_id: TIFFANY, qty: 120, unit_price: 2200 },
-		{ product_id: WINE_GLASS, qty: 120, unit_price: 900 }
-	];
-	const id = await fixture.quote({ ...quote1043, quote_items: lines, discount: 0 });
-	await fixture.editProduct(TIFFANY, { name: 'Silla Tiffany', rental_price: '2800' });
-	await fixture.editProduct(WINE_GLASS, { active: 'off' });
-	const orderId = await convert(id, { order_items: lines, discount: 0 });
-	const order = await getOrder(db, orderId, SALES);
-	expect(order?.items.map((item) => [item.name, item.list_price, item.unit_price])).toEqual([
-		['Silla Tiffany dorada', 2500, 2200],
-		['Copa para vino tinto', 900, 900]
-	]);
-});
-
-test('a «por acordar» transport has to be typed before saving; 0 saves', async () => {
-	const id = await fixture.quote({ ...quote1043, transport_cost: null });
-	const empty = await convertQuote(
-		db,
-		{ quote: id, order: orderInput({ transport_cost: undefined }) },
-		SALES
-	);
-	expect(empty).toMatchObject({ ok: false, errors: { transport_cost: expect.any(String) } });
-	expect(countOrders()).toEqual({ orders: 0 });
-	expect((await read(id)).state).toBe('VALID');
-	const orderId = await convert(id, { transport_cost: 0 });
-	expect(await getOrder(db, orderId, SALES)).toMatchObject({
-		transportCost: 0,
-		orderTotal: 1000000
-	});
-});
-
-test("a converted quote, or one that doesn't exist, isn't converted", async () => {
-	const id = await fixture.quote(quote1043);
-	await convert(id);
-	const again = await convertQuote(db, { quote: id, order: orderInput() }, SALES);
-	expect(again).toMatchObject({ ok: false, message: expect.stringContaining('ya se convirtió') });
-	const missing = await convertQuote(db, { quote: 99, order: orderInput() }, SALES);
-	expect(missing).toMatchObject({ ok: false, message: 'Esa cotización no existe' });
-	expect(countOrders()).toEqual({ orders: 1 });
-});
-
-test("the order's CREATED event carries CONFIRMED, and no STATUS_CHANGED follows it", async () => {
-	const orderId = await convert(await fixture.quote(quote1043));
-	const events = database
-		.prepare("select action, after from events where entity_type = 'ORDER' and entity_id = ?")
-		.all(orderId);
-	expect(events.map((event) => event.action)).toEqual(['CREATED']);
-	expect(JSON.parse(String(events[0].after))).toMatchObject({ status: 'CONFIRMED' });
-});
-
-test('saving checks availability once: what is short comes back, «Guardar de todos modos» saves', async () => {
-	const id = await fixture.quote(quote1043);
-	const count = { items: [{ product_id: TIFFANY, counted_qty: 100 }] };
-	expect(await submitAndApproveCount(db, count, MANAGER)).toMatchObject({ ok: true });
-	const short = await convertQuote(db, { quote: id, order: orderInput() }, SALES);
-	expect(short).toMatchObject({
-		ok: false,
-		shortages: [{ productId: TIFFANY, name: 'Silla Tiffany dorada', short: 20 }]
-	});
-	expect(countOrders()).toEqual({ orders: 0 });
-	expect((await read(id)).state).toBe('VALID');
-	const forced = await convertQuote(db, { quote: id, order: orderInput(), force: true }, SALES);
-	expect(forced).toMatchObject({ ok: true });
-	expect(countOrders()).toEqual({ orders: 1 });
-});
-
-test('with nothing short it saves at once, and with $0 paid it offers «Registrar pago»', async () => {
-	const result = await convertQuote(
-		db,
-		{ quote: await fixture.quote(quote1043), order: orderInput() },
-		SALES
-	);
-	if (!result.ok) {
-		throw new Error(JSON.stringify(result));
-	}
-	const detail = await getOrderDetail(db, result.id, SALES);
-	if (null === detail) {
-		throw new Error('No order');
-	}
-	expect(detail.status).toBe('CONFIRMED');
-	expect(detail.money.rows.find((row) => 'paid' === row.kind)?.amount).toBe(0);
-	expect(offeredPaymentConcepts(detail, SALES)).toContain('INSTALLMENT');
-});
-
-test("an expired quote isn't converted: it's renewed first", async () => {
-	const id = await fixture.quote(quote1043);
-	vi.setSystemTime(new Date('2026-12-02T15:00:00Z'));
-	const result = await convertQuote(db, { quote: id, order: orderInput() }, SALES);
-	expect(result).toMatchObject({ ok: false, message: expect.stringContaining('vencida') });
-	expect(countOrders()).toEqual({ orders: 0 });
-});
-
 test('cancelling the order leaves the quote converted', async () => {
 	const id = await fixture.quote(quote1043);
 	const orderId = await convert(id);
@@ -969,90 +871,6 @@ test('an order that came from no quote has no source quote', async () => {
 	expect(await getSourceQuoteId(db, 99, SALES)).toBeNull();
 });
 
-// «Cotizar de nuevo»: order #1 from quote1043, its lines charged below list, then the catalog moves.
-async function requotedOrder(status: OrderStatus = 'CONFIRMED') {
-	const lines = [
-		{ product_id: TIFFANY, qty: 120, unit_price: 2200 },
-		{ product_id: ROUND_TABLE, qty: 12, unit_price: 12000 }
-	];
-	const delivery = { address_1: 'Cra 70 #44-21, Laureles', address_2: 'Salón de eventos' };
-	const orderId = await fixture.order({
-		status,
-		client_id: LUZ_MARINA,
-		rental_days: 2,
-		order_items: lines,
-		discount: 50000,
-		transport_cost: 90000,
-		notes: 'Entrar por el portón de servicio',
-		delivery_attributes: { ...delivery, method: 'COMPANY_DELIVERY' }
-	});
-	await fixture.editProduct(TIFFANY, { name: 'Silla Tiffany oro', rental_price: '2800' });
-	await fixture.editProduct(ROUND_TABLE, { active: 'off' });
-	return orderId;
-}
-
-test('«Cotizar de nuevo» fills the quote from the order at today’s prices, in any state', async () => {
-	for (const status of ['CONFIRMED', 'COMPLETED', 'CANCELLED'] satisfies OrderStatus[]) {
-		const orderId = await requotedOrder(status);
-		const copy = await getOrderRequote(db, String(orderId), SALES);
-		expect(copy).toEqual({
-			source: { kind: 'ORDER', id: orderId },
-			removed: ['Mesa redonda 10 puestos'],
-			draft: {
-				clientId: LUZ_MARINA,
-				client: { name: 'Luz Marina Restrepo', phone: '573104428890', whatsapp: null },
-				address1: 'Cra 70 #44-21, Laureles',
-				address2: 'Salón de eventos',
-				rentalDays: 2,
-				discount: 50000,
-				transportCost: 90000,
-				transportedBy: 'COMPANY',
-				notes: 'Entrar por el portón de servicio',
-				items: [
-					{
-						product_id: TIFFANY,
-						name: 'Silla Tiffany oro',
-						qty: 120,
-						list_price: 2800,
-						unit_price: 2800,
-						line_total: 120 * 2800 * 2
-					}
-				]
-			}
-		});
-		await fixture.editProduct(TIFFANY, { name: 'Silla Tiffany dorada', rental_price: '2500' });
-		await fixture.editProduct(ROUND_TABLE, { active: 'on' });
-	}
-});
-
-test('«Cotizar de nuevo» writes nothing; the saved quote has its own token and no link to the order', async () => {
-	const orderId = await requotedOrder('CANCELLED');
-	const order = database.prepare('select * from orders where id = ?').get(orderId);
-	const before = countRows();
-	const copy = await getOrderRequote(db, orderId, SALES);
-	expect(countRows()).toEqual(before);
-	if (null === copy) {
-		throw new Error('No copy');
-	}
-	const id = await fixture.quote(draftInput(copy.draft));
-	const row = readQuoteRow(id);
-	expect(row?.order_id).toBeNull();
-	expect(row?.event_date).toBeNull();
-	const tokens = database.prepare('select public_token from quotes').all();
-	expect(new Set(tokens.map((each) => each.public_token)).size).toBe(tokens.length);
-	expect(database.prepare('select * from orders where id = ?').get(orderId)).toEqual(order);
-});
-
-test('«Cotizar de nuevo»: no such order is null, and WAREHOUSE and DRIVER get a 403', async () => {
-	expect(await getOrderRequote(db, 99, SALES)).toBeNull();
-	expect(await getOrderRequote(db, 'x', SALES)).toBeNull();
-	const orderId = await requotedOrder();
-	for (const actor of [WAREHOUSE, DRIVER]) {
-		const refusal = await getOrderRequote(db, orderId, actor).catch((caught) => caught);
-		expect(isHttpError(refusal, 403)).toBe(true);
-	}
-});
-
 test('a new quote is valid through Bogotá’s today plus QUOTES_VALIDITY_DAYS, at 11:30 p.m. too', async () => {
 	vi.setSystemTime(new Date('2026-11-01T04:30:00Z')); // 11:30 p.m. on 31 October in Bogotá
 	const setting = database
@@ -1061,16 +879,6 @@ test('a new quote is valid through Bogotá’s today plus QUOTES_VALIDITY_DAYS, 
 	expect((await getQuoteFormOptions(db, SALES)).validUntil).toBe(
 		addDays('2026-10-31', Number(setting?.value))
 	);
-});
-
-test('DRIVER gets a 403 converting a quote; SALES converts it', async () => {
-	const id = await fixture.quote(quote1043);
-	const refusal = await convertQuote(db, { quote: id, order: orderInput() }, DRIVER).catch(
-		(caught) => caught
-	);
-	expect(isHttpError(refusal, 403)).toBe(true);
-	expect(countOrders()).toEqual({ orders: 0 });
-	expect(await convert(id)).toBeGreaterThan(0);
 });
 
 test("the printout carries the contact's document as it is when printed, and none for an automatic one", async () => {
@@ -1123,18 +931,6 @@ test('«Duplicar» copies who transports', async () => {
 	expect((await getQuoteDuplicate(db, id, SALES))?.draft.transportedBy).toBe('CLIENT');
 });
 
-test('«Cotizar de nuevo» reads who transports from the delivery method: a client pickup is the client', async () => {
-	const pickedUp = await convert(await fixture.quote(quote1043), {
-		delivery_attributes: { address_1: quote1043.address_1, method: 'CLIENT_PICKUP' },
-		pickup_attributes: { address_1: quote1043.address_1, method: 'COMPANY_PICKUP' }
-	});
-	expect((await getOrderRequote(db, pickedUp, SALES))?.draft.transportedBy).toBe('CLIENT');
-	const mixed = await convert(await fixture.quote(quote1043), {
-		pickup_attributes: { address_1: quote1043.address_1, method: 'CLIENT_RETURN' }
-	});
-	expect((await getOrderRequote(db, mixed, SALES))?.draft.transportedBy).toBe('COMPANY');
-});
-
 test('«Convertir en pedido» fills both methods from who transports; the order keeps no copy of it', async () => {
 	const byClient = await fixture.quote({ ...quote1043, transported_by: 'CLIENT' });
 	expect((await getQuoteConversion(db, byClient, SALES))?.methods).toEqual({
@@ -1178,4 +974,83 @@ test("WAREHOUSE and DRIVER get a 403 asking for the quote form's availability", 
 		);
 		expect(isHttpError(refusal, 403)).toBe(true);
 	}
+});
+
+const NOT_EDITABLE = 'Esta cotización ya se convirtió en pedido: no se puede editar';
+const converted = (id: number) => `La cotización #${id} ya se convirtió en pedido.`;
+const expired = (id: number) =>
+	`La cotización #${id} está vencida: edítala con una nueva fecha de vigencia para convertirla.`;
+
+// Quotes in one state: valid as created, expired past their «Válida hasta», or converted.
+async function quotesIn(state: 'VALID' | 'EXPIRED' | 'CONVERTED', count = 1): Promise<number[]> {
+	const ids: number[] = [];
+	for (let i = 0; i < count; i++) {
+		const id = await fixture.quote(quote1043);
+		if ('CONVERTED' === state) {
+			await convert(id);
+		}
+		ids.push(id);
+	}
+	if ('EXPIRED' === state) {
+		vi.setSystemTime(new Date('2026-12-02T15:00:00Z'));
+	}
+	return ids;
+}
+
+test('the convertible read returns the quote, or why it can’t be converted', async () => {
+	const [valid] = await quotesIn('VALID');
+	expect(await getConvertibleQuote(db, valid, SALES)).toMatchObject({ id: valid, state: 'VALID' });
+	expect(await getConvertibleQuote(db, 99, SALES)).toEqual(
+		messageRefusal('Esa cotización no existe')
+	);
+	await convert(valid);
+	expect(await getConvertibleQuote(db, valid, SALES)).toEqual(messageRefusal(converted(valid)));
+	const old = await fixture.quote(quote1043);
+	vi.setSystemTime(new Date('2026-12-02T15:00:00Z'));
+	expect(await getConvertibleQuote(db, old, SALES)).toEqual(messageRefusal(expired(old)));
+});
+
+const QUOTE_ALLOWS: ['VALID' | 'EXPIRED' | 'CONVERTED', (id: number) => QuoteAllows][] = [
+	['VALID', () => ({ edit: null, convert: null })],
+	['EXPIRED', (id) => ({ edit: null, convert: expired(id) })],
+	['CONVERTED', (id) => ({ edit: NOT_EDITABLE, convert: converted(id) })]
+];
+
+test.each(QUOTE_ALLOWS)(
+	"a %s quote's detail and conversion allow what its state permits",
+	async (state, allows) => {
+		const [id] = await quotesIn(state);
+		expect((await getQuoteDetail(db, id, SALES))?.allows).toEqual(allows(id));
+		expect((await getQuoteConversion(db, id, SALES))?.allows).toEqual({
+			convert: allows(id).convert
+		});
+	}
+);
+
+test.each(QUOTE_ALLOWS)(
+	'on a %s quote the edit and the conversion agree with its allows',
+	async (state) => {
+		const [editedId, convertedId] = await quotesIn(state, 2);
+		// Each read before its write, which may change the quote.
+		const { edit } = (await getQuoteDetail(db, editedId, SALES))!.allows;
+		const { convert } = (await getQuoteDetail(db, convertedId, SALES))!.allows;
+		const result = await updateQuote(db, { ...quote1043, id: editedId }, SALES);
+		expect(result).toMatchObject(null === edit ? { ok: true } : { ok: false, message: edit });
+		const conversion = await convertQuote(db, { quote: convertedId, order: orderInput() }, SALES);
+		expect(conversion).toMatchObject(
+			null === convert ? { ok: true } : { ok: false, message: convert }
+		);
+	}
+);
+
+test("a role a key doesn't hold reads that action refused", async () => {
+	const [id] = await quotesIn('VALID');
+	const orders = POLICIES.orders;
+	// Today orders and quotes hold the same roles: drop SALES from orders to see the rule apart.
+	Object.assign(POLICIES, { orders: ['ADMIN', 'MANAGER'] });
+	onTestFinished(() => void Object.assign(POLICIES, { orders }));
+	expect((await getQuoteDetail(db, id, SALES))?.allows).toEqual({
+		edit: null,
+		convert: 'Tu rol no permite hacerlo'
+	});
 });

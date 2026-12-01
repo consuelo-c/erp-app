@@ -1,0 +1,206 @@
+import { formatPesos } from '$lib/format';
+import { parsePesos, parseQuantity } from '$lib/payroll';
+import { formatPhone } from '$lib/phone';
+import { formatWhatsapp } from '$lib/whatsapp';
+import { calculateOrderTotals, type OrderTotals } from '$lib/orders';
+import type { ClientCandidate } from '$lib/server/services/contacts';
+import type { ClientAttributes, OrderItem } from '$lib/server/services/priced-documents';
+
+// The state the order and quote forms share: the client, the lines, the totals and what gets
+// posted. Plain, no runes: each form wraps a draft in `$state` and keeps its own `$derived`.
+
+/** A line as the form holds it: quantity and price stay text, as typed, until saved. */
+export type FormLine = {
+	productId: number;
+	name: string;
+	listPrice: number;
+	qty: string;
+	unitPrice: string;
+};
+
+/** A saved line as the form holds it: its frozen name and prices, its quantity. */
+export function toFormLine(item: OrderItem): FormLine {
+	return {
+		productId: item.product_id,
+		name: item.name,
+		listPrice: item.list_price,
+		qty: String(item.qty),
+		unitPrice: formatPesos(item.unit_price)
+	};
+}
+
+/** «Cliente»: a contact's id, «Cliente nuevo», or none picked yet. */
+export type ClientChoice = number | 'new' | null;
+
+/** A priced document as a form holds it: numbers and pesos as typed text. */
+export type PricedDraft = {
+	choice: ClientChoice;
+	picked: ClientCandidate | null;
+	clientName: string;
+	phone: string;
+	whatsapp: string;
+	lines: FormLine[];
+	rentalDays: string;
+	discount: string;
+	transport: string;
+	notes: string;
+	/** «Cambió al escoger a …» under the phone, the username and the address; typing clears each. */
+	phoneNote: string;
+	whatsappNote: string;
+	addressNote: string;
+};
+
+/** A new document: no client, no lines, billed for one day. */
+export function emptyDraft(): PricedDraft {
+	return {
+		choice: null,
+		picked: null,
+		clientName: '',
+		phone: '',
+		whatsapp: '',
+		lines: [],
+		rentalDays: '1',
+		discount: '',
+		transport: '',
+		notes: '',
+		phoneNote: '',
+		whatsappNote: '',
+		addressNote: ''
+	};
+}
+
+/** What every priced document has, saved: an order, a quote, or a copy's draft. */
+export type SavedPricedDocument = {
+	clientId: number;
+	client: ClientAttributes;
+	items: OrderItem[];
+	rentalDays: number;
+	discount: number;
+	/** A quote's null is «Por acordar». */
+	transportCost: number | null;
+	notes: string | null;
+};
+
+/**
+ * A saved document's draft: its client as its snapshot (the contact may have changed since), its
+ * lines and terms; no discount and «Por acordar» are blank, a $0 transport is $0.
+ */
+export function draftFrom(saved: SavedPricedDocument, isClientBanned: boolean): PricedDraft {
+	const { name: fullName, phone, whatsapp } = saved.client;
+	const client = { id: saved.clientId, fullName, phone, whatsapp, isBanned: isClientBanned };
+	return {
+		...emptyDraft(),
+		choice: saved.clientId,
+		picked: { ...client, address1: null, address2: null },
+		clientName: fullName,
+		phone: formatPhone(phone),
+		whatsapp: whatsappOf(whatsapp),
+		lines: saved.items.map(toFormLine),
+		rentalDays: String(saved.rentalDays),
+		discount: 0 === saved.discount ? '' : formatPesos(saved.discount),
+		transport: null === saved.transportCost ? '' : formatPesos(saved.transportCost),
+		notes: saved.notes ?? ''
+	};
+}
+
+/** The draft's totals as typed: a blank quantity, day count or transport counts as 0. */
+export function draftTotals(draft: PricedDraft): OrderTotals {
+	return calculateOrderTotals({
+		lines: draft.lines.map((line) => ({
+			qty: parseQuantity(line.qty) || 0,
+			unit_price: parsePesos(line.unitPrice)
+		})),
+		rentalDays: parseQuantity(draft.rentalDays) || 0,
+		discount: parsePesos(draft.discount),
+		transportCost: parsePesos(draft.transport)
+	});
+}
+
+/** The address picking a client fills: an order's delivery, a quote's «Lugar del evento». */
+export type Place = { address1: string; address2: string };
+
+/** What picking a client changes, for the form to apply: the draft, and the place when filled. */
+export type PickedClient = { draft: PricedDraft; place?: Place };
+
+// A username as the field shows it: with its `@`, or empty.
+export function whatsappOf(username: string | null): string {
+	return null === username ? '' : formatWhatsapp(username);
+}
+
+/**
+ * The client's phone, username and address fill the document's, each noted when it changed.
+ * `place` is null when there's none to fill (an order picked up at the warehouse).
+ */
+export function pickClient(
+	draft: PricedDraft,
+	candidate: ClientCandidate,
+	place: Place | null
+): PickedClient {
+	const note = `Cambió al escoger a ${candidate.fullName}.`;
+	const phone = formatPhone(candidate.phone);
+	const whatsapp = whatsappOf(candidate.whatsapp);
+	const picked = {
+		...draft,
+		clientName: candidate.fullName,
+		phone,
+		phoneNote: phone === draft.phone ? '' : note,
+		whatsapp,
+		whatsappNote: whatsapp === draft.whatsapp ? '' : note,
+		addressNote: ''
+	};
+	if (null === place || null === candidate.address1) {
+		return { draft: picked };
+	}
+	const filled = { address1: candidate.address1, address2: candidate.address2 ?? '' };
+	const isSame = filled.address1 === place.address1 && filled.address2 === place.address2;
+	return { draft: { ...picked, addressNote: isSame ? '' : note }, place: filled };
+}
+
+/** «Cliente nuevo» starts blank: name, phone, username, and the place when there's one. */
+export function pickNewClient(draft: PricedDraft, place: Place | null): PickedClient {
+	const blank = { clientName: '', phone: '', whatsapp: '' };
+	const notes = { phoneNote: '', whatsappNote: '', addressNote: '' };
+	const blanked = { draft: { ...draft, ...blank, ...notes } };
+	return null === place ? blanked : { ...blanked, place: { address1: '', address2: '' } };
+}
+
+function isBlank(typed: string): boolean {
+	return '' === typed.trim();
+}
+
+// A blank number posts null, so the server names the field to fill in.
+function numberOrNull(typed: string): number | null {
+	return isBlank(typed) ? null : parseQuantity(typed);
+}
+
+// What both documents post alike. «Cliente nuevo» is a null client; none picked, none posted.
+function sharedPart(draft: PricedDraft) {
+	return {
+		client_id: 'new' === draft.choice ? null : (draft.choice ?? undefined),
+		client_name: draft.clientName,
+		client_phone: draft.phone,
+		client_whatsapp: draft.whatsapp,
+		rental_days: numberOrNull(draft.rentalDays),
+		items: draft.lines.map((line) => ({
+			product_id: line.productId,
+			qty: numberOrNull(line.qty),
+			unit_price: isBlank(line.unitPrice) ? null : parsePesos(line.unitPrice)
+		})),
+		discount: isBlank(draft.discount) ? undefined : parsePesos(draft.discount),
+		notes: draft.notes
+	};
+}
+
+/** An order's part of the post: a blank transport is left out, so the server's default saves $0. */
+export function orderPayloadPart(draft: PricedDraft) {
+	const { items, ...part } = sharedPart(draft);
+	const transport = isBlank(draft.transport) ? undefined : parsePesos(draft.transport);
+	return { ...part, order_items: items, transport_cost: transport };
+}
+
+/** A quote's part of the post: a blank transport is null, «Por acordar». */
+export function quotePayloadPart(draft: PricedDraft) {
+	const { items, ...part } = sharedPart(draft);
+	const transport = isBlank(draft.transport) ? null : parsePesos(draft.transport);
+	return { ...part, quote_items: items, transport_cost: transport };
+}

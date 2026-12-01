@@ -5,18 +5,16 @@
 import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
 import type { TransportedBy } from '$lib/quotes';
 import { publicTokenSchema } from '../public-token';
-import { DEPOSIT_HELD_SQL, readMoneyStatement, type MoneyStatement } from './order-money';
+import { buildMoneyStatement, readMoneyFigures, type MoneyStatement } from './order-money';
 import {
-	clientAttributesSchema,
-	deliveryAttributesSchema,
-	orderItemsSchema,
-	pickupAttributesSchema,
+	getOrderByToken,
 	type DeliveryMethod,
-	type OrderItem,
+	type Order,
 	type OrderStatus,
 	type ReturnMethod
 } from './orders';
-import { SELECT_QUOTE, toQuote, type QuoteRow } from './quotes';
+import { toPublicLine, type PublicLine } from './priced-documents';
+import { getQuoteByToken } from './quotes';
 import { readSettings } from './settings';
 
 /** How many days after its event a client still sees the order. A constant, not a setting. */
@@ -26,8 +24,6 @@ export const CLIENT_WINDOW_DAYS = 30;
 export function getClientWindowStart(): string {
 	return addDays(getTodaysDate(), -CLIENT_WINDOW_DAYS);
 }
-
-type PublicItem = Pick<OrderItem, 'name' | 'qty' | 'unit_price' | 'line_total'>;
 
 /**
  * Exactly what the client's page shows: no carrier, delivery or pickup dates, times, notes, list
@@ -41,7 +37,7 @@ export type PublicOrder = {
 	rentalDays: number;
 	delivery: { method: DeliveryMethod; address_1: string; address_2: string | null };
 	pickup: { method: ReturnMethod };
-	items: PublicItem[];
+	items: PublicLine[];
 	itemsTotal: number;
 	discount: number;
 	transportCost: number;
@@ -55,58 +51,32 @@ export type PublicOrder = {
 	money: MoneyStatement;
 };
 
-type PublicOrderRow = {
-	id: number;
-	status: OrderStatus;
-	event_date: string;
-	rental_days: number;
-	client_attributes: string;
-	delivery_attributes: string;
-	pickup_attributes: string;
-	order_items: string;
-	items_total: number;
-	discount: number;
-	transport_cost: number;
-	order_total: number;
-	deposit_amount: number;
-	deposit_held: number;
-	receivable_id: number | null;
-};
-
-// A line as the client's paper prints it: never the list price.
-function toPublicItem(item: OrderItem): PublicItem {
+function toPublicOrder(
+	order: Order,
+	{ depositHeld, money }: Pick<PublicOrder, 'depositHeld' | 'money'>
+): PublicOrder {
+	const { delivery } = order;
 	return {
-		name: item.name,
-		qty: item.qty,
-		unit_price: item.unit_price,
-		line_total: item.line_total
-	};
-}
-
-// The delivery's method and address only: never its date, time, carrier or notes.
-function toPublicDelivery(row: PublicOrderRow): PublicOrder['delivery'] {
-	const delivery = deliveryAttributesSchema.parse(JSON.parse(row.delivery_attributes));
-	return { method: delivery.method, address_1: delivery.address_1, address_2: delivery.address_2 };
-}
-
-function toPublicOrder(row: PublicOrderRow, money: MoneyStatement): PublicOrder {
-	const { method: pickupMethod } = pickupAttributesSchema.parse(JSON.parse(row.pickup_attributes));
-	return {
-		id: row.id,
-		status: row.status,
-		clientName: clientAttributesSchema.parse(JSON.parse(row.client_attributes)).name,
-		eventDate: row.event_date,
-		rentalDays: row.rental_days,
-		delivery: toPublicDelivery(row),
-		pickup: { method: pickupMethod },
-		items: orderItemsSchema.parse(JSON.parse(row.order_items)).map(toPublicItem),
-		itemsTotal: row.items_total,
-		discount: row.discount,
-		transportCost: row.transport_cost,
-		orderTotal: row.order_total,
-		depositAmount: row.deposit_amount,
-		depositHeld: row.deposit_held,
-		receivableId: row.receivable_id,
+		id: order.id,
+		status: order.status,
+		clientName: order.client.name,
+		eventDate: order.eventDate,
+		rentalDays: order.rentalDays,
+		// The delivery's method and address only: never its date, time, carrier or notes.
+		delivery: {
+			method: delivery.method,
+			address_1: delivery.address_1,
+			address_2: delivery.address_2
+		},
+		pickup: { method: order.pickup.method },
+		items: order.items.map(toPublicLine),
+		itemsTotal: order.itemsTotal,
+		discount: order.discount,
+		transportCost: order.transportCost,
+		orderTotal: order.orderTotal,
+		depositAmount: order.depositAmount,
+		depositHeld,
+		receivableId: order.receivableId,
 		money
 	};
 }
@@ -116,24 +86,16 @@ function toPublicOrder(row: PublicOrderRow, money: MoneyStatement): PublicOrder 
  * `CLIENT_WINDOW_DAYS` past, so a saved link stops showing the order a month after it.
  */
 export async function getPublicOrder(db: D1Database, token: unknown): Promise<PublicOrder | null> {
-	const parsed = publicTokenSchema.safeParse(token);
-	if (!parsed.success) {
+	const order = await getOrderByToken(db, token);
+	if (null === order || order.eventDate < getClientWindowStart()) {
 		return null;
 	}
-	const row = await db
-		.prepare(
-			`select id, status, event_date, rental_days, client_attributes, delivery_attributes,
-			pickup_attributes, order_items, items_total, discount, transport_cost, order_total,
-			deposit_amount, ${DEPOSIT_HELD_SQL} as deposit_held, receivable_id
-			from orders where public_token = ? and event_date >= ?`
-		)
-		.bind(parsed.data, getClientWindowStart())
-		.first<PublicOrderRow>();
-	if (null === row) {
+	const figures = await readMoneyFigures(db, order.id);
+	if (null === figures) {
 		return null;
 	}
-	const money = await readMoneyStatement(db, row.id);
-	return null === money ? null : toPublicOrder(row, money);
+	const { depositHeld } = figures;
+	return toPublicOrder(order, { depositHeld, money: buildMoneyStatement(figures) });
 }
 
 /**
@@ -165,7 +127,7 @@ export type PublicQuote = {
 	address1: string | null;
 	address2: string | null;
 	rentalDays: number;
-	items: PublicItem[];
+	items: PublicLine[];
 	itemsTotal: number;
 	discount: number;
 	/** Null is «por acordar»: the total leaves it out. */
@@ -176,24 +138,12 @@ export type PublicQuote = {
 	notes: string | null;
 };
 
-async function findQuoteByToken(db: D1Database, token: unknown) {
-	const parsed = publicTokenSchema.safeParse(token);
-	if (!parsed.success) {
-		return null;
-	}
-	const row = await db
-		.prepare(`${SELECT_QUOTE} where public_token = ?`)
-		.bind(parsed.data)
-		.first<QuoteRow>();
-	return null === row ? null : toQuote(row);
-}
-
 /**
  * The client's quote page: null for an unknown token, or a quote that isn't VALID. Renewing an
  * expired quote brings the same link back; a converted one leads to its order instead.
  */
 export async function getPublicQuote(db: D1Database, token: unknown): Promise<PublicQuote | null> {
-	const quote = await findQuoteByToken(db, token);
+	const quote = await getQuoteByToken(db, token);
 	if (null === quote || 'VALID' !== quote.state) {
 		return null;
 	}
@@ -208,12 +158,7 @@ export async function getPublicQuote(db: D1Database, token: unknown): Promise<Pu
 		address1,
 		address2,
 		rentalDays,
-		items: quote.items.map((item) => ({
-			name: item.name,
-			qty: item.qty,
-			unit_price: item.unit_price,
-			line_total: item.line_total
-		})),
+		items: quote.items.map(toPublicLine),
 		itemsTotal,
 		discount,
 		transportCost,
@@ -246,7 +191,7 @@ export async function findConvertedOrderToken(
 
 /** The quote a client link names, in any state, for an employee opening it: they go to its detail. */
 export async function findQuoteIdByToken(db: D1Database, token: unknown): Promise<number | null> {
-	return (await findQuoteByToken(db, token))?.id ?? null;
+	return (await getQuoteByToken(db, token))?.id ?? null;
 }
 
 /** The terms and conditions under the order, as Markdown; empty while there are none. */

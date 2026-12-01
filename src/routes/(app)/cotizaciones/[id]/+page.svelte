@@ -14,12 +14,13 @@
 	import type { PageProps } from './$types';
 
 	// The order detail's order without its trips or its money: client, event, validity, notes,
-	// products, totals. While it's open, valid or expired, it can be edited and converted.
+	// products, totals. «Editar» and «Convertir en pedido» show while it can be edited: an expired
+	// quote is converted by renewing it first, and the conversion page says why.
 	let { data }: PageProps = $props();
 
 	const quote = $derived(data.quote);
 	const id = $derived(String(quote.id));
-	const isOpen = $derived('CONVERTED' !== quote.state);
+	const isOpen = $derived(null === quote.allows.edit);
 
 	// «Copiar enlace del cliente», in every state: the link is copied, never shown; the notice clears
 	// itself. An expired quote's link opens «ya no está disponible»; a converted one's, its order.

@@ -4,7 +4,7 @@
 	import { formatPesos } from '$lib/format';
 	import { formatPhone } from '$lib/phone';
 	import { splitIntoColumnPages, type ClosingRows } from '$lib/orders';
-	import type { OrderItem } from '$lib/server/services/orders';
+	import type { OrderItem } from '$lib/server/services/priced-documents';
 	import type { CompanySettings } from '$lib/server/services/settings';
 
 	// Outside the app's shell, the landscape half-letter sheets the order and the quote print on:

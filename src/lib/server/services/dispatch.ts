@@ -5,7 +5,6 @@ import { addDays, getTodaysDate } from '$lib/datetime';
 import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import {
-	clientAttributesSchema,
 	deliveryAttributesSchema,
 	MODIFIED_AFTER_STAGING_AT,
 	ORDER_STATUSES,
@@ -17,6 +16,7 @@ import {
 	type PickupAttributes,
 	type ReturnMethod
 } from './orders';
+import { clientAttributesSchema } from './priced-documents';
 
 // A day shows every trip dated on it, whatever its state, but a cancelled one's.
 const ACTIVE = ORDER_STATUSES.filter((status) => 'CANCELLED' !== status);

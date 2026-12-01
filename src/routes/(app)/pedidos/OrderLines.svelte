@@ -1,38 +1,15 @@
-<script lang="ts" module>
-	import { formatPesos } from '$lib/format';
-	import type { OrderItem } from '$lib/server/services/orders';
-
-	/** A line as the form holds it: quantity and price stay text, as typed, until saved. */
-	export type FormLine = {
-		productId: number;
-		name: string;
-		listPrice: number;
-		qty: string;
-		unitPrice: string;
-	};
-
-	/** A saved line as the form holds it: its frozen name and prices, its quantity. */
-	export function toFormLine(item: OrderItem): FormLine {
-		return {
-			productId: item.product_id,
-			name: item.name,
-			listPrice: item.list_price,
-			qty: String(item.qty),
-			unitPrice: formatPesos(item.unit_price)
-		};
-	}
-</script>
-
 <script lang="ts">
 	import { tick } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
-	import { fold } from '$lib/format';
-	import { calculateOrderTotals } from '$lib/orders';
-	import { parsePesos, parseQuantity } from '$lib/payroll';
-	import type { CatalogProduct, OrderDetail } from '$lib/server/services/orders';
+	import { fold, formatPesos } from '$lib/format';
+	import { parseQuantity } from '$lib/payroll';
+	import { toFormLine, type FormLine } from '$lib/priced-draft';
+	import type { OrderDetail } from '$lib/server/services/orders';
+	import type { OrderItem } from '$lib/server/services/priced-documents';
+	import type { CatalogProduct } from '$lib/server/services/products';
 	import { moveThroughResults } from './order-form';
 
 	// The grid: an expandable compact row per line on a phone, one open at a time; an invoice table
@@ -56,6 +33,8 @@
 		/** The lines' field in the posted record, which its errors are named after. */
 		field?: 'order_items' | 'quote_items';
 		rentalDays: number;
+		/** Each line's total for `rentalDays`, in the lines' order: the form's own totals. */
+		lineTotals: number[];
 		errorOf: (path: string) => string | undefined;
 		/** An extension's original: its lines are picked from there, no search, each up to its quantity. */
 		original?: Pick<OrderDetail, 'id' | 'items'> | null;
@@ -68,12 +47,14 @@
 		rangeLabel = '',
 		datesHint = '',
 		rentalDays,
+		lineTotals,
 		errorOf,
 		original = null,
 		field = 'order_items'
 	}: Props = $props();
 
 	const showsAvailability = $derived(undefined !== availability);
+	const subtotal = $derived(lineTotals.reduce((sum, total) => sum + total, 0));
 
 	const SEARCH_ID = 'product-search';
 	const DIALOG_SEARCH_ID = 'product-search-dialog';
@@ -81,19 +62,6 @@
 	let query = $state('');
 	// The phone's row a product was just added to, or picked again from the search, opens.
 	let openId = $state<number | null>(null);
-
-	const pricing = $derived(
-		calculateOrderTotals({
-			lines: lines.map((line) => ({
-				qty: parseQuantity(line.qty) || 0,
-				unit_price: parsePesos(line.unitPrice)
-			})),
-			rentalDays,
-			discount: 0,
-			transportCost: 0
-		})
-	);
-	const lineTotals = $derived(pricing.lineTotals);
 
 	const isSearching = $derived('' !== query.trim());
 	const found = $derived.by(() => {
@@ -410,7 +378,7 @@
 {/if}
 
 <div class="subtotal">
-	<span>Subtotal</span><span>{formatPesos(pricing.itemsTotal)}</span>
+	<span>Subtotal</span><span>{formatPesos(subtotal)}</span>
 </div>
 
 {#snippet results()}
