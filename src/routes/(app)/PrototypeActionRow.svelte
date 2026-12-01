@@ -292,7 +292,7 @@
 
 	/* Variant D: the header's actions pushed to its right edge. */
 	:global(.screen-header__actions:has(.proto-more)) {
-		margin-left: auto;
+		justify-content: flex-end;
 	}
 
 	.menu--right {
