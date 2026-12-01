@@ -56,7 +56,11 @@ export const movementAttributesSchema = z.object({
 	other_method: z.string().min(1).optional(),
 	notes: z.string().min(1).optional(),
 	/** The login whose Efectivo por entregar paid a cash expense: it comes off their tab. */
-	paid_by: z.string().min(1).optional()
+	paid_by: z.string().min(1).optional(),
+	/** The cuenta de cobro whose payment an order's INSTALLMENT is part of. */
+	receivable_id: z.number().int().positive().optional(),
+	/** The key the movements of one cuenta payment share. */
+	receivable_payment: z.string().min(1).optional()
 });
 
 export const movementSchema = z
@@ -339,6 +343,49 @@ export async function recordLinkedMovement(
 	return { ok: true, id: results[refund.length].meta.last_row_id };
 }
 
+/** A cuenta de cobro's payment: what each of its orders takes, and what the cuenta is. */
+export type ReceivableInstallments = {
+	/** Method, date and notes, as the entry form posts them; the amount was checked by the caller. */
+	form: unknown;
+	receivableId: number;
+	payee: string;
+	shares: { orderId: number; amount: number }[];
+};
+
+/**
+ * Records a cuenta de cobro's payment as one INSTALLMENT per order, in one batch: each carries the
+ * cuenta and a key the payment's movements share. Returns the first movement's id.
+ */
+export async function recordReceivableInstallments(
+	db: D1Database,
+	payment: ReceivableInstallments,
+	actor: Actor
+): Promise<SaveResult<{ id: number }>> {
+	const form = checkMethod(true, entryBase).safeParse(payment.form);
+	if (!form.success) {
+		return invalid(form.error);
+	}
+	const attributes = {
+		...toAttributes(form.data),
+		receivable_id: payment.receivableId,
+		receivable_payment: crypto.randomUUID()
+	};
+	const statements = payment.shares.map((share) =>
+		movementStatements(db, actor, {
+			concept: 'INSTALLMENT',
+			payment_method: form.data.payment_method,
+			amount: share.amount,
+			movement_date: form.data.movement_date,
+			entity_type: 'ORDER',
+			entity_id: share.orderId,
+			payee: payment.payee,
+			attributes
+		})
+	);
+	const results = await db.batch(statements.flat());
+	return { ok: true, id: results[0].meta.last_row_id };
+}
+
 /** Why a movement can't be offset, or null when it can: once, and never a correction itself. */
 function offsetRefusal(movement: { isOffset: boolean; isCorrected: boolean }): string | null {
 	if (movement.isOffset) {
@@ -483,9 +530,10 @@ export type CashBookEntry = {
 	concept: CashConcept;
 	amount: number;
 	method: PaymentMethod;
-	/** The link: the order or cuenta de cobro it belongs to, the payroll week a PAYROLL movement
-	 * pays and to whom, or a standalone one's payee. */
+	/** The link: the order it belongs to, the payroll week a PAYROLL movement pays and to whom, or
+	 * a standalone one's payee. */
 	orderId: number | null;
+	/** The cuenta de cobro whose payment it's part of: Caja names the cuenta over the order. */
 	receivableId: number | null;
 	weekNumber: number | null;
 	employeeName: string | null;
@@ -584,6 +632,7 @@ type EntryRow = {
 };
 
 function toEntry(row: EntryRow): CashBookEntry {
+	const attributes = movementAttributesSchema.parse(JSON.parse(row.attributes));
 	return {
 		id: row.id,
 		movementDate: row.movement_date,
@@ -591,11 +640,11 @@ function toEntry(row: EntryRow): CashBookEntry {
 		amount: row.amount,
 		method: row.payment_method,
 		orderId: 'ORDER' === row.entity_type ? row.entity_id : null,
-		receivableId: 'RECEIVABLE' === row.entity_type ? row.entity_id : null,
+		receivableId: attributes.receivable_id ?? null,
 		weekNumber: row.week_number,
 		employeeName: row.full_name,
 		payee: row.payee,
-		description: movementAttributesSchema.parse(JSON.parse(row.attributes)).description ?? null,
+		description: attributes.description ?? null,
 		recordedBy: row.created_by,
 		recordedAt: row.created_at,
 		receiptNumber: row.receipt_number

@@ -2,13 +2,15 @@ import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
-import { getCashBook, getReceipt, recordOffset } from './cash';
+import { getCashBook, getMovement, getReceipt, recordOffset } from './cash';
 import {
 	cancelOrder,
 	createExtension,
 	getOrder,
+	getOrderDetail,
 	getOrderTimeline,
 	MODIFIED_AFTER_STAGING_AT,
+	updateOrder,
 	type OrderStatus
 } from './orders';
 import {
@@ -473,16 +475,16 @@ test("the balance is the orders' total less their advance and the cuenta's payme
 	expect(await detailOf(id)).toMatchObject({ total: 1360000, paid: 1360000, balance: 0 });
 });
 
-test("an offset cancels the cuenta's payment, and an order's refund counts", async () => {
+test("an offset of the payment's movement on an order reopens its Saldo, and an order's refund counts", async () => {
 	const [first, second] = await orderPair();
 	await advance(first, '100.000');
 	const id = await issued([first, second]);
 	const payment = await paid(id, { amount: '$1.260.000' });
 	const offset = { reverses_id: String(payment), payment_method: 'CASH' };
 	await recordOffset(db, { ...offset, movement_date: '2026-11-01' }, MANAGER);
-	expect((await detailOf(id)).balance).toBe(1260000);
+	expect((await detailOf(id)).balance).toBe(760000);
 	await fixture.payment(first, { concept: 'INSTALLMENT_REFUND', amount: '40.000' });
-	expect((await detailOf(id)).balance).toBe(1300000);
+	expect((await detailOf(id)).balance).toBe(800000);
 });
 
 test('deposits and carrier payments stay out of the balance and the payments', async () => {
@@ -529,7 +531,7 @@ test('the balance follows an order leaving the cuenta, its advance with it', asy
 	expect(await detailOf(id)).toMatchObject({ total: 860000, paid: 0, balance: 860000 });
 });
 
-test("the payments go oldest first, an order's marked with it, the cuenta's with none", async () => {
+test("the payments go oldest first, each with its order, the cuenta's split across them", async () => {
 	const [first, second] = await orderPair();
 	await advance(first, '100.000', { movement_date: '2026-10-06' });
 	const id = await issued([first, second]);
@@ -537,7 +539,8 @@ test("the payments go oldest first, an order's marked with it, the cuenta's with
 	const { payments } = await detailOf(id);
 	expect(payments).toMatchObject([
 		{ amount: 100000, movementDate: '2026-10-06', orderId: first, concept: 'INSTALLMENT' },
-		{ amount: 1260000, movementDate: '2026-10-30', orderId: null, concept: 'INSTALLMENT' }
+		{ amount: 760000, movementDate: '2026-10-30', orderId: first, concept: 'INSTALLMENT' },
+		{ amount: 500000, movementDate: '2026-10-30', orderId: second, concept: 'INSTALLMENT' }
 	]);
 });
 
@@ -744,7 +747,7 @@ test('a cancelled order of the cuenta saves checked, and can be unchecked; the l
 	expect(await edit(id, [ORDER_A, ORDER_B])).toMatchObject({ ok: false });
 });
 
-test('a cancelled order adds nothing to the total; its payments still count as paid', async () => {
+test('a cancelled order adds nothing to the total or balance; its payments still count as paid', async () => {
 	const [first, second] = await orderPair();
 	await advance(second, '200.000');
 	const id = await issued([first, second]);
@@ -752,7 +755,7 @@ test('a cancelled order adds nothing to the total; its payments still count as p
 	expect(await detailOf(id)).toMatchObject({
 		total: 860000,
 		paid: 200000,
-		balance: 660000,
+		balance: 860000,
 		isVoid: false
 	});
 	expect((await detailOf(id)).orders[1]).toMatchObject({ id: second, isCancelled: true });
@@ -765,7 +768,7 @@ test('a cuenta whose orders are all cancelled reads «Anulada» and takes no pay
 	expect(await detailOf(voided)).toMatchObject({
 		total: 0,
 		paid: 500000,
-		balance: -500000,
+		balance: 0,
 		isVoid: true
 	});
 	const summaries = (await listReceivables(db, {}, MANAGER)).receivables;
@@ -828,17 +831,117 @@ function readMovement(id: number) {
 	return database.prepare('select * from cash_movements where id = ?').get(id);
 }
 
-test('a payment links the cuenta as an INSTALLMENT, whatever concept is posted, and counts', async () => {
-	const { id } = await billedPair();
-	const movementId = await paid(id, { concept: 'INSTALLMENT_REFUND' });
-	expect(readMovement(movementId)).toMatchObject({
-		concept: 'INSTALLMENT',
-		amount: 1360000,
-		entity_type: 'RECEIVABLE',
-		entity_id: id,
-		created_by: 'manager'
+// The order's form saved again with one line of `total`: an edit that lowers a paid order's total.
+async function repriced(orderId: number, total: number) {
+	const trip = { time: null, address_1: ADDRESS };
+	const result = await updateOrder(
+		db,
+		{
+			id: orderId,
+			client_id: POSTOBON,
+			client_name: 'Postobón S.A.',
+			event_date: '2026-10-10',
+			delivery_date: '2026-10-09',
+			pickup_date: '2026-10-11',
+			rental_days: 1,
+			delivery_attributes: { ...trip, method: 'COMPANY_DELIVERY' },
+			pickup_attributes: { ...trip, method: 'COMPANY_PICKUP' },
+			order_items: [{ product_id: await fixture.product(), qty: 1, unit_price: total }],
+			transport_cost: 0
+		},
+		MANAGER
+	);
+	if (!result.ok) {
+		throw new Error(JSON.stringify(result));
+	}
+}
+
+type MovementRow = {
+	id: number;
+	entity_id: number;
+	receipt_number: number;
+	reverses_id: number | null;
+	attributes: string;
+};
+
+function movementsOf(receivableId: number) {
+	const rows = database
+		.prepare(
+			"select * from cash_movements where json_extract(attributes, '$.receivable_id') = ? order by id"
+		)
+		.all(receivableId) as MovementRow[];
+	return rows.map((row) => ({ ...row, attributes: JSON.parse(row.attributes) }));
+}
+
+async function balanceDueOf(orderId: number) {
+	return (await getOrderDetail(db, orderId, MANAGER))?.balanceDue;
+}
+
+test('a payment lands on each order with a Saldo, for its Saldo, tied to the cuenta, whatever concept is posted', async () => {
+	const [first, second] = await orderPair();
+	const third = await orderFor({ total: 300000 });
+	await advance(first, '$60.000');
+	await advance(third, '$300.000');
+	const id = await issued([first, second, third]);
+	const movementId = await paid(id, {
+		concept: 'INSTALLMENT_REFUND',
+		amount: '$1.300.000',
+		payment_method: 'TRANSFER',
+		bank_account: 'Bancolombia',
+		notes: 'Pagó la cuenta'
 	});
-	expect((await detailOf(id)).balance).toBe(0);
+	const movements = movementsOf(id);
+	expect(movements).toMatchObject([
+		{ entity_type: 'ORDER', entity_id: first, amount: 800000 },
+		{ entity_type: 'ORDER', entity_id: second, amount: 500000 }
+	]);
+	expect(movements[0].id).toBe(movementId);
+	for (const movement of movements) {
+		expect(movement).toMatchObject({
+			concept: 'INSTALLMENT',
+			payment_method: 'TRANSFER',
+			movement_date: '2026-11-01',
+			payee: 'Postobón S.A.',
+			created_by: 'manager',
+			attributes: { receivable_id: id, bank_account: 'Bancolombia', notes: 'Pagó la cuenta' }
+		});
+	}
+	expect(movements[1].attributes.receivable_payment).toBe(
+		movements[0].attributes.receivable_payment
+	);
+	expect(movements[1].receipt_number).toBe(movements[0].receipt_number + 1);
+	expect(await Promise.all([first, second, third].map(balanceDueOf))).toEqual([0, 0, 0]);
+	expect(await detailOf(id)).toMatchObject({ total: 1660000, paid: 1660000, balance: 0 });
+});
+
+test("two payments of one cuenta don't share their key", async () => {
+	const { id, first } = await billedPair();
+	const movementId = await paid(id);
+	const offset = { reverses_id: String(movementId), payment_method: 'CASH' };
+	await recordOffset(db, { ...offset, movement_date: '2026-11-01' }, MANAGER);
+	await paid(id, { amount: '$860.000' });
+	const keys = movementsOf(id)
+		.filter((movement) => first === movement.entity_id && null === movement.reverses_id)
+		.map((movement) => movement.attributes.receivable_payment);
+	expect(keys).toHaveLength(2);
+	expect(keys[0]).not.toBe(keys[1]);
+});
+
+test('a cuenta with an order paid over its total is refused, naming the order', async () => {
+	const [first, second] = await orderPair();
+	await advance(second, '$500.000');
+	const id = await issued([first, second]);
+	await repriced(second, 400000);
+	const refused = await recordReceivablePayment(
+		db,
+		typedPayment(id, { amount: '$860.000' }),
+		MANAGER
+	);
+	expect(refused).toMatchObject({
+		ok: false,
+		message: `El pedido #${second} quedó pagado de más: corrígelo antes de pagar la cuenta.`
+	});
+	expect(movementsOf(id)).toEqual([]);
 });
 
 test("payee is the client's name when recorded: a later rename leaves it", async () => {
@@ -865,7 +968,8 @@ test('a paid cuenta takes no more payments, until an offset opens it again', asy
 	expect(again).toMatchObject({ ok: false, message: 'Esta cuenta de cobro ya está pagada.' });
 	const offset = { reverses_id: String(movementId), payment_method: 'CASH' };
 	await recordOffset(db, { ...offset, movement_date: '2026-11-01' }, MANAGER);
-	expect(await recordReceivablePayment(db, typedPayment(id), MANAGER)).toMatchObject({ ok: true });
+	const reopened = typedPayment(id, { amount: '$860.000' });
+	expect(await recordReceivablePayment(db, reopened, MANAGER)).toMatchObject({ ok: true });
 });
 
 test("a payment takes the entry's checks, and a cuenta that exists", async () => {
@@ -896,28 +1000,37 @@ test('SALES records a cuenta payment with any method', async () => {
 		{ payment_method: 'OTHER', other_method: 'Nequi' }
 	];
 	for (const fields of methods) {
-		const id = await issued([await orderFor({ total: 1360000 })]);
+		const orderId = await orderFor({ total: 1360000 });
+		const id = await issued([orderId]);
 		const result = await recordReceivablePayment(db, typedPayment(id, fields), SALES);
 		if (!result.ok) {
 			throw new Error(JSON.stringify(result));
 		}
-		expect(readMovement(result.id), fields.payment_method).toMatchObject({
-			payment_method: fields.payment_method,
-			entity_type: 'RECEIVABLE',
-			entity_id: id,
-			created_by: 'sales'
-		});
+		expect(movementsOf(id), fields.payment_method).toMatchObject([
+			{
+				id: result.id,
+				payment_method: fields.payment_method,
+				entity_type: 'ORDER',
+				entity_id: orderId,
+				created_by: 'sales'
+			}
+		]);
 	}
 });
 
-test("the cash book links a cuenta's movement, found by its client and not by «Pedido»", async () => {
-	const { id, first } = await billedPair();
+test("the cash book lists a cuenta's payment as one row per order, each naming the cuenta", async () => {
+	const { id, first, second } = await billedPair();
 	const movementId = await paid(id);
 	const period = { from: '2026-11-01', to: '2026-11-30' };
 	const found = await getCashBook(db, { ...period, text: 'postobón' }, MANAGER);
-	expect(found.entries).toMatchObject([{ id: movementId, receivableId: id, orderId: null }]);
+	expect(found.entries).toMatchObject([
+		{ amount: 500000, receivableId: id, orderId: second },
+		{ id: movementId, amount: 860000, receivableId: id, orderId: first }
+	]);
 	const byOrder = await getCashBook(db, { ...period, order: String(first) }, MANAGER);
-	expect(byOrder.entries).toEqual([]);
+	expect(byOrder.entries).toMatchObject([{ id: movementId }]);
+	const own = await fixture.payment(ORDER_C);
+	expect((await getMovement(db, own, MANAGER))?.receivableId).toBeNull();
 });
 
 test("a cuenta's receipt names its orders, for the manager and SALES; never WAREHOUSE", async () => {
@@ -925,7 +1038,7 @@ test("a cuenta's receipt names its orders, for the manager and SALES; never WARE
 	const movementId = await paid(id);
 	for (const actor of [MANAGER, SALES]) {
 		expect(await getReceipt(db, movementId, actor), actor.username).toMatchObject({
-			movement: { receivableId: id, orderId: null },
+			movement: { receivableId: id, orderId: first },
 			receivableOrderIds: [first, second]
 		});
 	}
@@ -948,7 +1061,7 @@ test("SALES can't offset a cuenta's payment: Caja's money out stays the manager'
 });
 
 test("the cuenta's offsetting movement, made from Caja, keeps its link and cancels it", async () => {
-	const { id } = await billedPair();
+	const { id, first } = await billedPair();
 	const movementId = await paid(id);
 	const result = await recordOffset(
 		db,
@@ -964,12 +1077,12 @@ test("the cuenta's offsetting movement, made from Caja, keeps its link and cance
 	}
 	expect(readMovement(result.id)).toMatchObject({
 		concept: 'INSTALLMENT',
-		amount: -1360000,
-		entity_type: 'RECEIVABLE',
-		entity_id: id,
+		amount: -860000,
+		entity_type: 'ORDER',
+		entity_id: first,
 		reverses_id: movementId
 	});
-	expect((await detailOf(id)).balance).toBe(1360000);
+	expect((await detailOf(id)).balance).toBe(860000);
 });
 
 test('the printout reads the client live, and each order with its lines, by number', async () => {

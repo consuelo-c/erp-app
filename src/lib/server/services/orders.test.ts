@@ -1997,13 +1997,13 @@ async function cancelledInCuenta(): Promise<[number, number]> {
 	return [id, issued.id];
 }
 
-test('a cancelled billed order stays in its cuenta, «Anulada», and is owed the cuenta credit', async () => {
+test('a cancelled billed order stays in its cuenta, «Anulada», and is owed what was paid on it', async () => {
 	const [id, receivableId] = await cancelledInCuenta();
 	expect(orderRow(id)).toMatchObject({ status: 'CANCELLED', receivable_id: receivableId });
 	expect(await getReceivableDetail(db, receivableId, SALES)).toMatchObject({
 		total: 0,
 		paid: 1500000,
-		balance: -1500000,
+		balance: 0,
 		isVoid: true
 	});
 	const order = await detail(id);

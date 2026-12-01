@@ -369,7 +369,7 @@ export const cashMovements = sqliteTable(
 		paymentMethod: text('payment_method').notNull(),
 		amount: integer('amount').notNull(), // whole pesos, negative is an outflow
 		movementDate: text('movement_date').notNull(), // YYYY-MM-DD
-		entityType: text('entity_type'), // 'ORDER' | 'RECEIVABLE' | 'PAYROLL_RUN'
+		entityType: text('entity_type'), // 'ORDER' | 'PAYROLL_RUN': a cuenta de cobro takes no payment of its own
 		entityId: integer('entity_id'),
 		payee: text('payee'), // a third party: carrier, supplier
 		attributes: text('attributes').notNull().default('{}'), // JSON, validated with Zod
@@ -398,7 +398,7 @@ export const cashMovements = sqliteTable(
 		check(
 			'cash_movements_concept_link',
 			sql`CASE
-				WHEN ${table.concept} = 'INSTALLMENT' THEN coalesce(${table.entityType}, '') IN ('ORDER', 'RECEIVABLE') AND (${table.amount} > 0) = (${table.reversesId} IS NULL)
+				WHEN ${table.concept} = 'INSTALLMENT' THEN ${table.entityType} IS 'ORDER' AND (${table.amount} > 0) = (${table.reversesId} IS NULL)
 				WHEN ${table.concept} IN ('SECURITY_DEPOSIT', 'CANCELLATION_FEE', 'DAMAGE_CHARGE') THEN ${table.entityType} IS 'ORDER' AND (${table.amount} > 0) = (${table.reversesId} IS NULL)
 				WHEN ${table.concept} IN ('INSTALLMENT_REFUND', 'DEPOSIT_REFUND', 'CARRIER_PAYMENT') THEN ${table.entityType} IS 'ORDER' AND (${table.amount} < 0) = (${table.reversesId} IS NULL)
 				WHEN ${table.concept} = 'PAYROLL' THEN ${table.entityType} IS 'PAYROLL_RUN' AND (${table.amount} < 0) = (${table.reversesId} IS NULL)
