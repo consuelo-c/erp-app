@@ -10,6 +10,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -511,13 +512,16 @@
 				size="sm"
 				inline
 				variant={isPaymentNext ? 'primary' : 'secondary'}
-				href={resolve('/(app)/pedidos/[id]/pago', { id: String(order.id) })}>Registrar pago</Button
+				href={resolve('/(app)/pedidos/[id]/pago', { id: String(order.id) })}
+				><Icon name="wallet" />Registrar pago</Button
 			>
 		</div>
 	{:else}
 		<h2 class="section-title">Pagos</h2>
 	{/if}
-	<PaymentList payments={order.payments} />
+	<div class:proto-payments-end={'D' === protoVariant}>
+		<PaymentList payments={order.payments} />
+	</div>
 
 	<!-- Payments are recorded in any state, a cancelled order's refunds included. -->
 	{#if protoVariant}
@@ -658,10 +662,15 @@
 {/if}
 
 <style>
+	.proto-payments-end {
+		padding-bottom: var(--space-14);
+	}
+
 	.proto-payments {
 		display: flex;
 		gap: var(--space-6);
 		align-items: center;
+		padding-top: var(--space-8);
 	}
 
 	p {

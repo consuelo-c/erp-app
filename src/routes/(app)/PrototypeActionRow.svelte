@@ -106,7 +106,7 @@
 {/snippet}
 
 {#snippet moreMenu(items: ProtoAction[], isRightAligned: boolean)}
-	<span class="more">
+	<span class="more proto-more">
 		<button
 			type="button"
 			class="item"
@@ -288,6 +288,11 @@
 		background: var(--surface-card);
 		border-radius: var(--radius-card);
 		box-shadow: var(--shadow-dialog);
+	}
+
+	/* Variant D: the header's actions pushed to its right edge. */
+	:global(.screen-header__actions:has(.proto-more)) {
+		margin-left: auto;
 	}
 
 	.menu--right {
