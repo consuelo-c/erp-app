@@ -1,4 +1,5 @@
 import { render } from 'svelte/server';
+import { withoutComments } from '$lib/test-html';
 import { beforeEach, expect, test } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
@@ -35,10 +36,7 @@ async function entryOf(id: number, actor: Actor = SALES): Promise<string> {
 		platform: { env: { DB: db } }
 	};
 	const data = await load(event as never);
-	return render(Page, { props: { data, form: null } as never }).body.replaceAll(
-		/<!--[^>]*-->/g,
-		''
-	);
+	return withoutComments(render(Page, { props: { data, form: null } as never }).body);
 }
 
 function leadOf(body: string): string | undefined {

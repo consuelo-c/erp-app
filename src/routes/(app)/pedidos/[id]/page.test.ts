@@ -1,4 +1,5 @@
 import { isRedirect } from '@sveltejs/kit';
+import { withoutComments } from '$lib/test-html';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
@@ -118,7 +119,7 @@ test('a saved edit shows only the green notice; a later visit or a payment, neit
 
 /** The «Totales» rows from «Total» down, as `label amount`, `(strong)` marking a strong one. */
 function moneyRows(rendered: string): string[] {
-	const body = rendered.replaceAll(/<!--[^>]*-->/g, '');
+	const body = withoutComments(rendered);
 	const totals = body.slice(
 		body.indexOf('<span>Transporte</span>'),
 		body.indexOf('</ul>', body.indexOf('<span>Transporte</span>'))

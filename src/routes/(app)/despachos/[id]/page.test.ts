@@ -1,4 +1,5 @@
 import { render } from 'svelte/server';
+import { withoutComments } from '$lib/test-html';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER } from '$lib/server/db/fixture';
 import { getOrderDetail } from '$lib/server/services/orders';
@@ -55,7 +56,7 @@ async function detailAt(id: number, query = ''): Promise<string> {
 
 /** The «Totales» rows from «Total» down, as `label amount`, `(strong)` marking a strong one. */
 function moneyRows(rendered: string): string[] {
-	const body = rendered.replaceAll(/<!--[^>]*-->/g, '');
+	const body = withoutComments(rendered);
 	const start = body.indexOf('<span>Transporte</span>');
 	const totals = body.slice(start, body.indexOf('</ul>', start));
 	return [
