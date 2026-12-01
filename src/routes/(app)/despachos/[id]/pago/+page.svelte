@@ -2,8 +2,8 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { online } from 'svelte/reactivity/window';
-	import { formatBalance, formatPesos } from '$lib/format';
-	import type { OrderPaymentConcept } from '$lib/orders';
+	import { formatBalance } from '$lib/format';
+	import type { MoneyRowKind } from '$lib/server/services/order-money';
 	import PaymentEntry from '../../../PaymentEntry.svelte';
 	import type { PageProps } from './$types';
 
@@ -13,40 +13,26 @@
 
 	const order = $derived(data.order);
 
-	// At pickup the deposit held is what's given back; on the way, what's still owed of it.
+	// At pickup the deposit held is what's given back; on the way, what's still owed of it too.
 	const isRefundOnly = $derived(
 		data.entry.concepts.every((concept) => 'DEPOSIT_REFUND' === concept)
 	);
-	const deposit = $derived(
-		isRefundOnly
-			? `Depósito recibido ${formatBalance(order.depositHeld)}`
-			: `Depósito ${formatBalance(order.depositHeld)} de ${formatPesos(order.depositAmount)}`
+	const summaryKinds: readonly MoneyRowKind[] = $derived(
+		null !== order.receivableId
+			? ['receivable']
+			: ['balance', ...(isRefundOnly ? [] : ['depositAgreed' as const]), 'depositReceived']
 	);
 	const lead = $derived(
-		null === order.receivableId
-			? `Pedido #${order.id} · ${order.client.name} · Saldo ${formatBalance(order.balanceDue)} · ${deposit}`
-			: `Pedido #${order.id} · ${order.client.name} · Cuenta de cobro Nº ${order.receivableId}`
+		[
+			`Pedido #${order.id}`,
+			order.client.name,
+			...order.money.rows
+				.filter((row) => summaryKinds.includes(row.kind))
+				.map((row) =>
+					null === row.amount ? row.label : `${row.label} ${formatBalance(row.amount)}`
+				)
+		].join(' · ')
 	);
-
-	function pendingOf(concept: OrderPaymentConcept): number {
-		if ('INSTALLMENT' === concept) {
-			return order.balanceDue;
-		}
-		if ('SECURITY_DEPOSIT' === concept) {
-			return order.depositAmount - order.depositHeld;
-		}
-		return 'DEPOSIT_REFUND' === concept ? order.depositHeld : 0;
-	}
-
-	function warningOf(concept: OrderPaymentConcept, amount: number): string | null {
-		if ('INSTALLMENT' === concept && amount > order.balanceDue) {
-			return `Supera el saldo del pedido (${formatBalance(order.balanceDue)}).`;
-		}
-		if ('DEPOSIT_REFUND' === concept && amount > order.depositHeld) {
-			return `Devuelve más del depósito recibido (${formatBalance(order.depositHeld)}).`;
-		}
-		return null;
-	}
 </script>
 
 <svelte:head>
@@ -65,9 +51,7 @@
 	clientBankAccount={data.options.clientBankAccount}
 	today={data.today}
 	{form}
-	{pendingOf}
+	money={order.money.concepts}
 	activeIncidents={data.activeIncidents}
-	depositHeld={order.depositHeld}
 	amountLockNoteOf={(concept) => data.entry.amountLocks[concept]}
-	{warningOf}
 />
