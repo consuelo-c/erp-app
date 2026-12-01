@@ -1,4 +1,5 @@
 import { render } from 'svelte/server';
+import { withoutComments } from '$lib/test-html';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { createFixture, DRIVER } from '$lib/server/db/fixture';
@@ -39,7 +40,7 @@ async function entryOf(id: number, actor: Actor = DRIVER): Promise<string> {
 	};
 	const data = await load(event as never);
 	const { body } = render(Page, { props: { data, form: null } as never });
-	return body.replaceAll(/<!--[^>]*-->/g, '');
+	return withoutComments(body);
 }
 
 function leadOf(body: string): string | undefined {

@@ -1,4 +1,5 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { withoutComments } from '$lib/test-html';
 import type { DatabaseSync } from 'node:sqlite';
 import { render } from 'svelte/server';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
@@ -183,7 +184,7 @@ async function pageWith(
 
 /** The «Totales» rows from «Total» down, as `label amount`, `(strong)` marking a strong one. */
 function moneyRows(rendered: string): string[] {
-	const body = rendered.replaceAll(/<!--[^>]*-->/g, '');
+	const body = withoutComments(rendered);
 	const from = body.indexOf('<span>Transporte</span>');
 	return [
 		...body
