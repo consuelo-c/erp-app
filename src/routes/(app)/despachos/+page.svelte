@@ -26,7 +26,6 @@
 	} from '$lib/dispatch';
 	import {
 		DELIVERY_METHOD_LABELS,
-		DIRECTION_FILTER_ARROWS,
 		DIRECTION_FILTER_LABELS,
 		MOVER_FILTER_LABELS,
 		ORDER_STATUS_LABELS,
@@ -47,6 +46,11 @@
 	// Offline only today's copy exists: no other day to move to.
 	const isOffline = $derived(null !== data.capturedAt);
 
+	// The tiles' glyphs, beside their labels.
+	const DIRECTION_FILTER_ARROWS: Record<DirectionFilter, string> = {
+		DELIVERIES: '↓',
+		PICKUPS: '↑'
+	};
 	const MOVER_ICONS = { COMPANY: 'home', CARRIER: 'truck', CLIENT: 'users' } as const;
 
 	// Rendered in the browser only, so the phone's saved tiles are there from the first paint.

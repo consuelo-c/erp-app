@@ -177,9 +177,10 @@ function linesOf(count: number): number[] {
 }
 
 // A closing of 7 rows under each column, as a quote's with a few lines of notes beside its totals;
-// the order's, 2 on the left for the signature and 7 on the right for the totals.
+// the order's, 2 on the left for the signature and 9 on the right for its 4 price rows over the
+// money statement's 5.
 const QUOTE_CLOSING = { left: 7, right: 7 };
-const ORDER_CLOSING = { left: 2, right: 7 };
+const ORDER_CLOSING = { left: 2, right: 9 };
 
 function columnLengths<Line>(pages: [Line[], Line[]][]): number[][] {
 	return pages.map((columns) => columns.map((column) => column.length));
@@ -219,14 +220,17 @@ test('columns stay even, the left one taking the odd line, while the closing fit
 	expect(splitIntoColumnPages(linesOf(5), ORDER_CLOSING)).toEqual([[linesOf(3), [3, 4]]]);
 	expect(splitIntoColumnPages(linesOf(1), ORDER_CLOSING)).toEqual([[[0], []]]);
 	expect(splitIntoColumnPages(linesOf(0), ORDER_CLOSING)).toEqual([[[], []]]);
-	expect(columnLengths(splitIntoColumnPages(linesOf(16), ORDER_CLOSING))).toEqual([[8, 8]]);
+	expect(columnLengths(splitIntoColumnPages(linesOf(12), ORDER_CLOSING))).toEqual([[6, 6]]);
 });
 
-test('order #1075, 20 lines, fits one sheet: the left column runs on to the signature', () => {
-	const pages = splitIntoColumnPages(linesOf(20), ORDER_CLOSING);
-	expect(pages).toEqual([[linesOf(12), [12, 13, 14, 15, 16, 17, 18, 19]]]);
-	expect(columnLengths(splitIntoColumnPages(linesOf(17), ORDER_CLOSING))).toEqual([[9, 8]]);
-	expect(columnLengths(splitIntoColumnPages(linesOf(21), ORDER_CLOSING))).toEqual([[13, 8]]);
+test('19 lines fit an order on one sheet, the left column running on to the signature; #1075’s 20 take two', () => {
+	const pages = splitIntoColumnPages(linesOf(19), ORDER_CLOSING);
+	expect(pages).toEqual([[linesOf(13), [13, 14, 15, 16, 17, 18]]]);
+	expect(columnLengths(splitIntoColumnPages(linesOf(17), ORDER_CLOSING))).toEqual([[11, 6]]);
+	expect(columnLengths(splitIntoColumnPages(linesOf(20), ORDER_CLOSING))).toEqual([
+		[10, 10],
+		[0, 0]
+	]);
 });
 
 test('22 lines leave an order its closing on a second sheet, both columns even on the first', () => {
@@ -236,13 +240,13 @@ test('22 lines leave an order its closing on a second sheet, both columns even o
 	]);
 });
 
-test('a later sheet holds 18 rows a column, 16 and 11 on the last one under an order closing', () => {
-	const pages = splitIntoColumnPages(linesOf(57), ORDER_CLOSING);
+test('a later sheet holds 18 rows a column, 16 and 9 on the last one under an order closing', () => {
+	const pages = splitIntoColumnPages(linesOf(55), ORDER_CLOSING);
 	expect(columnLengths(pages)).toEqual([
 		[15, 15],
-		[16, 11]
+		[16, 9]
 	]);
-	expect(pages.flat(2)).toEqual(linesOf(57));
+	expect(pages.flat(2)).toEqual(linesOf(55));
 });
 
 test('a closing taller than its column leaves that column empty, the lines going to the other', () => {

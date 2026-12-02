@@ -17,8 +17,8 @@
 	import type { PageProps } from './$types';
 
 	// Every entrega in the range, cards on a phone and a table from 1024px, with a totals row over
-	// every match. The filters in a sheet on
-	// a phone and under a toggle on a desktop, both a GET form, so a filtered list is a URL.
+	// every match. The filters in a sheet on a phone and under a toggle on a desktop, both a GET
+	// form, so a filtered list is a URL.
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);

@@ -463,7 +463,7 @@ const DEPOSITS_AMOUNT_SQL = `(select coalesce(sum(json_extract(deposit.value, '$
 	from json_each(cash_handovers.attributes, '$.deposits') as deposit)`;
 
 /** The Monday-to-Sunday week the entregas list shows around `date`: today's by default. */
-export function handoverListWeek(date: string): { from: string; to: string } {
+function handoverListWeek(date: string): { from: string; to: string } {
 	const weekStart = getWeekStart(date);
 	return { from: weekStart, to: addDays(weekStart, 6) };
 }
@@ -769,13 +769,19 @@ async function sumTotal(db: D1Database, employeeId: number, asOf?: string): Prom
 }
 
 // The days the person's Total can change: those with a movement on their tab or an entrega they gave
-// or received, newest first. A deposit leaves their pocket only through their own refund or an entrega.
+// or received, newest first, plus every day a deposit they ever held moved: its holder goes by the
+// order things were recorded in, not by date, so a refund dated before the entrega that passed the
+// deposit on comes off their Depósitos en poder on a day of someone else's.
 async function listActivityDates(db: D1Database, employeeId: number): Promise<string[]> {
 	const { results } = await db
 		.prepare(
 			`select movement_date as activity_date from cash_movements where ${HOLDER_SQL} = ?1
 			union
 			select handover_date from cash_handovers where employee_id = ?1 or ${RECEIVER_SQL} = ?1
+			union
+			select movement_date from cash_movements where ${TRACKED_DEPOSIT_SQL}
+				and cash_movements.entity_id in (${depositsCte('')}
+					select order_id from holder_changes where holder = ?1)
 			order by activity_date desc`
 		)
 		.bind(employeeId)
@@ -787,17 +793,24 @@ function isSettled(total: number): boolean {
 	return total <= 0;
 }
 
+const openingRangeInputSchema = z.object({ employee_id: z.coerce.number().int().positive() });
+
 /**
  * The range a person's statement opens on: since they last had nothing to hand in, through today;
  * from their first movement or entrega when they always had something; this Monday-to-Sunday week
- * when they have nothing now.
+ * when they have nothing now. Null for an id that isn't one.
  */
 export async function getStatementOpeningRange(
 	db: D1Database,
-	employeeId: number,
+	input: unknown,
 	actor: Actor | null
-): Promise<{ from: string; to: string }> {
+): Promise<{ from: string; to: string } | null> {
 	requireRole(actor, POLICIES.managesCash);
+	const typed = openingRangeInputSchema.safeParse(input);
+	if (!typed.success) {
+		return null;
+	}
+	const { employee_id: employeeId } = typed.data;
 	const today = getTodaysDate();
 	if (isSettled(await sumTotal(db, employeeId))) {
 		const weekStart = getWeekStart(today);

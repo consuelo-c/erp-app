@@ -29,7 +29,6 @@
 		receivers={data.receivers}
 		defaultReceiver={data.defaultReceiver}
 		chosenGiver={data.chosen}
-		returnTo={data.chosen}
 		today={data.today}
 		{form}
 	/>

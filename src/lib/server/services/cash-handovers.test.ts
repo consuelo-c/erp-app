@@ -1015,7 +1015,8 @@ test('the summary lists the drivers and Sales reps holding cash or deposits now,
 });
 
 // Today, in these tests, is Friday 2026-11-20.
-const openingRange = (actor: Actor) => getStatementOpeningRange(db, actor.employeeId!, MANAGER);
+const openingRange = (actor: Actor) =>
+	getStatementOpeningRange(db, { employee_id: actor.employeeId }, MANAGER);
 
 test('a person who handed everything in last week opens from the day after that handover through today', async () => {
 	const orderId = await onTheRoad();
@@ -1062,5 +1063,25 @@ test('a Total that dipped to $0 by deposits alone counts as a zero', async () =>
 });
 
 test('the opening range is only for the drawer', async () => {
-	expect(await statusOf(getStatementOpeningRange(db, driver.employeeId!, driver))).toBe(403);
+	expect(
+		await statusOf(getStatementOpeningRange(db, { employee_id: driver.employeeId }, driver))
+	).toBe(403);
+});
+
+test("a Total that closed at $0 on a day only the drawer's back-dated refund of their deposit touched counts as a zero", async () => {
+	vi.setSystemTime(new Date('2026-12-11T17:00:00Z'));
+	const manager = await theManager();
+	const orderId = await onTheRoad({ deposit_amount: 300000 });
+	const deposit = { concept: 'SECURITY_DEPOSIT', amount: '300.000', movement_date: '2026-12-08' };
+	await collect(driver, orderId, deposit);
+	const handover = { amount: '0', handover_date: '2026-12-10' };
+	expect(await receive({ receiver: manager, giver: driver }, handover)).toMatchObject({ ok: true });
+	await collect(driver, await onTheRoad(), { movement_date: '2026-12-10' });
+	await fixture.advanceTo(orderId, 'OUT_FOR_PICKUP');
+	await collect(MANAGER, orderId, {
+		concept: 'DEPOSIT_REFUND',
+		amount: '300.000',
+		movement_date: '2026-12-09'
+	});
+	expect(await openingRange(driver)).toEqual({ from: '2026-12-10', to: '2026-12-11' });
 });
