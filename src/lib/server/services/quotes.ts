@@ -6,6 +6,7 @@
 
 import { z } from 'zod';
 import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
+import { calculateOrderTotals } from '$lib/orders';
 import {
 	getQuoteState,
 	QUOTE_STATE_SQL,
@@ -593,7 +594,7 @@ async function readActivePrices(
 }
 
 // Each line at today's catalog name and list price, charged at that price and totalled by the one
-// formula; an inactive product's line is left out and named. The discount is the caller's, as it was.
+// formula; an inactive product's line is left out and named.
 function repriceLines(quote: QuoteDraft, prices: Map<number, CatalogPrice>) {
 	const repriced = quote.items
 		.filter((item) => prices.has(item.product_id))
@@ -620,7 +621,17 @@ export async function freshDraft(
 ): Promise<Pick<QuoteDuplicate, 'draft' | 'removed'>> {
 	const productIds = terms.items.map((item) => item.product_id);
 	const { items, removed } = repriceLines(terms, await readActivePrices(db, productIds));
-	return { draft: { ...terms, items }, removed };
+	return { draft: { ...terms, items, discount: copiedDiscount(terms, items) }, removed };
+}
+
+// A percentage is worked out again on the copy's lines; a legacy discount carries its pesos.
+function copiedDiscount(terms: QuoteDraft, items: OrderItem[]): number {
+	if (null === terms.discountPercent) {
+		return terms.discount;
+	}
+	const discount = { percent: terms.discountPercent };
+	const pricing = { lines: items, rentalDays: terms.rentalDays, discount, transportCost: 0 };
+	return calculateOrderTotals(pricing).discount;
 }
 
 /** «Duplicar»: quote `id`'s terms, fresh. Null: no such quote. */

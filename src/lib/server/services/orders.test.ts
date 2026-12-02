@@ -2215,6 +2215,44 @@ test('an edit opens in its named, formatted changes, the client by name and line
 	]);
 });
 
+test('the discount reads as its percentage, and only when the percentage changes', async () => {
+	const id = await create();
+	await updateOrder(db, { ...order1043, id, discount_percent: 15 }, SALES);
+	expect(await getOrderChange(db, { order: id, event: await editId(id) }, SALES)).toEqual([
+		{ label: 'Descuento', change: '10 % → 15 %' }
+	]);
+	const linesOnly = await create();
+	const lines = [{ ...order1043.order_items[0], qty: 100 }, ...order1043.order_items.slice(1)];
+	await updateOrder(db, { ...order1043, id: linesOnly, order_items: lines }, SALES);
+	const event = await editId(linesOnly);
+	expect(await getOrderChange(db, { order: linesOnly, event }, SALES)).toEqual([
+		{ label: 'Silla Tiffany dorada', change: 'Cantidad 120 → 100' }
+	]);
+});
+
+test("a legacy discount's first percentage reads from its pesos", async () => {
+	const id = await create();
+	makeLegacyDiscount(id, 50000);
+	await updateOrder(db, { ...order1043, id, discount_percent: 12 }, SALES);
+	expect(await getOrderChange(db, { order: id, event: await editId(id) }, SALES)).toEqual([
+		{ label: 'Descuento', change: '$50.000 → 12 %' }
+	]);
+});
+
+test('a past edit of the peso discount still reads', async () => {
+	const id = await create();
+	database
+		.prepare(
+			`insert into events (entity_type, entity_id, action, actor_username, actor_kind, before, after,
+			created_at) values ('ORDER', ?, 'EDITED', 'sales', 'user', '{"discount":0}',
+			'{"discount":50000}', 0)`
+		)
+		.run(id);
+	expect(await getOrderChange(db, { order: id, event: await editId(id) }, SALES)).toEqual([
+		{ label: 'Descuento', change: '$0 → $50.000' }
+	]);
+});
+
 test('a line added back reads as added, with its quantity and price', async () => {
 	const id = await create({ ...order1043, order_items: order1043.order_items.slice(0, 1) });
 	await updateOrder(db, { ...order1043, id }, SALES);
@@ -2911,7 +2949,8 @@ test('«Cotizar de nuevo» fills the quote from the order at today’s prices, i
 				address1: address.address_1,
 				address2: address.address_2,
 				rentalDays: 2,
-				discount: 40800,
+				// 5 % of the repriced line, not of the order's.
+				discount: 33600,
 				discountPercent: 5,
 				transportCost: 90000,
 				transportedBy: 'COMPANY',
@@ -2936,7 +2975,33 @@ test('«Cotizar de nuevo» fills the quote from the order at today’s prices, i
 test("«Cotizar de nuevo» carries the discount's percentage", async () => {
 	const id = await requotedOrder({ discount_percent: 50 });
 	const copy = await getOrderRequote(db, id, SALES);
-	expect([copy?.draft.discountPercent, copy?.draft.items[0].line_total]).toEqual([50, 672000]);
+	const { discountPercent, discount, items } = copy?.draft ?? {};
+	expect([discountPercent, discount, items?.[0].line_total]).toEqual([50, 336000, 672000]);
+});
+
+// An order as it was saved before percentages: its discount in pesos only.
+function makeLegacyDiscount(id: number, pesos: number) {
+	database
+		.prepare(
+			`update orders set attributes = json_set(json_remove(attributes, '$.discount_percent'),
+			'$.discount', ?) where id = ?`
+		)
+		.run(pesos, id);
+}
+
+test('«Cotizar de nuevo» from a legacy discount carries its pesos as they were', async () => {
+	const id = await requotedOrder();
+	makeLegacyDiscount(id, 50000);
+	const copy = await getOrderRequote(db, id, SALES);
+	expect([copy?.draft.discount, copy?.draft.discountPercent]).toEqual([50000, null]);
+});
+
+test("converting carries the quote's percentage and works its pesos out from the order's lines", async () => {
+	const quote = await quoteOf1043({ discount_percent: 10 });
+	const lines = [{ product_id: CHAIRS, qty: 100, unit_price: 2500 }];
+	const result = await convertWithoutForce(quote, { order_items: lines, discount_percent: 10 });
+	const order = await read(result.ok ? result.id : 0);
+	expect(order).toMatchObject({ itemsTotal: 500000, discount: 50000, discountPercent: 10 });
 });
 
 test('«Cotizar de nuevo» reads who transports from the delivery method: a client pickup is the client', async () => {
