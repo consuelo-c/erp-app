@@ -77,7 +77,7 @@ test('logging out clears the ticks and the filters with the copy', () => {
 	const storage = new Map([
 		[DISPATCH_CACHE_KEY, JSON.stringify(cache)],
 		[CHECKLIST_KEY, checklists],
-		[DISPATCH_FILTERS_KEY, '{"direction":"PICKUPS","mover":"ALL"}']
+		[DISPATCH_FILTERS_KEY, '{"directions":["PICKUPS"],"movers":["CLIENT"]}']
 	]);
 	vi.stubGlobal('localStorage', { removeItem: (key: string) => storage.delete(key) });
 	clearDispatchCache();
@@ -85,11 +85,22 @@ test('logging out clears the ticks and the filters with the copy', () => {
 	vi.unstubAllGlobals();
 });
 
-test("Despachos' saved filters come back; none, a broken or an unknown one is no filter", () => {
-	const saved = { direction: 'PICKUPS', mover: 'CLIENT' };
+test("Despachos' saved tiles come back as saved, an empty group included", () => {
+	const saved = { directions: ['PICKUPS'], movers: ['CARRIER', 'CLIENT'] };
 	expect(readDispatchFilters(JSON.stringify(saved))).toEqual(saved);
-	const none = { direction: 'ALL', mover: 'ALL' };
-	expect(readDispatchFilters(null)).toEqual(none);
-	expect(readDispatchFilters('{"direction":')).toEqual(none);
-	expect(readDispatchFilters('{"direction":"PICKUPS","mover":"TRUCK"}')).toEqual(none);
+	const noDirection = { directions: [], movers: ['COMPANY'] };
+	expect(readDispatchFilters(JSON.stringify(noDirection))).toEqual(noDirection);
+});
+
+test('a Phase 30, broken, unknown or missing value reads as every tile ticked', () => {
+	const every = {
+		directions: ['DELIVERIES', 'PICKUPS'],
+		movers: ['COMPANY', 'CARRIER', 'CLIENT']
+	};
+	expect(readDispatchFilters('{"direction":"PICKUPS","mover":"CLIENT"}')).toEqual(every);
+	expect(readDispatchFilters('{"direction":"ALL","mover":"ALL"}')).toEqual(every);
+	expect(readDispatchFilters(null)).toEqual(every);
+	expect(readDispatchFilters('{"directions":')).toEqual(every);
+	expect(readDispatchFilters('{"directions":["PICKUPS"],"movers":["TRUCK"]}')).toEqual(every);
+	expect(readDispatchFilters('{"directions":["ALL"],"movers":["CLIENT"]}')).toEqual(every);
 });

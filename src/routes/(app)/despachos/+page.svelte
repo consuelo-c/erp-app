@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Card from '$lib/components/Card.svelte';
-	import Chip from '$lib/components/Chip.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
@@ -15,13 +15,18 @@
 		formatShortDay
 	} from '$lib/datetime';
 	import {
+		ALL_DISPATCH_FILTERS,
 		DIRECTION_FILTERS,
 		filterDispatchRows,
+		isEveryTileTicked,
 		MOVER_FILTERS,
-		type DispatchFilters
+		type DirectionFilter,
+		type DispatchFilters,
+		type MoverFilter
 	} from '$lib/dispatch';
 	import {
 		DELIVERY_METHOD_LABELS,
+		DIRECTION_FILTER_ARROWS,
 		DIRECTION_FILTER_LABELS,
 		MOVER_FILTER_LABELS,
 		ORDER_STATUS_LABELS,
@@ -42,13 +47,28 @@
 	// Offline only today's copy exists: no other day to move to.
 	const isOffline = $derived(null !== data.capturedAt);
 
-	// Rendered in the browser only, so the phone's saved chips are there from the first paint.
+	const MOVER_ICONS = { COMPANY: 'home', CARRIER: 'truck', CLIENT: 'users' } as const;
+
+	// Rendered in the browser only, so the phone's saved tiles are there from the first paint.
 	let filters = $state<DispatchFilters>(loadDispatchFilters());
 	const rows = $derived(filterDispatchRows(day.rows, filters));
+	const isFiltered = $derived(!isEveryTileTicked(filters));
 
-	function choose(chosen: Partial<DispatchFilters>) {
-		filters = { ...filters, ...chosen };
+	function remember(chosen: DispatchFilters) {
+		filters = chosen;
 		saveDispatchFilters(filters);
+	}
+
+	function toggled<Tile>(tiles: Tile[], tile: Tile): Tile[] {
+		return tiles.includes(tile) ? tiles.filter((other) => other !== tile) : [...tiles, tile];
+	}
+
+	function toggleDirection(direction: DirectionFilter) {
+		remember({ ...filters, directions: toggled(filters.directions, direction) });
+	}
+
+	function toggleMover(mover: MoverFilter) {
+		remember({ ...filters, movers: toggled(filters.movers, mover) });
 	}
 
 	// The row remembers its day, so the detail's «Atrás» comes back to it. Today has no `?fecha=`.
@@ -127,31 +147,32 @@
 	</div>
 
 	<div class="filters">
-		<div class="chip-row" role="radiogroup" aria-label="Dirección">
+		<div class="filters__group filters__group--direction" role="group" aria-label="Dirección">
 			{#each DIRECTION_FILTERS as direction (direction)}
-				<Chip
-					type="radio"
-					name="direction"
-					value={direction}
-					label={DIRECTION_FILTER_LABELS[direction]}
-					checked={filters.direction === direction}
-					onchange={() => choose({ direction })}
-				/>
+				{@const isTicked = filters.directions.includes(direction)}
+				<label class={['tile', isTicked && 'tile--ticked']}>
+					<input type="checkbox" checked={isTicked} onchange={() => toggleDirection(direction)} />
+					<span class="tile__glyph" aria-hidden="true">{DIRECTION_FILTER_ARROWS[direction]}</span>
+					{DIRECTION_FILTER_LABELS[direction]}
+					{#if isTicked}<span class="tile__check"><Icon name="check" /></span>{/if}
+				</label>
 			{/each}
 		</div>
-		<div class="chip-row" role="radiogroup" aria-label="Quién transporta">
+		<div class="filters__group filters__group--mover" role="group" aria-label="Quién transporta">
 			{#each MOVER_FILTERS as mover (mover)}
-				<Chip
-					type="radio"
-					name="mover"
-					value={mover}
-					label={MOVER_FILTER_LABELS[mover]}
-					checked={filters.mover === mover}
-					onchange={() => choose({ mover })}
-				/>
+				{@const isTicked = filters.movers.includes(mover)}
+				<label class={['tile', isTicked && 'tile--ticked']}>
+					<input type="checkbox" checked={isTicked} onchange={() => toggleMover(mover)} />
+					<Icon name={MOVER_ICONS[mover]} />
+					{MOVER_FILTER_LABELS[mover]}
+					{#if isTicked}<span class="tile__check"><Icon name="check" /></span>{/if}
+				</label>
 			{/each}
 		</div>
 	</div>
+	{#if isFiltered}
+		<p class="count">Mostrando {rows.length} de {day.rows.length} despachos</p>
+	{/if}
 
 	{#each rows as row (`${row.direction}-${row.id}`)}
 		<Card href={rowHref(row)} modified={row.modifiedAfterStaging}>
@@ -195,6 +216,11 @@
 				{isToday ? 'Hoy' : 'Este día'} no hay entregas ni recogidas.
 			{:else}
 				Ningún despacho de este día coincide con los filtros.
+				<br /><button
+					type="button"
+					class="empty__reset"
+					onclick={() => remember(ALL_DISPATCH_FILTERS)}>Mostrar todos</button
+				>
 			{/if}
 		</p>
 	{/each}
@@ -251,15 +277,88 @@
 		color: var(--text-disabled);
 	}
 
+	/* One row even at 360px: direction takes 2/5, mover 3/5, equal tiles within a group. */
 	.filters {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
+		gap: var(--space-6);
 		margin-bottom: var(--space-7);
 	}
 
-	.filters :global(.chip) {
-		min-height: var(--tap-min);
+	.filters__group {
+		display: grid;
+		grid-auto-columns: 1fr;
+		grid-auto-flow: column;
+		gap: var(--space-2);
+		min-width: 0;
+	}
+
+	.filters__group--direction {
+		flex: 2;
+	}
+
+	.filters__group--mover {
+		flex: 3;
+	}
+
+	.tile {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		align-items: center;
+		justify-content: center;
+		min-height: 56px;
+		font-size: var(--text-xs);
+		white-space: nowrap;
+		cursor: pointer;
+		background: var(--surface-card);
+		border: var(--border-w) solid var(--border-default);
+		border-radius: var(--radius-md);
+	}
+
+	.tile--ticked {
+		font-weight: var(--weight-semibold);
+		border: var(--border-w-strong) solid var(--border-strong);
+	}
+
+	/* The label is the control: the box itself stays out of sight, still focusable and announced. */
+	.tile input {
+		position: absolute;
+		pointer-events: none;
+		opacity: 0;
+	}
+
+	.tile:focus-within {
+		outline: var(--border-w-strong) solid var(--border-strong);
+		outline-offset: 2px;
+	}
+
+	.tile__glyph {
+		font-size: var(--text-xl);
+		line-height: 1;
+	}
+
+	.tile__check {
+		position: absolute;
+		top: -6px;
+		right: -6px;
+		display: flex;
+		width: 16px;
+		height: 16px;
+		color: var(--neutral-0);
+		background: var(--border-strong);
+		border-radius: var(--radius-round);
+	}
+
+	.tile__check :global(svg) {
+		width: 16px;
+		height: 16px;
+	}
+
+	.count {
+		margin: calc(-1 * var(--space-4)) 0 var(--space-7);
+		font-size: var(--text-sm);
+		color: var(--text-secondary);
 	}
 
 	.day__today {
@@ -275,6 +374,18 @@
 		padding: 72px 0 var(--space-10);
 		font-size: var(--text-base);
 		text-align: center;
+	}
+
+	.empty__reset {
+		min-height: var(--tap-min);
+		padding: 0;
+		font: inherit;
+		font-weight: var(--weight-semibold);
+		color: var(--text-body);
+		text-decoration: underline;
+		cursor: pointer;
+		background: none;
+		border: 0;
 	}
 
 	.badges {

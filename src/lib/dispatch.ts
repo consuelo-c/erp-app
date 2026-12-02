@@ -20,24 +20,27 @@ export function receivableLine(order: {
 	return `Entregar cuenta de cobro Nº ${order.receivableId}`;
 }
 
-export const DIRECTION_FILTERS = ['ALL', 'DELIVERIES', 'PICKUPS'] as const;
+export const DIRECTION_FILTERS = ['DELIVERIES', 'PICKUPS'] as const;
 export type DirectionFilter = (typeof DIRECTION_FILTERS)[number];
 
-export const MOVER_FILTERS = ['ALL', 'COMPANY', 'CARRIER', 'CLIENT'] as const;
+export const MOVER_FILTERS = ['COMPANY', 'CARRIER', 'CLIENT'] as const;
 export type MoverFilter = (typeof MOVER_FILTERS)[number];
 
-/** Despachos' two chip rows: which way the products go, and who moves them. */
-export type DispatchFilters = { direction: DirectionFilter; mover: MoverFilter };
+/** Despachos' five tiles: the ticked directions and the ticked movers. */
+export type DispatchFilters = { directions: DirectionFilter[]; movers: MoverFilter[] };
 
-export const NO_DISPATCH_FILTERS: DispatchFilters = { direction: 'ALL', mover: 'ALL' };
+export const ALL_DISPATCH_FILTERS: DispatchFilters = {
+	directions: [...DIRECTION_FILTERS],
+	movers: [...MOVER_FILTERS]
+};
 
-const DIRECTION_OF: Record<Exclude<DirectionFilter, 'ALL'>, 'delivery' | 'pickup'> = {
-	DELIVERIES: 'delivery',
-	PICKUPS: 'pickup'
+const DIRECTION_OF: Record<'delivery' | 'pickup', DirectionFilter> = {
+	delivery: 'DELIVERIES',
+	pickup: 'PICKUPS'
 };
 
 // A client who hires its own carrier still moves the products itself: Cliente, not Transportador.
-const MOVER_OF: Record<DeliveryMethod | ReturnMethod, Exclude<MoverFilter, 'ALL'>> = {
+const MOVER_OF: Record<DeliveryMethod | ReturnMethod, MoverFilter> = {
 	COMPANY_DELIVERY: 'COMPANY',
 	COMPANY_PICKUP: 'COMPANY',
 	EXTERNAL_CARRIER: 'CARRIER',
@@ -47,10 +50,9 @@ const MOVER_OF: Record<DeliveryMethod | ReturnMethod, Exclude<MoverFilter, 'ALL'
 
 type Trip = { direction: 'delivery' | 'pickup'; method: DeliveryMethod | ReturnMethod };
 
-function isShown(row: Trip, { direction, mover }: DispatchFilters): boolean {
-	const isDirectionShown = 'ALL' === direction || DIRECTION_OF[direction] === row.direction;
-	const isMoverShown = 'ALL' === mover || MOVER_OF[row.method] === mover;
-	return isDirectionShown && isMoverShown;
+// Ticked tiles in a group add up; the two groups narrow each other. An empty group shows nothing.
+function isShown(row: Trip, { directions, movers }: DispatchFilters): boolean {
+	return directions.includes(DIRECTION_OF[row.direction]) && movers.includes(MOVER_OF[row.method]);
 }
 
 /** The day's rows the filters let through, late ones like any other, in their order. */
@@ -59,4 +61,12 @@ export function filterDispatchRows<Row extends Trip>(
 	filters: DispatchFilters
 ): Row[] {
 	return rows.filter((row) => isShown(row, filters));
+}
+
+/** Whether no tile is unticked, so nothing is hidden. */
+export function isEveryTileTicked({ directions, movers }: DispatchFilters): boolean {
+	return (
+		DIRECTION_FILTERS.every((direction) => directions.includes(direction)) &&
+		MOVER_FILTERS.every((mover) => movers.includes(mover))
+	);
 }

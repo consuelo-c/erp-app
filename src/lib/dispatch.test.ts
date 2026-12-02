@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import {
+	ALL_DISPATCH_FILTERS,
 	filterDispatchRows,
+	isEveryTileTicked,
 	receivableLine,
 	type DirectionFilter,
 	type MoverFilter
@@ -28,26 +30,46 @@ const rows = [
 	{ id: 6, direction: 'pickup', method: 'CLIENT_RETURN', isLate: true }
 ] as const;
 
-function shown(direction: DirectionFilter, mover: MoverFilter): number[] {
-	return filterDispatchRows(rows, { direction, mover }).map((row) => row.id);
+function shown(directions: DirectionFilter[], movers: MoverFilter[]): number[] {
+	return filterDispatchRows(rows, { directions, movers }).map((row) => row.id);
 }
 
-test('Despachos shows every row until a filter is chosen', () => {
-	expect(shown('ALL', 'ALL')).toEqual([1, 2, 3, 4, 5, 6]);
+test('every tile ticked shows every row, late ones included', () => {
+	expect(filterDispatchRows(rows, ALL_DISPATCH_FILTERS).map((row) => row.id)).toEqual([
+		1, 2, 3, 4, 5, 6
+	]);
 });
 
-test('Entregas shows only deliveries and Recogidas only pickups, late ones included', () => {
-	expect(shown('DELIVERIES', 'ALL')).toEqual([1, 2, 3]);
-	expect(shown('PICKUPS', 'ALL')).toEqual([4, 5, 6]);
+test('Entrega and Empresa show only the deliveries the company makes', () => {
+	expect(shown(['DELIVERIES'], ['COMPANY'])).toEqual([1]);
 });
 
-test('who moves the products: the company, a transportador, or the client however it comes', () => {
-	expect(shown('ALL', 'COMPANY')).toEqual([1, 4]);
-	expect(shown('ALL', 'CARRIER')).toEqual([2, 5]);
-	expect(shown('ALL', 'CLIENT')).toEqual([3, 6]);
+test('Recogida and Cliente show only the returns the client brings back, late ones included', () => {
+	expect(shown(['PICKUPS'], ['CLIENT'])).toEqual([6]);
 });
 
-test('both filters together leave only the rows matching each', () => {
-	expect(shown('PICKUPS', 'CLIENT')).toEqual([6]);
-	expect(shown('DELIVERIES', 'CARRIER')).toEqual([2]);
+test('ticked tiles in a group add up: Entrega with Transp. and Cliente', () => {
+	expect(shown(['DELIVERIES'], ['CARRIER', 'CLIENT'])).toEqual([2, 3]);
+	expect(shown(['DELIVERIES', 'PICKUPS'], ['COMPANY'])).toEqual([1, 4]);
+});
+
+test('a group with no tile ticked shows nothing', () => {
+	expect(shown([], ['COMPANY', 'CARRIER', 'CLIENT'])).toEqual([]);
+	expect(shown(['DELIVERIES', 'PICKUPS'], [])).toEqual([]);
+});
+
+test('only every tile ticked counts as all of them', () => {
+	expect(isEveryTileTicked(ALL_DISPATCH_FILTERS)).toBe(true);
+	expect(
+		isEveryTileTicked({
+			directions: ['PICKUPS', 'DELIVERIES'],
+			movers: ['CLIENT', 'CARRIER', 'COMPANY']
+		})
+	).toBe(true);
+	expect(
+		isEveryTileTicked({ directions: ['DELIVERIES', 'PICKUPS'], movers: ['COMPANY', 'CLIENT'] })
+	).toBe(false);
+	expect(isEveryTileTicked({ directions: [], movers: ['COMPANY', 'CARRIER', 'CLIENT'] })).toBe(
+		false
+	);
 });
