@@ -3,10 +3,12 @@ import {
 	CHECKLIST_KEY,
 	clearDispatchCache,
 	DISPATCH_CACHE_KEY,
+	DISPATCH_FILTERS_KEY,
 	fetchJson,
 	lineMark,
 	readChecklist,
-	readDispatchCache
+	readDispatchCache,
+	readDispatchFilters
 } from './offline';
 
 const cache = {
@@ -71,13 +73,23 @@ test('missing or malformed ticks are none', () => {
 	expect(readChecklist('{"1043":{"lines":"7:20"}}', '1043', 'CONFIRMED')).toEqual([]);
 });
 
-test('logging out clears the ticks with the copy', () => {
+test('logging out clears the ticks and the filters with the copy', () => {
 	const storage = new Map([
 		[DISPATCH_CACHE_KEY, JSON.stringify(cache)],
-		[CHECKLIST_KEY, checklists]
+		[CHECKLIST_KEY, checklists],
+		[DISPATCH_FILTERS_KEY, '{"direction":"PICKUPS","mover":"ALL"}']
 	]);
 	vi.stubGlobal('localStorage', { removeItem: (key: string) => storage.delete(key) });
 	clearDispatchCache();
 	expect(storage.size).toBe(0);
 	vi.unstubAllGlobals();
+});
+
+test("Despachos' saved filters come back; none, a broken or an unknown one is no filter", () => {
+	const saved = { direction: 'PICKUPS', mover: 'CLIENT' };
+	expect(readDispatchFilters(JSON.stringify(saved))).toEqual(saved);
+	const none = { direction: 'ALL', mover: 'ALL' };
+	expect(readDispatchFilters(null)).toEqual(none);
+	expect(readDispatchFilters('{"direction":')).toEqual(none);
+	expect(readDispatchFilters('{"direction":"PICKUPS","mover":"TRUCK"}')).toEqual(none);
 });
