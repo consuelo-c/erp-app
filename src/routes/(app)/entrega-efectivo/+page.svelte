@@ -79,9 +79,10 @@
 					<tr>
 						<td
 							><a
+								class="row-link"
 								href={resolve('/(app)/entrega-efectivo/[persona]', {
 									persona: String(person.employeeId)
-								})}>{person.name}</a
+								})}><b>{person.name}</b></a
 							></td
 						>
 						<td class="num nowrap">{formatBalance(person.pending)}</td>
@@ -169,6 +170,22 @@
 
 	.table .num {
 		text-align: right;
+	}
+
+	/* The name is the row's link, and its hit area covers the whole row, as on the other lists. */
+	.table tbody tr {
+		position: relative;
+	}
+
+	.row-link {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.row-link::after {
+		position: absolute;
+		inset: 0;
+		content: '';
 	}
 
 	@container (width >= 1024px) {

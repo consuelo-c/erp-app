@@ -322,7 +322,6 @@
 
 	.tile--ticked {
 		font-weight: var(--weight-semibold);
-		border: var(--border-w-strong) solid var(--border-strong);
 	}
 
 	/* The label is the control: the box itself stays out of sight, still focusable and announced. */

@@ -21,7 +21,11 @@
 		<ScreenHeader title={data.person.name} backHref={resolve('/(app)/entrega-efectivo')} />
 	{/snippet}
 
-	<CashStatementView statement={data.statement}>
+	<CashStatementView
+		statement={data.statement}
+		depositsLabel="Depósitos de clientes"
+		depositsHint="Los depósitos en efectivo que tiene para devolver a los clientes."
+	>
 		{#snippet status()}
 			{#if 0 === data.statement.pending && 0 === data.statement.depositsHeld}
 				<Badge tone="completed">Al día</Badge>

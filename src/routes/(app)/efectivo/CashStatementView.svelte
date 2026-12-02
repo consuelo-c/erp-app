@@ -16,15 +16,25 @@
 	// order, then the range's movements, order by order, and entregas given and received. The range
 	// is a GET form, so a range is a URL. On the manager's screen `status` sits by the card's label,
 	// the amount under it. The person's own tab explains the card (`cardHint`) and who records handovers
-	// (`footnote`).
+	// (`footnote`). The manager reads «Depósitos en poder» better as whose deposits they are
+	// (`depositsLabel`); each screen explains it in its own voice (`depositsHint`).
 	interface Props {
 		statement: CashStatement;
 		status?: Snippet;
 		cardHint?: string;
+		depositsLabel?: string;
+		depositsHint?: string;
 		footnote?: string;
 	}
 
-	let { statement, status, cardHint, footnote }: Props = $props();
+	let {
+		statement,
+		status,
+		cardHint,
+		depositsLabel = 'Depósitos en poder',
+		depositsHint,
+		footnote
+	}: Props = $props();
 
 	// «#1043 · Pago»: the order, or the cuenta de cobro, it belongs to, and what it was. An expense
 	// paid out of the tab has neither: «Insumos · Compra de jabón».
@@ -119,13 +129,11 @@
 <div class="deposits-card">
 	<Card>
 		{#snippet head()}
-			<b class="card-label">Depósitos en poder</b>
+			<b class="card-label">{depositsLabel}</b>
 		{/snippet}
 		<b class="pending">{formatPesos(statement.depositsHeld)}</b>
-		{#if cardHint}
-			<p class="meta card-hint">
-				Los depósitos en efectivo que tienes para devolver a los clientes.
-			</p>
+		{#if depositsHint}
+			<p class="meta card-hint">{depositsHint}</p>
 		{/if}
 	</Card>
 </div>
