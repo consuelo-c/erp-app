@@ -1,13 +1,13 @@
 -- Sample data, development only: stock for the catalog products it uses and a retired chair, a few
 -- contacts, five employees, a login per role on four of them, their punches from 10 to 18 October
 -- 2026, fifty-five orders between 1 and 18 October (the brief's three among them), three counts, the
--- orders' and standalone cash movements, six quotes, and three cuentas de cobro. Its lines and
--- counts name catalog.sql's products, so it runs after it.
+-- orders' and standalone cash movements, twenty-two entregas de efectivo, six quotes, and three
+-- cuentas de cobro. Its lines and counts name catalog.sql's products, so it runs after it.
 -- `npm run db:seed` loads it into the local D1 after settings-defaults.sql and catalog.sql;
 -- deploy.yml never applies it. Idempotent: a product whose name exists, a contact whose document
 -- exists, an employee whose contact exists, a login whose username exists, a punch whose employee and
--- day exist, or an order, count, movement, quote or cuenta de cobro whose id exists, is skipped, so a
--- password admin set survives. Writes no events row.
+-- day exist, or an order, count, movement, entrega, quote or cuenta de cobro whose id exists, is
+-- skipped, so a password admin set survives. Writes no events row.
 -- Every JSON must pass its Zod schema in the services; sample-data.test.ts checks it.
 
 -- The catalog's products the orders use have no inventory row, so they come at 0 units and every
@@ -498,35 +498,83 @@ ON CONFLICT (id) DO NOTHING;
 -- no payment of its own: its payment is one INSTALLMENT per order with a Saldo (here #1073 alone),
 -- each carrying the cuenta and the payment's shared key. #1074's advance, paid on the order before
 -- it was billed, counts as paid on Nº 4796.
+-- The cash the conductor (Luis) and the representante (Natalia) took in the field is on their
+-- tabs, `holder_employee_id`, the last column a document; the rest was taken at the drawer.
 -- `receipt_number` per sign as the cash service's INSERT works it out, each sign's highest plus one,
 -- here in id order; explicit ids, so a second run finds them and `reverses_id` can name its original.
 INSERT INTO cash_movements (id, concept, payment_method, amount, movement_date, entity_type, entity_id, payee, attributes, reverses_id, receipt_number, created_at, created_by, updated_at, updated_by)
-SELECT column1, column2, column3, column4, column5, column6, column7, column8, column9, column10,
+SELECT column1, column2, column3, column4, column5, column6, column7, column8,
+	CASE WHEN column11 IS NULL THEN column9 ELSE json_set(column9, '$.holder_employee_id',
+		(SELECT employees.id FROM employees JOIN contacts ON contacts.id = employees.contact_id WHERE contacts.document_id = column11)) END,
+	column10,
 	(SELECT coalesce(max(receipt_number), 0) FROM cash_movements WHERE (amount > 0) = (sample.column4 > 0))
 		+ row_number() OVER (PARTITION BY column4 > 0 ORDER BY column1),
 	unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES
-	(1, 'INSTALLMENT', 'TRANSFER', 300000, '2026-09-22', 'ORDER', 1043, 'Luz Marina Restrepo', '{"bank_account":"Bancolombia"}', NULL),
-	(2, 'INSTALLMENT', 'CASH', 200000, '2026-10-13', 'ORDER', 1043, 'Luz Marina Restrepo', '{}', NULL),
-	(3, 'SECURITY_DEPOSIT', 'CASH', 200000, '2026-10-13', 'ORDER', 1043, 'Luz Marina Restrepo', '{}', NULL),
-	(4, 'CARRIER_PAYMENT', 'TRANSFER', -50000, '2026-10-13', 'ORDER', 1051, 'Wilson Muñoz', '{"bank_account":"Nequi 311 908 5512"}', NULL),
-	(5, 'INSTALLMENT', 'CASH', 100000, '2026-10-08', 'ORDER', 1035, 'Juan Camilo Arbeláez', '{}', NULL),
-	(6, 'INSTALLMENT', 'TRANSFER', 400000, '2026-10-02', 'ORDER', 1009, 'Carolina Gómez Vélez', '{"bank_account":"Davivienda"}', NULL),
-	(7, 'INSTALLMENT', 'CASH', 881200, '2026-10-09', 'ORDER', 1009, 'Carolina Gómez Vélez', '{}', NULL),
-	(8, 'INSTALLMENT', 'CASH', 399200, '2026-10-10', 'ORDER', 1012, 'Luz Marina Restrepo', '{}', NULL),
-	(9, 'SECURITY_DEPOSIT', 'CASH', 50000, '2026-10-10', 'ORDER', 1012, 'Luz Marina Restrepo', '{}', NULL),
-	(10, 'DEPOSIT_REFUND', 'CASH', -50000, '2026-10-13', 'ORDER', 1012, 'Luz Marina Restrepo', '{}', NULL),
-	(11, 'INSTALLMENT', 'TRANSFER', 100000, '2026-09-25', 'ORDER', 1004, 'Emily Carter', '{"bank_account":"Bancolombia"}', NULL),
-	(12, 'INSTALLMENT_REFUND', 'TRANSFER', -100000, '2026-10-01', 'ORDER', 1004, 'Emily Carter', '{"bank_account":"Bancolombia ahorros 031-552210-88"}', NULL),
-	(13, 'OTHER_INCOME', 'CASH', 120000, '2026-10-05', NULL, NULL, 'Chatarrería El Progreso', '{"description":"Venta de sillas plásticas dadas de baja"}', NULL),
-	(14, 'OTHER_EXPENSE', 'CASH', -850000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega"}', NULL),
-	(15, 'OTHER_EXPENSE', 'CASH', 850000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega","notes":"El valor era $85.000"}', 14),
-	(16, 'OTHER_EXPENSE', 'CASH', -85000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega"}', NULL),
-	(17, 'OTHER_EXPENSE', 'TRANSFER', -320000, '2026-10-20', NULL, NULL, 'EPM', '{"description":"Servicios públicos de la bodega, septiembre","bank_account":"Convenio EPM 0045821"}', NULL),
-	(18, 'INSTALLMENT', 'TRANSFER', 770000, '2026-10-12', 'ORDER', 1073, 'Postobón S.A.', '{"bank_account":"Bancolombia","receivable_id":4795,"receivable_payment":"sample-4795-1"}', NULL),
-	(19, 'INSTALLMENT', 'TRANSFER', 300000, '2026-10-13', 'ORDER', 1074, 'Postobón S.A.', '{"bank_account":"Bancolombia"}', NULL)
+	(1, 'INSTALLMENT', 'TRANSFER', 300000, '2026-09-22', 'ORDER', 1043, 'Luz Marina Restrepo', '{"bank_account":"Bancolombia"}', NULL, NULL),
+	(2, 'INSTALLMENT', 'CASH', 200000, '2026-10-13', 'ORDER', 1043, 'Luz Marina Restrepo', '{}', NULL, '71698342'),
+	(3, 'SECURITY_DEPOSIT', 'CASH', 200000, '2026-10-13', 'ORDER', 1043, 'Luz Marina Restrepo', '{}', NULL, '71698342'),
+	(4, 'CARRIER_PAYMENT', 'TRANSFER', -50000, '2026-10-13', 'ORDER', 1051, 'Wilson Muñoz', '{"bank_account":"Nequi 311 908 5512"}', NULL, NULL),
+	(5, 'INSTALLMENT', 'CASH', 100000, '2026-10-08', 'ORDER', 1035, 'Juan Camilo Arbeláez', '{}', NULL, '1037598420'),
+	(6, 'INSTALLMENT', 'TRANSFER', 400000, '2026-10-02', 'ORDER', 1009, 'Carolina Gómez Vélez', '{"bank_account":"Davivienda"}', NULL, NULL),
+	(7, 'INSTALLMENT', 'CASH', 881200, '2026-10-09', 'ORDER', 1009, 'Carolina Gómez Vélez', '{}', NULL, '71698342'),
+	(8, 'INSTALLMENT', 'CASH', 399200, '2026-10-10', 'ORDER', 1012, 'Luz Marina Restrepo', '{}', NULL, '71698342'),
+	(9, 'SECURITY_DEPOSIT', 'CASH', 50000, '2026-10-10', 'ORDER', 1012, 'Luz Marina Restrepo', '{}', NULL, '71698342'),
+	(10, 'DEPOSIT_REFUND', 'CASH', -50000, '2026-10-13', 'ORDER', 1012, 'Luz Marina Restrepo', '{}', NULL, '71698342'),
+	(11, 'INSTALLMENT', 'TRANSFER', 100000, '2026-09-25', 'ORDER', 1004, 'Emily Carter', '{"bank_account":"Bancolombia"}', NULL, NULL),
+	(12, 'INSTALLMENT_REFUND', 'TRANSFER', -100000, '2026-10-01', 'ORDER', 1004, 'Emily Carter', '{"bank_account":"Bancolombia ahorros 031-552210-88"}', NULL, NULL),
+	(13, 'OTHER_INCOME', 'CASH', 120000, '2026-10-05', NULL, NULL, 'Chatarrería El Progreso', '{"description":"Venta de sillas plásticas dadas de baja"}', NULL, '1037598420'),
+	(14, 'OTHER_EXPENSE', 'CASH', -850000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega"}', NULL, '1037598420'),
+	(15, 'OTHER_EXPENSE', 'CASH', 850000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega","notes":"El valor era $85.000"}', 14, '1037598420'),
+	(16, 'OTHER_EXPENSE', 'CASH', -85000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega"}', NULL, '1037598420'),
+	(17, 'OTHER_EXPENSE', 'TRANSFER', -320000, '2026-10-20', NULL, NULL, 'EPM', '{"description":"Servicios públicos de la bodega, septiembre","bank_account":"Convenio EPM 0045821"}', NULL, NULL),
+	(18, 'INSTALLMENT', 'TRANSFER', 770000, '2026-10-12', 'ORDER', 1073, 'Postobón S.A.', '{"bank_account":"Bancolombia","receivable_id":4795,"receivable_payment":"sample-4795-1"}', NULL, NULL),
+	(19, 'INSTALLMENT', 'TRANSFER', 300000, '2026-10-13', 'ORDER', 1074, 'Postobón S.A.', '{"bank_account":"Bancolombia"}', NULL, NULL)
 ) AS sample
 WHERE NOT EXISTS (SELECT 1 FROM cash_movements WHERE cash_movements.id = sample.column1)
+ORDER BY column1;
+
+-- Twenty-two entregas from Friday 9 to Thursday 15 October, two pages in a month's range: Luis hands
+-- his tab to Gloria, the manager (the drawer), or to Natalia, who passes hers on; one, before receivers
+-- were named, has none, so it reads «Caja». #1043's deposit rides two of them, Luis → Natalia →
+-- Gloria. That deposit predates the deposits cutover, so it only shows in the list: no Depósitos en
+-- poder follow it. Luis keeps $120.400 and Natalia $60.000 por entregar. Givers and receivers are
+-- looked up by document; explicit ids, so a second run finds them.
+INSERT INTO cash_handovers (id, employee_id, amount, handover_date, note, attributes, created_at, created_by, updated_at, updated_by)
+SELECT column1,
+	(SELECT employees.id FROM employees JOIN contacts ON contacts.id = employees.contact_id WHERE contacts.document_id = column2),
+	column4, column5, column6,
+	-- An entrega to the drawer names no receiver.
+	CASE WHEN column3 IS NULL THEN json_object('deposits', json(coalesce(column7, '[]')))
+	ELSE json_object(
+		'receiver_employee_id', (SELECT employees.id FROM employees JOIN contacts ON contacts.id = employees.contact_id WHERE contacts.document_id = column3),
+		'deposits', json(coalesce(column7, '[]'))) END,
+	unixepoch(), 'system', unixepoch(), 'system'
+FROM (VALUES
+	(1, '71698342', '43562781', 300000, '2026-10-09', NULL, NULL),
+	(2, '71698342', '1037598420', 200000, '2026-10-09', 'Para pagar el transporte de mañana', NULL),
+	(3, '71698342', '43562781', 100000, '2026-10-09', NULL, NULL),
+	(4, '71698342', '43562781', 150000, '2026-10-10', NULL, NULL),
+	(5, '1037598420', '43562781', 150000, '2026-10-10', NULL, NULL),
+	(6, '71698342', '43562781', 120000, '2026-10-10', NULL, NULL),
+	(7, '71698342', '1037598420', 80000, '2026-10-10', NULL, NULL),
+	(8, '71698342', NULL, 50000, '2026-10-10', NULL, NULL),
+	(9, '71698342', '43562781', 90000, '2026-10-11', NULL, NULL),
+	(10, '1037598420', '43562781', 100000, '2026-10-11', NULL, NULL),
+	(11, '71698342', '43562781', 60000, '2026-10-11', NULL, NULL),
+	(12, '71698342', '43562781', 40000, '2026-10-11', NULL, NULL),
+	(13, '71698342', '43562781', 70000, '2026-10-12', 'Festivo: se lo recibió en la casa', NULL),
+	(14, '71698342', '43562781', 50000, '2026-10-12', NULL, NULL),
+	(15, '71698342', '43562781', 100000, '2026-10-13', NULL, NULL),
+	(16, '71698342', '1037598420', 0, '2026-10-13', 'Depósito de Luz Marina, se devuelve al recoger', '[{"order_id":1043,"amount":200000}]'),
+	(17, '1037598420', '43562781', 60000, '2026-10-13', NULL, NULL),
+	(18, '71698342', '43562781', 80000, '2026-10-13', NULL, NULL),
+	(19, '71698342', '43562781', 40000, '2026-10-14', NULL, NULL),
+	(20, '1037598420', '43562781', 0, '2026-10-14', NULL, '[{"order_id":1043,"amount":200000}]'),
+	(21, '71698342', '43562781', 30000, '2026-10-14', NULL, NULL),
+	(22, '1037598420', '43562781', 45000, '2026-10-15', 'Lo que sobró de la ferretería', NULL)
+) AS sample
+WHERE NOT EXISTS (SELECT 1 FROM cash_handovers WHERE cash_handovers.id = sample.column1)
 ORDER BY column1;
 
 -- Postobón's #1, open until 31 December 2027, to convert and print; its #2, expired, with no event
