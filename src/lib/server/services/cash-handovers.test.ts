@@ -7,14 +7,17 @@ import { ADMIN, createFixture, MANAGER, TEST_PASSWORD, TEST_PEPPER } from '../db
 import { recordMovement, recordOffset } from './cash';
 import {
 	DEPOSITS_CUTOVER,
+	findDepositHolder,
 	getCashStatement,
+	listGivers,
 	listPeopleWithTab,
+	listReceivers,
 	recordHandover
 } from './cash-handovers';
 import { createEmployee } from './employees';
 import { createLogin, deactivateLogin, reassignLogin } from './logins';
 import { reportIncident } from './incidents';
-import { getOrder, recordOrderPayment } from './orders';
+import { getOrder, getOrderTimeline, recordOrderPayment } from './orders';
 import { recordReceivablePayment } from './receivables';
 
 let db: D1Database;
@@ -127,9 +130,13 @@ test("a cuenta de cobro's payment taken in cash is one group under the cuenta, o
 
 type HandoverRow = { person: Actor; amount: number; date: string; note?: string };
 
+// The manager, on payroll: what they receive goes into the drawer.
+const theManager = () => fixture.employee({ roles: ['MANAGER'], full_name: 'Gloria Cárdenas' });
+
 async function addHandover({ person, amount, date, note }: HandoverRow): Promise<void> {
 	const input = {
 		employee_id: String(person.employeeId),
+		receiver_employee_id: String((await theManager()).employeeId),
 		amount: String(amount),
 		handover_date: date,
 		note
@@ -199,28 +206,53 @@ test("the range lists the person's movements grouped by order, transfers marked 
 	]);
 });
 
-test("the range lists the person's handovers, and only theirs", async () => {
-	const seller = await fixture.employee({ roles: ['SALES'] });
-	await addHandover({ person: driver, amount: 500000, date: '2026-11-01' });
-	await addHandover({
-		person: driver,
-		amount: 600000,
-		date: '2026-11-03',
-		note: 'Faltaron $80.000'
-	});
-	await addHandover({ person: seller, amount: 100000, date: '2026-11-03' });
+test("the range lists the person's entregas, given and received, and only theirs", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	const manager = await theManager();
+	await collect(driver, await onTheRoad(), { movement_date: '2026-11-01' });
+	await addHandover({ person: driver, amount: 80000, date: '2026-11-01' });
+	const received = {
+		employee_id: String(driver.employeeId),
+		amount: '500.000',
+		handover_date: '2026-11-03',
+		note: 'Faltaron $100.000'
+	};
+	expect(await recordHandover(db, received, seller)).toMatchObject({ ok: true });
+	const passedOn = {
+		employee_id: String(seller.employeeId),
+		receiver_employee_id: String(manager.employeeId),
+		amount: '500.000',
+		handover_date: '2026-11-04'
+	};
+	expect(await recordHandover(db, passedOn, MANAGER)).toMatchObject({ ok: true });
 	const statement = await getCashStatement(
 		db,
-		{ employee_id: driver.employeeId, from: '2026-11-02', to: '2026-11-20' },
-		driver
+		{ employee_id: seller.employeeId, from: '2026-11-02', to: '2026-11-20' },
+		seller
 	);
+	expect(statement?.pending).toBe(0);
 	expect(statement?.handovers).toEqual([
 		{
-			id: 2,
-			amount: 600000,
-			handoverDate: '2026-11-03',
-			note: 'Faltaron $80.000',
+			id: 3,
+			amount: 500000,
+			depositsAmount: 0,
+			orderIds: [],
+			handoverDate: '2026-11-04',
+			counterpart: 'Gloria Cárdenas',
+			isReceived: false,
+			note: null,
 			recordedBy: 'manager'
+		},
+		{
+			id: 2,
+			amount: 500000,
+			depositsAmount: 0,
+			orderIds: [],
+			handoverDate: '2026-11-03',
+			counterpart: 'Carlos Ospina',
+			isReceived: true,
+			note: 'Faltaron $100.000',
+			recordedBy: seller.username
 		}
 	]);
 });
@@ -305,11 +337,13 @@ test('the range is today unless given; an unreadable end is today too', async ()
 });
 
 test('a recorded handover lowers the tab by the amount received; a shortfall stays on it', async () => {
+	const manager = await theManager();
 	await collect(driver, await onTheRoad());
 	const result = await recordHandover(
 		db,
 		{
 			employee_id: String(driver.employeeId),
+			receiver_employee_id: String(manager.employeeId),
 			amount: '600.000',
 			handover_date: '2026-11-20',
 			note: 'Faltaron'
@@ -319,34 +353,39 @@ test('a recorded handover lowers the tab by the amount received; a shortfall sta
 	expect(result).toEqual({ ok: true, id: 1 });
 	const statement = await getCashStatement(db, today(), driver);
 	expect(statement?.pending).toBe(80000);
-	expect(statement?.handovers).toEqual([
-		{ id: 1, amount: 600000, handoverDate: '2026-11-20', note: 'Faltaron', recordedBy: 'manager' }
+	expect(statement?.handovers).toMatchObject([
+		{ id: 1, amount: 600000, isReceived: false, counterpart: 'Gloria Cárdenas', note: 'Faltaron' }
 	]);
 });
 
-test('only a manager or an admin records a handover, and only for someone with a tab', async () => {
+test('the drawer, or a Sales rep receiving their own, records an entrega; the drawer names the receiver, itself by default when on payroll', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'] });
-	const manager = await fixture.employee({ roles: ['MANAGER'] });
+	const manager = await theManager();
+	await collect(driver, await onTheRoad());
 	const handover = {
 		employee_id: String(driver.employeeId),
 		amount: '100.000',
 		handover_date: '2026-11-20'
 	};
 	expect(await statusOf(recordHandover(db, handover, driver))).toBe(403);
-	expect(await statusOf(recordHandover(db, handover, seller))).toBe(403);
 	expect(await statusOf(recordHandover(db, handover, null))).toBe(401);
-	expect(await recordHandover(db, handover, ADMIN)).toEqual({ ok: true, id: 1 });
+	expect(await recordHandover(db, handover, ADMIN)).toMatchObject({
+		ok: false,
+		errors: { receiver_employee_id: 'Escoge quién recibió' }
+	});
+	expect(await recordHandover(db, handover, manager)).toMatchObject({ ok: true });
+	const onBehalf = { ...handover, receiver_employee_id: String(seller.employeeId) };
+	expect(await recordHandover(db, onBehalf, ADMIN)).toMatchObject({ ok: true });
+	const ownReceiver = { ...handover, receiver_employee_id: String(manager.employeeId) };
+	expect(await recordHandover(db, ownReceiver, seller)).toMatchObject({ ok: true });
+	expect((await getCashStatement(db, today(), MANAGER))?.pending).toBe(380000);
+	expect((await getCashStatement(db, tabOf(seller), seller))?.pending).toBe(200000);
 	expect(
-		await recordHandover(db, { ...handover, employee_id: String(manager.employeeId) }, MANAGER)
+		await recordHandover(db, { ...handover, employee_id: String(manager.employeeId) }, ADMIN)
 	).toMatchObject({
 		ok: false,
 		errors: { employee_id: 'Esa persona no tiene efectivo por entregar' }
 	});
-	expect(await recordHandover(db, { ...handover, amount: '0' }, MANAGER)).toMatchObject({
-		ok: false,
-		errors: { amount: 'Escribe un valor mayor que cero' }
-	});
-	expect((await getCashStatement(db, today(), MANAGER))?.pending).toBe(-100000);
 });
 
 // «Salida» of supplies in cash, paid out of the driver's tab unless told otherwise.
@@ -614,4 +653,194 @@ test('a login reassigned to a new hire starts them on an empty tab; the old empl
 		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 680000, depositsHeld: 300000 },
 		{ employeeId: hired.id, name: 'Wilson Mejía', pending: 0, depositsHeld: 0 }
 	]);
+});
+
+// An entrega `receiver` records from `giver`, unless `recordedBy` someone else: the giver's whole
+// figure and every deposit they hold, unless told.
+type Receiving = { receiver: Actor; giver: Actor; recordedBy?: Actor };
+
+async function receive(
+	{ receiver, giver, recordedBy = receiver }: Receiving,
+	fields: Record<string, unknown> = {}
+) {
+	const held = await getCashStatement(db, tabAfterCutover(giver), MANAGER);
+	return recordHandover(
+		db,
+		{
+			employee_id: String(giver.employeeId),
+			receiver_employee_id: String(receiver.employeeId),
+			amount: String(held?.pending ?? 0),
+			handover_date: DEPOSITS_CUTOVER,
+			deposits: held?.deposits.map(({ orderId }) => String(orderId)) ?? [],
+			...fields
+		},
+		recordedBy
+	);
+}
+
+test('an entrega with cash and ticked deposits moves both to the Sales rep who receives it; the unticked deposit stays with the giver', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	const ticked = await depositCollected(driver);
+	const unticked = await depositCollected(driver);
+	await collect(driver, ticked, AFTER_CUTOVER);
+	expect(
+		await receive(
+			{ receiver: seller, giver: driver },
+			{ amount: '500.000', deposits: [String(ticked)] }
+		)
+	).toMatchObject({ ok: true });
+	expect(await getCashStatement(db, tabAfterCutover(driver), driver)).toMatchObject({
+		pending: 180000,
+		deposits: [{ orderId: unticked, amount: 300000 }]
+	});
+	expect(await getCashStatement(db, tabAfterCutover(seller), seller)).toMatchObject({
+		pending: 500000,
+		deposits: [{ orderId: ticked, amount: 300000 }]
+	});
+});
+
+test('a Sales rep passes what she received on to the manager: cash and deposits leave every tab for the drawer', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	const manager = await theManager();
+	const orderId = await depositCollected(driver);
+	await collect(driver, orderId, AFTER_CUTOVER);
+	expect(await receive({ receiver: seller, giver: driver })).toMatchObject({ ok: true });
+	expect(await receive({ receiver: manager, giver: seller, recordedBy: ADMIN })).toMatchObject({
+		ok: true
+	});
+	for (const person of [driver, seller]) {
+		expect(await getCashStatement(db, tabAfterCutover(person), MANAGER)).toMatchObject({
+			pending: 0,
+			deposits: []
+		});
+	}
+	expect(await findDepositHolder(db, orderId)).toEqual({ kind: 'drawer' });
+	expect(await listPeopleWithTab(db, MANAGER)).toMatchObject([
+		{ pending: 0, depositsHeld: 0 },
+		{ pending: 0, depositsHeld: 0 }
+	]);
+});
+
+test('a deposit kept before an entrega stays company cash with whoever held it then', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	const kept = await depositCollected(driver);
+	await fixture.advanceTo(kept, 'OUT_FOR_PICKUP');
+	expect(await reportLostChair(kept)).toMatchObject({ ok: true });
+	await collect(driver, kept, {
+		...AFTER_CUTOVER,
+		concept: 'DAMAGE_CHARGE',
+		fee_source: 'DEPOSIT',
+		description: 'Silla perdida',
+		amount: '80.000'
+	});
+	expect(await receive({ receiver: seller, giver: driver }, { amount: '0' })).toMatchObject({
+		ok: true
+	});
+	expect(await getCashStatement(db, tabAfterCutover(driver), driver)).toMatchObject({
+		pending: 80000,
+		deposits: []
+	});
+	expect(await getCashStatement(db, tabAfterCutover(seller), seller)).toMatchObject({
+		pending: 0,
+		deposits: [{ orderId: kept, amount: 220000 }]
+	});
+});
+
+test('refused: an entrega with neither cash nor deposits, a driver receiving, giving to oneself, cash above the figure, a deposit the giver does not hold', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	const otherDriver = await fixture.employee({ roles: ['DRIVER'] });
+	const held = await depositCollected(driver);
+	const notHeld = await depositCollected(otherDriver);
+	await collect(driver, held, AFTER_CUTOVER);
+	expect(
+		await receive({ receiver: seller, giver: driver }, { amount: '0', deposits: [] })
+	).toMatchObject({
+		ok: false,
+		message: 'La entrega no lleva efectivo ni depósitos'
+	});
+	expect(
+		await receive({ receiver: otherDriver, giver: driver, recordedBy: MANAGER })
+	).toMatchObject({
+		ok: false,
+		message: 'Un conductor no recibe entregas: escoge un vendedor, el Gerente o el Administrador'
+	});
+	expect(
+		await receive({ receiver: seller, giver: seller }, { amount: '0', deposits: [] })
+	).toMatchObject({
+		ok: false,
+		message: 'Quien recibe no puede ser quien entregó'
+	});
+	expect(await receive({ receiver: seller, giver: driver }, { amount: '680.001' })).toMatchObject({
+		ok: false,
+		errors: { amount: 'Supera lo que tiene por entregar: $680.000' }
+	});
+	expect(
+		await receive({ receiver: seller, giver: driver }, { deposits: [String(notHeld)] })
+	).toMatchObject({
+		ok: false,
+		errors: { deposits: `El depósito del pedido #${notHeld} no lo tiene quien entregó` }
+	});
+	expect(await getCashStatement(db, tabAfterCutover(seller), seller)).toMatchObject({
+		pending: 0,
+		deposits: [],
+		handovers: []
+	});
+});
+
+test("the order's timeline names who received its deposit", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	const orderId = await depositCollected(driver);
+	expect(await receive({ receiver: seller, giver: driver, recordedBy: MANAGER })).toMatchObject({
+		ok: true
+	});
+	const timeline = await getOrderTimeline(db, orderId, MANAGER);
+	expect(timeline?.[0]).toMatchObject({
+		action: 'DEPOSIT_RECEIVED',
+		depositReceiver: 'Ana Restrepo',
+		actorUsername: 'manager'
+	});
+});
+
+test('«Entregó» lists the drivers and Sales reps holding cash or deposits, the receiver aside, each with their deposits', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	const otherSeller = await fixture.employee({ roles: ['SALES'], full_name: 'Beatriz Gómez' });
+	await fixture.employee({ roles: ['DRIVER'], full_name: 'Diego Arango' });
+	const orderId = await depositCollected(driver);
+	await collect(seller, await onTheRoad(), AFTER_CUTOVER);
+	await collect(otherSeller, await onTheRoad(), AFTER_CUTOVER);
+	expect(await listGivers(db, seller)).toEqual([
+		{
+			employeeId: otherSeller.employeeId,
+			name: 'Beatriz Gómez',
+			pending: 680000,
+			depositsHeld: 0,
+			deposits: []
+		},
+		{
+			employeeId: driver.employeeId,
+			name: 'Carlos Ospina',
+			pending: 0,
+			depositsHeld: 300000,
+			deposits: [{ orderId, clientName: expect.any(String), amount: 300000 }]
+		}
+	]);
+	expect((await listGivers(db, MANAGER)).map(({ name }) => name)).toEqual([
+		'Ana Restrepo',
+		'Beatriz Gómez',
+		'Carlos Ospina'
+	]);
+	expect(await statusOf(listGivers(db, driver))).toBe(403);
+});
+
+test('«Recibió» offers the Sales reps, the manager and the admin on payroll, by name; never a driver', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	const manager = await theManager();
+	await fixture.employee({ roles: ['SALES', 'DRIVER'] });
+	await fixture.employee({ roles: ['WAREHOUSE'] });
+	await deactivate(await fixture.employee({ roles: ['SALES'] }));
+	expect(await listReceivers(db, MANAGER)).toEqual([
+		{ employeeId: seller.employeeId, name: 'Ana Restrepo' },
+		{ employeeId: manager.employeeId, name: 'Gloria Cárdenas' }
+	]);
+	expect(await statusOf(listReceivers(db, seller))).toBe(403);
 });

@@ -6,10 +6,11 @@
 import { z } from 'zod';
 import { getTodaysDate } from '$lib/datetime';
 import { parsePesos } from '$lib/payroll';
-import { hasCashTab, POLICIES } from '$lib/roles';
+import { formatBalance } from '$lib/format';
+import { hasCashTab, holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
-import { auditedInsert } from '../audit';
-import { invalid, messageRefusal, type SaveResult } from '../result';
+import { auditedInsert, auditedUpdate } from '../audit';
+import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { optional } from '../query';
 import {
 	employeeHasTab,
@@ -35,35 +36,88 @@ const TRACKED_DEPOSIT_SQL = `(cash_movements.entity_type = 'ORDER'
 
 const DRAWER_ROLES_SQL = POLICIES.managesCash.map((role) => `'${role}'`).join(', ');
 
+// An employee, as a holder: null when their login is the drawer's (a manager or admin).
+function holderSql(employeeSql: string): string {
+	return `case when exists (select 1 from users, json_each(users.roles)
+		where users.employee_id = ${employeeSql} and json_each.value in (${DRAWER_ROLES_SQL}))
+	then null else ${employeeSql} end`;
+}
+
+// A row's place in time across tables: its `CREATED` event's id, which every audited insert writes.
+function sequenceSql(entityType: string, idSql: string): string {
+	return `(select events.id from events where events.entity_type = '${entityType}'
+		and events.entity_id = ${idSql} and events.action = 'CREATED')`;
+}
+
 /**
- * Each order whose cash deposit is tracked: `held`, its cash deposits less every refund, in cash,
- * by transfer or kept; `kept`, what was refunded other than in cash, now the company's cash in its
- * holder's pocket; and `holder_employee_id`, whoever recorded its latest cash deposit, null when
- * that's the drawer (a manager or admin, or a login with no employee). `orderFilter` narrows the
- * movements read, its `?` bound by the caller.
+ * The tracked deposit movements, each with its `sequence`, and `holder_changes`: every time an
+ * order's deposit changed hands, to whoever recorded a cash deposit or received it in an entrega.
+ * `orderFilter` narrows the movements read, its `?` bound by the caller.
  */
-function holdingsSql(orderFilter = ''): string {
+function depositsCte(orderFilter: string): string {
 	return `with deposit_movements as (
 		select cash_movements.id, cash_movements.entity_id as order_id, cash_movements.concept,
-			cash_movements.payment_method, cash_movements.amount, cash_movements.attributes
+			cash_movements.payment_method, cash_movements.amount, cash_movements.attributes,
+			${sequenceSql('CASH_MOVEMENT', 'cash_movements.id')} as sequence
 		from cash_movements where ${TRACKED_DEPOSIT_SQL} ${orderFilter}
-	), holdings as (
+	), holder_changes as (
+		select order_id, json_extract(attributes, '$.holder_employee_id') as holder, sequence
+		from deposit_movements
+		where 'SECURITY_DEPOSIT' = concept and 'CASH' = payment_method and 0 < amount
+		union all
+		select json_extract(deposit.value, '$.order_id'),
+			json_extract(cash_handovers.attributes, '$.receiver_employee_id'),
+			${sequenceSql('CASH_HANDOVER', 'cash_handovers.id')}
+		from cash_handovers, json_each(cash_handovers.attributes, '$.deposits') as deposit
+		where json_extract(deposit.value, '$.order_id') in (select order_id from deposit_movements)
+	)`;
+}
+
+// Who held the order's deposit just before `sequence`: the latest change before it.
+function holderBeforeSql(orderIdSql: string, sequenceBound: string): string {
+	return `(select holder from holder_changes where holder_changes.order_id = ${orderIdSql}
+		${sequenceBound} order by holder_changes.sequence desc limit 1)`;
+}
+
+/**
+ * Each order whose cash deposit is tracked: `held`, its cash deposits less every refund, in cash,
+ * by transfer or kept, and `holder_employee_id`, whoever holds it now, null when that's the drawer
+ * (a manager or admin, or a login with no employee). `orderFilter` narrows the movements read, its
+ * `?` bound by the caller.
+ */
+function holdingsSql(orderFilter = ''): string {
+	return `${depositsCte(orderFilter)}, holdings as (
 		select order_id,
 			sum(case when 'DEPOSIT_REFUND' = concept or 'CASH' = payment_method then amount else 0 end) as held,
-			-sum(case when 'DEPOSIT_REFUND' = concept and 'CASH' <> payment_method then amount else 0 end) as kept,
-			(select json_extract(latest.attributes, '$.holder_employee_id') from deposit_movements as latest
-				where latest.order_id = deposit_movements.order_id and 'SECURITY_DEPOSIT' = latest.concept
-				and 'CASH' = latest.payment_method and 0 < latest.amount
-				order by latest.id desc limit 1) as collector
+			${holderBeforeSql('deposit_movements.order_id', '')} as holder
 		from deposit_movements group by order_id
 		having max('SECURITY_DEPOSIT' = concept and 'CASH' = payment_method and 0 < amount)
 	)
-	select order_id, held, kept,
-		case when exists (select 1 from users, json_each(users.roles)
-			where users.employee_id = holdings.collector and json_each.value in (${DRAWER_ROLES_SQL}))
-		then null else collector end as holder_employee_id
-	from holdings`;
+	select order_id, held, ${holderSql('holdings.holder')} as holder_employee_id from holdings`;
 }
+
+/**
+ * What was refunded of each tracked deposit other than in cash, now the company's cash: `kept`, in
+ * the pocket of `holder_employee_id`, whoever held the deposit then (null, the drawer).
+ */
+function keptSql(): string {
+	return `${depositsCte('')}, kept as (
+		select -amount as kept,
+			${holderBeforeSql('deposit_movements.order_id', 'and holder_changes.sequence < deposit_movements.sequence')} as holder
+		from deposit_movements where 'DEPOSIT_REFUND' = concept and 'CASH' <> payment_method
+	)
+	select kept, ${holderSql('kept.holder')} as holder_employee_id from kept`;
+}
+
+// SQLite validates nothing: an entrega's JSON is checked on write.
+const handoverAttributesSchema = z.object({
+	/** Who received it: absent, a login with no employee received it into the drawer (old rows). */
+	receiver_employee_id: z.number().int().positive().optional(),
+	/** The cash deposits it carried, each order's held amount at the time. */
+	deposits: z
+		.array(z.object({ order_id: z.number().int().positive(), amount: z.number().int() }))
+		.default([])
+});
 
 // The range comes from the URL: missing or unreadable, an end is today.
 const statementInputSchema = z.object({
@@ -98,10 +152,19 @@ export type StatementGroup = {
 	movements: StatementMovement[];
 };
 
+/** One of the person's entregas, given or received. */
 export type Handover = {
 	id: number;
+	/** The cash part. */
 	amount: number;
+	/** The deposits part, and their orders. */
+	depositsAmount: number;
+	orderIds: number[];
 	handoverDate: string;
+	/** Received by the person, rather than given. */
+	isReceived: boolean;
+	/** Who gave it, or who received it; null for the drawer before receivers were named. */
+	counterpart: string | null;
 	note: string | null;
 	recordedBy: string;
 };
@@ -134,7 +197,7 @@ async function sumPending(db: D1Database, employeeId: number): Promise<number> {
 		.prepare(
 			`select (select coalesce(sum(amount), 0) from cash_movements
 					where ${HOLDER_SQL} = ?1 and payment_method = 'CASH' and not ${TRACKED_DEPOSIT_SQL})
-				+ (select coalesce(sum(kept), 0) from (${holdingsSql()}) where holder_employee_id = ?1)
+				+ (select coalesce(sum(kept), 0) from (${keptSql()}) where holder_employee_id = ?1)
 				+ (select coalesce(sum(amount), 0) from cash_handovers
 					where json_extract(attributes, '$.receiver_employee_id') = ?1)
 				- (select coalesce(sum(amount), 0) from cash_handovers where employee_id = ?1) as pending`
@@ -263,31 +326,56 @@ function groupByEntity(rows: MovementRow[]): StatementGroup[] {
 	return [...groups.values()];
 }
 
+const RECEIVER_SQL = `json_extract(cash_handovers.attributes, '$.receiver_employee_id')`;
+
+function employeeNameSql(employeeIdSql: string): string {
+	return `(select contacts.full_name from employees join contacts on contacts.id = employees.contact_id
+		where employees.id = ${employeeIdSql})`;
+}
+
 async function listHandovers(
 	db: D1Database,
 	{ employeeId, from, to }: StatementQuery
 ): Promise<Handover[]> {
 	const { results } = await db
 		.prepare(
-			`select id, amount, handover_date, note, created_by from cash_handovers
-			where employee_id = ? and handover_date between ? and ?
+			`select id, amount, handover_date, note, created_by, attributes,
+				${RECEIVER_SQL} = ?1 as is_received,
+				case when ${RECEIVER_SQL} = ?1 then ${employeeNameSql('cash_handovers.employee_id')}
+					else ${employeeNameSql(RECEIVER_SQL)} end as counterpart
+			from cash_handovers
+			where (employee_id = ?1 or ${RECEIVER_SQL} = ?1) and handover_date between ?2 and ?3
 			order by handover_date desc, id desc`
 		)
 		.bind(employeeId, from, to)
-		.all<{
-			id: number;
-			amount: number;
-			handover_date: string;
-			note: string | null;
-			created_by: string;
-		}>();
-	return results.map((row) => ({
+		.all<HandoverRow>();
+	return results.map(toHandover);
+}
+
+type HandoverRow = {
+	id: number;
+	amount: number;
+	handover_date: string;
+	note: string | null;
+	created_by: string;
+	attributes: string;
+	is_received: number;
+	counterpart: string | null;
+};
+
+function toHandover(row: HandoverRow): Handover {
+	const { deposits } = handoverAttributesSchema.parse(JSON.parse(row.attributes));
+	return {
 		id: row.id,
 		amount: row.amount,
+		depositsAmount: deposits.reduce((total, deposit) => total + deposit.amount, 0),
+		orderIds: deposits.map((deposit) => deposit.order_id),
 		handoverDate: row.handover_date,
+		isReceived: 1 === row.is_received,
+		counterpart: row.counterpart,
 		note: row.note,
 		recordedBy: row.created_by
-	}));
+	};
 }
 
 /** A non-manager reads only their own tab. */
@@ -318,6 +406,37 @@ function isActiveTab(row: EmployeeRow): boolean {
 	return null !== row.roles && 1 === row.active && hasCashTab(parseRoles(row.roles));
 }
 
+type PersonHolding = { row: EmployeeRow; pending: number; deposits: HeldDeposit[] };
+
+// Every employee whose login takes cash, with what they hold now, by name.
+async function readPeopleWithTab(db: D1Database): Promise<PersonHolding[]> {
+	const { results } = await db
+		.prepare(
+			`select employees.id, contacts.full_name, users.roles, users.active
+			from employees join contacts on contacts.id = employees.contact_id
+			left join users on users.employee_id = employees.id`
+		)
+		.all<EmployeeRow>();
+	const people = await Promise.all(
+		results.filter(hasTab).map(async (row) => ({
+			row,
+			pending: await sumPending(db, row.id),
+			deposits: await listHeldDeposits(db, row.id)
+		}))
+	);
+	return people.sort((first, second) =>
+		first.row.full_name.localeCompare(second.row.full_name, 'es')
+	);
+}
+
+function isHolding({ pending, deposits }: PersonHolding): boolean {
+	return 0 !== pending || 0 < deposits.length;
+}
+
+function toPersonWithTab({ row, pending, deposits }: PersonHolding): PersonWithTab {
+	return { employeeId: row.id, name: row.full_name, pending, depositsHeld: sumDeposits(deposits) };
+}
+
 /**
  * The «Persona» choices: every employee whose login takes cash for the company, by name, with what
  * they hold now. One whose login was deactivated or went to someone else stays while they still
@@ -328,42 +447,44 @@ export async function listPeopleWithTab(
 	actor: Actor | null
 ): Promise<PersonWithTab[]> {
 	requireRole(actor, POLICIES.managesCash);
+	const people = await readPeopleWithTab(db);
+	return people
+		.filter((person) => isActiveTab(person.row) || isHolding(person))
+		.map(toPersonWithTab);
+}
+
+/** One choice of «Entregó», with the deposits the entrega form ticks. */
+export type Giver = PersonWithTab & { deposits: HeldDeposit[] };
+
+/**
+ * «Entregó»: the drivers and Sales reps holding cash or deposits, by name, the actor aside: a Sales
+ * rep receives from anyone but herself.
+ */
+export async function listGivers(db: D1Database, actor: Actor | null): Promise<Giver[]> {
+	requireRole(actor, POLICIES.receivesHandovers);
+	const people = await readPeopleWithTab(db);
+	return people
+		.filter((person) => isHolding(person) && person.row.id !== actor.employeeId)
+		.map((person) => ({ ...toPersonWithTab(person), deposits: person.deposits }));
+}
+
+export type Receiver = { employeeId: number; name: string };
+
+/** «Recibió»: the employees whose active login receives entregas, by name. */
+export async function listReceivers(db: D1Database, actor: Actor | null): Promise<Receiver[]> {
+	requireRole(actor, POLICIES.managesCash);
 	const { results } = await db
 		.prepare(
-			`select employees.id, contacts.full_name, users.roles, users.active
+			`select employees.id, contacts.full_name, users.roles
 			from employees join contacts on contacts.id = employees.contact_id
-			left join users on users.employee_id = employees.id`
+			join users on users.employee_id = employees.id
+			where 1 = users.active`
 		)
-		.all<EmployeeRow>();
-	const people = await Promise.all(
-		results.filter(hasTab).map(async (row) => ({ row, ...(await readHeld(db, row.id)) }))
-	);
-	return people
-		.filter(
-			({ row, pending, depositsHeld }) => isActiveTab(row) || isHolding(pending, depositsHeld)
-		)
-		.map(({ row, pending, depositsHeld }) => ({
-			employeeId: row.id,
-			name: row.full_name,
-			pending,
-			depositsHeld
-		}))
+		.all<{ id: number; full_name: string; roles: string }>();
+	return results
+		.filter((row) => canReceive(parseRoles(row.roles)))
+		.map((row) => ({ employeeId: row.id, name: row.full_name }))
 		.sort((first, second) => first.name.localeCompare(second.name, 'es'));
-}
-
-async function readHeld(
-	db: D1Database,
-	employeeId: number
-): Promise<{ pending: number; depositsHeld: number }> {
-	const [pending, deposits] = await Promise.all([
-		sumPending(db, employeeId),
-		listHeldDeposits(db, employeeId)
-	]);
-	return { pending, depositsHeld: sumDeposits(deposits) };
-}
-
-function isHolding(pending: number, depositsHeld: number): boolean {
-	return 0 !== pending || 0 !== depositsHeld;
 }
 
 /**
@@ -407,22 +528,18 @@ async function readStatement(db: D1Database, query: StatementQuery): Promise<Cas
 	};
 }
 
-// SQLite validates nothing: an entrega's JSON is checked on write.
-const handoverAttributesSchema = z.object({
-	/** Who received it: absent, a login with no employee received it into the drawer. */
-	receiver_employee_id: z.number().int().positive().optional()
-});
+const RECEIVER_MESSAGE = 'Escoge quién recibió';
 
-const AMOUNT_MESSAGE = 'Escribe un valor mayor que cero';
-
-// «Entregó», «Recibido», «Fecha» and «Nota (opcional)», every field as text.
+// «Entregó», «Recibió», «Recibido», «Fecha», the ticked «Depósitos» and «Nota (opcional)», as text.
 const handoverSchema = z.object({
 	employee_id: z.coerce.number('Escoge quién entregó').int().positive('Escoge quién entregó'),
-	amount: z
-		.string(AMOUNT_MESSAGE)
-		.transform(parsePesos)
-		.pipe(z.number().int().positive(AMOUNT_MESSAGE)),
+	receiver_employee_id: optional(z.coerce.number().int().positive()),
+	amount: z.string('Escribe el valor recibido').transform(parsePesos),
 	handover_date: z.iso.date('Escoge la fecha'),
+	deposits: z
+		.array(z.coerce.number().int().positive())
+		.default([])
+		.transform((ids) => [...new Set(ids)]),
 	note: z
 		.string()
 		.trim()
@@ -430,16 +547,105 @@ const handoverSchema = z.object({
 		.transform((value) => value || null)
 });
 
+type HandoverForm = z.output<typeof handoverSchema>;
+
+/** Who receives: whoever the drawer names, else the actor, a Sales rep receiving their own. */
+function receiverOf(form: HandoverForm, actor: Actor): number | null {
+	if (hasAnyRole(actor, POLICIES.managesCash)) {
+		return form.receiver_employee_id ?? actor.employeeId;
+	}
+	return actor.employeeId;
+}
+
+/** The roles of the employee's active login: null when they have none. */
+async function readActiveRoles(db: D1Database, employeeId: number): Promise<Role[] | null> {
+	const row = await db
+		.prepare('select roles from users where employee_id = ? and 1 = active')
+		.bind(employeeId)
+		.first<{ roles: string }>();
+	return null === row ? null : parseRoles(row.roles);
+}
+
+/** A receiver: the drawer, or a Sales rep who isn't also a driver. */
+function canReceive(roles: readonly Role[]): boolean {
+	return (
+		holdsAnyRole(roles, POLICIES.managesCash) ||
+		(holdsAnyRole(roles, POLICIES.receivesHandovers) && !isDriver(roles))
+	);
+}
+
+function isDriver(roles: readonly Role[]): boolean {
+	return holdsAnyRole(roles, POLICIES.driverPayments);
+}
+
+async function receiverRefusal(db: D1Database, receiverId: number): Promise<string | null> {
+	const roles = await readActiveRoles(db, receiverId);
+	if (null !== roles && canReceive(roles)) {
+		return null;
+	}
+	return null !== roles && isDriver(roles)
+		? 'Un conductor no recibe entregas: escoge un vendedor, el Gerente o el Administrador'
+		: 'Escoge un vendedor, el Gerente o el Administrador';
+}
+
+/** Who receives, checked: someone who may, and not the giver. */
+async function checkReceiver(
+	db: D1Database,
+	form: HandoverForm,
+	actor: Actor
+): Promise<{ refusal: Refusal } | { receiverId: number }> {
+	const receiverId = receiverOf(form, actor);
+	if (null === receiverId) {
+		return { refusal: messageRefusal(RECEIVER_MESSAGE, 'receiver_employee_id') };
+	}
+	const refusedReceiver = await receiverRefusal(db, receiverId);
+	if (null !== refusedReceiver) {
+		return { refusal: messageRefusal(refusedReceiver, 'receiver_employee_id') };
+	}
+	if (receiverId === form.employee_id) {
+		const message = 'Quien recibe no puede ser quien entregó';
+		return { refusal: messageRefusal(message, 'receiver_employee_id') };
+	}
+	return { receiverId };
+}
+
+/** What the giver hands over and what they hold, checked; the deposits as the entrega stores them. */
+async function checkGiving(
+	db: D1Database,
+	form: HandoverForm
+): Promise<{ refusal: Refusal } | { deposits: HeldDeposit[] }> {
+	if (0 === form.amount && 0 === form.deposits.length) {
+		return { refusal: messageRefusal('La entrega no lleva efectivo ni depósitos') };
+	}
+	const [pending, held] = await Promise.all([
+		sumPending(db, form.employee_id),
+		listHeldDeposits(db, form.employee_id)
+	]);
+	if (pending < form.amount) {
+		const message = `Supera lo que tiene por entregar: ${formatBalance(pending)}`;
+		return { refusal: refusal('amount', message) };
+	}
+	const deposits = form.deposits.map((id) => held.find(({ orderId }) => orderId === id));
+	const missing = form.deposits.find((_, index) => undefined === deposits[index]);
+	if (undefined !== missing) {
+		const message = `El depósito del pedido #${missing} no lo tiene quien entregó`;
+		return { refusal: refusal('deposits', message) };
+	}
+	return { deposits: deposits.filter((deposit) => undefined !== deposit) };
+}
+
 /**
- * Records the cash a person handed in: their tab goes down by it. Only the drawer records one, and
- * whatever it falls short of stays on the tab: nothing else moves.
+ * Records an entrega de efectivo: the giver's cash, up to their Efectivo por entregar, and the
+ * deposits they hold that were ticked, to the receiver: a Sales rep's tab, or the drawer. The drawer
+ * names the receiver, a Sales rep receives their own. Each order whose deposit moves logs who
+ * received it.
  */
 export async function recordHandover(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
 ): Promise<SaveResult<{ id: number }>> {
-	requireRole(actor, POLICIES.managesCash);
+	requireRole(actor, POLICIES.receivesHandovers);
 	const form = handoverSchema.safeParse(input);
 	if (!form.success) {
 		return invalid(form.error);
@@ -447,20 +653,45 @@ export async function recordHandover(
 	if (!(await employeeHasTab(db, form.data.employee_id))) {
 		return messageRefusal('Esa persona no tiene efectivo por entregar', 'employee_id');
 	}
-	const [inserted] = await db.batch(
-		auditedInsert(db, {
-			table: 'cash_handovers',
-			entityType: 'CASH_HANDOVER',
-			actor,
-			values: handoverValues(form.data, actor)
-		})
-	);
+	const receiver = await checkReceiver(db, form.data, actor);
+	if ('refusal' in receiver) {
+		return receiver.refusal;
+	}
+	const { receiverId } = receiver;
+	const giving = await checkGiving(db, form.data);
+	if ('refusal' in giving) {
+		return giving.refusal;
+	}
+	const entrega = { form: form.data, receiverId, deposits: giving.deposits };
+	const [inserted] = await db.batch(handoverStatements(db, actor, entrega));
 	return { ok: true, id: inserted.meta.last_row_id };
 }
 
-function handoverValues(form: z.output<typeof handoverSchema>, actor: Actor) {
-	// STUB: #786 lets the manager or admin name another receiver, and Sales reps receive their own.
-	const attributes = { receiver_employee_id: actor.employeeId ?? undefined };
+type Entrega = { form: HandoverForm; receiverId: number; deposits: HeldDeposit[] };
+
+function handoverStatements(
+	db: D1Database,
+	actor: Actor,
+	{ form, receiverId, deposits }: Entrega
+): D1PreparedStatement[] {
+	return [
+		...auditedInsert(db, {
+			table: 'cash_handovers',
+			entityType: 'CASH_HANDOVER',
+			actor,
+			values: handoverValues(form, receiverId, deposits)
+		}),
+		...deposits.flatMap(({ orderId }) =>
+			depositReceivedStatements(db, actor, { orderId, receiverId })
+		)
+	];
+}
+
+function handoverValues(form: HandoverForm, receiverId: number, deposits: HeldDeposit[]) {
+	const attributes = {
+		receiver_employee_id: receiverId,
+		deposits: deposits.map(({ orderId, amount }) => ({ order_id: orderId, amount }))
+	};
 	return {
 		employee_id: form.employee_id,
 		amount: form.amount,
@@ -468,4 +699,22 @@ function handoverValues(form: z.output<typeof handoverSchema>, actor: Actor) {
 		note: form.note,
 		attributes: JSON.stringify(handoverAttributesSchema.parse(attributes))
 	};
+}
+
+// The order's timeline names who received its deposit; the order row itself doesn't change.
+function depositReceivedStatements(
+	db: D1Database,
+	actor: Actor,
+	{ orderId, receiverId }: { orderId: number; receiverId: number }
+): D1PreparedStatement[] {
+	return auditedUpdate(db, {
+		table: 'orders',
+		entityType: 'ORDER',
+		actor,
+		id: orderId,
+		current: {},
+		changes: {},
+		logged: { before: {}, after: { deposit_receiver_employee_id: receiverId } },
+		action: 'DEPOSIT_RECEIVED'
+	});
 }

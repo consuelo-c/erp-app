@@ -20,13 +20,17 @@
 		STATUS_CHANGED: 'Cambio de estado',
 		CANCELLED: 'Cancelado',
 		RECEIVABLE_LINKED: 'Incluido en la cuenta de cobro',
-		RECEIVABLE_UNLINKED: 'Retirado de la cuenta de cobro'
+		RECEIVABLE_UNLINKED: 'Retirado de la cuenta de cobro',
+		DEPOSIT_RECEIVED: 'Depósito recibido por'
 	};
 
 	// A status change reads as the status it moved to: «Confirmado».
 	function titleOf(entry: TimelineEntry): string {
 		if ('STATUS_CHANGED' === entry.action && null !== entry.status) {
 			return ORDER_STATUS_LABELS[entry.status];
+		}
+		if ('DEPOSIT_RECEIVED' === entry.action) {
+			return `${ACTION_TITLES[entry.action]} ${entry.depositReceiver ?? 'la caja'}`;
 		}
 		if (null !== entry.receivableId) {
 			return `${ACTION_TITLES[entry.action]} Nº ${entry.receivableId}`;

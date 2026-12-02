@@ -21,6 +21,8 @@ export const POLICIES = {
 	// The roles that take cash for the company: the warehouse never does.
 	takesCash: ['SALES', 'DRIVER'],
 	readsCashTab: ['ADMIN', 'MANAGER', 'SALES', 'DRIVER'],
+	// Who receives an entrega de efectivo: a Sales rep into their tab, the drawer into the drawer.
+	receivesHandovers: ['ADMIN', 'MANAGER', 'SALES'],
 	contacts: ['ADMIN', 'MANAGER', 'SALES'],
 	lockedContactFields: ['ADMIN', 'MANAGER'],
 	contactLabels: ['ADMIN', 'MANAGER'],

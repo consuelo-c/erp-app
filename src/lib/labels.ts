@@ -257,6 +257,7 @@ export const EVENT_ACTION_LABELS: Record<EventAction, string> = {
 	CLEARED: 'Autorizado',
 	INVENTORY_ADJUSTED: 'Ajuste de inventario',
 	RECEIVABLE_LINKED: 'Cuenta de cobro asociada',
+	DEPOSIT_RECEIVED: 'Depósito recibido',
 	PASSWORD_SET: 'Contraseña asignada',
 	LOGIN: 'Ingreso',
 	LOGIN_FAILED: 'Ingreso fallido',

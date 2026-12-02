@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
+import { hasAnyRole, requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
 import { getCashStatement } from '$lib/server/services/cash-handovers';
 import type { PageServerLoad } from './$types';
@@ -22,5 +22,5 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	if (null === statement) {
 		error(404, 'Esa persona no tiene efectivo por entregar');
 	}
-	return { statement };
+	return { statement, canReceive: hasAnyRole(locals.user, POLICIES.receivesHandovers) };
 };
