@@ -413,17 +413,19 @@ test('the team week has everyone employed that week, by name, with seven days of
 	});
 });
 
-// The week of Monday 2026-07-20, Independence Day: overtime is the four overtime rows, holiday hours
-// included; the night surcharge stays in regular hours.
-test("the team week totals each employee's regular hours and overtime", async () => {
+// The week of Monday 2026-07-20, Independence Day: one figure per settlement hours concept. Regular
+// hours are the worked ones no hours row pays in full, the night surcharge's included.
+test("the team week sums each employee's hours per settlement concept, in its order", async () => {
 	const punches = [
-		['2026-07-20', 'morningIn', '08:00'], // holiday: all 4h are overtime
+		['2026-07-20', 'morningIn', '08:00'], // holiday 9h: 7 recargo festivo, 2 holiday overtime
 		['2026-07-20', 'morningOut', '12:00'],
+		['2026-07-20', 'afternoonIn', '13:00'],
+		['2026-07-20', 'afternoonOut', '18:00'],
 		['2026-07-21', 'morningIn', '08:00'], // 8h: 7 regular, 1 overtime
 		['2026-07-21', 'morningOut', '12:00'],
 		['2026-07-21', 'afternoonIn', '13:00'],
 		['2026-07-21', 'afternoonOut', '17:00'],
-		['2026-07-25', 'afternoonIn', '14:00'], // 8h: 7 regular (2 of them night), 1 overtime
+		['2026-07-25', 'afternoonIn', '14:00'], // 8h: 7 regular (2 of them night), 1 night overtime
 		['2026-07-25', 'afternoonOut', '22:00'],
 		['2026-07-26', 'morningIn', '09:00'] // no clock-out yet: nothing counts
 	];
@@ -431,7 +433,17 @@ test("the team week totals each employee's regular hours and overtime", async ()
 		await saveOwnPunch(db, { work_date: workDate, punch, ...at(time) }, ana);
 	}
 	const { team } = await getTeamWeek(db, { week: '2026-07-22' }, MANAGER);
-	expect(team[0]).toMatchObject({ regularMinutes: 14 * 60, overtimeMinutes: 6 * 60 });
+	expect(team[0].hours).toEqual([
+		{ concept: 'REGULAR', minutes: 14 * 60 },
+		{ concept: 'NIGHT_SURCHARGE', minutes: 2 * 60 },
+		{ concept: 'HOLIDAY_SURCHARGE', minutes: 7 * 60 },
+		{ concept: 'HOLIDAY_NIGHT_SURCHARGE', minutes: 0 },
+		{ concept: 'OVERTIME_DAY', minutes: 60 },
+		{ concept: 'OVERTIME_NIGHT', minutes: 60 },
+		{ concept: 'HOLIDAY_OVERTIME_DAY', minutes: 2 * 60 },
+		{ concept: 'HOLIDAY_OVERTIME_NIGHT', minutes: 0 }
+	]);
+	expect(team[0]).not.toHaveProperty('overtimeMinutes');
 });
 
 test('only ADMIN and MANAGER see the team week', async () => {
