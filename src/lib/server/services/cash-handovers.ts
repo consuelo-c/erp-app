@@ -58,16 +58,28 @@ function sequenceSql(entityType: string, idSql: string): string {
 }
 
 /**
+ * `and` a bound on `dateSql`: on or before the date in `asOfParameter` (a placeholder the caller
+ * binds), when that's given and not null. Without it, all time.
+ */
+function onOrBeforeSql(dateSql: string, asOfParameter?: string): string {
+	return undefined === asOfParameter
+		? ''
+		: `and (${asOfParameter} is null or ${dateSql} <= ${asOfParameter})`;
+}
+
+/**
  * The tracked deposit movements, each with its `sequence`, and `holder_changes`: every time an
  * order's deposit changed hands, to whoever recorded a cash deposit or received it in an entrega.
- * `orderFilter` narrows the movements read, its `?` bound by the caller.
+ * `orderFilter` narrows the movements read, its `?` bound by the caller; `asOfParameter` bounds the
+ * movements and entregas read by date (see `onOrBeforeSql`).
  */
-function depositsCte(orderFilter: string): string {
+function depositsCte(orderFilter: string, asOfParameter?: string): string {
 	return `with deposit_movements as (
 		select cash_movements.id, cash_movements.entity_id as order_id, cash_movements.concept,
 			cash_movements.payment_method, cash_movements.amount, cash_movements.attributes,
 			${sequenceSql('CASH_MOVEMENT', 'cash_movements.id')} as sequence
 		from cash_movements where ${TRACKED_DEPOSIT_SQL} ${orderFilter}
+			${onOrBeforeSql('cash_movements.movement_date', asOfParameter)}
 	), holder_changes as (
 		select order_id, json_extract(attributes, '$.holder_employee_id') as holder, sequence
 		from deposit_movements
@@ -78,6 +90,7 @@ function depositsCte(orderFilter: string): string {
 			${sequenceSql('CASH_HANDOVER', 'cash_handovers.id')}
 		from cash_handovers, json_each(cash_handovers.attributes, '$.deposits') as deposit
 		where json_extract(deposit.value, '$.order_id') in (select order_id from deposit_movements)
+			${onOrBeforeSql('cash_handovers.handover_date', asOfParameter)}
 	)`;
 }
 
@@ -91,10 +104,10 @@ function holderBeforeSql(orderIdSql: string, sequenceBound: string): string {
  * Each order whose cash deposit is tracked: `held`, its cash deposits less every refund, in cash,
  * by transfer or kept, and `holder_employee_id`, whoever holds it now, null when that's the drawer
  * (a manager or admin, or a login with no employee). `orderFilter` narrows the movements read, its
- * `?` bound by the caller.
+ * `?` bound by the caller; `asOfParameter` reads them as of a date (see `onOrBeforeSql`).
  */
-function holdingsSql(orderFilter = ''): string {
-	return `${depositsCte(orderFilter)}, holdings as (
+function holdingsSql(orderFilter = '', asOfParameter?: string): string {
+	return `${depositsCte(orderFilter, asOfParameter)}, holdings as (
 		select order_id,
 			sum(case when 'DEPOSIT_REFUND' = concept or 'CASH' = payment_method then amount else 0 end) as held,
 			${holderBeforeSql('deposit_movements.order_id', '')} as holder
@@ -107,9 +120,10 @@ function holdingsSql(orderFilter = ''): string {
 /**
  * What was refunded of each tracked deposit other than in cash, now the company's cash: `kept`, in
  * the pocket of `holder_employee_id`, whoever held the deposit then (null, the drawer).
+ * `asOfParameter` reads it as of a date (see `onOrBeforeSql`).
  */
-function keptSql(): string {
-	return `${depositsCte('')}, kept as (
+function keptSql(asOfParameter?: string): string {
+	return `${depositsCte('', asOfParameter)}, kept as (
 		select -amount as kept,
 			${holderBeforeSql('deposit_movements.order_id', 'and holder_changes.sequence < deposit_movements.sequence')} as holder
 		from deposit_movements where 'DEPOSIT_REFUND' = concept and 'CASH' <> payment_method
@@ -198,34 +212,41 @@ type StatementQuery = { employeeId: number; from: string; to: string };
 /**
  * Efectivo por entregar: the cash movements on the person's tab, tracked deposits aside, plus the
  * deposits they hold that became the company's, plus the cash received in entregas, less the cash
- * they handed over.
+ * they handed over. Now, or as it closed on `asOf`: only the movements and entregas dated up to it.
  */
-async function sumPending(db: D1Database, employeeId: number): Promise<number> {
+async function sumPending(db: D1Database, employeeId: number, asOf?: string): Promise<number> {
 	const row = await db
 		.prepare(
 			`select (select coalesce(sum(amount), 0) from cash_movements
-					where ${HOLDER_SQL} = ?1 and payment_method = 'CASH' and not ${TRACKED_DEPOSIT_SQL})
-				+ (select coalesce(sum(kept), 0) from (${keptSql()}) where holder_employee_id = ?1)
+					where ${HOLDER_SQL} = ?1 and payment_method = 'CASH' and not ${TRACKED_DEPOSIT_SQL}
+						${onOrBeforeSql('movement_date', '?2')})
+				+ (select coalesce(sum(kept), 0) from (${keptSql('?2')}) where holder_employee_id = ?1)
 				+ (select coalesce(sum(amount), 0) from cash_handovers
-					where json_extract(attributes, '$.receiver_employee_id') = ?1)
-				- (select coalesce(sum(amount), 0) from cash_handovers where employee_id = ?1) as pending`
+					where json_extract(attributes, '$.receiver_employee_id') = ?1
+						${onOrBeforeSql('handover_date', '?2')})
+				- (select coalesce(sum(amount), 0) from cash_handovers
+					where employee_id = ?1 ${onOrBeforeSql('handover_date', '?2')}) as pending`
 		)
-		.bind(employeeId)
+		.bind(employeeId, asOf ?? null)
 		.first<{ pending: number }>();
 	return row!.pending;
 }
 
-/** Depósitos en poder, by order. */
-async function listHeldDeposits(db: D1Database, employeeId: number): Promise<HeldDeposit[]> {
+/** Depósitos en poder, by order. Now, or as they closed on `asOf`, like `sumPending`. */
+async function listHeldDeposits(
+	db: D1Database,
+	employeeId: number,
+	asOf?: string
+): Promise<HeldDeposit[]> {
 	const { results } = await db
 		.prepare(
 			`select holdings.order_id, holdings.held,
 				json_extract(orders.client_attributes, '$.name') as client_name
-			from (${holdingsSql()}) as holdings join orders on orders.id = holdings.order_id
-			where holdings.holder_employee_id = ? and 0 < holdings.held
+			from (${holdingsSql('', '?2')}) as holdings join orders on orders.id = holdings.order_id
+			where holdings.holder_employee_id = ?1 and 0 < holdings.held
 			order by holdings.order_id`
 		)
-		.bind(employeeId)
+		.bind(employeeId, asOf ?? null)
 		.all<{ order_id: number; held: number; client_name: string }>();
 	return results.map((row) => ({
 		orderId: row.order_id,
@@ -736,6 +757,60 @@ export async function getCashStatement(
 		return null;
 	}
 	return readStatement(db, range);
+}
+
+/** The person's Total, Efectivo por entregar plus Depósitos en poder: now, or as it closed on `asOf`. */
+async function sumTotal(db: D1Database, employeeId: number, asOf?: string): Promise<number> {
+	const [pending, deposits] = await Promise.all([
+		sumPending(db, employeeId, asOf),
+		listHeldDeposits(db, employeeId, asOf)
+	]);
+	return pending + sumDeposits(deposits);
+}
+
+// The days the person's Total can change: those with a movement on their tab or an entrega they gave
+// or received, newest first. A deposit leaves their pocket only through their own refund or an entrega.
+async function listActivityDates(db: D1Database, employeeId: number): Promise<string[]> {
+	const { results } = await db
+		.prepare(
+			`select movement_date as activity_date from cash_movements where ${HOLDER_SQL} = ?1
+			union
+			select handover_date from cash_handovers where employee_id = ?1 or ${RECEIVER_SQL} = ?1
+			order by activity_date desc`
+		)
+		.bind(employeeId)
+		.all<{ activity_date: string }>();
+	return results.map((row) => row.activity_date);
+}
+
+function isSettled(total: number): boolean {
+	return total <= 0;
+}
+
+/**
+ * The range a person's statement opens on: since they last had nothing to hand in, through today;
+ * from their first movement or entrega when they always had something; this Monday-to-Sunday week
+ * when they have nothing now.
+ */
+export async function getStatementOpeningRange(
+	db: D1Database,
+	employeeId: number,
+	actor: Actor | null
+): Promise<{ from: string; to: string }> {
+	requireRole(actor, POLICIES.managesCash);
+	const today = getTodaysDate();
+	if (isSettled(await sumTotal(db, employeeId))) {
+		const weekStart = getWeekStart(today);
+		return { from: weekStart, to: addDays(weekStart, 6) };
+	}
+	const dates = await listActivityDates(db, employeeId);
+	// The Total only changes on these days, so the walk stops at the latest one closing at zero.
+	for (const date of dates) {
+		if (isSettled(await sumTotal(db, employeeId, date))) {
+			return { from: addDays(date, 1), to: today };
+		}
+	}
+	return { from: dates.at(-1) ?? today, to: today };
 }
 
 async function readStatement(db: D1Database, query: StatementQuery): Promise<CashStatement> {

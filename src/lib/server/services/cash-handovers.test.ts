@@ -11,6 +11,7 @@ import {
 	getCashStatement,
 	getHandoverChoices,
 	getPersonWithTab,
+	getStatementOpeningRange,
 	listGivers,
 	listHandoverPeople,
 	listHandovers,
@@ -1011,4 +1012,55 @@ test('the summary lists the drivers and Sales reps holding cash or deposits now,
 		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 680000, depositsHeld: 0 }
 	]);
 	expect(await statusOf(listHoldingPeople(db, seller))).toBe(403);
+});
+
+// Today, in these tests, is Friday 2026-11-20.
+const openingRange = (actor: Actor) => getStatementOpeningRange(db, actor.employeeId!, MANAGER);
+
+test('a person who handed everything in last week opens from the day after that handover through today', async () => {
+	const orderId = await onTheRoad();
+	await collect(driver, orderId, { movement_date: '2026-11-03', amount: '100.000' });
+	await addHandover({ person: driver, amount: 100000, date: '2026-11-05' });
+	await collect(driver, orderId, { movement_date: '2026-11-10' });
+	await addHandover({ person: driver, amount: 680000, date: '2026-11-12' });
+	await collect(driver, orderId, { movement_date: '2026-11-17', amount: '120.000' });
+	expect(await openingRange(driver)).toEqual({ from: '2026-11-13', to: '2026-11-20' });
+});
+
+test('a person whose Total never closed at $0 or less opens from the day of their first movement or entrega', async () => {
+	const orderId = await onTheRoad();
+	await collect(driver, orderId, { movement_date: '2026-11-02' });
+	await addHandover({ person: driver, amount: 600000, date: '2026-11-05' });
+	await collect(driver, orderId, { movement_date: '2026-11-18', amount: '120.000' });
+	expect(await openingRange(driver)).toEqual({ from: '2026-11-02', to: '2026-11-20' });
+});
+
+test('a person at $0 or less now opens on this week, Monday to Sunday', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	await collect(driver, await onTheRoad(), { movement_date: '2026-11-10' });
+	await addHandover({ person: driver, amount: 680000, date: '2026-11-12' });
+	const thisWeek = { from: '2026-11-16', to: '2026-11-22' };
+	expect(await openingRange(driver)).toEqual(thisWeek);
+	expect(await openingRange(seller)).toEqual(thisWeek);
+});
+
+test('a Total that dipped to $0 by deposits alone counts as a zero', async () => {
+	vi.setSystemTime(new Date('2026-12-10T17:00:00Z'));
+	const orderId = await depositCollected(driver);
+	await fixture.advanceTo(orderId, 'OUT_FOR_PICKUP');
+	await collect(driver, orderId, {
+		concept: 'DEPOSIT_REFUND',
+		amount: '300.000',
+		movement_date: '2026-12-08'
+	});
+	await collect(driver, await onTheRoad({ deposit_amount: 300000 }), {
+		concept: 'SECURITY_DEPOSIT',
+		amount: '300.000',
+		movement_date: '2026-12-09'
+	});
+	expect(await openingRange(driver)).toEqual({ from: '2026-12-09', to: '2026-12-10' });
+});
+
+test('the opening range is only for the drawer', async () => {
+	expect(await statusOf(getStatementOpeningRange(db, driver.employeeId!, driver))).toBe(403);
 });
