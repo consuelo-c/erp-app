@@ -6,6 +6,7 @@ import Button from './Button.svelte';
 import Choice from './Choice.svelte';
 import Field from './Field.svelte';
 import { getMenu } from '$lib/navigation';
+import { withoutComments } from '$lib/test-html';
 import MenuList from './MenuList.svelte';
 import Modal from './Modal.svelte';
 import SearchButton from './SearchButton.svelte';
@@ -62,7 +63,7 @@ test('MenuList: parents with a list carry ›, the open list marks its current p
 			session: text('<p>Sesión</p>')
 		}
 	});
-	const body = rendered.body.replaceAll(/<!--.*?-->/g, '');
+	const body = withoutComments(rendered.body);
 	expect(body).toMatch(/Pagos\/Efectivo\s*<span class="menu-row__chevron/);
 	expect(body).not.toMatch(/Contactos\s*<span class="menu-row__chevron/);
 	expect(body).toMatch(/<a[^>]*href="\/caja\/registrar"[^>]*aria-current="page"[^>]*>Movimiento</);
@@ -73,7 +74,7 @@ test('MenuList: parents with a list carry ›, the open list marks its current p
 
 test('SearchButton reads «Buscar» with a magnifying glass, marked applied with its count', () => {
 	const bodyOf = (props: { appliedCount: number; isExpanded?: boolean }) =>
-		render(SearchButton, { props }).body.replaceAll(/<!--.*?-->/g, '');
+		withoutComments(render(SearchButton, { props }).body);
 	const plain = bodyOf({ appliedCount: 0 });
 	const applied = bodyOf({ appliedCount: 2 });
 	const shown = bodyOf({ appliedCount: 0, isExpanded: true });
@@ -99,7 +100,7 @@ test('ActionMenu: a «…» button, each action a row with its icon and full nam
 			]
 		}
 	});
-	const html = body.replaceAll(/<!--.*?-->/g, '');
+	const html = withoutComments(body);
 	expect(html).toMatch(
 		/<button[^>]*aria-label="Más acciones"[^>]*>\s*<svg[^>]*><use href="\/icons.svg#more"/
 	);
@@ -117,7 +118,7 @@ test('ActionMenu: a «…» button, each action a row with its icon and full nam
 
 test('ActionMenu renders nothing for an empty list', () => {
 	const { body } = render(ActionMenu, { props: { actions: [false] } });
-	expect(body.replaceAll(/<!--.*?-->/g, '').trim()).toBe('');
+	expect(withoutComments(body).trim()).toBe('');
 });
 
 test('ActionMenu: a link marked `reload` loads the whole page', () => {
