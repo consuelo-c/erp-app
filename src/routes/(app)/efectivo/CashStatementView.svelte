@@ -13,7 +13,7 @@
 	} from '$lib/server/services/cash-handovers';
 
 	// A person's tab: the all-time «Por entregar» and «Depósitos en poder» on top, the deposits by
-	// order, then the range's movements, order by order, and handovers. The range is a GET form, so a
+	// order, then the range's movements, order by order, and entregas given and received. The range is a GET form, so a
 	// range is a URL. On the manager's screen `person` (the employee) keeps the chosen person in it, and `status` sits by the card's label, the amount
 	// under it. The person's own tab explains the card (`cardHint`) and who records handovers
 	// (`footnote`).
@@ -67,9 +67,32 @@
 		].join(' · ');
 	}
 
-	function handoverMeta(handover: CashStatement['handovers'][number]): string {
-		const facts = [formatShortDay(handover.handoverDate), `Recibió ${handover.recordedBy}`];
-		return [...facts, ...(null === handover.note ? [] : [`«${handover.note}»`])].join(' · ');
+	type Handover = CashStatement['handovers'][number];
+
+	// «Entrega a Gloria Cárdenas» or «Recibida de Carlos Ospina»; an old one received by the drawer
+	// names nobody.
+	function handoverTitle({ isReceived, counterpart }: Handover): string {
+		if (null === counterpart) {
+			return 'Entrega a la caja';
+		}
+		return isReceived ? `Recibida de ${counterpart}` : `Entrega a ${counterpart}`;
+	}
+
+	// Its deposits' orders, and who recorded it: the receiver, or the manager on their behalf.
+	function handoverMeta(handover: Handover): string {
+		const orders = handover.orderIds.map((orderId) => `#${orderId}`).join(', ');
+		return [
+			formatShortDay(handover.handoverDate),
+			...(0 === handover.depositsAmount
+				? []
+				: [`Depósitos ${formatPesos(handover.depositsAmount)} · ${orders}`]),
+			`registró ${handover.recordedBy}`,
+			...(null === handover.note ? [] : [`«${handover.note}»`])
+		].join(' · ');
+	}
+
+	function handoverAmount({ isReceived, amount }: Handover): string {
+		return `${isReceived ? '+' : '−'}${formatPesos(amount)}`;
 	}
 
 	function submitOnChange(event: Event & { currentTarget: HTMLFormElement }) {
@@ -161,10 +184,10 @@
 		{#each statement.handovers as handover (handover.id)}
 			<li class="movement">
 				<span class="movement__text">
-					<span>Entrega</span>
+					<span>{handoverTitle(handover)}</span>
 					<span class="meta">{handoverMeta(handover)}</span>
 				</span>
-				<b>−{formatPesos(handover.amount)}</b>
+				<b>{handoverAmount(handover)}</b>
 			</li>
 		{/each}
 	</ul>

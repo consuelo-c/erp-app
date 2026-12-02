@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import ActionMenu from '$lib/components/ActionMenu.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import CashStatementView from './CashStatementView.svelte';
@@ -13,12 +15,24 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Efectivo por entregar" />
+		<ScreenHeader title="Efectivo por entregar">
+			{#snippet actions()}
+				<ActionMenu
+					actions={[
+						data.canReceive && {
+							label: 'Recibir entrega',
+							icon: 'wallet',
+							href: resolve('/(app)/efectivo/recibir')
+						}
+					]}
+				/>
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	<CashStatementView
 		statement={data.statement}
-		cardHint="Todo el efectivo que has recibido, sin los depósitos, menos lo que ya entregaste en la oficina."
-		footnote="Las entregas las registra el Gerente cuando le llevas el efectivo."
+		cardHint="Todo el efectivo que has recibido, sin los depósitos, menos lo que ya entregaste."
+		footnote="Las entregas las registra quien las recibe: un vendedor, el Gerente o el Administrador."
 	/>
 </Screen>

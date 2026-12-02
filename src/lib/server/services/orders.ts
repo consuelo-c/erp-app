@@ -307,7 +307,9 @@ const orders = pricedDocuments({
 		status: "json_extract(after, '$.status')",
 		reason: 'reason',
 		receivableId:
-			"coalesce(json_extract(after, '$.receivable_id'), json_extract(before, '$.receivable_id'))"
+			"coalesce(json_extract(after, '$.receivable_id'), json_extract(before, '$.receivable_id'))",
+		depositReceiver: `(select contacts.full_name from employees join contacts on contacts.id = employees.contact_id
+			where employees.id = json_extract(after, '$.deposit_receiver_employee_id'))`
 	}
 });
 
@@ -1909,13 +1911,16 @@ export type TimelineEntry = {
 		| 'STATUS_CHANGED'
 		| 'CANCELLED'
 		| 'RECEIVABLE_LINKED'
-		| 'RECEIVABLE_UNLINKED';
+		| 'RECEIVABLE_UNLINKED'
+		| 'DEPOSIT_RECEIVED';
 	/** The status a `STATUS_CHANGED` moved to. */
 	status: OrderStatus | null;
 	/** The cuenta de cobro the order joined or left: an unlink's is in `before`. */
 	receivableId: number | null;
 	/** A cancellation's. */
 	reason: string | null;
+	/** Who received the order's deposit in an entrega de efectivo. */
+	depositReceiver: string | null;
 	actorUsername: string;
 	createdAt: number;
 };
