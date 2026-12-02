@@ -13,6 +13,7 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import SearchButton from '$lib/components/SearchButton.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import {
 		formatInstant,
@@ -424,19 +425,11 @@
 						<div class="desktop-only">
 							<div class="book__toolbar">
 								<p class="book__period">{period}</p>
-								<Button
-									type="button"
-									variant="secondary"
-									size="sm"
-									inline
-									aria-expanded={areFiltersShown}
+								<SearchButton
+									appliedCount={extraCount}
+									isExpanded={areFiltersShown}
 									onclick={() => (areFiltersShown = !areFiltersShown)}
-								>
-									<Icon name="filter" />
-									{areFiltersShown ? 'Ocultar filtros' : 'Filtros'}{extraCount
-										? ` (${extraCount})`
-										: ''}
-								</Button>
+								/>
 							</div>
 							{#if areFiltersShown}
 								<!-- No apply button: a changed field reloads the book. -->
@@ -461,16 +454,7 @@
 						</div>
 
 						<div class="book__filter phone-only">
-							<Button
-								type="button"
-								variant="secondary"
-								size="sm"
-								inline
-								onclick={() => (isSheetOpen = true)}
-							>
-								<Icon name="filter" />
-								Filtros{extraCount ? ` (${extraCount})` : ''}
-							</Button>
+							<SearchButton appliedCount={extraCount} onclick={() => (isSheetOpen = true)} />
 						</div>
 
 						<p class="meta phone-only">Totales de {period}{extras}</p>
@@ -653,7 +637,7 @@
 	<p class="note panel__empty">Selecciona un movimiento para ver su detalle.</p>
 {/snippet}
 
-<BottomSheet bind:open={isSheetOpen} title="Filtros">
+<BottomSheet bind:open={isSheetOpen} title="Buscar">
 	<form method="GET" data-sveltekit-noscroll onsubmit={() => (isSheetOpen = false)}>
 		{@render fields('phone-', chips)}
 		<div class="sheet__actions">
