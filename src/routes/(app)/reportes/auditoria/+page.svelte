@@ -3,11 +3,11 @@
 	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
-	import Icon from '$lib/components/Icon.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import SearchButton from '$lib/components/SearchButton.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import { formatInstantTime, formatLongDay, formatPeriod, getInstantDate } from '$lib/datetime';
 	import { EVENT_ACTION_LABELS, EVENT_ENTITY_TYPE_LABELS } from '$lib/labels';
@@ -34,6 +34,8 @@
 	);
 	const period = $derived(describePeriod(filters.from, filters.to));
 	const clearHref = `${resolve('/reportes/auditoria')}?limpiar`;
+
+	let isFoldOpen = $state(false);
 
 	function describePeriod(from: string | undefined, to: string | undefined): string | undefined {
 		if (from && to) {
@@ -185,21 +187,24 @@
 		{@render fields('desktop-')}
 	</form>
 
-	<details class="filters-fold phone-only">
-		<summary class="filters-fold__button">
-			<Icon name="filter" />
-			Filtros{0 < appliedCount ? ` (${appliedCount})` : ''}
-		</summary>
-		<form
-			class="form-stack filters-fold__form"
-			method="GET"
-			data-sveltekit-noscroll
-			onchange={submitOnChange}
-		>
-			{@render fields('phone-')}
-			<Button variant="secondary" size="sm" inline href={clearHref}>Limpiar filtros</Button>
-		</form>
-	</details>
+	<div class="phone-only">
+		<SearchButton
+			{appliedCount}
+			isExpanded={isFoldOpen}
+			onclick={() => (isFoldOpen = !isFoldOpen)}
+		/>
+		{#if isFoldOpen}
+			<form
+				class="form-stack filters-fold__form"
+				method="GET"
+				data-sveltekit-noscroll
+				onchange={submitOnChange}
+			>
+				{@render fields('phone-')}
+				<Button variant="secondary" size="sm" inline href={clearHref}>Limpiar filtros</Button>
+			</form>
+		{/if}
+	</div>
 
 	{#if 0 === data.events.length}
 		<div class="none">
@@ -233,25 +238,6 @@
 	}
 
 	.desktop-only {
-		display: none;
-	}
-
-	.filters-fold__button {
-		box-sizing: border-box;
-		display: inline-flex;
-		gap: var(--space-4);
-		align-items: center;
-		padding: var(--button-pad-sm);
-		font: var(--weight-semibold) var(--text-sm) / 1.2 var(--font-sans);
-		color: var(--text-body);
-		cursor: pointer;
-		user-select: none;
-		list-style: none;
-		border: var(--border-w) solid var(--action-secondary-border);
-		border-radius: var(--radius-card);
-	}
-
-	.filters-fold__button::-webkit-details-marker {
 		display: none;
 	}
 

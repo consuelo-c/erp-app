@@ -6,13 +6,13 @@
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Field from '$lib/components/Field.svelte';
-	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import SearchButton from '$lib/components/SearchButton.svelte';
 	import { formatLongDay } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
 	import { QUOTE_STATE_FILTER_LABELS, QUOTE_STATE_LABELS } from '$lib/labels';
@@ -69,13 +69,6 @@
 	<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
 {/snippet}
 
-{#snippet filterButton(label: string, expanded: boolean | undefined, onclick: () => void)}
-	<Button type="button" variant="secondary" size="sm" inline aria-expanded={expanded} {onclick}>
-		<Icon name="filter" />
-		{label}{isFiltered ? ` (${applied.length})` : ''}
-	</Button>
-{/snippet}
-
 {#snippet fields(prefix: string)}
 	<div class="filters">
 		<Field label="Nombre, teléfono o usuario (WA)" id="{prefix}texto">
@@ -108,7 +101,7 @@
 		</div>
 	{:else}
 		<div class="toolbar phone-only">
-			{@render filterButton('Filtros', undefined, () => (isSheetOpen = true))}
+			<SearchButton appliedCount={applied.length} onclick={() => (isSheetOpen = true)} />
 			<span class="meta">{countLabel}</span>
 		</div>
 		{#if isFiltered}
@@ -118,11 +111,11 @@
 		<div class="desktop-only">
 			<div class="toolbar">
 				<p class="meta">{[countLabel, ...applied].join(' · ')}</p>
-				{@render filterButton(
-					areFiltersShown ? 'Ocultar filtros' : 'Filtros',
-					areFiltersShown,
-					() => (areFiltersShown = !areFiltersShown)
-				)}
+				<SearchButton
+					appliedCount={applied.length}
+					isExpanded={areFiltersShown}
+					onclick={() => (areFiltersShown = !areFiltersShown)}
+				/>
 			</div>
 			{#if areFiltersShown}
 				<!-- No apply button: a changed field reloads the list from its first page. -->
@@ -230,7 +223,7 @@
 	<div class="screen__action">{@render newQuote(false)}</div>
 </Screen>
 
-<BottomSheet bind:open={isSheetOpen} title="Filtros">
+<BottomSheet bind:open={isSheetOpen} title="Buscar">
 	<form method="GET" data-sveltekit-noscroll onsubmit={() => (isSheetOpen = false)}>
 		{@render fields('phone-')}
 		<div class="sheet__actions">

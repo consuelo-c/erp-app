@@ -7,6 +7,7 @@ import Field from './Field.svelte';
 import { getMenu } from '$lib/navigation';
 import MenuList from './MenuList.svelte';
 import Modal from './Modal.svelte';
+import SearchButton from './SearchButton.svelte';
 
 const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
 
@@ -67,4 +68,21 @@ test('MenuList: parents with a list carry ›, the open list marks its current p
 	expect(body).toMatch(/<a[^>]*href="\/cuentas-de-cobro"[^>]*>Cuentas de cobro</);
 	expect(body).toMatch(/menu-row--back[^>]*>[\s\S]*Volver/);
 	expect(body.match(/aria-current="page"/g)).toHaveLength(1);
+});
+
+test('SearchButton reads «Buscar» with a magnifying glass, marked applied with its count', () => {
+	const bodyOf = (props: { appliedCount: number; isExpanded?: boolean }) =>
+		render(SearchButton, { props }).body.replaceAll(/<!--.*?-->/g, '');
+	const plain = bodyOf({ appliedCount: 0 });
+	const applied = bodyOf({ appliedCount: 2 });
+	const shown = bodyOf({ appliedCount: 0, isExpanded: true });
+	expect(plain).toMatch(/<button[^>]*type="button"/);
+	expect(plain).toContain('href="/icons.svg#search"');
+	expect(plain).toMatch(/>\s*Buscar\s*<\/button>/);
+	expect(plain).not.toContain('search-button--applied');
+	expect(plain).not.toContain('aria-expanded');
+	expect(applied).toContain('search-button--applied');
+	expect(applied).toMatch(/Buscar \(2\)\s*<\/button>/);
+	expect(shown).toContain('aria-expanded="true"');
+	expect(shown).toMatch(/Ocultar búsqueda\s*<\/button>/);
 });
