@@ -10,6 +10,8 @@ import {
 	findDepositHolder,
 	getCashStatement,
 	listGivers,
+	listHandovers,
+	listHoldingPeople,
 	listPeopleWithTab,
 	listReceivers,
 	recordHandover
@@ -843,4 +845,112 @@ test('«Recibió» offers the Sales reps, the manager and the admin on payroll, 
 		{ employeeId: manager.employeeId, name: 'Gloria Cárdenas' }
 	]);
 	expect(await statusOf(listReceivers(db, seller))).toBe(403);
+});
+
+// The entregas list: every person's, mixed. Today, Friday 20 Nov 2026, is in the week of 16–22 Nov.
+const entregasOf = async (input: Record<string, unknown> = {}) => listHandovers(db, input, MANAGER);
+
+test('the entregas list starts on the current Monday–Sunday week, newest first, with who gave and who received', async () => {
+	await collect(driver, await onTheRoad(), { movement_date: '2026-11-01' });
+	for (const date of ['2026-11-15', '2026-11-16', '2026-11-22', '2026-11-23']) {
+		await addHandover({ person: driver, amount: 10000, date, note: `El ${date}` });
+	}
+	const list = await entregasOf();
+	expect(list.filters).toMatchObject({ from: '2026-11-16', to: '2026-11-22', page: 1 });
+	expect(list.handovers).toEqual([
+		{
+			id: 3,
+			handoverDate: '2026-11-22',
+			giver: 'Carlos Ospina',
+			receiver: 'Gloria Cárdenas',
+			amount: 10000,
+			depositsAmount: 0,
+			orderIds: [],
+			note: 'El 2026-11-22'
+		},
+		expect.objectContaining({ id: 2, handoverDate: '2026-11-16' })
+	]);
+	expect(await statusOf(listHandovers(db, {}, driver))).toBe(403);
+	expect(await statusOf(listHandovers(db, {}, await fixture.employee({ roles: ['SALES'] })))).toBe(
+		403
+	);
+});
+
+test('Persona matches the giver or the receiver; Desde and Hasta narrow the range', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	const other = await fixture.employee({ roles: ['DRIVER'], full_name: 'Diego Arango' });
+	await collect(driver, await onTheRoad(), { movement_date: '2026-11-01' });
+	await collect(other, await onTheRoad(), { movement_date: '2026-11-01' });
+	await addHandover({ person: other, amount: 10000, date: '2026-11-17' });
+	const received = { employee_id: String(driver.employeeId), amount: '20.000' };
+	await recordHandover(db, { ...received, handover_date: '2026-11-18' }, seller);
+	await addHandover({ person: seller, amount: 20000, date: '2026-11-19' });
+	await addHandover({ person: driver, amount: 30000, date: '2026-11-10' });
+	const ids = async (input: Record<string, unknown>) =>
+		(await entregasOf(input)).handovers.map(({ id }) => id);
+	expect(await ids({ person: String(seller.employeeId) })).toEqual([3, 2]);
+	expect(await ids({ person: String(driver.employeeId) })).toEqual([2]);
+	expect(await ids({ person: String(driver.employeeId), from: '2026-11-01' })).toEqual([2, 4]);
+	expect(await ids({ from: '2026-11-17', to: '2026-11-18' })).toEqual([2, 1]);
+	expect(await ids({ person: 'nadie', from: 'ayer' })).toEqual([3, 2, 1]);
+});
+
+test('the list is paged; its totals add up every match, not just the page', async () => {
+	await collect(driver, await onTheRoad(), { movement_date: '2026-11-01' });
+	for (let day = 0; day < 22; day++) {
+		await addHandover({ person: driver, amount: 10000, date: '2026-11-17' });
+	}
+	await addHandover({ person: driver, amount: 50000, date: '2026-11-10' });
+	const first = await entregasOf();
+	expect(first.handovers).toHaveLength(20);
+	expect(first).toMatchObject({
+		count: 22,
+		pageCount: 2,
+		totals: { amount: 220000, depositsAmount: 0, total: 220000 }
+	});
+	const last = await entregasOf({ page: '9' });
+	expect(last.filters.page).toBe(2);
+	expect(last.handovers.map(({ id }) => id)).toEqual([2, 1]);
+	expect(last.totals).toEqual(first.totals);
+});
+
+test("a Sales rep's onward entrega counts at each hop, cash and deposits, with the deposits' orders", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	const manager = await theManager();
+	const orderId = await depositCollected(driver);
+	await collect(driver, orderId, AFTER_CUTOVER);
+	await receive({ receiver: seller, giver: driver }, { note: 'Todo' });
+	await receive({ receiver: manager, giver: seller });
+	const list = await entregasOf({ from: DEPOSITS_CUTOVER, to: DEPOSITS_CUTOVER });
+	expect(list.handovers).toEqual([
+		{
+			id: 2,
+			handoverDate: DEPOSITS_CUTOVER,
+			giver: 'Ana Restrepo',
+			receiver: 'Gloria Cárdenas',
+			amount: 680000,
+			depositsAmount: 300000,
+			orderIds: [orderId],
+			note: null
+		},
+		expect.objectContaining({
+			id: 1,
+			giver: 'Carlos Ospina',
+			receiver: 'Ana Restrepo',
+			note: 'Todo'
+		})
+	]);
+	expect(list.totals).toEqual({ amount: 1360000, depositsAmount: 600000, total: 1960000 });
+});
+
+test('the summary lists the drivers and Sales reps holding cash or deposits now, whatever the range; those at zero are hidden', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	await fixture.employee({ roles: ['DRIVER'], full_name: 'Diego Arango' });
+	await depositCollected(seller);
+	await collect(driver, await onTheRoad(), { movement_date: '2026-11-01' });
+	expect(await listHoldingPeople(db, MANAGER)).toEqual([
+		{ employeeId: seller.employeeId, name: 'Ana Restrepo', pending: 0, depositsHeld: 300000 },
+		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 680000, depositsHeld: 0 }
+	]);
+	expect(await statusOf(listHoldingPeople(db, seller))).toBe(403);
 });

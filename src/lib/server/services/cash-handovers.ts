@@ -4,14 +4,14 @@
 // number and never touches Caja. Every figure belongs to an employee, never to a login.
 
 import { z } from 'zod';
-import { getTodaysDate } from '$lib/datetime';
+import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import { parsePesos } from '$lib/payroll';
 import { formatBalance } from '$lib/format';
 import { hasCashTab, holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { optional } from '../query';
+import { optional, paginate } from '../query';
 import {
 	employeeHasTab,
 	parseRoles,
@@ -333,7 +333,7 @@ function employeeNameSql(employeeIdSql: string): string {
 		where employees.id = ${employeeIdSql})`;
 }
 
-async function listHandovers(
+async function listPersonHandovers(
 	db: D1Database,
 	{ employeeId, from, to }: StatementQuery
 ): Promise<Handover[]> {
@@ -376,6 +376,151 @@ function toHandover(row: HandoverRow): Handover {
 		note: row.note,
 		recordedBy: row.created_by
 	};
+}
+
+/** A page of the entregas list: it never loads the whole table. */
+export const HANDOVERS_PAGE_SIZE = 20;
+
+// The filters come from the URL: a missing or unreadable one is ignored.
+const handoverListSchema = z.object({
+	from: optional(z.iso.date()),
+	to: optional(z.iso.date()),
+	person: optional(z.coerce.number().int().positive()),
+	page: z.coerce.number().int().min(1).catch(1)
+});
+
+/** The filters as applied: the range defaulted to this week, `page` clamped. */
+export type HandoverListFilters = {
+	from: string;
+	to: string;
+	person: number | undefined;
+	page: number;
+};
+
+/** One entrega in the list, whoever gave or received it. */
+export type HandoverListRow = {
+	id: number;
+	handoverDate: string;
+	giver: string;
+	/** Null for the drawer before receivers were named. */
+	receiver: string | null;
+	/** The cash part. */
+	amount: number;
+	/** The deposits part, and their orders. */
+	depositsAmount: number;
+	orderIds: number[];
+	note: string | null;
+};
+
+/** Every entrega the filters match, not just the page's. */
+export type HandoverTotals = { amount: number; depositsAmount: number; total: number };
+
+export type HandoverList = {
+	handovers: HandoverListRow[];
+	count: number;
+	pageCount: number;
+	totals: HandoverTotals;
+	filters: HandoverListFilters;
+};
+
+const DEPOSITS_AMOUNT_SQL = `(select coalesce(sum(json_extract(deposit.value, '$.amount')), 0)
+	from json_each(cash_handovers.attributes, '$.deposits') as deposit)`;
+
+function handoverListFilters(input: unknown): HandoverListFilters {
+	const parsed = handoverListSchema.parse(input ?? {});
+	const weekStart = getWeekStart(getTodaysDate());
+	return {
+		from: parsed.from ?? weekStart,
+		to: parsed.to ?? addDays(weekStart, 6),
+		person: parsed.person,
+		page: parsed.page
+	};
+}
+
+// The range, and the person when chosen, as giver or receiver.
+function handoverListWhere({ from, to, person }: HandoverListFilters) {
+	const range = { sql: 'handover_date between ? and ?', params: [from, to] as unknown[] };
+	if (undefined === person) {
+		return range;
+	}
+	return {
+		sql: `${range.sql} and (employee_id = ? or ${RECEIVER_SQL} = ?)`,
+		params: [...range.params, person, person]
+	};
+}
+
+type HandoverQueryRow = {
+	id: number;
+	handover_date: string;
+	giver: string;
+	receiver: string | null;
+	amount: number;
+	attributes: string;
+	note: string | null;
+};
+
+function toHandoverListRow(row: HandoverQueryRow): HandoverListRow {
+	const { deposits } = handoverAttributesSchema.parse(JSON.parse(row.attributes));
+	return {
+		id: row.id,
+		handoverDate: row.handover_date,
+		giver: row.giver,
+		receiver: row.receiver,
+		amount: row.amount,
+		depositsAmount: deposits.reduce((total, deposit) => total + deposit.amount, 0),
+		orderIds: deposits.map((deposit) => deposit.order_id),
+		note: row.note
+	};
+}
+
+/**
+ * Every person's entregas in the range, newest first, one page of them, and the totals of every
+ * match. An entrega a Sales rep passes on is one more row: money counts at each hop.
+ */
+export async function listHandovers(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<HandoverList> {
+	requireRole(actor, POLICIES.managesCash);
+	const applied = handoverListFilters(input);
+	const where = handoverListWhere(applied);
+	const { count, totals } = await sumHandoverList(db, where);
+	const { page, pageCount, offset } = paginate(count, applied.page, HANDOVERS_PAGE_SIZE);
+	const { results } = await db
+		.prepare(
+			`select id, handover_date, amount, attributes, note,
+				${employeeNameSql('cash_handovers.employee_id')} as giver,
+				${employeeNameSql(RECEIVER_SQL)} as receiver
+			from cash_handovers where ${where.sql}
+			order by handover_date desc, id desc limit ? offset ?`
+		)
+		.bind(...where.params, HANDOVERS_PAGE_SIZE, offset)
+		.all<HandoverQueryRow>();
+	return {
+		handovers: results.map(toHandoverListRow),
+		count,
+		pageCount,
+		totals,
+		filters: { ...applied, page }
+	};
+}
+
+// How many entregas match, and their totals: every match, whatever the page.
+async function sumHandoverList(
+	db: D1Database,
+	where: { sql: string; params: unknown[] }
+): Promise<{ count: number; totals: HandoverTotals }> {
+	const sums = await db
+		.prepare(
+			`select count(*) as count, coalesce(sum(amount), 0) as amount,
+				coalesce(sum(${DEPOSITS_AMOUNT_SQL}), 0) as deposits_amount
+			from cash_handovers where ${where.sql}`
+		)
+		.bind(...where.params)
+		.first<{ count: number; amount: number; deposits_amount: number }>();
+	const { count, amount, deposits_amount: depositsAmount } = sums!;
+	return { count, totals: { amount, depositsAmount, total: amount + depositsAmount } };
 }
 
 /** A non-manager reads only their own tab. */
@@ -453,6 +598,18 @@ export async function listPeopleWithTab(
 		.map(toPersonWithTab);
 }
 
+/**
+ * The summary of `/caja/entregas`: whoever holds cash or deposits now, by name, those at zero aside.
+ */
+export async function listHoldingPeople(
+	db: D1Database,
+	actor: Actor | null
+): Promise<PersonWithTab[]> {
+	requireRole(actor, POLICIES.managesCash);
+	const people = await readPeopleWithTab(db);
+	return people.filter(isHolding).map(toPersonWithTab);
+}
+
 /** One choice of «Entregó», with the deposits the entrega form ticks. */
 export type Giver = PersonWithTab & { deposits: HeldDeposit[] };
 
@@ -515,7 +672,7 @@ async function readStatement(db: D1Database, query: StatementQuery): Promise<Cas
 		sumPending(db, query.employeeId),
 		listHeldDeposits(db, query.employeeId),
 		listGroups(db, query),
-		listHandovers(db, query)
+		listPersonHandovers(db, query)
 	]);
 	return {
 		employeeId: query.employeeId,

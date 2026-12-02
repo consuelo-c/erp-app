@@ -13,19 +13,18 @@
 	} from '$lib/server/services/cash-handovers';
 
 	// A person's tab: the all-time «Por entregar» and «Depósitos en poder» on top, the deposits by
-	// order, then the range's movements, order by order, and entregas given and received. The range is a GET form, so a
-	// range is a URL. On the manager's screen `person` (the employee) keeps the chosen person in it, and `status` sits by the card's label, the amount
-	// under it. The person's own tab explains the card (`cardHint`) and who records handovers
+	// order, then the range's movements, order by order, and entregas given and received. The range
+	// is a GET form, so a range is a URL. On the manager's screen `status` sits by the card's label,
+	// the amount under it. The person's own tab explains the card (`cardHint`) and who records handovers
 	// (`footnote`).
 	interface Props {
 		statement: CashStatement;
-		person?: number;
 		status?: Snippet;
 		cardHint?: string;
 		footnote?: string;
 	}
 
-	let { statement, person, status, cardHint, footnote }: Props = $props();
+	let { statement, status, cardHint, footnote }: Props = $props();
 
 	// «#1043 · Pago»: the order, or the cuenta de cobro, it belongs to, and what it was. An expense
 	// paid out of the tab has neither: «Insumos · Compra de jabón».
@@ -146,9 +145,6 @@
 {/if}
 
 <form method="get" class="range" onchange={submitOnChange}>
-	{#if undefined !== person}
-		<input type="hidden" name="persona" value={person} />
-	{/if}
 	<Field label="Desde" id="desde">
 		<Input id="desde" name="desde" type="date" value={statement.range.from} />
 	</Field>
