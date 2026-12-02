@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getTodaysDate } from '$lib/datetime';
+import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
@@ -25,7 +25,7 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 };
 
 export const actions: Actions = {
-	// Saved, the giver's tab opens on the handover's day, where it's listed.
+	// Saved, the entregas list opens on the handover's week, where it's listed.
 	default: async ({ locals, platform, request }) => {
 		requireRole(locals.user, POLICIES.managesCash);
 		const db = getDb(platform);
@@ -35,12 +35,8 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
 		}
-		const day = String(formData.get('handover_date'));
-		const query = new URLSearchParams({
-			persona: String(formData.get('employee_id')),
-			desde: day,
-			hasta: day
-		});
+		const weekStart = getWeekStart(String(formData.get('handover_date')));
+		const query = new URLSearchParams({ desde: weekStart, hasta: addDays(weekStart, 6) });
 		redirect(303, `${resolve('/(app)/caja/entregas')}?${query}`);
 	}
 };

@@ -1,29 +1,40 @@
-import { error } from '@sveltejs/kit';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
+import { rememberFilters } from '$lib/server/list-filters';
 import { getDb } from '$lib/server/platform';
-import { getCashStatement, listPeopleWithTab } from '$lib/server/services/cash-handovers';
+import {
+	listHandovers,
+	listHoldingPeople,
+	listPeopleWithTab,
+	listReceivers
+} from '$lib/server/services/cash-handovers';
 import type { PageServerLoad } from './$types';
 
-// The manager's side of each tab. The person and the range live in the URL, `?persona=`,
-// `?desde=` and `?hasta=`: the first person and today by default.
-export const load: PageServerLoad = async ({ locals, platform, url }) => {
+// Who holds what now, then every entrega in the range. The filters live in the URL, so a filtered
+// list can be shared and reloaded: `?desde=`, `?hasta=` (this week by default), `?persona=` (who
+// gave or received) and `?pagina=`, the page shown.
+export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.managesCash);
+	rememberFilters('entregas', url, cookies);
 	const db = getDb(platform);
-	const people = await listPeopleWithTab(db, locals.user);
-	const chosen = url.searchParams.get('persona');
-	const person = people.find(({ employeeId }) => String(employeeId) === chosen) ?? people[0];
-	if (undefined === person) {
-		return { people, person: null, statement: null };
-	}
+	const params = url.searchParams;
 	const input = {
-		employee_id: person.employeeId,
-		from: url.searchParams.get('desde'),
-		to: url.searchParams.get('hasta')
+		from: params.get('desde'),
+		to: params.get('hasta'),
+		person: params.get('persona'),
+		page: params.get('pagina') ?? undefined
 	};
-	const statement = await getCashStatement(db, input, locals.user);
-	if (null === statement) {
-		error(404, 'Esa persona no tiene efectivo por entregar');
-	}
-	return { people, person, statement };
+	const [holding, list, givers, receivers] = await Promise.all([
+		listHoldingPeople(db, locals.user),
+		listHandovers(db, input, locals.user),
+		listPeopleWithTab(db, locals.user),
+		listReceivers(db, locals.user)
+	]);
+	return { holding, ...list, people: choosablePeople([...givers, ...receivers]) };
 };
+
+// «Persona»: whoever can give or receive an entrega, once each, by name.
+function choosablePeople(people: { employeeId: number; name: string }[]) {
+	const byId = new Map(people.map(({ employeeId, name }) => [employeeId, { employeeId, name }]));
+	return [...byId.values()].sort((first, second) => first.name.localeCompare(second.name, 'es'));
+}

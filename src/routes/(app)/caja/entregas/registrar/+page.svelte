@@ -11,7 +11,7 @@
 	const backHref = $derived(
 		null === data.chosen
 			? resolve('/(app)/caja/entregas')
-			: `${resolve('/(app)/caja/entregas')}?${new URLSearchParams({ persona: data.chosen })}`
+			: resolve('/(app)/caja/entregas/[persona]', { persona: data.chosen })
 	);
 </script>
 
