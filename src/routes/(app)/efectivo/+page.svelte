@@ -33,6 +33,7 @@
 	<CashStatementView
 		statement={data.statement}
 		cardHint="Todo el efectivo que has recibido, sin los depósitos, menos lo que ya entregaste."
+		depositsHint="Los depósitos en efectivo que tienes para devolver a los clientes."
 		footnote="Las entregas las registra quien las recibe: un vendedor, el Gerente o el Administrador."
 	/>
 </Screen>
