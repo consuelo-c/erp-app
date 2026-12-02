@@ -96,6 +96,11 @@ const MENU: MenuParent[] = [
 			{ label: 'Planilla horas', href: resolve('/horas/equipo'), policy: 'everyonesHours' },
 			{ label: 'Movimientos caja', href: resolve('/caja'), policy: 'reports' },
 			{
+				label: 'Entregas de efectivo',
+				href: resolve('/reportes/entrega-efectivo'),
+				policy: 'managesCash'
+			},
+			{
 				label: 'Pérdidas y ganancias',
 				href: resolve('/reportes/perdidas-y-ganancias'),
 				policy: 'reports'
