@@ -16,14 +16,13 @@
 	// An entrega de efectivo: the giver's cash and the deposits they hold. «Recibido» starts at the
 	// giver's whole Efectivo por entregar and every deposit ticked; picking another giver starts over.
 	// The drawer picks «Recibió» (`receivers`); a Sales rep receives her own, so it isn't asked.
-	// `returnTo` is the person whose statement the form was opened from, posted as `volver` so the
+	// `chosenGiver` is the person whose statement the form was opened from, posted as `volver` so the
 	// save goes back to it.
 	interface Props {
 		givers: Giver[];
 		receivers?: Receiver[];
 		defaultReceiver?: number | null;
 		chosenGiver?: string | null;
-		returnTo?: string | null;
 		today: string;
 		form: { message?: string; errors?: Record<string, string> } | null;
 	}
@@ -33,7 +32,6 @@
 		receivers,
 		defaultReceiver = null,
 		chosenGiver = null,
-		returnTo = null,
 		today,
 		form
 	}: Props = $props();
@@ -103,8 +101,8 @@
 	<p class="meta">Nadie tiene efectivo ni depósitos por entregar.</p>
 {:else}
 	<form id="handover" method="POST" use:enhance={keepValues}>
-		{#if null !== returnTo}
-			<input type="hidden" name="volver" value={returnTo} />
+		{#if null !== chosenGiver}
+			<input type="hidden" name="volver" value={chosenGiver} />
 		{/if}
 		<div class="form-stack">
 			<Field

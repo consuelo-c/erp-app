@@ -128,11 +128,6 @@ export const DIRECTION_FILTER_LABELS: Record<DirectionFilter, string> = {
 	PICKUPS: 'Recogida'
 };
 
-export const DIRECTION_FILTER_ARROWS: Record<DirectionFilter, string> = {
-	DELIVERIES: '↓',
-	PICKUPS: '↑'
-};
-
 export const MOVER_FILTER_LABELS: Record<MoverFilter, string> = {
 	COMPANY: 'Empresa',
 	CARRIER: 'Transp.',
