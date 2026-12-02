@@ -1,6 +1,7 @@
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
+import ActionMenu from './ActionMenu.svelte';
 import Button from './Button.svelte';
 import Choice from './Choice.svelte';
 import Field from './Field.svelte';
@@ -85,4 +86,36 @@ test('SearchButton reads «Buscar» with a magnifying glass, marked applied with
 	expect(applied).toMatch(/Buscar \(2\)\s*<\/button>/);
 	expect(shown).toContain('aria-expanded="true"');
 	expect(shown).toMatch(/Ocultar búsqueda\s*<\/button>/);
+});
+
+test('ActionMenu: a «…» button, each action a row with its icon and full name, a disabled one disabled', () => {
+	const { body } = render(ActionMenu, {
+		props: {
+			actions: [
+				{ label: 'Imprimir', icon: 'printer', href: '/pedidos/1/impresion' },
+				false,
+				{ label: 'Cancelar pedido', icon: 'close', onclick: () => {} },
+				{ label: 'Registrar pago', icon: 'wallet', href: '/despachos/1/pago', disabled: true }
+			]
+		}
+	});
+	const html = body.replaceAll(/<!--.*?-->/g, '');
+	expect(html).toMatch(
+		/<button[^>]*aria-label="Más acciones"[^>]*>\s*<svg[^>]*><use href="\/icons.svg#more"/
+	);
+	expect(html).toMatch(
+		/<a[^>]*href="\/pedidos\/1\/impresion"[^>]*>\s*<svg[^>]*><use href="\/icons.svg#printer"><\/use><\/svg>\s*Imprimir\s*<\/a>/
+	);
+	expect(html).toMatch(
+		/<button[^>]*>\s*<svg[^>]*><use href="\/icons.svg#close"><\/use><\/svg>\s*Cancelar pedido\s*<\/button>/
+	);
+	expect(html).toMatch(
+		/<button[^>]*disabled[^>]*>\s*<svg[^>]*><use href="\/icons.svg#wallet"><\/use><\/svg>\s*Registrar pago\s*<\/button>/
+	);
+	expect(html).not.toContain('href="/despachos/1/pago"');
+});
+
+test('ActionMenu renders nothing for an empty list', () => {
+	const { body } = render(ActionMenu, { props: { actions: [false] } });
+	expect(body.replaceAll(/<!--.*?-->/g, '').trim()).toBe('');
 });

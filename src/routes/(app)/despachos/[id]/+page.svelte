@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { online } from 'svelte/reactivity/window';
+	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
@@ -58,9 +59,34 @@
 	// every page that needs the server disabled. The browser's own events say so; nothing polls.
 	const isOffline = $derived(null !== data.capturedAt || !online.current);
 
-	function onlineHref(href: string): string | undefined {
-		return isOffline ? undefined : href;
-	}
+	// The header's «…» menu. Each one needs the server: offline it's there, greyed and disabled.
+	// «Registrar pago» only as loaded with signal, and only with something to collect or give back.
+	const menuActions: (MenuAction | false)[] = $derived([
+		{
+			label: 'Imprimir pedido',
+			icon: 'printer',
+			href: keepOrigin(resolve('/(app)/despachos/[id]/impresion', { id })),
+			disabled: isOffline
+		},
+		{
+			label: 'Historial',
+			icon: 'file',
+			href: keepOrigin(resolve('/(app)/despachos/[id]/historial', { id })),
+			disabled: isOffline
+		},
+		!!data.paymentConcepts?.length && {
+			label: 'Registrar pago',
+			icon: 'wallet',
+			href: keepOrigin(resolve('/(app)/despachos/[id]/pago', { id })),
+			disabled: isOffline
+		},
+		isIncidentReportable(order) && {
+			label: 'Reportar novedad',
+			icon: 'alert',
+			href: keepOrigin(resolve('/(app)/despachos/[id]/novedad', { id })),
+			disabled: isOffline
+		}
+	]);
 
 	// Ticking lines while picking, loading or picking up: only while there's a next step, kept on this
 	// phone. A new status re-reads an empty list, so each stage counts from zero.
@@ -206,27 +232,14 @@
 	{#snippet header()}
 		<ScreenHeader title="Pedido #{order.id}" {backHref}>
 			{#snippet actions()}
-				<IconButton
-					icon="printer"
-					size="lg"
-					label="Imprimir pedido"
-					href={onlineHref(keepOrigin(resolve('/(app)/despachos/[id]/impresion', { id })))}
-					disabled={isOffline}
-				/>
-				<IconButton
-					icon="file"
-					size="lg"
-					label="Historial"
-					href={onlineHref(keepOrigin(resolve('/(app)/despachos/[id]/historial', { id })))}
-					disabled={isOffline}
-				/>
+				<span class="badges">
+					<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
+					{#if order.hasIncident}
+						<Badge tone="error">Con novedad</Badge>
+					{/if}
+				</span>
+				<ActionMenu actions={menuActions} />
 			{/snippet}
-			<span class="badges">
-				<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
-				{#if order.hasIncident}
-					<Badge tone="error">Con novedad</Badge>
-				{/if}
-			</span>
 		</ScreenHeader>
 	{/snippet}
 
@@ -385,33 +398,14 @@
 		/>
 	{/if}
 
-	<div class="screen__action">
-		<!-- Only as loaded with signal, and only with something to collect or give back. -->
-		{#if data.paymentConcepts?.length}
-			<Button
-				variant="secondary"
-				href={onlineHref(keepOrigin(resolve('/(app)/despachos/[id]/pago', { id })))}
-				disabled={isOffline}
-			>
-				Registrar pago
-			</Button>
-		{/if}
-		{#if isIncidentReportable(order)}
-			<Button
-				variant="secondary"
-				href={onlineHref(keepOrigin(resolve('/(app)/despachos/[id]/novedad', { id })))}
-				disabled={isOffline}
-			>
-				Reportar novedad
-			</Button>
-		{/if}
-		{#if nextStatus}
-			{@const to = nextStatus}
+	{#if nextStatus}
+		{@const to = nextStatus}
+		<div class="screen__action">
 			<Button size="xl" type="button" disabled={isOffline} onclick={() => startAdvance(to)}>
 				Marcar como {ORDER_STATUS_LABELS[to]}
 			</Button>
-		{/if}
-	</div>
+		</div>
+	{/if}
 </Screen>
 
 {#if nextStatus}

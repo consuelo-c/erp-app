@@ -5,10 +5,12 @@
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -37,6 +39,7 @@
 	let { data, form }: PageProps = $props();
 
 	const order = $derived(data.order);
+	const id = $derived(String(order.id));
 	const delivery = $derived(order.delivery);
 	const pickup = $derived(order.pickup);
 	// «Depósito recibido» and what the order owes, or is owed when cancelled, for the incidents' line.
@@ -129,6 +132,51 @@
 		isCancelOpen = true;
 	}
 
+	// The header's «…» menu: what the role and the order's state allow, as before.
+	const menuActions: (MenuAction | false)[] = $derived([
+		{
+			label: 'Imprimir',
+			icon: 'printer',
+			href: resolve('/(app)/pedidos/[id]/impresion', { id })
+		},
+		{ label: 'Historial', icon: 'file', href: resolve('/(app)/pedidos/[id]/historial', { id }) },
+		!!data.publicToken && {
+			label: 'Copiar enlace del cliente',
+			icon: 'copy',
+			onclick: () => data.publicToken && copyClientLink(data.publicToken)
+		},
+		// A cancelled order is never delivered: Despachos has nothing to do with it, unless it was
+		// cancelled on its way and came back, maybe damaged.
+		('CANCELLED' !== order.status || isCancelledOnItsWay(order.cancellation)) && {
+			label: 'Ver en Despachos',
+			icon: 'truck',
+			href: resolve('/(app)/despachos/[id]', { id })
+		},
+		canEdit && {
+			label: 'Editar',
+			icon: 'edit',
+			href: resolve('/(app)/pedidos/[id]/editar', { id })
+		},
+		// Products already at the client's, kept for more days: a new order.
+		canExtend && {
+			label: 'Crear extensión',
+			icon: 'calendar-plus',
+			href: resolve('/(app)/pedidos/[id]/extension', { id })
+		},
+		// In any state: a cancelled order booked again, or a past event repeated, is a new quote.
+		{
+			label: 'Cotizar de nuevo',
+			icon: 'repeat',
+			href: `${resolve('/(app)/cotizaciones/nueva')}?pedido=${id}`
+		},
+		data.canIssueReceivable && {
+			label: 'Emitir cuenta de cobro',
+			icon: 'receipt',
+			href: `${resolve('/(app)/cuentas-de-cobro/nueva')}?pedido=${id}`
+		},
+		canCancel && { label: 'Cancelar pedido', icon: 'ban', onclick: startCancel }
+	]);
+
 	// Each dialog saves on its own and closes once saved; a refusal keeps it open with its message.
 	function closeOnSuccess(close: () => void): SubmitFunction {
 		return () =>
@@ -183,40 +231,14 @@
 	{#snippet header()}
 		<ScreenHeader title="Pedido #{order.id}" backHref={resolve('/pedidos')}>
 			{#snippet actions()}
-				<IconButton
-					icon="printer"
-					label="Imprimir"
-					href={resolve('/(app)/pedidos/[id]/impresion', { id: String(order.id) })}
-				/>
-				<IconButton
-					icon="file"
-					label="Historial"
-					href={resolve('/(app)/pedidos/[id]/historial', { id: String(order.id) })}
-				/>
-				{#if data.publicToken}
-					{@const token = data.publicToken}
-					<IconButton
-						icon="copy"
-						label="Copiar enlace del cliente"
-						onclick={() => copyClientLink(token)}
-					/>
-				{/if}
-				<!-- A cancelled order is never delivered: Despachos has nothing to do with it, unless it was
-				     cancelled on its way and came back, maybe damaged. -->
-				{#if 'CANCELLED' !== order.status || isCancelledOnItsWay(order.cancellation)}
-					<IconButton
-						icon="truck"
-						label="Ver en Despachos"
-						href={resolve('/(app)/despachos/[id]', { id: String(order.id) })}
-					/>
-				{/if}
+				<span class="badges">
+					<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
+					{#if order.hasIncident}
+						<Badge tone="error">Con novedad</Badge>
+					{/if}
+				</span>
+				<ActionMenu actions={menuActions} />
 			{/snippet}
-			<span class="badges">
-				<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
-				{#if order.hasIncident}
-					<Badge tone="error">Con novedad</Badge>
-				{/if}
-			</span>
 		</ScreenHeader>
 	{/snippet}
 
@@ -388,53 +410,23 @@
 		/>
 	{/if}
 
-	<h2 class="section-title">Pagos</h2>
-	<PaymentList payments={order.payments} />
-
 	<!-- Payments are recorded in any state, a cancelled order's refunds included. -->
-	<div class="screen__action">
-		{#if canEdit}
-			<Button
-				variant="secondary"
-				href={resolve('/(app)/pedidos/[id]/editar', { id: String(order.id) })}
-			>
-				Editar
-			</Button>
-		{/if}
-		<!-- Products already at the client's, kept for more days: a new order. -->
-		{#if canExtend}
-			<Button
-				variant="secondary"
-				href={resolve('/(app)/pedidos/[id]/extension', { id: String(order.id) })}
-			>
-				Crear extensión
-			</Button>
-		{/if}
-		{#if canCancel}
-			<span class="actions__cancel">
-				<Button variant="secondary" onclick={startCancel}>Cancelar pedido</Button>
-			</span>
-		{/if}
-		<!-- In any state: a cancelled order booked again, or a past event repeated, is a new quote. -->
-		<Button variant="secondary" href="{resolve('/(app)/cotizaciones/nueva')}?pedido={order.id}">
-			Cotizar de nuevo
-		</Button>
-		{#if data.canIssueReceivable}
-			<Button
-				variant="secondary"
-				href="{resolve('/(app)/cuentas-de-cobro/nueva')}?pedido={order.id}"
-			>
-				Emitir cuenta de cobro
-			</Button>
-		{/if}
+	<div class="payments__heading">
+		<h2 class="section-title">Pagos</h2>
 		{#if canRecordPayment}
 			<Button
+				size="sm"
+				inline
 				variant={isPaymentNext ? 'primary' : 'secondary'}
 				href={resolve('/(app)/pedidos/[id]/pago', { id: String(order.id) })}
 			>
+				<Icon name="wallet" />
 				Registrar pago
 			</Button>
 		{/if}
+	</div>
+	<div class="payments">
+		<PaymentList payments={order.payments} />
 	</div>
 
 	{#if copyNotice}
@@ -566,8 +558,21 @@
 		margin: var(--space-3) 0 var(--space-11);
 	}
 
-	.actions__cancel :global(.btn) {
-		color: var(--error-fg);
+	/* Room above «Pagos» and below its list, so the screen's end doesn't feel cut off. */
+	.payments__heading {
+		display: flex;
+		gap: var(--space-6);
+		align-items: center;
+		padding-top: var(--space-11);
+		margin-bottom: var(--space-5);
+	}
+
+	.payments__heading .section-title {
+		margin: 0;
+	}
+
+	.payments {
+		padding-bottom: var(--space-14);
 	}
 
 	/* Sticks to the bottom of the scrolling body, above the bottom bar, wherever it's scrolled. */

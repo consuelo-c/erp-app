@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge, { QUOTE_STATE_TONES } from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
@@ -38,6 +37,40 @@
 		clearTimeout(copyTimer);
 		copyTimer = setTimeout(() => (copyNotice = null), 3000);
 	}
+
+	// The header's «…» menu: Editar and «Convertir en pedido» only while the quote is open.
+	const menuActions: (MenuAction | false)[] = $derived([
+		{
+			label: 'Imprimir',
+			icon: 'printer',
+			href: resolve('/(app)/cotizaciones/[id]/impresion', { id })
+		},
+		{
+			label: 'Historial',
+			icon: 'file',
+			href: resolve('/(app)/cotizaciones/[id]/historial', { id })
+		},
+		!!data.publicToken && {
+			label: 'Copiar enlace del cliente',
+			icon: 'copy',
+			onclick: () => data.publicToken && copyClientLink(data.publicToken)
+		},
+		isOpen && {
+			label: 'Editar',
+			icon: 'edit',
+			href: resolve('/(app)/cotizaciones/[id]/editar', { id })
+		},
+		{
+			label: 'Duplicar',
+			icon: 'copy-plus',
+			href: `${resolve('/cotizaciones/nueva')}?desde=${id}`
+		},
+		isOpen && {
+			label: 'Convertir en pedido',
+			icon: 'file-check',
+			href: `${resolve('/pedidos/nuevo')}?cotizacion=${id}`
+		}
+	]);
 </script>
 
 <svelte:head>
@@ -48,26 +81,9 @@
 	{#snippet header()}
 		<ScreenHeader title="Cotización #{quote.id}" backHref={resolve('/cotizaciones')}>
 			{#snippet actions()}
-				<IconButton
-					icon="printer"
-					label="Imprimir"
-					href={resolve('/(app)/cotizaciones/[id]/impresion', { id })}
-				/>
-				<IconButton
-					icon="file"
-					label="Historial"
-					href={resolve('/(app)/cotizaciones/[id]/historial', { id })}
-				/>
-				{#if data.publicToken}
-					{@const token = data.publicToken}
-					<IconButton
-						icon="copy"
-						label="Copiar enlace del cliente"
-						onclick={() => copyClientLink(token)}
-					/>
-				{/if}
+				<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
+				<ActionMenu actions={menuActions} />
 			{/snippet}
-			<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
 		</ScreenHeader>
 	{/snippet}
 
@@ -173,19 +189,6 @@
 			<span>{formatPesos(quote.quoteTotal)}</span>
 		</li>
 	</ul>
-
-	<!-- «Convertir en pedido», the main one, last. -->
-	<div class="screen__action">
-		{#if isOpen}
-			<Button variant="secondary" href={resolve('/(app)/cotizaciones/[id]/editar', { id })}>
-				Editar
-			</Button>
-		{/if}
-		<Button variant="secondary" href="{resolve('/cotizaciones/nueva')}?desde={id}">Duplicar</Button>
-		{#if isOpen}
-			<Button href="{resolve('/pedidos/nuevo')}?cotizacion={id}">Convertir en pedido</Button>
-		{/if}
-	</div>
 
 	{#if copyNotice}
 		<p class="copy-notice" role="status">{copyNotice}</p>

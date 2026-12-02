@@ -39,7 +39,13 @@
 		| 'cutlery'
 		| 'plate'
 		| 'cloche'
-		| 'sparkles';
+		| 'sparkles'
+		| 'calendar-plus'
+		| 'repeat'
+		| 'receipt'
+		| 'ban'
+		| 'copy-plus'
+		| 'file-check';
 
 	interface Props {
 		name: IconName;
