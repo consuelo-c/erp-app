@@ -489,6 +489,56 @@ A bug, a request from the client, or a small change outside a phase:
 > [!TIP]
 > `gh issue list --label wayfinder:map` lists the maps; `gh issue list --milestone "Phase NN"` shows what is left in a phase.
 
+## Test with the sample data
+
+In development, `npm run db:seed` (or `npm run db:reset`) loads `scripts/sample-data.sql` into the local D1, after the settings and the catalog. Everything lives in **October 2026**, read as if today were **Wednesday 14 October**: open each screen on those dates, not on today's.
+
+### Logins
+
+| Login           | Role          | Employee               |
+| --------------- | ------------- | ---------------------- |
+| `admin`         | Administrator | none                   |
+| `gerente`       | Manager       | Gloria Patricia Arango |
+| `representante` | Sales         | Natalia Cardona        |
+| `bodega`        | Warehouse     | Jhon Fredy Osorio      |
+| `conductor`     | Driver        | Luis Alberto Mejía     |
+
+The sample logins have no password. Sign in as `admin` (see [Create the `admin` password](#create-the-admin-password)) and give each one a password in _Logins → login → Cambiar contraseña_.
+
+### Where the data is
+
+| Module               | Dates                                                  | Where to look                                                           |
+| -------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Orders and Despachos | 55 orders, deliveries and pickups from 1 to 18 October | `/pedidos`, `/despachos` (move to the day), `/pedidos/disponibilidad`   |
+| Inventory counts     | Two pending counts and one rejected count              | `/inventario`                                                           |
+| Quotes               | Six quotes, created from 10 September to 14 October    | `/cotizaciones`                                                         |
+| Cuentas de cobro     | Nº 4794 to 4796, issued from 9 to 14 October           | `/cuentas-de-cobro`                                                     |
+| Caja                 | Movements from 22 September to 20 October              | `/caja` (Reportes → Movimientos caja), `/reportes/perdidas-y-ganancias` |
+| Entregas de efectivo | 22 entregas from 9 to 15 October                       | `/entrega-efectivo`, `/reportes/entrega-efectivo`, `/efectivo`          |
+| Hours and payroll    | Punches from 10 to 18 October                          | `/horas` (the week of Monday 12), `/nomina` (Saturday 10 to Friday 16)  |
+
+Details worth knowing:
+
+- **Orders.** Statuses read as of Wednesday 14: orders picked up before it are completed, after it confirmed, and a few are cancelled. #1043, #1047 (delivered, to try editing and an extension) and #1051 are the Design Brief's. #1043 and #1031 deliver at the same date and time, and chairs and tables are short on Friday 16, so each warning shows. Monday 12 is a holiday with trips.
+- **Cuentas de cobro.** Postobón's. Nº 4794 bills #1060 and #1061 and is unpaid; Nº 4795 (#1073) was paid and then the order was cancelled, so it reads «Anulada»; Nº 4796 (#1074) has an advance and prints «ABONOS» and «SALDO A PAGAR». #1072 is unbilled, to try «Emitir cuenta de cobro». The next one issued is Nº 4797.
+- **Entregas de efectivo.** `/entrega-efectivo` shows Luis with $120.400 and Natalia with $60.000 to hand in. `/reportes/entrega-efectivo` over October has two pages. One entrega has no receiver, so it reads «Caja». #1043's $200.000 deposit goes from Luis to Natalia on 13 October and from Natalia to Gloria on 14 October. Sign in as `conductor` or `representante` and set `/efectivo`'s range to October to see their own tab.
+- **Payroll.** Nobody has a settlement: Nómina works out the draft for the week of Saturday 10 when it opens. That week fills every overtime and surcharge row: night work, daytime and night overtime, recargo festivo on Sunday 11 and Monday 12, and holiday overtime. Nobody punched on Thursday 15.
+
+### Printouts
+
+The half-letter printouts (Remisión and quote) place the lines in two columns. These sample documents test the page breaks:
+
+| Document    | Lines | Sheets                                                 |
+| ----------- | ----- | ------------------------------------------------------ |
+| Quote #4    | 20    | One. The longest document that fits on one sheet       |
+| Order #1075 | 20    | Two. The totals and signature move to the second sheet |
+| Order #1076 | 30    | Two. The totals and signature move to the second sheet |
+| Quote #5    | 30    | Two. The totals move to the second sheet               |
+| Order #1077 | 50    | Two                                                    |
+| Quote #6    | 50    | Two                                                    |
+
+The other orders and quotes fit on one sheet.
+
 ## Create the `admin` password
 
 Locally, `npm run dev` looks for these values in the environment variables or in `.dev.vars`.
