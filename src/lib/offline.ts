@@ -4,9 +4,9 @@
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 import {
+	ALL_DISPATCH_FILTERS,
 	DIRECTION_FILTERS,
 	MOVER_FILTERS,
-	NO_DISPATCH_FILTERS,
 	type DispatchFilters
 } from './dispatch';
 import type { DispatchDay } from './server/services/dispatch';
@@ -154,21 +154,22 @@ export function saveChecklist(orderId: string, status: string, lines: string[]):
 	}
 }
 
-// Despachos' two chip rows, kept on the phone across days and reopenings until logging out.
+// Despachos' five tiles, kept on the phone across days and reopenings until logging out.
 export const DISPATCH_FILTERS_KEY = 'despachos-filtros';
 
+// A Phase 30 value ({direction, mover}) doesn't fit, so it reads as every tile ticked.
 const dispatchFiltersSchema = z.object({
-	direction: z.enum(DIRECTION_FILTERS),
-	mover: z.enum(MOVER_FILTERS)
+	directions: z.array(z.enum(DIRECTION_FILTERS)),
+	movers: z.array(z.enum(MOVER_FILTERS))
 });
 
-/** The saved filters; missing, malformed or unknown ones are no filter. */
+/** The saved tiles; missing, malformed or unknown ones are every tile ticked. */
 export function readDispatchFilters(raw: string | null): DispatchFilters {
 	try {
 		const filters = dispatchFiltersSchema.safeParse(JSON.parse(raw ?? 'null'));
-		return filters.success ? filters.data : NO_DISPATCH_FILTERS;
+		return filters.success ? filters.data : ALL_DISPATCH_FILTERS;
 	} catch {
-		return NO_DISPATCH_FILTERS;
+		return ALL_DISPATCH_FILTERS;
 	}
 }
 
@@ -176,7 +177,7 @@ export function loadDispatchFilters(): DispatchFilters {
 	try {
 		return readDispatchFilters(localStorage.getItem(DISPATCH_FILTERS_KEY));
 	} catch {
-		return NO_DISPATCH_FILTERS;
+		return ALL_DISPATCH_FILTERS;
 	}
 }
 
@@ -184,6 +185,6 @@ export function saveDispatchFilters(filters: DispatchFilters): void {
 	try {
 		localStorage.setItem(DISPATCH_FILTERS_KEY, JSON.stringify(filters));
 	} catch {
-		// Not kept this time: the chips still filter until a reload.
+		// Not kept this time: the tiles still filter until a reload.
 	}
 }

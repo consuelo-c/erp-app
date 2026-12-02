@@ -121,17 +121,21 @@ export const DELIVERY_PERIOD_LABELS: Record<DeliveryPeriod, string> = {
 	ALL: 'Todas'
 };
 
-// Despachos' chip rows: which way the products go, and who moves them.
+// Despachos' tiles, short enough for five in a row at 360px: which way the products go, under its
+// arrow, and who moves them.
 export const DIRECTION_FILTER_LABELS: Record<DirectionFilter, string> = {
-	ALL: 'Todas',
-	DELIVERIES: 'Entregas',
-	PICKUPS: 'Recogidas'
+	DELIVERIES: 'Entrega',
+	PICKUPS: 'Recogida'
+};
+
+export const DIRECTION_FILTER_ARROWS: Record<DirectionFilter, string> = {
+	DELIVERIES: '↓',
+	PICKUPS: '↑'
 };
 
 export const MOVER_FILTER_LABELS: Record<MoverFilter, string> = {
-	ALL: 'Todos',
 	COMPANY: 'Empresa',
-	CARRIER: 'Transportador',
+	CARRIER: 'Transp.',
 	CLIENT: 'Cliente'
 };
 
