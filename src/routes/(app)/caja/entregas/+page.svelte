@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import ActionMenu from '$lib/components/ActionMenu.svelte';
 	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
+	import PrototypeSwitcher from '$lib/components/PrototypeSwitcher.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import SearchButton from '$lib/components/SearchButton.svelte';
@@ -41,6 +41,17 @@
 		const pages = 1 < data.pageCount ? ` · página ${filters.page} de ${data.pageCount}` : '';
 		return `${period} · ${count}${pages}`;
 	});
+
+	// PROTOTYPE (#796), throwaway: where «Buscar» and the count sit against «Por entregar ahora».
+	const VARIANTS = {
+		['A']: 'Buscar arriba, resumen debajo',
+		['B']: 'Lista primero, resumen al final',
+		['C']: 'Resumen en fichas bajo Buscar'
+	};
+	const variant = $derived(page.url.searchParams.get('variant') ?? 'A');
+	const holdingTotal = $derived(
+		data.holding.reduce((sum, person) => sum + Math.max(0, person.pending) + person.depositsHeld, 0)
+	);
 
 	let isSheetOpen = $state(false);
 	let areFiltersShown = $state(false);
@@ -104,22 +115,38 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Entregas de efectivo">
-			{#snippet actions()}
-				<ActionMenu
-					actions={[
-						{
-							label: 'Registrar entrega',
-							icon: 'wallet',
-							href: resolve('/(app)/caja/entregas/registrar')
-						}
-					]}
-				/>
-			{/snippet}
-		</ScreenHeader>
+		<ScreenHeader title="Entregas de efectivo" />
 	{/snippet}
 
+	{#if 'A' === variant}
+		{@render toolbar()}
+		{@render holding()}
+		<h2 class="section-title">Entregas</h2>
+		{@render list()}
+	{:else if 'B' === variant}
+		{@render toolbar()}
+		{@render list()}
+		<h2 class="section-title holding-after">Por entregar ahora</h2>
+		{@render holdingRows()}
+	{:else}
+		{@render toolbar()}
+		{@render holdingTiles()}
+		{@render list()}
+	{/if}
+
+	<div class="screen__action">
+		<Button href={resolve('/(app)/caja/entregas/registrar')}>Registrar entrega</Button>
+	</div>
+</Screen>
+
+<PrototypeSwitcher variants={VARIANTS} />
+
+{#snippet holding()}
 	<h2 class="section-title">Por entregar ahora</h2>
+	{@render holdingRows()}
+{/snippet}
+
+{#snippet holdingRows()}
 	{#if 0 === data.holding.length}
 		<p class="meta holding-none">Nadie tiene efectivo ni depósitos por entregar.</p>
 	{:else}
@@ -142,8 +169,33 @@
 			{/each}
 		</ul>
 	{/if}
+{/snippet}
 
-	<h2 class="section-title">Entregas</h2>
+{#snippet holdingTiles()}
+	{#if 0 === data.holding.length}
+		<p class="meta tiles-none">Nadie tiene efectivo ni depósitos por entregar.</p>
+	{:else}
+		<p class="meta tiles-title">Por entregar ahora · {formatPesos(holdingTotal)}</p>
+		<ul class="tiles">
+			{#each data.holding as person (person.employeeId)}
+				<li>
+					<a
+						class="tile"
+						href={resolve('/(app)/caja/entregas/[persona]', {
+							persona: String(person.employeeId)
+						})}
+					>
+						<b>{person.name}</b>
+						<span>Efectivo {formatBalance(person.pending)}</span>
+						<span class="meta">Depósitos {formatPesos(person.depositsHeld)}</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
+{#snippet toolbar()}
 	<div class="toolbar phone-only">
 		<SearchButton appliedCount={applied.length} onclick={() => (isSheetOpen = true)} />
 		<span class="meta">{countLabel}</span>
@@ -171,7 +223,9 @@
 			</form>
 		{/if}
 	</div>
+{/snippet}
 
+{#snippet list()}
 	{#if 0 === data.handovers.length}
 		<div class="none">
 			<p>Ninguna entrega en estas fechas.</p>
@@ -255,7 +309,7 @@
 			<Pagination current={filters.page} count={data.pageCount} href={pageHref} />
 		</div>
 	{/if}
-</Screen>
+{/snippet}
 
 <BottomSheet bind:open={isSheetOpen} title="Buscar">
 	<form method="GET" data-sveltekit-noscroll onsubmit={() => (isSheetOpen = false)}>
@@ -302,6 +356,45 @@
 		flex-direction: column;
 		align-items: flex-end;
 		font-variant-numeric: tabular-nums;
+	}
+
+	/* PROTOTYPE (#796) variants */
+	.holding-after {
+		margin-top: var(--space-9);
+	}
+
+	.tiles-title,
+	.tiles-none {
+		margin-bottom: var(--space-3);
+	}
+
+	.tiles-none {
+		margin-bottom: var(--space-9);
+	}
+
+	.tiles {
+		display: flex;
+		gap: var(--space-4);
+		padding: 0 0 var(--space-3);
+		margin: 0 0 var(--space-8);
+		overflow-x: auto;
+		list-style: none;
+		scroll-snap-type: x mandatory;
+	}
+
+	.tile {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		min-width: 150px;
+		padding: var(--space-4) var(--space-5);
+		font-variant-numeric: tabular-nums;
+		color: inherit;
+		white-space: nowrap;
+		text-decoration: none;
+		scroll-snap-align: start;
+		border: var(--border-w-hair) solid var(--border-default);
+		border-radius: var(--radius-md);
 	}
 
 	.toolbar {
