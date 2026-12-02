@@ -1,5 +1,6 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
+import { DEDUCTION_LABELS, EARNING_LABELS } from '$lib/labels';
 import Page from './+page@.svelte';
 
 const receipt = {
@@ -76,4 +77,25 @@ test('a slip stored before recargo festivo prints without its rows; one with the
 	expect(render(Page, { props: { data: { receipt: newer } } as never }).body).toContain(
 		'Recargo festivo'
 	);
+});
+
+test('a slip with every earnings and deductions row prints them all, then the signature and «Elaboró»', () => {
+	const earnings = Object.keys(EARNING_LABELS).map((concept) => ({
+		concept,
+		qty: 1,
+		derivedQty: null,
+		amount: 1000
+	}));
+	const deductions = Object.keys(DEDUCTION_LABELS).map((concept) => ({
+		concept,
+		amount: 500,
+		description: 'OTHER' === concept ? 'Uniforme' : null
+	}));
+	const full = { ...receipt, draft: { ...receipt.draft, earnings, deductions } };
+	const { body } = render(Page, { props: { data: { receipt: full } } as never });
+	expect(earnings).toHaveLength(11);
+	for (const label of [...Object.values(EARNING_LABELS), ...Object.values(DEDUCTION_LABELS)]) {
+		expect(body).toContain(label);
+	}
+	expect(body).toMatch(/Total deducciones[\s\S]*Firma del trabajador[\s\S]*Elaboró: gerente/);
 });

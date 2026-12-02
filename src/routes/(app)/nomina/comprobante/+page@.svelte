@@ -84,8 +84,10 @@
 			</div>
 		</div>
 
-		<div class="print-band">
-			<div>
+		<!-- Each column ends on its spacer and its closing part, so the signature rises into the room
+		the short deductions column leaves instead of being pushed past the half sheet. -->
+		<div class="print-band print-body">
+			<div class="print-column">
 				<table class="print-table">
 					<thead>
 						<tr><th>DEVENGADOS</th><th class="num">Cant.</th><th class="num">Valor</th></tr>
@@ -103,8 +105,13 @@
 				<div class="print-row print-row--strong">
 					<span>Total devengado</span><span>{formatPesos(draft.totalEarnings)}</span>
 				</div>
+				<div class="print-spacer"></div>
+				<div class="print-net print-close">
+					<span>Neto a pagar</span><span class="print-net__amount">{formatPesos(draft.netPay)}</span
+					>
+				</div>
 			</div>
-			<div>
+			<div class="print-column">
 				<table class="print-table">
 					<thead>
 						<tr><th>DEDUCCIONES</th><th class="num">Valor</th></tr>
@@ -124,23 +131,16 @@
 				<div class="print-row print-row--strong">
 					<span>Total deducciones</span><span>{formatPesos(draft.totalDeductions)}</span>
 				</div>
-			</div>
-		</div>
-
-		<div class="print-spacer"></div>
-
-		<div class="print-band print-close">
-			<div class="print-net">
-				<span>Neto a pagar</span><span class="print-net__amount">{formatPesos(draft.netPay)}</span>
-			</div>
-			<div>
-				<p class="print-received">
-					Recibí a satisfacción el pago de la liquidación arriba descrita.
-				</p>
-				<div class="signature">
-					Firma del trabajador · C.C. {formatIdNumber(payment.employeeIdNumber)}
+				<div class="print-spacer"></div>
+				<div class="print-close">
+					<p class="print-received">
+						Recibí a satisfacción el pago de la liquidación arriba descrita.
+					</p>
+					<div class="signature">
+						Firma del trabajador · C.C. {formatIdNumber(payment.employeeIdNumber)}
+					</div>
+					<div class="print-small print-prepared">Elaboró: {payment.preparedBy}</div>
 				</div>
-				<div class="print-small print-prepared">Elaboró: {payment.preparedBy}</div>
 			</div>
 		</div>
 	</article>
@@ -228,8 +228,18 @@
 		max-width: 240px;
 	}
 
+	/* The tables' band takes the sheet's remaining height; its columns stretch to it. */
+	.print-body {
+		flex: 1;
+		align-items: stretch;
+	}
+
+	.print-column {
+		display: flex;
+		flex-direction: column;
+	}
+
 	.print-close {
-		align-items: end;
 		margin-top: var(--space-6);
 	}
 
@@ -298,8 +308,10 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* Only the room left over: it shrinks to nothing before the closing part moves. */
 	.print-spacer {
-		flex: 1;
+		flex: 1 1 0;
+		min-height: 0;
 	}
 
 	.print-received {
