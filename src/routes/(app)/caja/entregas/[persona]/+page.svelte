@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import ActionMenu from '$lib/components/ActionMenu.svelte';
 	import Badge from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import CashStatementView from '../../../efectivo/CashStatementView.svelte';
@@ -18,7 +18,21 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title={data.person.name} backHref={resolve('/(app)/caja/entregas')} />
+		<ScreenHeader title={data.person.name} backHref={resolve('/(app)/caja/entregas')}>
+			{#snippet actions()}
+				<ActionMenu
+					actions={[
+						{
+							label: 'Registrar entrega',
+							icon: 'wallet',
+							href: `${resolve('/(app)/caja/entregas/registrar')}?${new URLSearchParams({
+								persona: String(data.person.employeeId)
+							})}`
+						}
+					]}
+				/>
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	<CashStatementView statement={data.statement}>
@@ -28,15 +42,4 @@
 			{/if}
 		{/snippet}
 	</CashStatementView>
-
-	<div class="screen__action">
-		<Button
-			variant="secondary"
-			href="{resolve('/(app)/caja/entregas/registrar')}?{new URLSearchParams({
-				persona: String(data.person.employeeId)
-			})}"
-		>
-			Registrar entrega
-		</Button>
-	</div>
 </Screen>

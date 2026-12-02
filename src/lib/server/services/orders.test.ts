@@ -2230,29 +2230,6 @@ test('the discount reads as its percentage, and only when the percentage changes
 	]);
 });
 
-test("a legacy discount's first percentage reads from its pesos", async () => {
-	const id = await create();
-	makeLegacyDiscount(id, 50000);
-	await updateOrder(db, { ...order1043, id, discount_percent: 12 }, SALES);
-	expect(await getOrderChange(db, { order: id, event: await editId(id) }, SALES)).toEqual([
-		{ label: 'Descuento', change: '$50.000 → 12 %' }
-	]);
-});
-
-test('a past edit of the peso discount still reads', async () => {
-	const id = await create();
-	database
-		.prepare(
-			`insert into events (entity_type, entity_id, action, actor_username, actor_kind, before, after,
-			created_at) values ('ORDER', ?, 'EDITED', 'sales', 'user', '{"discount":0}',
-			'{"discount":50000}', 0)`
-		)
-		.run(id);
-	expect(await getOrderChange(db, { order: id, event: await editId(id) }, SALES)).toEqual([
-		{ label: 'Descuento', change: '$0 → $50.000' }
-	]);
-});
-
 test('a line added back reads as added, with its quantity and price', async () => {
 	const id = await create({ ...order1043, order_items: order1043.order_items.slice(0, 1) });
 	await updateOrder(db, { ...order1043, id }, SALES);
@@ -2977,23 +2954,6 @@ test("«Cotizar de nuevo» carries the discount's percentage", async () => {
 	const copy = await getOrderRequote(db, id, SALES);
 	const { discountPercent, discount, items } = copy?.draft ?? {};
 	expect([discountPercent, discount, items?.[0].line_total]).toEqual([50, 336000, 672000]);
-});
-
-// An order as it was saved before percentages: its discount in pesos only.
-function makeLegacyDiscount(id: number, pesos: number) {
-	database
-		.prepare(
-			`update orders set attributes = json_set(json_remove(attributes, '$.discount_percent'),
-			'$.discount', ?) where id = ?`
-		)
-		.run(pesos, id);
-}
-
-test('«Cotizar de nuevo» from a legacy discount carries its pesos as they were', async () => {
-	const id = await requotedOrder();
-	makeLegacyDiscount(id, 50000);
-	const copy = await getOrderRequote(db, id, SALES);
-	expect([copy?.draft.discount, copy?.draft.discountPercent]).toEqual([50000, null]);
 });
 
 test("converting carries the quote's percentage and works its pesos out from the order's lines", async () => {

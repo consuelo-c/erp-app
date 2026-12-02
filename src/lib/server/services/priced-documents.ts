@@ -69,7 +69,7 @@ export const discountAttributesShape = {
 	discount: pesosSchema.optional()
 };
 
-export type DiscountAttributes = { discount_percent?: number; discount?: number };
+export type DiscountAttributes = z.infer<z.ZodObject<typeof discountAttributesShape>>;
 
 /** A document's discount, read from its parsed `attributes`. */
 export type DocumentDiscount = {

@@ -10,7 +10,12 @@ import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, type Row } from '../audit';
 import { invalid, messageRefusal, type SaveResult } from '../result';
-import { deriveOvertime, type DayPunches, type OvertimeMinutes } from '../overtime';
+import {
+	deriveOvertime,
+	HOUR_ROW_SOURCES,
+	type DayPunches,
+	type OvertimeMinutes
+} from '../overtime';
 import {
 	calculateSettlement,
 	getExtraHoursRange,
@@ -60,15 +65,10 @@ const PAYROLL_SETTINGS = [
 type PayrollSettings = SettingValues<(typeof PAYROLL_SETTINGS)[number]>;
 
 // Each hours row and the derivation's row it comes from.
-const DERIVED_ROWS: Record<HourConcept, keyof OvertimeMinutes> = {
-	HOLIDAY_SURCHARGE: 'daytimeHolidaySurcharge',
-	HOLIDAY_NIGHT_SURCHARGE: 'nightHolidaySurcharge',
-	HOLIDAY_OVERTIME_DAY: 'daytimeHolidayOvertime',
-	HOLIDAY_OVERTIME_NIGHT: 'nightHolidayOvertime',
-	OVERTIME_DAY: 'daytimeOvertime',
-	OVERTIME_NIGHT: 'nightOvertime',
-	NIGHT_SURCHARGE: 'nightSurcharge'
-};
+const DERIVED_ROWS = Object.fromEntries(HOUR_ROW_SOURCES) as Record<
+	HourConcept,
+	keyof OvertimeMinutes
+>;
 const HOUR_CONCEPTS = Object.keys(DERIVED_ROWS) as HourConcept[];
 const EARNING_CONCEPTS = [
 	'DAYS_WORKED',
@@ -317,16 +317,30 @@ function readStored(row: RunRow): Computed {
 	};
 }
 
+// Recargo festivo took over the jornada a festivo's overtime used to pay: a draft saved without
+// its rows recalculates those too, or a corrected figure would pay the jornada twice.
+const REDERIVED_WITHOUT_RECARGO: readonly QuantityConcept[] = [
+	'HOLIDAY_SURCHARGE',
+	'HOLIDAY_NIGHT_SURCHARGE',
+	'HOLIDAY_OVERTIME_DAY',
+	'HOLIDAY_OVERTIME_NIGHT'
+];
+
+function isSavedBeforeRecargo(earnings: StoredEarning[]): boolean {
+	return !earnings.some(({ concept }) => 'HOLIDAY_SURCHARGE' === concept);
+}
+
 // A corrected row keeps what the manager typed; an untouched one takes the hours log's value, as
-// does an hours row the draft was saved without (before recargo festivo existed).
+// does a festivo's row in a draft saved before recargo festivo existed.
 function readQuantity(
 	concept: QuantityConcept,
 	line: StoredEarning | undefined,
-	derived: Record<HourConcept, number>
+	{ derived, isBeforeRecargo }: { derived: Record<HourConcept, number>; isBeforeRecargo: boolean }
 ) {
 	const isHours = concept in DERIVED_ROWS;
 	const isUntouched = undefined === line || line.derived_qty === line.qty;
-	if (isHours && isUntouched) {
+	const isRederived = isBeforeRecargo && REDERIVED_WITHOUT_RECARGO.includes(concept);
+	if (isHours && (isUntouched || isRederived)) {
 		return derived[concept as HourConcept];
 	}
 	return line?.qty ?? 0;
@@ -334,6 +348,7 @@ function readQuantity(
 
 function readEntries(row: RunRow, derived: Record<HourConcept, number>): Entries {
 	const { earnings, deductions } = readStored(row);
+	const isBeforeRecargo = isSavedBeforeRecargo(earnings);
 	const find = <Line extends { concept: string }>(lines: Line[], concept: string) =>
 		lines.find((line) => concept === line.concept);
 	const amountOf = (lines: { concept: string; amount: number }[], concept: string) =>
@@ -344,7 +359,7 @@ function readEntries(row: RunRow, derived: Record<HourConcept, number>): Entries
 		quantities: Object.fromEntries(
 			QUANTITY_CONCEPTS.map((concept) => [
 				concept,
-				readQuantity(concept, find(earnings, concept), derived)
+				readQuantity(concept, find(earnings, concept), { derived, isBeforeRecargo })
 			])
 		) as Record<QuantityConcept, number>,
 		nonSalaryBonus: amountOf(earnings, 'NON_SALARY_BONUS'),

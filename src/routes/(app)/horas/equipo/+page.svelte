@@ -14,8 +14,8 @@
 		getWeekStart
 	} from '$lib/datetime';
 	import { formatHours } from '$lib/format';
-	import { EARNING_LABELS, PUNCH_LABELS } from '$lib/labels';
-	import type { Punch, TeamHours, TeamMember } from '$lib/server/services/timesheets';
+	import { PUNCH_LABELS, TEAM_HOURS_LABELS } from '$lib/labels';
+	import type { Punch, TeamMember } from '$lib/server/services/timesheets';
 	import type { PageProps } from './$types';
 
 	// Read-only: no status, no approve button. One card per employee on a phone, one table from
@@ -31,11 +31,6 @@
 		return weekStart === currentWeek ? team : `${team}?semana=${weekStart}`;
 	}
 
-	// The settlement's labels, so each figure can be checked against the receipt.
-	function hoursLabel(concept: TeamHours['concept']): string {
-		return 'REGULAR' === concept ? 'Horas laborales regulares' : EARNING_LABELS[concept];
-	}
-
 	function show(time: string | null, format: (clockTime: string) => string): string {
 		return null === time ? '—' : format(time);
 	}
@@ -45,7 +40,7 @@
 {#snippet totals(member: TeamMember)}
 	{#each member.hours as row (row.concept)}
 		<tr>
-			<td colspan="4"><b>{hoursLabel(row.concept)}</b></td>
+			<td colspan="4"><b>{TEAM_HOURS_LABELS[row.concept]}</b></td>
 			<td class="num"><b>{formatHours(row.minutes)}</b></td>
 		</tr>
 	{/each}
