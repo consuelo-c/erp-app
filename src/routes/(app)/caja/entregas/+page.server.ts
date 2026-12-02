@@ -12,12 +12,12 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	const db = getDb(platform);
 	const people = await listPeopleWithTab(db, locals.user);
 	const chosen = url.searchParams.get('persona');
-	const person = people.find(({ username }) => username === chosen) ?? people[0];
+	const person = people.find(({ employeeId }) => String(employeeId) === chosen) ?? people[0];
 	if (undefined === person) {
 		return { people, person: null, statement: null };
 	}
 	const input = {
-		username: person.username,
+		employee_id: person.employeeId,
 		from: url.searchParams.get('desde'),
 		to: url.searchParams.get('hasta')
 	};

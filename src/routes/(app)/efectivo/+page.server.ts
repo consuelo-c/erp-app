@@ -10,8 +10,11 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.takesCash);
 	const db = getDb(platform);
+	if (null === locals.user.employeeId) {
+		error(404, 'Esa persona no tiene efectivo por entregar');
+	}
 	const input = {
-		username: locals.user.username,
+		employee_id: locals.user.employeeId,
 		from: url.searchParams.get('desde'),
 		to: url.searchParams.get('hasta')
 	};

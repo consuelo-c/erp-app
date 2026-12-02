@@ -50,6 +50,13 @@
       "when": 1796179229836,
       "tag": "0006_wakeful_famine",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796180484680,
+      "tag": "0007_known_hobgoblin",
+      "breakpoints": true
     }
   ]
 }

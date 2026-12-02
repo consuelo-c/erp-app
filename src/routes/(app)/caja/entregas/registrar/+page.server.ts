@@ -29,7 +29,11 @@ export const actions: Actions = {
 			return fail(400, { message: result.message, errors: result.errors });
 		}
 		const day = String(values.handover_date);
-		const query = new URLSearchParams({ persona: String(values.username), desde: day, hasta: day });
+		const query = new URLSearchParams({
+			persona: String(values.employee_id),
+			desde: day,
+			hasta: day
+		});
 		redirect(303, `${resolve('/(app)/caja/entregas')}?${query}`);
 	}
 };

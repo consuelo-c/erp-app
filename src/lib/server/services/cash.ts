@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getMonthRange, getTodaysDate } from '$lib/datetime';
 import { ORDER_INFLOWS } from '$lib/orders';
 import { parsePesos } from '$lib/payroll';
-import { hasCashTab, POLICIES } from '$lib/roles';
+import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert } from '../audit';
 import { containing, optional } from '../query';
@@ -55,8 +55,13 @@ export const movementAttributesSchema = z.object({
 	bank_account: z.string().min(1).optional(),
 	other_method: z.string().min(1).optional(),
 	notes: z.string().min(1).optional(),
-	/** The login whose Efectivo por entregar paid a cash expense: it comes off their tab. */
-	paid_by: z.string().min(1).optional(),
+	/** The employee whose Efectivo por entregar paid a cash expense: it comes off their tab. */
+	paid_by_employee_id: z.number().int().positive().optional(),
+	/**
+	 * Whose tab the movement is on, fixed when it's recorded (`movementStatements`): absent, it's on
+	 * no tab, the drawer's.
+	 */
+	holder_employee_id: z.number().int().positive().optional(),
 	/** The cuenta de cobro whose payment an order's INSTALLMENT is part of. */
 	receivable_id: z.number().int().positive().optional(),
 	/** The key the movements of one cuenta payment share. */
@@ -105,13 +110,30 @@ export function movementStatements(
 ): D1PreparedStatement[] {
 	const { attributes, ...columns } = movementSchema.parse(movement);
 	const isInflow = Number(0 < columns.amount);
+	const holder = { holder_employee_id: holderOf(actor, { ...columns, attributes }) };
 	return auditedInsert(db, {
 		table: 'cash_movements',
 		entityType: 'CASH_MOVEMENT',
 		actor,
-		values: { ...columns, attributes: JSON.stringify(attributes) },
+		values: { ...columns, attributes: JSON.stringify({ ...attributes, ...holder }) },
 		computed: { receipt_number: { sql: NEXT_RECEIPT_NUMBER, params: [isInflow] } }
 	});
+}
+
+/**
+ * Whose tab a movement is on, the rule every reader of Efectivo por entregar shares: the employee
+ * «Pagado por» names, else the recorder's employee; a login with no employee holds no tab. An offset
+ * (only the manager records one) keeps its original's, so correcting a mistake corrects the same tab.
+ * A person, not a login: a login reassigned to a new hire leaves the money with whoever took it.
+ */
+function holderOf(
+	actor: Actor,
+	movement: Pick<z.output<typeof movementSchema>, 'reverses_id' | 'attributes'>
+): number | undefined {
+	if (null !== movement.reverses_id) {
+		return movement.attributes.holder_employee_id;
+	}
+	return movement.attributes.paid_by_employee_id ?? actor.employeeId ?? undefined;
 }
 
 export const DIRECTIONS = ['IN', 'OUT'] as const;
@@ -182,14 +204,14 @@ function isTransfer(form: { payment_method: PaymentMethod }): boolean {
 
 // Only the keys the method uses: which one «Otro» was, and a transfer's bank or account.
 function toAttributes(
-	form: EntryForm & { description?: string; paid_by?: string }
+	form: EntryForm & { description?: string; paid_by_employee_id?: number }
 ): Movement['attributes'] {
 	return {
 		description: form.description,
 		other_method: 'OTHER' === form.payment_method ? form.other_method : undefined,
 		bank_account: isTransfer(form) ? form.bank_account : undefined,
 		notes: form.notes,
-		paid_by: form.paid_by
+		paid_by_employee_id: form.paid_by_employee_id
 	};
 }
 
@@ -206,6 +228,12 @@ const CONCEPT_MESSAGE = 'Escoge el concepto';
 const PAID_BY_MESSAGE = 'Solo un gasto en efectivo sale del efectivo por entregar de un empleado';
 const NO_TAB_MESSAGE = 'Esa persona no tiene efectivo por entregar';
 
+// «Pagado por» posts the employee's id; '' is «La caja».
+const paidBySchema = z.preprocess(
+	(value) => ('' === value ? undefined : value),
+	z.coerce.number().int().positive().optional()
+);
+
 // «Entrada» is always an `OTHER_INCOME`, and cash coming in comes out of nobody's pocket: it
 // takes no «Pagado por».
 const inflowSchema = checkMethod(
@@ -214,9 +242,12 @@ const inflowSchema = checkMethod(
 		concept: z.literal('OTHER_INCOME', CONCEPT_MESSAGE).default('OTHER_INCOME'),
 		...partyShape(true),
 		amount: amountSchema,
-		paid_by: optionalText
+		paid_by_employee_id: paidBySchema
 	})
-).refine((form) => undefined === form.paid_by, { path: ['paid_by'], message: PAID_BY_MESSAGE });
+).refine((form) => undefined === form.paid_by_employee_id, {
+	path: ['paid_by_employee_id'],
+	message: PAID_BY_MESSAGE
+});
 
 // «Salida» picks its expense concept, «Otro egreso» unless told otherwise. «Pagado por»: only
 // cash going out can come out of what an employee holds; empty is «La caja».
@@ -226,23 +257,36 @@ const outflowSchema = checkMethod(
 		concept: z.enum(EXPENSE_CONCEPTS, CONCEPT_MESSAGE).default('OTHER_EXPENSE'),
 		...partyShape(false),
 		amount: amountSchema,
-		paid_by: optionalText
+		paid_by_employee_id: paidBySchema
 	})
-).refine((form) => undefined === form.paid_by || 'CASH' === form.payment_method, {
-	path: ['paid_by'],
+).refine((form) => undefined === form.paid_by_employee_id || 'CASH' === form.payment_method, {
+	path: ['paid_by_employee_id'],
 	message: PAID_BY_MESSAGE
 });
 
+/**
+ * Whether the employee has an Efectivo por entregar: their login takes cash and isn't the drawer.
+ * One whose login went to a new hire keeps theirs, to hand in what they still hold.
+ */
+export async function employeeHasTab(db: D1Database, employeeId: number): Promise<boolean> {
+	const row = await db
+		.prepare(
+			`select users.roles from employees left join users on users.employee_id = employees.id
+			where employees.id = ?`
+		)
+		.bind(employeeId)
+		.first<{ roles: string | null }>();
+	return null !== row && (null === row.roles || hasCashTab(parseRoles(row.roles)));
+}
+
+/** A login's `roles` column, checked. */
+export function parseRoles(json: string): Role[] {
+	return rolesSchema.parse(JSON.parse(json));
+}
+
 /** Whether «Pagado por» names someone who holds cash for the company: the drawer doesn't. */
-async function isPaidByValid(db: D1Database, paidBy: string | undefined): Promise<boolean> {
-	if (undefined === paidBy) {
-		return true;
-	}
-	const login = await db
-		.prepare('select roles from users where username = ?')
-		.bind(paidBy)
-		.first<{ roles: string }>();
-	return null !== login && hasCashTab(rolesSchema.parse(JSON.parse(login.roles)));
+async function isPaidByValid(db: D1Database, paidBy: number | undefined): Promise<boolean> {
+	return undefined === paidBy || (await employeeHasTab(db, paidBy));
 }
 
 /**
@@ -264,8 +308,8 @@ export async function recordMovement(
 	if (!form.success) {
 		return invalid(form.error);
 	}
-	if (!(await isPaidByValid(db, form.data.paid_by))) {
-		return messageRefusal(NO_TAB_MESSAGE, 'paid_by');
+	if (!(await isPaidByValid(db, form.data.paid_by_employee_id))) {
+		return messageRefusal(NO_TAB_MESSAGE, 'paid_by_employee_id');
 	}
 	return insertMovement(db, actor, {
 		concept: form.data.concept,
@@ -531,7 +575,9 @@ function toOffset(
 	original: OriginalRow,
 	form: EntryForm & { description?: string; payee?: string }
 ): Movement {
-	const { receivable_id, receivable_payment } = readMovementAttributes(original.attributes);
+	const { receivable_id, receivable_payment, holder_employee_id } = readMovementAttributes(
+		original.attributes
+	);
 	return {
 		concept: original.concept,
 		payment_method: form.payment_method,
@@ -541,7 +587,7 @@ function toOffset(
 		entity_id: original.entity_id,
 		payee: form.payee ?? original.payee,
 		reverses_id: original.id,
-		attributes: { ...toAttributes(form), receivable_id, receivable_payment }
+		attributes: { ...toAttributes(form), receivable_id, receivable_payment, holder_employee_id }
 	};
 }
 

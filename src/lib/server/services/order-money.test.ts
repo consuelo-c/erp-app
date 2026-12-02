@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buildMoneyStatement, type MoneyFigures } from './order-money';
+import { buildMoneyStatement, type DepositRefunder, type MoneyFigures } from './order-money';
 
 // An order of $1.180.000 with a $200.000 deposit, half paid, its deposit received in full.
 const figures: MoneyFigures = {
@@ -10,7 +10,8 @@ const figures: MoneyFigures = {
 	damageCharged: 0,
 	status: 'DELIVERED',
 	receivableId: null,
-	hasIncident: false
+	hasIncident: false,
+	depositHolder: { kind: 'untracked' }
 };
 
 test('an unbilled order reads Total, Pagado, Saldo and the two deposit rows', () => {
@@ -42,7 +43,8 @@ test("an unbilled order's concepts", () => {
 			pending: 200000,
 			limit: 200000,
 			overLimitMessage: 'Devuelve más del depósito recibido ($200.000).',
-			refusal: null
+			refusal: null,
+			cashRefusal: null
 		},
 		CARRIER_PAYMENT: { pending: 0, limit: null, overLimitMessage: null, refusal: null },
 		CANCELLATION_FEE: {
@@ -196,4 +198,32 @@ test('a damage charge kept from the deposit reads the charge and the deposit it 
 		message: 'Supera el depósito recibido ($170.000). Cobra el resto con «Dinero nuevo».'
 	});
 	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(30000);
+});
+
+test('a cash deposit held by someone is given back in cash only by them', () => {
+	const held = {
+		...figures,
+		depositHolder: { kind: 'employee', employeeId: 4, name: 'Carlos Ospina' }
+	} as const;
+	const refusalFor = (refunder: DepositRefunder | null) =>
+		buildMoneyStatement(held, refunder).concepts.DEPOSIT_REFUND.cashRefusal;
+	expect(refusalFor({ employeeId: 4, isDrawer: false })).toBeNull();
+	expect(refusalFor({ employeeId: 5, isDrawer: false })).toBe(
+		'El depósito lo tiene Carlos Ospina: solo esa persona lo devuelve en efectivo.'
+	);
+	expect(refusalFor({ employeeId: null, isDrawer: true })).toBe(
+		'El depósito lo tiene Carlos Ospina: solo esa persona lo devuelve en efectivo.'
+	);
+	expect(refusalFor(null)).toBeNull();
+});
+
+test('a cash deposit in the drawer is given back in cash only by the manager or admin; an untracked one by anyone', () => {
+	const inDrawer = { ...figures, depositHolder: { kind: 'drawer' } } as const;
+	const refusalFor = (holder: MoneyFigures, refunder: DepositRefunder) =>
+		buildMoneyStatement(holder, refunder).concepts.DEPOSIT_REFUND.cashRefusal;
+	expect(refusalFor(inDrawer, { employeeId: null, isDrawer: true })).toBeNull();
+	expect(refusalFor(inDrawer, { employeeId: 4, isDrawer: false })).toBe(
+		'El depósito está en la caja: solo el Gerente o el Administrador lo devuelve en efectivo.'
+	);
+	expect(refusalFor(figures, { employeeId: 4, isDrawer: false })).toBeNull();
 });

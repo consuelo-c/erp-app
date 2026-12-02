@@ -109,6 +109,12 @@
 	);
 	const method = $derived(typed('payment_method', initialMethod) as PaymentMethod);
 	const amountLockNote = $derived(amountLockNoteOf?.(concept));
+	// Only the deposit's holder gives it back in cash: the service refuses anyone else.
+	const cashRefundRefusal = $derived(
+		'DEPOSIT_REFUND' === concept && 'CASH' === method
+			? (money.DEPOSIT_REFUND?.cashRefusal ?? undefined)
+			: undefined
+	);
 	const trip = $derived(typed('trip', carriers[0]?.trip ?? ''));
 	const carrier = $derived(carriers.find((option) => option.trip === trip) ?? carriers[0]);
 	const payee = $derived(isCarrierPayment ? typed('payee', carrier.name) : clientName);
@@ -256,7 +262,7 @@
 			{/if}
 
 			{#if !isRetained}
-				<Choice legend="Método" hint={methodHintOf?.(method)}>
+				<Choice legend="Método" hint={cashRefundRefusal ?? methodHintOf?.(method)}>
 					{#each methodOptions as [value, label] (value)}
 						<Chip type="radio" name="payment_method" {value} {label} checked={value === method} />
 					{/each}
