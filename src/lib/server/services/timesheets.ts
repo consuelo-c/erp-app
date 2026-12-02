@@ -4,12 +4,12 @@
 
 import { z } from 'zod';
 import { addDays, dialTimeShape, getTodaysDate, getWeekStart, toClockTime } from '$lib/datetime';
-import { getExtraHoursRange } from '$lib/payroll';
+import { getExtraHoursRange, type HourConcept } from '$lib/payroll';
 import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { messageRefusal, type SaveResult } from '../result';
-import { countWorkedMinutes, deriveOvertime } from '../overtime';
+import { countWorkedMinutes, deriveOvertime, type OvertimeMinutes } from '../overtime';
 import { employmentSchema } from './employees';
 import { readSettings, type SettingValues } from './settings';
 
@@ -423,9 +423,11 @@ export type TeamMember = {
 	fullName: string;
 	position: string;
 	days: TeamDay[];
-	regularMinutes: number;
-	overtimeMinutes: number;
+	hours: TeamHours[];
 };
+
+/** A week's figure for one settlement hours concept, or for the regular hours. */
+export type TeamHours = { concept: 'REGULAR' | HourConcept; minutes: number };
 
 type TeamDay = { workDate: string; punches: Punches };
 
@@ -438,28 +440,35 @@ const OVERTIME_SETTINGS = [
 ] as const;
 type OvertimeSettings = SettingValues<(typeof OVERTIME_SETTINGS)[number]>;
 
-// The night surcharge pays ordinary hours, so it isn't one of them; Sunday and holiday hours, recargo
-// festivo included, all are.
-const OVERTIME_ROWS = [
-	'daytimeHolidaySurcharge',
-	'nightHolidaySurcharge',
-	'daytimeOvertime',
-	'nightOvertime',
-	'daytimeHolidayOvertime',
-	'nightHolidayOvertime'
-] as const;
+// The settlement's hours rows, in its order, each with the derivation's row it comes from.
+const HOUR_ROWS: [HourConcept, keyof OvertimeMinutes][] = [
+	['NIGHT_SURCHARGE', 'nightSurcharge'],
+	['HOLIDAY_SURCHARGE', 'daytimeHolidaySurcharge'],
+	['HOLIDAY_NIGHT_SURCHARGE', 'nightHolidaySurcharge'],
+	['OVERTIME_DAY', 'daytimeOvertime'],
+	['OVERTIME_NIGHT', 'nightOvertime'],
+	['HOLIDAY_OVERTIME_DAY', 'daytimeHolidayOvertime'],
+	['HOLIDAY_OVERTIME_NIGHT', 'nightHolidayOvertime']
+];
 
-/** The week's overtime, Sunday and holiday hours included, and the rest of its worked hours. */
-function sumWeekHours(days: TeamDay[], settings: OvertimeSettings) {
+/**
+ * The week's minutes per hours row, and its regular hours: the worked ones no row pays in full.
+ * The night surcharge pays only the surcharge, so its hours stay regular too.
+ */
+function sumWeekHours(days: TeamDay[], settings: OvertimeSettings): TeamHours[] {
 	let workedMinutes = 0;
-	let overtimeMinutes = 0;
+	const rows = HOUR_ROWS.map(([concept]) => ({ concept, minutes: 0 }));
 	for (const { workDate, punches } of days) {
 		const isHoliday = settings.PAYROLL_HOLIDAYS.some((holiday) => workDate === holiday.date);
-		const overtime = deriveOvertime({ workDate, ...punches }, isHoliday, settings);
+		const derived = deriveOvertime({ workDate, ...punches }, isHoliday, settings);
 		workedMinutes += countWorkedMinutes(punches);
-		overtimeMinutes += OVERTIME_ROWS.reduce((sum, row) => sum + overtime[row], 0);
+		HOUR_ROWS.forEach(([, row], index) => (rows[index].minutes += derived[row]));
 	}
-	return { regularMinutes: workedMinutes - overtimeMinutes, overtimeMinutes };
+	const paidInFull = rows.reduce(
+		(sum, row) => ('NIGHT_SURCHARGE' === row.concept ? sum : sum + row.minutes),
+		0
+	);
+	return [{ concept: 'REGULAR', minutes: workedMinutes - paidInFull }, ...rows];
 }
 
 // Position and periods only: the salary never leaves employees.ts.
@@ -514,13 +523,13 @@ function buildTeamMember(
 		fullName: member.full_name,
 		position: member.attributes.position,
 		days,
-		...sumWeekHours(days, settings)
+		hours: sumWeekHours(days, settings)
 	};
 }
 
 /**
  * Everyone employed at some point of the week (`week` is any of its dates; this week by default),
- * each with the seven days' punches and the week's regular and overtime minutes. Read-only:
+ * each with the seven days' punches and the week's minutes per settlement hours concept. Read-only:
  * there's nothing to approve.
  */
 export async function getTeamWeek(
