@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import ActionMenu from '$lib/components/ActionMenu.svelte';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -169,13 +169,18 @@
 	{#snippet header()}
 		<ScreenHeader title="Nómina">
 			{#snippet actions()}
-				{#if draft?.payment}
-					<IconButton
-						icon="printer"
-						label="Imprimir comprobante"
-						href={receiptHref(draft.employeeId)}
-					/>
-				{/if}
+				<!-- Only a paid settlement has a receipt; the menu keeps it even as its only entry. -->
+				<ActionMenu
+					actions={[
+						draft?.payment
+							? {
+									label: 'Imprimir comprobante',
+									icon: 'printer',
+									href: receiptHref(draft.employeeId)
+								}
+							: false
+					]}
+				/>
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}

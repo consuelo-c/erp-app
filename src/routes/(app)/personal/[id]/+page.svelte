@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
@@ -27,6 +28,13 @@
 
 	let endOpen = $state(false);
 	let rehireOpen = $state(false);
+
+	// The header's «…» menu: ending the current period, or starting a new one once it's ended.
+	const menuActions: MenuAction[] = $derived([
+		employee.isEmployed
+			? { label: 'Terminar contrato', icon: 'user-x', onclick: () => (endOpen = true) }
+			: { label: 'Reingresar', icon: 'user-plus', onclick: () => (rehireOpen = true) }
+	]);
 
 	// After a failed save the fields come back with what was typed.
 	const value = (name: string, saved: string) => String(form?.values?.[name] ?? saved);
@@ -63,7 +71,11 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title={employee.fullName} backHref={resolve('/personal')} />
+		<ScreenHeader title={employee.fullName} backHref={resolve('/personal')}>
+			{#snippet actions()}
+				<ActionMenu actions={menuActions} />
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	<UnsavedChangesGuard form="save" />
@@ -204,15 +216,6 @@
 	</Modal>
 
 	<div class="screen__action">
-		{#if employee.isEmployed}
-			<Button type="button" variant="secondary" onclick={() => (endOpen = true)}>
-				Terminar contrato
-			</Button>
-		{:else}
-			<Button type="button" variant="secondary" onclick={() => (rehireOpen = true)}>
-				Reingresar
-			</Button>
-		{/if}
 		<Button type="submit" form="save">Guardar cambios</Button>
 	</div>
 </Screen>
