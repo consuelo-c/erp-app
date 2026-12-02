@@ -2,8 +2,9 @@
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 
-	// Root screens have no back button; detail screens do. `actions` holds the icons that sit by the
-	// title, `children` what goes at the row's end.
+	// Root screens have no back button; detail screens do. `actions` is the one action slot: the
+	// status badges and the «…» menu (`ActionMenu`), at the header's right. `children` what goes at
+	// the row's end.
 	interface Props {
 		title?: string;
 		backHref?: string;
@@ -61,7 +62,7 @@
 		font: var(--type-screen-title);
 	}
 
-	/* On a phone the icons and what follows them drop to a second row rather than squeeze the title. */
+	/* On a phone the badges and the menu drop to a second row rather than squeeze the title. */
 	.screen-header:has(> .screen-header__actions) {
 		flex-wrap: wrap;
 	}
@@ -70,11 +71,11 @@
 		flex: 0 1 auto;
 	}
 
-	/* 24px apart: each icon's 44px hit area overhangs its glyph by 12px on either side. */
 	.screen-header__actions {
 		display: flex;
 		flex: 1 0 auto;
-		gap: var(--space-12);
+		gap: var(--space-6);
 		align-items: center;
+		justify-content: flex-end;
 	}
 </style>
