@@ -1,5 +1,5 @@
 // What a quote and an order share, as a priced document: the client's snapshot, the frozen lines,
-// the money columns, the audited insert and edit, the timeline, an edit's diff and the client's
+// the money columns and the discount, the audited insert and edit, the timeline, an edit's diff and the client's
 // link. Each table calls `pricedDocuments` once with its own config and adds its own columns and
 // rules on top. The import runs one way, orders → quotes → here: nothing here imports either, and
 // nothing here checks a role, which stays the first line of every service function.
@@ -60,6 +60,41 @@ export const orderItemsSchema = z
 
 export type ClientAttributes = z.infer<typeof clientAttributesSchema>;
 export type OrderItem = z.infer<typeof orderItemSchema>;
+
+// «Descuento», in each table's `attributes`: its whole percentage of the items' total and the pesos
+// it works out to, each left out at 0. A legacy discount, saved in pesos before percentages, has
+// no `discount_percent`. A new key is a code change.
+export const discountAttributesShape = {
+	discount_percent: z.number().int().min(0).max(100).optional(),
+	discount: pesosSchema.optional()
+};
+
+export type DiscountAttributes = { discount_percent?: number; discount?: number };
+
+/** A document's discount, read from its parsed `attributes`. */
+export type DocumentDiscount = {
+	/** In pesos. */
+	discount: number;
+	/** Null when there's none, or on a legacy discount. */
+	discountPercent: number | null;
+};
+
+export function readDiscount(attributes: DiscountAttributes): DocumentDiscount {
+	return {
+		discount: attributes.discount ?? 0,
+		discountPercent: attributes.discount_percent ?? null
+	};
+}
+
+const DISCOUNT_PERCENT = 'Escribe el descuento como un porcentaje entero';
+
+/** «Descuento» as the form posts it: a whole percentage; left out, none. */
+export const discountInputSchema = z
+	.number(DISCOUNT_PERCENT)
+	.int(DISCOUNT_PERCENT)
+	.min(0, 'No puede ser negativo')
+	.max(100, 'Es máximo el 100 %')
+	.default(0);
 
 export function pesosInputSchema(message: string) {
 	return z.number(message).int(message).min(0, 'No puede ser negativo').default(0);
@@ -212,7 +247,8 @@ async function resolveItems(
 
 /** Each line with its `line_total`, by the one formula. */
 export function withLineTotals<Line extends PricedLine>(lines: Line[], rentalDays: number) {
-	const { lineTotals } = calculateOrderTotals({ lines, rentalDays, discount: 0, transportCost: 0 });
+	const pricing = { lines, rentalDays, discount: { percent: 0 }, transportCost: 0 };
+	const { lineTotals } = calculateOrderTotals(pricing);
 	return lines.map((line, index) => ({ ...line, line_total: lineTotals[index] }));
 }
 
@@ -269,7 +305,6 @@ export type SharedColumns<Lines extends string, Total extends string> = {
 	client_attributes: string;
 	rental_days: number;
 	items_total: number;
-	discount: number;
 	transport_cost: number | null;
 	// The lines and the total are each table's own column.
 } & { [Column in Lines]: string } & { [Column in Total]: number };
@@ -277,7 +312,7 @@ export type SharedColumns<Lines extends string, Total extends string> = {
 /** What the shared columns are worked out from: the client, the lines, the days and the money. */
 export type PricedInput<Lines extends string> = ClientInput & {
 	rental_days: number;
-	discount: number;
+	discount_percent: number;
 	transport_cost: number | null;
 } & { [Column in Lines]: LineInput[] };
 
@@ -292,6 +327,11 @@ export type Basis = {
 
 /** The columns to store and «Cliente nuevo»'s contact, if any. */
 export type Resolved<Columns> = { columns: Columns; newClient: NewClient | null };
+
+/** The shared columns, and the discount each table stores in its own `attributes`. */
+export type ResolvedShared<Lines extends string, Total extends string> = Resolved<
+	SharedColumns<Lines, Total>
+> & { discount: DiscountAttributes };
 
 /** The new row's id, read inside the same batch by its client link's key. */
 export type IdQuery = { sql: string; params: [string] };
@@ -395,28 +435,37 @@ type Columns<Lines extends string, Total extends string> = {
 
 // Through the schemas, so the JSON always has the same keys in the same order: an edit that
 // changes nothing produces the same text and logs nothing. A null transport is «por acordar»,
-// worked out as 0.
+// worked out as 0. Every save works the discount's pesos out again from its percentage, so they
+// follow the lines and the days; a legacy discount's pesos give way to the percentage posted.
 function sharedColumns<Lines extends string, Total extends string>(
 	{ linesColumn, totalColumn }: Columns<Lines, Total>,
 	input: PricedInput<Lines>,
 	{ client, items }: { client: ClientAttributes; items: OrderItem[] }
-): SharedColumns<Lines, Total> {
-	const { itemsTotal, orderTotal } = calculateOrderTotals({
+): Omit<ResolvedShared<Lines, Total>, 'newClient'> {
+	const percent = input.discount_percent;
+	const { itemsTotal, discount, orderTotal } = calculateOrderTotals({
 		lines: input[linesColumn],
 		rentalDays: input.rental_days,
-		discount: input.discount,
+		discount: { percent },
 		transportCost: input.transport_cost ?? 0
 	});
-	return {
+	const columns = {
 		client_id: input.client_id,
 		client_attributes: JSON.stringify(clientAttributesSchema.parse(client)),
 		[linesColumn]: JSON.stringify(orderItemsSchema.parse(items)),
 		rental_days: input.rental_days,
 		items_total: itemsTotal,
-		discount: input.discount,
 		transport_cost: input.transport_cost,
 		[totalColumn]: orderTotal
 	} as SharedColumns<Lines, Total>;
+	return { columns, discount: discountAttributes(percent, discount) };
+}
+
+function discountAttributes(percent: number, pesos: number): DiscountAttributes {
+	return {
+		discount_percent: 0 === percent ? undefined : percent,
+		discount: 0 === pesos ? undefined : pesos
+	};
 }
 
 /** A table's own resolution, run between the client's and the lines', so its refusal wins over the lines'. */
@@ -432,7 +481,7 @@ async function resolve<Lines extends string, Total extends string, Own>(
 	db: D1Database,
 	config: Columns<Lines, Total>,
 	{ input, basis, own }: Resolution<Lines, Own>
-): Promise<(Resolved<SharedColumns<Lines, Total>> & { own: Own }) | Refusal> {
+): Promise<(ResolvedShared<Lines, Total> & { own: Own }) | Refusal> {
 	const client = await resolveClient(db, input, basis.current);
 	if (isRefusal(client)) {
 		return client;
@@ -447,8 +496,8 @@ async function resolve<Lines extends string, Total extends string, Own>(
 	if (isRefusal(items)) {
 		return items;
 	}
-	const columns = sharedColumns(config, input, { client: client.snapshot, items });
-	return { columns, newClient: client.newClient, own: ownResolved };
+	const shared = sharedColumns(config, input, { client: client.snapshot, items });
+	return { ...shared, newClient: client.newClient, own: ownResolved };
 }
 
 function isRefusal(value: unknown): value is Refusal {
@@ -630,7 +679,8 @@ export function pricedDocuments<
 		/** The document a client link names, with no actor: the caller decides what the client sees. */
 		readByToken: (db: D1Database, token: unknown) => readByToken(db, config, token),
 		/**
-		 * The shared columns for `input`, or why it can't be saved: the client's refusal first, then
+		 * The shared columns for `input` and its discount, for the table's `attributes`, or why it
+		 * can't be saved: the client's refusal first, then
 		 * `own`'s (the table's own resolution, its result returned as `own`), then the lines'.
 		 */
 		resolve: <Own = null>(

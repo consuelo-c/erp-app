@@ -51,7 +51,7 @@ beforeEach(async () => {
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
 		pickup_attributes: { method: 'COMPANY_PICKUP', time: '09:00', ...address },
 		order_items: [{ product_id: product, qty: 10, unit_price: 2500 }],
-		discount: 0,
+		discount_percent: 0,
 		transport_cost: 180000,
 		deposit_amount: 200000
 	};
@@ -130,6 +130,12 @@ function moneyRows(rendered: string): string[] {
 		)
 	].map(([, style, label, amount]) => `${label} ${amount}${'strong' === style ? ' (strong)' : ''}`);
 }
+
+test("«Totales» names the discount's percentage beside its pesos", async () => {
+	// 10 chairs × $2.500 × 2 days: $50.000, 10 % off.
+	const body = withoutComments(await detailAt(await newOrder({ discount_percent: 10 }), ''));
+	expect(body).toContain('<span>Descuento (10 %)</span> <span>−$5.000</span>');
+});
 
 test('«Totales» lists the statement’s rows under «Transporte», in its order', async () => {
 	const id = await newOrder();
@@ -262,7 +268,7 @@ function quoteInput() {
 		valid_until: '2099-12-31',
 		rental_days: 2,
 		quote_items: orderInput.order_items,
-		discount: 0,
+		discount_percent: 0,
 		transport_cost: 180000,
 		transported_by: 'COMPANY'
 	};

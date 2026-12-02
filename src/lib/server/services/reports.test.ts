@@ -1006,21 +1006,25 @@ describe('getProfitAndLoss', () => {
 
 	type Sold = { eventDate: string; status: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' };
 
-	// An order of one line worth `items`, with its discount and transport, its trips on its event day.
-	async function soldOn({ eventDate, status }: Sold, [items, discount, transport]: number[]) {
+	// An order of one line worth `items`, with its discount's percentage and transport, its trips on
+	// its event day.
+	async function soldOn(
+		{ eventDate, status }: Sold,
+		[items, discountPercent, transport]: number[]
+	) {
 		return fixture.order({
 			status,
 			event_date: eventDate,
 			delivery_date: eventDate,
 			pickup_date: eventDate,
 			order_items: [{ product_id: await fixture.product(), qty: 1, unit_price: items }],
-			discount,
+			discount_percent: discountPercent,
 			transport_cost: transport
 		});
 	}
 
 	test('Vendido is the orders with their event in the period, paid or not, cancelled left out, split exactly', async () => {
-		await soldOn({ eventDate: '2026-11-01', status: 'CONFIRMED' }, [1_000_000, 100_000, 150_000]);
+		await soldOn({ eventDate: '2026-11-01', status: 'CONFIRMED' }, [1_000_000, 10, 150_000]);
 		await soldOn({ eventDate: '2026-11-30', status: 'COMPLETED' }, [2_300_000, 0, 200_000]);
 		await soldOn({ eventDate: '2026-11-15', status: 'CANCELLED' }, [5_000_000, 0, 300_000]);
 		await soldOn({ eventDate: '2026-10-31', status: 'COMPLETED' }, [700_000, 0, 0]);

@@ -492,7 +492,7 @@ async function countPayrollWeeks(db: D1Database, from: string, to: string): Prom
 async function sumSold(db: D1Database, from: string, to: string): Promise<ProfitAndLoss['sold']> {
 	const row = await db
 		.prepare(
-			`select count(*) as count, coalesce(sum(items_total - discount), 0) as rental,
+			`select count(*) as count, coalesce(sum(order_total - transport_cost), 0) as rental,
 				coalesce(sum(transport_cost), 0) as transport, coalesce(sum(order_total), 0) as total
 			from orders where event_date between ? and ? and status <> 'CANCELLED'`
 		)

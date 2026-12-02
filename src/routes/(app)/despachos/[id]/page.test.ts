@@ -31,7 +31,7 @@ beforeEach(async () => {
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
 		pickup_attributes: { method: 'COMPANY_PICKUP', time: '09:00', ...address },
 		order_items: [{ product_id: product, qty: 10, unit_price: 2500 }],
-		discount: 0,
+		discount_percent: 0,
 		transport_cost: 180000,
 		deposit_amount: 200000
 	};

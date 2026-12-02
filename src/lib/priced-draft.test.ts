@@ -28,7 +28,7 @@ function typedDraft(changes: Partial<PricedDraft> = {}): PricedDraft {
 		whatsapp: '@postobon',
 		rentalDays: '2',
 		lines: [LINE],
-		discount: '$104.000',
+		discountPercent: '10',
 		notes: 'Portería 3',
 		...changes
 	};
@@ -42,7 +42,7 @@ test("an order's blank transport is left out, so the server saves $0", () => {
 		client_whatsapp: '@postobon',
 		rental_days: 2,
 		order_items: [{ product_id: 7, qty: 120, unit_price: 2500 }],
-		discount: 104000,
+		discount_percent: 10,
 		notes: 'Portería 3'
 	});
 });
@@ -61,11 +61,11 @@ test('a typed transport is posted by both', () => {
 	expect(quotePayloadPart(typedDraft({ transport: '$0' })).transport_cost).toBe(0);
 });
 
-test('blank numbers post as null and a blank discount is left out; «Cliente nuevo» is a null client', () => {
+test('blank numbers post as null and a blank discount is left out, so the server saves 0 %; «Cliente nuevo» is a null client', () => {
 	const draft = typedDraft({
 		choice: 'new',
 		rentalDays: '',
-		discount: '',
+		discountPercent: '',
 		lines: [{ ...LINE, qty: ' ', unitPrice: '' }]
 	});
 	const part = orderPayloadPart(draft);
@@ -74,7 +74,7 @@ test('blank numbers post as null and a blank discount is left out; «Cliente nue
 		rental_days: null,
 		order_items: [{ product_id: 7, qty: null, unit_price: null }]
 	});
-	expect(part.discount).toBeUndefined();
+	expect(part.discount_percent).toBeUndefined();
 	expect(orderPayloadPart(emptyDraft()).client_id).toBeUndefined();
 });
 
@@ -163,11 +163,18 @@ const SAVED = {
 	items: [SILLA],
 	rentalDays: 2,
 	discount: 0,
+	discountPercent: null,
 	notes: null
 };
 
 test("an order's draft: its client as its snapshot, its lines, its money as typed text", () => {
-	const order = { ...SAVED, discount: 104000, transportCost: 180000, notes: 'Portería 3' };
+	const order = {
+		...SAVED,
+		discount: 52800,
+		discountPercent: 10,
+		transportCost: 180000,
+		notes: 'Portería 3'
+	};
 	expect(draftFrom(order, true)).toEqual({
 		choice: 31,
 		picked: {
@@ -186,7 +193,8 @@ test("an order's draft: its client as its snapshot, its lines, its money as type
 			{ productId: 7, name: 'Silla Tiffany', listPrice: 2500, qty: '120', unitPrice: '$2.200' }
 		],
 		rentalDays: '2',
-		discount: '$104.000',
+		discountPercent: '10',
+		discountNote: '',
 		transport: '$180.000',
 		notes: 'Portería 3',
 		phoneNote: '',
@@ -199,7 +207,8 @@ test("a quote's draft: «Por acordar» is a blank transport, $0 is $0, no discou
 	const quote = { ...SAVED, client: { ...SAVED.client, whatsapp: null }, transportCost: null };
 	expect(draftFrom(quote, false)).toMatchObject({
 		transport: '',
-		discount: '',
+		discountPercent: '',
+		discountNote: '',
 		notes: '',
 		whatsapp: ''
 	});
@@ -211,10 +220,33 @@ test('the totals are worked out from the typed text, a blank transport counting 
 		lines: [LINE, { ...LINE, productId: 8, qty: '12', unitPrice: '$12.000' }, { ...LINE, qty: '' }],
 		transport: ''
 	});
-	const expected = { lineTotals: [600000, 288000, 0], itemsTotal: 888000, orderTotal: 784000 };
+	const expected = {
+		lineTotals: [600000, 288000, 0],
+		itemsTotal: 888000,
+		discount: 88800,
+		orderTotal: 799200
+	};
 	expect(draftTotals(draft)).toEqual(expected);
 	expect(draftTotals({ ...draft, transport: '$180.000' }).orderTotal).toBe(
 		expected.orderTotal + 180000
 	);
 	expect(draftTotals({ ...draft, rentalDays: '' }).itemsTotal).toBe(0);
+});
+
+test("a legacy discount's draft starts at its rounded percentage, noting that saving recalculates it", () => {
+	// $50.000 off $430.000 is 11,6 %.
+	const line = { ...SILLA, qty: 1, unit_price: 215000, line_total: 430000 };
+	const legacy = { ...SAVED, items: [line], discount: 50000, transportCost: 0 };
+	expect(draftFrom(legacy, false)).toMatchObject({
+		discountPercent: '12',
+		discountNote: 'Era de $50.000: al guardar se recalcula con el porcentaje.'
+	});
+});
+
+test('a 0 % discount is blank, and the totals take the typed percentage of the items only', () => {
+	const none = { ...SAVED, discountPercent: 0, transportCost: 0 };
+	expect(draftFrom(none, false)).toMatchObject({ discountPercent: '', discountNote: '' });
+	const draft = typedDraft({ discountPercent: '100', transport: '$180.000' });
+	expect(draftTotals(draft)).toMatchObject({ discount: 600000, orderTotal: 180000 });
+	expect(draftTotals(typedDraft({ discountPercent: ' ' })).discount).toBe(0);
 });

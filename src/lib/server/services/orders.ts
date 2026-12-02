@@ -8,7 +8,6 @@ import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import { formatPesos } from '$lib/format';
 import { parsePesos } from '$lib/payroll';
 import {
-	calculateOrderTotals,
 	clientLockedMessage,
 	DAMAGE_CHARGE_SOURCES,
 	FEE_SOURCES,
@@ -20,9 +19,7 @@ import {
 	ORDER_PAYMENT_CONCEPTS,
 	RETAINED_FROM_DEPOSIT,
 	type FeeSource,
-	type OrderPaymentConcept,
-	type OrderTotals,
-	type PricedLine
+	type OrderPaymentConcept
 } from '$lib/orders';
 import { transportedByOf } from '$lib/quotes';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
@@ -55,14 +52,19 @@ import {
 	blankable,
 	clientAttributesSchema,
 	clientInputShape,
+	discountAttributesShape,
+	discountInputSchema,
 	jsonColumn,
 	linesInputSchema,
 	orderItemsSchema,
 	pesosInputSchema,
 	pricedDocuments,
+	readDiscount,
 	type Basis,
 	type ClientAttributes,
 	type ClientWrite,
+	type DiscountAttributes,
+	type DocumentDiscount,
 	type EditedFieldsOf,
 	type IdQuery,
 	type OrderItem,
@@ -134,7 +136,8 @@ export const pickupAttributesSchema = tripSchema(RETURN_METHODS);
 
 export const orderAttributesSchema = z.strictObject({
 	parent_order_id: idSchema.optional(),
-	notes: textSchema.optional()
+	notes: textSchema.optional(),
+	...discountAttributesShape
 });
 
 export type Carrier = z.infer<typeof carrierSchema>;
@@ -175,7 +178,7 @@ const orderInputSchema = z
 		delivery_attributes: tripInputSchema(DELIVERY_METHODS, 'Escoge cómo se entrega'),
 		pickup_attributes: tripInputSchema(RETURN_METHODS, 'Escoge cómo se recoge'),
 		order_items: linesInputSchema,
-		discount: pesosInputSchema('Escribe el descuento en pesos'),
+		discount_percent: discountInputSchema,
 		transport_cost: pesosInputSchema('Escribe el transporte en pesos'),
 		deposit_amount: pesosInputSchema('Escribe el depósito en pesos'),
 		notes: blankable
@@ -184,11 +187,6 @@ const orderInputSchema = z
 	.refine((order) => order.delivery_date <= order.pickup_date, {
 		message: 'La entrega no puede ser después de la recogida',
 		path: ['delivery_date']
-	})
-	// The discount comes off the items only, never off transport.
-	.refine((order) => order.discount <= totalsOf(order).itemsTotal, {
-		message: 'El descuento no puede ser mayor que el subtotal',
-		path: ['discount']
 	});
 
 type OrderInput = z.output<typeof orderInputSchema>;
@@ -196,23 +194,7 @@ type TripInput = OrderInput['delivery_attributes'] | OrderInput['pickup_attribut
 type LineInput = OrderInput['order_items'][number];
 type Trip = Omit<DeliveryAttributes, 'method'> & { method: string };
 
-type PricedOrder = {
-	order_items: PricedLine[];
-	rental_days: number;
-	discount: number;
-	transport_cost: number;
-};
-
-function totalsOf(order: PricedOrder): OrderTotals {
-	return calculateOrderTotals({
-		lines: order.order_items,
-		rentalDays: order.rental_days,
-		discount: order.discount,
-		transportCost: order.transport_cost
-	});
-}
-
-export type Order = {
+export type Order = DocumentDiscount & {
 	id: number;
 	status: OrderStatus;
 	hasIncident: boolean;
@@ -226,7 +208,6 @@ export type Order = {
 	pickup: PickupAttributes;
 	items: OrderItem[];
 	itemsTotal: number;
-	discount: number;
 	transportCost: number;
 	orderTotal: number;
 	depositAmount: number;
@@ -261,7 +242,7 @@ type OrderRow = Omit<Columns, 'client_id' | 'transport_cost'> & {
 
 const SELECT_ORDER = `select id, status, has_incident, client_id, event_date, delivery_date,
 	pickup_date, rental_days, client_attributes, delivery_attributes, pickup_attributes, order_items,
-	items_total, discount, transport_cost, order_total, deposit_amount, attributes, receivable_id
+	items_total, transport_cost, order_total, deposit_amount, attributes, receivable_id
 	from orders`;
 
 const NOT_A_CARRIER = 'Escoge un transportador de la lista';
@@ -282,7 +263,7 @@ function toOrder(row: OrderRow): Order {
 		pickup: pickupAttributesSchema.parse(JSON.parse(row.pickup_attributes)),
 		items: orderItemsSchema.parse(JSON.parse(row.order_items)),
 		itemsTotal: row.items_total,
-		discount: row.discount,
+		...readDiscount(attributes),
 		transportCost: row.transport_cost,
 		orderTotal: row.order_total,
 		depositAmount: row.deposit_amount,
@@ -296,6 +277,7 @@ const NOT_FOUND: Refusal = messageRefusal('Ese pedido no existe');
 
 // What an edit logs beyond the client and the lines, read back through each column's schema. The
 // totals the lines and the discount work out aren't changes of their own: z.object drops them.
+// `discount` is the column it was before it moved into `attributes`, so past events still read.
 const ORDER_EDITED_FIELDS = {
 	event_date: z.iso.date().optional(),
 	delivery_date: z.iso.date().optional(),
@@ -366,14 +348,20 @@ async function resolveTrip(
 	return null === carrier ? null : { ...details, carrier, notes };
 }
 
-type OwnResolved = { delivery: Trip; pickup: Trip; parentOrderId: number | null };
+type OwnResolved = {
+	delivery: Trip;
+	pickup: Trip;
+	parentOrderId: number | null;
+	discount: DiscountAttributes;
+};
 
 // Through the schemas, so the JSON always has the same keys in the same order: an edit that
 // changes nothing produces the same text and logs nothing.
 function ownColumns(order: OrderInput, resolved: OwnResolved): OwnColumns {
 	const attributes = {
 		parent_order_id: resolved.parentOrderId ?? undefined,
-		notes: order.notes ?? undefined
+		notes: order.notes ?? undefined,
+		...resolved.discount
 	};
 	return {
 		event_date: order.event_date,
@@ -426,9 +414,9 @@ async function resolveColumns(
 	if ('ok' in resolved) {
 		return resolved;
 	}
-	const { columns, newClient, own: trips } = resolved;
+	const { columns, newClient, own: trips, discount } = resolved;
 	const parentOrderId = basis.current?.parentOrderId ?? null;
-	const own = ownColumns(order, { ...trips, parentOrderId });
+	const own = ownColumns(order, { ...trips, parentOrderId, discount });
 	return { columns: { ...columns, ...own }, newClient };
 }
 
@@ -541,10 +529,11 @@ export async function getOrderRequote(
 	if (null === order) {
 		return null;
 	}
-	const { clientId, client, rentalDays, items, discount, transportCost, notes } = order;
+	const { clientId, client, rentalDays, items, discount, discountPercent, transportCost } = order;
 	const { address_1: address1, address_2: address2 } = order.delivery;
 	const transportedBy = transportedByOf(order.delivery.method);
-	const terms = { clientId, client, rentalDays, items, discount, transportCost, notes };
+	const money = { discount, discountPercent, transportCost };
+	const terms = { clientId, client, rentalDays, items, ...money, notes: order.notes };
 	const fresh = await freshDraft(db, { ...terms, address1, address2, transportedBy });
 	return { source: { kind: 'ORDER', id: order.id }, ...fresh };
 }

@@ -10,10 +10,12 @@ import {
 	nextOperationalStatus,
 	formatRemisiones,
 	splitIntoColumnPages,
-	splitOrdersIntoPages
+	splitOrdersIntoPages,
+	roundedDiscountPercent,
+	discountLabel
 } from './orders';
 
-// The Design Brief's order #1043.
+// The Design Brief's order #1043, at 10 % off.
 const order1043 = {
 	lines: [
 		{ qty: 120, unit_price: 2500 },
@@ -21,21 +23,59 @@ const order1043 = {
 		{ qty: 120, unit_price: 900 }
 	],
 	rentalDays: 2,
-	discount: 104000,
+	discount: { percent: 10 },
 	transportCost: 180000
 };
 
-test("order #1043's lines, subtotal and total", () => {
+test("order #1043's lines, subtotal, discount and total: the discount comes off the items only", () => {
 	expect(calculateOrderTotals(order1043)).toEqual({
 		lineTotals: [600000, 288000, 216000],
 		itemsTotal: 1104000,
-		orderTotal: 1180000
+		discount: 110400,
+		orderTotal: 1173600
 	});
 });
 
-test('a discount equal to the subtotal leaves the transport whole', () => {
-	const totals = calculateOrderTotals({ ...order1043, discount: 1104000 });
-	expect(totals.orderTotal).toBe(180000);
+test('the discount is rounded half-up to the peso', () => {
+	const lines = [{ qty: 1, unit_price: 123455 }];
+	const totals = (percent: number) =>
+		calculateOrderTotals({ lines, rentalDays: 1, discount: { percent }, transportCost: 0 });
+	expect(totals(10).discount).toBe(12346);
+	expect(totals(1).discount).toBe(1235);
+	expect(totals(3).discount).toBe(3704);
+});
+
+test('0 % leaves the items whole; 100 % leaves only the transport', () => {
+	expect(calculateOrderTotals({ ...order1043, discount: { percent: 0 } })).toMatchObject({
+		discount: 0,
+		orderTotal: 1284000
+	});
+	expect(calculateOrderTotals({ ...order1043, discount: { percent: 100 } })).toMatchObject({
+		discount: 1104000,
+		orderTotal: 180000
+	});
+});
+
+test('a legacy discount in pesos is kept as is, even over the subtotal', () => {
+	expect(calculateOrderTotals({ ...order1043, discount: { pesos: 104000 } })).toMatchObject({
+		discount: 104000,
+		orderTotal: 1180000
+	});
+	const cheaper = { ...order1043, rentalDays: 0, discount: { pesos: 104000 } };
+	expect(calculateOrderTotals(cheaper)).toMatchObject({ discount: 104000, orderTotal: 76000 });
+});
+
+test("a legacy discount's rounded share of the subtotal, for its form", () => {
+	expect(roundedDiscountPercent(50000, 430000)).toBe(12);
+	expect(roundedDiscountPercent(104000, 1104000)).toBe(9);
+	expect(roundedDiscountPercent(50000, 0)).toBe(0);
+	expect(roundedDiscountPercent(500000, 430000)).toBe(100);
+});
+
+test("the details' «Descuento» row names its percentage; a legacy one, or none, has none", () => {
+	expect(discountLabel({ discount: 12346, discountPercent: 10 })).toBe('Descuento (10 %)');
+	expect(discountLabel({ discount: 50000, discountPercent: null })).toBe('Descuento');
+	expect(discountLabel({ discount: 0, discountPercent: null })).toBe('Descuento');
 });
 
 const company = { deliveryMethod: 'COMPANY_DELIVERY', returnMethod: 'COMPANY_PICKUP' } as const;

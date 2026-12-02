@@ -1,7 +1,8 @@
 // An order's totals and its lifecycle. The price is per day: each line is qty × unit price ×
 // rental days, and the discount comes off the items only, never off transport. Pure, and every
-// input is whole pesos, so nothing rounds. Shared with the browser, so the order form recalculates
-// as it's typed and the screens offer only the legal transitions.
+// input is whole pesos: only the discount's percentage rounds, half-up to the peso. Shared with the
+// browser, so the order form recalculates as it's typed and the screens offer only the legal
+// transitions.
 
 import { addDays, getDayOfWeek } from '$lib/datetime';
 import { formatBalance } from '$lib/format';
@@ -10,19 +11,62 @@ import type { DeliveryMethod, OrderStatus, ReturnMethod } from '$lib/server/serv
 
 export type PricedLine = { qty: number; unit_price: number };
 
+/**
+ * «Descuento»: a whole percentage (0–100) of the items' total, or a legacy record's pesos, saved
+ * before percentages and kept as they were until it's saved through the form.
+ */
+export type DiscountTerm = { percent: number } | { pesos: number };
+
 export type OrderPricing = {
 	lines: PricedLine[];
 	rentalDays: number;
-	discount: number;
+	discount: DiscountTerm;
 	transportCost: number;
 };
 
-export type OrderTotals = { lineTotals: number[]; itemsTotal: number; orderTotal: number };
+export type OrderTotals = {
+	lineTotals: number[];
+	itemsTotal: number;
+	/** The discount in pesos. */
+	discount: number;
+	orderTotal: number;
+};
+
+const ONE_HUNDRED = 100;
+
+// In whole numbers: half a peso and up rounds up, with no floating point in between.
+function discountPesos(itemsTotal: number, discount: DiscountTerm): number {
+	if ('pesos' in discount) {
+		return discount.pesos;
+	}
+	return Math.floor((itemsTotal * discount.percent + ONE_HUNDRED / 2) / ONE_HUNDRED);
+}
 
 export function calculateOrderTotals(order: OrderPricing): OrderTotals {
 	const lineTotals = order.lines.map((line) => line.qty * line.unit_price * order.rentalDays);
 	const itemsTotal = lineTotals.reduce((sum, lineTotal) => sum + lineTotal, 0);
-	return { lineTotals, itemsTotal, orderTotal: itemsTotal - order.discount + order.transportCost };
+	const discount = discountPesos(itemsTotal, order.discount);
+	return {
+		lineTotals,
+		itemsTotal,
+		discount,
+		orderTotal: itemsTotal - discount + order.transportCost
+	};
+}
+
+/** A legacy discount's share of the items' total, rounded to the whole percentage its form starts at. */
+export function roundedDiscountPercent(pesos: number, itemsTotal: number): number {
+	if (0 === itemsTotal) {
+		return 0;
+	}
+	return Math.min(ONE_HUNDRED, Math.round((pesos / itemsTotal) * ONE_HUNDRED));
+}
+
+/** The details' «Descuento» row: «Descuento (10 %)», a legacy discount without its percentage. */
+export function discountLabel(discount: { discount: number; discountPercent: number | null }) {
+	return null === discount.discountPercent
+		? 'Descuento'
+		: `Descuento (${discount.discountPercent} %)`;
 }
 
 const SUNDAY = 0;

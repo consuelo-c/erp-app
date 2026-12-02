@@ -239,7 +239,7 @@ WITH venues (venue, address_1, address_2) AS (VALUES
 	('sabaneta', 'Cra 45 #75 Sur-30, Sabaneta', 'Casa 14, conjunto Cañaveral'),
 	('estadio', 'Cra 74 #48-10, Estadio', 'Apartamento 502, torre 3')
 ),
-sample (id, token, document_id, status, event_date, venue, rental_days, discount, transport_cost, deposit_amount,
+sample (id, token, document_id, status, event_date, venue, rental_days, discount_percent, transport_cost, deposit_amount,
 	delivery_date, delivery_method, delivery_time, delivery_carrier, pickup_date, pickup_method, pickup_time, pickup_carrier, lines, notes) AS (VALUES
 	(1001, NULL, '1036452118', 'COMPLETED', '2026-10-02', 'torre-verde', 1, 0, 120000, 100000,
 		'2026-10-01', 'COMPANY_DELIVERY', '15:00', NULL, '2026-10-03', 'COMPANY_PICKUP', '10:00', NULL,
@@ -247,7 +247,7 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1002, NULL, '@2RXF6HMB', 'COMPLETED', '2026-10-03', 'sabaneta', 1, 0, 60000, 50000,
 		'2026-10-02', 'COMPANY_DELIVERY', '09:00', NULL, '2026-10-04', 'COMPANY_PICKUP', '16:00', NULL,
 		'[["Sillas Tiffany",40],["Platos Cuadrados Fuerte Grande",40],["Tenedores Grandes",40],["Copas para Vino Tinto",40]]', NULL),
-	(1003, NULL, '9013345781', 'COMPLETED', '2026-10-03', 'villa-fernanda', 2, 150000, 220000, 200000,
+	(1003, NULL, '9013345781', 'COMPLETED', '2026-10-03', 'villa-fernanda', 2, 5, 220000, 200000,
 		'2026-10-02', 'EXTERNAL_CARRIER', '14:00', '98552017', '2026-10-05', 'EXTERNAL_CARRIER', '08:00', '98552017',
 		'[["Sillas Tiffany",150],["Mesas Redondas",15],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",15],["Copas para Vino Tinto",150],["Quinciañero",6]]',
 		'Montar antes de las 5 p.m.: el salón cierra el portón a las 6.'),
@@ -261,7 +261,7 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 		'2026-10-02', 'COMPANY_DELIVERY', '11:00', NULL, '2026-10-04', 'COMPANY_PICKUP', '09:00', NULL,
 		'[["Sillas Tiffany",80],["Mesas Redondas",8],["Manteles para Mesas Cuadradas — Dorado chinz",8],["Samovares 12 Litros",3]]',
 		'En la finca no hay señal: llamar desde el puente.'),
-	(1007, NULL, '8909041236', 'COMPLETED', '2026-10-07', 'colegio', 1, 100000, 80000, 0,
+	(1007, NULL, '8909041236', 'COMPLETED', '2026-10-07', 'colegio', 1, 7, 80000, 0,
 		'2026-10-06', 'COMPANY_DELIVERY', '07:00', NULL, '2026-10-07', 'COMPANY_PICKUP', '17:00', NULL,
 		'[["Sillas Tiffany",200],["Mesas Redondas",20]]', 'Día de la familia. Entregar en portería a la coordinadora.'),
 	(1008, NULL, '@4MZT7QJD', 'COMPLETED', '2026-10-09', 'las-palmas', 1, 0, 90000, 100000,
@@ -273,7 +273,7 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1010, NULL, '@7Q2M9KXA', 'COMPLETED', '2026-10-10', 'laureles', 2, 0, 0, 50000,
 		'2026-10-09', 'CLIENT_PICKUP', '08:00', NULL, '2026-10-12', 'CLIENT_RETURN', NULL, NULL,
 		'[["Sillas Tiffany",40],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",4]]', NULL),
-	(1011, NULL, '9013345781', 'COMPLETED', '2026-10-10', 'villa-fernanda', 2, 200000, 220000, 200000,
+	(1011, NULL, '9013345781', 'COMPLETED', '2026-10-10', 'villa-fernanda', 2, 5, 220000, 200000,
 		'2026-10-09', 'EXTERNAL_CARRIER', '15:00', '15387620', '2026-10-11', 'EXTERNAL_CARRIER', '08:00', '15387620',
 		'[["Sillas Tiffany",180],["Mesas Redondas",18],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",18],["Copas para Vino Tinto",180],["Tenedores Grandes",180],["Platos Cuadrados Fuerte Grande",180],["Quinciañero",8]]', NULL),
 	(1012, NULL, '1036452118', 'COMPLETED', '2026-10-10', 'torre-verde', 1, 0, 120000, 50000,
@@ -331,7 +331,7 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1028, NULL, '1036452118', 'DELIVERED', '2026-10-11', 'torre-verde', 2, 0, 0, 50000,
 		'2026-10-10', 'CLIENT_PICKUP', '09:00', NULL, '2026-10-14', 'CLIENT_RETURN', NULL, NULL,
 		'[["Sillas Tiffany",30],["Copas para Vino Tinto",30]]', NULL),
-	(1051, 'r3w8d1z6p1051', '@7Q2M9KXA', 'CONFIRMED', '2026-10-17', 'laureles', 2, 28000, 60000, 100000,
+	(1051, 'r3w8d1z6p1051', '@7Q2M9KXA', 'CONFIRMED', '2026-10-17', 'laureles', 2, 3, 60000, 100000,
 		'2026-10-15', 'CLIENT_PICKUP', '08:00', NULL, '2026-10-18', 'EXTERNAL_CARRIER', '09:00', '98552017',
 		'[["Sillas Tiffany",60],["Mesas Redondas",6]]', 'Recoge en camioneta propia.'),
 	(1029, NULL, '42889016', 'PICKED', '2026-10-16', 'chuscal', 2, 0, 150000, 100000,
@@ -340,14 +340,14 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1030, NULL, '@8KDN4TWR', 'CONFIRMED', '2026-10-15', 'salon-laureles', 1, 0, 60000, 50000,
 		'2026-10-15', 'COMPANY_DELIVERY', '14:00', NULL, '2026-10-16', 'COMPANY_PICKUP', '16:00', NULL,
 		'[["Sillas Tiffany",30],["Manteles para Mesas Cuadradas — Rojo",3]]', NULL),
-	(1043, 'b5n0t4h8j1043', '1036452118', 'CONFIRMED', '2026-10-17', 'torre-verde', 2, 91200, 180000, 200000,
+	(1043, 'b5n0t4h8j1043', '1036452118', 'CONFIRMED', '2026-10-17', 'torre-verde', 2, 5, 180000, 200000,
 		'2026-10-16', 'COMPANY_DELIVERY', '14:00', NULL, '2026-10-18', 'COMPANY_PICKUP', '09:00', NULL,
 		'[["Sillas Tiffany",120],["Mesas Redondas",12],["Copas para Vino Tinto",120]]',
 		'Entrar por el portón de servicio. Llamar 30 minutos antes de llegar.'),
 	(1031, NULL, '1152203874', 'CONFIRMED', '2026-10-17', 'rodeo', 1, 0, 80000, 100000,
 		'2026-10-16', 'COMPANY_DELIVERY', '14:00', NULL, '2026-10-18', 'COMPANY_PICKUP', '12:00', NULL,
 		'[["Sillas Tiffany",80],["Mesas Redondas",6],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",6]]', NULL),
-	(1032, NULL, '9013345781', 'CONFIRMED', '2026-10-17', 'villa-fernanda', 2, 250000, 250000, 200000,
+	(1032, NULL, '9013345781', 'CONFIRMED', '2026-10-17', 'villa-fernanda', 2, 8, 250000, 200000,
 		'2026-10-16', 'EXTERNAL_CARRIER', '10:00', '15387620', '2026-10-18', 'EXTERNAL_CARRIER', '08:00', '98552017',
 		'[["Sillas Tiffany",150],["Mesas Redondas",12],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",12],["Copas para Vino Tinto",150],["Quinciañero",10]]', NULL),
 	(1033, NULL, '@C5VB0PZT', 'CONFIRMED', '2026-10-17', 'estadio', 1, 0, 60000, 50000,
@@ -426,11 +426,16 @@ priced AS (
 	) AS order_items
 	FROM sample
 ),
-totalled AS (
+summed AS (
 	SELECT priced.*, (SELECT sum(value ->> 'line_total') FROM json_each(order_items)) AS items_total
 	FROM priced
+),
+-- The discount's pesos as calculateOrderTotals works them out: the percentage of the items, half-up.
+totalled AS (
+	SELECT summed.*, (summed.items_total * summed.discount_percent + 50) / 100 AS discount
+	FROM summed
 )
-INSERT INTO orders (id, public_token, client_id, status, event_date, delivery_date, pickup_date, rental_days, client_attributes, delivery_attributes, pickup_attributes, order_items, items_total, discount, transport_cost, order_total, deposit_amount, attributes, receivable_id, created_at, created_by, updated_at, updated_by)
+INSERT INTO orders (id, public_token, client_id, status, event_date, delivery_date, pickup_date, rental_days, client_attributes, delivery_attributes, pickup_attributes, order_items, items_total, transport_cost, order_total, deposit_amount, attributes, receivable_id, created_at, created_by, updated_at, updated_by)
 SELECT
 	totalled.id, coalesce(totalled.token, printf('o%012d', totalled.id)), contacts.id, totalled.status,
 	totalled.event_date, totalled.delivery_date, totalled.pickup_date, totalled.rental_days,
@@ -445,9 +450,11 @@ SELECT
 		'address_2', iif('CLIENT_RETURN' = totalled.pickup_method, NULL, venues.address_2),
 		'carrier', json((SELECT json_object('id', id, 'name', full_name, 'phone', phone, 'whatsapp', whatsapp) FROM contacts WHERE document_id = totalled.pickup_carrier)),
 		'notes', NULL),
-	totalled.order_items, totalled.items_total, totalled.discount, totalled.transport_cost,
+	totalled.order_items, totalled.items_total, totalled.transport_cost,
 	totalled.items_total - totalled.discount + totalled.transport_cost, totalled.deposit_amount,
-	iif(totalled.notes IS NULL, '{}', json_object('notes', totalled.notes)),
+	-- Patched onto '{}', the NULL keys are left out: no notes, no discount.
+	json_patch('{}', json_object('notes', totalled.notes,
+		'discount_percent', nullif(totalled.discount_percent, 0), 'discount', nullif(totalled.discount, 0))),
 	CASE WHEN totalled.id IN (1060, 1061) THEN 4794 WHEN 1073 = totalled.id THEN 4795
 		WHEN 1074 = totalled.id THEN 4796 END,
 	unixepoch(), 'system', unixepoch(), 'system'
@@ -482,8 +489,8 @@ VALUES
 		'Faltó contar los de la bodega 2: hay que contar otra vez.', 'gerente', unixepoch(), unixepoch(), 'system', unixepoch(), 'system')
 ON CONFLICT (id) DO NOTHING;
 
--- Every concept but PAYROLL: no settlement is paid. #1043 is paid $500.000 of $1.980.000, owes
--- $1.480.000 and holds a $200.000 deposit; #1051 pays its carrier; four more orders: an advance on
+-- Every concept but PAYROLL: no settlement is paid. #1043 is paid $500.000 of $1.976.640, owes
+-- $1.476.640 and holds a $200.000 deposit; #1051 pays its carrier; four more orders: an advance on
 -- #1035, #1009 paid in two, #1012 paid with its deposit given back, #1004 cancelled and refunded.
 -- October's standalone ones include an expense typed as $850.000, its offset and the right one.
 -- Nº 4794 has no payment: a cuenta de cobro is paid once and in full, so it's left to try it. Nº
@@ -530,8 +537,8 @@ ORDER BY column1;
 -- from the catalog with the formula, or `[name, qty, unit_price]` when the price was negotiated. created_at
 -- is fixed, not unixepoch(): it's the date the quote prints, and «Válida hasta» counts from it. Each
 -- has its own fixed token, so «Su cotización» opens at /mi-cotizacion/q000000000001.
-WITH sample (id, document_id, order_id, event_date, valid_until, rental_days, discount, transport_cost, lines, attributes, created_at) AS (VALUES
-	(1, '8909039395', NULL, '2026-12-12', '2027-12-31', 1, 203600, 250000,
+WITH sample (id, document_id, order_id, event_date, valid_until, rental_days, discount_percent, transport_cost, lines, attributes, created_at) AS (VALUES
+	(1, '8909039395', NULL, '2026-12-12', '2027-12-31', 1, 10, 250000,
 		'[["Sillas Tiffany",200],["Mesas Redondas",20],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",20],["Copas para Vino Tinto",200],["Samovares 12 Litros",4]]',
 		'{"address_1":"Hacienda Fizebad, km 38 vía Las Palmas","address_2":"Salón principal","notes":"Montaje desde las 7:00 a.m. Ingreso de vehículos por la portería 2."}',
 		'2026-10-14 15:00:00'),
@@ -539,7 +546,7 @@ WITH sample (id, document_id, order_id, event_date, valid_until, rental_days, di
 		'[["Silla Rimax",150],["Mesas Redondas",15,8000],["Platos Cuadrados Fuerte Grande",150],["Tenedores Grandes",150]]',
 		'{"notes":"Llevar a la portería 3; preguntar por Juliana Ríos."}',
 		'2026-09-10 14:00:00'),
-	(3, '1036452118', 1043, '2026-10-17', '2026-10-15', 2, 91200, 180000,
+	(3, '1036452118', 1043, '2026-10-17', '2026-10-15', 2, 5, 180000,
 		'[["Sillas Tiffany",120],["Mesas Redondas",12],["Copas para Vino Tinto",120]]',
 		'{"address_1":"Cra 43A #18-95, El Poblado","address_2":"Salón Social Torre Verde, piso 2"}',
 		'2026-09-15 21:00:00'),
@@ -568,16 +575,22 @@ priced AS (
 	) AS quote_items
 	FROM sample
 ),
-totalled AS (
+summed AS (
 	SELECT priced.*, (SELECT sum(value ->> 'line_total') FROM json_each(quote_items)) AS items_total
 	FROM priced
+),
+totalled AS (
+	SELECT summed.*, (summed.items_total * summed.discount_percent + 50) / 100 AS discount
+	FROM summed
 )
-INSERT INTO quotes (id, public_token, client_id, order_id, event_date, valid_until, rental_days, client_attributes, quote_items, items_total, discount, transport_cost, quote_total, attributes, created_at, created_by, updated_at, updated_by)
+INSERT INTO quotes (id, public_token, client_id, order_id, event_date, valid_until, rental_days, client_attributes, quote_items, items_total, transport_cost, quote_total, attributes, created_at, created_by, updated_at, updated_by)
 SELECT
 	totalled.id, printf('q%012d', totalled.id), contacts.id, totalled.order_id, totalled.event_date, totalled.valid_until, totalled.rental_days,
 	json_object('name', contacts.full_name, 'phone', contacts.phone, 'whatsapp', contacts.whatsapp),
-	totalled.quote_items, totalled.items_total, totalled.discount, totalled.transport_cost,
-	totalled.items_total - totalled.discount + coalesce(totalled.transport_cost, 0), totalled.attributes,
+	totalled.quote_items, totalled.items_total, totalled.transport_cost,
+	totalled.items_total - totalled.discount + coalesce(totalled.transport_cost, 0),
+	json_patch(totalled.attributes, json_object('discount_percent',
+		nullif(totalled.discount_percent, 0), 'discount', nullif(totalled.discount, 0))),
 	unixepoch(totalled.created_at), 'system', unixepoch(totalled.created_at), 'system'
 FROM totalled
 JOIN contacts ON contacts.document_id = totalled.document_id

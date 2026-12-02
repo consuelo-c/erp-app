@@ -8,12 +8,14 @@ import { correctIncident, reportIncident, reverseIncident } from '../services/in
 import { reverseCount, submitAndApproveCount } from '../services/inventory';
 import { getReceipt, openWeek, recordPayment, saveDraft, type Draft } from '../services/payroll';
 import { getProduct } from '../services/products';
-import { getQuote } from '../services/quotes';
+import { getOrder } from '../services/orders';
+import { getQuote, updateQuote } from '../services/quotes';
 import { issueReceivable } from '../services/receivables';
 import { getAuditLog } from '../services/reports';
 import { getSystemSettings, updateSystemSettings } from '../services/settings';
 import { saveEmployeePunch } from '../services/timesheets';
 import { createFixture, DRIVER, MANAGER, SALES, TEST_PASSWORD, TEST_PEPPER } from './fixture';
+import { createMemoryD1 } from './memory-d1';
 
 // Workers adds timingSafeEqual to crypto.subtle; Node doesn't, so the tests lend it node:crypto's.
 Object.assign(crypto.subtle, { timingSafeEqual });
@@ -44,9 +46,13 @@ function listTables(): string[] {
 	return rows.map((row) => String(row.name));
 }
 
-function listColumns(table: string): string[] {
-	const rows = database.prepare(`select name from pragma_table_info('${table}')`).all();
+function listColumnsOf(stored: DatabaseSync, table: string): string[] {
+	const rows = stored.prepare(`select name from pragma_table_info('${table}')`).all();
 	return rows.map((row) => String(row.name));
+}
+
+function listColumns(table: string): string[] {
+	return listColumnsOf(database, table);
 }
 
 const AUDIT = "0, 'admin', 0, 'admin'";
@@ -188,8 +194,8 @@ test('orders: the database rejects an unknown status, delivery method or return 
 	expect(() => database.exec(`update orders set delivery_attributes = '{}' where id = 1`)).toThrow(
 		/CHECK/
 	);
-	const order = database.prepare('select has_incident, discount, attributes from orders').get();
-	expect(order).toEqual({ has_incident: 0, discount: 0, attributes: '{}' });
+	const order = database.prepare('select has_incident, attributes from orders').get();
+	expect(order).toEqual({ has_incident: 0, attributes: '{}' });
 });
 
 test('incidents: the database rejects an unknown status or responsible party', () => {
@@ -254,10 +260,10 @@ test('quotes: numbered from 1, transport NULL is «por acordar» and 0 stays 0',
 	insertContact('8909039395');
 	expect(insertQuote(null).lastInsertRowid).toBe(1);
 	insertQuote(0);
-	const rows = database.prepare('select transport_cost, discount, attributes from quotes').all();
+	const rows = database.prepare('select transport_cost, attributes from quotes').all();
 	expect(rows).toEqual([
-		{ transport_cost: null, discount: 0, attributes: '{}' },
-		{ transport_cost: 0, discount: 0, attributes: '{}' }
+		{ transport_cost: null, attributes: '{}' },
+		{ transport_cost: 0, attributes: '{}' }
 	]);
 });
 
@@ -687,6 +693,82 @@ test('a quote saved before «Quién transporta» existed reads as the company', 
 		.prepare("select id from quotes where public_token = 'legacyquote01'")
 		.get() as { id: number };
 	expect((await getQuote(fixture.db, id, SALES))?.transportedBy).toBe('COMPANY');
+});
+
+test("the discount's migration moves each peso discount into attributes, read back as a legacy one", async () => {
+	const discountMigration = MIGRATION_FILES.find((file) => file.startsWith('0006_'))!;
+	const { db, database: stored } = createMemoryD1({ before: '0006_' });
+	stored.exec(
+		`insert into contacts (phone, full_name, document_id, created_at, created_by, updated_at, updated_by) values ('573104428890', 'Luz Marina Restrepo', '1036452118', ${AUDIT})`
+	);
+	const client = '{"name":"Luz Marina Restrepo","phone":"573104428890","whatsapp":null}';
+	const lines =
+		'[{"product_id":1,"name":"Silla Tiffany dorada","qty":172,"list_price":2500,"unit_price":2500,"line_total":430000}]';
+	const trip = (method: string) =>
+		JSON.stringify({
+			method,
+			time: null,
+			address_1: 'Calle 10',
+			address_2: null,
+			carrier: null,
+			notes: null
+		});
+	const insertOrder = stored.prepare(
+		`insert into orders (public_token, client_id, status, event_date, delivery_date, pickup_date, rental_days, client_attributes, delivery_attributes, pickup_attributes, order_items, items_total, discount, order_total, attributes, created_at, created_by, updated_at, updated_by) values (?, 1, 'CONFIRMED', '2026-08-15', '2026-08-14', '2026-08-16', 1, ?, ?, ?, ?, 430000, ?, ?, ?, ${AUDIT})`
+	);
+	insertOrder.run(
+		'legacyorder01',
+		client,
+		trip('COMPANY_DELIVERY'),
+		trip('COMPANY_PICKUP'),
+		lines,
+		50000,
+		380000,
+		'{"notes":"Portería 3"}'
+	);
+	insertOrder.run(
+		'legacyorder02',
+		client,
+		trip('COMPANY_DELIVERY'),
+		trip('COMPANY_PICKUP'),
+		lines,
+		0,
+		430000,
+		'{}'
+	);
+	stored.exec(
+		`insert into quotes (public_token, client_id, valid_until, rental_days, client_attributes, quote_items, items_total, discount, quote_total, created_at, created_by, updated_at, updated_by) values ('legacyquote01', 1, '2026-12-01', 1, '${client}', '${lines}', 430000, 50000, 380000, ${AUDIT})`
+	);
+	stored.exec(readFileSync(`migrations/${discountMigration}`, 'utf8'));
+	expect(listColumnsOf(stored, 'orders')).not.toContain('discount');
+	expect(listColumnsOf(stored, 'quotes')).not.toContain('discount');
+	const attributes = stored.prepare('select attributes from orders order by id').all();
+	expect(attributes).toEqual([
+		{ attributes: '{"notes":"Portería 3","discount":50000}' },
+		{ attributes: '{}' }
+	]);
+	const legacy = { discount: 50000, discountPercent: null };
+	expect(await getOrder(db, 1, SALES)).toMatchObject({
+		...legacy,
+		notes: 'Portería 3',
+		orderTotal: 380000
+	});
+	expect(await getOrder(db, 2, SALES)).toMatchObject({ discount: 0, discountPercent: null });
+	expect(await getQuote(db, 1, SALES)).toMatchObject({ ...legacy, quoteTotal: 380000 });
+	// Saved through its form, at its rounded 12 %: the pesos follow the percentage from then on.
+	const form = {
+		id: 1,
+		client_id: 1,
+		client_name: 'Luz Marina Restrepo',
+		valid_until: '2026-12-01',
+		rental_days: 1,
+		quote_items: [{ product_id: 1, qty: 172, unit_price: 2500 }],
+		discount_percent: 12,
+		transported_by: 'COMPANY'
+	};
+	expect(await updateQuote(db, form, SALES)).toEqual({ ok: true, id: 1 });
+	const saved = { discount: 51600, discountPercent: 12, quoteTotal: 378400 };
+	expect(await getQuote(db, 1, SALES)).toMatchObject(saved);
 });
 
 test('a stored replacement cost that is not whole pesos above zero fails on read', async () => {

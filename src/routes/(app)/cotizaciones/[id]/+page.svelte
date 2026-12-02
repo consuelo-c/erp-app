@@ -7,7 +7,8 @@
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatLongDay, getInstantDate } from '$lib/datetime';
-	import { formatPesos, formatShare } from '$lib/format';
+	import { formatPesos } from '$lib/format';
+	import { discountLabel } from '$lib/orders';
 	import { QUOTE_STATE_LABELS, TRANSPORTED_BY_LABELS } from '$lib/labels';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
@@ -173,12 +174,8 @@
 			<span>Subtotal</span><span>{formatPesos(quote.itemsTotal)}</span>
 		</li>
 		<li class="detail-list__row--plain">
-			{#if 0 === quote.discount}
-				<span>Descuento</span><span>{formatPesos(0)}</span>
-			{:else}
-				<span>Descuento ({formatShare(quote.discount, quote.itemsTotal)})</span>
-				<span>−{formatPesos(quote.discount)}</span>
-			{/if}
+			<span>{discountLabel(quote)}</span>
+			<span>{0 === quote.discount ? formatPesos(0) : `−${formatPesos(quote.discount)}`}</span>
 		</li>
 		<li class="detail-list__row--plain">
 			<span>Transporte</span>

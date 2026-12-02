@@ -76,9 +76,12 @@ const MONEY_FIELDS: Fields<Money> = {
 	deposit_amount: { label: 'Depósito de garantía', format: pesos }
 };
 
-const ATTRIBUTE_FIELDS: Fields<OrderAttributes> = {
+// The pesos follow the lines: only the percentage is a change of its own.
+const ATTRIBUTE_FIELDS: Fields<Omit<OrderAttributes, 'discount'>> = {
 	parent_order_id: { label: 'Pedido original', format: orBlank((id: number) => `#${id}`) },
-	notes: { label: 'Notas', format: text }
+	notes: { label: 'Notas', format: text },
+	// STUB: #785 reads a legacy discount's first percentage as «Descuento: $50.000 → 12 %».
+	discount_percent: { label: 'Descuento', format: orBlank((percent: number) => `${percent} %`) }
 };
 
 function changesOf<T extends object>(fields: Fields<T>, before: T, after: T): OrderChange[] {
