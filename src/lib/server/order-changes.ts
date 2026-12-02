@@ -14,7 +14,7 @@ import type {
 	OrderAttributes,
 	PickupAttributes
 } from './services/orders';
-import type { ClientAttributes, OrderItem } from './services/priced-documents';
+import type { ClientAttributes, DiscountAttributes, OrderItem } from './services/priced-documents';
 import type { TransportedBy } from '$lib/quotes';
 import type { QuoteAttributes, QuoteEditedFields } from './services/quotes';
 
@@ -76,13 +76,28 @@ const MONEY_FIELDS: Fields<Money> = {
 	deposit_amount: { label: 'Depósito de garantía', format: pesos }
 };
 
-// The pesos follow the lines: only the percentage is a change of its own.
-const ATTRIBUTE_FIELDS: Fields<Omit<OrderAttributes, 'discount'>> = {
+// The discount is read by `discountChanges`.
+const ATTRIBUTE_FIELDS: Fields<Omit<OrderAttributes, 'discount' | 'discount_percent'>> = {
 	parent_order_id: { label: 'Pedido original', format: orBlank((id: number) => `#${id}`) },
-	notes: { label: 'Notas', format: text },
-	// STUB: #785 reads a legacy discount's first percentage as «Descuento: $50.000 → 12 %».
-	discount_percent: { label: 'Descuento', format: orBlank((percent: number) => `${percent} %`) }
+	notes: { label: 'Notas', format: text }
 };
+
+// A discount reads as its percentage; a legacy one, saved before percentages, as its pesos.
+function discountTerm(attributes: DiscountAttributes): string {
+	if (undefined !== attributes.discount_percent) {
+		return `${attributes.discount_percent} %`;
+	}
+	return pesos(attributes.discount);
+}
+
+// The pesos follow the lines: only the percentage, or a legacy discount given one, is a change.
+function discountChanges(before?: DiscountAttributes, after?: DiscountAttributes): OrderChange[] {
+	if (undefined === before || undefined === after) {
+		return [];
+	}
+	const [old, current] = [discountTerm(before), discountTerm(after)];
+	return old === current ? [] : [{ label: 'Descuento', change: `${old} → ${current}` }];
+}
 
 function changesOf<T extends object>(fields: Fields<T>, before: T, after: T): OrderChange[] {
 	return (Object.keys(fields) as (keyof T)[])
@@ -135,6 +150,7 @@ export function describeOrderEdit(before: EditedFields, after: EditedFields): Or
 		...columnChanges(PICKUP_FIELDS, before.pickup_attributes, after.pickup_attributes),
 		...lineChanges(before.order_items, after.order_items),
 		...changesOf(MONEY_FIELDS, before, after),
+		...discountChanges(before.attributes, after.attributes),
 		...columnChanges(ATTRIBUTE_FIELDS, before.attributes, after.attributes)
 	];
 }
@@ -194,6 +210,7 @@ export function describeQuoteEdit(
 		...changesOf(QUOTE_TRANSPORT_FIELDS, before, after),
 		...lineChanges(before.quote_items, after.quote_items),
 		...changesOf(QUOTE_MONEY_FIELDS, before, after),
+		...discountChanges(before.attributes, after.attributes),
 		...columnChanges(QUOTE_NOTES_FIELDS, before.attributes, after.attributes)
 	];
 }
