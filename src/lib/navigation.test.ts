@@ -24,7 +24,7 @@ test('ADMIN sees the whole tree, in its order', () => {
 		'Pedidos: Cotizaciones',
 		'Productos/Inventario: Nuevo conteo, Confirmar conteo',
 		'Contactos',
-		'Pagos/Efectivo: Cuentas de cobro, Movimiento, Entregas de efectivo',
+		'Pagos/Efectivo: Cuentas de cobro, Movimiento, Entrega de efectivo',
 		'Nómina: Nómina, Horas, Logins',
 		'Reportes: Planilla horas, Movimientos caja, Entregas de efectivo, Pérdidas y ganancias, Subalquiler, Auditoría',
 		'Configuración: Nómina, Festivos, Ayuda, Términos, Etiquetas',
@@ -200,18 +200,19 @@ test('«Efectivo por entregar» is for drivers and Sales reps, never for manager
 	expect(findPageLabel('/efectivo')).toBe('Efectivo por entregar');
 });
 
-test("«Entregas de efectivo» is in Caja's menu for managers and admins only", () => {
+test("«Entrega de efectivo» is in Pagos/Efectivo's menu for managers and admins only", () => {
 	const hasHandovers = (roles: Parameters<typeof getMenu>[0]) =>
 		getMenu(roles)
 			.flatMap(({ children }) => children)
-			.some(({ label, href }) => 'Entregas de efectivo' === label && '/caja/entregas' === href);
+			.some(({ label, href }) => 'Entrega de efectivo' === label && '/entrega-efectivo' === href);
 	expect(hasHandovers(['ADMIN'])).toBe(true);
 	expect(hasHandovers(['MANAGER'])).toBe(true);
 	expect(hasHandovers(['SALES', 'MANAGER'])).toBe(true);
 	expect(hasHandovers(['SALES'])).toBe(false);
 	expect(hasHandovers(['DRIVER'])).toBe(false);
 	expect(hasHandovers(['WAREHOUSE'])).toBe(false);
-	expect(findPageLabel('/caja/entregas/registrar')).toBe('Entregas de efectivo');
+	expect(findPageLabel('/entrega-efectivo/registrar')).toBe('Entrega de efectivo');
+	expect(findPageLabel('/entrega-efectivo/7')).toBe('Entrega de efectivo');
 	expect(findPageLabel('/caja')).toBe('Movimientos caja');
 	expect(findPageLabel('/reportes/auditoria')).toBe('Auditoría');
 	expect(findPageLabel('/reportes/perdidas-y-ganancias')).toBe('Pérdidas y ganancias');

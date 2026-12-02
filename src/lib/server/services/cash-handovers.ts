@@ -656,7 +656,7 @@ export async function listHandoverPeople(db: D1Database, actor: Actor | null): P
 }
 
 /**
- * The summary of `/caja/entregas`: whoever holds cash or deposits now, by name, those at zero aside.
+ * The table of `/entrega-efectivo`: whoever holds cash or deposits now, by name, those at zero aside.
  */
 export async function listHoldingPeople(
 	db: D1Database,
