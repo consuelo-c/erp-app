@@ -3,6 +3,12 @@
 
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
+import {
+	DIRECTION_FILTERS,
+	MOVER_FILTERS,
+	NO_DISPATCH_FILTERS,
+	type DispatchFilters
+} from './dispatch';
 import type { DispatchDay } from './server/services/dispatch';
 import type { OrderDetail } from './server/services/orders';
 
@@ -88,11 +94,12 @@ export function saveDispatchCache(cache: DispatchCache): void {
 }
 
 // Without a session the phone keeps no clients' data: offline, nothing else would stop it showing.
-// The checklists go with it: they're the same phone's notes on the same orders.
+// The checklists and the filters go with it: they're the same phone's notes on the same list.
 export function clearDispatchCache(): void {
 	try {
 		localStorage.removeItem(DISPATCH_CACHE_KEY);
 		localStorage.removeItem(CHECKLIST_KEY);
+		localStorage.removeItem(DISPATCH_FILTERS_KEY);
 	} catch {
 		// Storage blocked or missing: there's no copy to clear.
 	}
@@ -144,5 +151,39 @@ export function saveChecklist(orderId: string, status: string, lines: string[]):
 		localStorage.setItem(CHECKLIST_KEY, JSON.stringify(checklists));
 	} catch {
 		// Not kept this time: the ticks on screen still work until a reload.
+	}
+}
+
+// Despachos' two chip rows, kept on the phone across days and reopenings until logging out.
+export const DISPATCH_FILTERS_KEY = 'despachos-filtros';
+
+const dispatchFiltersSchema = z.object({
+	direction: z.enum(DIRECTION_FILTERS),
+	mover: z.enum(MOVER_FILTERS)
+});
+
+/** The saved filters; missing, malformed or unknown ones are no filter. */
+export function readDispatchFilters(raw: string | null): DispatchFilters {
+	try {
+		const filters = dispatchFiltersSchema.safeParse(JSON.parse(raw ?? 'null'));
+		return filters.success ? filters.data : NO_DISPATCH_FILTERS;
+	} catch {
+		return NO_DISPATCH_FILTERS;
+	}
+}
+
+export function loadDispatchFilters(): DispatchFilters {
+	try {
+		return readDispatchFilters(localStorage.getItem(DISPATCH_FILTERS_KEY));
+	} catch {
+		return NO_DISPATCH_FILTERS;
+	}
+}
+
+export function saveDispatchFilters(filters: DispatchFilters): void {
+	try {
+		localStorage.setItem(DISPATCH_FILTERS_KEY, JSON.stringify(filters));
+	} catch {
+		// Not kept this time: the chips still filter until a reload.
 	}
 }

@@ -2,12 +2,32 @@
 	import { resolve } from '$app/paths';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import Chip from '$lib/components/Chip.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatClockTime, formatInstantTime, formatLongDay, formatShortDay } from '$lib/datetime';
-	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, RETURN_METHOD_LABELS } from '$lib/labels';
+	import {
+		addDays,
+		formatClockTime,
+		formatInstantTime,
+		formatLongDay,
+		formatShortDay
+	} from '$lib/datetime';
+	import {
+		DIRECTION_FILTERS,
+		filterDispatchRows,
+		MOVER_FILTERS,
+		type DispatchFilters
+	} from '$lib/dispatch';
+	import {
+		DELIVERY_METHOD_LABELS,
+		DIRECTION_FILTER_LABELS,
+		MOVER_FILTER_LABELS,
+		ORDER_STATUS_LABELS,
+		RETURN_METHOD_LABELS
+	} from '$lib/labels';
+	import { loadDispatchFilters, saveDispatchFilters } from '$lib/offline';
 	import type { DispatchRow } from '$lib/server/services/dispatch';
 	import { formatNameAndReach } from '$lib/whatsapp';
 	import type { PageProps } from './$types';
@@ -18,7 +38,18 @@
 
 	const day = $derived(data.day);
 	const isToday = $derived(day.date === day.today);
-	const DIRECTION_LABELS = { delivery: '↧ Entrega', pickup: '↥ Recogida' };
+	const DIRECTION_LABELS = { delivery: '↓ Entrega', pickup: '↑ Recogida' };
+	// Offline only today's copy exists: no other day to move to.
+	const isOffline = $derived(null !== data.capturedAt);
+
+	// Rendered in the browser only, so the phone's saved chips are there from the first paint.
+	let filters = $state<DispatchFilters>(loadDispatchFilters());
+	const rows = $derived(filterDispatchRows(day.rows, filters));
+
+	function choose(chosen: Partial<DispatchFilters>) {
+		filters = { ...filters, ...chosen };
+		saveDispatchFilters(filters);
+	}
 
 	// The row remembers its day, so the detail's «Atrás» comes back to it. Today has no `?fecha=`.
 	function rowHref(row: DispatchRow): string {
@@ -70,9 +101,13 @@
 	{/if}
 
 	<div class="day">
-		<p class="meta">
-			{isToday ? `Hoy · ${formatLongDay(day.today)}` : formatLongDay(day.date)}
-		</p>
+		<div class="day__nav">
+			{@render dayArrow('‹', 'Día anterior', addDays(day.date, -1))}
+			<p class="meta">
+				{isToday ? `Hoy · ${formatLongDay(day.today)}` : formatLongDay(day.date)}
+			</p>
+			{@render dayArrow('›', 'Día siguiente', addDays(day.date, 1))}
+		</div>
 		{#if !isToday}
 			<a
 				class="day__today"
@@ -80,11 +115,45 @@
 			>
 		{/if}
 		<form class="day__picker" method="get">
-			<Input type="date" name="fecha" value={day.date} aria-label="Día" onchange={pick} />
+			<Input
+				type="date"
+				name="fecha"
+				value={day.date}
+				aria-label="Día"
+				disabled={isOffline}
+				onchange={pick}
+			/>
 		</form>
 	</div>
 
-	{#each day.rows as row (`${row.direction}-${row.id}`)}
+	<div class="filters">
+		<div class="chip-row" role="radiogroup" aria-label="Dirección">
+			{#each DIRECTION_FILTERS as direction (direction)}
+				<Chip
+					type="radio"
+					name="direction"
+					value={direction}
+					label={DIRECTION_FILTER_LABELS[direction]}
+					checked={filters.direction === direction}
+					onchange={() => choose({ direction })}
+				/>
+			{/each}
+		</div>
+		<div class="chip-row" role="radiogroup" aria-label="Quién transporta">
+			{#each MOVER_FILTERS as mover (mover)}
+				<Chip
+					type="radio"
+					name="mover"
+					value={mover}
+					label={MOVER_FILTER_LABELS[mover]}
+					checked={filters.mover === mover}
+					onchange={() => choose({ mover })}
+				/>
+			{/each}
+		</div>
+	</div>
+
+	{#each rows as row (`${row.direction}-${row.id}`)}
 		<Card href={rowHref(row)} modified={row.modifiedAfterStaging}>
 			{#snippet head()}
 				<b class="row__id">#{row.id}</b>
@@ -121,9 +190,28 @@
 			{/each}
 		</Card>
 	{:else}
-		<p class="empty">{isToday ? 'Hoy' : 'Este día'} no hay entregas ni recogidas.</p>
+		<p class="empty">
+			{#if 0 === day.rows.length}
+				{isToday ? 'Hoy' : 'Este día'} no hay entregas ni recogidas.
+			{:else}
+				Ningún despacho de este día coincide con los filtros.
+			{/if}
+		</p>
 	{/each}
 </Screen>
+
+<!-- A day away; with no signal it shows but doesn't go anywhere. -->
+{#snippet dayArrow(glyph: string, label: string, date: string)}
+	{#if isOffline}
+		<span class="day__arrow" aria-label={label} aria-disabled="true">{glyph}</span>
+	{:else}
+		<a
+			class="day__arrow"
+			href="{resolve('/despachos')}?{new URLSearchParams({ fecha: date })}"
+			aria-label={label}>{glyph}</a
+		>
+	{/if}
+{/snippet}
 
 <style>
 	p {
@@ -140,6 +228,38 @@
 		gap: var(--space-4) var(--space-6);
 		align-items: center;
 		margin-bottom: var(--space-7);
+	}
+
+	.day__nav {
+		display: flex;
+		align-items: center;
+	}
+
+	/* The driver's 48px hit area around a text glyph. */
+	.day__arrow {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: var(--tap-min);
+		min-height: var(--tap-min);
+		font-size: var(--text-2xl);
+		color: var(--text-body);
+		text-decoration: none;
+	}
+
+	.day__arrow[aria-disabled='true'] {
+		color: var(--text-disabled);
+	}
+
+	.filters {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		margin-bottom: var(--space-7);
+	}
+
+	.filters :global(.chip) {
+		min-height: var(--tap-min);
 	}
 
 	.day__today {

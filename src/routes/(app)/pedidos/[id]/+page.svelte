@@ -327,14 +327,14 @@
 
 	<h2 class="section-title">Entrega y recogida</h2>
 	<ul class="detail-list">
-		<li><span>↧ Entrega</span><span>{tripWhen(order.deliveryDate, delivery.time)}</span></li>
+		<li><span>↓ Entrega</span><span>{tripWhen(order.deliveryDate, delivery.time)}</span></li>
 		<li class="detail-list__row--plain">
 			<span>Método de entrega</span><span>{DELIVERY_METHOD_LABELS[delivery.method]}</span>
 		</li>
 		{#if delivery.carrier}
 			{@render carrierRow(delivery.carrier)}
 		{/if}
-		<li><span>↥ Recogida</span><span>{tripWhen(order.pickupDate, pickup.time)}</span></li>
+		<li><span>↑ Recogida</span><span>{tripWhen(order.pickupDate, pickup.time)}</span></li>
 		<li class="detail-list__row--plain">
 			<span>Método de retorno</span><span>{RETURN_METHOD_LABELS[pickup.method]}</span>
 		</li>

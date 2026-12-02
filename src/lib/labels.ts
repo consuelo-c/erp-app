@@ -1,6 +1,7 @@
 // Enum values never reach the screen raw: every one goes through its label map.
 
 import type { Role } from './roles';
+import type { DirectionFilter, MoverFilter } from './dispatch';
 import type { FeeSource } from './orders';
 import type { DeductionConcept, EarningConcept } from './payroll';
 import type { CashConcept, PaymentMethod } from './server/services/cash';
@@ -118,6 +119,20 @@ export const DELIVERY_PERIOD_LABELS: Record<DeliveryPeriod, string> = {
 	THIS_WEEK: 'Esta semana',
 	NEXT_WEEK: 'La semana entrante',
 	ALL: 'Todas'
+};
+
+// Despachos' chip rows: which way the products go, and who moves them.
+export const DIRECTION_FILTER_LABELS: Record<DirectionFilter, string> = {
+	ALL: 'Todas',
+	DELIVERIES: 'Entregas',
+	PICKUPS: 'Recogidas'
+};
+
+export const MOVER_FILTER_LABELS: Record<MoverFilter, string> = {
+	ALL: 'Todos',
+	COMPANY: 'Empresa',
+	CARRIER: 'Transportador',
+	CLIENT: 'Cliente'
 };
 
 export const RETURN_METHOD_LABELS: Record<ReturnMethod, string> = {
