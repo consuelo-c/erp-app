@@ -66,7 +66,9 @@
 	const isPaidByShown = $derived(isConceptPicked && 'CASH' === method);
 	const payer = $derived(
 		isPaidByShown
-			? data.people.find(({ username }) => username === typed('paid_by', ''))
+			? data.people.find(
+					({ employeeId }) => String(employeeId) === typed('paid_by_employee_id', '')
+				)
 			: undefined
 	);
 	const methodLabel = $derived(
@@ -75,9 +77,8 @@
 			: PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS]
 	);
 
-	function personOption({ username, name, pending }: (typeof data.people)[number]): string {
-		const who = name === username ? [username] : [username, name];
-		return [...who, `por entregar ${formatBalance(pending)}`].join(' · ');
+	function personOption({ name, pending }: (typeof data.people)[number]): string {
+		return [name, `por entregar ${formatBalance(pending)}`].join(' · ');
 	}
 
 	function oppositeDirection(amount: number): 'IN' | 'OUT' {
@@ -218,14 +219,18 @@
 			{#if isPaidByShown}
 				<Field
 					label="Pagado por"
-					id="paid_by"
+					id="paid_by_employee_id"
 					hint="Si un empleado lo pagó con el efectivo que tiene, el gasto se descuenta de su «Efectivo por entregar». «La caja»: salió del cajón."
-					error={errorOf('paid_by')}
+					error={errorOf('paid_by_employee_id')}
 				>
-					<Select id="paid_by" name="paid_by" value={payer?.username ?? ''}>
+					<Select
+						id="paid_by_employee_id"
+						name="paid_by_employee_id"
+						value={payer ? String(payer.employeeId) : ''}
+					>
 						<option value="">La caja</option>
-						{#each data.people as person (person.username)}
-							<option value={person.username}>{personOption(person)}</option>
+						{#each data.people as person (person.employeeId)}
+							<option value={String(person.employeeId)}>{personOption(person)}</option>
 						{/each}
 					</Select>
 				</Field>

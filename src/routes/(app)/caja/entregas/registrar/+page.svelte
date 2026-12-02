@@ -22,19 +22,23 @@
 	const typed = (name: string, initial: string) => String(entered?.get(name) ?? initial);
 	const errorOf = (name: string): string | undefined => form?.errors?.[name];
 
-	const initialUsername = $derived(
-		data.people.find(({ username }) => username === data.chosen)?.username ??
-			data.people[0]?.username ??
-			''
+	const initialEmployee = $derived(
+		String(
+			data.people.find(({ employeeId }) => String(employeeId) === data.chosen)?.employeeId ??
+				data.people[0]?.employeeId ??
+				''
+		)
 	);
 	const person = $derived(
-		data.people.find(({ username }) => username === typed('username', initialUsername))
+		data.people.find(
+			({ employeeId }) => String(employeeId) === typed('employee_id', initialEmployee)
+		)
 	);
 	const amount = $derived(parsePesos(typed('amount', '')));
 	const backHref = $derived(
 		undefined === person
 			? resolve('/(app)/caja/entregas')
-			: `${resolve('/(app)/caja/entregas')}?${new URLSearchParams({ persona: person.username })}`
+			: `${resolve('/(app)/caja/entregas')}?${new URLSearchParams({ persona: String(person.employeeId) })}`
 	);
 
 	let isConfirmOpen = $state(false);
@@ -76,12 +80,12 @@
 			<!-- The person whose tab the manager was reading: another one is chosen there. -->
 			<Field
 				label="Entregó"
-				id="username_name"
+				id="employee_name"
 				hint={person ? `Por entregar: ${formatBalance(person.pending)}` : undefined}
-				error={errorOf('username')}
+				error={errorOf('employee_id')}
 			>
-				<input type="hidden" name="username" value={initialUsername} />
-				<Input id="username_name" value={person?.name ?? ''} readonly />
+				<input type="hidden" name="employee_id" value={initialEmployee} />
+				<Input id="employee_name" value={person?.name ?? ''} readonly />
 			</Field>
 
 			<div class="field-row">

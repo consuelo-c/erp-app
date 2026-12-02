@@ -5,9 +5,16 @@ import type { Role } from '$lib/roles';
 import type { Actor } from '../actor';
 import { ADMIN, createFixture, MANAGER, TEST_PASSWORD, TEST_PEPPER } from '../db/fixture';
 import { recordMovement, recordOffset } from './cash';
-import { getCashStatement, listPeopleWithTab, recordHandover } from './cash-handovers';
-import { createLogin, deactivateLogin } from './logins';
-import { recordOrderPayment } from './orders';
+import {
+	DEPOSITS_CUTOVER,
+	getCashStatement,
+	listPeopleWithTab,
+	recordHandover
+} from './cash-handovers';
+import { createEmployee } from './employees';
+import { createLogin, deactivateLogin, reassignLogin } from './logins';
+import { reportIncident } from './incidents';
+import { getOrder, recordOrderPayment } from './orders';
 import { recordReceivablePayment } from './receivables';
 
 let db: D1Database;
@@ -57,7 +64,7 @@ async function depositToReturn(): Promise<number> {
 	return orderId;
 }
 
-const today = () => ({ username: driver.username, from: '2026-11-20', to: '2026-11-20' });
+const today = () => ({ employee_id: driver.employeeId, from: '2026-11-20', to: '2026-11-20' });
 
 test('Por entregar is the cash the person collected less the cash they gave back', async () => {
 	await collect(driver, await onTheRoad());
@@ -100,7 +107,11 @@ test("a cuenta de cobro's payment taken in cash is one group under the cuenta, o
 		movement_date: '2026-11-20'
 	};
 	expect(await recordReceivablePayment(db, payment, sales)).toMatchObject({ ok: true });
-	const statement = await getCashStatement(db, { ...today(), username: sales.username }, sales);
+	const statement = await getCashStatement(
+		db,
+		{ ...today(), employee_id: sales.employeeId },
+		sales
+	);
 	expect(statement?.pending).toBe(600000);
 	expect(statement?.groups).toMatchObject([
 		{
@@ -114,10 +125,15 @@ test("a cuenta de cobro's payment taken in cash is one group under the cuenta, o
 	]);
 });
 
-type HandoverRow = { username: string; amount: number; date: string; note?: string };
+type HandoverRow = { person: Actor; amount: number; date: string; note?: string };
 
-async function addHandover({ username, amount, date, note }: HandoverRow): Promise<void> {
-	const input = { username, amount: String(amount), handover_date: date, note };
+async function addHandover({ person, amount, date, note }: HandoverRow): Promise<void> {
+	const input = {
+		employee_id: String(person.employeeId),
+		amount: String(amount),
+		handover_date: date,
+		note
+	};
 	expect(await recordHandover(db, input, MANAGER)).toMatchObject({ ok: true });
 }
 
@@ -125,7 +141,7 @@ test('Por entregar is all-time, whatever the range, less every handover', async 
 	const orderId = await onTheRoad();
 	await collect(driver, orderId, { movement_date: '2026-11-02' });
 	await collect(driver, orderId, { amount: '120.000' });
-	await addHandover({ username: driver.username, amount: 600000, date: '2026-11-03' });
+	await addHandover({ person: driver, amount: 600000, date: '2026-11-03' });
 	const statement = await getCashStatement(db, today(), driver);
 	expect(statement?.pending).toBe(200000);
 });
@@ -156,6 +172,7 @@ test("the range lists the person's movements grouped by order, transfers marked 
 					movementDate: '2026-11-20',
 					receiptNumber: 3,
 					isCounted: false,
+					isDeposit: false,
 					description: null,
 					recordedBy: driver.username
 				}
@@ -173,6 +190,7 @@ test("the range lists the person's movements grouped by order, transfers marked 
 					movementDate: '2026-11-20',
 					receiptNumber: 2,
 					isCounted: true,
+					isDeposit: false,
 					description: null,
 					recordedBy: driver.username
 				}
@@ -183,17 +201,17 @@ test("the range lists the person's movements grouped by order, transfers marked 
 
 test("the range lists the person's handovers, and only theirs", async () => {
 	const seller = await fixture.employee({ roles: ['SALES'] });
-	await addHandover({ username: driver.username, amount: 500000, date: '2026-11-01' });
+	await addHandover({ person: driver, amount: 500000, date: '2026-11-01' });
 	await addHandover({
-		username: driver.username,
+		person: driver,
 		amount: 600000,
 		date: '2026-11-03',
 		note: 'Faltaron $80.000'
 	});
-	await addHandover({ username: seller.username, amount: 100000, date: '2026-11-03' });
+	await addHandover({ person: seller, amount: 100000, date: '2026-11-03' });
 	const statement = await getCashStatement(
 		db,
-		{ username: driver.username, from: '2026-11-02', to: '2026-11-20' },
+		{ employee_id: driver.employeeId, from: '2026-11-02', to: '2026-11-20' },
 		driver
 	);
 	expect(statement?.handovers).toEqual([
@@ -218,14 +236,14 @@ async function statusOf(promise: Promise<unknown>): Promise<number | undefined> 
 
 test('a non-manager reads only their own tab; the manager reads anyone who has one', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'] });
-	const sellersTab = { ...today(), username: seller.username };
+	const sellersTab = { ...today(), employee_id: seller.employeeId };
 	expect(await getCashStatement(db, sellersTab, driver)).toBeNull();
 	expect(await statusOf(getCashStatement(db, sellersTab, seller))).toBeUndefined();
 	expect(await statusOf(getCashStatement(db, sellersTab, MANAGER))).toBeUndefined();
 	expect(await statusOf(getCashStatement(db, sellersTab, null))).toBe(401);
 });
 
-const tabOf = (actor: Actor) => ({ ...today(), username: actor.username });
+const tabOf = (actor: Actor) => ({ ...today(), employee_id: actor.employeeId });
 
 test('managers and admins have no tab, nor does the warehouse, which takes no cash', async () => {
 	const manager = await fixture.employee({ roles: ['MANAGER'] });
@@ -234,10 +252,10 @@ test('managers and admins have no tab, nor does the warehouse, which takes no ca
 	expect(await getCashStatement(db, tabOf(manager), manager)).toBeNull();
 	expect(await getCashStatement(db, tabOf(boss), boss)).toBeNull();
 	expect(await statusOf(getCashStatement(db, tabOf(warehouse), warehouse))).toBe(403);
-	expect(await getCashStatement(db, { ...today(), username: 'nadie' }, manager)).toBeNull();
+	expect(await getCashStatement(db, { ...today(), employee_id: 999 }, manager)).toBeNull();
 });
 
-// A login of nobody on payroll: its tab goes by its username.
+// A login of nobody on payroll: it holds no tab.
 async function loginWithoutEmployee(username: string, roles: Role[]): Promise<void> {
 	const login = { username, roles, employee_id: '', password: TEST_PASSWORD };
 	const result = await createLogin({ db, pepper: TEST_PEPPER }, login, ADMIN);
@@ -254,7 +272,7 @@ async function deactivate({ username }: Actor): Promise<void> {
 	}
 }
 
-test('the people with a tab are the drivers and Sales reps who are not managers, by name; a deactivated one only while they hold cash', async () => {
+test('the people with a tab are the employees whose login takes cash and is not the drawer, by name; a deactivated one only while they hold cash; a login with no employee has none', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	await fixture.employee({ roles: ['WAREHOUSE'] });
 	await fixture.employee({ roles: ['SALES', 'MANAGER'] });
@@ -265,10 +283,9 @@ test('the people with a tab are the drivers and Sales reps who are not managers,
 	await collect(leaving, await onTheRoad());
 	await deactivate(leaving);
 	expect(await listPeopleWithTab(db, MANAGER)).toEqual([
-		{ username: seller.username, name: 'Ana Restrepo', pending: 0 },
-		{ username: 'ayudante', name: 'ayudante', pending: 0 },
-		{ username: driver.username, name: 'Carlos Ospina', pending: 0 },
-		{ username: leaving.username, name: 'Wilson Mejía', pending: 680000 }
+		{ employeeId: seller.employeeId, name: 'Ana Restrepo', pending: 0, depositsHeld: 0 },
+		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 0, depositsHeld: 0 },
+		{ employeeId: leaving.employeeId, name: 'Wilson Mejía', pending: 680000, depositsHeld: 0 }
 	]);
 	expect(await statusOf(listPeopleWithTab(db, driver))).toBe(403);
 });
@@ -278,7 +295,11 @@ test('the range is today unless given; an unreadable end is today too', async ()
 	const todays = await onTheRoad();
 	await collect(driver, yesterdays, { movement_date: '2026-11-19' });
 	await collect(driver, todays);
-	const statement = await getCashStatement(db, { username: driver.username, from: 'ayer' }, driver);
+	const statement = await getCashStatement(
+		db,
+		{ employee_id: driver.employeeId, from: 'ayer' },
+		driver
+	);
 	expect(statement?.range).toEqual({ from: '2026-11-20', to: '2026-11-20' });
 	expect(statement?.groups.map(({ orderId }) => orderId)).toEqual([todays]);
 });
@@ -287,7 +308,12 @@ test('a recorded handover lowers the tab by the amount received; a shortfall sta
 	await collect(driver, await onTheRoad());
 	const result = await recordHandover(
 		db,
-		{ username: driver.username, amount: '600.000', handover_date: '2026-11-20', note: 'Faltaron' },
+		{
+			employee_id: String(driver.employeeId),
+			amount: '600.000',
+			handover_date: '2026-11-20',
+			note: 'Faltaron'
+		},
 		MANAGER
 	);
 	expect(result).toEqual({ ok: true, id: 1 });
@@ -301,16 +327,20 @@ test('a recorded handover lowers the tab by the amount received; a shortfall sta
 test('only a manager or an admin records a handover, and only for someone with a tab', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'] });
 	const manager = await fixture.employee({ roles: ['MANAGER'] });
-	const handover = { username: driver.username, amount: '100.000', handover_date: '2026-11-20' };
+	const handover = {
+		employee_id: String(driver.employeeId),
+		amount: '100.000',
+		handover_date: '2026-11-20'
+	};
 	expect(await statusOf(recordHandover(db, handover, driver))).toBe(403);
 	expect(await statusOf(recordHandover(db, handover, seller))).toBe(403);
 	expect(await statusOf(recordHandover(db, handover, null))).toBe(401);
 	expect(await recordHandover(db, handover, ADMIN)).toEqual({ ok: true, id: 1 });
 	expect(
-		await recordHandover(db, { ...handover, username: manager.username }, MANAGER)
+		await recordHandover(db, { ...handover, employee_id: String(manager.employeeId) }, MANAGER)
 	).toMatchObject({
 		ok: false,
-		errors: { username: 'Esa persona no tiene efectivo por entregar' }
+		errors: { employee_id: 'Esa persona no tiene efectivo por entregar' }
 	});
 	expect(await recordHandover(db, { ...handover, amount: '0' }, MANAGER)).toMatchObject({
 		ok: false,
@@ -329,7 +359,7 @@ function supplies(fields: Record<string, string> = {}) {
 		payment_method: 'CASH',
 		amount: '85.000',
 		movement_date: '2026-11-20',
-		paid_by: driver.username,
+		paid_by_employee_id: String(driver.employeeId),
 		...fields
 	};
 }
@@ -351,13 +381,14 @@ test('an expense «Pagado por» the person comes off their tab and shows in thei
 				movementDate: '2026-11-20',
 				receiptNumber: 1,
 				isCounted: true,
+				isDeposit: false,
 				description: 'Compra de jabón y desinfectante',
 				recordedBy: 'manager'
 			}
 		]
 	});
 	expect(await listPeopleWithTab(db, MANAGER)).toEqual([
-		{ username: driver.username, name: 'Carlos Ospina', pending: 595000 }
+		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 595000, depositsHeld: 0 }
 	]);
 });
 
@@ -385,10 +416,202 @@ test('the offset of an expense «Pagado por» the person lands on their tab and 
 test('an expense without «Pagado por» leaves every tab unchanged', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Diana Zuluaga' });
 	await collect(driver, await onTheRoad());
-	await recordMovement(db, supplies({ description: 'Jabón', paid_by: '' }), MANAGER);
+	await recordMovement(db, supplies({ description: 'Jabón', paid_by_employee_id: '' }), MANAGER);
 	expect((await getCashStatement(db, today(), driver))?.pending).toBe(680000);
 	expect(await listPeopleWithTab(db, MANAGER)).toEqual([
-		{ username: driver.username, name: 'Carlos Ospina', pending: 680000 },
-		{ username: seller.username, name: 'Diana Zuluaga', pending: 0 }
+		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 680000, depositsHeld: 0 },
+		{ employeeId: seller.employeeId, name: 'Diana Zuluaga', pending: 0, depositsHeld: 0 }
+	]);
+});
+
+// The order's one line, lost at pickup: an active incident, for a cobro por novedad.
+async function reportLostChair(orderId: number) {
+	const order = await getOrder(db, orderId, MANAGER);
+	const items = [{ product_id: order?.items[0].product_id, qty: 1, outcome: 'LOST' }];
+	const input = { order_id: String(orderId), incident_description: 'Se perdió', items };
+	return reportIncident(db, input, driver);
+}
+
+// From the cutover on, a cash deposit is tracked order by order: Depósitos en poder.
+const AFTER_CUTOVER = { movement_date: DEPOSITS_CUTOVER };
+const tabAfterCutover = (actor: Actor) => ({
+	employee_id: actor.employeeId,
+	from: DEPOSITS_CUTOVER,
+	to: DEPOSITS_CUTOVER
+});
+
+// The driver collects a $300.000 cash deposit on the order on its way, after the cutover.
+async function depositCollected(actor: Actor): Promise<number> {
+	const orderId = await onTheRoad({ deposit_amount: 300000 });
+	await collect(actor, orderId, {
+		...AFTER_CUTOVER,
+		concept: 'SECURITY_DEPOSIT',
+		amount: '300.000'
+	});
+	return orderId;
+}
+
+test("a cash deposit from the cutover on leaves its collector's Efectivo por entregar for their Depósitos en poder, by order", async () => {
+	const orderId = await depositCollected(driver);
+	await collect(driver, orderId, AFTER_CUTOVER);
+	const statement = await getCashStatement(db, tabAfterCutover(driver), driver);
+	expect(statement).toMatchObject({
+		pending: 680000,
+		depositsHeld: 300000,
+		deposits: [{ orderId, clientName: expect.any(String), amount: 300000 }]
+	});
+	expect(
+		statement?.groups[0].movements.map(({ concept, isCounted, isDeposit }) => ({
+			concept,
+			isCounted,
+			isDeposit
+		}))
+	).toEqual([
+		{ concept: 'INSTALLMENT', isCounted: true, isDeposit: false },
+		{ concept: 'SECURITY_DEPOSIT', isCounted: false, isDeposit: true }
+	]);
+	expect(await listPeopleWithTab(db, MANAGER)).toEqual([
+		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 680000, depositsHeld: 300000 }
+	]);
+});
+
+test('a deposit given back in cash by its holder leaves Depósitos en poder and Efectivo por entregar as they were', async () => {
+	const orderId = await depositCollected(driver);
+	await fixture.advanceTo(orderId, 'OUT_FOR_PICKUP');
+	await collect(driver, orderId, {
+		...AFTER_CUTOVER,
+		concept: 'DEPOSIT_REFUND',
+		amount: '300.000'
+	});
+	expect(await getCashStatement(db, tabAfterCutover(driver), driver)).toMatchObject({
+		pending: 0,
+		depositsHeld: 0,
+		deposits: []
+	});
+});
+
+test("a deposit given back by transfer, or kept for a cobro por novedad, becomes company cash in its holder's Efectivo por entregar", async () => {
+	const refunded = await depositCollected(driver);
+	await fixture.advanceTo(refunded, 'OUT_FOR_PICKUP');
+	await collect(driver, refunded, {
+		...AFTER_CUTOVER,
+		concept: 'DEPOSIT_REFUND',
+		amount: '300.000',
+		payment_method: 'TRANSFER',
+		bank_account: 'Bancolombia 123'
+	});
+	const kept = await depositCollected(driver);
+	await fixture.advanceTo(kept, 'OUT_FOR_PICKUP');
+	expect(await reportLostChair(kept)).toMatchObject({ ok: true });
+	await collect(driver, kept, {
+		...AFTER_CUTOVER,
+		concept: 'DAMAGE_CHARGE',
+		fee_source: 'DEPOSIT',
+		description: 'Silla perdida',
+		amount: '80.000'
+	});
+	expect(await getCashStatement(db, tabAfterCutover(driver), driver)).toMatchObject({
+		pending: 380000,
+		depositsHeld: 220000,
+		deposits: [{ orderId: kept, amount: 220000 }]
+	});
+});
+
+test('only the holder gives a deposit back in cash; one in the drawer, only the manager or admin; by transfer, anyone who may', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	const held = await depositCollected(seller);
+	await fixture.advanceTo(held, 'OUT_FOR_PICKUP');
+	const refund = { ...AFTER_CUTOVER, concept: 'DEPOSIT_REFUND', amount: '300.000' };
+	const refused = await recordOrderPayment(
+		db,
+		{ order_id: String(held), payment_method: 'CASH', ...refund },
+		driver
+	);
+	expect(refused).toMatchObject({
+		ok: false,
+		message: expect.stringMatching(
+			/^El depósito lo tiene .*: solo esa persona lo devuelve en efectivo\.$/
+		)
+	});
+	expect(
+		await recordOrderPayment(
+			db,
+			{ order_id: String(held), payment_method: 'CASH', ...refund },
+			MANAGER
+		)
+	).toMatchObject({ ok: false });
+	const byTransfer = {
+		order_id: String(held),
+		payment_method: 'TRANSFER',
+		bank_account: 'Bancolombia 123',
+		...refund
+	};
+	expect(await recordOrderPayment(db, byTransfer, driver)).toMatchObject({ ok: true });
+	const inDrawer = await onTheRoad({ status: 'OUT_FOR_PICKUP', deposit_amount: 200000 });
+	await fixture.payment(inDrawer, {
+		...AFTER_CUTOVER,
+		concept: 'SECURITY_DEPOSIT',
+		amount: '200.000'
+	});
+	const drawerRefund = {
+		order_id: String(inDrawer),
+		payment_method: 'CASH',
+		...refund,
+		amount: '200.000'
+	};
+	expect(await recordOrderPayment(db, drawerRefund, driver)).toMatchObject({
+		ok: false,
+		message:
+			'El depósito está en la caja: solo el Gerente o el Administrador lo devuelve en efectivo.'
+	});
+	expect(await recordOrderPayment(db, drawerRefund, MANAGER)).toMatchObject({ ok: true });
+});
+
+test("deposits before the cutover keep the old rule: on the collector's Efectivo por entregar, held by nobody", async () => {
+	const orderId = await onTheRoad({ deposit_amount: 300000 });
+	await collect(driver, orderId, { concept: 'SECURITY_DEPOSIT', amount: '300.000' });
+	expect(await getCashStatement(db, today(), driver)).toMatchObject({
+		pending: 300000,
+		depositsHeld: 0,
+		deposits: []
+	});
+});
+
+test('a login reassigned to a new hire starts them on an empty tab; the old employee keeps what they hold', async () => {
+	const orderId = await depositCollected(driver);
+	await collect(driver, orderId, AFTER_CUTOVER);
+	const hire = {
+		full_name: 'Wilson Mejía',
+		phone: '3019990001',
+		document_id: '29999001',
+		monthly_salary: '1.750.905',
+		position: 'Conductor',
+		start: '2024-01-01'
+	};
+	const hired = await createEmployee(db, hire, MANAGER);
+	if (!hired.ok) {
+		throw new Error(hired.message);
+	}
+	const login = database.prepare('select id from users where username = ?').get(driver.username);
+	const reassigned = {
+		id: String(login?.id),
+		employee_id: String(hired.id),
+		password: TEST_PASSWORD
+	};
+	expect(await reassignLogin({ db, pepper: TEST_PEPPER }, reassigned, ADMIN)).toMatchObject({
+		ok: true
+	});
+	const newHire: Actor = { ...driver, employeeId: hired.id };
+	expect(await getCashStatement(db, tabAfterCutover(newHire), newHire)).toMatchObject({
+		pending: 0,
+		depositsHeld: 0
+	});
+	expect(await getCashStatement(db, tabAfterCutover(driver), MANAGER)).toMatchObject({
+		pending: 680000,
+		depositsHeld: 300000
+	});
+	expect(await listPeopleWithTab(db, MANAGER)).toEqual([
+		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 680000, depositsHeld: 300000 },
+		{ employeeId: hired.id, name: 'Wilson Mejía', pending: 0, depositsHeld: 0 }
 	]);
 });

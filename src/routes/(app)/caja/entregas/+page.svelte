@@ -32,17 +32,17 @@
 	{:else}
 		<form method="get" class="handovers__person" onchange={submitOnChange}>
 			<Field label="Persona" id="persona">
-				<Select id="persona" name="persona" value={data.person.username}>
-					{#each data.people as person (person.username)}
-						<option value={person.username}>{person.name}</option>
+				<Select id="persona" name="persona" value={String(data.person.employeeId)}>
+					{#each data.people as person (person.employeeId)}
+						<option value={String(person.employeeId)}>{person.name}</option>
 					{/each}
 				</Select>
 			</Field>
 		</form>
 
-		<CashStatementView statement={data.statement} username={data.person.username}>
+		<CashStatementView statement={data.statement} person={data.person.employeeId}>
 			{#snippet status()}
-				{#if 0 === data.statement?.pending}
+				{#if 0 === data.statement?.pending && 0 === data.statement?.depositsHeld}
 					<Badge tone="completed">Al día</Badge>
 				{/if}
 			{/snippet}
@@ -52,7 +52,7 @@
 			<Button
 				variant="secondary"
 				href="{resolve('/(app)/caja/entregas/registrar')}?{new URLSearchParams({
-					persona: data.person.username
+					persona: String(data.person.employeeId)
 				})}"
 			>
 				Registrar entrega

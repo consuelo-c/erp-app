@@ -12,20 +12,20 @@
 		StatementMovement
 	} from '$lib/server/services/cash-handovers';
 
-	// A person's tab: the all-time «Por entregar» on top, then the range's movements, order by
-	// order, and handovers. The range is a GET form, so a range is a URL. On the manager's screen
-	// `username` keeps the chosen person in it, and `status` sits by the card's label, the amount
+	// A person's tab: the all-time «Por entregar» and «Depósitos en poder» on top, the deposits by
+	// order, then the range's movements, order by order, and handovers. The range is a GET form, so a
+	// range is a URL. On the manager's screen `person` (the employee) keeps the chosen person in it, and `status` sits by the card's label, the amount
 	// under it. The person's own tab explains the card (`cardHint`) and who records handovers
 	// (`footnote`).
 	interface Props {
 		statement: CashStatement;
-		username?: string;
+		person?: number;
 		status?: Snippet;
 		cardHint?: string;
 		footnote?: string;
 	}
 
-	let { statement, username, status, cardHint, footnote }: Props = $props();
+	let { statement, person, status, cardHint, footnote }: Props = $props();
 
 	// «#1043 · Pago»: the order, or the cuenta de cobro, it belongs to, and what it was. An expense
 	// paid out of the tab has neither: «Insumos · Compra de jabón».
@@ -49,13 +49,20 @@
 		return `${name} # ${formatReceiptNumber(receiptNumber)}`;
 	}
 
+	// Why a movement doesn't count: a deposit is in Depósitos en poder, anything else in the bank.
+	function uncountedReason(movement: StatementMovement): string {
+		return movement.isDeposit && 'CASH' === movement.paymentMethod
+			? 'cuenta en Depósitos en poder'
+			: 'no cuenta: está en el banco';
+	}
+
 	// A transfer says why it doesn't count instead of its receipt. An expense paid out of the tab
 	// says who recorded it: the manager, on the person's behalf.
 	function movementMeta(group: StatementGroup, movement: StatementMovement): string {
 		return [
 			formatShortDay(movement.movementDate),
 			PAYMENT_METHOD_LABELS[movement.paymentMethod],
-			movement.isCounted ? receipt(movement) : 'no cuenta: está en el banco',
+			movement.isCounted ? receipt(movement) : uncountedReason(movement),
 			...(isStandalone(group) ? [`registró ${movement.recordedBy}`] : [])
 		].join(' · ');
 	}
@@ -87,9 +94,37 @@
 	{/if}
 </Card>
 
+<div class="deposits-card">
+	<Card>
+		{#snippet head()}
+			<b class="card-label">Depósitos en poder</b>
+		{/snippet}
+		<b class="pending">{formatPesos(statement.depositsHeld)}</b>
+		{#if cardHint}
+			<p class="meta card-hint">
+				Los depósitos en efectivo que tienes para devolver a los clientes.
+			</p>
+		{/if}
+	</Card>
+</div>
+
+{#if 0 < statement.deposits.length}
+	<ul class="detail-list deposits">
+		{#each statement.deposits as deposit (deposit.orderId)}
+			<li class="movement">
+				<span class="movement__text">
+					<span>#{deposit.orderId}</span>
+					<span class="meta">{deposit.clientName}</span>
+				</span>
+				<b>{formatPesos(deposit.amount)}</b>
+			</li>
+		{/each}
+	</ul>
+{/if}
+
 <form method="get" class="range" onchange={submitOnChange}>
-	{#if undefined !== username}
-		<input type="hidden" name="persona" value={username} />
+	{#if undefined !== person}
+		<input type="hidden" name="persona" value={person} />
 	{/if}
 	<Field label="Desde" id="desde">
 		<Input id="desde" name="desde" type="date" value={statement.range.from} />
@@ -154,6 +189,14 @@
 
 	.footnote {
 		margin-top: var(--space-7);
+	}
+
+	.deposits-card {
+		margin-top: var(--space-5);
+	}
+
+	.deposits {
+		margin-top: var(--space-5);
 	}
 
 	.range {

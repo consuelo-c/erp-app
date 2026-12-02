@@ -11,6 +11,7 @@ import { getProduct } from '../services/products';
 import { getOrder } from '../services/orders';
 import { getQuote, updateQuote } from '../services/quotes';
 import { issueReceivable } from '../services/receivables';
+import { getCashStatement } from '../services/cash-handovers';
 import { getAuditLog } from '../services/reports';
 import { getSystemSettings, updateSystemSettings } from '../services/settings';
 import { saveEmployeePunch } from '../services/timesheets';
@@ -954,4 +955,95 @@ test('a draft saved before recargo festivo derives its rows from the hours log o
 		derivedQty: 2,
 		amount: 31683
 	});
+});
+
+// Before tabs belonged to employees: a driver and a Sales rep, a manager on payroll and an admin
+// who isn't, each a login; a tab went by its username.
+function seedLoginTabs(stored: DatabaseSync) {
+	const people = [
+		['1036452118', 'Carlos Ospina', 'carlos', '["DRIVER"]'],
+		['1036452119', 'Ana Restrepo', 'ana', '["SALES"]'],
+		['1036452120', 'Gloria Mejía', 'gerente', '["MANAGER"]']
+	];
+	for (const [index, [documentId, name, username, roles]] of people.entries()) {
+		stored.exec(
+			`insert into contacts (phone, full_name, document_id, created_at, created_by, updated_at, updated_by) values ('57310442889${index}', '${name}', '${documentId}', ${AUDIT})`
+		);
+		stored.exec(
+			`insert into employees (contact_id, created_at, created_by, updated_at, updated_by) values (${index + 1}, ${AUDIT})`
+		);
+		stored.exec(
+			`insert into users (username, roles, employee_id, password_hash, password_salt, password_iterations, created_at, created_by, updated_at, updated_by) values ('${username}', '${roles}', ${index + 1}, 'hash', 'salt', 1, ${AUDIT})`
+		);
+	}
+	stored.exec(
+		`insert into users (username, roles, employee_id, password_hash, password_salt, password_iterations, created_at, created_by, updated_at, updated_by) values ('jefe', '["ADMIN"]', null, 'hash', 'salt', 1, ${AUDIT})`
+	);
+	const insert = stored.prepare(
+		`insert into cash_movements (concept, payment_method, amount, movement_date, entity_type, entity_id, attributes, reverses_id, receipt_number, created_at, created_by, updated_at, updated_by) values (?, 'CASH', ?, '2026-11-20', ?, ?, ?, ?, ?, 0, ?, 0, ?)`
+	);
+	const movements: [string, number, string | null, string, number | null, string][] = [
+		['INSTALLMENT', 680000, 'ORDER', '{}', null, 'carlos'],
+		[
+			'SUPPLIES_EXPENSE',
+			-85000,
+			null,
+			'{"description":"Jabón","paid_by":"carlos"}',
+			null,
+			'gerente'
+		],
+		['SUPPLIES_EXPENSE', 85000, null, '{"description":"Jabón"}', 2, 'gerente'],
+		['OTHER_EXPENSE', -10000, null, '{"description":"Bolsas"}', null, 'jefe'],
+		['INSTALLMENT', 100000, 'ORDER', '{}', null, 'ana']
+	];
+	for (const [
+		index,
+		[concept, amount, entityType, attributes, reverses, by]
+	] of movements.entries()) {
+		const entityId = null === entityType ? null : 1;
+		insert.run(concept, amount, entityType, entityId, attributes, reverses, index + 1, by, by);
+	}
+	const handover = stored.prepare(
+		`insert into cash_handovers (user_id, amount, handover_date, created_at, created_by, updated_at, updated_by) values (?, ?, '2026-11-20', 0, ?, 0, ?)`
+	);
+	handover.run(1, 500000, 'gerente', 'gerente');
+	handover.run(2, 50000, 'jefe', 'jefe');
+}
+
+test("tabs' migration moves each movement's tab and each handover to the login's employee, figures unchanged", async () => {
+	const tabsMigration = MIGRATION_FILES.find((file) => file.startsWith('0007_'))!;
+	const { db, database: stored } = createMemoryD1({ before: '0007_' });
+	seedLoginTabs(stored);
+	stored.exec(readFileSync(`migrations/${tabsMigration}`, 'utf8'));
+	const attributes = stored.prepare('select attributes from cash_movements order by id').all();
+	expect(attributes.map((row) => JSON.parse(String(row.attributes)))).toEqual([
+		{ holder_employee_id: 1 },
+		{ description: 'Jabón', paid_by: 'carlos', paid_by_employee_id: 1, holder_employee_id: 1 },
+		{ description: 'Jabón', holder_employee_id: 1 },
+		{ description: 'Bolsas' },
+		{ holder_employee_id: 2 }
+	]);
+	expect(listColumnsOf(stored, 'cash_handovers')).not.toContain('user_id');
+	expect(
+		stored.prepare('select employee_id, amount, attributes from cash_handovers').all()
+	).toEqual([
+		{ employee_id: 1, amount: 500000, attributes: '{"receiver_employee_id":3}' },
+		{ employee_id: 2, amount: 50000, attributes: '{}' }
+	]);
+	const range = { from: '2026-11-20', to: '2026-11-20' };
+	const carlos = await getCashStatement(db, { ...range, employee_id: 1 }, MANAGER);
+	const ana = await getCashStatement(db, { ...range, employee_id: 2 }, MANAGER);
+	expect(carlos?.pending).toBe(180000);
+	expect(ana?.pending).toBe(50000);
+	// The cash part may now be 0: an entrega of deposits alone.
+	expect(() =>
+		stored.exec(
+			`insert into cash_handovers (employee_id, amount, handover_date, created_at, created_by, updated_at, updated_by) values (1, 0, '2026-11-21', ${AUDIT})`
+		)
+	).not.toThrow();
+	expect(() =>
+		stored.exec(
+			`insert into cash_handovers (employee_id, amount, handover_date, created_at, created_by, updated_at, updated_by) values (1, -1, '2026-11-21', ${AUDIT})`
+		)
+	).toThrow(/CHECK/);
 });

@@ -625,38 +625,64 @@ test('the concept filter takes several concepts at once', async () => {
 	expect(none.entries).toHaveLength(4);
 });
 
-test('«Pagado por» keeps the login that paid a cash «Salida» out of their Efectivo por entregar', async () => {
+test('«Pagado por» puts a cash «Salida» on the employee who paid it, out of their Efectivo por entregar', async () => {
 	const driver = await fixture.employee({ roles: ['DRIVER'] });
-	const paid = { ...typedExpense, concept: 'SUPPLIES_EXPENSE', paid_by: driver.username };
+	const paidBy = String(driver.employeeId);
+	const paid = { ...typedExpense, concept: 'SUPPLIES_EXPENSE', paid_by_employee_id: paidBy };
 	expect(await recordMovement(db, paid, MANAGER)).toEqual({ ok: true, id: 1 });
 	expect(JSON.parse(String(storedMovement(1).attributes))).toEqual({
 		description: 'Compra de jabón y desinfectante',
-		paid_by: driver.username
+		paid_by_employee_id: driver.employeeId,
+		holder_employee_id: driver.employeeId
 	});
-	expect(await recordMovement(db, { ...typedExpense, paid_by: '' }, MANAGER)).toEqual({
+	expect(await recordMovement(db, { ...typedExpense, paid_by_employee_id: '' }, MANAGER)).toEqual({
 		ok: true,
 		id: 2
 	});
-	expect(JSON.parse(String(storedMovement(2).attributes))).not.toHaveProperty('paid_by');
+	expect(JSON.parse(String(storedMovement(2).attributes))).toEqual({
+		description: 'Compra de jabón y desinfectante'
+	});
 });
 
-test('«Pagado por» is refused on a transfer or an «Entrada», for the drawer and for an unknown login', async () => {
-	const { username: driver } = await fixture.employee({ roles: ['DRIVER'] });
-	const { username: manager } = await fixture.employee({ roles: ['MANAGER'] });
-	const { username: warehouse } = await fixture.employee({ roles: ['WAREHOUSE'] });
+test("a movement is on its recorder's employee's tab, an offset on its original's, a login with no employee's on none", async () => {
+	const manager = await fixture.employee({ roles: ['MANAGER'] });
+	const driver = await fixture.employee({ roles: ['DRIVER'] });
+	await recordMovement(db, typedExpense, manager);
+	const paid = { ...typedExpense, paid_by_employee_id: String(driver.employeeId) };
+	await recordMovement(db, paid, MANAGER);
+	const offset = {
+		reverses_id: '2',
+		description: 'Corrige el comprobante de egreso # 0002',
+		payee: 'Almacén Éxito Laureles',
+		payment_method: 'CASH',
+		movement_date: '2026-10-17'
+	};
+	expect(await recordOffset(db, offset, manager)).toMatchObject({ ok: true, id: 3 });
+	await recordMovement(db, typedExpense, MANAGER);
+	const holders = [1, 2, 3, 4].map(
+		(id) => JSON.parse(String(storedMovement(id).attributes)).holder_employee_id
+	);
+	expect(holders).toEqual([manager.employeeId, driver.employeeId, driver.employeeId, undefined]);
+});
+
+test('«Pagado por» is refused on a transfer or an «Entrada», for the drawer and for an unknown employee', async () => {
+	const driver = String((await fixture.employee({ roles: ['DRIVER'] })).employeeId);
+	const manager = String((await fixture.employee({ roles: ['MANAGER'] })).employeeId);
+	const warehouse = String((await fixture.employee({ roles: ['WAREHOUSE'] })).employeeId);
 	const account = 'Bancolombia ahorros 123-456789-01';
+	const paidBy = (employee: string) => ({ ...typedExpense, paid_by_employee_id: employee });
 	const refused = [
-		{ ...typedExpense, paid_by: driver, payment_method: 'TRANSFER', bank_account: account },
-		{ ...typedExpense, paid_by: driver, payment_method: 'OTHER', other_method: 'Nequi' },
-		{ ...typedExpense, paid_by: driver, direction: 'IN' },
-		{ ...typedExpense, paid_by: manager },
-		{ ...typedExpense, paid_by: warehouse },
-		{ ...typedExpense, paid_by: 'nadie' }
+		{ ...paidBy(driver), payment_method: 'TRANSFER', bank_account: account },
+		{ ...paidBy(driver), payment_method: 'OTHER', other_method: 'Nequi' },
+		{ ...paidBy(driver), direction: 'IN' },
+		paidBy(manager),
+		paidBy(warehouse),
+		paidBy('999')
 	];
 	for (const input of refused) {
 		expect(await recordMovement(db, input, MANAGER)).toMatchObject({
 			ok: false,
-			errors: { paid_by: expect.any(String) }
+			errors: { paid_by_employee_id: expect.any(String) }
 		});
 	}
 	expect(storedMovement(1)).toEqual({});

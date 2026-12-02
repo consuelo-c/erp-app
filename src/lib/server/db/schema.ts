@@ -412,24 +412,26 @@ export const cashMovements = sqliteTable(
 	]
 );
 
-// An Entrega de efectivo: cash a driver or Sales rep hands to the manager, recorded by the manager.
-// It moves the company's own cash from a pocket to the drawer, so it isn't a cash movement: no
-// receipt number and no effect on Caja. `user_id` is who handed it (the login, as `created_by` names
-// a movement's author).
+// An Entrega de efectivo: cash a driver or Sales rep hands to a Sales rep or the drawer. It moves the
+// company's own cash from a pocket to another, so it isn't a cash movement: no receipt number and no
+// effect on Caja. `employee_id` is who handed it: a person, not a login, since a login can be
+// reassigned to a new hire. `attributes` (JSON, validated with Zod) names the receiver and the cash
+// deposits it carries; `amount`, the cash part, may be 0 when it carries only deposits.
 export const cashHandovers = sqliteTable(
 	'cash_handovers',
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
-		userId: integer('user_id')
+		employeeId: integer('employee_id')
 			.notNull()
-			.references(() => users.id),
+			.references(() => employees.id),
 		amount: integer('amount').notNull(), // whole pesos
 		handoverDate: text('handover_date').notNull(), // YYYY-MM-DD
 		note: text('note'),
+		attributes: text('attributes').notNull().default('{}'),
 		...auditColumns
 	},
 	(table) => [
-		index('cash_handovers_user_id').on(table.userId, table.handoverDate),
-		check('cash_handovers_amount', sql`${table.amount} > 0`)
+		index('cash_handovers_employee_id').on(table.employeeId, table.handoverDate),
+		check('cash_handovers_amount', sql`${table.amount} >= 0`)
 	]
 );

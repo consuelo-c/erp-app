@@ -18,7 +18,7 @@
 
 	<CashStatementView
 		statement={data.statement}
-		cardHint="Todo el efectivo que has recibido, menos lo que ya entregaste en la oficina."
+		cardHint="Todo el efectivo que has recibido, sin los depósitos, menos lo que ya entregaste en la oficina."
 		footnote="Las entregas las registra el Gerente cuando le llevas el efectivo."
 	/>
 </Screen>
