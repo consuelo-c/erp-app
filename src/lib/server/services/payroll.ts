@@ -1,5 +1,5 @@
 // Weekly settlements, one employee at a time, for ADMIN and MANAGER. While it's a draft, opening
-// and saving recalculate it: the five hours rows from the hours log, every amount from the current
+// and saving recalculate it: the seven hours rows from the hours log, every amount from the current
 // settings and salary. Opening only shows it; saving writes it with the snapshots of that moment,
 // final once the payment is recorded (PAID).
 
@@ -43,6 +43,8 @@ const PAYROLL_SETTINGS = [
 	'PAYROLL_DAYS_PER_MONTH',
 	'PAYROLL_HOURS_PER_MONTH',
 	'PAYROLL_TRANSPORT_ALLOWANCE',
+	'PAYROLL_HOLIDAY_SURCHARGE_FACTOR',
+	'PAYROLL_HOLIDAY_NIGHT_SURCHARGE_FACTOR',
 	'PAYROLL_HOLIDAY_OVERTIME_DAY_FACTOR',
 	'PAYROLL_HOLIDAY_OVERTIME_NIGHT_FACTOR',
 	'PAYROLL_OVERTIME_DAY_FACTOR',
@@ -59,6 +61,8 @@ type PayrollSettings = SettingValues<(typeof PAYROLL_SETTINGS)[number]>;
 
 // Each hours row and the derivation's row it comes from.
 const DERIVED_ROWS: Record<HourConcept, keyof OvertimeMinutes> = {
+	HOLIDAY_SURCHARGE: 'daytimeHolidaySurcharge',
+	HOLIDAY_NIGHT_SURCHARGE: 'nightHolidaySurcharge',
 	HOLIDAY_OVERTIME_DAY: 'daytimeHolidayOvertime',
 	HOLIDAY_OVERTIME_NIGHT: 'nightHolidayOvertime',
 	OVERTIME_DAY: 'daytimeOvertime',
@@ -69,6 +73,8 @@ const HOUR_CONCEPTS = Object.keys(DERIVED_ROWS) as HourConcept[];
 const EARNING_CONCEPTS = [
 	'DAYS_WORKED',
 	'SUNDAY_REST',
+	'HOLIDAY_SURCHARGE',
+	'HOLIDAY_NIGHT_SURCHARGE',
 	'HOLIDAY_OVERTIME_DAY',
 	'HOLIDAY_OVERTIME_NIGHT',
 	'OVERTIME_DAY',
@@ -253,7 +259,7 @@ async function findPunches(
 	return results;
 }
 
-/** The five hours rows of the extra-hours range's punches, in hours. */
+/** The seven hours rows of the extra-hours range's punches, in hours. */
 function deriveHours(days: DayPunches[], settings: PayrollSettings): Record<HourConcept, number> {
 	const minutes = Object.fromEntries(HOUR_CONCEPTS.map((concept) => [concept, 0]));
 	for (const day of days) {
@@ -311,13 +317,19 @@ function readStored(row: RunRow): Computed {
 	};
 }
 
-// A corrected row keeps what the manager typed; an untouched one takes the hours log's value.
-function readQuantity(line: StoredEarning | undefined, derived: Record<HourConcept, number>) {
-	if (undefined === line) {
-		return 0;
+// A corrected row keeps what the manager typed; an untouched one takes the hours log's value, as
+// does an hours row the draft was saved without (before recargo festivo existed).
+function readQuantity(
+	concept: QuantityConcept,
+	line: StoredEarning | undefined,
+	derived: Record<HourConcept, number>
+) {
+	const isHours = concept in DERIVED_ROWS;
+	const isUntouched = undefined === line || line.derived_qty === line.qty;
+	if (isHours && isUntouched) {
+		return derived[concept as HourConcept];
 	}
-	const isUntouched = line.concept in DERIVED_ROWS && line.derived_qty === line.qty;
-	return isUntouched ? derived[line.concept as HourConcept] : (line.qty ?? 0);
+	return line?.qty ?? 0;
 }
 
 function readEntries(row: RunRow, derived: Record<HourConcept, number>): Entries {
@@ -330,7 +342,10 @@ function readEntries(row: RunRow, derived: Record<HourConcept, number>): Entries
 		find(deductions, concept)?.description ?? null;
 	return {
 		quantities: Object.fromEntries(
-			QUANTITY_CONCEPTS.map((concept) => [concept, readQuantity(find(earnings, concept), derived)])
+			QUANTITY_CONCEPTS.map((concept) => [
+				concept,
+				readQuantity(concept, find(earnings, concept), derived)
+			])
 		) as Record<QuantityConcept, number>,
 		nonSalaryBonus: amountOf(earnings, 'NON_SALARY_BONUS'),
 		loans: amountOf(deductions, 'LOANS'),

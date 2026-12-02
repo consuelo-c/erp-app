@@ -166,10 +166,11 @@ WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
 ON CONFLICT (username) DO NOTHING;
 
 -- Saturday 10 to Sunday 18 October 2026, so Horas shows the week of the 12th whole. Its settlement's
--- extra hours, Saturday 10 to Friday 16, fill the five rows with the default settings (7 ordinary
+-- extra hours, Saturday 10 to Friday 16, fill the seven rows with the default settings (7 ordinary
 -- hours, night from 19:00 to 06:00): the night surcharge (bodega on Tuesday 13 and conductor on
 -- Friday 16 starting before 06:00), daytime and night overtime (conductor on Saturday 10 until
--- 22:00), daytime and night holiday overtime (Sunday 11, and Monday 12, Día de la Raza). Nobody
+-- 22:00), daytime and night recargo festivo (Sunday 11, and Monday 12, Día de la Raza), and
+-- daytime and night holiday overtime (conductor on Sunday 11 until 23:00). Nobody
 -- punched on Thursday 15. No settlement: Nómina works the draft out when it opens.
 INSERT INTO timesheets (employee_id, work_date, morning_in, morning_out, afternoon_in, afternoon_out, created_at, created_by, updated_at, updated_by)
 SELECT (SELECT employees.id FROM employees JOIN contacts ON contacts.id = employees.contact_id WHERE contacts.document_id = column1),
@@ -193,8 +194,8 @@ FROM (VALUES
 	('1128401956', '2026-10-16', '08:00', '12:00', '13:00', '18:00'),
 	('1128401956', '2026-10-17', '08:00', '12:00', '13:00', '16:00'),
 	('71698342', '2026-10-10', '07:00', '12:00', '14:00', '22:00'),
-	('71698342', '2026-10-11', '08:00', '12:00', '18:00', '21:00'),
-	('71698342', '2026-10-12', '08:00', '11:00', NULL, NULL),
+	('71698342', '2026-10-11', '08:00', '12:00', '14:00', '23:00'),
+	('71698342', '2026-10-12', '08:00', '11:00', '18:00', '22:00'),
 	('71698342', '2026-10-13', '08:00', '12:00', '13:00', '16:00'),
 	('71698342', '2026-10-14', '08:00', '12:00', '13:00', '16:00'),
 	('71698342', '2026-10-16', '05:00', '12:00', '13:00', '14:00'),

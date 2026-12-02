@@ -130,7 +130,7 @@ function runRow() {
 }
 
 test('a new draft comes pre-filled: six days, Sunday rest, the hours log, and nothing typed in', async () => {
-	await punch('2026-10-11', '08:00', '10:00', null, null); // Sunday: every hour is a holiday hour
+	await punch('2026-10-11', '08:00', '10:00', null, null); // Sunday: within the jornada, recargo
 	await punch('2026-10-15', '07:00', '12:00', '13:00', '17:00'); // 9 h: 2 h daytime overtime
 	const draft = await openDraft();
 	expect(draft.isSaved).toBe(false);
@@ -138,7 +138,8 @@ test('a new draft comes pre-filled: six days, Sunday rest, the hours log, and no
 	expect(line(draft, 'DAYS_WORKED')).toMatchObject({ qty: 6, amount: 350181 });
 	expect(line(draft, 'SUNDAY_REST')).toMatchObject({ qty: 1, amount: 58364 });
 	expect(line(draft, 'OVERTIME_DAY')).toMatchObject({ qty: 2, derivedQty: 2, amount: 20844 });
-	expect(line(draft, 'HOLIDAY_OVERTIME_DAY')).toMatchObject({ qty: 2, derivedQty: 2 });
+	expect(line(draft, 'HOLIDAY_SURCHARGE')).toMatchObject({ qty: 2, derivedQty: 2, amount: 31683 });
+	expect(line(draft, 'HOLIDAY_OVERTIME_DAY')).toMatchObject({ qty: 0, derivedQty: 0 });
 	expect(line(draft, 'TRANSPORT_ALLOWANCE')).toMatchObject({ qty: 6, amount: 49819 });
 	expect(line(draft, 'NON_SALARY_BONUS')).toEqual({
 		concept: 'NON_SALARY_BONUS',
@@ -220,7 +221,7 @@ test('opening a draft recalculates the hours rows, keeping the ones the MANAGER 
 	await punch('2026-10-11', '08:00', '11:00', null, null); // 3 h now
 	await punch('2026-10-15', '07:00', '12:00', '13:00', '18:00'); // 3 h now
 	const reopened = await openDraft();
-	expect(line(reopened, 'HOLIDAY_OVERTIME_DAY')).toMatchObject({ qty: 3, derivedQty: 3 });
+	expect(line(reopened, 'HOLIDAY_SURCHARGE')).toMatchObject({ qty: 3, derivedQty: 3 });
 	expect(line(reopened, 'OVERTIME_DAY')).toMatchObject({ qty: 1, derivedQty: 3, amount: 10422 });
 });
 
@@ -248,12 +249,30 @@ test('a draft uses the current settings: a holiday added while preparing it coun
 	expect(added).toEqual({ ok: true });
 	const reopened = await openDraft();
 	expect(line(reopened, 'OVERTIME_DAY').qty).toBe(0);
-	expect(line(reopened, 'HOLIDAY_OVERTIME_DAY').qty).toBe(9);
+	expect(line(reopened, 'HOLIDAY_SURCHARGE').qty).toBe(7);
+	expect(line(reopened, 'HOLIDAY_OVERTIME_DAY').qty).toBe(2);
 	await saveDraft(db, formOf(reopened, WEEK), MANAGER);
 	const snapshot = JSON.parse(String(runRow().settings_snapshot));
 	expect(JSON.parse(snapshot.PAYROLL_HOLIDAYS)).toContainEqual({
 		date: '2026-10-15',
 		label: 'Prueba'
+	});
+});
+
+test('a worked Monday festivo stays among the days worked, with recargo festivo and overtime on top', async () => {
+	await punch(WEEK, '19:00', '23:59', null, null); // Día de la Raza, by night
+	await punch('2026-10-11', '08:00', '12:00', '13:00', '18:00'); // Sunday 9 h: 7 h jornada
+	const draft = await openDraft();
+	expect(line(draft, 'DAYS_WORKED').qty).toBe(6);
+	expect(line(draft, 'SUNDAY_REST').qty).toBe(1);
+	expect(line(draft, 'HOLIDAY_SURCHARGE')).toMatchObject({ qty: 7, derivedQty: 7 });
+	expect(line(draft, 'HOLIDAY_NIGHT_SURCHARGE').derivedQty).toBeCloseTo(299 / 60, 9);
+	expect(line(draft, 'HOLIDAY_OVERTIME_DAY')).toMatchObject({ qty: 2, derivedQty: 2 });
+	const corrected = formOf(draft, WEEK, { HOLIDAY_NIGHT_SURCHARGE: '4' });
+	expect(await saveDraft(db, corrected, MANAGER)).toEqual({ ok: true });
+	expect(line(await openDraft(), 'HOLIDAY_NIGHT_SURCHARGE')).toMatchObject({
+		qty: 4,
+		amount: 75039
 	});
 });
 

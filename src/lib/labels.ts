@@ -186,6 +186,8 @@ export const SETTING_MODULE_LABELS = {
 export const EARNING_LABELS: Record<EarningConcept, string> = {
 	DAYS_WORKED: 'Días laborados',
 	SUNDAY_REST: 'Descanso dominical x día',
+	HOLIDAY_SURCHARGE: 'Recargo festivo',
+	HOLIDAY_NIGHT_SURCHARGE: 'Recargo nocturno festivo',
 	HOLIDAY_OVERTIME_DAY: 'Horas extras diurnas festivas',
 	HOLIDAY_OVERTIME_NIGHT: 'Horas extras nocturnas festivas',
 	OVERTIME_DAY: 'Horas extras diurnas',

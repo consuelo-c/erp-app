@@ -19,8 +19,24 @@
 
 	<SettingsForm settings={data.settings} {form}>
 		<Notice tone="warning">
-			⚠ Estos valores calculan toda la nómina. Un error aquí la desajusta: revisa cada cambio antes
-			de guardar.
+			<p>
+				⚠ Estos valores calculan toda la nómina. Un error aquí la desajusta: revisa cada cambio
+				antes de guardar.
+			</p>
+			<p>
+				Los porcentajes cambian por ley (el próximo cambio: 1 de julio de 2027). Para saber qué
+				valores poner, usa la skill de nómina en Claude: genera la tabla con cada valor.
+			</p>
 		</Notice>
 	</SettingsForm>
 </Screen>
+
+<style>
+	p {
+		margin: 0;
+	}
+
+	p + p {
+		margin-top: var(--space-3);
+	}
+</style>

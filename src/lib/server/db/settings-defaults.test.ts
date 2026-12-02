@@ -89,3 +89,19 @@ test('a new quote is valid for 30 days by default', () => {
 		.get();
 	expect(row).toEqual({ value: '30' });
 });
+
+test('recargo festivo defaults to 190 and 225, added to a database that lacks them', () => {
+	const recargo = `select key, value from settings
+		where key in ('PAYROLL_HOLIDAY_SURCHARGE_FACTOR', 'PAYROLL_HOLIDAY_NIGHT_SURCHARGE_FACTOR')
+		order by key`;
+	const expected = [
+		{ key: 'PAYROLL_HOLIDAY_NIGHT_SURCHARGE_FACTOR', value: '225' },
+		{ key: 'PAYROLL_HOLIDAY_SURCHARGE_FACTOR', value: '190' }
+	];
+	expect(database.prepare(recargo).all()).toEqual(expected);
+	database.exec(
+		"delete from settings where key in ('PAYROLL_HOLIDAY_SURCHARGE_FACTOR', 'PAYROLL_HOLIDAY_NIGHT_SURCHARGE_FACTOR')"
+	);
+	database.exec(defaults);
+	expect(database.prepare(recargo).all()).toEqual(expected);
+});
