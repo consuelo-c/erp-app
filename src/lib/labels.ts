@@ -21,7 +21,7 @@ import type { Category } from './server/services/products';
 import type { QuoteStateFilter } from './server/services/quotes';
 import type { EventAction, EventEntityType } from './server/services/reports';
 import type { QuoteState, TransportedBy } from './quotes';
-import type { Punch } from './server/services/timesheets';
+import type { Punch, TeamHours } from './server/services/timesheets';
 
 export const ROLE_LABELS: Record<Role, string> = {
 	ADMIN: 'Administrador',
@@ -195,6 +195,18 @@ export const EARNING_LABELS: Record<EarningConcept, string> = {
 	NIGHT_SURCHARGE: 'Recargo nocturno',
 	TRANSPORT_ALLOWANCE: 'Auxilio de transporte',
 	NON_SALARY_BONUS: 'Bono no salarial'
+};
+
+/** Planilla horas' rows: the settlement's hours rows, so each figure checks against the receipt. */
+export const TEAM_HOURS_LABELS: Record<TeamHours['concept'], string> = {
+	REGULAR: 'Horas laborales regulares',
+	NIGHT_SURCHARGE: EARNING_LABELS.NIGHT_SURCHARGE,
+	HOLIDAY_SURCHARGE: EARNING_LABELS.HOLIDAY_SURCHARGE,
+	HOLIDAY_NIGHT_SURCHARGE: EARNING_LABELS.HOLIDAY_NIGHT_SURCHARGE,
+	OVERTIME_DAY: EARNING_LABELS.OVERTIME_DAY,
+	OVERTIME_NIGHT: EARNING_LABELS.OVERTIME_NIGHT,
+	HOLIDAY_OVERTIME_DAY: EARNING_LABELS.HOLIDAY_OVERTIME_DAY,
+	HOLIDAY_OVERTIME_NIGHT: EARNING_LABELS.HOLIDAY_OVERTIME_NIGHT
 };
 
 export const DEDUCTION_LABELS: Record<DeductionConcept, string> = {

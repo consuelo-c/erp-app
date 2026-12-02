@@ -5,6 +5,7 @@ import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
 import { listGivers, recordHandover } from '$lib/server/services/cash-handovers';
+import { readHandoverPayload } from '../handover-payload';
 import type { Actions, PageServerLoad } from './$types';
 
 // A Sales rep's «Recibir entrega»: she is the receiver, so «Recibió» isn't asked.
@@ -18,8 +19,11 @@ export const actions: Actions = {
 	default: async ({ locals, platform, request }) => {
 		requireRole(locals.user, POLICIES.receivesHandovers);
 		const formData = await request.formData();
-		const values = { ...Object.fromEntries(formData), deposits: formData.getAll('deposits') };
-		const result = await recordHandover(getDb(platform), values, locals.user);
+		const result = await recordHandover(
+			getDb(platform),
+			readHandoverPayload(formData),
+			locals.user
+		);
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
 		}

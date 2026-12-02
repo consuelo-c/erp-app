@@ -8,8 +8,8 @@ import { correctIncident, reportIncident, reverseIncident } from '../services/in
 import { reverseCount, submitAndApproveCount } from '../services/inventory';
 import { getReceipt, openWeek, recordPayment, saveDraft, type Draft } from '../services/payroll';
 import { getProduct } from '../services/products';
-import { getOrder } from '../services/orders';
-import { getQuote, updateQuote } from '../services/quotes';
+import { getOrder, getOrderChange, getOrderRequote, updateOrder } from '../services/orders';
+import { getQuote, getQuoteChange, getQuoteDuplicate, updateQuote } from '../services/quotes';
 import { issueReceivable } from '../services/receivables';
 import { getCashStatement } from '../services/cash-handovers';
 import { getAuditLog } from '../services/reports';
@@ -696,9 +696,8 @@ test('a quote saved before «Quién transporta» existed reads as the company', 
 	expect((await getQuote(fixture.db, id, SALES))?.transportedBy).toBe('COMPANY');
 });
 
-test("the discount's migration moves each peso discount into attributes, read back as a legacy one", async () => {
-	const discountMigration = MIGRATION_FILES.find((file) => file.startsWith('0006_'))!;
-	const { db, database: stored } = createMemoryD1({ before: '0006_' });
+// Before percentages: order 1 and quote 1 with a $50.000 discount in pesos, order 2 with none.
+function seedPesoDiscounts(stored: DatabaseSync) {
 	stored.exec(
 		`insert into contacts (phone, full_name, document_id, created_at, created_by, updated_at, updated_by) values ('573104428890', 'Luz Marina Restrepo', '1036452118', ${AUDIT})`
 	);
@@ -740,6 +739,12 @@ test("the discount's migration moves each peso discount into attributes, read ba
 	stored.exec(
 		`insert into quotes (public_token, client_id, valid_until, rental_days, client_attributes, quote_items, items_total, discount, quote_total, created_at, created_by, updated_at, updated_by) values ('legacyquote01', 1, '2026-12-01', 1, '${client}', '${lines}', 430000, 50000, 380000, ${AUDIT})`
 	);
+}
+
+test("the discount's migration moves each peso discount into attributes, read back as a legacy one", async () => {
+	const discountMigration = MIGRATION_FILES.find((file) => file.startsWith('0006_'))!;
+	const { db, database: stored } = createMemoryD1({ before: '0006_' });
+	seedPesoDiscounts(stored);
 	stored.exec(readFileSync(`migrations/${discountMigration}`, 'utf8'));
 	expect(listColumnsOf(stored, 'orders')).not.toContain('discount');
 	expect(listColumnsOf(stored, 'quotes')).not.toContain('discount');
@@ -770,6 +775,93 @@ test("the discount's migration moves each peso discount into attributes, read ba
 	expect(await updateQuote(db, form, SALES)).toEqual({ ok: true, id: 1 });
 	const saved = { discount: 51600, discountPercent: 12, quoteTotal: 378400 };
 	expect(await getQuote(db, 1, SALES)).toMatchObject(saved);
+});
+
+// The peso discounts above, migrated to today's schema, with the settings and the chair they need.
+function migratedPesoDiscounts(): D1Database {
+	const { db, database: stored } = createMemoryD1({ before: '0006_' });
+	seedPesoDiscounts(stored);
+	for (const file of MIGRATION_FILES.filter((each) => each >= '0006_')) {
+		stored.exec(readFileSync(`migrations/${file}`, 'utf8'));
+	}
+	stored.exec(readFileSync('scripts/settings-defaults.sql', 'utf8'));
+	stored.exec(
+		`insert into products (name, category, rental_price, total_quantity, created_at, created_by, updated_at, updated_by) values ('Silla Tiffany dorada', 'CHAIRS_TABLES', 2500, 500, ${AUDIT})`
+	);
+	return db;
+}
+
+function editedEventId(db: D1Database, entityType: 'ORDER' | 'QUOTE'): Promise<number> {
+	return db
+		.prepare("select id from events where entity_type = ? and action = 'EDITED'")
+		.bind(entityType)
+		.first<{ id: number }>()
+		.then((row) => row!.id);
+}
+
+test('«Cotizar de nuevo» and «Duplicar» from a peso discount carry its pesos as they were', async () => {
+	const db = migratedPesoDiscounts();
+	const legacy = [50000, null];
+	const requote = await getOrderRequote(db, 1, SALES);
+	expect([requote?.draft.discount, requote?.draft.discountPercent]).toEqual(legacy);
+	const duplicate = await getQuoteDuplicate(db, 1, SALES);
+	expect([duplicate?.draft.discount, duplicate?.draft.discountPercent]).toEqual(legacy);
+});
+
+test("a peso discount's first percentage reads from its pesos, on an order and a quote", async () => {
+	const db = migratedPesoDiscounts();
+	const trip = (method: string) => ({ method, address_1: 'Calle 10' });
+	const order = {
+		id: 1,
+		client_id: 1,
+		client_name: 'Luz Marina Restrepo',
+		client_phone: '310 442 8890',
+		event_date: '2026-08-15',
+		delivery_date: '2026-08-14',
+		pickup_date: '2026-08-16',
+		rental_days: 1,
+		delivery_attributes: trip('COMPANY_DELIVERY'),
+		pickup_attributes: trip('COMPANY_PICKUP'),
+		order_items: [{ product_id: 1, qty: 172, unit_price: 2500 }],
+		discount_percent: 12,
+		transport_cost: 0,
+		deposit_amount: 0,
+		notes: 'Portería 3'
+	};
+	expect(await updateOrder(db, order, SALES)).toMatchObject({ ok: true });
+	const orderEdit = { order: 1, event: await editedEventId(db, 'ORDER') };
+	const percentFromPesos = [{ label: 'Descuento', change: '$50.000 → 12 %' }];
+	expect(await getOrderChange(db, orderEdit, SALES)).toEqual(percentFromPesos);
+	const quote = {
+		id: 1,
+		client_id: 1,
+		client_name: 'Luz Marina Restrepo',
+		valid_until: '2026-12-01',
+		rental_days: 1,
+		quote_items: [{ product_id: 1, qty: 172, unit_price: 2500 }],
+		discount_percent: 12,
+		transported_by: 'COMPANY'
+	};
+	expect(await updateQuote(db, quote, SALES)).toEqual({ ok: true, id: 1 });
+	const quoteEdit = { quote: 1, event: await editedEventId(db, 'QUOTE') };
+	expect(await getQuoteChange(db, quoteEdit, SALES)).toEqual(percentFromPesos);
+});
+
+test('a past edit of the peso discount still reads', async () => {
+	const fixture = createFixture();
+	const id = await fixture.order();
+	// Before percentages, an edit logged the discount in pesos.
+	fixture.database
+		.prepare(
+			`insert into events (entity_type, entity_id, action, actor_username, actor_kind, before, after,
+			created_at) values ('ORDER', ?, 'EDITED', 'sales', 'user', '{"discount":0}',
+			'{"discount":50000}', 0)`
+		)
+		.run(id);
+	const edit = { order: id, event: await editedEventId(fixture.db, 'ORDER') };
+	expect(await getOrderChange(fixture.db, edit, SALES)).toEqual([
+		{ label: 'Descuento', change: '$0 → $50.000' }
+	]);
 });
 
 test('a stored replacement cost that is not whole pesos above zero fails on read', async () => {
@@ -924,12 +1016,11 @@ test('a settlement paid before recargo festivo reads back and prints as stored, 
 	expect(receipt.draft.netPay).toBe(draft.netPay);
 });
 
-test('a draft saved before recargo festivo derives its rows from the hours log on opening', async () => {
-	const fixture = createFixture();
+// An employee who worked Sunday the 11th, 8:00 to 10:00 a.m.: two hours within the jornada.
+async function workedSundayMorning(fixture: ReturnType<typeof createFixture>): Promise<number> {
 	const employeeId = Number(
 		(await fixture.employee({ roles: ['WAREHOUSE'], start: '2026-07-01' })).employeeId
 	);
-	// Sunday the 11th, 8:00 to 10:00 a.m.: two hours within the jornada.
 	for (const [punch, hour] of [
 		['morningIn', '8'],
 		['morningOut', '10']
@@ -944,6 +1035,12 @@ test('a draft saved before recargo festivo derives its rows from the hours log o
 		};
 		expect(await saveEmployeePunch(fixture.db, input, MANAGER)).toMatchObject({ ok: true });
 	}
+	return employeeId;
+}
+
+test('a draft saved before recargo festivo derives its rows from the hours log on opening', async () => {
+	const fixture = createFixture();
+	const employeeId = await workedSundayMorning(fixture);
 	const draft = await openPayroll(fixture, employeeId);
 	expect(await saveDraft(fixture.db, payrollForm(draft, '2026-10-12'), MANAGER)).toEqual({
 		ok: true
@@ -955,6 +1052,20 @@ test('a draft saved before recargo festivo derives its rows from the hours log o
 		derivedQty: 2,
 		amount: 31683
 	});
+});
+
+test("a draft saved before recargo festivo re-derives a corrected holiday overtime too, so the jornada isn't paid twice", async () => {
+	const fixture = createFixture();
+	const employeeId = await workedSundayMorning(fixture);
+	const draft = await openPayroll(fixture, employeeId);
+	// Before recargo festivo, the manager paid Sunday's jornada as holiday overtime by hand.
+	const corrected = { ...payrollForm(draft, '2026-10-12'), HOLIDAY_OVERTIME_DAY: '2' };
+	expect(await saveDraft(fixture.db, corrected, MANAGER)).toEqual({ ok: true });
+	dropRecargoFestivo(fixture.database);
+	const reopened = await openPayroll(fixture, employeeId);
+	const rowOf = (concept: string) => reopened.earnings.find((each) => concept === each.concept);
+	expect(rowOf('HOLIDAY_SURCHARGE')).toMatchObject({ qty: 2, derivedQty: 2 });
+	expect(rowOf('HOLIDAY_OVERTIME_DAY')).toMatchObject({ qty: 0, derivedQty: 0 });
 });
 
 // Before tabs belonged to employees: a driver and a Sales rep, a manager on payroll and an admin

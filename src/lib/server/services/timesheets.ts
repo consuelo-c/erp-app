@@ -9,7 +9,7 @@ import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { messageRefusal, type SaveResult } from '../result';
-import { countWorkedMinutes, deriveOvertime, type OvertimeMinutes } from '../overtime';
+import { countWorkedMinutes, deriveOvertime, HOUR_ROW_SOURCES } from '../overtime';
 import { employmentSchema } from './employees';
 import { readSettings, type SettingValues } from './settings';
 
@@ -440,29 +440,18 @@ const OVERTIME_SETTINGS = [
 ] as const;
 type OvertimeSettings = SettingValues<(typeof OVERTIME_SETTINGS)[number]>;
 
-// The settlement's hours rows, in its order, each with the derivation's row it comes from.
-const HOUR_ROWS: [HourConcept, keyof OvertimeMinutes][] = [
-	['NIGHT_SURCHARGE', 'nightSurcharge'],
-	['HOLIDAY_SURCHARGE', 'daytimeHolidaySurcharge'],
-	['HOLIDAY_NIGHT_SURCHARGE', 'nightHolidaySurcharge'],
-	['OVERTIME_DAY', 'daytimeOvertime'],
-	['OVERTIME_NIGHT', 'nightOvertime'],
-	['HOLIDAY_OVERTIME_DAY', 'daytimeHolidayOvertime'],
-	['HOLIDAY_OVERTIME_NIGHT', 'nightHolidayOvertime']
-];
-
 /**
  * The week's minutes per hours row, and its regular hours: the worked ones no row pays in full.
  * The night surcharge pays only the surcharge, so its hours stay regular too.
  */
 function sumWeekHours(days: TeamDay[], settings: OvertimeSettings): TeamHours[] {
 	let workedMinutes = 0;
-	const rows = HOUR_ROWS.map(([concept]) => ({ concept, minutes: 0 }));
+	const rows = HOUR_ROW_SOURCES.map(([concept]) => ({ concept, minutes: 0 }));
 	for (const { workDate, punches } of days) {
 		const isHoliday = settings.PAYROLL_HOLIDAYS.some((holiday) => workDate === holiday.date);
 		const derived = deriveOvertime({ workDate, ...punches }, isHoliday, settings);
 		workedMinutes += countWorkedMinutes(punches);
-		HOUR_ROWS.forEach(([, row], index) => (rows[index].minutes += derived[row]));
+		HOUR_ROW_SOURCES.forEach(([, row], index) => (rows[index].minutes += derived[row]));
 	}
 	const paidInFull = rows.reduce(
 		(sum, row) => ('NIGHT_SURCHARGE' === row.concept ? sum : sum + row.minutes),

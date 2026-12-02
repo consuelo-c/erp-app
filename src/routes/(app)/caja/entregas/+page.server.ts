@@ -3,10 +3,9 @@ import { requireRole } from '$lib/server/actor';
 import { rememberFilters } from '$lib/server/list-filters';
 import { getDb } from '$lib/server/platform';
 import {
+	listHandoverPeople,
 	listHandovers,
-	listHoldingPeople,
-	listPeopleWithTab,
-	listReceivers
+	listHoldingPeople
 } from '$lib/server/services/cash-handovers';
 import type { PageServerLoad } from './$types';
 
@@ -24,17 +23,10 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 		person: params.get('persona'),
 		page: params.get('pagina') ?? undefined
 	};
-	const [holding, list, givers, receivers] = await Promise.all([
+	const [holding, list, people] = await Promise.all([
 		listHoldingPeople(db, locals.user),
 		listHandovers(db, input, locals.user),
-		listPeopleWithTab(db, locals.user),
-		listReceivers(db, locals.user)
+		listHandoverPeople(db, locals.user)
 	]);
-	return { holding, ...list, people: choosablePeople([...givers, ...receivers]) };
+	return { holding, ...list, people };
 };
-
-// «Persona»: whoever can give or receive an entrega, once each, by name.
-function choosablePeople(people: { employeeId: number; name: string }[]) {
-	const byId = new Map(people.map(({ employeeId, name }) => [employeeId, { employeeId, name }]));
-	return [...byId.values()].sort((first, second) => first.name.localeCompare(second.name, 'es'));
-}

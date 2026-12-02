@@ -1,6 +1,8 @@
 // Overtime derivation: what a day's punches pay beyond ordinary daytime hours. Pure, no database:
 // the caller passes the punches, whether the date is a holiday, and the settings values.
 
+import type { HourConcept } from '$lib/payroll';
+
 const MINUTES_PER_HOUR = 60;
 const SUNDAY = 0;
 
@@ -30,6 +32,17 @@ export type OvertimeMinutes = {
 	daytimeHolidayOvertime: number;
 	nightHolidayOvertime: number;
 };
+
+/** The settlement's hours rows, in its order, each with the derivation's row it comes from. */
+export const HOUR_ROW_SOURCES: readonly (readonly [HourConcept, keyof OvertimeMinutes])[] = [
+	['NIGHT_SURCHARGE', 'nightSurcharge'],
+	['HOLIDAY_SURCHARGE', 'daytimeHolidaySurcharge'],
+	['HOLIDAY_NIGHT_SURCHARGE', 'nightHolidaySurcharge'],
+	['OVERTIME_DAY', 'daytimeOvertime'],
+	['OVERTIME_NIGHT', 'nightOvertime'],
+	['HOLIDAY_OVERTIME_DAY', 'daytimeHolidayOvertime'],
+	['HOLIDAY_OVERTIME_NIGHT', 'nightHolidayOvertime']
+];
 
 type MinuteKind = { isNight: boolean; isOvertime: boolean; isHolidayRate: boolean };
 

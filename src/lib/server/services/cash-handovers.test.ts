@@ -9,7 +9,10 @@ import {
 	DEPOSITS_CUTOVER,
 	findDepositHolder,
 	getCashStatement,
+	getHandoverChoices,
+	getPersonWithTab,
 	listGivers,
+	listHandoverPeople,
 	listHandovers,
 	listHoldingPeople,
 	listPeopleWithTab,
@@ -616,6 +619,61 @@ test("deposits before the cutover keep the old rule: on the collector's Efectivo
 		depositsHeld: 0,
 		deposits: []
 	});
+});
+
+test("a deposit collected before the cutover keeps the old rule after it: its cash refund comes off the refunder's Efectivo por entregar", async () => {
+	const orderId = await onTheRoad({ status: 'OUT_FOR_PICKUP', deposit_amount: 300000 });
+	await collect(driver, orderId, { concept: 'SECURITY_DEPOSIT', amount: '300.000' });
+	await collect(driver, orderId, {
+		...AFTER_CUTOVER,
+		concept: 'DEPOSIT_REFUND',
+		amount: '300.000'
+	});
+	expect(await findDepositHolder(db, orderId)).toEqual({ kind: 'untracked' });
+	expect(await getCashStatement(db, tabAfterCutover(driver), driver)).toMatchObject({
+		pending: 0,
+		depositsHeld: 0,
+		groups: [{ movements: [{ concept: 'DEPOSIT_REFUND', isCounted: true, isDeposit: false }] }]
+	});
+});
+
+test("an offset dated after the cutover follows its deposit's side: one collected before it leaves the collector's Efectivo por entregar", async () => {
+	const orderId = await onTheRoad({ deposit_amount: 300000 });
+	const deposit = await collect(driver, orderId, {
+		concept: 'SECURITY_DEPOSIT',
+		amount: '300.000'
+	});
+	const offset = { reverses_id: String(deposit), payment_method: 'CASH', ...AFTER_CUTOVER };
+	expect(await recordOffset(db, offset, MANAGER)).toMatchObject({ ok: true });
+	const statement = await getCashStatement(db, tabAfterCutover(driver), driver);
+	expect(statement).toMatchObject({ pending: 0, depositsHeld: 0 });
+	expect(statement?.groups[0].movements).toMatchObject([{ isCounted: true, isDeposit: false }]);
+});
+
+test("one person's tab opens by employee id; the drawer's and an unreadable id don't", async () => {
+	const manager = await theManager();
+	expect(await getPersonWithTab(db, String(driver.employeeId), MANAGER)).toEqual({
+		employeeId: driver.employeeId,
+		name: 'Carlos Ospina',
+		pending: 0,
+		depositsHeld: 0
+	});
+	expect(await getPersonWithTab(db, String(manager.employeeId), MANAGER)).toBeNull();
+	expect(await getPersonWithTab(db, 'carlos', MANAGER)).toBeNull();
+});
+
+test("the entregas list's «Persona» names every giver and receiver once; the drawer's form starts on the manager", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	const manager = await theManager();
+	expect(await listHandoverPeople(db, MANAGER)).toEqual([
+		{ employeeId: seller.employeeId, name: 'Ana Restrepo' },
+		{ employeeId: driver.employeeId, name: 'Carlos Ospina' },
+		{ employeeId: manager.employeeId, name: 'Gloria Cárdenas' }
+	]);
+	expect(await getHandoverChoices(db, manager)).toMatchObject({
+		defaultReceiver: manager.employeeId
+	});
+	expect(await getHandoverChoices(db, ADMIN)).toMatchObject({ defaultReceiver: null });
 });
 
 test('a login reassigned to a new hire starts them on an empty tab; the old employee keeps what they hold', async () => {

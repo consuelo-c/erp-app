@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import ActionMenu from '$lib/components/ActionMenu.svelte';
 	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
@@ -103,7 +104,19 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Entregas de efectivo" />
+		<ScreenHeader title="Entregas de efectivo">
+			{#snippet actions()}
+				<ActionMenu
+					actions={[
+						{
+							label: 'Registrar entrega',
+							icon: 'wallet',
+							href: resolve('/(app)/caja/entregas/registrar')
+						}
+					]}
+				/>
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	<h2 class="section-title">Por entregar ahora</h2>
@@ -242,12 +255,6 @@
 			<Pagination current={filters.page} count={data.pageCount} href={pageHref} />
 		</div>
 	{/if}
-
-	<div class="screen__action">
-		<Button variant="secondary" href={resolve('/(app)/caja/entregas/registrar')}>
-			Registrar entrega
-		</Button>
-	</div>
 </Screen>
 
 <BottomSheet bind:open={isSheetOpen} title="Buscar">

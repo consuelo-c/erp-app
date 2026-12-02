@@ -739,39 +739,18 @@ test("«Duplicar» carries the discount's percentage", async () => {
 	expect([copy?.draft.discountPercent, copy?.draft.discount]).toEqual([10, 28800]);
 });
 
-// A quote as it was saved before percentages: its discount in pesos only.
-function makeLegacyDiscount(id: number, pesos: number) {
-	database
-		.prepare(
-			`update quotes set attributes = json_set(json_remove(attributes, '$.discount_percent'),
-			'$.discount', ?) where id = ?`
-		)
-		.run(pesos, id);
-}
-
-test('«Duplicar» from a legacy discount carries its pesos as they were', async () => {
-	const id = await fixture.quote(quote1043);
-	makeLegacyDiscount(id, 50000);
-	await fixture.editProduct(WINE_GLASS, { active: 'off' });
-	const copy = await getQuoteDuplicate(db, id, SALES);
-	expect([copy?.draft.discount, copy?.draft.discountPercent]).toEqual([50000, null]);
-});
-
-test('the discount reads as its percentage, only when it changes; a legacy one first as pesos', async () => {
+test('the discount reads as its percentage, only when it changes', async () => {
 	const id = await fixture.quote(quote1043);
 	await updateQuote(db, { ...quote1043, id, discount_percent: 15 }, SALES);
 	const items = [{ ...quote1043.quote_items[0], qty: 100 }, ...quote1043.quote_items.slice(1)];
 	await updateQuote(db, { ...quote1043, id, discount_percent: 15, quote_items: items }, SALES);
-	makeLegacyDiscount(id, 50000);
-	await updateQuote(db, { ...quote1043, id, discount_percent: 12, quote_items: items }, SALES);
 	const edits = database
 		.prepare("select id from events where action = 'EDITED' order by id")
 		.all()
 		.map((edit) => getQuoteChange(db, { quote: id, event: edit.id }, SALES));
 	expect(await Promise.all(edits)).toEqual([
 		[{ label: 'Descuento', change: '10 % → 15 %' }],
-		[{ label: 'Silla Tiffany dorada', change: 'Cantidad 120 → 100' }],
-		[{ label: 'Descuento', change: '$50.000 → 12 %' }]
+		[{ label: 'Silla Tiffany dorada', change: 'Cantidad 120 → 100' }]
 	]);
 });
 
