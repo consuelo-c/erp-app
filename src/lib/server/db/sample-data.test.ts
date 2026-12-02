@@ -10,6 +10,7 @@ import { createMemoryD1 } from './memory-d1';
 import { MANAGER } from './fixture';
 import { openWeek } from '../services/payroll';
 import { getCashBook, movementSchema } from '../services/cash';
+import { listHandovers, listHoldingPeople } from '../services/cash-handovers';
 import { SETTINGS } from '$lib/settings';
 import { contactAttributesSchema, isAutoDocument } from '../services/contacts';
 import { employeeAttributesSchema } from '../services/employees';
@@ -564,4 +565,17 @@ test('a second run keeps an order taken out of Nº 4794', () => {
 	database.exec(sampleData);
 	const order = readAll('orders').find((row) => 1061 === row.id);
 	expect(order?.receivable_id).toBeNull();
+});
+
+test('twenty-two entregas fill two pages of October, and Luis and Natalia still hold some cash', async () => {
+	const db = openSeededD1();
+	const list = await listHandovers(db, { from: '2026-10-01', to: '2026-10-31' }, MANAGER);
+	expect(list).toMatchObject({ count: 22, pageCount: 2 });
+	expect(list.totals).toEqual({ amount: 1_915_000, depositsAmount: 400_000, total: 2_315_000 });
+	expect(list.handovers.filter((handover) => null === handover.receiver)).toHaveLength(1);
+	const holding = await listHoldingPeople(db, MANAGER);
+	expect(holding.map((person) => [person.name, person.pending])).toEqual([
+		['Luis Alberto Mejía', 120_400],
+		['Natalia Cardona', 60_000]
+	]);
 });
