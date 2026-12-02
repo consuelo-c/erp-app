@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
@@ -17,10 +18,23 @@
 	let { data }: PageProps = $props();
 
 	const receivable = $derived(data.receivable);
+	const id = $derived(String(receivable.id));
 	const client = $derived(receivable.client);
 	// «Anulada» reads in place of the balance: every order is cancelled, so it takes no payment.
 	const isPaid = $derived(receivable.isVoid || receivable.balance <= 0);
 	const hasCredit = $derived(!receivable.isVoid && receivable.balance < 0);
+
+	// The header's «…» menu. Imprimir is a full load: a stylesheet stays once a route loaded it, and
+	// a half-letter printout's @page would otherwise size this one.
+	const menuActions: MenuAction[] = $derived([
+		{
+			label: 'Imprimir',
+			icon: 'printer',
+			href: resolve('/(app)/cuentas-de-cobro/[id]/impresion', { id }),
+			reload: true
+		},
+		{ label: 'Editar', icon: 'edit', href: resolve('/(app)/cuentas-de-cobro/[id]/editar', { id }) }
+	]);
 
 	// Set by the payment entry's redirect: the payment just recorded, its receipt in «Pagos».
 	const recordedPayment = $derived(
@@ -39,14 +53,7 @@
 			backHref={resolve('/cuentas-de-cobro')}
 		>
 			{#snippet actions()}
-				<!-- A full load: a stylesheet stays once a route loaded it, and a half-letter printout's
-				@page would otherwise size this one. -->
-				<IconButton
-					icon="printer"
-					label="Imprimir"
-					href={resolve('/(app)/cuentas-de-cobro/[id]/impresion', { id: String(receivable.id) })}
-					data-sveltekit-reload
-				/>
+				<ActionMenu actions={menuActions} />
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}
@@ -117,22 +124,18 @@
 		</li>
 	</ul>
 
-	<h2 class="section-title">Pagos</h2>
-	<PaymentList payments={receivable.payments} />
-
-	<div class="screen__action">
-		<Button
-			variant="secondary"
-			size="sm"
-			href={resolve('/(app)/cuentas-de-cobro/[id]/editar', { id: String(receivable.id) })}
-		>
-			Editar
-		</Button>
+	<!-- With a balance, a payment is always what comes next: primary whenever it's offered. -->
+	<div class="payments__heading">
+		<h2 class="section-title">Pagos</h2>
 		{#if !isPaid}
-			<Button href={resolve('/(app)/cuentas-de-cobro/[id]/pago', { id: String(receivable.id) })}>
+			<Button size="sm" inline href={resolve('/(app)/cuentas-de-cobro/[id]/pago', { id })}>
+				<Icon name="wallet" />
 				Registrar pago
 			</Button>
 		{/if}
+	</div>
+	<div class="payments">
+		<PaymentList payments={receivable.payments} />
 	</div>
 </Screen>
 
@@ -167,5 +170,22 @@
 
 	.void {
 		color: var(--text-secondary);
+	}
+
+	/* Room above «Pagos» and below its list, so the screen's end doesn't feel cut off. */
+	.payments__heading {
+		display: flex;
+		gap: var(--space-6);
+		align-items: center;
+		padding-top: var(--space-11);
+		margin-bottom: var(--space-5);
+	}
+
+	.payments__heading .section-title {
+		margin: 0;
+	}
+
+	.payments {
+		padding-bottom: var(--space-14);
 	}
 </style>

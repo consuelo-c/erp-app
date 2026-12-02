@@ -45,7 +45,12 @@
 		| 'receipt'
 		| 'ban'
 		| 'copy-plus'
-		| 'file-check';
+		| 'file-check'
+		| 'key-round'
+		| 'user-pen'
+		| 'user-check'
+		| 'user-x'
+		| 'user-plus';
 
 	interface Props {
 		name: IconName;

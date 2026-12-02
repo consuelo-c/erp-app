@@ -4,11 +4,13 @@
 
 	// One action of a screen: a link or a handler. One the role or the record's state doesn't allow
 	// is passed as `false` and left out; `disabled` is for one that exists but can't run now
-	// (Despachos offline).
+	// (Despachos offline). `reload` makes a link a full page load (a printout whose @page must not
+	// linger).
 	export interface MenuAction {
 		label: string;
 		icon: ComponentProps<typeof Icon>['name'];
 		href?: string;
+		reload?: boolean;
 		onclick?: () => void;
 		disabled?: boolean;
 	}
@@ -68,11 +70,17 @@
 			{#each shown as action (action.label)}
 				<li>
 					{#if action.href && !action.disabled}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller passes an href built with resolve() -->
-						<a class="action-menu__row" href={action.href} onclick={() => choose(action)}>
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes an href built with resolve() -->
+						<a
+							class="action-menu__row"
+							href={action.href}
+							data-sveltekit-reload={action.reload || undefined}
+							onclick={() => choose(action)}
+						>
 							<IconComponent name={action.icon} />
 							{action.label}
 						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					{:else}
 						<button
 							type="button"

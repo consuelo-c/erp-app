@@ -119,3 +119,16 @@ test('ActionMenu renders nothing for an empty list', () => {
 	const { body } = render(ActionMenu, { props: { actions: [false] } });
 	expect(body.replaceAll(/<!--.*?-->/g, '').trim()).toBe('');
 });
+
+test('ActionMenu: a link marked `reload` loads the whole page', () => {
+	const { body } = render(ActionMenu, {
+		props: {
+			actions: [
+				{ label: 'Imprimir', icon: 'printer', href: '/cuentas-de-cobro/1/impresion', reload: true },
+				{ label: 'Editar', icon: 'edit', href: '/cuentas-de-cobro/1/editar' }
+			]
+		}
+	});
+	expect(body).toMatch(/<a[^>]*href="\/cuentas-de-cobro\/1\/impresion"[^>]*data-sveltekit-reload/);
+	expect(body).not.toMatch(/<a[^>]*href="\/cuentas-de-cobro\/1\/editar"[^>]*data-sveltekit-reload/);
+});

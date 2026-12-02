@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -20,6 +21,24 @@
 	const errorOf = (name: string): string | undefined => form?.errors?.[name];
 
 	let deactivateOpen = $state(false);
+	let reactivateForm = $state<HTMLFormElement>();
+
+	// The header's «…» menu. Deactivating asks first; reactivating loses nothing, so it doesn't.
+	const menuActions: MenuAction[] = $derived([
+		{
+			label: 'Cambiar contraseña',
+			icon: 'key-round',
+			href: resolve('/(app)/logins/[id]/contrasena', { id })
+		},
+		{
+			label: 'Reasignar a otro empleado',
+			icon: 'user-pen',
+			href: resolve('/(app)/logins/[id]/reasignar', { id })
+		},
+		login.isActive
+			? { label: 'Desactivar', icon: 'ban', onclick: () => (deactivateOpen = true) }
+			: { label: 'Reactivar', icon: 'user-check', onclick: () => reactivateForm?.requestSubmit() }
+	]);
 
 	// The dialog closes once the server answers; an error shows above the roles.
 	const closeDialog: SubmitFunction = () => {
@@ -36,7 +55,11 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title={login.username} backHref={resolve('/logins')} />
+		<ScreenHeader title={login.username} backHref={resolve('/logins')}>
+			{#snippet actions()}
+				<ActionMenu actions={menuActions} />
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	<UnsavedChangesGuard form="roles" />
@@ -49,7 +72,7 @@
 	/>
 
 	<!-- After a failed save the chips come back as they were chosen. Every submit button sits
-	     outside its form (end of the body, the dialog) and reaches it through its `form` attribute. -->
+	     outside its form (end of the body, the dialog, the menu) and reaches it by id. -->
 	<form id="roles" class="form-stack" method="POST" action="?/roles" use:enhance>
 		{#if form?.message}
 			<Notice tone="error">{form.message}</Notice>
@@ -58,7 +81,14 @@
 	</form>
 
 	<form id="deactivate" method="POST" action="?/deactivate" use:enhance={closeDialog} hidden></form>
-	<form id="reactivate" method="POST" action="?/reactivate" use:enhance hidden></form>
+	<form
+		id="reactivate"
+		method="POST"
+		action="?/reactivate"
+		use:enhance
+		hidden
+		bind:this={reactivateForm}
+	></form>
 	<Modal
 		bind:open={deactivateOpen}
 		title="¿Desactivar el login {login.username}?"
@@ -73,20 +103,6 @@
 	</Modal>
 
 	<div class="screen__action">
-		<Button variant="secondary" href={resolve('/(app)/logins/[id]/contrasena', { id })}>
-			Cambiar contraseña
-		</Button>
-		<Button variant="secondary" href={resolve('/(app)/logins/[id]/reasignar', { id })}>
-			Reasignar a otro empleado
-		</Button>
-		{#if login.isActive}
-			<Button type="button" variant="secondary" onclick={() => (deactivateOpen = true)}>
-				Desactivar
-			</Button>
-		{:else}
-			<!-- Nothing is lost by reactivating, so it doesn't ask first. -->
-			<Button type="submit" variant="secondary" form="reactivate">Reactivar</Button>
-		{/if}
 		<Button type="submit" form="roles">Guardar cambios</Button>
 	</div>
 	<p class="note">Los logins no se eliminan. Desactívalo para bloquear la entrada.</p>
