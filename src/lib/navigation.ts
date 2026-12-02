@@ -69,7 +69,7 @@ const MENU: MenuParent[] = [
 		children: [
 			{ label: 'Cuentas de cobro', href: resolve('/cuentas-de-cobro'), policy: 'receivables' },
 			{ label: 'Movimiento', href: resolve('/caja/registrar'), policy: 'managesCash' },
-			{ label: 'Entregas de efectivo', href: resolve('/caja/entregas'), policy: 'managesCash' }
+			{ label: 'Entrega de efectivo', href: resolve('/entrega-efectivo'), policy: 'managesCash' }
 		]
 	},
 	// The managers are the drawer: they hold no cash for the company.

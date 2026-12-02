@@ -5,7 +5,7 @@ import { getDb } from '$lib/server/platform';
 import { getCashStatement, getPersonWithTab } from '$lib/server/services/cash-handovers';
 import type { PageServerLoad } from './$types';
 
-// One person's tab, as the manager reads it from the entregas summary. The range lives in the URL,
+// One person's tab, as the manager reads it from who holds what. The range lives in the URL,
 // `?desde=` and `?hasta=`, today by default.
 export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
 	requireRole(locals.user, POLICIES.managesCash);
