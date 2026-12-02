@@ -168,6 +168,20 @@ export const SETTINGS = {
 		placeholder: '175',
 		schema: positiveIntegerSchema
 	},
+	PAYROLL_HOLIDAY_SURCHARGE_FACTOR: {
+		module: 'PAYROLL',
+		label: 'Recargo dominical o festivo',
+		unit: '%',
+		placeholder: '190',
+		schema: positiveIntegerSchema
+	},
+	PAYROLL_HOLIDAY_NIGHT_SURCHARGE_FACTOR: {
+		module: 'PAYROLL',
+		label: 'Recargo nocturno dominical o festivo',
+		unit: '%',
+		placeholder: '225',
+		schema: positiveIntegerSchema
+	},
 	PAYROLL_HOLIDAY_OVERTIME_DAY_FACTOR: {
 		module: 'PAYROLL',
 		label: 'Hora extra diurna dominical o festiva',

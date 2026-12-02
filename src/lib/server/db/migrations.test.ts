@@ -6,11 +6,13 @@ import { hashPassword, PASSWORD_ITERATIONS } from '../password';
 import { logIn } from '../services/auth';
 import { correctIncident, reportIncident, reverseIncident } from '../services/incidents';
 import { reverseCount, submitAndApproveCount } from '../services/inventory';
+import { getReceipt, openWeek, recordPayment, saveDraft, type Draft } from '../services/payroll';
 import { getProduct } from '../services/products';
 import { getQuote } from '../services/quotes';
 import { issueReceivable } from '../services/receivables';
 import { getAuditLog } from '../services/reports';
 import { getSystemSettings, updateSystemSettings } from '../services/settings';
+import { saveEmployeePunch } from '../services/timesheets';
 import { createFixture, DRIVER, MANAGER, SALES, TEST_PASSWORD, TEST_PEPPER } from './fixture';
 
 // Workers adds timingSafeEqual to crypto.subtle; Node doesn't, so the tests lend it node:crypto's.
@@ -772,4 +774,102 @@ test("an Event whose record's row is gone still links, under its plain id", asyn
 	);
 	const [event] = (await getAuditLog(fixture.db, {}, MANAGER)).events;
 	expect(event.link).toEqual({ href: '/personal/99', label: '99' });
+});
+
+// A settlement as the payroll screen posts it, untouched.
+function payrollForm(draft: Draft, periodStart: string) {
+	const values: Record<string, string> = {
+		employee_id: String(draft.employeeId),
+		period_start: periodStart,
+		week_number: String(draft.weekNumber),
+		payment_date: draft.paymentDate,
+		LOANS: '0',
+		OTHER: '0'
+	};
+	for (const each of draft.earnings) {
+		values[each.concept] = String(null === each.qty ? each.amount : each.qty);
+	}
+	return values;
+}
+
+const RECARGO_FESTIVO = ['HOLIDAY_SURCHARGE', 'HOLIDAY_NIGHT_SURCHARGE'];
+
+// Strips recargo festivo's rows from a stored settlement: the shape saved before they existed.
+function dropRecargoFestivo(database: DatabaseSync) {
+	const { id, earnings } = database.prepare('select id, earnings from payroll_runs').get() as {
+		id: number;
+		earnings: string;
+	};
+	const older = (JSON.parse(earnings) as { concept: string }[]).filter(
+		({ concept }) => !RECARGO_FESTIVO.includes(concept)
+	);
+	database
+		.prepare('update payroll_runs set earnings = ? where id = ?')
+		.run(JSON.stringify(older), id);
+}
+
+async function openPayroll(fixture: ReturnType<typeof createFixture>, employeeId: number) {
+	const week = await openWeek(fixture.db, { employeeId, week: '2026-10-12' }, MANAGER);
+	return week!.draft!;
+}
+
+test('a settlement paid before recargo festivo reads back and prints as stored, without its rows', async () => {
+	const fixture = createFixture();
+	const employeeId = Number(
+		(await fixture.employee({ roles: ['WAREHOUSE'], start: '2026-07-01' })).employeeId
+	);
+	const draft = await openPayroll(fixture, employeeId);
+	const paid = { ...payrollForm(draft, '2026-10-12'), payment_method: 'CASH' };
+	expect(await recordPayment(fixture.db, paid, MANAGER)).toEqual({ ok: true });
+	dropRecargoFestivo(fixture.database);
+	const receipt = await getReceipt(fixture.db, { employeeId, week: '2026-10-12' }, MANAGER);
+	if ('missing' in receipt) {
+		throw new Error('No receipt');
+	}
+	expect(receipt.draft.earnings.map(({ concept }) => concept)).toEqual([
+		'DAYS_WORKED',
+		'SUNDAY_REST',
+		'HOLIDAY_OVERTIME_DAY',
+		'HOLIDAY_OVERTIME_NIGHT',
+		'OVERTIME_DAY',
+		'OVERTIME_NIGHT',
+		'NIGHT_SURCHARGE',
+		'TRANSPORT_ALLOWANCE',
+		'NON_SALARY_BONUS'
+	]);
+	expect(receipt.draft.totalEarnings).toBe(draft.totalEarnings);
+	expect(receipt.draft.netPay).toBe(draft.netPay);
+});
+
+test('a draft saved before recargo festivo derives its rows from the hours log on opening', async () => {
+	const fixture = createFixture();
+	const employeeId = Number(
+		(await fixture.employee({ roles: ['WAREHOUSE'], start: '2026-07-01' })).employeeId
+	);
+	// Sunday the 11th, 8:00 to 10:00 a.m.: two hours within the jornada.
+	for (const [punch, hour] of [
+		['morningIn', '8'],
+		['morningOut', '10']
+	]) {
+		const input = {
+			employee_id: String(employeeId),
+			work_date: '2026-10-11',
+			punch,
+			hour,
+			minute: '0',
+			period: 'am'
+		};
+		expect(await saveEmployeePunch(fixture.db, input, MANAGER)).toMatchObject({ ok: true });
+	}
+	const draft = await openPayroll(fixture, employeeId);
+	expect(await saveDraft(fixture.db, payrollForm(draft, '2026-10-12'), MANAGER)).toEqual({
+		ok: true
+	});
+	dropRecargoFestivo(fixture.database);
+	const reopened = await openPayroll(fixture, employeeId);
+	expect(reopened.earnings.find(({ concept }) => 'HOLIDAY_SURCHARGE' === concept)).toMatchObject({
+		qty: 2,
+		derivedQty: 2,
+		amount: 31683
+	});
 });

@@ -229,7 +229,7 @@ test('punches the four from Saturday 10 to Sunday 18 October 2026 but Thursday 1
 	expect(readAll('payroll_runs')).toEqual([]);
 });
 
-test("the week of 12 October's settlement fills each of the five overtime rows", async () => {
+test("the week of 12 October's settlement fills each of the seven hours rows", async () => {
 	const { db, database: memory } = createMemoryD1();
 	memory.exec(readFileSync('scripts/settings-defaults.sql', 'utf8'));
 	memory.exec(catalog);
@@ -245,8 +245,10 @@ test("the week of 12 October's settlement fills each of the five overtime rows",
 		.filter((earning) => (earning.derivedQty ?? 0) > 0)
 		.map((earning) => earning.concept);
 	expect([...new Set(filled)].sort()).toEqual([
+		'HOLIDAY_NIGHT_SURCHARGE',
 		'HOLIDAY_OVERTIME_DAY',
 		'HOLIDAY_OVERTIME_NIGHT',
+		'HOLIDAY_SURCHARGE',
 		'NIGHT_SURCHARGE',
 		'OVERTIME_DAY',
 		'OVERTIME_NIGHT'

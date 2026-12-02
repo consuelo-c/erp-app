@@ -54,3 +54,26 @@ test("the slip's header reads the company's address and bare WhatsApp, no phone"
 		/<div class="print-small[^"]*">Calle 38a #79-18, Medellín, Colombia · 300 611 3392<\/div>/
 	);
 });
+
+test('a slip stored before recargo festivo prints without its rows; one with them prints them', () => {
+	const line = (concept: string, qty: number, amount: number) => ({
+		concept,
+		qty,
+		derivedQty: null,
+		amount
+	});
+	const older = {
+		...receipt,
+		draft: { ...receipt.draft, earnings: [line('DAYS_WORKED', 6, 350181)] }
+	};
+	expect(render(Page, { props: { data: { receipt: older } } as never }).body).not.toContain(
+		'Recargo festivo'
+	);
+	const newer = {
+		...receipt,
+		draft: { ...receipt.draft, earnings: [line('HOLIDAY_SURCHARGE', 2, 31683)] }
+	};
+	expect(render(Page, { props: { data: { receipt: newer } } as never }).body).toContain(
+		'Recargo festivo'
+	);
+});

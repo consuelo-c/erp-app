@@ -1,4 +1,4 @@
-// Weekly payroll settlement: the derived rates, the nine earnings, the four deductions and the
+// Weekly payroll settlement: the derived rates, the eleven earnings, the four deductions and the
 // totals. Pure, no database: the caller passes the quantities and the settings values. Money is
 // whole pesos: each line rounds to the peso as it's calculated, and every total sums rounded lines.
 // Shared with the browser, so the settlement screen recalculates the same way as it's typed.
@@ -10,6 +10,8 @@ export type PayrollParameters = {
 	PAYROLL_DAYS_PER_MONTH: number;
 	PAYROLL_HOURS_PER_MONTH: number;
 	PAYROLL_TRANSPORT_ALLOWANCE: number;
+	PAYROLL_HOLIDAY_SURCHARGE_FACTOR: number;
+	PAYROLL_HOLIDAY_NIGHT_SURCHARGE_FACTOR: number;
 	PAYROLL_HOLIDAY_OVERTIME_DAY_FACTOR: number;
 	PAYROLL_HOLIDAY_OVERTIME_NIGHT_FACTOR: number;
 	PAYROLL_OVERTIME_DAY_FACTOR: number;
@@ -23,8 +25,11 @@ export type PayrollParameters = {
 const HUNDREDTHS = 100;
 
 // The hours rows: every one pays the hour value times its factor. The night surcharge's 0.35 is
-// only the surcharge, since its ordinary hour is already paid within the days worked.
+// only the surcharge, since its ordinary hour is already paid within the days worked; recargo
+// festivo's factors are full (1.90), the hour and its surcharge.
 const HOUR_FACTORS = {
+	HOLIDAY_SURCHARGE: 'PAYROLL_HOLIDAY_SURCHARGE_FACTOR',
+	HOLIDAY_NIGHT_SURCHARGE: 'PAYROLL_HOLIDAY_NIGHT_SURCHARGE_FACTOR',
 	HOLIDAY_OVERTIME_DAY: 'PAYROLL_HOLIDAY_OVERTIME_DAY_FACTOR',
 	HOLIDAY_OVERTIME_NIGHT: 'PAYROLL_HOLIDAY_OVERTIME_NIGHT_FACTOR',
 	OVERTIME_DAY: 'PAYROLL_OVERTIME_DAY_FACTOR',
@@ -34,7 +39,7 @@ const HOUR_FACTORS = {
 
 export type HourConcept = keyof typeof HOUR_FACTORS;
 
-/** The eight earnings with a quantity: days, or hours for the five hours rows. */
+/** The ten earnings with a quantity: days, or hours for the seven hours rows. */
 export type QuantityConcept = 'DAYS_WORKED' | 'SUNDAY_REST' | HourConcept | 'TRANSPORT_ALLOWANCE';
 export type EarningConcept = QuantityConcept | 'NON_SALARY_BONUS';
 export type DeductionConcept = 'PENSION' | 'HEALTH' | 'LOANS' | 'OTHER';
@@ -108,7 +113,7 @@ function getContributionBase(earnings: EarningLine[]): number {
 	return sumAmounts(earnings.filter(isContributory));
 }
 
-/** The week's nine earnings, four deductions and totals, each line rounded to the peso. */
+/** The week's eleven earnings, four deductions and totals, each line rounded to the peso. */
 export function calculateSettlement(
 	input: SettlementInput,
 	parameters: PayrollParameters

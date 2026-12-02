@@ -18,6 +18,8 @@ const DEFAULTS: PayrollParameters = {
 	PAYROLL_DAYS_PER_MONTH: 30,
 	PAYROLL_HOURS_PER_MONTH: 210,
 	PAYROLL_TRANSPORT_ALLOWANCE: 249095,
+	PAYROLL_HOLIDAY_SURCHARGE_FACTOR: 190,
+	PAYROLL_HOLIDAY_NIGHT_SURCHARGE_FACTOR: 225,
 	PAYROLL_HOLIDAY_OVERTIME_DAY_FACTOR: 215,
 	PAYROLL_HOLIDAY_OVERTIME_NIGHT_FACTOR: 265,
 	PAYROLL_OVERTIME_DAY_FACTOR: 125,
@@ -32,6 +34,8 @@ const SALARY = 1750905;
 const NO_QUANTITIES: Record<QuantityConcept, number> = {
 	DAYS_WORKED: 0,
 	SUNDAY_REST: 0,
+	HOLIDAY_SURCHARGE: 0,
+	HOLIDAY_NIGHT_SURCHARGE: 0,
 	HOLIDAY_OVERTIME_DAY: 0,
 	HOLIDAY_OVERTIME_NIGHT: 0,
 	OVERTIME_DAY: 0,
@@ -84,6 +88,25 @@ test('each earning line rounds to the peso as it is calculated', () => {
 	expect(amountOf('HOLIDAY_OVERTIME_DAY', settlement)).toBe(17926);
 });
 
+test('recargo festivo pays the hour value times its full factor, just before the holiday overtime', () => {
+	const settlement = settle({ HOLIDAY_SURCHARGE: 1, HOLIDAY_NIGHT_SURCHARGE: 1 });
+	expect(amountOf('HOLIDAY_SURCHARGE', settlement)).toBe(15842);
+	expect(amountOf('HOLIDAY_NIGHT_SURCHARGE', settlement)).toBe(18760);
+	expect(settlement.earnings.map((line) => line.concept)).toEqual([
+		'DAYS_WORKED',
+		'SUNDAY_REST',
+		'HOLIDAY_SURCHARGE',
+		'HOLIDAY_NIGHT_SURCHARGE',
+		'HOLIDAY_OVERTIME_DAY',
+		'HOLIDAY_OVERTIME_NIGHT',
+		'OVERTIME_DAY',
+		'OVERTIME_NIGHT',
+		'NIGHT_SURCHARGE',
+		'TRANSPORT_ALLOWANCE',
+		'NON_SALARY_BONUS'
+	]);
+});
+
 test('the contribution base leaves out the transport allowance and the non-salary bonus', () => {
 	const settlement = settle({}, { nonSalaryBonus: 50000 });
 	expect(settlement.contributionBase).toBe(350181 + 58364);
@@ -101,6 +124,8 @@ test('the printed lines add up exactly to the printed totals, all in whole pesos
 		{
 			OVERTIME_DAY: 2.5,
 			OVERTIME_NIGHT: 1.25,
+			HOLIDAY_SURCHARGE: 7,
+			HOLIDAY_NIGHT_SURCHARGE: 1.5,
 			HOLIDAY_OVERTIME_DAY: 3,
 			HOLIDAY_OVERTIME_NIGHT: 0.5,
 			NIGHT_SURCHARGE: 4.75
@@ -109,7 +134,7 @@ test('the printed lines add up exactly to the printed totals, all in whole pesos
 	);
 	const sum = (lines: { amount: number }[]) =>
 		lines.reduce((total, { amount }) => total + amount, 0);
-	expect(settlement.earnings).toHaveLength(9);
+	expect(settlement.earnings).toHaveLength(11);
 	expect(sum(settlement.earnings)).toBe(settlement.totalEarnings);
 	expect(sum(settlement.deductions)).toBe(settlement.totalDeductions);
 	expect(settlement.netPay).toBe(settlement.totalEarnings - settlement.totalDeductions);
@@ -119,6 +144,8 @@ test('the printed lines add up exactly to the printed totals, all in whole pesos
 
 test('each hours factor comes from the settings: changing one changes only its line', () => {
 	const factors: Record<HourConcept, keyof PayrollParameters> = {
+		HOLIDAY_SURCHARGE: 'PAYROLL_HOLIDAY_SURCHARGE_FACTOR',
+		HOLIDAY_NIGHT_SURCHARGE: 'PAYROLL_HOLIDAY_NIGHT_SURCHARGE_FACTOR',
 		HOLIDAY_OVERTIME_DAY: 'PAYROLL_HOLIDAY_OVERTIME_DAY_FACTOR',
 		HOLIDAY_OVERTIME_NIGHT: 'PAYROLL_HOLIDAY_OVERTIME_NIGHT_FACTOR',
 		OVERTIME_DAY: 'PAYROLL_OVERTIME_DAY_FACTOR',

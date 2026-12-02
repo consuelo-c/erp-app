@@ -438,8 +438,11 @@ const OVERTIME_SETTINGS = [
 ] as const;
 type OvertimeSettings = SettingValues<(typeof OVERTIME_SETTINGS)[number]>;
 
-// The night surcharge pays ordinary hours, so it isn't one of them.
+// The night surcharge pays ordinary hours, so it isn't one of them; Sunday and holiday hours, recargo
+// festivo included, all are.
 const OVERTIME_ROWS = [
+	'daytimeHolidaySurcharge',
+	'nightHolidaySurcharge',
 	'daytimeOvertime',
 	'nightOvertime',
 	'daytimeHolidayOvertime',

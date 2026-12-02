@@ -15,6 +15,8 @@ const HOLIDAY = '2026-08-07';
 
 const zero = {
 	nightSurcharge: 0,
+	daytimeHolidaySurcharge: 0,
+	nightHolidaySurcharge: 0,
 	daytimeOvertime: 0,
 	nightOvertime: 0,
 	daytimeHolidayOvertime: 0,
@@ -65,20 +67,38 @@ test('Tuesday 08:00–12:00 and 14:00–19:00: 2h daytime overtime', () => {
 	});
 });
 
-test('Sunday 09:00–15:00: 6h daytime holiday overtime, no 7-hour cutoff', () => {
-	const sunday = day(SUNDAY, { morningIn: '09:00', morningOut: '15:00' });
+test('Sunday 08:00–17:00: 7h recargo festivo and 2h daytime holiday overtime', () => {
+	const sunday = day(SUNDAY, { morningIn: '08:00', morningOut: '17:00' });
 	expect(deriveOvertime(sunday, false, parameters)).toEqual({
 		...zero,
-		daytimeHolidayOvertime: 360
+		daytimeHolidaySurcharge: 420,
+		daytimeHolidayOvertime: 120
 	});
 });
 
-test('holiday 18:00–23:00: 1h daytime and 4h night holiday overtime', () => {
+test('Sunday 09:00–15:00: all 6h within the jornada are recargo festivo', () => {
+	const sunday = day(SUNDAY, { morningIn: '09:00', morningOut: '15:00' });
+	expect(deriveOvertime(sunday, false, parameters)).toEqual({
+		...zero,
+		daytimeHolidaySurcharge: 360
+	});
+});
+
+test('holiday 18:00–23:00: recargo festivo split by the night window, 1h by day and 4h at night', () => {
 	const holiday = day(HOLIDAY, { afternoonIn: '18:00', afternoonOut: '23:00' });
 	expect(deriveOvertime(holiday, true, parameters)).toEqual({
 		...zero,
-		daytimeHolidayOvertime: 60,
-		nightHolidayOvertime: 240
+		daytimeHolidaySurcharge: 60,
+		nightHolidaySurcharge: 240
+	});
+});
+
+test('holiday 12:00–22:00: the jornada is the first 7h, the last 3h holiday overtime', () => {
+	const holiday = day(HOLIDAY, { afternoonIn: '12:00', afternoonOut: '22:00' });
+	expect(deriveOvertime(holiday, true, parameters)).toEqual({
+		...zero,
+		daytimeHolidaySurcharge: 420,
+		nightHolidayOvertime: 180
 	});
 });
 

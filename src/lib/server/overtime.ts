@@ -20,9 +20,11 @@ export type OvertimeParameters = {
 	PAYROLL_NIGHT_END: string;
 };
 
-/** The five receipt rows, in whole minutes so the payroll multiplies exact quantities. */
+/** The seven receipt rows, in whole minutes so the payroll multiplies exact quantities. */
 export type OvertimeMinutes = {
 	nightSurcharge: number;
+	daytimeHolidaySurcharge: number;
+	nightHolidaySurcharge: number;
 	daytimeOvertime: number;
 	nightOvertime: number;
 	daytimeHolidayOvertime: number;
@@ -72,20 +74,30 @@ function isNightMinute(minute: number, nightStart: number, nightEnd: number): bo
 	return minute >= nightStart && minute < nightEnd;
 }
 
+// Each minute's row by its kind: [weekday, Sunday or holiday] × [jornada, overtime] × [day, night].
+// Null is an ordinary weekday daytime minute, which pays in days worked.
+const ROWS: Record<string, keyof OvertimeMinutes | null> = {
+	'weekday jornada day': null,
+	'weekday jornada night': 'nightSurcharge',
+	'weekday overtime day': 'daytimeOvertime',
+	'weekday overtime night': 'nightOvertime',
+	'holiday jornada day': 'daytimeHolidaySurcharge',
+	'holiday jornada night': 'nightHolidaySurcharge',
+	'holiday overtime day': 'daytimeHolidayOvertime',
+	'holiday overtime night': 'nightHolidayOvertime'
+};
+
 /** The row a minute pays in, or null for an ordinary daytime minute, which pays in days worked. */
 function classifyMinute(kind: MinuteKind): keyof OvertimeMinutes | null {
-	if (kind.isHolidayRate) {
-		return kind.isNight ? 'nightHolidayOvertime' : 'daytimeHolidayOvertime';
-	}
-	if (kind.isOvertime) {
-		return kind.isNight ? 'nightOvertime' : 'daytimeOvertime';
-	}
-	return kind.isNight ? 'nightSurcharge' : null;
+	const rate = kind.isHolidayRate ? 'holiday' : 'weekday';
+	const hours = kind.isOvertime ? 'overtime' : 'jornada';
+	return ROWS[`${rate} ${hours} ${kind.isNight ? 'night' : 'day'}`];
 }
 
 /**
  * Overtime is counted from the end of the day: the minutes past the ordinary hours are the last
- * ones. A Sunday or holiday has no ordinary cutoff: every minute goes to the holiday rows.
+ * ones. On a Sunday or holiday the same cutoff applies: the jornada's minutes are recargo festivo,
+ * the ones past it holiday overtime.
  */
 export function deriveOvertime(
 	day: DayPunches,
@@ -99,6 +111,8 @@ export function deriveOvertime(
 	const ordinaryMinutes = parameters.PAYROLL_ORDINARY_HOURS_PER_DAY * MINUTES_PER_HOUR;
 	const result: OvertimeMinutes = {
 		nightSurcharge: 0,
+		daytimeHolidaySurcharge: 0,
+		nightHolidaySurcharge: 0,
 		daytimeOvertime: 0,
 		nightOvertime: 0,
 		daytimeHolidayOvertime: 0,

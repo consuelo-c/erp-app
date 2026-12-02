@@ -46,6 +46,10 @@ test('PAYROLL_HOLIDAYS rejects text that is not JSON', () => {
 
 test('numeric settings parse the stored text into integers', () => {
 	expect(SETTINGS.PAYROLL_OVERTIME_DAY_FACTOR.schema.parse('125')).toBe(125);
+	expect(SETTINGS.PAYROLL_HOLIDAY_SURCHARGE_FACTOR.schema.parse('190')).toBe(190);
+	expect(SETTINGS.PAYROLL_HOLIDAY_NIGHT_SURCHARGE_FACTOR.schema.safeParse('2.25').success).toBe(
+		false
+	);
 	expect(SETTINGS.PAYROLL_MINIMUM_WAGE.schema.safeParse('1.5').success).toBe(false);
 	expect(SETTINGS.PAYROLL_NIGHT_START.schema.safeParse('19:00').success).toBe(true);
 	expect(SETTINGS.PAYROLL_NIGHT_START.schema.safeParse('25:00').success).toBe(false);
