@@ -26,7 +26,7 @@ test('ADMIN sees the whole tree, in its order', () => {
 		'Contactos',
 		'Pagos/Efectivo: Cuentas de cobro, Movimiento, Entregas de efectivo',
 		'Nómina: Nómina, Horas, Logins',
-		'Reportes: Planilla horas, Movimientos caja, Pérdidas y ganancias, Subalquiler, Auditoría',
+		'Reportes: Planilla horas, Movimientos caja, Entregas de efectivo, Pérdidas y ganancias, Subalquiler, Auditoría',
 		'Configuración: Nómina, Festivos, Ayuda, Términos, Etiquetas',
 		'Ayuda'
 	]);
@@ -77,7 +77,9 @@ test('a parent without its own page, or one the login cannot open, opens its fir
 	expect(getMenu(['WAREHOUSE']).find(({ label }) => 'Productos/Inventario' === label)?.href).toBe(
 		'/inventario'
 	);
-	expect(getMenu(['DRIVER']).find(({ label }) => 'Productos/Inventario' === label)?.href).toBe('/inventario');
+	expect(getMenu(['DRIVER']).find(({ label }) => 'Productos/Inventario' === label)?.href).toBe(
+		'/inventario'
+	);
 	expect(getMenu(['DRIVER']).find(({ label }) => 'Nómina' === label)?.href).toBe('/horas');
 });
 
@@ -121,8 +123,12 @@ test('a bar slot is current only on its own page: Confirmar conteo and Planilla 
 
 test("the «Más» sheet opens on the current parent's list, or on the first list", () => {
 	const menu = getMenu(['ADMIN']);
-	expect(findSheetParent(menu, findCurrentHref(menu, '/caja/registrar'))?.label).toBe('Pagos/Efectivo');
-	expect(findSheetParent(menu, findCurrentHref(menu, '/productos/12'))?.label).toBe('Productos/Inventario');
+	expect(findSheetParent(menu, findCurrentHref(menu, '/caja/registrar'))?.label).toBe(
+		'Pagos/Efectivo'
+	);
+	expect(findSheetParent(menu, findCurrentHref(menu, '/productos/12'))?.label).toBe(
+		'Productos/Inventario'
+	);
 	expect(findSheetParent(menu, findCurrentHref(menu, '/contactos'))).toBeUndefined();
 	expect(findSheetParent(menu, findCurrentHref(menu, '/caja'))?.label).toBe('Reportes');
 	// A section outside the login's roles has no current page.
@@ -210,4 +216,22 @@ test("«Entregas de efectivo» is in Caja's menu for managers and admins only", 
 	expect(findPageLabel('/reportes/auditoria')).toBe('Auditoría');
 	expect(findPageLabel('/reportes/perdidas-y-ganancias')).toBe('Pérdidas y ganancias');
 	expect(findPageLabel('/reportes/subalquiler')).toBe('Subalquiler');
+});
+
+test('Reportes › «Entregas de efectivo» is for managers and admins only', () => {
+	const hasReport = (roles: Parameters<typeof getMenu>[0]) =>
+		getMenu(roles)
+			.filter(({ label }) => 'Reportes' === label)
+			.flatMap(({ children }) => children)
+			.some(
+				({ label, href }) =>
+					'Entregas de efectivo' === label && '/reportes/entrega-efectivo' === href
+			);
+	expect(hasReport(['ADMIN'])).toBe(true);
+	expect(hasReport(['MANAGER'])).toBe(true);
+	expect(hasReport(['SALES', 'MANAGER'])).toBe(true);
+	expect(hasReport(['SALES'])).toBe(false);
+	expect(hasReport(['DRIVER'])).toBe(false);
+	expect(hasReport(['WAREHOUSE'])).toBe(false);
+	expect(findPageLabel('/reportes/entrega-efectivo')).toBe('Entregas de efectivo');
 });
