@@ -193,7 +193,13 @@
 	// day after the original's pickup, and its money are its own.
 	function extensionFields(from: OrderDetail): Fields {
 		const saved = savedFields(from);
-		const money = { rentalDays: '1', notes: '', discount: '', transport: '' };
+		const money = {
+			rentalDays: '1',
+			notes: '',
+			discountPercent: '',
+			discountNote: '',
+			transport: ''
+		};
 		return {
 			...saved,
 			draft: { ...saved.draft, ...money },
@@ -730,9 +736,10 @@
 
 	<div class="order__side">
 		<OrderTotals
-			bind:discount={draft.discount}
+			bind:discountPercent={draft.discountPercent}
+			discount={totals.discount}
+			discountNote={draft.discountNote}
 			bind:transport={draft.transport}
-			itemsTotal={totals.itemsTotal}
 			total={totals.orderTotal}
 			{errorOf}
 			transportPlaceholder={isTransportPending ? 'Por acordar' : '$0'}

@@ -92,7 +92,7 @@ function designBrief() {
 			{ product_id: ROUND_TABLE, qty: 12, unit_price: 12000 },
 			{ product_id: WINE_GLASS, qty: 120, unit_price: 900 }
 		],
-		discount: 104000,
+		discount_percent: 10,
 		transport_cost: 180000,
 		transported_by: 'COMPANY',
 		address_1: 'Cra 43A #18-95, El Poblado',
@@ -137,16 +137,17 @@ test('attributes take the event address and the notes, every key optional, and n
 	expect(accepts({ notes: '' })).toBe(false);
 });
 
-test("#1043's lines total $1.180.000, worked out by the service, ignoring any total sent", async () => {
+test("#1043's lines total $1.173.600 at 10 % off, worked out by the service, ignoring any total sent", async () => {
 	const id = await fixture.quote({ ...quote1043, items_total: 1, quote_total: 1 });
 	expect(await read(id)).toMatchObject({
 		state: 'VALID',
 		orderId: null,
 		client: { name: 'Luz Marina Restrepo', phone: '573104428890' },
 		itemsTotal: 1104000,
-		discount: 104000,
+		discount: 110400,
+		discountPercent: 10,
 		transportCost: 180000,
-		quoteTotal: 1180000,
+		quoteTotal: 1173600,
 		address1: 'Cra 43A #18-95, El Poblado',
 		notes: 'Precios incluyen montaje y desmontaje'
 	});
@@ -160,12 +161,12 @@ test("#1043's lines total $1.180.000, worked out by the service, ignoring any to
 
 test('transport left empty is «por acordar», NULL and out of the total; 0 is a real $0', async () => {
 	const open = await read(await fixture.quote({ ...quote1043, transport_cost: null }));
-	expect([open.transportCost, open.quoteTotal]).toEqual([null, 1104000 - 104000]);
+	expect([open.transportCost, open.quoteTotal]).toEqual([null, 1104000 - 110400]);
 	const omitted = { ...quote1043 } as Partial<typeof quote1043>;
 	delete omitted.transport_cost;
 	expect((await read(await fixture.quote(omitted))).transportCost).toBeNull();
 	const free = await read(await fixture.quote({ ...quote1043, transport_cost: 0 }));
-	expect([free.transportCost, free.quoteTotal]).toEqual([0, 1000000]);
+	expect([free.transportCost, free.quoteTotal]).toEqual([0, 993600]);
 	const stored = database.prepare('select transport_cost from quotes order by id').all();
 	expect(stored.map((row) => row.transport_cost)).toEqual([null, null, 0]);
 });
@@ -181,7 +182,7 @@ test('lines follow the order rules: none, a repeated product or an inactive one 
 	];
 	const errors = await Promise.all(
 		refused.map(async (change) =>
-			errorsOf(await createQuote(db, { ...quote1043, discount: 0, ...change }, SALES))
+			errorsOf(await createQuote(db, { ...quote1043, discount_percent: 0, ...change }, SALES))
 		)
 	);
 	expect(errors).toEqual([
@@ -194,33 +195,55 @@ test('lines follow the order rules: none, a repeated product or an inactive one 
 	expect(database.prepare('select count(*) as count from quotes').get()).toEqual({ count: 0 });
 });
 
-test('a discount above the subtotal, or a negative discount or transport, fails on its field', async () => {
-	const refused = [{ discount: 1104001 }, { discount: -1 }, { transport_cost: -1 }];
+test('a discount over 100 %, negative or not whole, or a negative transport, fails on its field', async () => {
+	const refused = [
+		{ discount_percent: 101 },
+		{ discount_percent: -1 },
+		{ discount_percent: 10.5 },
+		{ transport_cost: -1 }
+	];
 	const errors = await Promise.all(
 		refused.map(async (change) =>
 			errorsOf(await createQuote(db, { ...quote1043, ...change }, SALES))
 		)
 	);
 	expect(errors).toEqual([
-		{ discount: 'El descuento no puede ser mayor que el subtotal' },
-		{ discount: 'No puede ser negativo' },
+		{ discount_percent: 'Es máximo el 100 %' },
+		{ discount_percent: 'No puede ser negativo' },
+		{ discount_percent: 'Escribe el descuento como un porcentaje entero' },
 		{ transport_cost: 'No puede ser negativo' }
 	]);
-	expect((await read(await fixture.quote({ ...quote1043, discount: 1104000 }))).quoteTotal).toBe(
-		180000
-	);
+	const whole = await read(await fixture.quote({ ...quote1043, discount_percent: 100 }));
+	expect([whole.discount, whole.quoteTotal]).toEqual([1104000, 180000]);
+});
+
+test("editing the lines or the rental days recalculates the discount's pesos from its percentage", async () => {
+	const id = await fixture.quote(quote1043);
+	await updateQuote(db, { ...quote1043, id, rental_days: 3 }, SALES);
+	expect(await read(id)).toMatchObject({ itemsTotal: 1656000, discount: 165600 });
+	const lines = [{ product_id: TIFFANY, qty: 1, unit_price: 61727 }];
+	await updateQuote(db, { ...quote1043, id, quote_items: lines }, SALES);
+	// $123.454 at 10 % is $12.345,4: half-up, $12.345.
+	expect(await read(id)).toMatchObject({ discount: 12345, quoteTotal: 291109 });
 });
 
 test('rental days are a whole number of at least 1', async () => {
 	for (const rentalDays of [0, 1.5]) {
-		const input = { ...quote1043, rental_days: rentalDays, discount: 0 };
+		const input = { ...quote1043, rental_days: rentalDays, discount_percent: 0 };
 		const result = await createQuote(db, input, SALES);
 		expect(Object.keys(errorsOf(result))).toEqual(['rental_days']);
 	}
 });
 
 test('the event date and «Lugar del evento» are optional; a second line needs the first', async () => {
-	const bare = { ...quote1043, event_date: '', address_1: '', address_2: '', notes: '' };
+	const bare = {
+		...quote1043,
+		event_date: '',
+		address_1: '',
+		address_2: '',
+		notes: '',
+		discount_percent: 0
+	};
 	const quote = await read(await fixture.quote(bare));
 	expect([quote.eventDate, quote.address1, quote.address2, quote.notes]).toEqual([
 		null,
@@ -379,12 +402,14 @@ test('an edit logs only the changed fields; a save with no change logs nothing',
 	const id = await fixture.quote(quote1043);
 	expect(await updateQuote(db, { ...quote1043, id }, SALES)).toEqual({ ok: true, id });
 	expect(quoteEvents()).toHaveLength(1);
-	await updateQuote(db, { ...quote1043, id, discount: 0, transport_cost: null }, SALES);
-	expect(quoteEvents()[1]).toEqual({
-		action: 'EDITED',
-		before: { discount: 104000, transport_cost: 180000, quote_total: 1180000 },
-		after: { discount: 0, transport_cost: null, quote_total: 1104000 }
-	});
+	await updateQuote(db, { ...quote1043, id, discount_percent: 0, transport_cost: null }, SALES);
+	const { action, before, after } = quoteEvents()[1];
+	expect(action).toBe('EDITED');
+	expect(before).toMatchObject({ transport_cost: 180000, quote_total: 1173600 });
+	expect(after).toMatchObject({ transport_cost: null, quote_total: 1104000 });
+	expect(Object.keys(after).sort()).toEqual(['attributes', 'quote_total', 'transport_cost']);
+	expect(JSON.parse(before.attributes)).toMatchObject({ discount_percent: 10, discount: 110400 });
+	expect(JSON.parse(after.attributes)).not.toHaveProperty('discount');
 });
 
 test('lines already on the quote keep their frozen name and price; an added line takes today’s', async () => {
@@ -418,9 +443,9 @@ test("a converted quote can't be edited, and a quote that doesn't exist neither"
 	const id = await fixture.quote(quote1043);
 	await convert(id);
 	expect((await read(id)).state).toBe('CONVERTED');
-	const result = await updateQuote(db, { ...quote1043, id, discount: 0 }, SALES);
+	const result = await updateQuote(db, { ...quote1043, id, discount_percent: 0 }, SALES);
 	expect(result).toMatchObject({ ok: false, message: expect.stringContaining('ya se convirtió') });
-	expect((await read(id)).discount).toBe(104000);
+	expect((await read(id)).discount).toBe(110400);
 	expect(await updateQuote(db, { ...quote1043, id: 99 }, SALES)).toMatchObject({ ok: false });
 	expect(await getQuote(db, 99, SALES)).toBeNull();
 });
@@ -451,7 +476,7 @@ async function createThreeStates(jorgeFields: Record<string, string> = {}) {
 		...jorgeFields
 	});
 	const line = { product_id: TIFFANY, qty: 10, unit_price: 2500 };
-	const listed = { rental_days: 1, quote_items: [line], discount: 0 };
+	const listed = { rental_days: 1, quote_items: [line], discount_percent: 0 };
 	const postobon = { client_id: POSTOBON, client_name: 'Postobón S.A.' };
 	const valid = await fixture.quote({ ...listed, ...postobon, valid_until: '2026-11-01' });
 	const expired = await fixture.quote({
@@ -525,7 +550,7 @@ test('each row carries what the list shows: the state, the event date or none, a
 		eventDate: null,
 		validUntil: '2026-12-01',
 		state: 'VALID',
-		quoteTotal: 1000000,
+		quoteTotal: 993600,
 		isTransportPending: true
 	});
 });
@@ -573,7 +598,7 @@ test('the detail names the lines whose product was deactivated since: they stay 
 test('the timeline lists created, edited and converted, newest first, without before or after', async () => {
 	const created = await createQuote(db, quote1043, SALES);
 	const id = created.ok ? created.id : 0;
-	await updateQuote(db, { ...quote1043, id, discount: 0 }, SALES);
+	await updateQuote(db, { ...quote1043, id, discount_percent: 0 }, SALES);
 	const converted = await convertQuote(db, { quote: id, order: orderInput() }, MANAGER);
 	const orderId = converted.ok ? converted.id : 0;
 	const entries = await getQuoteTimeline(db, id, SALES);
@@ -665,7 +690,7 @@ function countRows() {
 test('«Duplicar» reprices every line from today’s catalog: name, list price and price to charge', async () => {
 	// Quoted at list $2.500 and charged $2.200; the product now lists at $2.800 under a new name.
 	const lines = [{ product_id: TIFFANY, qty: 120, unit_price: 2200 }];
-	const id = await fixture.quote({ ...quote1043, quote_items: lines, discount: 0 });
+	const id = await fixture.quote({ ...quote1043, quote_items: lines, discount_percent: 0 });
 	await fixture.editProduct(TIFFANY, { name: 'Silla Tiffany oro', rental_price: '2800' });
 	const copy = await getQuoteDuplicate(db, id, SALES);
 	expect(copy?.draft.items).toEqual([
@@ -704,16 +729,14 @@ test('«Duplicar» keeps «por acordar», and leaves inactive products out, nami
 	expect(copy?.removed).toEqual(['Mesa redonda 10 puestos', 'Silla Rimax']);
 });
 
-test('«Duplicar» keeps a discount over the new subtotal as it was', async () => {
+test("«Duplicar» carries the discount's percentage", async () => {
 	const id = await fixture.quote(quote1043);
 	await fixture.editProduct(TIFFANY, { active: 'off' });
 	await fixture.editProduct(WINE_GLASS, { active: 'off' });
 	const copy = await getQuoteDuplicate(db, id, SALES);
-	// Only the tables are left: 12 × $12.000 × 2 days, under the $104.000 discount quoted.
+	// Only the tables are left: 12 × $12.000 × 2 days.
 	expect(copy?.draft.items.map((item) => item.line_total)).toEqual([288000]);
-	await fixture.editProduct(ROUND_TABLE, { rental_price: '1000' });
-	const cheaper = await getQuoteDuplicate(db, id, SALES);
-	expect([cheaper?.draft.items[0].line_total, cheaper?.draft.discount]).toEqual([24000, 104000]);
+	expect(copy?.draft.discountPercent).toBe(10);
 });
 
 test('a quote whose every product is inactive opens empty, and saving it needs a line', async () => {
@@ -740,7 +763,7 @@ function draftInput(draft: QuoteDraft) {
 			qty: item.qty,
 			unit_price: item.unit_price
 		})),
-		discount: draft.discount,
+		discount_percent: draft.discountPercent ?? 0,
 		transport_cost: draft.transportCost,
 		transported_by: draft.transportedBy,
 		address_1: draft.address1,
@@ -774,7 +797,7 @@ test('the client link token is set once: editing keeps it, a duplicate gets its 
 	const id = await fixture.quote(quote1043);
 	const token = await getQuotePublicToken(db, id, SALES);
 	expect(String(token)).toMatch(/^[0-9a-z]{13}$/);
-	expect(await updateQuote(db, { ...quote1043, id, discount: 0 }, SALES)).toMatchObject({
+	expect(await updateQuote(db, { ...quote1043, id, discount_percent: 0 }, SALES)).toMatchObject({
 		ok: true
 	});
 	expect(await getQuotePublicToken(db, id, SALES)).toBe(token);
@@ -810,7 +833,7 @@ function orderInput(overrides: object = {}) {
 		delivery_attributes: { ...trip, method: 'COMPANY_DELIVERY' },
 		pickup_attributes: { ...trip, method: 'COMPANY_PICKUP' },
 		order_items: quote1043.quote_items,
-		discount: 104000,
+		discount_percent: 10,
 		transport_cost: 180000,
 		notes: quote1043.notes,
 		...overrides
@@ -835,7 +858,7 @@ test('the form opens filled from the quote, with its client as the contact is to
 	const before = { ...countRows(), ...countOrders() };
 	const conversion = await getQuoteConversion(db, id, SALES);
 	expect(conversion).toMatchObject({
-		quote: { id, state: 'VALID', rentalDays: 2, discount: 104000, transportCost: 180000 },
+		quote: { id, state: 'VALID', rentalDays: 2, discount: 110400, transportCost: 180000 },
 		client: { id: LUZ_MARINA, fullName: 'Luz Marina Restrepo Gil', phone: '573104428890' }
 	});
 	// The holidays' dates, which the form's default delivery and pickup skip.

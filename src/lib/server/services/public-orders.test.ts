@@ -70,7 +70,7 @@ function order1043() {
 			{ product_id: MESA, qty: 12, unit_price: 12000 },
 			{ product_id: COPA, qty: 120, unit_price: 900 }
 		],
-		discount: 104000,
+		discount_percent: 10,
 		transport_cost: 180000,
 		deposit_amount: 200000
 	};
@@ -115,9 +115,9 @@ test("#1043's page: the printout's figures, and exactly the fields the client se
 			{ name: 'Copa para vino tinto', qty: 120, unit_price: 900, line_total: 216000 }
 		],
 		itemsTotal: 1104000,
-		discount: 104000,
+		discount: 110400,
 		transportCost: 180000,
-		orderTotal: 1180000,
+		orderTotal: 1173600,
 		depositAmount: 200000,
 		depositHeld: 0,
 		receivableId: null,
@@ -134,16 +134,16 @@ test('a billed order reads its own Saldo, and $0 once its cuenta is paid', async
 	const amountOf = async (kind: string) =>
 		(await getPublicOrder(db, token))?.money.rows.find((row) => kind === row.kind)?.amount;
 	expect(await getPublicOrder(db, token)).toMatchObject({ receivableId: issued.id });
-	expect(await amountOf('balance')).toBe(1180000);
+	expect(await amountOf('balance')).toBe(1173600);
 	// A cuenta is paid once and in full: its payment lands on the order.
 	const payment = {
 		id: String(issued.id),
 		payment_method: 'CASH',
-		amount: '1.180.000',
+		amount: '1.173.600',
 		movement_date: '2026-10-17'
 	};
 	expect(await recordReceivablePayment(db, payment, MANAGER)).toMatchObject({ ok: true });
-	expect(await amountOf('paid')).toBe(1180000);
+	expect(await amountOf('paid')).toBe(1173600);
 	expect(await amountOf('balance')).toBe(0);
 });
 
@@ -232,7 +232,7 @@ async function quote(validUntil = '2026-10-31'): Promise<{ id: number; token: st
 		valid_until: validUntil,
 		rental_days: 2,
 		quote_items: order1043().order_items,
-		discount: 104000,
+		discount_percent: 10,
 		transport_cost: null,
 		transported_by: 'COMPANY',
 		...address,
@@ -259,10 +259,10 @@ test('«Su cotización»: exactly the fields the client sees, no list price on a
 			{ name: 'Copa para vino tinto', qty: 120, unit_price: 900, line_total: 216000 }
 		],
 		itemsTotal: 1104000,
-		discount: 104000,
+		discount: 110400,
 		transportCost: null,
 		transportedBy: 'COMPANY',
-		quoteTotal: 1000000,
+		quoteTotal: 993600,
 		notes: 'Incluye montaje'
 	});
 	expect(JSON.stringify(shown)).not.toMatch(/"(list_price|phone|clientId|client_id)":/);
@@ -325,9 +325,9 @@ test('the client sees «Cobrado por novedades», kept from the deposit, apart fr
 	const order = await getPublicOrder(db, token);
 	expect(order?.depositHeld).toBe(50000);
 	expect(order?.money.rows.map((row) => [row.label, row.amount])).toEqual([
-		['Total', 1180000],
+		['Total', 1173600],
 		['Pagado', 500000],
-		['Saldo', 680000],
+		['Saldo', 673600],
 		['Cobrado por novedades', 150000],
 		['Depósito acordado', 200000],
 		['Depósito recibido', 50000]
@@ -342,9 +342,9 @@ test("the client's page and the staff's detail read the same money statement", a
 	expect(issued).toMatchObject({ ok: true });
 	const publicMoney = (await getPublicOrder(db, token))?.money;
 	expect(publicMoney?.rows.map((row) => [row.label, row.amount])).toEqual([
-		['Total', 1180000],
+		['Total', 1173600],
 		['Pagado', 500000],
-		['Saldo', 680000],
+		['Saldo', 673600],
 		[`Cuenta de cobro Nº ${issued.ok ? issued.id : 0}`, null],
 		['Depósito acordado', 200000],
 		['Depósito recibido', 200000]

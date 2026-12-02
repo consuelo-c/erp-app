@@ -1,4 +1,4 @@
-// Tests only: just enough of D1 over node:sqlite, with every migration applied, to run services.
+// Tests only: just enough of D1 over node:sqlite, with the migrations applied, to run services.
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
@@ -11,10 +11,15 @@ function statement(database: DatabaseSync, sql: string, params: SQLInputValue[] 
 	};
 }
 
-export function createMemoryD1(): { db: D1Database; database: DatabaseSync } {
+/** `before`: only the migrations before that file's prefix (`0006_`), for a migration's own test. */
+export function createMemoryD1({ before }: { before?: string } = {}): {
+	db: D1Database;
+	database: DatabaseSync;
+} {
 	const database = new DatabaseSync(':memory:');
 	const files = readdirSync('migrations')
 		.filter((file) => file.endsWith('.sql'))
+		.filter((file) => undefined === before || file < before)
 		.sort();
 	for (const file of files) {
 		database.exec(readFileSync(`migrations/${file}`, 'utf8'));

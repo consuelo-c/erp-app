@@ -25,7 +25,7 @@
 		RESPONSIBLE_PARTY_LABELS,
 		RETURN_METHOD_LABELS
 	} from '$lib/labels';
-	import { isCancelledOnItsWay } from '$lib/orders';
+	import { discountLabel, isCancelledOnItsWay } from '$lib/orders';
 	import type { Incident, ResponsibleParty } from '$lib/server/services/incidents';
 	import type { Carrier } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
@@ -383,7 +383,7 @@
 			<span>Subtotal</span><span>{formatPesos(order.itemsTotal)}</span>
 		</li>
 		<li class="detail-list__row--plain">
-			<span>Descuento</span>
+			<span>{discountLabel(order)}</span>
 			<span>{0 === order.discount ? formatPesos(0) : `−${formatPesos(order.discount)}`}</span>
 		</li>
 		<li class="detail-list__row--plain">

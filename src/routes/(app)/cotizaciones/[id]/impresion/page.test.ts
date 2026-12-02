@@ -32,6 +32,7 @@ const quote = {
 	items: itemsOf(3),
 	itemsTotal: 3000,
 	discount: 0,
+	discountPercent: null,
 	transportCost: null,
 	transportedBy: 'COMPANY',
 	quoteTotal: 3000,

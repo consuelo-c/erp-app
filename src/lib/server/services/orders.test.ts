@@ -72,7 +72,7 @@ function designBrief() {
 			{ product_id: TABLES, qty: 12, unit_price: 12000 },
 			{ product_id: GLASSES, qty: 120, unit_price: 900 }
 		],
-		discount: 104000,
+		discount_percent: 10,
 		transport_cost: 180000,
 		deposit_amount: 200000
 	};
@@ -109,7 +109,7 @@ function extensionOfBrief() {
 		pickup_date: '2026-08-19',
 		rental_days: 3,
 		order_items: [{ product_id: CHAIRS, qty: 100, unit_price: 2500 }],
-		discount: 0,
+		discount_percent: 0,
 		transport_cost: 60000,
 		deposit_amount: 0
 	};
@@ -199,9 +199,10 @@ test('creating stores the snapshots and works out the totals, ignoring any sent'
 		hasIncident: false,
 		client: { name: 'Luz Marina Restrepo', phone: '573104428890' },
 		itemsTotal: 1104000,
-		discount: 104000,
+		discount: 110400,
+		discountPercent: 10,
 		transportCost: 180000,
-		orderTotal: 1180000,
+		orderTotal: 1173600,
 		depositAmount: 200000,
 		notes: null,
 		parentOrderId: null
@@ -235,7 +236,7 @@ test('the public token is 13 base36 characters, kept out of the CREATED event', 
 	expect(String(public_token)).toMatch(/^[0-9a-z]{13}$/);
 	const [created] = orderEvents();
 	expect(created).toMatchObject({ action: 'CREATED', before: null });
-	expect(created.after).toMatchObject({ status: 'CONFIRMED', order_total: 1180000 });
+	expect(created.after).toMatchObject({ status: 'CONFIRMED', order_total: 1173600 });
 	expect(created.after).not.toHaveProperty('public_token');
 	expect(created.after).not.toHaveProperty('has_incident');
 	expect((await read(id)).hasIncident).toBe(false);
@@ -309,7 +310,7 @@ test('lines: an empty list, a repeated product, a qty of 0 and an unknown key ar
 
 test('a $0 line is a valid courtesy', async () => {
 	const lines = [{ product_id: GLASSES, qty: 10, unit_price: 0 }];
-	const id = await create({ ...order1043, order_items: lines, discount: 0 });
+	const id = await create({ ...order1043, order_items: lines, discount_percent: 0 });
 	expect((await read(id)).items[0]).toMatchObject({
 		list_price: 900,
 		unit_price: 0,
@@ -334,15 +335,30 @@ test("an inactive product can't be added; a line holding one deactivated since s
 	expect((await read(id)).items[0]).toMatchObject({ product_id: CHAIRS, line_total: 900000 });
 });
 
-test('a discount above the subtotal is refused on its field; equal to it, the total is the transport', async () => {
-	const above = await convert({ ...order1043, discount: 1104001 });
-	expect(above).toMatchObject({ ok: false, errors: { discount: expect.any(String) } });
-	const id = await create({ ...order1043, discount: 1104000 });
-	expect((await read(id)).orderTotal).toBe(180000);
-	for (const field of ['discount', 'transport_cost', 'deposit_amount']) {
+test('the discount is a whole percentage of the items only, 0 to 100, with no subtotal check', async () => {
+	for (const percent of [-1, 101, 10.5]) {
+		const refused = await convert({ ...order1043, discount_percent: percent });
+		expect(refused).toMatchObject({ ok: false, errors: { discount_percent: expect.any(String) } });
+	}
+	const whole = await read(await create({ ...order1043, discount_percent: 100 }));
+	expect(whole).toMatchObject({ discount: 1104000, discountPercent: 100, orderTotal: 180000 });
+	const none = await read(await create({ ...order1043, discount_percent: undefined }));
+	expect(none).toMatchObject({ discount: 0, orderTotal: 1284000 });
+	for (const field of ['transport_cost', 'deposit_amount']) {
 		const result = await convert({ ...order1043, [field]: -1 });
 		expect(result).toMatchObject({ ok: false, errors: { [field]: expect.any(String) } });
 	}
+});
+
+test("editing the lines or the rental days recalculates the discount's pesos from its percentage", async () => {
+	const id = await create();
+	await updateOrder(db, { ...order1043, id, rental_days: 3 }, SALES);
+	// 3 days: $1.656.000, 10 % off.
+	expect(await read(id)).toMatchObject({ itemsTotal: 1656000, discount: 165600 });
+	const lines = [{ product_id: CHAIRS, qty: 1, unit_price: 61727 }];
+	await updateOrder(db, { ...order1043, id, rental_days: 2, order_items: lines }, SALES);
+	// $123.454 at 10 % is $12.345,4: half-up, $12.345.
+	expect(await read(id)).toMatchObject({ itemsTotal: 123454, discount: 12345, orderTotal: 291109 });
 });
 
 test('rental days are at least 1; a delivery after the pickup fails on its field; the event date is free', async () => {
@@ -418,7 +434,9 @@ test('an edit logs only the changed fields; a save with no change logs nothing',
 	await updateOrder(db, { ...order1043, id, rental_days: 3 }, SALES);
 	const edited = orderEvents()[1];
 	expect(edited.action).toBe('EDITED');
+	// The discount's pesos follow the days, in `attributes`.
 	expect(Object.keys(edited.after).sort()).toEqual([
+		'attributes',
 		'items_total',
 		'order_items',
 		'order_total',
@@ -482,11 +500,11 @@ test.each(['CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY', 'DELIVERED'] satisfies Ord
 	async (status) => {
 		const [id, receivableId] = await billed(status);
 		const totalOf = async () => (await getReceivableDetail(db, receivableId, SALES))?.total;
-		expect(await totalOf()).toBe(1180000);
+		expect(await totalOf()).toBe(1173600);
 		const lines = [{ product_id: CHAIRS, qty: 100, unit_price: 2500 }];
 		const result = await updateOrder(db, { ...order1043, id, order_items: lines }, SALES);
 		expect(result).toEqual({ ok: true, id });
-		expect(await totalOf()).toBe(100 * 2500 * 2 - 104000 + 180000);
+		expect(await totalOf()).toBe(500000 - 50000 + 180000);
 	}
 );
 
@@ -606,7 +624,7 @@ type Booking = {
 function book({ status, delivery, pickup, qty, force = false }: Booking): Promise<number> {
 	const lines = [{ product_id: CHAIRS, qty, unit_price: 2500 }];
 	const dates = { delivery_date: delivery, pickup_date: pickup, event_date: delivery };
-	return create({ ...dates, order_items: lines, discount: 0, status, force });
+	return create({ ...dates, order_items: lines, discount_percent: 0, status, force });
 }
 
 async function chairsAvailable(range: object): Promise<number | undefined> {
@@ -736,7 +754,7 @@ test('an order saves overbooked, on a holiday and clashing, all at once', async 
 		pickup_date: '2026-08-18',
 		event_date: '2026-08-17'
 	};
-	const id = await create({ ...order1043, ...dates, order_items: lines, discount: 0 });
+	const id = await create({ ...order1043, ...dates, order_items: lines, discount_percent: 0 });
 	const range = { ...dates, order_id: id };
 	expect(await chairsAvailable(range)).toBe(50);
 	const warnings = await getOrderWarnings(
@@ -992,7 +1010,7 @@ async function createThree(): Promise<[number, number, number]> {
 		client_name: 'Jorge Iván Betancur',
 		event_date: '2026-08-22',
 		delivery_attributes: atWarehouse,
-		discount: 0
+		discount_percent: 0
 	});
 	const september = await create({ ...order1043, event_date: '2026-09-05', transport_cost: 0 });
 	return [luzMarina, jorge, september];
@@ -1020,7 +1038,7 @@ test("the balance is the total less the order's installments and refunds, not it
 	const id = await create();
 	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '500.000' });
 	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
-	expect((await listOrders(db, { delivery: 'ALL' }, SALES)).orders[0].balanceDue).toBe(680000);
+	expect((await listOrders(db, { delivery: 'ALL' }, SALES)).orders[0].balanceDue).toBe(673600);
 });
 
 test('the filters combine, each over the order snapshot', async () => {
@@ -1175,7 +1193,7 @@ test('two installments and a refund: what was paid, and the balance left', async
 		{ concept: 'INSTALLMENT', amount: '300.000' },
 		{ concept: 'INSTALLMENT_REFUND', amount: '100.000' }
 	]);
-	expect(await money(id)).toMatchObject({ paid: 700000, balance: 480000, depositReceived: 0 });
+	expect(await money(id)).toMatchObject({ paid: 700000, balance: 473600, depositReceived: 0 });
 });
 
 test('an installment offset from Caja counts as a negative one', async () => {
@@ -1188,7 +1206,7 @@ test('an installment offset from Caja counts as a negative one', async () => {
 		movement_date: '2026-08-01'
 	};
 	expect(await recordOffset(db, offset, MANAGER)).toMatchObject({ ok: true });
-	expect(await money(id)).toMatchObject({ paid: 0, balance: 1180000 });
+	expect(await money(id)).toMatchObject({ paid: 0, balance: 1173600 });
 });
 
 test('a deposit and its partial refund are held apart, never lowering the balance', async () => {
@@ -1198,9 +1216,9 @@ test('a deposit and its partial refund are held apart, never lowering the balanc
 		{ concept: 'DEPOSIT_REFUND', amount: '150.000' }
 	]);
 	expect(await money(id)).toMatchObject({
-		total: 1180000,
+		total: 1173600,
 		paid: 0,
-		balance: 1180000,
+		balance: 1173600,
 		depositAgreed: 200000,
 		depositReceived: 50000
 	});
@@ -1214,13 +1232,13 @@ test('a carrier payment changes neither the balance nor the total', async () => 
 	};
 	const id = await create({ ...order1043, delivery_attributes: delivery });
 	await pay(id, [{ concept: 'CARRIER_PAYMENT', amount: '120.000' }]);
-	expect(await money(id)).toMatchObject({ total: 1180000, paid: 0, balance: 1180000 });
+	expect(await money(id)).toMatchObject({ total: 1173600, paid: 0, balance: 1173600 });
 });
 
 test("an overpaid order's balance comes back negative: the client's credit", async () => {
 	const id = await create();
 	await pay(id, [{ concept: 'INSTALLMENT', amount: '1.200.000' }]);
-	expect((await money(id)).balance).toBe(-20000);
+	expect((await money(id)).balance).toBe(-26400);
 });
 
 test('the detail lists the order movements oldest first, and says who cancelled it and why', async () => {
@@ -1344,7 +1362,7 @@ test('one refusal at a time: the client first, then the carrier, then the lines'
 		}
 	};
 	const badLines = {
-		discount: 0,
+		discount_percent: 0,
 		order_items: [{ product_id: INACTIVE_TABLECLOTH, qty: 1, unit_price: 0 }]
 	};
 	const errorsOf = async (fields: object) => {
@@ -1586,7 +1604,7 @@ test("an order payment is linked to its order, signed by its concept, its payee 
 		{ action: 'CREATED', entity_id: installment.id },
 		{ action: 'CREATED', entity_id: refund.id }
 	]);
-	expect(await money(id)).toMatchObject({ paid: 250000, balance: 930000 });
+	expect(await money(id)).toMatchObject({ paid: 250000, balance: 923600 });
 });
 
 test('a payment on an order that does not exist is rejected, and writes nothing', async () => {
@@ -1635,7 +1653,7 @@ test('a carrier payment needs an order with a carrier, and goes to its name, edi
 	expect(paid).toMatchObject({ amount: -60000, payee: 'Wilson Muñoz' });
 	const edited = await recordPayment(id, { concept: 'CARRIER_PAYMENT', payee: 'Wilson M.' });
 	expect(edited.payee).toBe('Wilson M.');
-	expect(await money(id)).toMatchObject({ paid: 0, balance: 1180000 });
+	expect(await money(id)).toMatchObject({ paid: 0, balance: 1173600 });
 });
 
 test('with two different carriers, the carrier payment says which one it pays', async () => {
@@ -1684,7 +1702,7 @@ test('a transfer out needs the account, a copy the contact or order never change
 
 test('a paid order takes no more «Pago»: its deposit and refunds stay, and a refund reopens it', async () => {
 	const id = await create();
-	await recordPayment(id, { amount: '1.180.000' }, SALES);
+	await recordPayment(id, { amount: '1.173.600' }, SALES);
 	const again = await recordOrderPayment(db, typedPayment(id), SALES);
 	expect(again).toMatchObject({ ok: false, message: 'Este pedido ya está pagado.' });
 	await recordPayment(id, { concept: 'SECURITY_DEPOSIT' }, SALES);
@@ -1713,7 +1731,7 @@ test('the entry offers «Pago» while there is a balance, the deposit until comp
 	const id = await create();
 	const offeredTo = async (actor: Actor) => offeredPaymentConcepts(await detail(id), actor);
 	expect(await offeredTo(SALES)).toEqual(['INSTALLMENT', 'SECURITY_DEPOSIT']);
-	await recordPayment(id, { amount: '1.180.000' }, SALES);
+	await recordPayment(id, { amount: '1.173.600' }, SALES);
 	expect(await offeredTo(SALES)).toEqual(['SECURITY_DEPOSIT']);
 	const { depositAmount } = await detail(id);
 	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: String(depositAmount) }, SALES);
@@ -1833,10 +1851,10 @@ test('the cash hint shows only to whoever keeps an «Efectivo por entregar»', a
 
 test('the driver records «Pago» and the deposit on the road, in cash or by transfer, as its author', async () => {
 	const id = await create({ status: 'OUT_FOR_DELIVERY' });
-	const installment = await recordPayment(id, { amount: '680.000' }, DRIVER);
+	const installment = await recordPayment(id, { amount: '673.600' }, DRIVER);
 	expect(installment).toMatchObject({
 		concept: 'INSTALLMENT',
-		amount: 680000,
+		amount: 673600,
 		payment_method: 'CASH',
 		entity_id: id,
 		payee: 'Luz Marina Restrepo',
@@ -1847,7 +1865,7 @@ test('the driver records «Pago» and the deposit on the road, in cash or by tra
 	expect(await recordPayment(id, transfer, DRIVER)).toMatchObject({ created_by: 'driver' });
 	await fixture.advanceTo(id, 'OUT_FOR_PICKUP');
 	await recordPayment(id, { amount: '500.000' }, DRIVER);
-	expect(await money(id)).toMatchObject({ paid: 1180000, balance: 0, depositReceived: 200000 });
+	expect(await money(id)).toMatchObject({ paid: 1173600, balance: 0, depositReceived: 200000 });
 });
 
 test('the driver is refused off the road, with «Otro», a paid order and a complete deposit', async () => {
@@ -1859,7 +1877,7 @@ test('the driver is refused off the road, with «Otro», a paid order and a comp
 	const id = await create({ status: 'DELIVERED' });
 	const other = await tryRecord(id, { payment_method: 'OTHER', other_method: 'Trueque' });
 	expect(other).toMatchObject({ ok: false, errors: { payment_method: expect.any(String) } });
-	await recordPayment(id, { amount: '1.180.000' }, DRIVER);
+	await recordPayment(id, { amount: '1.173.600' }, DRIVER);
 	expect(await tryRecord(id, {})).toMatchObject({
 		ok: false,
 		message: 'Este pedido ya está pagado.'
@@ -1950,7 +1968,7 @@ const fee = (source: string, amount: string) => ({
 
 test('owed to the client: payments net of refunds plus the deposit held; a fee from payments lowers it', async () => {
 	const id = await cancelledWithMoney();
-	expect(await money(id)).toMatchObject({ total: 1500000, paid: 800000, owedToClient: 1100000 });
+	expect(await money(id)).toMatchObject({ total: 1493600, paid: 800000, owedToClient: 1100000 });
 	await recordPayment(id, fee('INSTALLMENTS', '150.000'));
 	expect((await money(id)).owedToClient).toBe(950000);
 	await recordPayment(id, { concept: 'INSTALLMENT_REFUND', amount: '650.000' });
@@ -2006,7 +2024,7 @@ test("a retention above what its side holds is refused with the statement's mess
 // The planning's example: #1043, $1.500.000 with a $500.000 advance, alone in its cuenta, the other
 // $1.000.000 paid on the cuenta by transfer, and cancelled on its way.
 async function cancelledInCuenta(): Promise<[number, number]> {
-	const id = await create({ ...order1043, transport_cost: 500000 });
+	const id = await create({ ...order1043, discount_percent: 0, transport_cost: 396000 });
 	await recordPayment(id, { amount: '500.000' }, SALES);
 	const issued = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
 	if (!issued.ok) {
@@ -2274,6 +2292,15 @@ function orderRow(id: number) {
 	return database.prepare('select * from orders where id = ?').get(id);
 }
 
+test("an extension works its discount's pesos out from its own lines and days", async () => {
+	const parent = await create({ status: 'DELIVERED' });
+	const result = await extend(parent, { ...extension, discount_percent: 10 });
+	expect(result).toMatchObject({ ok: true });
+	// 100 chairs × $2.500 × 3 days: $750.000, 10 % off.
+	const extended = await read(result.ok ? result.id : 0);
+	expect(extended).toMatchObject({ discount: 75000, discountPercent: 10, orderTotal: 735000 });
+});
+
 test('an extension is born DELIVERED the day after the pickup, copying the original, which stays as it was', async () => {
 	const parent = await create({ status: 'DELIVERED' });
 	await fixture.editProduct(CHAIRS, { name: 'Silla', rental_price: '3.000' });
@@ -2431,10 +2458,10 @@ test('an extension has no PICKED, and is never modified after staging', async ()
 	expect(await modifiedAfterStagingAt(id)).toBeNull();
 });
 
-// «Cobro por novedad»: an order out at the client with $1.180.000 paid and a $200.000 deposit.
+// «Cobro por novedad»: an order out at the client with $1.173.600 paid and a $200.000 deposit.
 async function deliveredWithDeposit(): Promise<number> {
 	const id = await create({ status: 'OUT_FOR_PICKUP' });
-	await recordPayment(id, { amount: '1.180.000' }, SALES);
+	await recordPayment(id, { amount: '1.173.600' }, SALES);
 	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
 	return id;
 }
@@ -2492,7 +2519,7 @@ test('with an active incident, the office and the driver record a damage charge 
 		description: '2 sillas perdidas en el evento'
 	});
 	expect(await money(id)).toMatchObject({
-		paid: 1180000,
+		paid: 1173600,
 		balance: 0,
 		depositReceived: 200000,
 		damageCharged: 100000
@@ -2512,7 +2539,7 @@ test('«Retener del depósito» writes the charge with its paired retention, no 
 		other_method: 'Retenido del depósito'
 	});
 	expect(await money(id)).toMatchObject({
-		paid: 1180000,
+		paid: 1173600,
 		balance: 0,
 		depositReceived: 50000,
 		damageCharged: 150000
@@ -2601,13 +2628,13 @@ test('a damage charge stays out of Pagado, Saldo, what the client is owed and th
 		return orderId;
 	};
 	const id = await charged({ status: 'OUT_FOR_PICKUP' });
-	expect(await money(id)).toMatchObject({ paid: 500000, balance: 680000, damageCharged: 90000 });
+	expect(await money(id)).toMatchObject({ paid: 500000, balance: 673600, damageCharged: 90000 });
 	const issued = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
 	if (!issued.ok) {
 		throw new Error(issued.message);
 	}
 	const receivable = await getReceivableDetail(db, issued.id, SALES);
-	expect(receivable).toMatchObject({ paid: 500000, balance: 680000 });
+	expect(receivable).toMatchObject({ paid: 500000, balance: 673600 });
 	expect(receivable?.payments.map((payment) => payment.concept)).toEqual(['INSTALLMENT']);
 	const cancelled = await charged({ status: 'CANCELLED', cancelledFrom: 'OUT_FOR_DELIVERY' });
 	expect((await money(cancelled)).owedToClient).toBe(700000);
@@ -2695,7 +2722,7 @@ function quoteOf1043(fields: Record<string, unknown> = {}) {
 		event_date: order1043.event_date,
 		rental_days: 2,
 		quote_items: order1043.order_items,
-		discount: 104000,
+		discount_percent: 10,
 		transport_cost: 180000,
 		...address,
 		...fields
@@ -2720,7 +2747,7 @@ test('converting saves a CONFIRMED order and links the quote, ORDER CREATED and 
 	expect(await read(result.id)).toMatchObject({
 		status: 'CONFIRMED',
 		clientId: LUZ_MARINA,
-		orderTotal: 1180000
+		orderTotal: 1173600
 	});
 	expect(await getQuote(db, quote, SALES)).toMatchObject({
 		orderId: result.id,
@@ -2756,11 +2783,11 @@ test('the quoted lines stay frozen, an inactive product’s too; a line added ta
 		{ product_id: CHAIRS, qty: 120, unit_price: 2200 },
 		{ product_id: GLASSES, qty: 120, unit_price: 900 }
 	];
-	const quote = await quoteOf1043({ quote_items: lines, discount: 0 });
+	const quote = await quoteOf1043({ quote_items: lines, discount_percent: 0 });
 	await fixture.editProduct(CHAIRS, { name: 'Silla Tiffany', rental_price: '2800' });
 	await fixture.editProduct(GLASSES, { active: 'off' });
 	const added = [...lines, { product_id: TABLES, qty: 12, unit_price: 12000 }];
-	const result = await convertWithoutForce(quote, { order_items: added, discount: 0 });
+	const result = await convertWithoutForce(quote, { order_items: added, discount_percent: 0 });
 	const order = await read(result.ok ? result.id : 0);
 	expect(order.items.map((item) => [item.name, item.list_price, item.unit_price])).toEqual([
 		['Silla Tiffany dorada', 2500, 2200],
@@ -2771,14 +2798,14 @@ test('the quoted lines stay frozen, an inactive product’s too; a line added ta
 
 test('what is short comes back once, writing nothing; «Guardar de todos modos» saves', async () => {
 	const lines = [{ product_id: CHAIRS, qty: 600, unit_price: 2500 }];
-	const quote = await quoteOf1043({ quote_items: lines, discount: 0 });
-	const short = await convertWithoutForce(quote, { order_items: lines, discount: 0 });
+	const quote = await quoteOf1043({ quote_items: lines, discount_percent: 0 });
+	const short = await convertWithoutForce(quote, { order_items: lines, discount_percent: 0 });
 	expect(short).toMatchObject({
 		ok: false,
 		shortages: [{ productId: CHAIRS, name: 'Silla Tiffany dorada', short: 100 }]
 	});
 	expect([countOrders(), (await getQuote(db, quote, SALES))?.state]).toEqual([0, 'VALID']);
-	const order = { ...order1043, order_items: lines, discount: 0 };
+	const order = { ...order1043, order_items: lines, discount_percent: 0 };
 	const forced = await convertQuote(db, { quote, order, force: true }, SALES);
 	expect(forced).toMatchObject({ ok: true });
 	expect(countOrders()).toBe(1);
@@ -2840,7 +2867,7 @@ test('a quote’s «Por acordar» transport is refused on its order until a numb
 	const result = await convertWithoutForce(quote, { transport_cost: 0 });
 	expect(await read(result.ok ? result.id : 0)).toMatchObject({
 		transportCost: 0,
-		orderTotal: 1000000
+		orderTotal: 993600
 	});
 });
 
@@ -2862,7 +2889,7 @@ async function requotedOrder(fields: Record<string, unknown> = {}) {
 			{ product_id: CHAIRS, qty: 120, unit_price: 2200 },
 			{ product_id: TABLES, qty: 12, unit_price: 12000 }
 		],
-		discount: 50000,
+		discount_percent: 5,
 		transport_cost: 90000,
 		notes: 'Entrar por el portón de servicio',
 		...fields
@@ -2884,7 +2911,8 @@ test('«Cotizar de nuevo» fills the quote from the order at today’s prices, i
 				address1: address.address_1,
 				address2: address.address_2,
 				rentalDays: 2,
-				discount: 50000,
+				discount: 40800,
+				discountPercent: 5,
 				transportCost: 90000,
 				transportedBy: 'COMPANY',
 				notes: 'Entrar por el portón de servicio',
@@ -2905,10 +2933,10 @@ test('«Cotizar de nuevo» fills the quote from the order at today’s prices, i
 	}
 });
 
-test('«Cotizar de nuevo» keeps a discount over the new subtotal as it was', async () => {
-	const id = await requotedOrder({ discount: 300000 });
+test("«Cotizar de nuevo» carries the discount's percentage", async () => {
+	const id = await requotedOrder({ discount_percent: 50 });
 	const copy = await getOrderRequote(db, id, SALES);
-	expect([copy?.draft.discount, copy?.draft.items[0].line_total]).toEqual([300000, 672000]);
+	expect([copy?.draft.discountPercent, copy?.draft.items[0].line_total]).toEqual([50, 672000]);
 });
 
 test('«Cotizar de nuevo» reads who transports from the delivery method: a client pickup is the client', async () => {

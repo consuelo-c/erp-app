@@ -363,9 +363,10 @@
 
 	<div class="quote__side">
 		<OrderTotals
-			bind:discount={draft.discount}
+			bind:discountPercent={draft.discountPercent}
+			discount={totals.discount}
+			discountNote={draft.discountNote}
 			bind:transport={draft.transport}
-			itemsTotal={totals.itemsTotal}
 			total={totals.orderTotal}
 			{errorOf}
 			totalLabel={isTransportPending ? 'Total sin transporte' : 'Total'}

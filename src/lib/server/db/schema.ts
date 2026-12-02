@@ -220,7 +220,6 @@ export const orders = sqliteTable(
 		pickupAttributes: text('pickup_attributes').notNull(),
 		orderItems: text('order_items').notNull(),
 		itemsTotal: integer('items_total').notNull(), // whole pesos, like every money column
-		discount: integer('discount').notNull().default(0),
 		transportCost: integer('transport_cost').notNull().default(0),
 		orderTotal: integer('order_total').notNull(),
 		depositAmount: integer('deposit_amount').notNull().default(0), // held, never part of the total
@@ -290,12 +289,11 @@ export const quotes = sqliteTable(
 		clientAttributes: text('client_attributes').notNull(), // the order's snapshot: name, phone
 		quoteItems: text('quote_items').notNull(), // JSON, validated with order_items' schema
 		itemsTotal: integer('items_total').notNull(),
-		discount: integer('discount').notNull().default(0),
 		transportCost: integer('transport_cost'), // NULL is «por acordar»; 0 is a real price
 		// «Quién transporta», both ways; apart from the cost. The default backfills older quotes.
 		transportedBy: text('transported_by').notNull().default('COMPANY'),
 		quoteTotal: integer('quote_total').notNull(),
-		attributes: text('attributes').notNull().default('{}'), // JSON: the event's address, notes
+		attributes: text('attributes').notNull().default('{}'), // JSON: the event's address, notes, discount
 		...auditColumns
 	},
 	(table) => [

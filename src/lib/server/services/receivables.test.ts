@@ -210,7 +210,7 @@ test('an extension bills with its original', async () => {
 			delivery_attributes: { time: null, address_1: ADDRESS, method: 'COMPANY_DELIVERY' },
 			pickup_attributes: { time: null, address_1: ADDRESS, method: 'COMPANY_PICKUP' },
 			order_items: [line],
-			discount: 0,
+			discount_percent: 0,
 			transport_cost: 0,
 			deposit_amount: 0,
 			parent_order_id: original

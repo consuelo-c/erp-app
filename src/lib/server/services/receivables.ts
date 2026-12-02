@@ -15,8 +15,8 @@ import { optional, paginate, searchTextSchema } from '../query';
 import { recordReceivableInstallments } from './cash';
 import { contactAttributesSchema, isAutoDocument, searchClause } from './contacts';
 import { BALANCE_DUE_SQL, INSTALLMENT_CONCEPTS_SQL, NET_INSTALLMENTS_SQL } from './order-money';
-import { toPayment, type OrderPayment, type PaymentRow } from './orders';
-import { orderItemsSchema, type OrderItem } from './priced-documents';
+import { orderAttributesSchema, toPayment, type OrderPayment, type PaymentRow } from './orders';
+import { orderItemsSchema, readDiscount, type OrderItem } from './priced-documents';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
 const paymentTermsSchema = z.string().trim().min(1, 'Escribe la forma de pago');
@@ -525,20 +525,24 @@ export type ReceivablePrintout = {
 	company: CompanySettings;
 };
 
-type PrintedOrderRow = Omit<PrintedOrder, 'items'> & { order_items: string };
+type PrintedOrderRow = Omit<PrintedOrder, 'items' | 'discount'> & {
+	order_items: string;
+	attributes: string;
+};
 
 async function findPrintedOrders(db: D1Database, id: number): Promise<PrintedOrder[]> {
 	const { results } = await db
 		.prepare(
-			`select id, order_items, items_total as itemsTotal, rental_days as rentalDays, discount,
+			`select id, order_items, items_total as itemsTotal, rental_days as rentalDays, attributes,
 			transport_cost as transportCost, order_total as orderTotal from orders
 			where receivable_id = ? and status <> 'CANCELLED' order by id`
 		)
 		.bind(id)
 		.all<PrintedOrderRow>();
-	return results.map(({ order_items: orderItems, ...order }) => ({
+	return results.map(({ order_items: orderItems, attributes, ...order }) => ({
 		...order,
-		items: orderItemsSchema.parse(JSON.parse(orderItems))
+		items: orderItemsSchema.parse(JSON.parse(orderItems)),
+		discount: readDiscount(orderAttributesSchema.parse(JSON.parse(attributes))).discount
 	}));
 }
 

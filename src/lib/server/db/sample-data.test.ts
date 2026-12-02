@@ -320,11 +320,12 @@ test('every order passes the Zod schemas, points to real rows and follows the to
 		const totals = calculateOrderTotals({
 			lines: items,
 			rentalDays: Number(order.rental_days),
-			discount: Number(order.discount),
+			discount: { percent: parseOrder(order).attributes.discount_percent ?? 0 },
 			transportCost: Number(order.transport_cost)
 		});
 		expect(items.map((item) => item.line_total)).toEqual(totals.lineTotals);
 		expect([order.items_total, order.order_total]).toEqual([totals.itemsTotal, totals.orderTotal]);
+		expect(parseOrder(order).attributes.discount ?? 0).toBe(totals.discount);
 		expect(publicTokenSchema.safeParse(order.public_token).success).toBe(true);
 		const client = database
 			.prepare('select full_name from contacts where id = ?')
@@ -400,10 +401,10 @@ async function moneyOf(db: D1Database, id: number) {
 	return Object.fromEntries((order?.money.rows ?? []).map((row) => [row.kind, row.amount]));
 }
 
-test('#1043 is paid $500.000 of $1.980.000 and holds a $200.000 deposit', async () => {
+test('#1043 is paid $500.000 of $1.976.640 and holds a $200.000 deposit', async () => {
 	expect(await moneyOf(openSeededD1(), 1043)).toMatchObject({
 		paid: 500000,
-		balance: 1480000,
+		balance: 1476640,
 		depositReceived: 200000
 	});
 });
@@ -455,11 +456,12 @@ test('every quote passes the Zod schemas and follows the totals formula, «por a
 		const totals = calculateOrderTotals({
 			lines: items,
 			rentalDays: Number(quote.rental_days),
-			discount: Number(quote.discount),
+			discount: { percent: parseQuote(quote).attributes.discount_percent ?? 0 },
 			transportCost: Number(quote.transport_cost ?? 0)
 		});
 		expect(items.map((item) => item.line_total)).toEqual(totals.lineTotals);
 		expect([quote.items_total, quote.quote_total]).toEqual([totals.itemsTotal, totals.orderTotal]);
+		expect(parseQuote(quote).attributes.discount ?? 0).toBe(totals.discount);
 		expect(publicTokenSchema.safeParse(quote.public_token).success).toBe(true);
 	}
 	const tokens = readAll('quotes').map((quote) => quote.public_token);
@@ -485,7 +487,7 @@ test("loads Postobón's open #1 and expired #2, and #3 converted into #1043 with
 	expect(secondItems.map((item) => item.name)).toContain('Silla Rimax');
 	expect(secondItems.some((item) => item.unit_price < item.list_price)).toBe(true);
 	const order1043 = readAll('orders').find((order) => 1043 === order.id) ?? {};
-	expect(third).toMatchObject({ order_id: 1043, quote_total: 1980000 });
+	expect(third).toMatchObject({ order_id: 1043, quote_total: 1976640 });
 	expect(parseQuote(third).items).toEqual(parseOrder(order1043).items);
 });
 

@@ -57,7 +57,7 @@ async function client(fields: Record<string, unknown> = {}): Promise<number> {
 
 type Seed = { validUntil?: string; transportCost?: number | null };
 
-/** The quote as Sales types it: 200 chairs at $2.200, less $40.000. */
+/** The quote as Sales types it: 200 chairs at $2.200, less 10 %. */
 async function quoteInput({ validUntil = '2026-11-30', transportCost = 250000 }: Seed = {}) {
 	return {
 		client_id: await client(),
@@ -66,7 +66,7 @@ async function quoteInput({ validUntil = '2026-11-30', transportCost = 250000 }:
 		valid_until: validUntil,
 		rental_days: 1,
 		quote_items: [{ product_id: TIFFANY, qty: 200, unit_price: 2200 }],
-		discount: 40000,
+		discount_percent: 10,
 		transport_cost: transportCost,
 		transported_by: 'COMPANY',
 		address_1: 'Hacienda Fizebad',
@@ -136,10 +136,10 @@ test('a valid quote shows, with no session, built for the client: no phone, docu
 		rentalDays: 1,
 		items: [{ name: 'Silla Tiffany dorada', qty: 200, unit_price: 2200, line_total: 440000 }],
 		itemsTotal: 440000,
-		discount: 40000,
+		discount: 44000,
 		transportCost: 250000,
 		transportedBy: 'COMPANY',
-		quoteTotal: 650000,
+		quoteTotal: 646000,
 		notes: 'Montaje desde las 7:00 a.m.'
 	});
 	expect(data.terms).toBe('<h2>Depósito</h2>\n');
@@ -184,7 +184,7 @@ test("the load sends neither the client's phone nor username: its keys, listed",
 
 test('«por acordar» transport: no price, and the total leaves it out', async () => {
 	const data = await open((await saveQuote({ transportCost: null })).token);
-	expect(data.quote).toMatchObject({ transportCost: null, quoteTotal: 400000 });
+	expect(data.quote).toMatchObject({ transportCost: null, quoteTotal: 396000 });
 });
 
 test('«Quién transporta» reaches the client: the company, or the client who picks up', async () => {

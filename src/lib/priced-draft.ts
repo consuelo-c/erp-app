@@ -2,7 +2,7 @@ import { formatPesos } from '$lib/format';
 import { parsePesos, parseQuantity } from '$lib/payroll';
 import { formatPhone } from '$lib/phone';
 import { formatWhatsapp } from '$lib/whatsapp';
-import { calculateOrderTotals, type OrderTotals } from '$lib/orders';
+import { calculateOrderTotals, roundedDiscountPercent, type OrderTotals } from '$lib/orders';
 import type { ClientCandidate } from '$lib/server/services/contacts';
 import type { ClientAttributes, OrderItem } from '$lib/server/services/priced-documents';
 
@@ -41,7 +41,10 @@ export type PricedDraft = {
 	whatsapp: string;
 	lines: FormLine[];
 	rentalDays: string;
-	discount: string;
+	/** «Descuento», a whole percentage of the items' total, as typed. */
+	discountPercent: string;
+	/** A legacy discount's pesos, under its rounded percentage: saving recalculates them. */
+	discountNote: string;
 	transport: string;
 	notes: string;
 	/** «Cambió al escoger a …» under the phone, the username and the address; typing clears each. */
@@ -60,7 +63,8 @@ export function emptyDraft(): PricedDraft {
 		whatsapp: '',
 		lines: [],
 		rentalDays: '1',
-		discount: '',
+		discountPercent: '',
+		discountNote: '',
 		transport: '',
 		notes: '',
 		phoneNote: '',
@@ -75,11 +79,30 @@ export type SavedPricedDocument = {
 	client: ClientAttributes;
 	items: OrderItem[];
 	rentalDays: number;
+	/** In pesos. */
 	discount: number;
+	/** Null on a legacy discount, saved in pesos before percentages. */
+	discountPercent: number | null;
 	/** A quote's null is «Por acordar». */
 	transportCost: number | null;
 	notes: string | null;
 };
+
+// No discount is blank. A legacy one starts at its rounded share of the items' total, noted with
+// its pesos, which the save recalculates from that percentage.
+function discountFields(
+	saved: Pick<SavedPricedDocument, 'items' | 'discount' | 'discountPercent'>
+): Pick<PricedDraft, 'discountPercent' | 'discountNote'> {
+	if (null !== saved.discountPercent || 0 === saved.discount) {
+		const percent = saved.discountPercent ?? 0;
+		return { discountPercent: 0 === percent ? '' : String(percent), discountNote: '' };
+	}
+	const itemsTotal = saved.items.reduce((sum, item) => sum + item.line_total, 0);
+	return {
+		discountPercent: String(roundedDiscountPercent(saved.discount, itemsTotal)),
+		discountNote: `Era de ${formatPesos(saved.discount)}: al guardar se recalcula con el porcentaje.`
+	};
+}
 
 /**
  * A saved document's draft: its client as its snapshot (the contact may have changed since), its
@@ -97,7 +120,7 @@ export function draftFrom(saved: SavedPricedDocument, isClientBanned: boolean): 
 		whatsapp: whatsappOf(whatsapp),
 		lines: saved.items.map(toFormLine),
 		rentalDays: String(saved.rentalDays),
-		discount: 0 === saved.discount ? '' : formatPesos(saved.discount),
+		...discountFields(saved),
 		transport: null === saved.transportCost ? '' : formatPesos(saved.transportCost),
 		notes: saved.notes ?? ''
 	};
@@ -111,7 +134,7 @@ export function draftTotals(draft: PricedDraft): OrderTotals {
 			unit_price: parsePesos(line.unitPrice)
 		})),
 		rentalDays: parseQuantity(draft.rentalDays) || 0,
-		discount: parsePesos(draft.discount),
+		discount: { percent: parseQuantity(draft.discountPercent) || 0 },
 		transportCost: parsePesos(draft.transport)
 	});
 }
@@ -186,7 +209,9 @@ function sharedPart(draft: PricedDraft) {
 			qty: numberOrNull(line.qty),
 			unit_price: isBlank(line.unitPrice) ? null : parsePesos(line.unitPrice)
 		})),
-		discount: isBlank(draft.discount) ? undefined : parsePesos(draft.discount),
+		discount_percent: isBlank(draft.discountPercent)
+			? undefined
+			: parseQuantity(draft.discountPercent),
 		notes: draft.notes
 	};
 }

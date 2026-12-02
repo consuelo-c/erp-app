@@ -6,7 +6,6 @@
 
 import { z } from 'zod';
 import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
-import { calculateOrderTotals, type OrderTotals, type PricedLine } from '$lib/orders';
 import {
 	getQuoteState,
 	QUOTE_STATE_SQL,
@@ -27,13 +26,17 @@ import {
 	blankable,
 	clientAttributesSchema,
 	clientInputShape,
+	discountAttributesShape,
+	discountInputSchema,
 	jsonColumn,
 	linesInputSchema,
 	orderItemsSchema,
-	pesosInputSchema,
 	pricedDocuments,
+	readDiscount,
 	withLineTotals,
 	type ClientAttributes,
+	type DiscountAttributes,
+	type DocumentDiscount,
 	type EditedFieldsOf,
 	type IdQuery,
 	type OrderItem
@@ -62,18 +65,12 @@ export const quoteAttributesSchema = z
 	.strictObject({
 		address_1: textSchema.optional(),
 		address_2: textSchema.optional(),
-		notes: textSchema.optional()
+		notes: textSchema.optional(),
+		...discountAttributesShape
 	})
 	.refine(hasFirstAddressLine, 'The second address line needs the first');
 
 export type QuoteAttributes = z.infer<typeof quoteAttributesSchema>;
-
-type PricedQuote = {
-	quote_items: PricedLine[];
-	rental_days: number;
-	discount: number;
-	transport_cost: number | null;
-};
 
 const transportInputSchema = z
 	.number('Escribe el transporte en pesos')
@@ -89,7 +86,7 @@ const quoteInputSchema = z
 		valid_until: z.iso.date('Escoge hasta cuándo es válida'),
 		rental_days: z.number('Escribe los días cobrados').int().min(1, 'Se cobra al menos un día'),
 		quote_items: linesInputSchema,
-		discount: pesosInputSchema('Escribe el descuento en pesos'),
+		discount_percent: discountInputSchema,
 		transport_cost: transportInputSchema.nullable().default(null),
 		// Never tied to the transport cost: «por acordar» and 0 keep their meaning either way.
 		transported_by: z.enum(TRANSPORTED_BY, 'Escoge quién transporta'),
@@ -100,26 +97,11 @@ const quoteInputSchema = z
 	.refine((quote) => null === quote.address_2 || null !== quote.address_1, {
 		message: 'Escribe la primera línea de la dirección',
 		path: ['address_1']
-	})
-	// The discount comes off the items only, never off transport.
-	.refine((quote) => quote.discount <= totalsOf(quote).itemsTotal, {
-		message: 'El descuento no puede ser mayor que el subtotal',
-		path: ['discount']
 	});
 
 type QuoteInput = z.output<typeof quoteInputSchema>;
 
-// «Por acordar» goes into the order's function as 0: the total reads «Total sin transporte».
-function totalsOf(quote: PricedQuote): OrderTotals {
-	return calculateOrderTotals({
-		lines: quote.quote_items,
-		rentalDays: quote.rental_days,
-		discount: quote.discount,
-		transportCost: quote.transport_cost ?? 0
-	});
-}
-
-export type Quote = {
+export type Quote = DocumentDiscount & {
 	id: number;
 	state: QuoteState;
 	clientId: number;
@@ -130,7 +112,6 @@ export type Quote = {
 	rentalDays: number;
 	items: OrderItem[];
 	itemsTotal: number;
-	discount: number;
 	/** Null is «por acordar». */
 	transportCost: number | null;
 	transportedBy: TransportedBy;
@@ -151,7 +132,6 @@ type QuoteRow = {
 	client_attributes: string;
 	quote_items: string;
 	items_total: number;
-	discount: number;
 	transport_cost: number | null;
 	transported_by: TransportedBy;
 	quote_total: number;
@@ -160,7 +140,7 @@ type QuoteRow = {
 };
 
 const SELECT_QUOTE = `select id, client_id, order_id, event_date, valid_until, rental_days,
-	client_attributes, quote_items, items_total, discount, transport_cost, transported_by, quote_total,
+	client_attributes, quote_items, items_total, transport_cost, transported_by, quote_total,
 	attributes,
 	created_at from quotes`;
 
@@ -178,7 +158,7 @@ function toQuote(row: QuoteRow): Quote {
 		rentalDays: row.rental_days,
 		items: orderItemsSchema.parse(JSON.parse(row.quote_items)),
 		itemsTotal: row.items_total,
-		discount: row.discount,
+		...readDiscount(attributes),
 		transportCost: row.transport_cost,
 		transportedBy: z.enum(TRANSPORTED_BY).parse(row.transported_by),
 		quoteTotal: row.quote_total,
@@ -195,6 +175,7 @@ const NOT_FOUND: Refusal = messageRefusal('Esa cotización no existe');
 
 // What an edit logs beyond the client and the lines, read back through each column's schema. The
 // totals the lines and the discount work out aren't changes of their own: z.object drops them.
+// `discount` is the column it was before it moved into `attributes`, so past events still read.
 const QUOTE_EDITED_FIELDS = {
 	event_date: z.iso.date().nullable().optional(),
 	valid_until: z.iso.date().optional(),
@@ -291,11 +272,12 @@ function expiresTooSoon(quote: QuoteInput, createdOn: string): Refusal | null {
 
 // Through the schema, so the JSON always has the same keys in the same order: an edit that changes
 // nothing produces the same text and logs nothing.
-function ownColumns(quote: QuoteInput) {
+function ownColumns(quote: QuoteInput, discount: DiscountAttributes) {
 	const attributes = {
 		address_1: quote.address_1 ?? undefined,
 		address_2: quote.address_2 ?? undefined,
-		notes: quote.notes ?? undefined
+		notes: quote.notes ?? undefined,
+		...discount
 	};
 	return {
 		event_date: quote.event_date,
@@ -312,7 +294,8 @@ async function resolveColumns(db: D1Database, quote: QuoteInput, current: Quote 
 	if ('ok' in resolved) {
 		return resolved;
 	}
-	return { ...resolved, columns: { ...resolved.columns, ...ownColumns(quote) } };
+	const { columns, newClient, discount } = resolved;
+	return { newClient, columns: { ...columns, ...ownColumns(quote, discount) } };
 }
 
 /** A new quote, on a client picked or a new one, valid from today. */
@@ -576,6 +559,7 @@ export type QuoteDraft = Pick<
 	| 'rentalDays'
 	| 'items'
 	| 'discount'
+	| 'discountPercent'
 	| 'transportCost'
 	| 'transportedBy'
 	| 'notes'
@@ -649,8 +633,8 @@ export async function getQuoteDuplicate(
 	if (null === quote) {
 		return null;
 	}
-	const { clientId, client, address1, address2, rentalDays, items, discount, transportCost } =
-		quote;
+	const { clientId, client, address1, address2, rentalDays, items, transportCost } = quote;
+	const { discount, discountPercent } = quote;
 	const terms = {
 		clientId,
 		client,
@@ -659,6 +643,7 @@ export async function getQuoteDuplicate(
 		rentalDays,
 		items,
 		discount,
+		discountPercent,
 		transportCost
 	};
 	const { notes, transportedBy } = quote;

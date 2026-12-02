@@ -1,16 +1,18 @@
 <script lang="ts">
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
-	import { formatPesos, formatShare } from '$lib/format';
-	import { parsePesos } from '$lib/payroll';
+	import { formatPesos } from '$lib/format';
 
-	// «Totales»: the discount in pesos, with its share of the subtotal for reference, the transport
-	// and the total, as typed. The order form and the quote form share it; the server works the
-	// totals out again.
+	// «Totales»: the discount as a whole percentage of the items, with the pesos it works out to
+	// beside it, the transport and the total, as typed. The order form and the quote form share it;
+	// the server works the totals out again, through the same function.
 	interface Props {
-		discount: string;
+		discountPercent: string;
+		/** The pesos the percentage works out to. */
+		discount: number;
+		/** A legacy discount's pesos, under its rounded percentage. */
+		discountNote: string;
 		transport: string;
-		itemsTotal: number;
 		total: number;
 		errorOf: (path: string) => string | undefined;
 		/** A quote's empty transport is «por acordar»: «Total sin transporte». */
@@ -20,34 +22,35 @@
 	}
 
 	let {
-		discount = $bindable(),
+		discountPercent = $bindable(),
+		discount,
+		discountNote,
 		transport = $bindable(),
-		itemsTotal,
 		total,
 		errorOf,
 		totalLabel = 'Total',
 		transportPlaceholder = '$0',
 		transportHint
 	}: Props = $props();
-
-	// For reference only: the discount is stored in pesos.
-	const discountShare = $derived(
-		0 === itemsTotal ? '' : `≈ ${formatShare(parsePesos(discount), itemsTotal)}`
-	);
 </script>
 
 <h2 class="section-title">Totales</h2>
 <div class="form-stack">
-	<Field label="Descuento" id="discount" error={errorOf('discount')}>
+	<Field
+		label="Descuento (%)"
+		id="discount"
+		error={errorOf('discount_percent')}
+		hint={discountNote || undefined}
+	>
 		<div class="discount">
 			<Input
 				id="discount"
 				inputmode="numeric"
-				placeholder="$0"
-				aria-invalid={undefined !== errorOf('discount')}
-				bind:value={discount}
+				placeholder="0"
+				aria-invalid={undefined !== errorOf('discount_percent')}
+				bind:value={discountPercent}
 			/>
-			<span class="discount__share">{discountShare}</span>
+			<span class="discount__pesos">{0 === discount ? '' : `−${formatPesos(discount)}`}</span>
 		</div>
 	</Field>
 	<Field label="Transporte" id="transport" error={errorOf('transport_cost')} hint={transportHint}>
@@ -104,9 +107,9 @@
 		align-items: center;
 	}
 
-	.discount__share {
+	.discount__pesos {
 		flex: none;
-		width: 64px;
+		min-width: 96px;
 		font-size: var(--text-base);
 		font-weight: var(--weight-semibold);
 		color: var(--text-secondary);

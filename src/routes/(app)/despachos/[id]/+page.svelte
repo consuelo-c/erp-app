@@ -26,6 +26,7 @@
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, RETURN_METHOD_LABELS } from '$lib/labels';
 	import { lineMark, loadChecklist, saveChecklist } from '$lib/offline';
 	import {
+		discountLabel,
 		isIncidentReportable,
 		isPickupStatus,
 		nextOperationalStatus,
@@ -365,7 +366,7 @@
 			<span>Subtotal</span><span>{formatPesos(order.itemsTotal)}</span>
 		</li>
 		<li class="detail-list__row--plain">
-			<span>Descuento</span>
+			<span>{discountLabel(order)}</span>
 			<span>{0 === order.discount ? formatPesos(0) : `−${formatPesos(order.discount)}`}</span>
 		</li>
 		<li class="detail-list__row--plain">
