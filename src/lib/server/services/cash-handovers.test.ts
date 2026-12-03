@@ -220,7 +220,8 @@ test("the range lists the person's movements grouped by order, transfers marked 
 					amount: 300000,
 					movementDate: '2026-11-20',
 					receiptNumber: 3,
-					isCounted: false,
+					counted: null,
+					keptAs: null,
 					isDeposit: false,
 					description: null,
 					recordedBy: driver.username,
@@ -239,7 +240,8 @@ test("the range lists the person's movements grouped by order, transfers marked 
 					amount: 90000,
 					movementDate: '2026-11-20',
 					receiptNumber: 2,
-					isCounted: true,
+					counted: 90000,
+					keptAs: null,
 					isDeposit: false,
 					description: null,
 					recordedBy: driver.username,
@@ -479,7 +481,8 @@ test('an expense «Pagado por» the person comes off their tab and shows in thei
 				amount: -85000,
 				movementDate: '2026-11-20',
 				receiptNumber: 1,
-				isCounted: true,
+				counted: -85000,
+				keptAs: null,
 				isDeposit: false,
 				description: 'Compra de jabón y desinfectante',
 				recordedBy: 'manager',
@@ -583,14 +586,14 @@ test("a cash deposit from the cutover on leaves its collector's Efectivo por ent
 		deposits: [{ orderId, clientName: expect.any(String), amount: 300000 }]
 	});
 	expect(
-		statement?.groups[0].movements.map(({ concept, isCounted, isDeposit }) => ({
+		statement?.groups[0].movements.map(({ concept, counted, isDeposit }) => ({
 			concept,
-			isCounted,
+			counted,
 			isDeposit
 		}))
 	).toEqual([
-		{ concept: 'INSTALLMENT', isCounted: true, isDeposit: false },
-		{ concept: 'SECURITY_DEPOSIT', isCounted: false, isDeposit: true }
+		{ concept: 'INSTALLMENT', counted: 680000, isDeposit: false },
+		{ concept: 'SECURITY_DEPOSIT', counted: null, isDeposit: true }
 	]);
 	expect(await listPeopleWithTab(db, MANAGER)).toEqual([
 		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 680000, depositsHeld: 300000 }
@@ -632,11 +635,54 @@ test("a deposit given back by transfer, or kept for a cobro por novedad, becomes
 		description: 'Silla perdida',
 		amount: '80.000'
 	});
-	expect(await getCashStatement(db, tabAfterCutover(driver), driver)).toMatchObject({
+	const statement = await getCashStatement(db, tabAfterCutover(driver), driver);
+	expect(statement).toMatchObject({
 		pending: 380000,
 		depositsHeld: 220000,
 		deposits: [{ orderId: kept, amount: 220000 }]
 	});
+	const keptRows = statement?.groups
+		.flatMap(({ movements }) => movements)
+		.filter(({ keptAs }) => null !== keptAs)
+		.map(({ keptAs, counted }) => ({ keptAs, counted }));
+	expect(keptRows).toEqual([
+		{ keptAs: 'RETAINED', counted: 80000 },
+		{ keptAs: 'TRANSFER', counted: 300000 }
+	]);
+});
+
+test("a deposit refunded by transfer counts on its holder's statement, entering Por entregar", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	const orderId = await onTheRoad({ deposit_amount: 50000 });
+	await collect(seller, orderId, {
+		...AFTER_CUTOVER,
+		concept: 'SECURITY_DEPOSIT',
+		amount: '50.000'
+	});
+	const before = await getCashStatement(db, tabAfterCutover(seller), seller);
+	expect(before).toMatchObject({ pending: 0, depositsHeld: 50000 });
+	await fixture.advanceTo(orderId, 'OUT_FOR_PICKUP');
+	await collect(driver, orderId, {
+		...AFTER_CUTOVER,
+		concept: 'DEPOSIT_REFUND',
+		amount: '50.000',
+		payment_method: 'TRANSFER',
+		bank_account: 'Bancolombia 123'
+	});
+	const statement = await getCashStatement(db, tabAfterCutover(seller), seller);
+	expect(statement).toMatchObject({ pending: 50000, depositsHeld: 0 });
+	expect(statement?.groups[0].movements).toMatchObject([
+		{ concept: 'DEPOSIT_REFUND', amount: -50000, counted: 50000, keptAs: 'TRANSFER' },
+		{ concept: 'SECURITY_DEPOSIT', counted: null, keptAs: null }
+	]);
+	const rows = statement!.groups.flatMap(({ movements }) => movements);
+	const rowsSum = rows.reduce((total, { counted }) => total + (counted ?? 0), 0);
+	const { opening, movements, handovers, closing } = statement!.breakdown;
+	expect(movements).toBe(50000);
+	expect(rowsSum).toBe(movements);
+	expect(opening + movements + handovers).toBe(closing);
+	const recorder = await getCashStatement(db, tabAfterCutover(driver), driver);
+	expect(recorder?.groups[0].movements).toMatchObject([{ counted: null, keptAs: null }]);
 });
 
 test('only the holder gives a deposit back in cash; one in the drawer, only the manager or admin; by transfer, anyone who may', async () => {
@@ -711,7 +757,7 @@ test("a deposit collected before the cutover keeps the old rule after it: its ca
 	expect(await getCashStatement(db, tabAfterCutover(driver), driver)).toMatchObject({
 		pending: 0,
 		depositsHeld: 0,
-		groups: [{ movements: [{ concept: 'DEPOSIT_REFUND', isCounted: true, isDeposit: false }] }]
+		groups: [{ movements: [{ concept: 'DEPOSIT_REFUND', counted: -300000, isDeposit: false }] }]
 	});
 });
 
@@ -725,7 +771,7 @@ test("an offset dated after the cutover follows its deposit's side: one collecte
 	expect(await recordOffset(db, offset, MANAGER)).toMatchObject({ ok: true });
 	const statement = await getCashStatement(db, tabAfterCutover(driver), driver);
 	expect(statement).toMatchObject({ pending: 0, depositsHeld: 0 });
-	expect(statement?.groups[0].movements).toMatchObject([{ isCounted: true, isDeposit: false }]);
+	expect(statement?.groups[0].movements).toMatchObject([{ counted: -300000, isDeposit: false }]);
 });
 
 test("one person's tab opens by employee id; the drawer's and an unreadable id don't", async () => {

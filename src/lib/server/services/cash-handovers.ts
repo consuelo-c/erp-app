@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
+import { RETAINED_FROM_DEPOSIT } from '$lib/orders';
 import { parsePesos } from '$lib/payroll';
 import { formatBalance } from '$lib/format';
 import { hasCashTab, holdsAnyRole, POLICIES, type Role } from '$lib/roles';
@@ -118,17 +119,17 @@ function holdingsSql(orderFilter = '', asOfParameter?: string): string {
 }
 
 /**
- * What was refunded of each tracked deposit other than in cash, now the company's cash: `kept`, in
- * the pocket of `holder_employee_id`, whoever held the deposit then (null, the drawer).
- * `asOfParameter` reads it as of a date (see `onOrBeforeSql`).
+ * What was refunded of each tracked deposit other than in cash, by its movement's `id`, now the
+ * company's cash: `kept`, in the pocket of `holder_employee_id`, whoever held the deposit then (null,
+ * the drawer). `asOfParameter` reads it as of a date (see `onOrBeforeSql`).
  */
 function keptSql(asOfParameter?: string): string {
 	return `${depositsCte('', asOfParameter)}, kept as (
-		select -amount as kept,
+		select id, -amount as kept,
 			${holderBeforeSql('deposit_movements.order_id', 'and holder_changes.sequence < deposit_movements.sequence')} as holder
 		from deposit_movements where 'DEPOSIT_REFUND' = concept and 'CASH' <> payment_method
 	)
-	select kept, ${holderSql('kept.holder')} as holder_employee_id from kept`;
+	select id, kept, ${holderSql('kept.holder')} as holder_employee_id from kept`;
 }
 
 // SQLite validates nothing: an entrega's JSON is checked on write.
@@ -151,6 +152,9 @@ const statementInputSchema = z.object({
 	to: optional(z.iso.date())
 });
 
+/** A deposit refunded by transfer, retained from the deposit, or by any other means. */
+export type KeptAs = 'TRANSFER' | 'RETAINED' | 'OTHER';
+
 export type StatementMovement = {
 	id: number;
 	concept: CashConcept;
@@ -158,8 +162,14 @@ export type StatementMovement = {
 	amount: number;
 	movementDate: string;
 	receiptNumber: number;
-	/** Only cash counts: a transfer is in the bank, a cash deposit in Depósitos de clientes. */
-	isCounted: boolean;
+	/**
+	 * What it adds to Efectivo por entregar, null when it doesn't count: a transfer is in the bank, a
+	 * cash deposit in Depósitos de clientes. A deposit refunded other than in cash counts the
+	 * opposite of its amount, the deposit become company cash, only for whoever held it then.
+	 */
+	counted: number | null;
+	/** How a deposit refund counted that way left the deposit with its holder. */
+	keptAs: KeptAs | null;
 	/** A deposit or refund of an order whose deposit is tracked (taken from the cutover on): it counts in Depósitos de clientes instead. */
 	isDeposit: boolean;
 	/** What a movement with no order or cuenta de cobro was for. */
@@ -321,24 +331,29 @@ type MovementRow = {
 	attributes: string;
 	created_by: string;
 	is_deposit: number;
+	is_kept: number;
 	corrected_receipt_number: number | null;
 	corrected_amount: number | null;
 };
 
+// The movements on the person's tab, and the deposits refunded other than in cash while they held
+// them, whoever recorded the refund: those are their company cash, read as of Hasta like the breakdown.
 async function listGroups(
 	db: D1Database,
 	{ employeeId, from, to }: StatementQuery
 ): Promise<StatementGroup[]> {
+	const keptByPerson = `cash_movements.id in (select id from (${keptSql('?3')}) where holder_employee_id = ?1)`;
 	const { results } = await db
 		.prepare(
 			`select id, concept, payment_method, amount, movement_date, receipt_number, entity_type,
 				entity_id, reverses_id, attributes, created_by, ${TRACKED_DEPOSIT_SQL} as is_deposit,
+				${keptByPerson} as is_kept,
 				(select original.receipt_number from cash_movements as original
 					where original.id = cash_movements.reverses_id) as corrected_receipt_number,
 				(select original.amount from cash_movements as original
 					where original.id = cash_movements.reverses_id) as corrected_amount
 			from cash_movements
-			where ${HOLDER_SQL} = ? and movement_date between ? and ?
+			where (${HOLDER_SQL} = ?1 or ${keptByPerson}) and movement_date between ?2 and ?3
 			order by movement_date desc, id desc`
 		)
 		.bind(employeeId, from, to)
@@ -368,13 +383,34 @@ function groupByEntity(rows: MovementRow[]): StatementGroup[] {
 			receivableId,
 			movements: []
 		};
-		group.movements.push(toStatementMovement(row, attributes.description ?? null));
+		group.movements.push(toStatementMovement(row, attributes));
 		groups.set(key, group);
 	}
 	return [...groups.values()];
 }
 
-function toStatementMovement(row: MovementRow, description: string | null): StatementMovement {
+// Cash counts as it is; a deposit refunded other than in cash, the opposite of its amount.
+function countedOf(row: MovementRow): number | null {
+	if (1 === row.is_kept) {
+		return -row.amount;
+	}
+	return 'CASH' === row.payment_method && 0 === row.is_deposit ? row.amount : null;
+}
+
+function keptAsOf(row: MovementRow, otherMethod: string | undefined): KeptAs | null {
+	if (1 !== row.is_kept) {
+		return null;
+	}
+	if ('TRANSFER' === row.payment_method) {
+		return 'TRANSFER';
+	}
+	return RETAINED_FROM_DEPOSIT === otherMethod ? 'RETAINED' : 'OTHER';
+}
+
+function toStatementMovement(
+	row: MovementRow,
+	attributes: ReturnType<typeof readMovementAttributes>
+): StatementMovement {
 	return {
 		id: row.id,
 		concept: row.concept,
@@ -382,9 +418,10 @@ function toStatementMovement(row: MovementRow, description: string | null): Stat
 		amount: row.amount,
 		movementDate: row.movement_date,
 		receiptNumber: row.receipt_number,
-		isCounted: 'CASH' === row.payment_method && 0 === row.is_deposit,
+		counted: countedOf(row),
+		keptAs: keptAsOf(row, attributes.other_method),
 		isDeposit: 1 === row.is_deposit,
-		description,
+		description: attributes.description ?? null,
 		recordedBy: row.created_by,
 		corrects:
 			null === row.corrected_receipt_number || null === row.corrected_amount
@@ -1052,8 +1089,7 @@ function buildBreakdown(
 	const handoversSum = sumSignedHandovers(handovers);
 	return {
 		...ends,
-		// What's left after the entregas, so the lines always add up: a deposit refunded other than
-		// in cash, now the company's, counts here though its row counts in Depósitos de clientes.
+		// What's left after the entregas, so the lines always add up; the counted rows add up to it.
 		movements: ends.closing - ends.opening - handoversSum,
 		handovers: handoversSum,
 		closingDate: to < getTodaysDate() ? to : null

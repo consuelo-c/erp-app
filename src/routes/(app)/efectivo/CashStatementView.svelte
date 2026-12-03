@@ -8,6 +8,7 @@
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import type {
 		CashStatement,
+		KeptAs,
 		StatementGroup,
 		StatementMovement
 	} from '$lib/server/services/cash-handovers';
@@ -64,13 +65,28 @@
 			: 'no cuenta: está en el banco';
 	}
 
-	// A transfer says why it doesn't count instead of its receipt. An expense paid out of the tab
-	// says who recorded it: the manager, on the person's behalf.
+	// Why a deposit refunded other than in cash counts: the cash stayed with its holder.
+	const KEPT_REASONS: Record<KeptAs, string> = {
+		TRANSFER: 'devuelto por transferencia: ahora es efectivo por entregar',
+		RETAINED: 'retenido del depósito: ahora es efectivo por entregar',
+		OTHER: 'devuelto por otro medio: ahora es efectivo por entregar'
+	};
+
+	function countReason(movement: StatementMovement): string {
+		if (null !== movement.keptAs) {
+			return KEPT_REASONS[movement.keptAs];
+		}
+		return null === movement.counted ? uncountedReason(movement) : receipt(movement);
+	}
+
+	// A transfer says why it doesn't count instead of its receipt, a deposit refunded other than in
+	// cash why it does. An expense paid out of the tab says who recorded it: the manager, on the
+	// person's behalf.
 	function movementMeta(group: StatementGroup, movement: StatementMovement): string {
 		return [
 			formatShortDay(movement.movementDate),
 			PAYMENT_METHOD_LABELS[movement.paymentMethod],
-			movement.isCounted ? receipt(movement) : uncountedReason(movement),
+			countReason(movement),
 			...(null === movement.corrects ? [] : [`corrige el ${receiptName(movement.corrects)}`]),
 			...(isStandalone(group) ? [`registró ${movement.recordedBy}`] : [])
 		].join(' · ');
@@ -175,13 +191,13 @@
 <ul class="detail-list">
 	{#each statement.groups as group (group.movements[0].id)}
 		{#each group.movements as movement (movement.id)}
-			<li class={['movement', !movement.isCounted && 'movement--uncounted']}>
+			<li class={['movement', null === movement.counted && 'movement--uncounted']}>
 				<span class="movement__text">
 					<span>{title(group, movement)}</span>
 					<span class="meta">{movementMeta(group, movement)}</span>
 				</span>
-				{#if movement.isCounted}
-					<b>{formatSignedPesos(movement.amount)}</b>
+				{#if null !== movement.counted}
+					<b>{formatSignedPesos(movement.counted)}</b>
 				{:else}
 					<span>{formatBalance(movement.amount)}</span>
 				{/if}
