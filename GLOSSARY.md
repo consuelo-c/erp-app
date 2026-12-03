@@ -66,9 +66,9 @@ _Avoid_: reconciliation, settlement
 The cash a driver or Sales rep is holding for the company: the cash they've collected or received in entregas de efectivo, less the cash they've given back, less the expenses they paid out of it, less the cash they've handed over in entregas de efectivo. Deposits aren't in it until the company keeps them: a deposit refunded by transfer, or kept for a cobro por novedad, becomes cash for the company in its holder's hands. The manager and admin don't have one: they are the drawer.
 _Avoid_: cash on hand, running balance
 
-**Depósitos en poder**:
+**Depósitos de clientes**:
 The cash deposits a driver or Sales rep is holding for clients, order by order. Each order's cash deposit has one holder at a time: whoever collected it, until they hand it to a Sales rep or the manager. It leaves when its holder gives it back in cash, or when the company keeps it. Drivers never give deposits back. The manager and admin don't have one: they are the drawer.
-_Avoid_: depósitos por devolver, depósitos en mi poder
+_Avoid_: depósitos en poder, depósitos por devolver, depósitos en mi poder
 
 **Vendido**:
 What the company sold in a period: the totals of the orders whose party falls in it, paid or not, cancelled ones left out. Split into rental and transport.
