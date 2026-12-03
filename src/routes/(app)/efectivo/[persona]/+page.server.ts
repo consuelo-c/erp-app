@@ -28,5 +28,5 @@ export const load: PageServerLoad = async ({ locals, params, platform, url }) =>
 	if (null === person || null === statement) {
 		error(404, 'Esa persona no tiene efectivo por entregar');
 	}
-	return { person, statement };
+	return { person, statement, variant: url.searchParams.get('variant') };
 };

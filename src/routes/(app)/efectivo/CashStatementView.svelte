@@ -3,7 +3,7 @@
 	import Card from '$lib/components/Card.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
-	import { formatShortDay } from '$lib/datetime';
+	import { addDays, formatShortDay } from '$lib/datetime';
 	import { formatBalance, formatPesos, formatReceiptNumber, formatSignedPesos } from '$lib/format';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import type {
@@ -17,9 +17,10 @@
 	// order by order, and entregas given and received. The range is a GET form, so a range is a URL.
 	interface Props {
 		statement: CashStatement;
+		variant?: string;
 	}
 
-	let { statement }: Props = $props();
+	let { statement, variant = 'hint' }: Props = $props();
 
 	const isSettled = $derived(0 === statement.pending && 0 === statement.depositsHeld);
 
@@ -91,6 +92,62 @@
 		return `${isReceived ? '+' : '−'}${formatPesos(amount)}`;
 	}
 
+	// PROTOTYPE (#806), throwaway: four ways to explain «Por entregar». `?variant=` hint, breakdown, subtotals, ledger.
+	// The opening balance assumes Hasta is today (pending is all-time).
+
+	const movementsSum = $derived(
+		statement.groups
+			.flatMap((group) => group.movements)
+			.filter((movement) => movement.isCounted)
+			.reduce((sum, movement) => sum + movement.amount, 0)
+	);
+	const handoversSum = $derived(
+		statement.handovers.reduce(
+			(sum, handover) => sum + (handover.isReceived ? handover.amount : -handover.amount),
+			0
+		)
+	);
+	const opening = $derived(statement.pending - movementsSum - handoversSum);
+	const openingDay = $derived(formatShortDay(addDays(statement.range.from, -1)));
+
+	type Entry = {
+		key: string;
+		date: string;
+		title: string;
+		meta: string;
+		delta: number;
+		isCounted: boolean;
+		balance?: number;
+	};
+	const ledger = $derived.by(() => {
+		const entries: Entry[] = [
+			...statement.groups.flatMap((group) =>
+				group.movements.map((movement) => ({
+					key: `m${movement.id}`,
+					date: movement.movementDate,
+					title: title(group, movement),
+					meta: movementMeta(group, movement),
+					delta: movement.isCounted ? movement.amount : 0,
+					isCounted: movement.isCounted
+				}))
+			),
+			...statement.handovers.map((handover) => ({
+				key: `h${handover.id}`,
+				date: handover.handoverDate,
+				title: handoverTitle(handover),
+				meta: handoverMeta(handover),
+				delta: handover.isReceived ? handover.amount : -handover.amount,
+				isCounted: true
+			}))
+		].sort((first, second) => first.date.localeCompare(second.date));
+		let balance = opening;
+		for (const entry of entries) {
+			balance += entry.delta;
+			entry.balance = balance;
+		}
+		return entries.reverse();
+	});
+
 	function submitOnChange(event: Event & { currentTarget: HTMLFormElement }) {
 		event.currentTarget.requestSubmit();
 	}
@@ -104,7 +161,27 @@
 		{/if}
 	{/snippet}
 	<b class="pending">{formatBalance(statement.pending)}</b>
-	<p class="meta card-hint">Todo el efectivo recibido, sin los depósitos, menos lo ya entregado.</p>
+	{#if 'hint' === variant}
+		<p class="meta card-hint">
+			Lo que hay que entregar hoy: los pagos y otros ingresos recibidos en efectivo y las entregas
+			recibidas, menos los gastos pagados y lo ya entregado. Los depósitos van aparte.
+		</p>
+	{:else if 'breakdown' === variant}
+		<dl class="breakdown">
+			<dt>Tenía al {openingDay}</dt>
+			<dd>{formatBalance(opening)}</dd>
+			<dt>+ Movimientos</dt>
+			<dd>{formatSignedPesos(movementsSum)}</dd>
+			<dt>+ Entregas</dt>
+			<dd>{formatSignedPesos(handoversSum)}</dd>
+			<dt class="breakdown__total">= Por entregar</dt>
+			<dd class="breakdown__total">{formatBalance(statement.pending)}</dd>
+		</dl>
+	{:else}
+		<p class="meta card-hint">
+			Todo el efectivo recibido, sin los depósitos, menos lo ya entregado.
+		</p>
+	{/if}
 </Card>
 
 <div class="deposits-card">
@@ -140,40 +217,109 @@
 	</Field>
 </form>
 
-<h2 class="section-title">Movimientos</h2>
-<ul class="detail-list">
-	{#each statement.groups as group (group.movements[0].id)}
-		{#each group.movements as movement (movement.id)}
-			<li class={['movement', !movement.isCounted && 'movement--uncounted']}>
+{#if 'ledger' === variant}
+	<h2 class="section-title">Movimientos y entregas</h2>
+	<p class="meta">
+		Del más reciente al más antiguo. «Queda» es lo que había por entregar después de cada uno.
+	</p>
+	<ul class="detail-list">
+		{#each ledger as entry (entry.key)}
+			<li class={['movement', !entry.isCounted && 'movement--uncounted']}>
 				<span class="movement__text">
-					<span>{title(group, movement)}</span>
-					<span class="meta">{movementMeta(group, movement)}</span>
+					<span>{entry.title}</span>
+					<span class="meta">{entry.meta}</span>
 				</span>
-				{#if movement.isCounted}
-					<b>{formatSignedPesos(movement.amount)}</b>
-				{:else}
-					<span>{formatBalance(movement.amount)}</span>
-				{/if}
+				<span class="ledger-amounts">
+					<b>{entry.isCounted ? formatSignedPesos(entry.delta) : 'no cuenta'}</b>
+					<span class="meta">Queda {formatBalance(entry.balance ?? 0)}</span>
+				</span>
 			</li>
 		{/each}
-	{/each}
-</ul>
-
-<h2 class="section-title">Entregas</h2>
-{#if 0 === statement.handovers.length}
-	<p class="meta">Ninguna en estas fechas.</p>
-{:else}
+		<li class="movement">
+			<span class="movement__text"><span>Tenía al {openingDay}</span></span>
+			<b>{formatBalance(opening)}</b>
+		</li>
+	</ul>
+{:else if 'subtotals' === variant}
+	<h2 class="section-title subtotal">
+		<span>Movimientos</span><span>{formatSignedPesos(movementsSum)}</span>
+	</h2>
+	<p class="meta">
+		Los cobros en efectivo suman; los gastos pagados restan. Lo que está en el banco no cuenta.
+	</p>
 	<ul class="detail-list">
-		{#each statement.handovers as handover (handover.id)}
-			<li class="movement">
-				<span class="movement__text">
-					<span>{handoverTitle(handover)}</span>
-					<span class="meta">{handoverMeta(handover)}</span>
-				</span>
-				<b>{handoverAmount(handover)}</b>
-			</li>
+		{#each statement.groups as group (group.movements[0].id)}
+			{#each group.movements as movement (movement.id)}
+				<li class={['movement', !movement.isCounted && 'movement--uncounted']}>
+					<span class="movement__text">
+						<span>{title(group, movement)}</span>
+						<span class="meta">{movementMeta(group, movement)}</span>
+					</span>
+					{#if movement.isCounted}
+						<b>{formatSignedPesos(movement.amount)}</b>
+					{:else}
+						<span>{formatBalance(movement.amount)}</span>
+					{/if}
+				</li>
+			{/each}
 		{/each}
 	</ul>
+
+	<h2 class="section-title subtotal">
+		<span>Entregas</span><span>{formatSignedPesos(handoversSum)}</span>
+	</h2>
+	<p class="meta">Lo recibido suma; lo entregado resta.</p>
+	{#if 0 === statement.handovers.length}
+		<p class="meta">Ninguna en estas fechas.</p>
+	{:else}
+		<ul class="detail-list">
+			{#each statement.handovers as handover (handover.id)}
+				<li class="movement">
+					<span class="movement__text">
+						<span>{handoverTitle(handover)}</span>
+						<span class="meta">{handoverMeta(handover)}</span>
+					</span>
+					<b>{handoverAmount(handover)}</b>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{:else}
+	<h2 class="section-title">Movimientos</h2>
+	<ul class="detail-list">
+		{#each statement.groups as group (group.movements[0].id)}
+			{#each group.movements as movement (movement.id)}
+				<li class={['movement', !movement.isCounted && 'movement--uncounted']}>
+					<span class="movement__text">
+						<span>{title(group, movement)}</span>
+						<span class="meta">{movementMeta(group, movement)}</span>
+					</span>
+					{#if movement.isCounted}
+						<b>{formatSignedPesos(movement.amount)}</b>
+					{:else}
+						<span>{formatBalance(movement.amount)}</span>
+					{/if}
+				</li>
+			{/each}
+		{/each}
+	</ul>
+
+	<h2 class="section-title">Entregas</h2>
+	{#if 0 === statement.handovers.length}
+		<p class="meta">Ninguna en estas fechas.</p>
+	{:else}
+		<ul class="detail-list">
+			{#each statement.handovers as handover (handover.id)}
+				<li class="movement">
+					<span class="movement__text">
+						<span>{handoverTitle(handover)}</span>
+						<span class="meta">{handoverMeta(handover)}</span>
+					</span>
+					<b>{handoverAmount(handover)}</b>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 {/if}
 
 <style>
@@ -213,6 +359,39 @@
 		flex-direction: column;
 		gap: var(--space-1);
 		min-width: 0;
+	}
+
+	.breakdown {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: var(--space-1) var(--space-5);
+		margin: var(--space-3) 0 0;
+		color: var(--text-secondary);
+	}
+
+	.breakdown dd {
+		margin: 0;
+		text-align: right;
+	}
+
+	.breakdown__total {
+		padding-top: var(--space-1);
+		font-weight: 700;
+		color: var(--text-primary);
+		border-top: 1px solid currentcolor;
+	}
+
+	.subtotal {
+		display: flex;
+		justify-content: space-between;
+	}
+
+	.ledger-amounts {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		align-items: flex-end;
+		white-space: nowrap;
 	}
 
 	.movement--uncounted {
