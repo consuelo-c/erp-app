@@ -42,14 +42,14 @@
 
 	const day = $derived(data.day);
 	const isToday = $derived(day.date === day.today);
-	const DIRECTION_LABELS = { delivery: '↓ Entrega', pickup: '↑ Recogida' };
+	const DIRECTION_LABELS = { delivery: '↑ Entrega', pickup: '↓ Recogida' };
 	// Offline only today's copy exists: no other day to move to.
 	const isOffline = $derived(null !== data.capturedAt);
 
 	// The tiles' glyphs, beside their labels.
 	const DIRECTION_FILTER_ARROWS: Record<DirectionFilter, string> = {
-		DELIVERIES: '↓',
-		PICKUPS: '↑'
+		DELIVERIES: '↑',
+		PICKUPS: '↓'
 	};
 	const MOVER_ICONS = { COMPANY: 'home', CARRIER: 'truck', CLIENT: 'users' } as const;
 

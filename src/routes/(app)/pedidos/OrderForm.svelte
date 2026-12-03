@@ -574,7 +574,7 @@
 			<div class="trips">
 				<div class="trip">
 					<Field
-						label="↓ Entrega"
+						label="↑ Entrega"
 						id="delivery-date"
 						error={errorOf('delivery_date')}
 						hint={original ? `El día siguiente a la recogida del pedido #${original.id}.` : ''}
@@ -636,7 +636,7 @@
 					</Field>
 				</div>
 				<div class="trip">
-					<Field label="↑ Recogida" id="pickup-date" error={errorOf('pickup_date')}>
+					<Field label="↓ Recogida" id="pickup-date" error={errorOf('pickup_date')}>
 						<Input
 							id="pickup-date"
 							type="date"
