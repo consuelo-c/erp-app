@@ -2,21 +2,20 @@
 	import { resolve } from '$app/paths';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import HandoverForm from '../../efectivo/HandoverForm.svelte';
+	import HandoverForm from '../HandoverForm.svelte';
 	import type { PageProps } from './$types';
 
-	// The manager or admin records an entrega, theirs or on a Sales rep's behalf.
 	let { data, form }: PageProps = $props();
 
 	const backHref = $derived(
-		null === data.chosen
-			? resolve('/(app)/entrega-efectivo')
-			: resolve('/(app)/entrega-efectivo/[persona]', { persona: data.chosen })
+		null === data.back
+			? resolve('/(app)/efectivo')
+			: resolve('/(app)/efectivo/[persona]', { persona: String(data.back) })
 	);
 </script>
 
 <svelte:head>
-	<title>Registrar entrega · Entrega de efectivo · Banquetes Consuelo C</title>
+	<title>Registrar entrega · Efectivo por entregar · Banquetes Consuelo C</title>
 </svelte:head>
 
 <Screen>
@@ -26,9 +25,10 @@
 
 	<HandoverForm
 		givers={data.givers}
+		giver={data.giver}
 		receivers={data.receivers}
 		defaultReceiver={data.defaultReceiver}
-		chosenGiver={data.chosen}
+		back={data.back}
 		today={data.today}
 		{form}
 	/>

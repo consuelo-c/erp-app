@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import Badge from '$lib/components/Badge.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
@@ -8,33 +8,21 @@
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import type {
 		CashStatement,
+		KeptAs,
 		StatementGroup,
 		StatementMovement
 	} from '$lib/server/services/cash-handovers';
 
-	// A person's tab: the all-time «Por entregar» and «Depósitos en poder» on top, the deposits by
-	// order, then the range's movements, order by order, and entregas given and received. The range
-	// is a GET form, so a range is a URL. On the manager's screen `status` sits by the card's label,
-	// the amount under it. The person's own tab explains the card (`cardHint`) and who records handovers
-	// (`footnote`). The manager reads «Depósitos en poder» better as whose deposits they are
-	// (`depositsLabel`); each screen explains it in its own voice (`depositsHint`).
+	// A person's tab, the same whoever reads it: the all-time «Por entregar» and «Depósitos de
+	// clientes» on top, «Al día» when both are $0, the deposits by order, then the range's movements,
+	// order by order, and entregas given and received. The range is a GET form, so a range is a URL.
 	interface Props {
 		statement: CashStatement;
-		status?: Snippet;
-		cardHint?: string;
-		depositsLabel?: string;
-		depositsHint?: string;
-		footnote?: string;
 	}
 
-	let {
-		statement,
-		status,
-		cardHint,
-		depositsLabel = 'Depósitos en poder',
-		depositsHint,
-		footnote
-	}: Props = $props();
+	let { statement }: Props = $props();
+
+	const isSettled = $derived(0 === statement.pending && 0 === statement.depositsHeld);
 
 	// «#1043 · Pago»: the order, or the cuenta de cobro, it belongs to, and what it was. An expense
 	// paid out of the tab has neither: «Insumos · Compra de jabón».
@@ -53,25 +41,53 @@
 		return null === group.orderId && null === group.receivableId;
 	}
 
-	function receipt({ amount, receiptNumber }: StatementMovement): string {
-		const name = 0 < amount ? 'Recibo de caja' : 'Comprobante de egreso';
+	// The drawer's words: «recibo de caja # 0003», capitalised when it opens the meta part.
+	function receiptName({
+		amount,
+		receiptNumber
+	}: {
+		amount: number;
+		receiptNumber: number;
+	}): string {
+		const name = 0 < amount ? 'recibo de caja' : 'comprobante de egreso';
 		return `${name} # ${formatReceiptNumber(receiptNumber)}`;
 	}
 
-	// Why a movement doesn't count: a deposit is in Depósitos en poder, anything else in the bank.
+	function receipt(movement: StatementMovement): string {
+		const name = receiptName(movement);
+		return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+	}
+
+	// Why a movement doesn't count: a deposit is in Depósitos de clientes, anything else in the bank.
 	function uncountedReason(movement: StatementMovement): string {
 		return movement.isDeposit && 'CASH' === movement.paymentMethod
-			? 'cuenta en Depósitos en poder'
+			? 'cuenta en Depósitos de clientes'
 			: 'no cuenta: está en el banco';
 	}
 
-	// A transfer says why it doesn't count instead of its receipt. An expense paid out of the tab
-	// says who recorded it: the manager, on the person's behalf.
+	// Why a deposit refunded other than in cash counts: the cash stayed with its holder.
+	const KEPT_REASONS: Record<KeptAs, string> = {
+		TRANSFER: 'devuelto por transferencia: ahora es efectivo por entregar',
+		RETAINED: 'retenido del depósito: ahora es efectivo por entregar',
+		OTHER: 'devuelto por otro medio: ahora es efectivo por entregar'
+	};
+
+	function countReason(movement: StatementMovement): string {
+		if (null !== movement.keptAs) {
+			return KEPT_REASONS[movement.keptAs];
+		}
+		return null === movement.counted ? uncountedReason(movement) : receipt(movement);
+	}
+
+	// A transfer says why it doesn't count instead of its receipt, a deposit refunded other than in
+	// cash why it does. An expense paid out of the tab says who recorded it: the manager, on the
+	// person's behalf.
 	function movementMeta(group: StatementGroup, movement: StatementMovement): string {
 		return [
 			formatShortDay(movement.movementDate),
 			PAYMENT_METHOD_LABELS[movement.paymentMethod],
-			movement.isCounted ? receipt(movement) : uncountedReason(movement),
+			countReason(movement),
+			...(null === movement.corrects ? [] : [`corrige el ${receiptName(movement.corrects)}`]),
 			...(isStandalone(group) ? [`registró ${movement.recordedBy}`] : [])
 		].join(' · ');
 	}
@@ -104,53 +120,66 @@
 		return `${isReceived ? '+' : '−'}${formatPesos(amount)}`;
 	}
 
+	const breakdown = $derived(statement.breakdown);
+
 	function submitOnChange(event: Event & { currentTarget: HTMLFormElement }) {
 		event.currentTarget.requestSubmit();
 	}
 </script>
 
-<Card>
-	{#snippet head()}
-		<b class="card-label">Por entregar</b>
-		{#if status}
-			{@render status()}
-		{:else}
-			<b class="pending">{formatBalance(statement.pending)}</b>
-		{/if}
-	{/snippet}
-	{#if status}
-		<b class="pending">{formatBalance(statement.pending)}</b>
-	{/if}
-	{#if cardHint}
-		<p class="meta card-hint">{cardHint}</p>
-	{/if}
-</Card>
-
-<div class="deposits-card">
+<div class="cards">
 	<Card>
 		{#snippet head()}
-			<b class="card-label">{depositsLabel}</b>
+			<b class="card-label">Por entregar</b>
+			{#if isSettled}
+				<Badge tone="completed">Al día</Badge>
+			{/if}
 		{/snippet}
-		<b class="pending">{formatPesos(statement.depositsHeld)}</b>
-		{#if depositsHint}
-			<p class="meta card-hint">{depositsHint}</p>
+		<!-- With a past Hasta the breakdown closes on that day: today's figure would contradict it. -->
+		{#if null === breakdown.closingDate}
+			<b class="pending">{formatBalance(statement.pending)}</b>
 		{/if}
+		<!-- The range below, line by line: the two lines are the two lists under it. -->
+		<dl class="breakdown">
+			<dt>Tenía al {formatShortDay(breakdown.openingDate)}</dt>
+			<dd>{formatBalance(breakdown.opening)}</dd>
+			<dt>+ Movimientos</dt>
+			<dd>{formatSignedPesos(breakdown.movements)}</dd>
+			<dt>+ Entregas</dt>
+			<dd>{formatSignedPesos(breakdown.handovers)}</dd>
+			<dt class="breakdown__total">
+				{null === breakdown.closingDate
+					? '= Por entregar'
+					: `= Tenía al ${formatShortDay(breakdown.closingDate)}`}
+			</dt>
+			<dd class="breakdown__total">{formatBalance(breakdown.closing)}</dd>
+		</dl>
 	</Card>
-</div>
 
-{#if 0 < statement.deposits.length}
-	<ul class="detail-list deposits">
-		{#each statement.deposits as deposit (deposit.orderId)}
-			<li class="movement">
-				<span class="movement__text">
-					<span>#{deposit.orderId}</span>
-					<span class="meta">{deposit.clientName}</span>
-				</span>
-				<b>{formatPesos(deposit.amount)}</b>
-			</li>
-		{/each}
-	</ul>
-{/if}
+	<div>
+		<Card>
+			{#snippet head()}
+				<b class="card-label">Depósitos de clientes</b>
+			{/snippet}
+			<b class="pending">{formatPesos(statement.depositsHeld)}</b>
+			<p class="meta card-hint">Los depósitos en efectivo para devolver a los clientes.</p>
+		</Card>
+
+		{#if 0 < statement.deposits.length}
+			<ul class="detail-list deposits">
+				{#each statement.deposits as deposit (deposit.orderId)}
+					<li class="movement">
+						<span class="movement__text">
+							<span>#{deposit.orderId}</span>
+							<span class="meta">{deposit.clientName}</span>
+						</span>
+						<b>{formatPesos(deposit.amount)}</b>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
+</div>
 
 <form method="get" class="range" onchange={submitOnChange}>
 	<Field label="Desde" id="desde">
@@ -165,13 +194,13 @@
 <ul class="detail-list">
 	{#each statement.groups as group (group.movements[0].id)}
 		{#each group.movements as movement (movement.id)}
-			<li class={['movement', !movement.isCounted && 'movement--uncounted']}>
+			<li class={['movement', null === movement.counted && 'movement--uncounted']}>
 				<span class="movement__text">
 					<span>{title(group, movement)}</span>
 					<span class="meta">{movementMeta(group, movement)}</span>
 				</span>
-				{#if movement.isCounted}
-					<b>{formatSignedPesos(movement.amount)}</b>
+				{#if null !== movement.counted}
+					<b>{formatSignedPesos(movement.counted)}</b>
 				{:else}
 					<span>{formatBalance(movement.amount)}</span>
 				{/if}
@@ -197,10 +226,6 @@
 	</ul>
 {/if}
 
-{#if footnote}
-	<p class="meta footnote">{footnote}</p>
-{/if}
-
 <style>
 	.card-label {
 		font-size: var(--text-base);
@@ -214,12 +239,40 @@
 		margin: var(--space-1) 0 0;
 	}
 
-	.footnote {
-		margin-top: var(--space-7);
+	.cards {
+		display: grid;
+		gap: var(--space-5);
+		align-items: start;
 	}
 
-	.deposits-card {
-		margin-top: var(--space-5);
+	.cards :global(.card) {
+		margin-bottom: 0;
+	}
+
+	@container (width >= 1024px) {
+		.cards {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		}
+	}
+
+	.breakdown {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: var(--space-1) var(--space-5);
+		margin: var(--space-3) 0 0;
+		color: var(--text-secondary);
+	}
+
+	.breakdown dd {
+		margin: 0;
+		text-align: right;
+	}
+
+	.breakdown__total {
+		padding-top: var(--space-1);
+		font-weight: 700;
+		color: var(--text-body);
+		border-top: var(--border-w-hair) solid var(--border-strong);
 	}
 
 	.deposits {

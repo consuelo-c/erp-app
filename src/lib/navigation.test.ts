@@ -24,7 +24,7 @@ test('ADMIN sees the whole tree, in its order', () => {
 		'Pedidos: Cotizaciones',
 		'Productos/Inventario: Nuevo conteo, Confirmar conteo',
 		'Contactos',
-		'Pagos/Efectivo: Cuentas de cobro, Movimiento, Entrega de efectivo',
+		'Pagos/Efectivo: Cuentas de cobro, Movimiento, Efectivo por entregar',
 		'Nómina: Nómina, Horas, Logins',
 		'Reportes: Planilla horas, Movimientos caja, Entregas de efectivo, Pérdidas y ganancias, Subalquiler, Auditoría',
 		'Configuración: Nómina, Festivos, Ayuda, Términos, Etiquetas',
@@ -39,8 +39,7 @@ test('each role sees only what it opens; two roles see the union', () => {
 		'Pedidos: Cotizaciones',
 		'Productos/Inventario',
 		'Contactos',
-		'Pagos/Efectivo: Cuentas de cobro',
-		'Efectivo por entregar',
+		'Pagos/Efectivo: Cuentas de cobro, Efectivo por entregar',
 		'Nómina: Horas',
 		'Reportes: Subalquiler',
 		'Ayuda'
@@ -54,7 +53,7 @@ test('each role sees only what it opens; two roles see the union', () => {
 	expect(outline(getMenu(['DRIVER']))).toEqual([
 		'Despachos',
 		'Productos/Inventario: Nuevo conteo',
-		'Efectivo por entregar',
+		'Pagos/Efectivo: Efectivo por entregar',
 		'Nómina: Horas',
 		'Ayuda'
 	]);
@@ -184,35 +183,25 @@ test('the pagination shows the first, the last and the neighbors of the current 
 	expect(getPageNumbers(8, 8)).toEqual([1, null, 7, 8]);
 });
 
-test('«Efectivo por entregar» is for drivers and Sales reps, never for managers, admins or the warehouse', () => {
-	const hasTab = (roles: Parameters<typeof getMenu>[0]) =>
-		getMenu(roles).some(
-			({ label, href }) => 'Efectivo por entregar' === label && '/efectivo' === href
-		);
-	expect(hasTab(['DRIVER'])).toBe(true);
-	expect(hasTab(['SALES'])).toBe(true);
-	expect(hasTab(['WAREHOUSE', 'DRIVER'])).toBe(true);
-	expect(hasTab(['WAREHOUSE'])).toBe(false);
-	expect(hasTab(['MANAGER'])).toBe(false);
-	expect(hasTab(['ADMIN'])).toBe(false);
-	expect(hasTab(['SALES', 'MANAGER'])).toBe(false);
-	expect(hasTab(['ADMIN', 'DRIVER'])).toBe(false);
-	expect(findPageLabel('/efectivo')).toBe('Efectivo por entregar');
-});
-
-test("«Entrega de efectivo» is in Pagos/Efectivo's menu for managers and admins only", () => {
-	const hasHandovers = (roles: Parameters<typeof getMenu>[0]) =>
+test('Pagos/Efectivo › «Efectivo por entregar» is for every role but the warehouse, with no top-level entry of its own', () => {
+	const hasTable = (roles: Parameters<typeof getMenu>[0]) =>
 		getMenu(roles)
+			.filter(({ label }) => 'Pagos/Efectivo' === label)
 			.flatMap(({ children }) => children)
-			.some(({ label, href }) => 'Entrega de efectivo' === label && '/entrega-efectivo' === href);
-	expect(hasHandovers(['ADMIN'])).toBe(true);
-	expect(hasHandovers(['MANAGER'])).toBe(true);
-	expect(hasHandovers(['SALES', 'MANAGER'])).toBe(true);
-	expect(hasHandovers(['SALES'])).toBe(false);
-	expect(hasHandovers(['DRIVER'])).toBe(false);
-	expect(hasHandovers(['WAREHOUSE'])).toBe(false);
-	expect(findPageLabel('/entrega-efectivo/registrar')).toBe('Entrega de efectivo');
-	expect(findPageLabel('/entrega-efectivo/7')).toBe('Entrega de efectivo');
+			.some(({ label, href }) => 'Efectivo por entregar' === label && '/efectivo' === href);
+	expect(hasTable(['ADMIN'])).toBe(true);
+	expect(hasTable(['MANAGER'])).toBe(true);
+	expect(hasTable(['SALES'])).toBe(true);
+	expect(hasTable(['DRIVER'])).toBe(true);
+	expect(hasTable(['WAREHOUSE', 'DRIVER'])).toBe(true);
+	expect(hasTable(['WAREHOUSE'])).toBe(false);
+	for (const roles of [['ADMIN'], ['MANAGER'], ['SALES'], ['DRIVER'], ['WAREHOUSE']] as const) {
+		expect(getMenu(roles).map(({ label }) => label)).not.toContain('Efectivo por entregar');
+	}
+	const driver = getMenu(['DRIVER']);
+	expect(driver.find(({ label }) => 'Pagos/Efectivo' === label)?.href).toBe('/efectivo');
+	expect(findPageLabel('/efectivo')).toBe('Efectivo por entregar');
+	expect(findPageLabel('/efectivo/7')).toBe('Efectivo por entregar');
 	expect(findPageLabel('/caja')).toBe('Movimientos caja');
 	expect(findPageLabel('/reportes/auditoria')).toBe('Auditoría');
 	expect(findPageLabel('/reportes/perdidas-y-ganancias')).toBe('Pérdidas y ganancias');
@@ -224,15 +213,12 @@ test('Reportes › «Entregas de efectivo» is for managers and admins only', ()
 		getMenu(roles)
 			.filter(({ label }) => 'Reportes' === label)
 			.flatMap(({ children }) => children)
-			.some(
-				({ label, href }) =>
-					'Entregas de efectivo' === label && '/reportes/entrega-efectivo' === href
-			);
+			.some(({ label, href }) => 'Entregas de efectivo' === label && '/reportes/efectivo' === href);
 	expect(hasReport(['ADMIN'])).toBe(true);
 	expect(hasReport(['MANAGER'])).toBe(true);
 	expect(hasReport(['SALES', 'MANAGER'])).toBe(true);
 	expect(hasReport(['SALES'])).toBe(false);
 	expect(hasReport(['DRIVER'])).toBe(false);
 	expect(hasReport(['WAREHOUSE'])).toBe(false);
-	expect(findPageLabel('/reportes/entrega-efectivo')).toBe('Entregas de efectivo');
+	expect(findPageLabel('/reportes/efectivo')).toBe('Entregas de efectivo');
 });

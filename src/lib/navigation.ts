@@ -1,19 +1,15 @@
 import type { ComponentProps } from 'svelte';
 import { resolve } from '$app/paths';
 import type Icon from '$lib/components/Icon.svelte';
-import { hasCashTab, holdsAnyRole, POLICIES, type Policy, type Role } from '$lib/roles';
+import { holdsAnyRole, POLICIES, type Policy, type Role } from '$lib/roles';
 
 type IconName = ComponentProps<typeof Icon>['name'];
 
-/**
- * A page of the menu tree, with the policy its route lets in; without `policy`, every login. A
- * page whose rule isn't one policy names it in `isOpenTo` instead.
- */
+/** A page of the menu tree, with the policy its route lets in; without `policy`, every login. */
 type MenuPage = {
 	label: string;
 	href: string;
 	policy?: Policy;
-	isOpenTo?: (roles: readonly Role[]) => boolean;
 };
 
 /**
@@ -69,15 +65,8 @@ const MENU: MenuParent[] = [
 		children: [
 			{ label: 'Cuentas de cobro', href: resolve('/cuentas-de-cobro'), policy: 'receivables' },
 			{ label: 'Movimiento', href: resolve('/caja/registrar'), policy: 'managesCash' },
-			{ label: 'Entrega de efectivo', href: resolve('/entrega-efectivo'), policy: 'managesCash' }
+			{ label: 'Efectivo por entregar', href: resolve('/efectivo'), policy: 'readsCashTab' }
 		]
-	},
-	// The managers are the drawer: they hold no cash for the company.
-	{
-		label: 'Efectivo por entregar',
-		icon: 'wallet',
-		page: { href: resolve('/efectivo'), isOpenTo: hasCashTab },
-		children: []
 	},
 	{
 		label: 'Nómina',
@@ -97,7 +86,7 @@ const MENU: MenuParent[] = [
 			{ label: 'Movimientos caja', href: resolve('/caja'), policy: 'reports' },
 			{
 				label: 'Entregas de efectivo',
-				href: resolve('/reportes/entrega-efectivo'),
+				href: resolve('/reportes/efectivo'),
 				policy: 'managesCash'
 			},
 			{
@@ -128,10 +117,7 @@ const MENU: MenuParent[] = [
 	{ label: 'Ayuda', icon: 'help', page: { href: resolve('/ayuda') }, children: [] }
 ];
 
-function canOpen(page: Pick<MenuPage, 'policy' | 'isOpenTo'>, roles: readonly Role[]): boolean {
-	if (undefined !== page.isOpenTo) {
-		return page.isOpenTo(roles);
-	}
+function canOpen(page: Pick<MenuPage, 'policy'>, roles: readonly Role[]): boolean {
 	return undefined === page.policy || holdsAnyRole(roles, POLICIES[page.policy]);
 }
 

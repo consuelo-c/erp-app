@@ -2,17 +2,16 @@ import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Role } from '$lib/roles';
-import type { Actor } from '../actor';
+import { ROLE_REFUSED, type Actor } from '../actor';
 import { ADMIN, createFixture, MANAGER, TEST_PASSWORD, TEST_PEPPER } from '../db/fixture';
 import { recordMovement, recordOffset } from './cash';
 import {
 	DEPOSITS_CUTOVER,
 	findDepositHolder,
 	getCashStatement,
-	getHandoverChoices,
+	getHandoverForm,
 	getPersonWithTab,
 	getStatementOpeningRange,
-	listGivers,
 	listHandoverPeople,
 	listHandovers,
 	listHoldingPeople,
@@ -159,6 +158,43 @@ test('Por entregar is all-time, whatever the range, less every handover', async 
 	expect(statement?.pending).toBe(200000);
 });
 
+// Before the range: $680.000 collected on Nov 2. In it: $600.000 handed over on Nov 3, $120.000
+// collected today.
+async function tabAcrossNovember(): Promise<void> {
+	const orderId = await onTheRoad();
+	await collect(driver, orderId, { movement_date: '2026-11-02' });
+	await addHandover({ person: driver, amount: 600000, date: '2026-11-03' });
+	await collect(driver, orderId, { amount: '120.000' });
+}
+
+test('the breakdown runs from what the person held the day before Desde to Por entregar today', async () => {
+	await tabAcrossNovember();
+	const range = { employee_id: driver.employeeId, from: '2026-11-03', to: '2026-11-20' };
+	expect((await getCashStatement(db, range, driver))?.breakdown).toEqual({
+		openingDate: '2026-11-02',
+		opening: 680000,
+		movements: 120000,
+		handovers: -600000,
+		closing: 200000,
+		closingDate: null
+	});
+});
+
+test('a range ending before today closes the breakdown on Hasta, not on Por entregar', async () => {
+	await tabAcrossNovember();
+	const range = { employee_id: driver.employeeId, from: '2026-11-03', to: '2026-11-10' };
+	const statement = await getCashStatement(db, range, driver);
+	expect(statement?.pending).toBe(200000);
+	expect(statement?.breakdown).toEqual({
+		openingDate: '2026-11-02',
+		opening: 680000,
+		movements: 0,
+		handovers: -600000,
+		closing: 80000,
+		closingDate: '2026-11-10'
+	});
+});
+
 test("the range lists the person's movements grouped by order, transfers marked as not counting", async () => {
 	const first = await onTheRoad({ deposit_amount: 300000 });
 	const second = await onTheRoad();
@@ -184,10 +220,12 @@ test("the range lists the person's movements grouped by order, transfers marked 
 					amount: 300000,
 					movementDate: '2026-11-20',
 					receiptNumber: 3,
-					isCounted: false,
+					counted: null,
+					keptAs: null,
 					isDeposit: false,
 					description: null,
-					recordedBy: driver.username
+					recordedBy: driver.username,
+					corrects: null
 				}
 			]
 		},
@@ -202,10 +240,12 @@ test("the range lists the person's movements grouped by order, transfers marked 
 					amount: 90000,
 					movementDate: '2026-11-20',
 					receiptNumber: 2,
-					isCounted: true,
+					counted: 90000,
+					keptAs: null,
 					isDeposit: false,
 					description: null,
-					recordedBy: driver.username
+					recordedBy: driver.username,
+					corrects: null
 				}
 			]
 		}
@@ -282,6 +322,22 @@ test('a non-manager reads only their own tab; the manager reads anyone who has o
 });
 
 const tabOf = (actor: Actor) => ({ ...today(), employee_id: actor.employeeId });
+
+test("a statement's «Registrar entrega» is the drawer's and a Sales rep's, and says whose own it is", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	expect(await getCashStatement(db, today(), driver)).toMatchObject({
+		allows: { record: ROLE_REFUSED },
+		isOwn: true
+	});
+	expect(await getCashStatement(db, tabOf(seller), seller)).toMatchObject({
+		allows: { record: null },
+		isOwn: true
+	});
+	expect(await getCashStatement(db, today(), MANAGER)).toMatchObject({
+		allows: { record: null },
+		isOwn: false
+	});
+});
 
 test('managers and admins have no tab, nor does the warehouse, which takes no cash', async () => {
 	const manager = await fixture.employee({ roles: ['MANAGER'] });
@@ -425,10 +481,12 @@ test('an expense «Pagado por» the person comes off their tab and shows in thei
 				amount: -85000,
 				movementDate: '2026-11-20',
 				receiptNumber: 1,
-				isCounted: true,
+				counted: -85000,
+				keptAs: null,
 				isDeposit: false,
 				description: 'Compra de jabón y desinfectante',
-				recordedBy: 'manager'
+				recordedBy: 'manager',
+				corrects: null
 			}
 		]
 	});
@@ -458,6 +516,28 @@ test('the offset of an expense «Pagado por» the person lands on their tab and 
 	]);
 });
 
+test('a correction names the receipt it corrects; the original stays in the list', async () => {
+	await collect(driver, await onTheRoad());
+	const expense = await recordMovement(db, supplies(), MANAGER);
+	await recordOffset(
+		db,
+		{
+			reverses_id: String(expense.ok ? expense.id : 0),
+			description: 'Corrige el comprobante de egreso # 0001',
+			payee: 'Almacén Éxito Laureles',
+			payment_method: 'CASH',
+			movement_date: '2026-11-20'
+		},
+		MANAGER
+	);
+	const statement = await getCashStatement(db, today(), driver);
+	expect(statement?.groups.flatMap(({ movements }) => movements)).toMatchObject([
+		{ id: 3, amount: 85000, corrects: { receiptNumber: 1, amount: -85000 } },
+		{ id: 2, amount: -85000, corrects: null },
+		{ id: 1, corrects: null }
+	]);
+});
+
 test('an expense without «Pagado por» leaves every tab unchanged', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Diana Zuluaga' });
 	await collect(driver, await onTheRoad());
@@ -477,7 +557,7 @@ async function reportLostChair(orderId: number) {
 	return reportIncident(db, input, driver);
 }
 
-// From the cutover on, a cash deposit is tracked order by order: Depósitos en poder.
+// From the cutover on, a cash deposit is tracked order by order: Depósitos de clientes.
 const AFTER_CUTOVER = { movement_date: DEPOSITS_CUTOVER };
 const tabAfterCutover = (actor: Actor) => ({
 	employee_id: actor.employeeId,
@@ -496,7 +576,7 @@ async function depositCollected(actor: Actor): Promise<number> {
 	return orderId;
 }
 
-test("a cash deposit from the cutover on leaves its collector's Efectivo por entregar for their Depósitos en poder, by order", async () => {
+test("a cash deposit from the cutover on leaves its collector's Efectivo por entregar for their Depósitos de clientes, by order", async () => {
 	const orderId = await depositCollected(driver);
 	await collect(driver, orderId, AFTER_CUTOVER);
 	const statement = await getCashStatement(db, tabAfterCutover(driver), driver);
@@ -506,21 +586,21 @@ test("a cash deposit from the cutover on leaves its collector's Efectivo por ent
 		deposits: [{ orderId, clientName: expect.any(String), amount: 300000 }]
 	});
 	expect(
-		statement?.groups[0].movements.map(({ concept, isCounted, isDeposit }) => ({
+		statement?.groups[0].movements.map(({ concept, counted, isDeposit }) => ({
 			concept,
-			isCounted,
+			counted,
 			isDeposit
 		}))
 	).toEqual([
-		{ concept: 'INSTALLMENT', isCounted: true, isDeposit: false },
-		{ concept: 'SECURITY_DEPOSIT', isCounted: false, isDeposit: true }
+		{ concept: 'INSTALLMENT', counted: 680000, isDeposit: false },
+		{ concept: 'SECURITY_DEPOSIT', counted: null, isDeposit: true }
 	]);
 	expect(await listPeopleWithTab(db, MANAGER)).toEqual([
 		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 680000, depositsHeld: 300000 }
 	]);
 });
 
-test('a deposit given back in cash by its holder leaves Depósitos en poder and Efectivo por entregar as they were', async () => {
+test('a deposit given back in cash by its holder leaves Depósitos de clientes and Efectivo por entregar as they were', async () => {
 	const orderId = await depositCollected(driver);
 	await fixture.advanceTo(orderId, 'OUT_FOR_PICKUP');
 	await collect(driver, orderId, {
@@ -555,11 +635,54 @@ test("a deposit given back by transfer, or kept for a cobro por novedad, becomes
 		description: 'Silla perdida',
 		amount: '80.000'
 	});
-	expect(await getCashStatement(db, tabAfterCutover(driver), driver)).toMatchObject({
+	const statement = await getCashStatement(db, tabAfterCutover(driver), driver);
+	expect(statement).toMatchObject({
 		pending: 380000,
 		depositsHeld: 220000,
 		deposits: [{ orderId: kept, amount: 220000 }]
 	});
+	const keptRows = statement?.groups
+		.flatMap(({ movements }) => movements)
+		.filter(({ keptAs }) => null !== keptAs)
+		.map(({ keptAs, counted }) => ({ keptAs, counted }));
+	expect(keptRows).toEqual([
+		{ keptAs: 'RETAINED', counted: 80000 },
+		{ keptAs: 'TRANSFER', counted: 300000 }
+	]);
+});
+
+test("a deposit refunded by transfer counts on its holder's statement, entering Por entregar", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	const orderId = await onTheRoad({ deposit_amount: 50000 });
+	await collect(seller, orderId, {
+		...AFTER_CUTOVER,
+		concept: 'SECURITY_DEPOSIT',
+		amount: '50.000'
+	});
+	const before = await getCashStatement(db, tabAfterCutover(seller), seller);
+	expect(before).toMatchObject({ pending: 0, depositsHeld: 50000 });
+	await fixture.advanceTo(orderId, 'OUT_FOR_PICKUP');
+	await collect(driver, orderId, {
+		...AFTER_CUTOVER,
+		concept: 'DEPOSIT_REFUND',
+		amount: '50.000',
+		payment_method: 'TRANSFER',
+		bank_account: 'Bancolombia 123'
+	});
+	const statement = await getCashStatement(db, tabAfterCutover(seller), seller);
+	expect(statement).toMatchObject({ pending: 50000, depositsHeld: 0 });
+	expect(statement?.groups[0].movements).toMatchObject([
+		{ concept: 'DEPOSIT_REFUND', amount: -50000, counted: 50000, keptAs: 'TRANSFER' },
+		{ concept: 'SECURITY_DEPOSIT', counted: null, keptAs: null }
+	]);
+	const rows = statement!.groups.flatMap(({ movements }) => movements);
+	const rowsSum = rows.reduce((total, { counted }) => total + (counted ?? 0), 0);
+	const { opening, movements, handovers, closing } = statement!.breakdown;
+	expect(movements).toBe(50000);
+	expect(rowsSum).toBe(movements);
+	expect(opening + movements + handovers).toBe(closing);
+	const recorder = await getCashStatement(db, tabAfterCutover(driver), driver);
+	expect(recorder?.groups[0].movements).toMatchObject([{ counted: null, keptAs: null }]);
 });
 
 test('only the holder gives a deposit back in cash; one in the drawer, only the manager or admin; by transfer, anyone who may', async () => {
@@ -634,7 +757,7 @@ test("a deposit collected before the cutover keeps the old rule after it: its ca
 	expect(await getCashStatement(db, tabAfterCutover(driver), driver)).toMatchObject({
 		pending: 0,
 		depositsHeld: 0,
-		groups: [{ movements: [{ concept: 'DEPOSIT_REFUND', isCounted: true, isDeposit: false }] }]
+		groups: [{ movements: [{ concept: 'DEPOSIT_REFUND', counted: -300000, isDeposit: false }] }]
 	});
 });
 
@@ -648,7 +771,7 @@ test("an offset dated after the cutover follows its deposit's side: one collecte
 	expect(await recordOffset(db, offset, MANAGER)).toMatchObject({ ok: true });
 	const statement = await getCashStatement(db, tabAfterCutover(driver), driver);
 	expect(statement).toMatchObject({ pending: 0, depositsHeld: 0 });
-	expect(statement?.groups[0].movements).toMatchObject([{ isCounted: true, isDeposit: false }]);
+	expect(statement?.groups[0].movements).toMatchObject([{ counted: -300000, isDeposit: false }]);
 });
 
 test("one person's tab opens by employee id; the drawer's and an unreadable id don't", async () => {
@@ -663,7 +786,7 @@ test("one person's tab opens by employee id; the drawer's and an unreadable id d
 	expect(await getPersonWithTab(db, 'carlos', MANAGER)).toBeNull();
 });
 
-test("the entregas list's «Persona» names every giver and receiver once; the drawer's form starts on the manager", async () => {
+test("the entregas list's «Persona» names every giver and receiver once", async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	const manager = await theManager();
 	expect(await listHandoverPeople(db, MANAGER)).toEqual([
@@ -671,10 +794,6 @@ test("the entregas list's «Persona» names every giver and receiver once; the d
 		{ employeeId: driver.employeeId, name: 'Carlos Ospina' },
 		{ employeeId: manager.employeeId, name: 'Gloria Cárdenas' }
 	]);
-	expect(await getHandoverChoices(db, manager)).toMatchObject({
-		defaultReceiver: manager.employeeId
-	});
-	expect(await getHandoverChoices(db, ADMIN)).toMatchObject({ defaultReceiver: null });
 });
 
 test('a login reassigned to a new hire starts them on an empty tab; the old employee keeps what they hold', async () => {
@@ -862,38 +981,46 @@ test("the order's timeline names who received its deposit", async () => {
 	});
 });
 
-test('«Entregó» lists the drivers and Sales reps holding cash or deposits, the receiver aside, each with their deposits', async () => {
+test('«De» lists the drivers and Sales reps holding cash or deposits, the receiver aside, each with their deposits', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	const otherSeller = await fixture.employee({ roles: ['SALES'], full_name: 'Beatriz Gómez' });
 	await fixture.employee({ roles: ['DRIVER'], full_name: 'Diego Arango' });
 	const orderId = await depositCollected(driver);
 	await collect(seller, await onTheRoad(), AFTER_CUTOVER);
 	await collect(otherSeller, await onTheRoad(), AFTER_CUTOVER);
-	expect(await listGivers(db, seller)).toEqual([
-		{
-			employeeId: otherSeller.employeeId,
-			name: 'Beatriz Gómez',
-			pending: 680000,
-			depositsHeld: 0,
-			deposits: []
-		},
-		{
-			employeeId: driver.employeeId,
-			name: 'Carlos Ospina',
-			pending: 0,
-			depositsHeld: 300000,
-			deposits: [{ orderId, clientName: expect.any(String), amount: 300000 }]
-		}
+	const sellersForm = await getHandoverForm(db, { employee_id: String(driver.employeeId) }, seller);
+	expect(sellersForm.givers).toEqual([
+		{ employeeId: otherSeller.employeeId, name: 'Beatriz Gómez', pending: 680000, depositsHeld: 0 },
+		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 0, depositsHeld: 300000 }
 	]);
-	expect((await listGivers(db, MANAGER)).map(({ name }) => name)).toEqual([
+	expect(sellersForm.giver?.deposits).toMatchObject([{ orderId, amount: 300000 }]);
+	const managersForm = await getHandoverForm(db, {}, MANAGER);
+	expect(managersForm.givers.map(({ name }) => name)).toEqual([
 		'Ana Restrepo',
 		'Beatriz Gómez',
 		'Carlos Ospina'
 	]);
-	expect(await statusOf(listGivers(db, driver))).toBe(403);
+	expect(managersForm.giver?.name).toBe('Ana Restrepo');
+	expect(await statusOf(getHandoverForm(db, {}, driver))).toBe(403);
 });
 
-test('«Recibió» offers the Sales reps, the manager and the admin on payroll, by name; never a driver', async () => {
+test('`back` follows the giver asked for, stays when none is, and is dropped when unreadable', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	await depositCollected(driver);
+	await collect(seller, await onTheRoad(), AFTER_CUTOVER);
+	const back = async (input: Record<string, unknown>, actor: Actor = MANAGER) =>
+		(await getHandoverForm(db, input, actor)).back;
+	expect(await back({})).toBeNull();
+	expect(await back({ back: 'https://evil.test' })).toBeNull();
+	expect(await back({ back: String(driver.employeeId) })).toBe(driver.employeeId);
+	expect(
+		await back({ employee_id: String(seller.employeeId), back: String(driver.employeeId) })
+	).toBe(seller.employeeId);
+	expect(await back({ employee_id: String(seller.employeeId) })).toBeNull();
+	expect(await back({ back: String(seller.employeeId) }, seller)).toBe(seller.employeeId);
+});
+
+test('«A» offers the Sales reps, the manager and the admin on payroll, by name; never a driver', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	const manager = await theManager();
 	await fixture.employee({ roles: ['SALES', 'DRIVER'] });
@@ -1007,11 +1134,45 @@ test('the summary lists the drivers and Sales reps holding cash or deposits now,
 	await fixture.employee({ roles: ['DRIVER'], full_name: 'Diego Arango' });
 	await depositCollected(seller);
 	await collect(driver, await onTheRoad(), { movement_date: '2026-11-01' });
-	expect(await listHoldingPeople(db, MANAGER)).toEqual([
-		{ employeeId: seller.employeeId, name: 'Ana Restrepo', pending: 0, depositsHeld: 300000 },
-		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 680000, depositsHeld: 0 }
-	]);
-	expect(await statusOf(listHoldingPeople(db, seller))).toBe(403);
+	expect(await listHoldingPeople(db, MANAGER)).toEqual({
+		people: [
+			{
+				employeeId: seller.employeeId,
+				name: 'Ana Restrepo',
+				pending: 0,
+				depositsHeld: 300000,
+				total: 300000
+			},
+			{
+				employeeId: driver.employeeId,
+				name: 'Carlos Ospina',
+				pending: 680000,
+				depositsHeld: 0,
+				total: 680000
+			}
+		],
+		totals: { pending: 680000, depositsHeld: 300000, total: 980000 },
+		allows: { record: null }
+	});
+});
+
+test('a driver or Sales rep reads only their own row on the summary, even at $0; the warehouse none', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	const warehouse = await fixture.employee({ roles: ['WAREHOUSE'] });
+	await depositCollected(seller);
+	expect(await listHoldingPeople(db, driver)).toMatchObject({
+		people: [{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 0, depositsHeld: 0 }],
+		totals: { pending: 0, depositsHeld: 0, total: 0 },
+		allows: { record: ROLE_REFUSED }
+	});
+	expect(await listHoldingPeople(db, seller)).toMatchObject({
+		people: [
+			{ employeeId: seller.employeeId, name: 'Ana Restrepo', pending: 0, depositsHeld: 300000 }
+		],
+		totals: { pending: 0, depositsHeld: 300000, total: 300000 },
+		allows: { record: null }
+	});
+	expect(await statusOf(listHoldingPeople(db, warehouse))).toBe(403);
 });
 
 // Today, in these tests, is Friday 2026-11-20.
@@ -1062,9 +1223,16 @@ test('a Total that dipped to $0 by deposits alone counts as a zero', async () =>
 	expect(await openingRange(driver)).toEqual({ from: '2026-12-09', to: '2026-12-10' });
 });
 
-test('the opening range is only for the drawer', async () => {
+test("a driver's own statement opens since they last held nothing; someone else's doesn't open for them", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	await collect(driver, await onTheRoad(), { movement_date: '2026-11-17' });
+	const range = (employeeId: number | null) =>
+		getStatementOpeningRange(db, { employee_id: employeeId }, driver);
+	expect(await range(driver.employeeId)).toEqual({ from: '2026-11-17', to: '2026-11-20' });
+	expect(await range(seller.employeeId)).toBeNull();
+	const warehouse = await fixture.employee({ roles: ['WAREHOUSE'] });
 	expect(
-		await statusOf(getStatementOpeningRange(db, { employee_id: driver.employeeId }, driver))
+		await statusOf(getStatementOpeningRange(db, { employee_id: driver.employeeId }, warehouse))
 	).toBe(403);
 });
 
@@ -1084,4 +1252,53 @@ test("a Total that closed at $0 on a day only the drawer's back-dated refund of 
 		movement_date: '2026-12-09'
 	});
 	expect(await openingRange(driver)).toEqual({ from: '2026-12-10', to: '2026-12-11' });
+});
+
+test("the entrega form reads the giver's all-time figures and every deposit they hold; a range asked for is ignored", async () => {
+	vi.setSystemTime(new Date('2026-12-10T17:00:00Z'));
+	const older = await depositCollected(driver);
+	const newer = await onTheRoad({ deposit_amount: 200000 });
+	const deposit = { concept: 'SECURITY_DEPOSIT', amount: '200.000', movement_date: '2026-12-09' };
+	await collect(driver, newer, deposit);
+	await collect(driver, newer, { movement_date: '2026-11-16', amount: '150.000' });
+	const input = { employee_id: String(driver.employeeId), from: '2026-12-09', to: '2026-12-09' };
+	expect((await getHandoverForm(db, input, MANAGER)).giver).toStrictEqual({
+		employeeId: driver.employeeId,
+		name: 'Carlos Ospina',
+		pending: 150000,
+		depositsHeld: 500000,
+		deposits: [
+			{ orderId: older, clientName: expect.any(String), amount: 300000 },
+			{ orderId: newer, clientName: expect.any(String), amount: 200000 }
+		]
+	});
+});
+
+test('a Sales rep gets no «A» choices; a manager gets them, starting on themselves when on payroll', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	const manager = await theManager();
+	await collect(driver, await onTheRoad());
+	expect(await getHandoverForm(db, {}, seller)).toMatchObject({
+		receivers: null,
+		defaultReceiver: null,
+		giver: { employeeId: driver.employeeId }
+	});
+	expect(await getHandoverForm(db, {}, manager)).toMatchObject({
+		receivers: [
+			{ employeeId: seller.employeeId, name: 'Ana Restrepo' },
+			{ employeeId: manager.employeeId, name: 'Gloria Cárdenas' }
+		],
+		defaultReceiver: manager.employeeId
+	});
+	expect(await getHandoverForm(db, {}, ADMIN)).toMatchObject({ defaultReceiver: null });
+});
+
+test("a giver who isn't a «De» choice starts the form on the first one; with none, there is no giver", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	expect(await getHandoverForm(db, {}, MANAGER)).toMatchObject({ givers: [], giver: null });
+	await collect(driver, await onTheRoad());
+	const input = { employee_id: String(seller.employeeId) };
+	expect((await getHandoverForm(db, input, MANAGER)).giver).toMatchObject({
+		employeeId: driver.employeeId
+	});
 });

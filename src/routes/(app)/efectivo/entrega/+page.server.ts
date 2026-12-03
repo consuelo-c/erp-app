@@ -5,28 +5,32 @@ import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
 import {
-	getHandoverChoices,
+	getHandoverForm,
 	getPersonWithTab,
 	recordHandover
 } from '$lib/server/services/cash-handovers';
-import { readHandoverPayload } from '../../efectivo/handover-payload';
+import { readHandoverPayload } from '../handover-payload';
 import type { Actions, PageServerLoad } from './$types';
 
-// `?persona=` pre-selects «Entregó»: the person whose tab the manager was reading.
+// «Registrar entrega»: a manager or admin picks De and A; a Sales rep receives her own, so A isn't
+// asked. `?de=` is the giver, the first when missing; `?volver=` is the statement the form was opened from, following «De».
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
-	requireRole(locals.user, POLICIES.managesCash);
+	requireRole(locals.user, POLICIES.receivesHandovers);
+	const input = {
+		employee_id: url.searchParams.get('de'),
+		back: url.searchParams.get('volver')
+	};
 	return {
 		today: getTodaysDate(),
-		...(await getHandoverChoices(getDb(platform), locals.user)),
-		chosen: url.searchParams.get('persona')
+		...(await getHandoverForm(getDb(platform), input, locals.user))
 	};
 };
 
 export const actions: Actions = {
-	// Saved, the manager goes back where the form was opened: the statement it posts in `volver`
-	// while it still opens (a gone login handed in everything, and it doesn't), else the table.
+	// Saved, back where the form was opened: the statement it posts in `volver` while it still opens
+	// (a gone login handed in everything, and it doesn't), else the table.
 	default: async ({ locals, platform, request }) => {
-		requireRole(locals.user, POLICIES.managesCash);
+		requireRole(locals.user, POLICIES.receivesHandovers);
 		const db = getDb(platform);
 		const formData = await request.formData();
 		const result = await recordHandover(db, readHandoverPayload(formData), locals.user);
@@ -37,8 +41,8 @@ export const actions: Actions = {
 		redirect(
 			303,
 			null === person
-				? resolve('/(app)/entrega-efectivo')
-				: resolve('/(app)/entrega-efectivo/[persona]', { persona: String(person.employeeId) })
+				? resolve('/(app)/efectivo')
+				: resolve('/(app)/efectivo/[persona]', { persona: String(person.employeeId) })
 		);
 	}
 };

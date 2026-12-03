@@ -10,7 +10,7 @@ import { createMemoryD1 } from './memory-d1';
 import { MANAGER } from './fixture';
 import { openWeek } from '../services/payroll';
 import { getCashBook, movementSchema } from '../services/cash';
-import { listHandovers, listHoldingPeople } from '../services/cash-handovers';
+import { getCashStatement, listHandovers, listHoldingPeople } from '../services/cash-handovers';
 import { SETTINGS } from '$lib/settings';
 import { contactAttributesSchema, isAutoDocument } from '../services/contacts';
 import { employeeAttributesSchema } from '../services/employees';
@@ -166,7 +166,7 @@ test('loads a login per role, each on its employee, with no password', async () 
 	}
 });
 
-test('every row is created by system and writes no events', () => {
+test("every row is created by system and writes no events but the tracked deposits' three", () => {
 	const tables = [
 		'products',
 		'contacts',
@@ -182,7 +182,12 @@ test('every row is created by system and writes no events', () => {
 	for (const row of tables.flatMap(readAll)) {
 		expect([row.created_by, row.updated_by]).toEqual(['system', 'system']);
 	}
-	expect(database.prepare('select count(*) as count from events').get()).toEqual({ count: 0 });
+	const events = database
+		.prepare('select entity_type, entity_id, action, actor_username from events order by id')
+		.all();
+	expect(
+		events.map((event) => [event.entity_type, event.entity_id, event.action, event.actor_username])
+	).toEqual([20, 21, 22].map((id) => ['CASH_MOVEMENT', id, 'CREATED', 'system']));
 });
 
 test('loads five employees on their own contacts: four employed with a login, one who left', () => {
@@ -574,8 +579,36 @@ test('twenty-two entregas fill two pages of October, and Luis and Natalia still 
 	expect(list.totals).toEqual({ amount: 1_915_000, depositsAmount: 400_000, total: 2_315_000 });
 	expect(list.handovers.filter((handover) => null === handover.receiver)).toHaveLength(1);
 	const holding = await listHoldingPeople(db, MANAGER);
-	expect(holding.map((person) => [person.name, person.pending])).toEqual([
+	expect(holding.people.map((person) => [person.name, person.pending])).toEqual([
 		['Luis Alberto Mejía', 120_400],
-		['Natalia Cardona', 60_000]
+		['Natalia Cardona', 110_000]
+	]);
+});
+
+test("Natalia's tab: #1025's deposit, refunded by transfer, is $50.000 por entregar; she holds #1027's", async () => {
+	const db = openSeededD1();
+	const natalia = database
+		.prepare(
+			"select employees.id from employees join contacts on contacts.id = employees.contact_id where contacts.document_id = '1037598420'"
+		)
+		.get();
+	const statement = await getCashStatement(
+		db,
+		{ employee_id: natalia?.id, from: '2026-12-07', to: '2026-12-08' },
+		MANAGER
+	);
+	expect(statement).toMatchObject({
+		pending: 110_000,
+		deposits: [{ orderId: 1027, clientName: 'Diana Zuluaga', amount: 50_000 }],
+		depositsHeld: 50_000,
+		breakdown: { opening: 60_000, movements: 50_000, handovers: 0, closing: 110_000 }
+	});
+	const movements = statement?.groups.flatMap((group) => group.movements);
+	expect(
+		movements?.map((movement) => [movement.id, movement.amount, movement.counted, movement.keptAs])
+	).toEqual([
+		[22, 50_000, null, null],
+		[21, -50_000, 50_000, 'TRANSFER'],
+		[20, 50_000, null, null]
 	]);
 });

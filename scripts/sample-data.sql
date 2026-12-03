@@ -1,13 +1,14 @@
 -- Sample data, development only: stock for the catalog products it uses and a retired chair, a few
 -- contacts, five employees, a login per role on four of them, their punches from 10 to 18 October
 -- 2026, fifty-five orders between 1 and 18 October (the brief's three among them), three counts, the
--- orders' and standalone cash movements, twenty-two entregas de efectivo, six quotes, and three
--- cuentas de cobro. Its lines and counts name catalog.sql's products, so it runs after it.
+-- orders' and standalone cash movements (two deposits in December), twenty-two entregas de
+-- efectivo, six quotes, and three cuentas de cobro. Its lines and counts name catalog.sql's
+-- products, so it runs after it.
 -- `npm run db:seed` loads it into the local D1 after settings-defaults.sql and catalog.sql;
 -- deploy.yml never applies it. Idempotent: a product whose name exists, a contact whose document
 -- exists, an employee whose contact exists, a login whose username exists, a punch whose employee and
 -- day exist, or an order, count, movement, entrega, quote or cuenta de cobro whose id exists, is
--- skipped, so a password admin set survives. Writes no events row.
+-- skipped, so a password admin set survives. Writes no events row but the tracked deposits' three.
 -- Every JSON must pass its Zod schema in the services; sample-data.test.ts checks it.
 
 -- The catalog's products the orders use have no inventory row, so they come at 0 units and every
@@ -500,6 +501,9 @@ ON CONFLICT (id) DO NOTHING;
 -- it was billed, counts as paid on Nº 4796.
 -- The cash the conductor (Luis) and the representante (Natalia) took in the field is on their
 -- tabs, `holder_employee_id`, the last column a document; the rest was taken at the drawer.
+-- Natalia took two cash deposits from the deposits cutover on (cash-handovers.ts' DEPOSITS_CUTOVER,
+-- 7 December), so they're tracked in her Depósitos de clientes: #1025's was then refunded by
+-- transfer from the bank, so it became company cash in her Por entregar; she still holds #1027's.
 -- `receipt_number` per sign as the cash service's INSERT works it out, each sign's highest plus one,
 -- here in id order; explicit ids, so a second run finds them and `reverses_id` can name its original.
 INSERT INTO cash_movements (id, concept, payment_method, amount, movement_date, entity_type, entity_id, payee, attributes, reverses_id, receipt_number, created_at, created_by, updated_at, updated_by)
@@ -529,16 +533,29 @@ FROM (VALUES
 	(16, 'OTHER_EXPENSE', 'CASH', -85000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega"}', NULL, '1037598420'),
 	(17, 'OTHER_EXPENSE', 'TRANSFER', -320000, '2026-10-20', NULL, NULL, 'EPM', '{"description":"Servicios públicos de la bodega, septiembre","bank_account":"Convenio EPM 0045821"}', NULL, NULL),
 	(18, 'INSTALLMENT', 'TRANSFER', 770000, '2026-10-12', 'ORDER', 1073, 'Postobón S.A.', '{"bank_account":"Bancolombia","receivable_id":4795,"receivable_payment":"sample-4795-1"}', NULL, NULL),
-	(19, 'INSTALLMENT', 'TRANSFER', 300000, '2026-10-13', 'ORDER', 1074, 'Postobón S.A.', '{"bank_account":"Bancolombia"}', NULL, NULL)
+	(19, 'INSTALLMENT', 'TRANSFER', 300000, '2026-10-13', 'ORDER', 1074, 'Postobón S.A.', '{"bank_account":"Bancolombia"}', NULL, NULL),
+	(20, 'SECURITY_DEPOSIT', 'CASH', 50000, '2026-12-07', 'ORDER', 1025, 'Carolina Gómez Vélez', '{}', NULL, '1037598420'),
+	(21, 'DEPOSIT_REFUND', 'TRANSFER', -50000, '2026-12-08', 'ORDER', 1025, 'Carolina Gómez Vélez', '{"bank_account":"Davivienda ahorros 4588-2231-07"}', NULL, NULL),
+	(22, 'SECURITY_DEPOSIT', 'CASH', 50000, '2026-12-08', 'ORDER', 1027, 'Diana Zuluaga', '{}', NULL, '1037598420')
 ) AS sample
 WHERE NOT EXISTS (SELECT 1 FROM cash_movements WHERE cash_movements.id = sample.column1)
 ORDER BY column1;
 
+-- Who holds a tracked deposit goes by the order things were recorded in, each row's `CREATED`
+-- event, so the tracked deposits' movements get theirs, in id order: #1025's refund then finds
+-- Natalia holding its deposit. Skipped when the movement already has one.
+INSERT INTO events (entity_type, entity_id, action, actor_username, actor_kind, after, created_at)
+SELECT 'CASH_MOVEMENT', id, 'CREATED', 'system', 'system', '{}', unixepoch()
+FROM cash_movements
+WHERE id IN (20, 21, 22) AND NOT EXISTS (SELECT 1 FROM events WHERE 'CASH_MOVEMENT' = events.entity_type
+	AND events.entity_id = cash_movements.id AND 'CREATED' = events.action)
+ORDER BY id;
+
 -- Twenty-two entregas from Friday 9 to Thursday 15 October, two pages in a month's range: Luis hands
 -- his tab to Gloria, the manager (the drawer), or to Natalia, who passes hers on; one, before receivers
 -- were named, has none, so it reads «Caja». #1043's deposit rides two of them, Luis → Natalia →
--- Gloria. That deposit predates the deposits cutover, so it only shows in the list: no Depósitos en
--- poder follow it. Luis keeps $120.400 and Natalia $60.000 por entregar. Givers and receivers are
+-- Gloria. That deposit predates the deposits cutover, so it only shows in the list: no Depósitos de
+-- clientes follow it. Luis keeps $120.400 and Natalia $60.000 por entregar. Givers and receivers are
 -- looked up by document; explicit ids, so a second run finds them.
 INSERT INTO cash_handovers (id, employee_id, amount, handover_date, note, attributes, created_at, created_by, updated_at, updated_by)
 SELECT column1,

@@ -9,10 +9,11 @@ import {
 } from '$lib/server/services/cash-handovers';
 import type { PageServerLoad } from './$types';
 
-// One person's tab, as the manager reads it from who holds what. The range lives in the URL,
-// `?desde=` and `?hasta=`; a missing end is the opening range's: since the person last held nothing.
+// One person's tab, the same for every role: a non-manager reads only their own. The range lives in
+// the URL, `?desde=` and `?hasta=`; a missing end is the opening range's: since the person last held
+// nothing.
 export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
-	requireRole(locals.user, POLICIES.managesCash);
+	requireRole(locals.user, POLICIES.readsCashTab);
 	const db = getDb(platform);
 	const [person, opening] = await Promise.all([
 		getPersonWithTab(db, params.persona, locals.user),
