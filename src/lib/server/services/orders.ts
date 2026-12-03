@@ -13,6 +13,7 @@ import {
 	FEE_SOURCES,
 	isEditableStatus,
 	isLegalTransition,
+	isOtherProduct,
 	isOrderInflow,
 	isPickupStatus,
 	OPERATIONAL_STATUSES,
@@ -1008,7 +1009,10 @@ export type Shortage = { productId: number; name: string; short: number };
 
 /** What a new order's lines ask more of than its dates have left, checked as it's saved. */
 async function findShortages(db: D1Database, columns: Columns): Promise<Shortage[]> {
-	const items = orderItemsSchema.parse(JSON.parse(columns.order_items));
+	// An other product holds no stock: it's never short.
+	const items = orderItemsSchema
+		.parse(JSON.parse(columns.order_items))
+		.filter((item) => !isOtherProduct(item));
 	const availability = await queryAvailability(db, {
 		order_id: null,
 		delivery_date: columns.delivery_date,

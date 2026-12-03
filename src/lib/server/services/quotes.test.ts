@@ -729,6 +729,15 @@ test('«Duplicar» keeps «por acordar», and leaves inactive products out, nami
 	expect(copy?.removed).toEqual(['Mesa redonda 10 puestos', 'Silla Rimax']);
 });
 
+test('«Duplicar» keeps an other-product line as it was typed, charged once', async () => {
+	const aguardiente = { product_id: -1, name: 'Aguardiente', qty: 10, unit_price: 50000 };
+	const items = [quote1043.quote_items[0], aguardiente];
+	const id = await fixture.quote({ ...quote1043, quote_items: items });
+	const copy = await getQuoteDuplicate(db, id, SALES);
+	expect(copy?.draft.items[1]).toEqual({ ...aguardiente, list_price: 50000, line_total: 500000 });
+	expect(copy?.removed).toEqual([]);
+});
+
 test("«Duplicar» carries the discount's percentage", async () => {
 	const id = await fixture.quote(quote1043);
 	await fixture.editProduct(TIFFANY, { active: 'off' });

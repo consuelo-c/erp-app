@@ -28,6 +28,7 @@
 	import {
 		discountLabel,
 		isIncidentReportable,
+		isOtherProduct,
 		isPickupStatus,
 		nextOperationalStatus,
 		type OperationalStatus
@@ -208,7 +209,9 @@
 {#snippet lineName(item: Item)}
 	<span>
 		{item.qty} × {item.name}
-		<span class="meta">{formatPesos(item.unit_price)} c/u · {days}</span>
+		<span class="meta"
+			>{formatPesos(item.unit_price)} c/u · {isOtherProduct(item) ? 'una vez' : days}</span
+		>
 	</span>
 {/snippet}
 

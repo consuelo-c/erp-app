@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { ClientCandidate } from '$lib/server/services/contacts';
 import {
+	addOtherProduct,
 	draftFrom,
 	draftTotals,
 	emptyDraft,
@@ -249,4 +250,27 @@ test('a 0 % discount is blank, and the totals take the typed percentage of the i
 	const draft = typedDraft({ discountPercent: '100', transport: '$180.000' });
 	expect(draftTotals(draft)).toMatchObject({ discount: 600000, orderTotal: 180000 });
 	expect(draftTotals(typedDraft({ discountPercent: ' ' })).discount).toBe(0);
+});
+
+test('each «Otro producto» picked adds a blank line, numbered below the lowest id', () => {
+	const once = addOtherProduct([LINE]);
+	expect(once).toEqual([LINE, { productId: -1, name: '', listPrice: 0, qty: '1', unitPrice: '' }]);
+	const kept = { ...once[1], productId: -3 };
+	expect(addOtherProduct([LINE, kept]).map((line) => line.productId)).toEqual([7, -3, -4]);
+});
+
+test('an other-product line posts its typed name, charged once in the totals', () => {
+	const aguardiente = {
+		productId: -1,
+		name: ' Aguardiente ',
+		listPrice: 0,
+		qty: '10',
+		unitPrice: '$50.000'
+	};
+	const draft = typedDraft({ rentalDays: '3', discountPercent: '', lines: [LINE, aguardiente] });
+	expect(orderPayloadPart(draft).order_items).toEqual([
+		{ product_id: 7, qty: 120, unit_price: 2500 },
+		{ product_id: -1, name: ' Aguardiente ', qty: 10, unit_price: 50000 }
+	]);
+	expect(draftTotals(draft).lineTotals).toEqual([900000, 500000]);
 });

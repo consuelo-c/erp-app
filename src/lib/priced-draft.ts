@@ -2,7 +2,12 @@ import { formatPesos } from '$lib/format';
 import { parsePesos, parseQuantity } from '$lib/payroll';
 import { formatPhone } from '$lib/phone';
 import { formatWhatsapp } from '$lib/whatsapp';
-import { calculateOrderTotals, roundedDiscountPercent, type OrderTotals } from '$lib/orders';
+import {
+	calculateOrderTotals,
+	isOtherProduct,
+	roundedDiscountPercent,
+	type OrderTotals
+} from '$lib/orders';
 import type { ClientCandidate } from '$lib/server/services/contacts';
 import type { ClientAttributes, OrderItem } from '$lib/server/services/priced-documents';
 
@@ -27,6 +32,15 @@ export function toFormLine(item: OrderItem): FormLine {
 		qty: String(item.qty),
 		unitPrice: formatPesos(item.unit_price)
 	};
+}
+
+/**
+ * «Otro producto» picked: a new line to name and price by hand, with an id below the lowest on the
+ * document, so a saved one keeps its own.
+ */
+export function addOtherProduct(lines: FormLine[]): FormLine[] {
+	const lowest = Math.min(0, ...lines.map((line) => line.productId));
+	return [...lines, { productId: lowest - 1, name: '', listPrice: 0, qty: '1', unitPrice: '' }];
 }
 
 /** «Cliente»: a contact's id, «Cliente nuevo», or none picked yet. */
@@ -130,6 +144,7 @@ export function draftFrom(saved: SavedPricedDocument, isClientBanned: boolean): 
 export function draftTotals(draft: PricedDraft): OrderTotals {
 	return calculateOrderTotals({
 		lines: draft.lines.map((line) => ({
+			product_id: line.productId,
 			qty: parseQuantity(line.qty) || 0,
 			unit_price: parsePesos(line.unitPrice)
 		})),
@@ -196,6 +211,17 @@ function numberOrNull(typed: string): number | null {
 	return isBlank(typed) ? null : parseQuantity(typed);
 }
 
+// A catalog line's name is frozen by the server; an other product's is what was typed.
+function linePayload(line: FormLine) {
+	const name = isOtherProduct({ product_id: line.productId }) ? { name: line.name } : {};
+	return {
+		product_id: line.productId,
+		...name,
+		qty: numberOrNull(line.qty),
+		unit_price: isBlank(line.unitPrice) ? null : parsePesos(line.unitPrice)
+	};
+}
+
 // What both documents post alike. «Cliente nuevo» is a null client; none picked, none posted.
 function sharedPart(draft: PricedDraft) {
 	return {
@@ -204,11 +230,7 @@ function sharedPart(draft: PricedDraft) {
 		client_phone: draft.phone,
 		client_whatsapp: draft.whatsapp,
 		rental_days: numberOrNull(draft.rentalDays),
-		items: draft.lines.map((line) => ({
-			product_id: line.productId,
-			qty: numberOrNull(line.qty),
-			unit_price: isBlank(line.unitPrice) ? null : parsePesos(line.unitPrice)
-		})),
+		items: draft.lines.map(linePayload),
 		discount_percent: isBlank(draft.discountPercent)
 			? undefined
 			: parseQuantity(draft.discountPercent),

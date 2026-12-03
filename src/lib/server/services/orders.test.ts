@@ -2987,3 +2987,70 @@ test('«Cotizar de nuevo» writes nothing; no such order is null; WAREHOUSE and 
 		expect(isHttpError(refusal, 403)).toBe(true);
 	}
 });
+
+const aguardiente = { product_id: -1, name: ' Aguardiente ', qty: 10, unit_price: 50000 };
+
+test('an other-product line saves its typed name and price, charged once, and takes the discount', async () => {
+	const lines = [order1043.order_items[0], aguardiente];
+	const id = await create({ ...order1043, rental_days: 3, order_items: lines });
+	const order = await read(id);
+	expect(order.items).toEqual([
+		expect.objectContaining({ product_id: CHAIRS, line_total: 900000 }),
+		{
+			product_id: -1,
+			name: 'Aguardiente',
+			qty: 10,
+			list_price: 50000,
+			unit_price: 50000,
+			line_total: 500000
+		}
+	]);
+	expect(order).toMatchObject({ itemsTotal: 1400000, discount: 140000 });
+});
+
+test("an other-product line's blank name or missing price is refused on its field; $0 saves", async () => {
+	const refused = [
+		[{ ...aguardiente, name: '  ' }, 'order_items.0.name'],
+		[{ product_id: -1, qty: 1, unit_price: 0 }, 'order_items.0.name'],
+		[{ ...aguardiente, unit_price: null }, 'order_items.0.unit_price']
+	] as const;
+	for (const [line, field] of refused) {
+		const result = await convert({ ...order1043, order_items: [line] });
+		expect(result).toMatchObject({ ok: false, errors: { [field]: expect.any(String) } });
+	}
+	const courtesy = [{ ...aguardiente, unit_price: 0 }];
+	expect(await convert({ ...order1043, order_items: courtesy })).toMatchObject({ ok: true });
+});
+
+test('two other-product lines may share a name; a positive id still has to be an active product', async () => {
+	const twice = [aguardiente, { ...aguardiente, product_id: -2 }];
+	expect(await convert({ ...order1043, order_items: twice })).toMatchObject({ ok: true });
+	const unknown = [{ product_id: 9999, qty: 1, unit_price: 0 }];
+	expect(await convert({ ...order1043, order_items: unknown })).toMatchObject({
+		ok: false,
+		errors: { 'order_items.0.product_id': expect.any(String) }
+	});
+});
+
+test("an edit keeps an other-product line's id; renaming or repricing it reads as a change to it", async () => {
+	const id = await create({ ...order1043, order_items: [aguardiente] });
+	const renamed = { ...aguardiente, name: 'Ron', unit_price: 40000 };
+	await updateOrder(db, { ...order1043, id, order_items: [renamed] }, SALES);
+	expect((await read(id)).items[0]).toMatchObject({
+		product_id: -1,
+		name: 'Ron',
+		list_price: 40000
+	});
+	expect(await getOrderChange(db, { order: id, event: await editId(id) }, SALES)).toEqual([
+		{ label: 'Ron', change: 'Nombre Aguardiente → Ron · Precio $50.000 → $40.000' }
+	]);
+});
+
+test('an other-product line holds no stock: no availability, no shortage', async () => {
+	const lines = [{ ...aguardiente, qty: 100000 }];
+	const dates = { delivery_date: '2026-08-14', pickup_date: '2026-08-16' };
+	const id = await fixture.order({ ...order1043, ...dates, order_items: lines, force: false });
+	expect(id).toEqual(expect.any(Number));
+	const availability = await getAvailability(db, { ...dates, product_ids: null }, SALES);
+	expect(availability.some(({ productId }) => productId < 0)).toBe(false);
+});

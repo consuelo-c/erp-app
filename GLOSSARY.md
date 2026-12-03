@@ -38,6 +38,10 @@ A quote or an order: a client's snapshot, its lines at frozen prices, and the to
 A whole percentage off a **Priced document**'s products, never off its transport; its amount in pesos follows the lines as they change. A discount from before percentages is a fixed amount until the document is next saved.
 _Avoid_: Rebaja, discount in pesos
 
+**Otro producto**:
+A line on a **Priced document** for something the company sells rather than rents (liquor, food), named and priced by hand. It is charged once, not per rental day, and never touches inventory.
+_Avoid_: Generic product, catalog item
+
 **Transportador externo**:
 A carrier the company hires to move an order's products to or from the client. A carrier the client hires isn't one: that trip counts as the client's.
 _Avoid_: Carrier the client hires

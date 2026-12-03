@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
-import { calculateOrderTotals } from '$lib/orders';
+import { calculateOrderTotals, isOtherProduct } from '$lib/orders';
 import {
 	getQuoteState,
 	QUOTE_STATE_SQL,
@@ -594,18 +594,19 @@ async function readActivePrices(
 }
 
 // Each line at today's catalog name and list price, charged at that price and totalled by the one
-// formula; an inactive product's line is left out and named.
+// formula; an inactive product's line is left out and named. An other product has no catalog
+// price: it's kept as it was typed.
 function repriceLines(quote: QuoteDraft, prices: Map<number, CatalogPrice>) {
-	const repriced = quote.items
-		.filter((item) => prices.has(item.product_id))
-		.map((item) => {
-			const { name, rental_price: price } = prices.get(item.product_id) as CatalogPrice;
-			return { ...item, name, list_price: price, unit_price: price };
-		});
+	const isKept = (item: OrderItem) => isOtherProduct(item) || prices.has(item.product_id);
+	const repriced = quote.items.filter(isKept).map((item) => {
+		if (isOtherProduct(item)) {
+			return item;
+		}
+		const { name, rental_price: price } = prices.get(item.product_id) as CatalogPrice;
+		return { ...item, name, list_price: price, unit_price: price };
+	});
 	const items = withLineTotals(repriced, quote.rentalDays);
-	const removed = quote.items
-		.filter((item) => !prices.has(item.product_id))
-		.map((item) => item.name);
+	const removed = quote.items.filter((item) => !isKept(item)).map((item) => item.name);
 	return { items, removed };
 }
 

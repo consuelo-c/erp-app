@@ -134,7 +134,15 @@ test('a valid quote shows, with no session, built for the client: no phone, docu
 		address1: 'Hacienda Fizebad',
 		address2: null,
 		rentalDays: 1,
-		items: [{ name: 'Silla Tiffany dorada', qty: 200, unit_price: 2200, line_total: 440000 }],
+		items: [
+			{
+				name: 'Silla Tiffany dorada',
+				qty: 200,
+				unit_price: 2200,
+				line_total: 440000,
+				isChargedOnce: false
+			}
+		],
 		itemsTotal: 440000,
 		discount: 44000,
 		transportCost: 250000,
