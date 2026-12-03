@@ -165,6 +165,8 @@ export type StatementMovement = {
 	/** What a movement with no order or cuenta de cobro was for. */
 	description: string | null;
 	recordedBy: string;
+	/** A correction's original: the receipt it offsets, named by its amount's sign. */
+	corrects: { receiptNumber: number; amount: number } | null;
 };
 
 /**
@@ -207,10 +209,25 @@ export type CashStatement = {
 	range: DateRange;
 	groups: StatementGroup[];
 	handovers: Handover[];
+	breakdown: StatementBreakdown;
 	/** «Registrar entrega»: null when the actor can record one, else why not. */
 	allows: { record: string | null };
 	/** The actor's own tab: then they're never its «De». */
 	isOwn: boolean;
+};
+
+/**
+ * How Efectivo por entregar went across the range: what the person held the day before Desde, what
+ * the movements and the entregas added, and what they held at its close. `closingDate` is Hasta when
+ * it's before today, null when the close is today's Por entregar.
+ */
+export type StatementBreakdown = {
+	openingDate: string;
+	opening: number;
+	movements: number;
+	handovers: number;
+	closing: number;
+	closingDate: string | null;
 };
 
 /** Whose tab, and the dates its movements and handovers are read between. */
@@ -304,6 +321,8 @@ type MovementRow = {
 	attributes: string;
 	created_by: string;
 	is_deposit: number;
+	corrected_receipt_number: number | null;
+	corrected_amount: number | null;
 };
 
 async function listGroups(
@@ -313,7 +332,11 @@ async function listGroups(
 	const { results } = await db
 		.prepare(
 			`select id, concept, payment_method, amount, movement_date, receipt_number, entity_type,
-				entity_id, reverses_id, attributes, created_by, ${TRACKED_DEPOSIT_SQL} as is_deposit
+				entity_id, reverses_id, attributes, created_by, ${TRACKED_DEPOSIT_SQL} as is_deposit,
+				(select original.receipt_number from cash_movements as original
+					where original.id = cash_movements.reverses_id) as corrected_receipt_number,
+				(select original.amount from cash_movements as original
+					where original.id = cash_movements.reverses_id) as corrected_amount
 			from cash_movements
 			where ${HOLDER_SQL} = ? and movement_date between ? and ?
 			order by movement_date desc, id desc`
@@ -345,21 +368,29 @@ function groupByEntity(rows: MovementRow[]): StatementGroup[] {
 			receivableId,
 			movements: []
 		};
-		group.movements.push({
-			id: row.id,
-			concept: row.concept,
-			paymentMethod: row.payment_method,
-			amount: row.amount,
-			movementDate: row.movement_date,
-			receiptNumber: row.receipt_number,
-			isCounted: 'CASH' === row.payment_method && 0 === row.is_deposit,
-			isDeposit: 1 === row.is_deposit,
-			description: attributes.description ?? null,
-			recordedBy: row.created_by
-		});
+		group.movements.push(toStatementMovement(row, attributes.description ?? null));
 		groups.set(key, group);
 	}
 	return [...groups.values()];
+}
+
+function toStatementMovement(row: MovementRow, description: string | null): StatementMovement {
+	return {
+		id: row.id,
+		concept: row.concept,
+		paymentMethod: row.payment_method,
+		amount: row.amount,
+		movementDate: row.movement_date,
+		receiptNumber: row.receipt_number,
+		isCounted: 'CASH' === row.payment_method && 0 === row.is_deposit,
+		isDeposit: 1 === row.is_deposit,
+		description,
+		recordedBy: row.created_by,
+		corrects:
+			null === row.corrected_receipt_number || null === row.corrected_amount
+				? null
+				: { receiptNumber: row.corrected_receipt_number, amount: row.corrected_amount }
+	};
 }
 
 const RECEIVER_SQL = `json_extract(cash_handovers.attributes, '$.receiver_employee_id')`;
@@ -992,11 +1023,14 @@ async function readStatement(
 	db: D1Database,
 	query: StatementQuery
 ): Promise<Omit<CashStatement, 'allows' | 'isOwn'>> {
-	const [pending, deposits, groups, handovers] = await Promise.all([
+	const openingDate = addDays(query.from, -1);
+	const [pending, deposits, groups, handovers, opening, closing] = await Promise.all([
 		sumPending(db, query.employeeId),
 		listHeldDeposits(db, query.employeeId),
 		listGroups(db, query),
-		listPersonHandovers(db, query)
+		listPersonHandovers(db, query),
+		sumPending(db, query.employeeId, openingDate),
+		sumPending(db, query.employeeId, query.to)
 	]);
 	return {
 		employeeId: query.employeeId,
@@ -1005,8 +1039,33 @@ async function readStatement(
 		depositsHeld: sumDeposits(deposits),
 		range: { from: query.from, to: query.to },
 		groups,
-		handovers
+		handovers,
+		breakdown: buildBreakdown(query.to, { openingDate, opening, closing }, handovers)
 	};
+}
+
+function buildBreakdown(
+	to: string,
+	ends: Pick<StatementBreakdown, 'openingDate' | 'opening' | 'closing'>,
+	handovers: Handover[]
+): StatementBreakdown {
+	const handoversSum = sumSignedHandovers(handovers);
+	return {
+		...ends,
+		// What's left after the entregas, so the lines always add up: a deposit refunded other than
+		// in cash, now the company's, counts here though its row counts in Depósitos de clientes.
+		movements: ends.closing - ends.opening - handoversSum,
+		handovers: handoversSum,
+		closingDate: to < getTodaysDate() ? to : null
+	};
+}
+
+// Received entregas add to the person's cash, given ones take from it.
+function sumSignedHandovers(handovers: Handover[]): number {
+	return handovers.reduce(
+		(total, { isReceived, amount }) => total + (isReceived ? amount : -amount),
+		0
+	);
 }
 
 const RECEIVER_MESSAGE = 'Escoge quién recibió';

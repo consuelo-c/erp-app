@@ -40,9 +40,21 @@
 		return null === group.orderId && null === group.receivableId;
 	}
 
-	function receipt({ amount, receiptNumber }: StatementMovement): string {
-		const name = 0 < amount ? 'Recibo de caja' : 'Comprobante de egreso';
+	// The drawer's words: «recibo de caja # 0003», capitalised when it opens the meta part.
+	function receiptName({
+		amount,
+		receiptNumber
+	}: {
+		amount: number;
+		receiptNumber: number;
+	}): string {
+		const name = 0 < amount ? 'recibo de caja' : 'comprobante de egreso';
 		return `${name} # ${formatReceiptNumber(receiptNumber)}`;
+	}
+
+	function receipt(movement: StatementMovement): string {
+		const name = receiptName(movement);
+		return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 	}
 
 	// Why a movement doesn't count: a deposit is in Depósitos de clientes, anything else in the bank.
@@ -59,6 +71,7 @@
 			formatShortDay(movement.movementDate),
 			PAYMENT_METHOD_LABELS[movement.paymentMethod],
 			movement.isCounted ? receipt(movement) : uncountedReason(movement),
+			...(null === movement.corrects ? [] : [`corrige el ${receiptName(movement.corrects)}`]),
 			...(isStandalone(group) ? [`registró ${movement.recordedBy}`] : [])
 		].join(' · ');
 	}
@@ -91,45 +104,63 @@
 		return `${isReceived ? '+' : '−'}${formatPesos(amount)}`;
 	}
 
+	const breakdown = $derived(statement.breakdown);
+
 	function submitOnChange(event: Event & { currentTarget: HTMLFormElement }) {
 		event.currentTarget.requestSubmit();
 	}
 </script>
 
-<Card>
-	{#snippet head()}
-		<b class="card-label">Por entregar</b>
-		{#if isSettled}
-			<Badge tone="completed">Al día</Badge>
-		{/if}
-	{/snippet}
-	<b class="pending">{formatBalance(statement.pending)}</b>
-	<p class="meta card-hint">Todo el efectivo recibido, sin los depósitos, menos lo ya entregado.</p>
-</Card>
-
-<div class="deposits-card">
+<div class="cards">
 	<Card>
 		{#snippet head()}
-			<b class="card-label">Depósitos de clientes</b>
+			<b class="card-label">Por entregar</b>
+			{#if isSettled}
+				<Badge tone="completed">Al día</Badge>
+			{/if}
 		{/snippet}
-		<b class="pending">{formatPesos(statement.depositsHeld)}</b>
-		<p class="meta card-hint">Los depósitos en efectivo para devolver a los clientes.</p>
+		<b class="pending">{formatBalance(statement.pending)}</b>
+		<!-- The range below, line by line: the two lines are the two lists under it. -->
+		<dl class="breakdown">
+			<dt>Tenía al {formatShortDay(breakdown.openingDate)}</dt>
+			<dd>{formatBalance(breakdown.opening)}</dd>
+			<dt>+ Movimientos</dt>
+			<dd>{formatSignedPesos(breakdown.movements)}</dd>
+			<dt>+ Entregas</dt>
+			<dd>{formatSignedPesos(breakdown.handovers)}</dd>
+			<dt class="breakdown__total">
+				{null === breakdown.closingDate
+					? '= Por entregar'
+					: `= Tenía al ${formatShortDay(breakdown.closingDate)}`}
+			</dt>
+			<dd class="breakdown__total">{formatBalance(breakdown.closing)}</dd>
+		</dl>
 	</Card>
-</div>
 
-{#if 0 < statement.deposits.length}
-	<ul class="detail-list deposits">
-		{#each statement.deposits as deposit (deposit.orderId)}
-			<li class="movement">
-				<span class="movement__text">
-					<span>#{deposit.orderId}</span>
-					<span class="meta">{deposit.clientName}</span>
-				</span>
-				<b>{formatPesos(deposit.amount)}</b>
-			</li>
-		{/each}
-	</ul>
-{/if}
+	<div>
+		<Card>
+			{#snippet head()}
+				<b class="card-label">Depósitos de clientes</b>
+			{/snippet}
+			<b class="pending">{formatPesos(statement.depositsHeld)}</b>
+			<p class="meta card-hint">Los depósitos en efectivo para devolver a los clientes.</p>
+		</Card>
+
+		{#if 0 < statement.deposits.length}
+			<ul class="detail-list deposits">
+				{#each statement.deposits as deposit (deposit.orderId)}
+					<li class="movement">
+						<span class="movement__text">
+							<span>#{deposit.orderId}</span>
+							<span class="meta">{deposit.clientName}</span>
+						</span>
+						<b>{formatPesos(deposit.amount)}</b>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
+</div>
 
 <form method="get" class="range" onchange={submitOnChange}>
 	<Field label="Desde" id="desde">
@@ -189,8 +220,40 @@
 		margin: var(--space-1) 0 0;
 	}
 
-	.deposits-card {
-		margin-top: var(--space-5);
+	.cards {
+		display: grid;
+		gap: var(--space-5);
+		align-items: start;
+	}
+
+	.cards :global(.card) {
+		margin-bottom: 0;
+	}
+
+	@container (width >= 1024px) {
+		.cards {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		}
+	}
+
+	.breakdown {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: var(--space-1) var(--space-5);
+		margin: var(--space-3) 0 0;
+		color: var(--text-secondary);
+	}
+
+	.breakdown dd {
+		margin: 0;
+		text-align: right;
+	}
+
+	.breakdown__total {
+		padding-top: var(--space-1);
+		font-weight: 700;
+		color: var(--text-body);
+		border-top: var(--border-w-hair) solid var(--border-strong);
 	}
 
 	.deposits {

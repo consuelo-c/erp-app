@@ -158,6 +158,43 @@ test('Por entregar is all-time, whatever the range, less every handover', async 
 	expect(statement?.pending).toBe(200000);
 });
 
+// Before the range: $680.000 collected on Nov 2. In it: $600.000 handed over on Nov 3, $120.000
+// collected today.
+async function tabAcrossNovember(): Promise<void> {
+	const orderId = await onTheRoad();
+	await collect(driver, orderId, { movement_date: '2026-11-02' });
+	await addHandover({ person: driver, amount: 600000, date: '2026-11-03' });
+	await collect(driver, orderId, { amount: '120.000' });
+}
+
+test('the breakdown runs from what the person held the day before Desde to Por entregar today', async () => {
+	await tabAcrossNovember();
+	const range = { employee_id: driver.employeeId, from: '2026-11-03', to: '2026-11-20' };
+	expect((await getCashStatement(db, range, driver))?.breakdown).toEqual({
+		openingDate: '2026-11-02',
+		opening: 680000,
+		movements: 120000,
+		handovers: -600000,
+		closing: 200000,
+		closingDate: null
+	});
+});
+
+test('a range ending before today closes the breakdown on Hasta, not on Por entregar', async () => {
+	await tabAcrossNovember();
+	const range = { employee_id: driver.employeeId, from: '2026-11-03', to: '2026-11-10' };
+	const statement = await getCashStatement(db, range, driver);
+	expect(statement?.pending).toBe(200000);
+	expect(statement?.breakdown).toEqual({
+		openingDate: '2026-11-02',
+		opening: 680000,
+		movements: 0,
+		handovers: -600000,
+		closing: 80000,
+		closingDate: '2026-11-10'
+	});
+});
+
 test("the range lists the person's movements grouped by order, transfers marked as not counting", async () => {
 	const first = await onTheRoad({ deposit_amount: 300000 });
 	const second = await onTheRoad();
@@ -186,7 +223,8 @@ test("the range lists the person's movements grouped by order, transfers marked 
 					isCounted: false,
 					isDeposit: false,
 					description: null,
-					recordedBy: driver.username
+					recordedBy: driver.username,
+					corrects: null
 				}
 			]
 		},
@@ -204,7 +242,8 @@ test("the range lists the person's movements grouped by order, transfers marked 
 					isCounted: true,
 					isDeposit: false,
 					description: null,
-					recordedBy: driver.username
+					recordedBy: driver.username,
+					corrects: null
 				}
 			]
 		}
@@ -443,7 +482,8 @@ test('an expense «Pagado por» the person comes off their tab and shows in thei
 				isCounted: true,
 				isDeposit: false,
 				description: 'Compra de jabón y desinfectante',
-				recordedBy: 'manager'
+				recordedBy: 'manager',
+				corrects: null
 			}
 		]
 	});
@@ -470,6 +510,28 @@ test('the offset of an expense «Pagado por» the person lands on their tab and 
 	expect(statement?.pending).toBe(680000);
 	expect(statement?.groups.flatMap(({ movements }) => movements.map(({ id }) => id))).toEqual([
 		3, 2, 1
+	]);
+});
+
+test('a correction names the receipt it corrects; the original stays in the list', async () => {
+	await collect(driver, await onTheRoad());
+	const expense = await recordMovement(db, supplies(), MANAGER);
+	await recordOffset(
+		db,
+		{
+			reverses_id: String(expense.ok ? expense.id : 0),
+			description: 'Corrige el comprobante de egreso # 0001',
+			payee: 'Almacén Éxito Laureles',
+			payment_method: 'CASH',
+			movement_date: '2026-11-20'
+		},
+		MANAGER
+	);
+	const statement = await getCashStatement(db, today(), driver);
+	expect(statement?.groups.flatMap(({ movements }) => movements)).toMatchObject([
+		{ id: 3, amount: 85000, corrects: { receiptNumber: 1, amount: -85000 } },
+		{ id: 2, amount: -85000, corrects: null },
+		{ id: 1, corrects: null }
 	]);
 });
 
