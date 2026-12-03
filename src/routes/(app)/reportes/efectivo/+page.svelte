@@ -138,10 +138,8 @@
 		<div class="none">
 			<p>Ninguna entrega en estas fechas.</p>
 			{#if 0 < applied.length}
-				<Button
-					variant="secondary"
-					inline
-					href="{resolve('/(app)/reportes/entrega-efectivo')}?limpiar">Ver esta semana</Button
+				<Button variant="secondary" inline href="{resolve('/(app)/reportes/efectivo')}?limpiar"
+					>Ver esta semana</Button
 				>
 			{/if}
 		</div>
@@ -227,7 +225,7 @@
 		<div class="sheet__actions">
 			<Button
 				variant="secondary"
-				href="{resolve('/(app)/reportes/entrega-efectivo')}?limpiar"
+				href="{resolve('/(app)/reportes/efectivo')}?limpiar"
 				onclick={() => (isSheetOpen = false)}
 			>
 				Limpiar

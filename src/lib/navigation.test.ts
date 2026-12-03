@@ -224,15 +224,12 @@ test('Reportes › «Entregas de efectivo» is for managers and admins only', ()
 		getMenu(roles)
 			.filter(({ label }) => 'Reportes' === label)
 			.flatMap(({ children }) => children)
-			.some(
-				({ label, href }) =>
-					'Entregas de efectivo' === label && '/reportes/entrega-efectivo' === href
-			);
+			.some(({ label, href }) => 'Entregas de efectivo' === label && '/reportes/efectivo' === href);
 	expect(hasReport(['ADMIN'])).toBe(true);
 	expect(hasReport(['MANAGER'])).toBe(true);
 	expect(hasReport(['SALES', 'MANAGER'])).toBe(true);
 	expect(hasReport(['SALES'])).toBe(false);
 	expect(hasReport(['DRIVER'])).toBe(false);
 	expect(hasReport(['WAREHOUSE'])).toBe(false);
-	expect(findPageLabel('/reportes/entrega-efectivo')).toBe('Entregas de efectivo');
+	expect(findPageLabel('/reportes/efectivo')).toBe('Entregas de efectivo');
 });

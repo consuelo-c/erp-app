@@ -97,7 +97,7 @@ const MENU: MenuParent[] = [
 			{ label: 'Movimientos caja', href: resolve('/caja'), policy: 'reports' },
 			{
 				label: 'Entregas de efectivo',
-				href: resolve('/reportes/entrega-efectivo'),
+				href: resolve('/reportes/efectivo'),
 				policy: 'managesCash'
 			},
 			{
