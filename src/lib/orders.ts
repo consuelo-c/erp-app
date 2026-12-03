@@ -1,5 +1,5 @@
 // An order's totals and its lifecycle. The price is per day: each line is qty × unit price ×
-// rental days, and the discount comes off the items only, never off transport. Pure, and every
+// rental days, but an other product's, sold rather than rented, is qty × unit price; and the discount comes off the items only, never off transport. Pure, and every
 // input is whole pesos: only the discount's percentage rounds, half-up to the peso. Shared with the
 // browser, so the order form recalculates as it's typed and the screens offer only the legal
 // transitions.
@@ -9,7 +9,25 @@ import { formatBalance } from '$lib/format';
 import type { MoneyRow, MoneyRowKind } from '$lib/server/services/order-money';
 import type { DeliveryMethod, OrderStatus, ReturnMethod } from '$lib/server/services/orders';
 
-export type PricedLine = { qty: number; unit_price: number };
+export type PricedLine = { product_id: number; qty: number; unit_price: number };
+
+/**
+ * «Otro producto»: a line for something sold rather than rented, named and priced by hand. Its
+ * negative id, numbered within its document, never matches a catalog product.
+ */
+export function isOtherProduct(line: { product_id: number }): boolean {
+	return line.product_id < 0;
+}
+
+/** The lines of what's rented: no other product, which holds no stock and comes back from nowhere. */
+export function rentedLines<Line extends { product_id: number }>(lines: Line[]): Line[] {
+	return lines.filter((line) => !isOtherProduct(line));
+}
+
+/** The days a line is charged for: an other product, once. */
+function chargedDays(line: PricedLine, rentalDays: number): number {
+	return isOtherProduct(line) ? 1 : rentalDays;
+}
 
 /**
  * «Descuento»: a whole percentage (0–100) of the items' total, or a legacy record's pesos, saved
@@ -43,7 +61,9 @@ function discountPesos(itemsTotal: number, discount: DiscountTerm): number {
 }
 
 export function calculateOrderTotals(order: OrderPricing): OrderTotals {
-	const lineTotals = order.lines.map((line) => line.qty * line.unit_price * order.rentalDays);
+	const lineTotals = order.lines.map(
+		(line) => line.qty * line.unit_price * chargedDays(line, order.rentalDays)
+	);
 	const itemsTotal = lineTotals.reduce((sum, lineTotal) => sum + lineTotal, 0);
 	const discount = discountPesos(itemsTotal, order.discount);
 	return {

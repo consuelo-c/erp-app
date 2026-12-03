@@ -5,7 +5,7 @@
 // nothing here checks a role, which stays the first line of every service function.
 
 import { z } from 'zod';
-import { calculateOrderTotals, type PricedLine } from '$lib/orders';
+import { calculateOrderTotals, isOtherProduct, type PricedLine } from '$lib/orders';
 import type { Actor } from '../actor';
 import { auditedInsert, auditedUpdate, eventFieldsSchema, type Row } from '../audit';
 import { createPublicToken, publicTokenSchema } from '../public-token';
@@ -21,7 +21,6 @@ import {
 } from './contacts';
 import { INVALID_WHATSAPP } from '$lib/whatsapp';
 
-const idSchema = z.number().int().positive();
 const pesosSchema = z.number().int().min(0);
 const textSchema = z.string().min(1);
 
@@ -33,7 +32,14 @@ export const clientAttributesSchema = z.strictObject({
 	whatsapp: textSchema.nullable()
 });
 
-// Adding a product again goes to its line: each product appears once.
+// A catalog line's id is its product's; an other product's, negative, is numbered in its document.
+const lineIdSchema = z
+	.number()
+	.int()
+	.refine((id) => 0 !== id);
+
+// Adding a product again goes to its line: each product appears once. Other products are each
+// their own line, even under the same name, so each id appears once too.
 function hasDistinctProducts(lines: { product_id: number }[]): boolean {
 	return new Set(lines.map((line) => line.product_id)).size === lines.length;
 }
@@ -45,7 +51,7 @@ const qtySchema = z.number('Escribe la cantidad').int().min(1, 'La cantidad es a
 
 // A $0 line is a courtesy, not a mistake.
 const orderItemSchema = z.strictObject({
-	product_id: idSchema,
+	product_id: lineIdSchema,
 	name: textSchema, // frozen when the line is added
 	qty: qtySchema,
 	list_price: pesosSchema, // frozen when the line is added
@@ -106,11 +112,20 @@ export const blankable = z
 	.nullish()
 	.transform((value) => value || null);
 
-const lineInputSchema = z.strictObject({
-	product_id: idSchema,
-	qty: qtySchema,
-	unit_price: z.number('Escribe el precio').int().min(0, 'El precio no puede ser negativo')
-});
+const MISSING_OTHER_PRODUCT_NAME = 'Escribe el nombre del producto';
+
+// A catalog line's name is the catalog's; an other product's is typed, and required.
+const lineInputSchema = z
+	.strictObject({
+		product_id: lineIdSchema,
+		name: z.string(MISSING_OTHER_PRODUCT_NAME).trim().optional(),
+		qty: qtySchema,
+		unit_price: z.number('Escribe el precio').int().min(0, 'El precio no puede ser negativo')
+	})
+	.refine((line) => !isOtherProduct(line) || Boolean(line.name), {
+		message: MISSING_OTHER_PRODUCT_NAME,
+		path: ['name']
+	});
 
 type LineInput = z.output<typeof lineInputSchema>;
 
@@ -195,7 +210,8 @@ async function resolveClient(
 
 type FrozenLine = { name: string; list_price: number };
 
-// A new line takes the catalog's name and price; an inactive product can't be added.
+// A new line takes the catalog's name and price; an inactive product can't be added. An other
+// product is never looked up: its name and price are the ones typed.
 async function readCatalog(db: D1Database, productIds: number[]): Promise<Map<number, FrozenLine>> {
 	if (0 === productIds.length) {
 		return new Map();
@@ -220,8 +236,16 @@ async function freezeLines(
 	const frozen = new Map(
 		currentItems.map((item) => [item.product_id, { name: item.name, list_price: item.list_price }])
 	);
-	const added = lines.map((line) => line.product_id).filter((id) => !frozen.has(id));
+	const added = lines
+		.filter((line) => !isOtherProduct(line))
+		.map((line) => line.product_id)
+		.filter((id) => !frozen.has(id));
 	return new Map([...frozen, ...(await readCatalog(db, added))]);
+}
+
+// An other product freezes nothing: its list price is what it's charged.
+function typedLine(line: LineInput): FrozenLine {
+	return { name: line.name ?? '', list_price: line.unit_price };
 }
 
 type LinesToResolve = { field: string; lines: LineInput[]; rentalDays: number };
@@ -233,12 +257,16 @@ async function resolveItems(
 	currentItems: OrderItem[]
 ): Promise<OrderItem[] | Refusal> {
 	const frozen = await freezeLines(db, lines, currentItems);
-	const missing = lines.findIndex((line) => !frozen.has(line.product_id));
+	const isUnknownProduct = (line: LineInput) =>
+		!isOtherProduct(line) && !frozen.has(line.product_id);
+	const missing = lines.findIndex(isUnknownProduct);
 	if (-1 !== missing) {
 		return refusal(`${field}.${missing}.product_id`, 'Ese producto no existe o está inactivo');
 	}
 	const items = lines.map((line) => {
-		const { name, list_price } = frozen.get(line.product_id) as FrozenLine;
+		const { name, list_price } = isOtherProduct(line)
+			? typedLine(line)
+			: (frozen.get(line.product_id) as FrozenLine);
 		const { product_id, qty, unit_price } = line;
 		return { product_id, name, qty, list_price, unit_price };
 	});
@@ -275,15 +303,21 @@ function clientWrite<Values extends Row & { client_id: number | null }>(
 	return { values, computed, clientStatements: newClientStatements(db, actor, newClient) };
 }
 
-/** A line as the client's paper prints it: never the list price. */
-export type PublicLine = Pick<OrderItem, 'name' | 'qty' | 'unit_price' | 'line_total'>;
+/**
+ * A line as the client's paper prints it: never the list price, nor the product's id. An other
+ * product is charged once, not per rental day.
+ */
+export type PublicLine = Pick<OrderItem, 'name' | 'qty' | 'unit_price' | 'line_total'> & {
+	isChargedOnce: boolean;
+};
 
 export function toPublicLine(item: OrderItem): PublicLine {
 	return {
 		name: item.name,
 		qty: item.qty,
 		unit_price: item.unit_price,
-		line_total: item.line_total
+		line_total: item.line_total,
+		isChargedOnce: isOtherProduct(item)
 	};
 }
 

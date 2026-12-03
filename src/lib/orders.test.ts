@@ -5,6 +5,8 @@ import {
 	findEventDateWarnings,
 	followEventDate,
 	isCancelledOnItsWay,
+	isOtherProduct,
+	rentedLines,
 	isIncidentReportable,
 	isLegalTransition,
 	nextOperationalStatus,
@@ -18,9 +20,9 @@ import {
 // The Design Brief's order #1043, at 10 % off.
 const order1043 = {
 	lines: [
-		{ qty: 120, unit_price: 2500 },
-		{ qty: 12, unit_price: 12000 },
-		{ qty: 120, unit_price: 900 }
+		{ product_id: 1, qty: 120, unit_price: 2500 },
+		{ product_id: 2, qty: 12, unit_price: 12000 },
+		{ product_id: 3, qty: 120, unit_price: 900 }
 	],
 	rentalDays: 2,
 	discount: { percent: 10 },
@@ -37,7 +39,7 @@ test("order #1043's lines, subtotal, discount and total: the discount comes off 
 });
 
 test('the discount is rounded half-up to the peso', () => {
-	const lines = [{ qty: 1, unit_price: 123455 }];
+	const lines = [{ product_id: 1, qty: 1, unit_price: 123455 }];
 	const totals = (percent: number) =>
 		calculateOrderTotals({ lines, rentalDays: 1, discount: { percent }, transportCost: 0 });
 	expect(totals(10).discount).toBe(12346);
@@ -381,4 +383,32 @@ test('blank dates never warn', () => {
 	expect(
 		findEventDateWarnings({ eventDate: '2026-08-22', deliveryDate: '', pickupDate: '' })
 	).toEqual([]);
+});
+
+test('an other-product line is charged once, never per rental day, and takes the discount', () => {
+	const totals = calculateOrderTotals({
+		lines: [
+			{ product_id: 1, qty: 10, unit_price: 2500 },
+			{ product_id: -1, qty: 10, unit_price: 50000 }
+		],
+		rentalDays: 3,
+		discount: { percent: 10 },
+		transportCost: 0
+	});
+	expect(totals).toEqual({
+		lineTotals: [75000, 500000],
+		itemsTotal: 575000,
+		discount: 57500,
+		orderTotal: 517500
+	});
+});
+
+test('an other product is a line with a negative product id', () => {
+	expect(isOtherProduct({ product_id: -1 })).toBe(true);
+	expect(isOtherProduct({ product_id: 7 })).toBe(false);
+});
+
+test('the rented lines leave other products out', () => {
+	const lines = [{ product_id: 3 }, { product_id: -1 }, { product_id: 5 }];
+	expect(rentedLines(lines)).toEqual([{ product_id: 3 }, { product_id: 5 }]);
 });

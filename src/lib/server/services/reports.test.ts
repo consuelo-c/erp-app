@@ -473,6 +473,17 @@ describe('getSubLending', () => {
 		expect(report.products).toMatchObject([{ held: 15, missing: 5, worstDay: '2026-11-27' }]);
 	});
 
+	test('an other-product line is never sub-lent, however many are sold', async () => {
+		await fixture.order({
+			event_date: '2026-11-28',
+			delivery_date: '2026-11-28',
+			pickup_date: '2026-11-28',
+			order_items: [{ product_id: -1, name: 'Aguardiente', qty: 100000, unit_price: 1000 }]
+		});
+
+		expect((await getSubLending(db, WEEKEND, MANAGER)).products).toEqual([]);
+	});
+
 	test('Hasta before Desde is the same period, swapped', async () => {
 		const glasses = await stocked('Copa para vino tinto', 10);
 		await book({ lines: [[glasses, 15]], delivery: '2026-11-28', pickup: '2026-11-28' });

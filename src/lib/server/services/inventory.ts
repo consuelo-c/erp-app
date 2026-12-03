@@ -783,6 +783,7 @@ export async function getSuggestedProducts(
  * «En alquiler», by product id: the lines of the orders out at events (`OUT_FOR_DELIVERY` through
  * `OUT_FOR_PICKUP`; a `PICKED` one is still on the shelf). An extension adds its lines only once
  * its original has left `DELIVERED` and `OUT_FOR_PICKUP`: until then the original's count them.
+ * An other product, sold rather than rented, is never on rent.
  */
 export async function getUnitsOnRent(
 	db: D1Database,
@@ -795,6 +796,7 @@ export async function getUnitsOnRent(
 			from orders, json_each(orders.order_items) as line
 			left join orders as original on original.id = json_extract(orders.attributes, '$.parent_order_id')
 			where orders.status in ('OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP')
+			and json_extract(line.value, '$.product_id') > 0
 			and (original.id is null or original.status not in ('DELIVERED', 'OUT_FOR_PICKUP'))
 			group by 1`
 		)

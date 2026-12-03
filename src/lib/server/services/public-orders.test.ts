@@ -110,9 +110,27 @@ test("#1043's page: the printout's figures, and exactly the fields the client se
 		delivery: { method: 'COMPANY_DELIVERY', ...address },
 		pickup: { method: 'COMPANY_PICKUP' },
 		items: [
-			{ name: 'Silla Tiffany dorada', qty: 120, unit_price: 2500, line_total: 600000 },
-			{ name: 'Mesa redonda 10 puestos', qty: 12, unit_price: 12000, line_total: 288000 },
-			{ name: 'Copa para vino tinto', qty: 120, unit_price: 900, line_total: 216000 }
+			{
+				name: 'Silla Tiffany dorada',
+				qty: 120,
+				unit_price: 2500,
+				line_total: 600000,
+				isChargedOnce: false
+			},
+			{
+				name: 'Mesa redonda 10 puestos',
+				qty: 12,
+				unit_price: 12000,
+				line_total: 288000,
+				isChargedOnce: false
+			},
+			{
+				name: 'Copa para vino tinto',
+				qty: 120,
+				unit_price: 900,
+				line_total: 216000,
+				isChargedOnce: false
+			}
 		],
 		itemsTotal: 1104000,
 		discount: 110400,
@@ -123,6 +141,14 @@ test("#1043's page: the printout's figures, and exactly the fields the client se
 		receivableId: null,
 		money: expect.objectContaining({ rows: expect.any(Array) })
 	});
+});
+
+test('an other-product line shows its typed name, charged once', async () => {
+	const aguardiente = { product_id: -1, name: 'Aguardiente', qty: 10, unit_price: 50000 };
+	const { token } = await create('CONFIRMED', { order_items: [aguardiente] });
+	expect((await getPublicOrder(db, token))?.items).toEqual([
+		{ name: 'Aguardiente', qty: 10, unit_price: 50000, line_total: 500000, isChargedOnce: true }
+	]);
 });
 
 test('a billed order reads its own Saldo, and $0 once its cuenta is paid', async () => {
@@ -254,9 +280,27 @@ test('«Su cotización»: exactly the fields the client sees, no list price on a
 		address2: address.address_2,
 		rentalDays: 2,
 		items: [
-			{ name: 'Silla Tiffany dorada', qty: 120, unit_price: 2500, line_total: 600000 },
-			{ name: 'Mesa redonda 10 puestos', qty: 12, unit_price: 12000, line_total: 288000 },
-			{ name: 'Copa para vino tinto', qty: 120, unit_price: 900, line_total: 216000 }
+			{
+				name: 'Silla Tiffany dorada',
+				qty: 120,
+				unit_price: 2500,
+				line_total: 600000,
+				isChargedOnce: false
+			},
+			{
+				name: 'Mesa redonda 10 puestos',
+				qty: 12,
+				unit_price: 12000,
+				line_total: 288000,
+				isChargedOnce: false
+			},
+			{
+				name: 'Copa para vino tinto',
+				qty: 120,
+				unit_price: 900,
+				line_total: 216000,
+				isChargedOnce: false
+			}
 		],
 		itemsTotal: 1104000,
 		discount: 110400,

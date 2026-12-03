@@ -6,7 +6,8 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import { fold, formatPesos } from '$lib/format';
 	import { parseQuantity } from '$lib/payroll';
-	import { toFormLine, type FormLine } from '$lib/priced-draft';
+	import { isOtherProduct, rentedLines } from '$lib/orders';
+	import { addOtherProduct, toFormLine, type FormLine } from '$lib/priced-draft';
 	import type { OrderDetail } from '$lib/server/services/orders';
 	import type { OrderItem } from '$lib/server/services/priced-documents';
 	import type { CatalogProduct } from '$lib/server/services/products';
@@ -17,7 +18,8 @@
 	// folded; each variant is its own product. Availability only warns. On a phone the search climbs
 	// to the top of the screen as it's typed in, its results below it; on a desktop it's a dialog,
 	// also opened with Ctrl+K from any field. The arrows move through the results, and Enter, a click
-	// or a tap adds the first or the chosen one and moves on to its quantity.
+	// or a tap adds the first or the chosen one and moves on to its quantity. «Otro producto», always
+	// offered, adds a line sold rather than rented, named and priced by hand: its name takes the focus.
 	interface Props {
 		lines: FormLine[];
 		products: CatalogProduct[];
@@ -71,6 +73,17 @@
 			return words.every((word) => text.includes(word));
 		});
 	});
+	const OTHER_PRODUCT = 'Otro producto';
+	const offersOtherProduct = $derived.by(() => {
+		const words = fold(query).split(/\s+/).filter(Boolean);
+		return words.every((word) => fold(OTHER_PRODUCT).includes(word));
+	});
+	const resultCount = $derived(found.length + (offersOtherProduct ? 1 : 0));
+
+	function isOther(line: FormLine): boolean {
+		return isOtherProduct({ product_id: line.productId });
+	}
+
 	const countLabel = $derived(`${lines.length} ${1 === lines.length ? 'línea' : 'líneas'}`);
 	// Each line's total is per day: the label says for how many, so the column adds up.
 	const totalLabel = $derived(
@@ -94,6 +107,11 @@
 		return `Disponible ${rangeLabel}: ${available}${undefined === total ? '' : ` de ${total}`}`;
 	}
 
+	// An other product holds no stock: no availability to show.
+	function showsAvailabilityOf(line: FormLine): boolean {
+		return showsAvailability && !isOther(line);
+	}
+
 	// Overbooked warns and never blocks: the line still saves.
 	function isOver(line: FormLine): boolean {
 		const available = availableOf(line.productId);
@@ -114,6 +132,14 @@
 		}
 		openId = product.id;
 		query = '';
+	}
+
+	// Each line's fields its errors are named after, in the form's order.
+	const LINE_FIELDS = ['name', 'qty', 'unit_price', 'product_id'];
+
+	// A desktop row opens a note under it to warn or to say what's wrong.
+	function isNoted(line: FormLine, index: number): boolean {
+		return isOver(line) || LINE_FIELDS.some((key) => errorOf(`${field}.${index}.${key}`));
 	}
 
 	function remove(productId: number) {
@@ -158,13 +184,15 @@
 		event.preventDefault();
 		if (found.length) {
 			pick(found[0]);
+		} else if (offersOtherProduct) {
+			pickOtherProduct();
 		}
 	}
 
-	function keyInResults(event: KeyboardEvent, product: CatalogProduct) {
+	function keyInResults(event: KeyboardEvent, choose: () => void) {
 		if ('Enter' === event.key) {
 			event.preventDefault();
-			pick(product);
+			choose();
 			return;
 		}
 		const searchId = dialog?.open ? DIALOG_SEARCH_ID : SEARCH_ID;
@@ -181,6 +209,17 @@
 		const shown = [...inputs].find((input) => null !== input.offsetParent);
 		shown?.focus();
 		shown?.select();
+	}
+
+	async function pickOtherProduct() {
+		dialog?.close();
+		lines = addOtherProduct(lines);
+		const added = lines[lines.length - 1].productId;
+		openId = added;
+		query = '';
+		await tick();
+		const inputs = document.querySelectorAll<HTMLInputElement>(`[data-name="${added}"]`);
+		[...inputs].find((input) => null !== input.offsetParent)?.focus();
 	}
 
 	function openDialog() {
@@ -239,7 +278,7 @@
 {#if original}
 	<fieldset class="picks">
 		<legend class="picks__legend">Líneas del pedido #{original.id}</legend>
-		{#each original.items as item (item.product_id)}
+		{#each rentedLines(original.items) as item (item.product_id)}
 			<label class="pick">
 				<input type="checkbox" checked={isPicked(item)} onchange={() => toggle(item)} />
 				<span class="pick__name">{item.name}</span>
@@ -253,7 +292,7 @@
 	{#each lines as line, index (line.productId)}
 		<details class="order-line" name="lineas" open={line.productId === openId}>
 			<summary>
-				<span>{line.qty} × {line.name}</span>
+				<span>{line.qty} × {line.name || OTHER_PRODUCT}</span>
 				<span class="order-line__total">
 					{#if isOver(line)}<span class="over">⚠</span>{/if}
 					{formatPesos(lineTotals[index])}
@@ -262,6 +301,17 @@
 			<div class="order-line__body">
 				{#if isOver(line)}
 					<div class="order-line__notice">{@render overNotice(line)}</div>
+				{/if}
+				{#if isOther(line)}
+					<div class="field">
+						<label class="field__label" for="line-{line.productId}-name">Nombre</label>
+						<Input
+							id="line-{line.productId}-name"
+							data-name={line.productId}
+							aria-invalid={undefined !== errorOf(`${field}.${index}.name`)}
+							bind:value={line.name}
+						/>
+					</div>
 				{/if}
 				<div class="field-row">
 					<div class="field">
@@ -284,7 +334,7 @@
 						/>
 					</div>
 				</div>
-				{#each ['qty', 'unit_price', 'product_id'] as key (key)}
+				{#each LINE_FIELDS as key (key)}
 					{#if errorOf(`${field}.${index}.${key}`)}
 						<p class="field-error">{errorOf(`${field}.${index}.${key}`)}</p>
 					{/if}
@@ -294,8 +344,12 @@
 				{/if}
 				<div class="order-line__foot">
 					<span class="meta">
-						Lista {formatPesos(line.listPrice)} · {totalLabel}
-						{formatPesos(lineTotals[index])}
+						{#if isOther(line)}
+							Se cobra una vez · Total {formatPesos(lineTotals[index])}
+						{:else}
+							Lista {formatPesos(line.listPrice)} · {totalLabel}
+							{formatPesos(lineTotals[index])}
+						{/if}
 					</span>
 					<IconButton
 						icon="trash"
@@ -303,7 +357,7 @@
 						onclick={() => remove(line.productId)}
 					/>
 				</div>
-				{#if showsAvailability}
+				{#if showsAvailabilityOf(line)}
 					<p class="meta">{availabilityText(line.productId)}</p>
 				{/if}
 			</div>
@@ -325,10 +379,21 @@
 		</thead>
 		<tbody>
 			{#each lines as line, index (line.productId)}
-				<tr class={{ 'row--noted': isOver(line) || errorOf(`${field}.${index}.qty`) }}>
+				<tr class={{ 'row--noted': isNoted(line, index) }}>
 					<td>
-						{line.name}
-						{#if showsAvailability}
+						{#if isOther(line)}
+							<Input
+								data-name={line.productId}
+								placeholder={OTHER_PRODUCT}
+								aria-label="Nombre del producto"
+								aria-invalid={undefined !== errorOf(`${field}.${index}.name`)}
+								bind:value={line.name}
+							/>
+							<span class="meta">Se cobra una vez</span>
+						{:else}
+							{line.name}
+						{/if}
+						{#if showsAvailabilityOf(line)}
 							<span class="meta">{availabilityText(line.productId)}</span>
 						{/if}
 						{#if original}<span class="meta">{maxNote(line.productId)}</span>{/if}
@@ -342,7 +407,7 @@
 							bind:value={line.qty}
 						/>
 					</td>
-					<td class="num">{formatPesos(line.listPrice)}</td>
+					<td class="num">{isOther(line) ? '—' : formatPesos(line.listPrice)}</td>
 					<td class="num">
 						<Input
 							inputmode="numeric"
@@ -360,11 +425,11 @@
 						/>
 					</td>
 				</tr>
-				{#if isOver(line) || errorOf(`${field}.${index}.qty`) || errorOf(`${field}.${index}.unit_price`)}
+				{#if isNoted(line, index)}
 					<tr>
 						<td colspan="6" class="row__note">
 							{#if isOver(line)}{@render overNotice(line)}{/if}
-							{#each ['qty', 'unit_price', 'product_id'] as key (key)}
+							{#each LINE_FIELDS as key (key)}
 								{#if errorOf(`${field}.${index}.${key}`)}
 									<p class="field-error">{errorOf(`${field}.${index}.${key}`)}</p>
 								{/if}
@@ -387,7 +452,7 @@
 			class="result"
 			type="button"
 			onclick={() => pick(product)}
-			onkeydown={(event) => keyInResults(event, product)}
+			onkeydown={(event) => keyInResults(event, () => pick(product))}
 		>
 			<span class="result__text">
 				<span>{product.name}</span>
@@ -399,12 +464,26 @@
 			<Icon name="plus" />
 		</button>
 	{/each}
+	{#if offersOtherProduct}
+		<button
+			class="result"
+			type="button"
+			onclick={pickOtherProduct}
+			onkeydown={(event) => keyInResults(event, pickOtherProduct)}
+		>
+			<span class="result__text">
+				<span>{OTHER_PRODUCT}</span>
+				<span class="meta">Se vende: nombre y precio a mano</span>
+			</span>
+			<Icon name="plus" />
+		</button>
+	{/if}
 {/snippet}
 
 {#snippet count()}
 	<p class="meta results__count">
-		{found.length}
-		{1 === found.length ? 'resultado' : 'resultados'}
+		{resultCount}
+		{1 === resultCount ? 'resultado' : 'resultados'}
 	</p>
 {/snippet}
 

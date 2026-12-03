@@ -26,7 +26,12 @@
 		PAYMENT_METHOD_LABELS,
 		RETURN_METHOD_LABELS
 	} from '$lib/labels';
-	import { clientLockedMessage, findEventDateWarnings, followEventDate } from '$lib/orders';
+	import {
+		clientLockedMessage,
+		findEventDateWarnings,
+		followEventDate,
+		rentedLines
+	} from '$lib/orders';
 	import { describeConversionGaps, type OrderMethods } from '$lib/quotes';
 	import { parsePesos, parseQuantity } from '$lib/payroll';
 	import { formatPhone } from '$lib/phone';
@@ -189,10 +194,11 @@
 		};
 	}
 
-	// An extension starts as its original: the client, the trips and every line. Its dates, from the
-	// day after the original's pickup, and its money are its own.
+	// An extension starts as its original: the client, the trips and every rented line; an other
+	// product was sold, so it isn't extended. Its dates, from the day after the original's pickup, and
+	// its money are its own.
 	function extensionFields(from: OrderDetail): Fields {
-		const saved = savedFields(from);
+		const saved = savedFields({ ...from, items: rentedLines(from.items) });
 		const money = {
 			rentalDays: '1',
 			notes: '',

@@ -18,6 +18,7 @@
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { formatInstantTime, formatShortDay, getInstantDate } from '$lib/datetime';
 	import { INCIDENT_OUTCOME_LABELS } from '$lib/labels';
+	import { rentedLines } from '$lib/orders';
 	import type { Incident, IncidentOutcome } from '$lib/server/services/incidents';
 	import type { OrderDetail } from '$lib/server/services/orders';
 	import type { OrderItem } from '$lib/server/services/priced-documents';
@@ -40,6 +41,9 @@
 
 	const OUTCOMES = Object.keys(INCIDENT_OUTCOME_LABELS) as IncidentOutcome[];
 	const SUBTRACTING: readonly IncidentOutcome[] = ['LOST', 'UNRECOVERABLE'];
+
+	// An other product is sold, not rented: nothing of it comes back to report on.
+	const reportableLines = $derived(rentedLines(order.items));
 
 	type Row = { key: number; line: OrderItem; qty: number | null; outcome: IncidentOutcome | null };
 
@@ -339,7 +343,7 @@
 <BottomSheet bind:open={isSheetOpen} title="Agregar producto">
 	<p class="meta sheet__lead">Solo los productos de este pedido.</p>
 	<div class="results">
-		{#each order.items as line (line.product_id)}
+		{#each reportableLines as line (line.product_id)}
 			<button class="result" type="button" onclick={() => add(line)}>
 				<span class="result__text">
 					<span>{line.name}</span>

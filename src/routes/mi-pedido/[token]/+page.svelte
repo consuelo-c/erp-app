@@ -69,8 +69,9 @@
 			<span>
 				{item.qty} × {item.name}
 				<span class="meta">
-					{formatPesos(item.unit_price)} c/u · {order.rentalDays}
-					{1 === order.rentalDays ? 'día' : 'días'}
+					{formatPesos(item.unit_price)} c/u ·
+					{#if item.isChargedOnce}una vez{:else}{order.rentalDays}
+						{1 === order.rentalDays ? 'día' : 'días'}{/if}
 				</span>
 			</span>
 			<span>{formatPesos(item.line_total)}</span>

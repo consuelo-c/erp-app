@@ -122,6 +122,9 @@ function lineChange(old: OrderItem | undefined, line: OrderItem): OrderChange[] 
 		return [{ label: line.name, change: `Agregada: ${quantityAndPrice(line)}` }];
 	}
 	const parts = [];
+	if (old.name !== line.name) {
+		parts.push(`Nombre ${old.name} → ${line.name}`);
+	}
 	if (old.qty !== line.qty) {
 		parts.push(`Cantidad ${formatInteger(old.qty)} → ${formatInteger(line.qty)}`);
 	}

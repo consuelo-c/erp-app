@@ -13,6 +13,7 @@ import {
 	FEE_SOURCES,
 	isEditableStatus,
 	isLegalTransition,
+	isOtherProduct,
 	isOrderInflow,
 	isPickupStatus,
 	OPERATIONAL_STATUSES,
@@ -691,10 +692,14 @@ export async function updateOrder(
 
 const extensionInputSchema = z.object({ parent_order_id: z.coerce.number().int().positive() });
 
-// Only the original's products, each up to the quantity the client has.
+// Only the original's products, each up to the quantity the client has. An other product was sold,
+// not rented: there's nothing of it to keep longer.
 function exceedsOriginal(lines: LineInput[], original: Order): Refusal | null {
 	const held = new Map(original.items.map((item) => [item.product_id, item.qty]));
 	for (const [index, line] of lines.entries()) {
+		if (isOtherProduct(line)) {
+			return refusal(`order_items.${index}.product_id`, 'Se vendió: no se extiende');
+		}
 		const qty = held.get(line.product_id);
 		if (undefined === qty) {
 			return refusal(`order_items.${index}.product_id`, `No está en el pedido #${original.id}`);
@@ -1008,7 +1013,10 @@ export type Shortage = { productId: number; name: string; short: number };
 
 /** What a new order's lines ask more of than its dates have left, checked as it's saved. */
 async function findShortages(db: D1Database, columns: Columns): Promise<Shortage[]> {
-	const items = orderItemsSchema.parse(JSON.parse(columns.order_items));
+	// An other product holds no stock: it's never short.
+	const items = orderItemsSchema
+		.parse(JSON.parse(columns.order_items))
+		.filter((item) => !isOtherProduct(item));
 	const availability = await queryAvailability(db, {
 		order_id: null,
 		delivery_date: columns.delivery_date,
