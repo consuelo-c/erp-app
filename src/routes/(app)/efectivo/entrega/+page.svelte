@@ -25,9 +25,9 @@
 
 	<HandoverForm
 		givers={data.givers}
-		receivers={'receivers' in data ? data.receivers : undefined}
-		defaultReceiver={'defaultReceiver' in data ? data.defaultReceiver : null}
-		chosenGiver={data.chosen}
+		giver={data.giver}
+		receivers={data.receivers}
+		defaultReceiver={data.defaultReceiver}
 		back={data.back}
 		today={data.today}
 		{form}

@@ -250,3 +250,26 @@ test('an unreadable return field falls back to /efectivo', async () => {
 	await collect(driver, '680.000');
 	expect(await locationAfterSaving('200.000', 'https://evil.test')).toBe('/efectivo');
 });
+
+test("with no range, the form reads from the giver's last entrega through today; Monto and the ticks follow it", async () => {
+	await collect(driver, '680.000');
+	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
+	const body = await form(MANAGER, `?de=${driver.employeeId}&volver=${driver.employeeId}`);
+	expect(body).toMatch(new RegExp(`name="desde" type="date"[^>]* value="${DEPOSITS_CUTOVER}"`));
+	expect(body).toMatch(new RegExp(`name="hasta" type="date"[^>]* value="${DEPOSITS_CUTOVER}"`));
+	expect(body).toContain('value="$680.000"');
+	expect(body).toMatch(/name="deposits" value="\d+" checked/);
+	expect(body).toContain('$980.000');
+});
+
+test('a later range starts Monto at $0 with the old deposit unticked, the all-time figures unchanged', async () => {
+	vi.setSystemTime(new Date('2026-12-09T17:00:00Z'));
+	await collect(driver, '680.000');
+	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
+	const body = await form(MANAGER, `?de=${driver.employeeId}&desde=2026-12-08&hasta=2026-12-09`);
+	expect(body).toMatch(/name="desde" type="date"[^>]* value="2026-12-08"/);
+	expect(body).toContain('value="$0"');
+	expect(body).toMatch(/name="deposits" value="\d+"/);
+	expect(body).not.toMatch(/name="deposits" value="\d+" checked/);
+	expect(body).toContain('$980.000');
+});

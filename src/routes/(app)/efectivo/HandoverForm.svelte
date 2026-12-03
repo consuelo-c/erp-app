@@ -11,49 +11,33 @@
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { formatBalance, formatPesos } from '$lib/format';
 	import { parsePesos } from '$lib/payroll';
-	import type { Giver, Receiver } from '$lib/server/services/cash-handovers';
+	import type { HandoverGiver, PersonWithTab, Receiver } from '$lib/server/services/cash-handovers';
 
-	// An entrega de efectivo: the giver's cash and the deposits they hold. «Monto» starts at the
-	// giver's whole Efectivo por entregar and every deposit ticked; picking another giver starts over.
-	// The drawer picks «A» (`receivers`); a Sales rep receives her own, so it isn't asked.
-	// `chosenGiver` is the person «De» starts on; `back` the statement the form was opened from,
-	// posted as `volver` so the save goes back to it.
+	// An entrega de efectivo: the giver's cash and the deposits they hold. «De», «Desde» and «Hasta»
+	// are a GET form, so the giver and the range are a URL: changing one reloads the figures, and
+	// «Monto» and the ticks start over. Picking another giver drops the range, so it's theirs.
+	// «Monto» starts at what the range should hold in cash; the deposits that came into the giver's
+	// hands in the range start ticked. The drawer picks «A» (`receivers`); a Sales rep receives her
+	// own, so it isn't asked (null). `back` is the statement the form was opened from, posted as
+	// `volver` so the save goes back to it.
 	interface Props {
-		givers: Giver[];
-		receivers?: Receiver[];
-		defaultReceiver?: number | null;
-		chosenGiver?: string | null;
+		givers: PersonWithTab[];
+		giver: HandoverGiver | null;
+		receivers: Receiver[] | null;
+		defaultReceiver: number | null;
 		back?: string | null;
 		today: string;
 		form: { message?: string; errors?: Record<string, string> } | null;
 	}
 
-	let {
-		givers,
-		receivers,
-		defaultReceiver = null,
-		chosenGiver = null,
-		back = null,
-		today,
-		form
-	}: Props = $props();
+	let { givers, giver, receivers, defaultReceiver, back = null, today, form }: Props = $props();
 
 	const errorOf = (name: string): string | undefined => form?.errors?.[name];
 
-	const initialGiver = $derived(
-		givers.find(({ employeeId }) => String(employeeId) === chosenGiver) ?? givers[0]
+	let amountText = $derived(formatPesos(giver?.startingAmount ?? 0));
+	let tickedIds = $derived(
+		giver?.deposits.filter(({ isInRange }) => isInRange).map(({ orderId }) => orderId) ?? []
 	);
-
-	let giverId = $derived(String(initialGiver?.employeeId ?? ''));
-	const giver = $derived(givers.find(({ employeeId }) => String(employeeId) === giverId));
-
-	const wholePending = (person: Giver | undefined) =>
-		formatPesos(Math.max(person?.pending ?? 0, 0));
-	const allDeposits = (person: Giver | undefined) =>
-		person?.deposits.map(({ orderId }) => orderId) ?? [];
-
-	let amountText = $derived(wholePending(initialGiver));
-	let tickedIds = $derived(allDeposits(initialGiver));
 
 	const amount = $derived(parsePesos(amountText));
 	const depositsAmount = $derived(
@@ -67,16 +51,15 @@
 		receivers?.find(({ employeeId }) => String(employeeId) === receiverId)?.name
 	);
 
-	function pickGiver() {
-		amountText = wholePending(giver);
-		tickedIds = allDeposits(giver);
-	}
-
-	function giverHint(person: Giver): string {
-		return [
-			`Por entregar: ${formatBalance(person.pending)}`,
-			`Depósitos de clientes: ${formatPesos(person.depositsHeld)}`
-		].join(' · ');
+	// Another giver takes their own range: Desde and Hasta go blank, so the URL leaves them out.
+	function reload(event: Event & { currentTarget: HTMLFormElement }) {
+		const range = event.currentTarget;
+		if ('de' === (event.target as HTMLElement).id) {
+			for (const name of ['desde', 'hasta']) {
+				(range.elements.namedItem(name) as HTMLInputElement).value = '';
+			}
+		}
+		range.requestSubmit();
 	}
 
 	let isConfirmOpen = $state(false);
@@ -99,27 +82,62 @@
 
 <UnsavedChangesGuard form="handover" />
 
-{#if 0 === givers.length}
+{#if null === giver}
 	<p class="meta">Nadie tiene efectivo ni depósitos por entregar.</p>
 {:else}
-	<form id="handover" method="POST" use:enhance={keepValues}>
+	<form method="get" class="range" onchange={reload}>
 		{#if null !== back}
 			<input type="hidden" name="volver" value={back} />
 		{/if}
-		<div class="form-stack">
-			<Field
-				label="De"
-				id="employee_id"
-				hint={giver ? giverHint(giver) : undefined}
-				error={errorOf('employee_id')}
-			>
-				<Select id="employee_id" name="employee_id" bind:value={giverId} onchange={pickGiver}>
+		<div class="range__giver">
+			<Field label="De" id="de" error={errorOf('employee_id')}>
+				<Select id="de" name="de" value={String(giver.employeeId)}>
 					{#each givers as person (person.employeeId)}
 						<option value={String(person.employeeId)}>{person.name}</option>
 					{/each}
 				</Select>
 			</Field>
+		</div>
+		<Field label="Desde" id="desde">
+			<Input id="desde" name="desde" type="date" value={giver.range.from} />
+		</Field>
+		<Field label="Hasta" id="hasta">
+			<Input id="hasta" name="hasta" type="date" value={giver.range.to} />
+		</Field>
+	</form>
 
+	<h2 class="section-title">Tiene por entregar</h2>
+	<ul class="detail-list figures">
+		<li class="detail-list__row--plain">
+			<span>Efectivo por entregar</span><span>{formatBalance(giver.pending)}</span>
+		</li>
+		<li class="detail-list__row--plain">
+			<span>Depósitos de clientes</span><span>{formatPesos(giver.depositsHeld)}</span>
+		</li>
+		<li class="detail-list__row--strong">
+			<span>Total</span><span>{formatBalance(giver.pending + giver.depositsHeld)}</span>
+		</li>
+	</ul>
+
+	<h2 class="section-title">En estas fechas</h2>
+	<ul class="detail-list figures">
+		<li class="detail-list__row--plain">
+			<span>Efectivo</span><span>{formatBalance(giver.rangeCash)}</span>
+		</li>
+		<li class="detail-list__row--plain">
+			<span>Depósitos</span><span>{formatPesos(giver.rangeDeposits)}</span>
+		</li>
+		<li class="detail-list__row--strong">
+			<span>Debe traer</span><span>{formatBalance(giver.rangeCash + giver.rangeDeposits)}</span>
+		</li>
+	</ul>
+
+	<form id="handover" method="POST" use:enhance={keepValues}>
+		{#if null !== back}
+			<input type="hidden" name="volver" value={back} />
+		{/if}
+		<input type="hidden" name="employee_id" value={giver.employeeId} />
+		<div class="form-stack">
 			{#if receivers}
 				<Field label="A" id="receiver_employee_id" error={errorOf('receiver_employee_id')}>
 					<Select
@@ -159,14 +177,14 @@
 				</Field>
 			</div>
 
-			{#if 0 < (giver?.deposits.length ?? 0)}
+			{#if 0 < giver.deposits.length}
 				<Choice
 					legend="Depósitos"
 					layout="none"
 					hint={errorOf('deposits') ?? 'Desmarca los que se queda quien entregó.'}
 				>
 					<div class="clients__list">
-						{#each giver?.deposits ?? [] as deposit (deposit.orderId)}
+						{#each giver.deposits as deposit (deposit.orderId)}
 							<label class="client">
 								<input
 									type="checkbox"
@@ -206,14 +224,14 @@
 		body="La entrega no cambia la caja ni lleva número de recibo."
 	>
 		<ul class="detail-list">
-			<li class="detail-list__row--plain"><span>De</span><span>{giver?.name}</span></li>
+			<li class="detail-list__row--plain"><span>De</span><span>{giver.name}</span></li>
 			{#if receiverName}
 				<li class="detail-list__row--plain"><span>A</span><span>{receiverName}</span></li>
 			{/if}
 			<li><span>Monto</span><span>{formatPesos(amount)}</span></li>
 			<li><span>Depósitos</span><span>{formatPesos(depositsAmount)}</span></li>
 			<li class="detail-list__row--plain">
-				<span>Queda por entregar</span><span>{formatBalance((giver?.pending ?? 0) - amount)}</span>
+				<span>Queda por entregar</span><span>{formatBalance(giver.pending - amount)}</span>
 			</li>
 		</ul>
 		{#snippet actions()}
@@ -226,6 +244,21 @@
 {/if}
 
 <style>
+	.range {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: var(--space-5);
+		margin-bottom: var(--space-9);
+	}
+
+	.range__giver {
+		grid-column: 1 / -1;
+	}
+
+	.figures {
+		margin-bottom: var(--space-9);
+	}
+
 	.field-row {
 		display: flex;
 		gap: var(--control-gap);

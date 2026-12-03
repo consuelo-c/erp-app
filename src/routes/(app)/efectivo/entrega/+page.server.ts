@@ -2,30 +2,31 @@ import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { getTodaysDate } from '$lib/datetime';
 import { POLICIES } from '$lib/roles';
-import { hasAnyRole, requireRole } from '$lib/server/actor';
+import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
 import {
-	getHandoverChoices,
+	getHandoverForm,
 	getPersonWithTab,
-	listGivers,
 	recordHandover
 } from '$lib/server/services/cash-handovers';
 import { readHandoverPayload } from '../handover-payload';
 import type { Actions, PageServerLoad } from './$types';
 
 // «Registrar entrega»: a manager or admin picks De and A; a Sales rep receives her own, so A isn't
-// asked. `?de=` starts De on a person; `?volver=` is the statement the form was opened from.
+// asked. The giver and the range live in the URL, `?de=`, `?desde=` and `?hasta=`: a missing one
+// takes its default. `?volver=` is the statement the form was opened from.
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.receivesHandovers);
-	const db = getDb(platform);
-	const choices = hasAnyRole(locals.user, POLICIES.managesCash)
-		? await getHandoverChoices(db, locals.user)
-		: { givers: await listGivers(db, locals.user) };
+	const input = {
+		employee_id: url.searchParams.get('de'),
+		from: url.searchParams.get('desde'),
+		to: url.searchParams.get('hasta')
+	};
+	const read = await getHandoverForm(getDb(platform), input, locals.user);
 	const back = url.searchParams.get('volver');
 	return {
 		today: getTodaysDate(),
-		...choices,
-		chosen: url.searchParams.get('de'),
+		...read,
 		back: null !== back && /^\d+$/.test(back) ? back : null
 	};
 };
