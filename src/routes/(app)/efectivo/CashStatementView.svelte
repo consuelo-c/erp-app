@@ -135,7 +135,10 @@
 				<Badge tone="completed">Al día</Badge>
 			{/if}
 		{/snippet}
-		<b class="pending">{formatBalance(statement.pending)}</b>
+		<!-- With a past Hasta the breakdown closes on that day: today's figure would contradict it. -->
+		{#if null === breakdown.closingDate}
+			<b class="pending">{formatBalance(statement.pending)}</b>
+		{/if}
 		<!-- The range below, line by line: the two lines are the two lists under it. -->
 		<dl class="breakdown">
 			<dt>Tenía al {formatShortDay(breakdown.openingDate)}</dt>
