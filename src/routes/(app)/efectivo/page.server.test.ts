@@ -12,6 +12,7 @@ import { load as loadStatement } from './[persona]/+page.server';
 import StatementPage from './[persona]/+page.svelte';
 import { actions, load as loadForm } from './entrega/+page.server';
 import FormPage from './entrega/+page.svelte';
+import { withoutComments } from '$lib/test-html';
 
 let fixture: ReturnType<typeof createFixture>;
 let db: D1Database;
@@ -321,9 +322,10 @@ test('Monto starts at the whole Efectivo por entregar, every deposit ticked, wit
 test('the live line says what is received and what is still owed', async () => {
 	await collect(driver, '680.000');
 	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
-	const body = (await form(MANAGER, `?de=${driver.employeeId}`))
-		.replace(/<!--[^>]*-->/g, '')
-		.replace(/\s+/g, ' ');
+	const body = withoutComments(await form(MANAGER, `?de=${driver.employeeId}`)).replace(
+		/\s+/g,
+		' '
+	);
 	expect(body).toContain(
 		'Recibes $680.000 en efectivo + $300.000 en depósitos = $980.000 · Queda debiendo $0'
 	);
