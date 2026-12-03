@@ -73,7 +73,7 @@
 	function giverHint(person: Giver): string {
 		return [
 			`Por entregar: ${formatBalance(person.pending)}`,
-			`Depósitos en poder: ${formatPesos(person.depositsHeld)}`
+			`Depósitos de clientes: ${formatPesos(person.depositsHeld)}`
 		].join(' · ');
 	}
 

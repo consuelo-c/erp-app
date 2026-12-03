@@ -12,29 +12,20 @@
 		StatementMovement
 	} from '$lib/server/services/cash-handovers';
 
-	// A person's tab: the all-time «Por entregar» and «Depósitos en poder» on top, the deposits by
+	// A person's tab: the all-time «Por entregar» and «Depósitos de clientes» on top, the deposits by
 	// order, then the range's movements, order by order, and entregas given and received. The range
 	// is a GET form, so a range is a URL. On the manager's screen `status` sits by the card's label,
 	// the amount under it. The person's own tab explains the card (`cardHint`) and who records handovers
-	// (`footnote`). The manager reads «Depósitos en poder» better as whose deposits they are
-	// (`depositsLabel`); each screen explains it in its own voice (`depositsHint`).
+	// (`footnote`); each screen explains the deposits in its own voice (`depositsHint`).
 	interface Props {
 		statement: CashStatement;
 		status?: Snippet;
 		cardHint?: string;
-		depositsLabel?: string;
 		depositsHint?: string;
 		footnote?: string;
 	}
 
-	let {
-		statement,
-		status,
-		cardHint,
-		depositsLabel = 'Depósitos en poder',
-		depositsHint,
-		footnote
-	}: Props = $props();
+	let { statement, status, cardHint, depositsHint, footnote }: Props = $props();
 
 	// «#1043 · Pago»: the order, or the cuenta de cobro, it belongs to, and what it was. An expense
 	// paid out of the tab has neither: «Insumos · Compra de jabón».
@@ -58,10 +49,10 @@
 		return `${name} # ${formatReceiptNumber(receiptNumber)}`;
 	}
 
-	// Why a movement doesn't count: a deposit is in Depósitos en poder, anything else in the bank.
+	// Why a movement doesn't count: a deposit is in Depósitos de clientes, anything else in the bank.
 	function uncountedReason(movement: StatementMovement): string {
 		return movement.isDeposit && 'CASH' === movement.paymentMethod
-			? 'cuenta en Depósitos en poder'
+			? 'cuenta en Depósitos de clientes'
 			: 'no cuenta: está en el banco';
 	}
 
@@ -129,7 +120,7 @@
 <div class="deposits-card">
 	<Card>
 		{#snippet head()}
-			<b class="card-label">{depositsLabel}</b>
+			<b class="card-label">Depósitos de clientes</b>
 		{/snippet}
 		<b class="pending">{formatPesos(statement.depositsHeld)}</b>
 		{#if depositsHint}

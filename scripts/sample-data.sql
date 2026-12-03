@@ -537,8 +537,8 @@ ORDER BY column1;
 -- Twenty-two entregas from Friday 9 to Thursday 15 October, two pages in a month's range: Luis hands
 -- his tab to Gloria, the manager (the drawer), or to Natalia, who passes hers on; one, before receivers
 -- were named, has none, so it reads «Caja». #1043's deposit rides two of them, Luis → Natalia →
--- Gloria. That deposit predates the deposits cutover, so it only shows in the list: no Depósitos en
--- poder follow it. Luis keeps $120.400 and Natalia $60.000 por entregar. Givers and receivers are
+-- Gloria. That deposit predates the deposits cutover, so it only shows in the list: no Depósitos de
+-- clientes follow it. Luis keeps $120.400 and Natalia $60.000 por entregar. Givers and receivers are
 -- looked up by document; explicit ids, so a second run finds them.
 INSERT INTO cash_handovers (id, employee_id, amount, handover_date, note, attributes, created_at, created_by, updated_at, updated_by)
 SELECT column1,

@@ -7,7 +7,7 @@
 	import CashStatementView from '../../efectivo/CashStatementView.svelte';
 	import type { PageProps } from './$types';
 
-	// One person's «Efectivo por entregar» and «Depósitos en poder» as the manager reads them, and
+	// One person's «Efectivo por entregar» and «Depósitos de clientes» as the manager reads them, and
 	// where the cash they bring in is recorded.
 	let { data }: PageProps = $props();
 </script>
@@ -23,7 +23,6 @@
 
 	<CashStatementView
 		statement={data.statement}
-		depositsLabel="Depósitos de clientes"
 		depositsHint="Los depósitos en efectivo que tiene para devolver a los clientes."
 	>
 		{#snippet status()}

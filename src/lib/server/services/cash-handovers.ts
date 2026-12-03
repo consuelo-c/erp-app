@@ -1,4 +1,4 @@
-// Entregas de efectivo, each person's Efectivo por entregar and their Depósitos en poder: the cash a
+// Entregas de efectivo, each person's Efectivo por entregar and their Depósitos de clientes: the cash a
 // driver or Sales rep holds for the company, and the clients' cash deposits they hold to give back.
 // A handover isn't a cash movement: it moves cash from one pocket to another, so it takes no receipt
 // number and never touches Caja. Every figure belongs to an employee, never to a login.
@@ -22,7 +22,7 @@ import {
 
 /**
  * From this date on, cash security deposits and their refunds leave Efectivo por entregar for
- * Depósitos en poder. Before it they keep the old rule: on the collector's tab, refunded by the drawer.
+ * Depósitos de clientes. Before it they keep the old rule: on the collector's tab, refunded by the drawer.
  */
 export const DEPOSITS_CUTOVER = '2026-12-07';
 
@@ -155,9 +155,9 @@ export type StatementMovement = {
 	amount: number;
 	movementDate: string;
 	receiptNumber: number;
-	/** Only cash counts: a transfer is in the bank, a cash deposit in Depósitos en poder. */
+	/** Only cash counts: a transfer is in the bank, a cash deposit in Depósitos de clientes. */
 	isCounted: boolean;
-	/** A deposit or refund of an order whose deposit is tracked (taken from the cutover on): it counts in Depósitos en poder instead. */
+	/** A deposit or refund of an order whose deposit is tracked (taken from the cutover on): it counts in Depósitos de clientes instead. */
 	isDeposit: boolean;
 	/** What a movement with no order or cuenta de cobro was for. */
 	description: string | null;
@@ -232,7 +232,7 @@ async function sumPending(db: D1Database, employeeId: number, asOf?: string): Pr
 	return row!.pending;
 }
 
-/** Depósitos en poder, by order. Now, or as they closed on `asOf`, like `sumPending`. */
+/** Depósitos de clientes, by order. Now, or as they closed on `asOf`, like `sumPending`. */
 async function listHeldDeposits(
 	db: D1Database,
 	employeeId: number,
@@ -759,7 +759,7 @@ export async function getCashStatement(
 	return readStatement(db, range);
 }
 
-/** The person's Total, Efectivo por entregar plus Depósitos en poder: now, or as it closed on `asOf`. */
+/** The person's Total, Efectivo por entregar plus Depósitos de clientes: now, or as it closed on `asOf`. */
 async function sumTotal(db: D1Database, employeeId: number, asOf?: string): Promise<number> {
 	const [pending, deposits] = await Promise.all([
 		sumPending(db, employeeId, asOf),
@@ -771,7 +771,7 @@ async function sumTotal(db: D1Database, employeeId: number, asOf?: string): Prom
 // The days the person's Total can change: those with a movement on their tab or an entrega they gave
 // or received, newest first, plus every day a deposit they ever held moved: its holder goes by the
 // order things were recorded in, not by date, so a refund dated before the entrega that passed the
-// deposit on comes off their Depósitos en poder on a day of someone else's.
+// deposit on comes off their Depósitos de clientes on a day of someone else's.
 async function listActivityDates(db: D1Database, employeeId: number): Promise<string[]> {
 	const { results } = await db
 		.prepare(

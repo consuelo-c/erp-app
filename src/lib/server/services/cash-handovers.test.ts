@@ -477,7 +477,7 @@ async function reportLostChair(orderId: number) {
 	return reportIncident(db, input, driver);
 }
 
-// From the cutover on, a cash deposit is tracked order by order: Depósitos en poder.
+// From the cutover on, a cash deposit is tracked order by order: Depósitos de clientes.
 const AFTER_CUTOVER = { movement_date: DEPOSITS_CUTOVER };
 const tabAfterCutover = (actor: Actor) => ({
 	employee_id: actor.employeeId,
@@ -496,7 +496,7 @@ async function depositCollected(actor: Actor): Promise<number> {
 	return orderId;
 }
 
-test("a cash deposit from the cutover on leaves its collector's Efectivo por entregar for their Depósitos en poder, by order", async () => {
+test("a cash deposit from the cutover on leaves its collector's Efectivo por entregar for their Depósitos de clientes, by order", async () => {
 	const orderId = await depositCollected(driver);
 	await collect(driver, orderId, AFTER_CUTOVER);
 	const statement = await getCashStatement(db, tabAfterCutover(driver), driver);
@@ -520,7 +520,7 @@ test("a cash deposit from the cutover on leaves its collector's Efectivo por ent
 	]);
 });
 
-test('a deposit given back in cash by its holder leaves Depósitos en poder and Efectivo por entregar as they were', async () => {
+test('a deposit given back in cash by its holder leaves Depósitos de clientes and Efectivo por entregar as they were', async () => {
 	const orderId = await depositCollected(driver);
 	await fixture.advanceTo(orderId, 'OUT_FOR_PICKUP');
 	await collect(driver, orderId, {
