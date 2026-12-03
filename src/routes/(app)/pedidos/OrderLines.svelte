@@ -6,7 +6,7 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import { fold, formatPesos } from '$lib/format';
 	import { parseQuantity } from '$lib/payroll';
-	import { isOtherProduct } from '$lib/orders';
+	import { isOtherProduct, rentedLines } from '$lib/orders';
 	import { addOtherProduct, toFormLine, type FormLine } from '$lib/priced-draft';
 	import type { OrderDetail } from '$lib/server/services/orders';
 	import type { OrderItem } from '$lib/server/services/priced-documents';
@@ -278,7 +278,7 @@
 {#if original}
 	<fieldset class="picks">
 		<legend class="picks__legend">Líneas del pedido #{original.id}</legend>
-		{#each original.items as item (item.product_id)}
+		{#each rentedLines(original.items) as item (item.product_id)}
 			<label class="pick">
 				<input type="checkbox" checked={isPicked(item)} onchange={() => toggle(item)} />
 				<span class="pick__name">{item.name}</span>

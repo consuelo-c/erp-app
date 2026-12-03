@@ -19,6 +19,11 @@ export function isOtherProduct(line: { product_id: number }): boolean {
 	return line.product_id < 0;
 }
 
+/** The lines of what's rented: no other product, which holds no stock and comes back from nowhere. */
+export function rentedLines<Line extends { product_id: number }>(lines: Line[]): Line[] {
+	return lines.filter((line) => !isOtherProduct(line));
+}
+
 /** The days a line is charged for: an other product, once. */
 function chargedDays(line: PricedLine, rentalDays: number): number {
 	return isOtherProduct(line) ? 1 : rentalDays;

@@ -53,6 +53,9 @@ let TABLES: number;
 let GLASSES: number;
 let INACTIVE_TABLECLOTH: number;
 
+// «Otro producto»: liquor, sold on the order, charged once.
+const aguardiente = { product_id: -1, name: ' Aguardiente ', qty: 10, unit_price: 50000 };
+
 const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: 'Salón Los Arrayanes' };
 
 // The Design Brief's order #1043.
@@ -2387,6 +2390,16 @@ test("an extension's lines are the original's products, each up to its quantity"
 	expect(await extend(parent, line(GLASSES, 120))).toMatchObject({ ok: true });
 });
 
+test('an extension never carries an other-product line: it was sold, not rented', async () => {
+	const lines = [order1043.order_items[0], aguardiente];
+	const parent = await create({ status: 'DELIVERED', order_items: lines });
+	const sold = { ...extension, order_items: [{ ...aguardiente, name: 'Aguardiente' }] };
+	expect(await extend(parent, sold)).toMatchObject({
+		ok: false,
+		errors: { 'order_items.0.product_id': 'Se vendió: no se extiende' }
+	});
+});
+
 test('an original on days 1–4 and its extension on 5–7 subtract the extended chairs once a day', async () => {
 	const parent = await book({
 		status: 'DELIVERED',
@@ -2987,8 +3000,6 @@ test('«Cotizar de nuevo» writes nothing; no such order is null; WAREHOUSE and 
 		expect(isHttpError(refusal, 403)).toBe(true);
 	}
 });
-
-const aguardiente = { product_id: -1, name: ' Aguardiente ', qty: 10, unit_price: 50000 };
 
 test('an other-product line saves its typed name and price, charged once, and takes the discount', async () => {
 	const lines = [order1043.order_items[0], aguardiente];

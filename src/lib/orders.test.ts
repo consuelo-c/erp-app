@@ -6,6 +6,7 @@ import {
 	followEventDate,
 	isCancelledOnItsWay,
 	isOtherProduct,
+	rentedLines,
 	isIncidentReportable,
 	isLegalTransition,
 	nextOperationalStatus,
@@ -405,4 +406,9 @@ test('an other-product line is charged once, never per rental day, and takes the
 test('an other product is a line with a negative product id', () => {
 	expect(isOtherProduct({ product_id: -1 })).toBe(true);
 	expect(isOtherProduct({ product_id: 7 })).toBe(false);
+});
+
+test('the rented lines leave other products out', () => {
+	const lines = [{ product_id: 3 }, { product_id: -1 }, { product_id: 5 }];
+	expect(rentedLines(lines)).toEqual([{ product_id: 3 }, { product_id: 5 }]);
 });
