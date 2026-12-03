@@ -134,8 +134,12 @@
 		query = '';
 	}
 
-	function hasLineError(index: number): boolean {
-		return ['name', 'qty', 'unit_price'].some((key) => errorOf(`${field}.${index}.${key}`));
+	// Each line's fields its errors are named after, in the form's order.
+	const LINE_FIELDS = ['name', 'qty', 'unit_price', 'product_id'];
+
+	// A desktop row opens a note under it to warn or to say what's wrong.
+	function isNoted(line: FormLine, index: number): boolean {
+		return isOver(line) || LINE_FIELDS.some((key) => errorOf(`${field}.${index}.${key}`));
 	}
 
 	function remove(productId: number) {
@@ -330,7 +334,7 @@
 						/>
 					</div>
 				</div>
-				{#each ['name', 'qty', 'unit_price', 'product_id'] as key (key)}
+				{#each LINE_FIELDS as key (key)}
 					{#if errorOf(`${field}.${index}.${key}`)}
 						<p class="field-error">{errorOf(`${field}.${index}.${key}`)}</p>
 					{/if}
@@ -375,7 +379,7 @@
 		</thead>
 		<tbody>
 			{#each lines as line, index (line.productId)}
-				<tr class={{ 'row--noted': isOver(line) || hasLineError(index) }}>
+				<tr class={{ 'row--noted': isNoted(line, index) }}>
 					<td>
 						{#if isOther(line)}
 							<Input
@@ -421,11 +425,11 @@
 						/>
 					</td>
 				</tr>
-				{#if isOver(line) || hasLineError(index)}
+				{#if isNoted(line, index)}
 					<tr>
 						<td colspan="6" class="row__note">
 							{#if isOver(line)}{@render overNotice(line)}{/if}
-							{#each ['name', 'qty', 'unit_price', 'product_id'] as key (key)}
+							{#each LINE_FIELDS as key (key)}
 								{#if errorOf(`${field}.${index}.${key}`)}
 									<p class="field-error">{errorOf(`${field}.${index}.${key}`)}</p>
 								{/if}

@@ -112,18 +112,18 @@ export const blankable = z
 	.nullish()
 	.transform((value) => value || null);
 
-const OTHER_PRODUCT_NAME = 'Escribe el nombre del producto';
+const MISSING_OTHER_PRODUCT_NAME = 'Escribe el nombre del producto';
 
 // A catalog line's name is the catalog's; an other product's is typed, and required.
 const lineInputSchema = z
 	.strictObject({
 		product_id: lineIdSchema,
-		name: z.string(OTHER_PRODUCT_NAME).trim().optional(),
+		name: z.string(MISSING_OTHER_PRODUCT_NAME).trim().optional(),
 		qty: qtySchema,
 		unit_price: z.number('Escribe el precio').int().min(0, 'El precio no puede ser negativo')
 	})
 	.refine((line) => !isOtherProduct(line) || Boolean(line.name), {
-		message: OTHER_PRODUCT_NAME,
+		message: MISSING_OTHER_PRODUCT_NAME,
 		path: ['name']
 	});
 
@@ -257,7 +257,9 @@ async function resolveItems(
 	currentItems: OrderItem[]
 ): Promise<OrderItem[] | Refusal> {
 	const frozen = await freezeLines(db, lines, currentItems);
-	const missing = lines.findIndex((line) => !isOtherProduct(line) && !frozen.has(line.product_id));
+	const isUnknownProduct = (line: LineInput) =>
+		!isOtherProduct(line) && !frozen.has(line.product_id);
+	const missing = lines.findIndex(isUnknownProduct);
 	if (-1 !== missing) {
 		return refusal(`${field}.${missing}.product_id`, 'Ese producto no existe o está inactivo');
 	}
