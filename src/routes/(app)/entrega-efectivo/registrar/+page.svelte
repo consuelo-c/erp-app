@@ -10,13 +10,13 @@
 
 	const backHref = $derived(
 		null === data.chosen
-			? resolve('/(app)/entrega-efectivo')
-			: resolve('/(app)/entrega-efectivo/[persona]', { persona: data.chosen })
+			? resolve('/(app)/efectivo')
+			: resolve('/(app)/efectivo/[persona]', { persona: data.chosen })
 	);
 </script>
 
 <svelte:head>
-	<title>Registrar entrega · Entrega de efectivo · Banquetes Consuelo C</title>
+	<title>Registrar entrega · Efectivo por entregar · Banquetes Consuelo C</title>
 </svelte:head>
 
 <Screen>

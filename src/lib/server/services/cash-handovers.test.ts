@@ -1011,7 +1011,19 @@ test('the summary lists the drivers and Sales reps holding cash or deposits now,
 		{ employeeId: seller.employeeId, name: 'Ana Restrepo', pending: 0, depositsHeld: 300000 },
 		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 680000, depositsHeld: 0 }
 	]);
-	expect(await statusOf(listHoldingPeople(db, seller))).toBe(403);
+});
+
+test('a driver or Sales rep reads only their own row on the summary, even at $0; the warehouse none', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	const warehouse = await fixture.employee({ roles: ['WAREHOUSE'] });
+	await depositCollected(seller);
+	expect(await listHoldingPeople(db, driver)).toEqual([
+		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 0, depositsHeld: 0 }
+	]);
+	expect(await listHoldingPeople(db, seller)).toEqual([
+		{ employeeId: seller.employeeId, name: 'Ana Restrepo', pending: 0, depositsHeld: 300000 }
+	]);
+	expect(await statusOf(listHoldingPeople(db, warehouse))).toBe(403);
 });
 
 // Today, in these tests, is Friday 2026-11-20.
@@ -1062,9 +1074,16 @@ test('a Total that dipped to $0 by deposits alone counts as a zero', async () =>
 	expect(await openingRange(driver)).toEqual({ from: '2026-12-09', to: '2026-12-10' });
 });
 
-test('the opening range is only for the drawer', async () => {
+test("a driver's own statement opens since they last held nothing; someone else's doesn't open for them", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	await collect(driver, await onTheRoad(), { movement_date: '2026-11-17' });
+	const range = (employeeId: number | null) =>
+		getStatementOpeningRange(db, { employee_id: employeeId }, driver);
+	expect(await range(driver.employeeId)).toEqual({ from: '2026-11-17', to: '2026-11-20' });
+	expect(await range(seller.employeeId)).toBeNull();
+	const warehouse = await fixture.employee({ roles: ['WAREHOUSE'] });
 	expect(
-		await statusOf(getStatementOpeningRange(db, { employee_id: driver.employeeId }, driver))
+		await statusOf(getStatementOpeningRange(db, { employee_id: driver.employeeId }, warehouse))
 	).toBe(403);
 });
 

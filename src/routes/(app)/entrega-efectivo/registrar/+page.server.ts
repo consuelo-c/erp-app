@@ -37,8 +37,8 @@ export const actions: Actions = {
 		redirect(
 			303,
 			null === person
-				? resolve('/(app)/entrega-efectivo')
-				: resolve('/(app)/entrega-efectivo/[persona]', { persona: String(person.employeeId) })
+				? resolve('/(app)/efectivo')
+				: resolve('/(app)/efectivo/[persona]', { persona: String(person.employeeId) })
 		);
 	}
 };

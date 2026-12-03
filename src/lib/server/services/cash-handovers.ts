@@ -642,26 +642,34 @@ export async function listPeopleWithTab(
 	return people.filter(isChoosable).map(toPersonWithTab);
 }
 
-/** One «Persona» choice, by employee id (from the URL): null when they aren't one. */
+// One employee with a tab, by id, with what they hold now: null when there's none.
+async function readPersonHolding(
+	db: D1Database,
+	employeeId: number
+): Promise<PersonHolding | null> {
+	const row = await db
+		.prepare(`${EMPLOYEES_SQL} where employees.id = ?`)
+		.bind(employeeId)
+		.first<EmployeeRow>();
+	return null === row || !hasTab(row) ? null : readHolding(db, row);
+}
+
+/**
+ * One «Persona» choice, by employee id (from the URL): null when they aren't one, or aren't the
+ * actor's to read.
+ */
 export async function getPersonWithTab(
 	db: D1Database,
 	employeeId: unknown,
 	actor: Actor | null
 ): Promise<PersonWithTab | null> {
-	requireRole(actor, POLICIES.managesCash);
+	requireRole(actor, POLICIES.readsCashTab);
 	const id = z.coerce.number().int().positive().safeParse(employeeId);
-	if (!id.success) {
+	if (!id.success || !canReadTab(actor, id.data)) {
 		return null;
 	}
-	const row = await db
-		.prepare(`${EMPLOYEES_SQL} where employees.id = ?`)
-		.bind(id.data)
-		.first<EmployeeRow>();
-	if (null === row || !hasTab(row)) {
-		return null;
-	}
-	const person = await readHolding(db, row);
-	return isChoosable(person) ? toPersonWithTab(person) : null;
+	const person = await readPersonHolding(db, id.data);
+	return null !== person && isChoosable(person) ? toPersonWithTab(person) : null;
 }
 
 /** The entregas list's «Persona»: whoever can give or receive an entrega, once each, by name. */
@@ -677,15 +685,20 @@ export async function listHandoverPeople(db: D1Database, actor: Actor | null): P
 }
 
 /**
- * The table of `/entrega-efectivo`: whoever holds cash or deposits now, by name, those at zero aside.
+ * The table of `/efectivo`: for the drawer, whoever holds cash or deposits now, by name, those at
+ * zero aside; for anyone else, exactly their own row, holding or not.
  */
 export async function listHoldingPeople(
 	db: D1Database,
 	actor: Actor | null
 ): Promise<PersonWithTab[]> {
-	requireRole(actor, POLICIES.managesCash);
-	const people = await readPeopleWithTab(db);
-	return people.filter(isHolding).map(toPersonWithTab);
+	requireRole(actor, POLICIES.readsCashTab);
+	if (hasAnyRole(actor, POLICIES.managesCash)) {
+		const people = await readPeopleWithTab(db);
+		return people.filter(isHolding).map(toPersonWithTab);
+	}
+	const own = null === actor.employeeId ? null : await readPersonHolding(db, actor.employeeId);
+	return null === own ? [] : [toPersonWithTab(own)];
 }
 
 /** One choice of «Entregó», with the deposits the entrega form ticks. */
@@ -798,16 +811,16 @@ const openingRangeInputSchema = z.object({ employee_id: z.coerce.number().int().
 /**
  * The range a person's statement opens on: since they last had nothing to hand in, through today;
  * from their first movement or entrega when they always had something; this Monday-to-Sunday week
- * when they have nothing now. Null for an id that isn't one.
+ * when they have nothing now. Null for an id that isn't one, or a tab that isn't the actor's to read.
  */
 export async function getStatementOpeningRange(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
 ): Promise<{ from: string; to: string } | null> {
-	requireRole(actor, POLICIES.managesCash);
+	requireRole(actor, POLICIES.readsCashTab);
 	const typed = openingRangeInputSchema.safeParse(input);
-	if (!typed.success) {
+	if (!typed.success || !canReadTab(actor, typed.data.employee_id)) {
 		return null;
 	}
 	const { employee_id: employeeId } = typed.data;

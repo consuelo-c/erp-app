@@ -4,7 +4,7 @@ import { getTodaysDate } from '$lib/datetime';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
-import { listGivers, recordHandover } from '$lib/server/services/cash-handovers';
+import { getPersonWithTab, listGivers, recordHandover } from '$lib/server/services/cash-handovers';
 import { readHandoverPayload } from '../handover-payload';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -15,22 +15,21 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 };
 
 export const actions: Actions = {
-	// Saved, her own tab opens on the entrega's day, where it's listed.
+	// Saved, her own statement opens, the entrega in it; `/efectivo` when it doesn't.
 	default: async ({ locals, platform, request }) => {
 		requireRole(locals.user, POLICIES.receivesHandovers);
+		const db = getDb(platform);
 		const formData = await request.formData();
-		const result = await recordHandover(
-			getDb(platform),
-			readHandoverPayload(formData),
-			locals.user
-		);
+		const result = await recordHandover(db, readHandoverPayload(formData), locals.user);
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
 		}
-		const day = String(formData.get('handover_date'));
+		const person = await getPersonWithTab(db, locals.user.employeeId, locals.user);
 		redirect(
 			303,
-			`${resolve('/(app)/efectivo')}?${new URLSearchParams({ desde: day, hasta: day })}`
+			null === person
+				? resolve('/(app)/efectivo')
+				: resolve('/(app)/efectivo/[persona]', { persona: String(person.employeeId) })
 		);
 	}
 };

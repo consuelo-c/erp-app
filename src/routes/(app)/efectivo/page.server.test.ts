@@ -1,4 +1,4 @@
-import { isRedirect } from '@sveltejs/kit';
+import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
@@ -8,7 +8,9 @@ import { deactivateLogin } from '$lib/server/services/logins';
 import { recordOrderPayment } from '$lib/server/services/orders';
 import { load } from './+page.server';
 import Page from './+page.svelte';
-import { actions } from './registrar/+page.server';
+import { load as loadStatement } from './[persona]/+page.server';
+import { actions as receiveActions } from './recibir/+page.server';
+import { actions } from '../entrega-efectivo/registrar/+page.server';
 
 let fixture: ReturnType<typeof createFixture>;
 let db: D1Database;
@@ -49,15 +51,38 @@ async function collect(actor: Actor, amount: string, concept = 'INSTALLMENT'): P
 	}
 }
 
-async function screen(): Promise<string> {
-	const event = { locals: { user: MANAGER }, platform: { env: { DB: db } } };
+// The status `persona`'s statement answers `user` with.
+async function statementStatus(user: Actor, persona: number | null): Promise<number> {
+	const event = {
+		locals: { user },
+		params: { persona: String(persona) },
+		platform: { env: { DB: db } },
+		url: new URL('http://localhost/efectivo')
+	};
+	try {
+		await loadStatement(event as never);
+		return 200;
+	} catch (thrown) {
+		if (isHttpError(thrown)) {
+			return thrown.status;
+		}
+		throw thrown;
+	}
+}
+
+async function screen(user: Actor = MANAGER): Promise<string> {
+	const event = { locals: { user }, platform: { env: { DB: db } } };
 	const data = await load(event as never);
 	return render(Page, { props: { data } as never }).body;
 }
 
 // Where saving an entrega of the driver's `amount` sends the manager; `back` is the hidden field
 // the statement's form posts.
-async function locationAfterSaving(amount: string, back?: string): Promise<string> {
+async function locationAfterSaving(
+	amount: string,
+	back?: string,
+	user: Actor = MANAGER
+): Promise<string> {
 	const formData = new FormData();
 	formData.set('employee_id', String(driver.employeeId));
 	formData.set('receiver_employee_id', String(receiver.employeeId));
@@ -66,13 +91,14 @@ async function locationAfterSaving(amount: string, back?: string): Promise<strin
 	if (undefined !== back) {
 		formData.set('volver', back);
 	}
-	const request = new Request('http://localhost/entrega-efectivo/registrar', {
+	const request = new Request('http://localhost/efectivo', {
 		method: 'POST',
 		body: formData
 	});
+	const action = user === MANAGER ? actions.default : receiveActions.default;
 	try {
-		await actions.default({
-			locals: { user: MANAGER },
+		await action({
+			locals: { user },
 			platform: { env: { DB: db } },
 			request
 		} as never);
@@ -89,6 +115,38 @@ test('nobody holding anything says so', async () => {
 	expect(await screen()).toContain('Nadie tiene efectivo ni depósitos por entregar.');
 });
 
+test('a driver sees only their own row, at $0 too, and no «Registrar entrega»', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	await collect(seller, '50.000');
+	const body = await screen(driver);
+	expect(body).toContain(`href="/efectivo/${driver.employeeId}"`);
+	expect(body).not.toContain(`href="/efectivo/${seller.employeeId}"`);
+	expect(body).toContain('Efectivo $0 · Depósitos $0');
+	expect(body).not.toContain('Registrar entrega');
+});
+
+test("a Sales rep's «Registrar entrega» opens her form", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	expect(await screen(seller)).toContain('href="/efectivo/recibir"');
+});
+
+test("a driver or Sales rep opens their own statement and gets a 404 on anyone else's; the manager opens both", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	expect(await statementStatus(driver, driver.employeeId)).toBe(200);
+	expect(await statementStatus(driver, seller.employeeId)).toBe(404);
+	expect(await statementStatus(seller, seller.employeeId)).toBe(200);
+	expect(await statementStatus(seller, driver.employeeId)).toBe(404);
+	expect(await statementStatus(MANAGER, driver.employeeId)).toBe(200);
+});
+
+test('an entrega a Sales rep receives lands on her statement', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	await collect(driver, '680.000');
+	expect(await locationAfterSaving('680.000', undefined, seller)).toBe(
+		`/efectivo/${seller.employeeId}`
+	);
+});
+
 test('each holder shows Efectivo, Depósitos and their sum, links to their statement, and a totals row adds them up', async () => {
 	await collect(driver, '680.000');
 	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
@@ -96,8 +154,8 @@ test('each holder shows Efectivo, Depósitos and their sum, links to their state
 	await collect(seller, '50.000');
 	const body = await screen();
 	expect(body).not.toContain('Nadie tiene efectivo');
-	expect(body).toContain(`href="/entrega-efectivo/${driver.employeeId}"`);
-	expect(body).toContain(`href="/entrega-efectivo/${seller.employeeId}"`);
+	expect(body).toContain(`href="/efectivo/${driver.employeeId}"`);
+	expect(body).toContain(`href="/efectivo/${seller.employeeId}"`);
 	expect(body).toContain('Efectivo $680.000 · Depósitos $300.000');
 	expect(body).toContain('$980.000');
 	expect(body).toContain('Efectivo $50.000 · Depósitos $0');
@@ -106,28 +164,28 @@ test('each holder shows Efectivo, Depósitos and their sum, links to their state
 	expect(body).toContain('href="/entrega-efectivo/registrar"');
 });
 
-test('saved from /entrega-efectivo, the entrega goes back there', async () => {
+test('saved from /efectivo, the entrega goes back there', async () => {
 	await collect(driver, '680.000');
-	expect(await locationAfterSaving('680.000')).toBe('/entrega-efectivo');
+	expect(await locationAfterSaving('680.000')).toBe('/efectivo');
 });
 
 test("saved from a person's statement, the entrega goes back to it", async () => {
 	await collect(driver, '680.000');
 	expect(await locationAfterSaving('200.000', String(driver.employeeId))).toBe(
-		`/entrega-efectivo/${driver.employeeId}`
+		`/efectivo/${driver.employeeId}`
 	);
 });
 
-test('a statement that no longer opens after the save sends the manager to /entrega-efectivo', async () => {
+test('a statement that no longer opens after the save sends the manager to /efectivo', async () => {
 	await collect(driver, '680.000');
 	const login = await fixture.database
 		.prepare('select id from users where username = ?')
 		.get(driver.username);
 	expect((await deactivateLogin(db, { id: String(login?.id) }, ADMIN)).ok).toBe(true);
-	expect(await locationAfterSaving('680.000', String(driver.employeeId))).toBe('/entrega-efectivo');
+	expect(await locationAfterSaving('680.000', String(driver.employeeId))).toBe('/efectivo');
 });
 
-test('an unreadable return field falls back to /entrega-efectivo', async () => {
+test('an unreadable return field falls back to /efectivo', async () => {
 	await collect(driver, '680.000');
-	expect(await locationAfterSaving('200.000', 'https://evil.test')).toBe('/entrega-efectivo');
+	expect(await locationAfterSaving('200.000', 'https://evil.test')).toBe('/efectivo');
 });

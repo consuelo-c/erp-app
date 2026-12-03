@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import Badge from '$lib/components/Badge.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
@@ -12,20 +12,16 @@
 		StatementMovement
 	} from '$lib/server/services/cash-handovers';
 
-	// A person's tab: the all-time «Por entregar» and «Depósitos de clientes» on top, the deposits by
-	// order, then the range's movements, order by order, and entregas given and received. The range
-	// is a GET form, so a range is a URL. On the manager's screen `status` sits by the card's label,
-	// the amount under it. The person's own tab explains the card (`cardHint`) and who records handovers
-	// (`footnote`); each screen explains the deposits in its own voice (`depositsHint`).
+	// A person's tab, the same whoever reads it: the all-time «Por entregar» and «Depósitos de
+	// clientes» on top, «Al día» when both are $0, the deposits by order, then the range's movements,
+	// order by order, and entregas given and received. The range is a GET form, so a range is a URL.
 	interface Props {
 		statement: CashStatement;
-		status?: Snippet;
-		cardHint?: string;
-		depositsHint?: string;
-		footnote?: string;
 	}
 
-	let { statement, status, cardHint, depositsHint, footnote }: Props = $props();
+	let { statement }: Props = $props();
+
+	const isSettled = $derived(0 === statement.pending && 0 === statement.depositsHeld);
 
 	// «#1043 · Pago»: the order, or the cuenta de cobro, it belongs to, and what it was. An expense
 	// paid out of the tab has neither: «Insumos · Compra de jabón».
@@ -103,18 +99,12 @@
 <Card>
 	{#snippet head()}
 		<b class="card-label">Por entregar</b>
-		{#if status}
-			{@render status()}
-		{:else}
-			<b class="pending">{formatBalance(statement.pending)}</b>
+		{#if isSettled}
+			<Badge tone="completed">Al día</Badge>
 		{/if}
 	{/snippet}
-	{#if status}
-		<b class="pending">{formatBalance(statement.pending)}</b>
-	{/if}
-	{#if cardHint}
-		<p class="meta card-hint">{cardHint}</p>
-	{/if}
+	<b class="pending">{formatBalance(statement.pending)}</b>
+	<p class="meta card-hint">Todo el efectivo recibido, sin los depósitos, menos lo ya entregado.</p>
 </Card>
 
 <div class="deposits-card">
@@ -123,9 +113,7 @@
 			<b class="card-label">Depósitos de clientes</b>
 		{/snippet}
 		<b class="pending">{formatPesos(statement.depositsHeld)}</b>
-		{#if depositsHint}
-			<p class="meta card-hint">{depositsHint}</p>
-		{/if}
+		<p class="meta card-hint">Los depósitos en efectivo para devolver a los clientes.</p>
 	</Card>
 </div>
 
@@ -188,10 +176,6 @@
 	</ul>
 {/if}
 
-{#if footnote}
-	<p class="meta footnote">{footnote}</p>
-{/if}
-
 <style>
 	.card-label {
 		font-size: var(--text-base);
@@ -203,10 +187,6 @@
 
 	.card-hint {
 		margin: var(--space-1) 0 0;
-	}
-
-	.footnote {
-		margin-top: var(--space-7);
 	}
 
 	.deposits-card {
