@@ -3,15 +3,16 @@ import { POLICIES } from '$lib/roles';
 import { hasAnyRole, type Actor } from '$lib/server/actor';
 
 /**
- * Where «Registrar entrega» opens for the actor, until the one form lands: the drawer's form, with
- * `persona` as «Entregó», or a Sales rep's; null for a driver, who never receives entregas.
+ * Where «Registrar entrega» opens: the one form, starting on `persona` and returning to their
+ * statement when opened from it; null for a driver, who never receives entregas.
  */
 export function getRecordHref(actor: Actor, persona?: number): string | null {
-	if (hasAnyRole(actor, POLICIES.managesCash)) {
-		const href = resolve('/(app)/entrega-efectivo/registrar');
-		return undefined === persona
-			? href
-			: `${href}?${new URLSearchParams({ persona: String(persona) })}`;
+	if (!hasAnyRole(actor, POLICIES.receivesHandovers)) {
+		return null;
 	}
-	return hasAnyRole(actor, POLICIES.receivesHandovers) ? resolve('/(app)/efectivo/recibir') : null;
+	const href = resolve('/(app)/efectivo/entrega');
+	if (undefined === persona) {
+		return href;
+	}
+	return `${href}?${new URLSearchParams({ de: String(persona), volver: String(persona) })}`;
 }

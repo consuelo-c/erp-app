@@ -2,31 +2,39 @@ import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { getTodaysDate } from '$lib/datetime';
 import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
+import { hasAnyRole, requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
 import {
 	getHandoverChoices,
 	getPersonWithTab,
+	listGivers,
 	recordHandover
 } from '$lib/server/services/cash-handovers';
-import { readHandoverPayload } from '../../efectivo/handover-payload';
+import { readHandoverPayload } from '../handover-payload';
 import type { Actions, PageServerLoad } from './$types';
 
-// `?persona=` pre-selects «Entregó»: the person whose tab the manager was reading.
+// «Registrar entrega»: a manager or admin picks De and A; a Sales rep receives her own, so A isn't
+// asked. `?de=` starts De on a person; `?volver=` is the statement the form was opened from.
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
-	requireRole(locals.user, POLICIES.managesCash);
+	requireRole(locals.user, POLICIES.receivesHandovers);
+	const db = getDb(platform);
+	const choices = hasAnyRole(locals.user, POLICIES.managesCash)
+		? await getHandoverChoices(db, locals.user)
+		: { givers: await listGivers(db, locals.user) };
+	const back = url.searchParams.get('volver');
 	return {
 		today: getTodaysDate(),
-		...(await getHandoverChoices(getDb(platform), locals.user)),
-		chosen: url.searchParams.get('persona')
+		...choices,
+		chosen: url.searchParams.get('de'),
+		back: null !== back && /^\d+$/.test(back) ? back : null
 	};
 };
 
 export const actions: Actions = {
-	// Saved, the manager goes back where the form was opened: the statement it posts in `volver`
-	// while it still opens (a gone login handed in everything, and it doesn't), else the table.
+	// Saved, back where the form was opened: the statement it posts in `volver` while it still opens
+	// (a gone login handed in everything, and it doesn't), else the table.
 	default: async ({ locals, platform, request }) => {
-		requireRole(locals.user, POLICIES.managesCash);
+		requireRole(locals.user, POLICIES.receivesHandovers);
 		const db = getDb(platform);
 		const formData = await request.formData();
 		const result = await recordHandover(db, readHandoverPayload(formData), locals.user);

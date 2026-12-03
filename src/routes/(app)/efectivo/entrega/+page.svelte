@@ -2,16 +2,15 @@
 	import { resolve } from '$app/paths';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import HandoverForm from '../../efectivo/HandoverForm.svelte';
+	import HandoverForm from '../HandoverForm.svelte';
 	import type { PageProps } from './$types';
 
-	// The manager or admin records an entrega, theirs or on a Sales rep's behalf.
 	let { data, form }: PageProps = $props();
 
 	const backHref = $derived(
-		null === data.chosen
+		null === data.back
 			? resolve('/(app)/efectivo')
-			: resolve('/(app)/efectivo/[persona]', { persona: data.chosen })
+			: resolve('/(app)/efectivo/[persona]', { persona: data.back })
 	);
 </script>
 
@@ -26,9 +25,10 @@
 
 	<HandoverForm
 		givers={data.givers}
-		receivers={data.receivers}
-		defaultReceiver={data.defaultReceiver}
+		receivers={'receivers' in data ? data.receivers : undefined}
+		defaultReceiver={'defaultReceiver' in data ? data.defaultReceiver : null}
 		chosenGiver={data.chosen}
+		back={data.back}
 		today={data.today}
 		{form}
 	/>

@@ -862,7 +862,7 @@ test("the order's timeline names who received its deposit", async () => {
 	});
 });
 
-test('«Entregó» lists the drivers and Sales reps holding cash or deposits, the receiver aside, each with their deposits', async () => {
+test('«De» lists the drivers and Sales reps holding cash or deposits, the receiver aside, each with their deposits', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	const otherSeller = await fixture.employee({ roles: ['SALES'], full_name: 'Beatriz Gómez' });
 	await fixture.employee({ roles: ['DRIVER'], full_name: 'Diego Arango' });
@@ -893,7 +893,7 @@ test('«Entregó» lists the drivers and Sales reps holding cash or deposits, th
 	expect(await statusOf(listGivers(db, driver))).toBe(403);
 });
 
-test('«Recibió» offers the Sales reps, the manager and the admin on payroll, by name; never a driver', async () => {
+test('«A» offers the Sales reps, the manager and the admin on payroll, by name; never a driver', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	const manager = await theManager();
 	await fixture.employee({ roles: ['SALES', 'DRIVER'] });

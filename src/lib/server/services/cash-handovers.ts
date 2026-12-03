@@ -701,11 +701,11 @@ export async function listHoldingPeople(
 	return null === own ? [] : [toPersonWithTab(own)];
 }
 
-/** One choice of «Entregó», with the deposits the entrega form ticks. */
+/** One choice of «De», with the deposits the entrega form ticks. */
 export type Giver = PersonWithTab & { deposits: HeldDeposit[] };
 
 /**
- * «Entregó»: the drivers and Sales reps holding cash or deposits, by name, the actor aside: a Sales
+ * «De»: the drivers and Sales reps holding cash or deposits, by name, the actor aside: a Sales
  * rep receives from anyone but herself.
  */
 export async function listGivers(db: D1Database, actor: Actor | null): Promise<Giver[]> {
@@ -718,7 +718,7 @@ export async function listGivers(db: D1Database, actor: Actor | null): Promise<G
 
 export type Receiver = { employeeId: number; name: string };
 
-/** «Recibió»: the employees whose active login receives entregas, by name. */
+/** «A»: the employees whose active login receives entregas, by name. */
 export async function listReceivers(db: D1Database, actor: Actor | null): Promise<Receiver[]> {
 	requireRole(actor, POLICIES.managesCash);
 	const { results } = await db
@@ -736,7 +736,7 @@ export async function listReceivers(db: D1Database, actor: Actor | null): Promis
 }
 
 /**
- * The drawer's entrega form: «Entregó», «Recibió», and the receiver it starts on, the manager or
+ * The drawer's entrega form: «De», «A», and the receiver it starts on, the manager or
  * admin themselves when they're on payroll.
  */
 export async function getHandoverChoices(
@@ -859,7 +859,7 @@ async function readStatement(db: D1Database, query: StatementQuery): Promise<Cas
 
 const RECEIVER_MESSAGE = 'Escoge quién recibió';
 
-// «Entregó», «Recibió», «Recibido», «Fecha», the ticked «Depósitos» and «Nota (opcional)», as text.
+// «De», «A», «Monto», «Fecha», the ticked «Depósitos» and «Nota (opcional)», as text.
 const handoverSchema = z.object({
 	employee_id: z.coerce.number('Escoge quién entregó').int().positive('Escoge quién entregó'),
 	receiver_employee_id: optional(z.coerce.number().int().positive()),

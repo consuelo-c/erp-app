@@ -9,8 +9,9 @@ import { recordOrderPayment } from '$lib/server/services/orders';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 import { load as loadStatement } from './[persona]/+page.server';
-import { actions as receiveActions } from './recibir/+page.server';
-import { actions } from '../entrega-efectivo/registrar/+page.server';
+import StatementPage from './[persona]/+page.svelte';
+import { actions, load as loadForm } from './entrega/+page.server';
+import FormPage from './entrega/+page.svelte';
 
 let fixture: ReturnType<typeof createFixture>;
 let db: D1Database;
@@ -51,6 +52,28 @@ async function collect(actor: Actor, amount: string, concept = 'INSTALLMENT'): P
 	}
 }
 
+async function statementBody(user: Actor, persona: number): Promise<string> {
+	const event = {
+		locals: { user },
+		params: { persona: String(persona) },
+		platform: { env: { DB: db } },
+		url: new URL('http://localhost/efectivo')
+	};
+	const data = await loadStatement(event as never);
+	return render(StatementPage, { props: { data } as never }).body;
+}
+
+// «Registrar entrega» as `user` opens it at `search`.
+async function form(user: Actor, search = ''): Promise<string> {
+	const event = {
+		locals: { user },
+		platform: { env: { DB: db } },
+		url: new URL(`http://localhost/efectivo/entrega${search}`)
+	};
+	const data = await loadForm(event as never);
+	return render(FormPage, { props: { data, form: null } as never }).body;
+}
+
 // The status `persona`'s statement answers `user` with.
 async function statementStatus(user: Actor, persona: number | null): Promise<number> {
 	const event = {
@@ -76,8 +99,8 @@ async function screen(user: Actor = MANAGER): Promise<string> {
 	return render(Page, { props: { data } as never }).body;
 }
 
-// Where saving an entrega of the driver's `amount` sends the manager; `back` is the hidden field
-// the statement's form posts.
+// Where saving an entrega of the driver's `amount` sends `user`; `back` is the hidden field the form
+// posts when opened from a statement.
 async function locationAfterSaving(
 	amount: string,
 	back?: string,
@@ -95,9 +118,8 @@ async function locationAfterSaving(
 		method: 'POST',
 		body: formData
 	});
-	const action = user === MANAGER ? actions.default : receiveActions.default;
 	try {
-		await action({
+		await actions.default({
 			locals: { user },
 			platform: { env: { DB: db } },
 			request
@@ -125,9 +147,41 @@ test('a driver sees only their own row, at $0 too, and no «Registrar entrega»'
 	expect(body).not.toContain('Registrar entrega');
 });
 
-test("a Sales rep's «Registrar entrega» opens her form", async () => {
+test("a Sales rep's «Registrar entrega» opens the one form", async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
-	expect(await screen(seller)).toContain('href="/efectivo/recibir"');
+	expect(await screen(seller)).toContain('href="/efectivo/entrega"');
+});
+
+test("a statement's «Registrar entrega» starts on that person and returns to it", async () => {
+	await collect(driver, '680.000');
+	expect(await statementBody(MANAGER, driver.employeeId ?? 0)).toContain(
+		`href="/efectivo/entrega?de=${driver.employeeId}&amp;volver=${driver.employeeId}"`
+	);
+	expect(await statementBody(driver, driver.employeeId ?? 0)).not.toContain('Registrar entrega');
+});
+
+test('a driver is refused at /efectivo/entrega', async () => {
+	await expect(form(driver)).rejects.toMatchObject({ status: 403 });
+});
+
+test('opened with `de`, De starts on that person and the form posts `volver`', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	await collect(driver, '680.000');
+	await collect(seller, '50.000');
+	const body = await form(MANAGER, `?de=${seller.employeeId}&volver=${seller.employeeId}`);
+	expect(body).toMatch(new RegExp(`<option value="${seller.employeeId}" selected`));
+	expect(body).toContain(`name="volver" value="${seller.employeeId}"`);
+	expect(body).toContain('value="$50.000"');
+	expect(body).toContain('>A<');
+});
+
+test('a Sales rep is not asked A', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	await collect(driver, '680.000');
+	const body = await form(seller);
+	expect(body).toContain('value="$680.000"');
+	expect(body).not.toContain('name="receiver_employee_id"');
+	expect(body).not.toContain('name="volver"');
 });
 
 test("a driver or Sales rep opens their own statement and gets a 404 on anyone else's; the manager opens both", async () => {
@@ -139,12 +193,19 @@ test("a driver or Sales rep opens their own statement and gets a 404 on anyone e
 	expect(await statementStatus(MANAGER, driver.employeeId)).toBe(200);
 });
 
-test('an entrega a Sales rep receives lands on her statement', async () => {
+test('a Sales rep saving from /efectivo goes back there', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	await collect(driver, '680.000');
-	expect(await locationAfterSaving('680.000', undefined, seller)).toBe(
+	expect(await locationAfterSaving('680.000', undefined, seller)).toBe('/efectivo');
+});
+
+test('a Sales rep saving from her statement goes back to it, the receiver being herself', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	await collect(driver, '680.000');
+	expect(await locationAfterSaving('680.000', String(seller.employeeId), seller)).toBe(
 		`/efectivo/${seller.employeeId}`
 	);
+	expect(await statementBody(seller, seller.employeeId ?? 0)).toContain('$680.000');
 });
 
 test('each holder shows Efectivo, Depósitos and their sum, links to their statement, and a totals row adds them up', async () => {
@@ -161,7 +222,7 @@ test('each holder shows Efectivo, Depósitos and their sum, links to their state
 	expect(body).toContain('Efectivo $50.000 · Depósitos $0');
 	expect(body).toContain('$730.000');
 	expect(body).toContain('$1.030.000');
-	expect(body).toContain('href="/entrega-efectivo/registrar"');
+	expect(body).toContain('href="/efectivo/entrega"');
 });
 
 test('saved from /efectivo, the entrega goes back there', async () => {
