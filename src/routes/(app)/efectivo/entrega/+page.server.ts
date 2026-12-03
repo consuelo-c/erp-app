@@ -13,14 +13,11 @@ import { readHandoverPayload } from '../handover-payload';
 import type { Actions, PageServerLoad } from './$types';
 
 // «Registrar entrega»: a manager or admin picks De and A; a Sales rep receives her own, so A isn't
-// asked. The giver and the range live in the URL, `?de=`, `?desde=` and `?hasta=`: a missing one
-// takes its default. `?volver=` is the statement the form was opened from, following «De».
+// asked. `?de=` is the giver, the first when missing; `?volver=` is the statement the form was opened from, following «De».
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.receivesHandovers);
 	const input = {
 		employee_id: url.searchParams.get('de'),
-		from: url.searchParams.get('desde'),
-		to: url.searchParams.get('hasta'),
 		back: url.searchParams.get('volver')
 	};
 	return {

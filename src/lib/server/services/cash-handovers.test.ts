@@ -1254,113 +1254,23 @@ test("a Total that closed at $0 on a day only the drawer's back-dated refund of 
 	expect(await openingRange(driver)).toEqual({ from: '2026-12-10', to: '2026-12-11' });
 });
 
-// The entrega form's read, for `giver` with the range in `range`, by the manager unless told.
-async function handoverForm(
-	giver: Actor,
-	range: { from?: string; to?: string } = {},
-	actor: Actor = MANAGER
-) {
-	const form = await getHandoverForm(
-		db,
-		{ employee_id: String(giver.employeeId), ...range },
-		actor
-	);
-	return form.giver;
-}
-
-// Today, in these tests, is Friday 2026-11-20: Monday is the 16th, Tuesday the 17th.
-test("the range's cash nets what was handed in within it: the default range starts on the last entrega's day", async () => {
-	const orderId = await onTheRoad();
-	await collect(driver, orderId, { movement_date: '2026-11-16', amount: '200.000' });
-	await addHandover({ person: driver, amount: 150000, date: '2026-11-16' });
-	await collect(driver, orderId, { movement_date: '2026-11-17', amount: '100.000' });
-	expect(await handoverForm(driver)).toMatchObject({
-		pending: 150000,
-		range: { from: '2026-11-16', to: '2026-11-20' },
-		rangeCash: 150000,
-		startingAmount: 150000
-	});
-	const mondayToTuesday = { from: '2026-11-16', to: '2026-11-17' };
-	expect(await handoverForm(driver, mondayToTuesday)).toMatchObject({ rangeCash: 150000 });
-	const tuesday = { from: '2026-11-17', to: '2026-11-17' };
-	expect(await handoverForm(driver, tuesday)).toMatchObject({
-		range: tuesday,
-		rangeCash: 100000,
-		startingAmount: 100000
-	});
-});
-
-test('with no entrega given, the range starts where their statement opens; an unreadable date is ignored', async () => {
-	await collect(driver, await onTheRoad(), { movement_date: '2026-11-10' });
-	expect((await handoverForm(driver, { from: 'ayer', to: '' }))?.range).toEqual({
-		from: '2026-11-10',
-		to: '2026-11-20'
-	});
-});
-
-test("an old shortfall shows in the all-time figure but not in a later range's", async () => {
-	const orderId = await onTheRoad();
-	await collect(driver, orderId, { movement_date: '2026-11-02' });
-	await addHandover({ person: driver, amount: 600000, date: '2026-11-03' });
-	await collect(driver, orderId, { movement_date: '2026-11-18', amount: '120.000' });
-	expect(await handoverForm(driver, { from: '2026-11-18' })).toMatchObject({
-		pending: 200000,
-		rangeCash: 120000,
-		startingAmount: 120000
-	});
-});
-
-test("an expense lowers the range's cash; Monto never starts above what they hold nor below $0", async () => {
-	await recordMovement(db, supplies({ movement_date: '2026-11-17' }), MANAGER);
-	await collect(driver, await onTheRoad(), { movement_date: '2026-11-18', amount: '100.000' });
-	await recordMovement(db, supplies({ movement_date: '2026-11-19' }), MANAGER);
-	expect(await handoverForm(driver, { from: '2026-11-18' })).toMatchObject({
-		pending: -70000,
-		rangeCash: 15000,
-		startingAmount: 0
-	});
-	expect(await handoverForm(driver, { from: '2026-11-18', to: '2026-11-18' })).toMatchObject({
-		rangeCash: 100000,
-		startingAmount: 0
-	});
-	await collect(driver, await onTheRoad(), { movement_date: '2026-11-20', amount: '85.000' });
-	expect(await handoverForm(driver, { from: '2026-11-18', to: '2026-11-18' })).toMatchObject({
-		pending: 15000,
-		rangeCash: 100000,
-		startingAmount: 15000
-	});
-});
-
-test('every held deposit is listed; only one collected in the range is flagged', async () => {
+test("the entrega form reads the giver's all-time figures and every deposit they hold; a range asked for is ignored", async () => {
 	vi.setSystemTime(new Date('2026-12-10T17:00:00Z'));
 	const older = await depositCollected(driver);
 	const newer = await onTheRoad({ deposit_amount: 200000 });
 	const deposit = { concept: 'SECURITY_DEPOSIT', amount: '200.000', movement_date: '2026-12-09' };
 	await collect(driver, newer, deposit);
-	expect(await handoverForm(driver, { from: '2026-12-08' })).toMatchObject({
-		pending: 0,
+	await collect(driver, newer, { movement_date: '2026-11-16', amount: '150.000' });
+	const input = { employee_id: String(driver.employeeId), from: '2026-12-09', to: '2026-12-09' };
+	expect((await getHandoverForm(db, input, MANAGER)).giver).toStrictEqual({
+		employeeId: driver.employeeId,
+		name: 'Carlos Ospina',
+		pending: 150000,
 		depositsHeld: 500000,
 		deposits: [
-			{ orderId: older, amount: 300000, isInRange: false },
-			{ orderId: newer, amount: 200000, isInRange: true }
-		],
-		rangeCash: 0,
-		rangeDeposits: 200000
-	});
-});
-
-test('a deposit received in an entrega in the range is flagged for the receiver', async () => {
-	vi.setSystemTime(new Date('2026-12-10T17:00:00Z'));
-	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
-	const orderId = await depositCollected(driver);
-	await receive({ receiver: seller, giver: driver });
-	expect(await handoverForm(seller, { from: DEPOSITS_CUTOVER })).toMatchObject({
-		deposits: [{ orderId, isInRange: true }],
-		rangeDeposits: 300000
-	});
-	expect(await handoverForm(seller, { from: '2026-12-08' })).toMatchObject({
-		deposits: [{ orderId, isInRange: false }],
-		rangeDeposits: 0
+			{ orderId: older, clientName: expect.any(String), amount: 300000 },
+			{ orderId: newer, clientName: expect.any(String), amount: 200000 }
+		]
 	});
 });
 
@@ -1387,5 +1297,8 @@ test("a giver who isn't a «De» choice starts the form on the first one; with n
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	expect(await getHandoverForm(db, {}, MANAGER)).toMatchObject({ givers: [], giver: null });
 	await collect(driver, await onTheRoad());
-	expect(await handoverForm(seller)).toMatchObject({ employeeId: driver.employeeId });
+	const input = { employee_id: String(seller.employeeId) };
+	expect((await getHandoverForm(db, input, MANAGER)).giver).toMatchObject({
+		employeeId: driver.employeeId
+	});
 });

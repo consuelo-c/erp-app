@@ -13,13 +13,12 @@
 	import { parsePesos } from '$lib/payroll';
 	import type { HandoverGiver, PersonWithTab, Receiver } from '$lib/server/services/cash-handovers';
 
-	// An entrega de efectivo: the giver's cash and the deposits they hold. «De», «Desde» and «Hasta»
-	// are a GET form, so the giver and the range are a URL: changing one reloads the figures, and
-	// «Monto» and the ticks start over. Picking another giver drops the range, so it's theirs.
-	// «Monto» starts at what the range should hold in cash; the deposits that came into the giver's
-	// hands in the range start ticked. The drawer picks «A» (`receivers`); a Sales rep receives her
-	// own, so it isn't asked (null). `back` is the statement the form was opened from, following «De»,
-	// posted as `volver` so the save goes back to it.
+	// An entrega de efectivo: the giver's cash and the deposits they hold. «De» is a GET form, so the
+	// giver is a URL: changing it reloads the figures, and «Monto» and the ticks start over. «Monto»
+	// starts at the giver's whole Efectivo por entregar and every deposit ticked; the line under the
+	// deposits says what's received and what's still owed as they change. The drawer picks «A»
+	// (`receivers`); a Sales rep receives her own, so it isn't asked (null). `back` is the statement
+	// the form was opened from, following «De», posted as `volver` so the save goes back to it.
 	interface Props {
 		givers: PersonWithTab[];
 		giver: HandoverGiver | null;
@@ -34,10 +33,8 @@
 
 	const errorOf = (name: string): string | undefined => form?.errors?.[name];
 
-	let amountText = $derived(formatPesos(giver?.startingAmount ?? 0));
-	let tickedIds = $derived(
-		giver?.deposits.filter(({ isInRange }) => isInRange).map(({ orderId }) => orderId) ?? []
-	);
+	let amountText = $derived(formatPesos(Math.max(giver?.pending ?? 0, 0)));
+	let tickedIds = $derived(giver?.deposits.map(({ orderId }) => orderId) ?? []);
 
 	const amount = $derived(parsePesos(amountText));
 	const depositsAmount = $derived(
@@ -45,22 +42,14 @@
 			.filter(({ orderId }) => tickedIds.includes(orderId))
 			.reduce((total, deposit) => total + deposit.amount, 0)
 	);
+	const received = $derived(amount + depositsAmount);
+	// The giver's Total less what's received, never below $0: Monto over what they owe is refused.
+	const owed = $derived(Math.max(0, (giver?.pending ?? 0) + (giver?.depositsHeld ?? 0) - received));
 
 	let receiverId = $derived(String(defaultReceiver ?? ''));
 	const receiverName = $derived(
 		receivers?.find(({ employeeId }) => String(employeeId) === receiverId)?.name
 	);
-
-	// Another giver takes their own range: Desde and Hasta go blank, so the URL leaves them out.
-	function reload(event: Event & { currentTarget: HTMLFormElement }) {
-		const giverAndRange = event.currentTarget;
-		if ('de' === (event.target as HTMLElement).id) {
-			for (const name of ['desde', 'hasta']) {
-				(giverAndRange.elements.namedItem(name) as HTMLInputElement).value = '';
-			}
-		}
-		giverAndRange.requestSubmit();
-	}
 
 	let isConfirmOpen = $state(false);
 
@@ -85,24 +74,16 @@
 {#if null === giver}
 	<p class="meta">Nadie tiene efectivo ni depósitos por entregar.</p>
 {:else}
-	<form method="get" class="range" onchange={reload}>
+	<form method="get" class="giver" onchange={(event) => event.currentTarget.requestSubmit()}>
 		{#if null !== back}
 			<input type="hidden" name="volver" value={back} />
 		{/if}
-		<div class="range__giver">
-			<Field label="De" id="de" error={errorOf('employee_id')}>
-				<Select id="de" name="de" value={String(giver.employeeId)}>
-					{#each givers as person (person.employeeId)}
-						<option value={String(person.employeeId)}>{person.name}</option>
-					{/each}
-				</Select>
-			</Field>
-		</div>
-		<Field label="Desde" id="desde">
-			<Input id="desde" name="desde" type="date" value={giver.range.from} />
-		</Field>
-		<Field label="Hasta" id="hasta">
-			<Input id="hasta" name="hasta" type="date" value={giver.range.to} />
+		<Field label="De" id="de" error={errorOf('employee_id')}>
+			<Select id="de" name="de" value={String(giver.employeeId)}>
+				{#each givers as person (person.employeeId)}
+					<option value={String(person.employeeId)}>{person.name}</option>
+				{/each}
+			</Select>
 		</Field>
 	</form>
 
@@ -116,19 +97,6 @@
 		</li>
 		<li class="detail-list__row--strong">
 			<span>Total</span><span>{formatBalance(giver.pending + giver.depositsHeld)}</span>
-		</li>
-	</ul>
-
-	<h2 class="section-title">En estas fechas</h2>
-	<ul class="detail-list figures">
-		<li class="detail-list__row--plain">
-			<span>Efectivo</span><span>{formatBalance(giver.rangeCash)}</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>Depósitos</span><span>{formatPesos(giver.rangeDeposits)}</span>
-		</li>
-		<li class="detail-list__row--strong">
-			<span>Debe traer</span><span>{formatBalance(giver.rangeCash + giver.rangeDeposits)}</span>
 		</li>
 	</ul>
 
@@ -181,7 +149,7 @@
 				<Choice
 					legend="Depósitos"
 					layout="none"
-					hint={errorOf('deposits') ?? 'Desmarca los que se queda quien entregó.'}
+					hint={errorOf('deposits') ?? 'Marca los depósitos que vienen en el sobre.'}
 				>
 					<div class="clients__list">
 						{#each giver.deposits as deposit (deposit.orderId)}
@@ -201,6 +169,11 @@
 					</div>
 				</Choice>
 			{/if}
+
+			<p class="meta" aria-live="polite">
+				Recibes {formatPesos(amount)} en efectivo + {formatPesos(depositsAmount)} en depósitos =
+				{formatPesos(received)} · Queda debiendo {formatPesos(owed)}
+			</p>
 
 			<Field label="Nota (opcional)" id="note">
 				<Input id="note" name="note" placeholder="Ej. Viene con el sobre del #1061" />
@@ -244,15 +217,8 @@
 {/if}
 
 <style>
-	.range {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-5);
+	.giver {
 		margin-bottom: var(--space-9);
-	}
-
-	.range__giver {
-		grid-column: 1 / -1;
 	}
 
 	.figures {

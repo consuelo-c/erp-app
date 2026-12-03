@@ -302,25 +302,29 @@ test('an unreadable return field falls back to /efectivo', async () => {
 	expect(await locationAfterSaving('200.000', 'https://evil.test')).toBe('/efectivo');
 });
 
-test("with no range, the form reads from the giver's last entrega through today; Monto and the ticks follow it", async () => {
+test('Monto starts at the whole Efectivo por entregar, every deposit ticked, with no range on the form', async () => {
 	await collect(driver, '680.000');
 	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
-	const body = await form(MANAGER, `?de=${driver.employeeId}&volver=${driver.employeeId}`);
-	expect(body).toMatch(new RegExp(`name="desde" type="date"[^>]* value="${DEPOSITS_CUTOVER}"`));
-	expect(body).toMatch(new RegExp(`name="hasta" type="date"[^>]* value="${DEPOSITS_CUTOVER}"`));
+	const body = await form(
+		MANAGER,
+		`?de=${driver.employeeId}&volver=${driver.employeeId}&desde=2026-12-08&hasta=2026-12-09`
+	);
+	expect(body).not.toContain('name="desde"');
+	expect(body).not.toContain('name="hasta"');
+	expect(body).not.toContain('En estas fechas');
 	expect(body).toContain('value="$680.000"');
 	expect(body).toMatch(/name="deposits" value="\d+" checked/);
+	expect(body).toContain('Marca los depósitos que vienen en el sobre');
 	expect(body).toContain('$980.000');
 });
 
-test('a later range starts Monto at $0 with the old deposit unticked, the all-time figures unchanged', async () => {
-	vi.setSystemTime(new Date('2026-12-09T17:00:00Z'));
+test('the live line says what is received and what is still owed', async () => {
 	await collect(driver, '680.000');
 	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
-	const body = await form(MANAGER, `?de=${driver.employeeId}&desde=2026-12-08&hasta=2026-12-09`);
-	expect(body).toMatch(/name="desde" type="date"[^>]* value="2026-12-08"/);
-	expect(body).toContain('value="$0"');
-	expect(body).toMatch(/name="deposits" value="\d+"/);
-	expect(body).not.toMatch(/name="deposits" value="\d+" checked/);
-	expect(body).toContain('$980.000');
+	const body = (await form(MANAGER, `?de=${driver.employeeId}`))
+		.replace(/<!--[^>]*-->/g, '')
+		.replace(/\s+/g, ' ');
+	expect(body).toContain(
+		'Recibes $680.000 en efectivo + $300.000 en depósitos = $980.000 · Queda debiendo $0'
+	);
 });
