@@ -4,7 +4,6 @@
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatBalance, formatPesos } from '$lib/format';
-	import type { PersonWithTab } from '$lib/server/services/cash-handovers';
 	import type { PageProps } from './$types';
 
 	// Everyone holding cash or deposits, or a driver's or Sales rep's own row, each opening their
@@ -12,14 +11,7 @@
 	// what the rows add up to.
 	let { data }: PageProps = $props();
 
-	const totalOf = (person: PersonWithTab): number => person.pending + person.depositsHeld;
-	const sumOf = (pick: (person: PersonWithTab) => number): number =>
-		data.holding.reduce((sum, person) => sum + pick(person), 0);
-	const totals = $derived({
-		pending: sumOf(({ pending }) => pending),
-		depositsHeld: sumOf(({ depositsHeld }) => depositsHeld),
-		total: sumOf(totalOf)
-	});
+	const { people, totals, allows } = $derived(data.holding);
 </script>
 
 <svelte:head>
@@ -31,11 +23,11 @@
 		<ScreenHeader title="Efectivo por entregar" />
 	{/snippet}
 
-	{#if 0 === data.holding.length}
+	{#if 0 === people.length}
 		<p class="meta none">Nadie tiene efectivo ni depósitos por entregar.</p>
 	{:else}
 		<ul class="detail-list phone-only">
-			{#each data.holding as person (person.employeeId)}
+			{#each people as person (person.employeeId)}
 				<li>
 					<a
 						class="holder"
@@ -46,12 +38,12 @@
 						<span class="holder__name">
 							<b>{person.name}</b>
 							<span class="meta">
-								Efectivo {formatBalance(person.pending)} · Depósitos {formatPesos(
+								Efectivo {formatBalance(person.pending)} · Depósitos de clientes {formatPesos(
 									person.depositsHeld
 								)}
 							</span>
 						</span>
-						<b class="nowrap">{formatBalance(totalOf(person))}</b>
+						<b class="nowrap">{formatBalance(person.total)}</b>
 					</a>
 				</li>
 			{/each}
@@ -59,7 +51,9 @@
 				<span class="holder__name">
 					<b>Total</b>
 					<span class="meta">
-						Efectivo {formatBalance(totals.pending)} · Depósitos {formatPesos(totals.depositsHeld)}
+						Efectivo {formatBalance(totals.pending)} · Depósitos de clientes {formatPesos(
+							totals.depositsHeld
+						)}
 					</span>
 				</span>
 				<b class="nowrap">{formatBalance(totals.total)}</b>
@@ -71,12 +65,12 @@
 				<tr>
 					<th>Persona</th>
 					<th class="num">Efectivo</th>
-					<th class="num">Depósitos</th>
+					<th class="num">Depósitos de clientes</th>
 					<th class="num">Total</th>
 				</tr>
 			</thead>
 			<tbody>
-				{#each data.holding as person (person.employeeId)}
+				{#each people as person (person.employeeId)}
 					<tr>
 						<td
 							><a
@@ -88,7 +82,7 @@
 						>
 						<td class="num nowrap">{formatBalance(person.pending)}</td>
 						<td class="num nowrap">{formatPesos(person.depositsHeld)}</td>
-						<td class="num nowrap"><b>{formatBalance(totalOf(person))}</b></td>
+						<td class="num nowrap"><b>{formatBalance(person.total)}</b></td>
 					</tr>
 				{/each}
 			</tbody>
@@ -103,9 +97,9 @@
 		</table>
 	{/if}
 
-	{#if null !== data.recordHref}
+	{#if null === allows.record}
 		<div class="screen__action">
-			<Button href={data.recordHref}>Registrar entrega</Button>
+			<Button href={resolve('/(app)/efectivo/entrega')}>Registrar entrega</Button>
 		</div>
 	{/if}
 </Screen>

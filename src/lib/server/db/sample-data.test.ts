@@ -574,7 +574,7 @@ test('twenty-two entregas fill two pages of October, and Luis and Natalia still 
 	expect(list.totals).toEqual({ amount: 1_915_000, depositsAmount: 400_000, total: 2_315_000 });
 	expect(list.handovers.filter((handover) => null === handover.receiver)).toHaveLength(1);
 	const holding = await listHoldingPeople(db, MANAGER);
-	expect(holding.map((person) => [person.name, person.pending])).toEqual([
+	expect(holding.people.map((person) => [person.name, person.pending])).toEqual([
 		['Luis Alberto Mejía', 120_400],
 		['Natalia Cardona', 60_000]
 	]);

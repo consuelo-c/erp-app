@@ -18,14 +18,14 @@
 	// «Monto» and the ticks start over. Picking another giver drops the range, so it's theirs.
 	// «Monto» starts at what the range should hold in cash; the deposits that came into the giver's
 	// hands in the range start ticked. The drawer picks «A» (`receivers`); a Sales rep receives her
-	// own, so it isn't asked (null). `back` is the statement the form was opened from, posted as
-	// `volver` so the save goes back to it.
+	// own, so it isn't asked (null). `back` is the statement the form was opened from, following «De»,
+	// posted as `volver` so the save goes back to it.
 	interface Props {
 		givers: PersonWithTab[];
 		giver: HandoverGiver | null;
 		receivers: Receiver[] | null;
 		defaultReceiver: number | null;
-		back?: string | null;
+		back?: number | null;
 		today: string;
 		form: { message?: string; errors?: Record<string, string> } | null;
 	}
@@ -53,13 +53,13 @@
 
 	// Another giver takes their own range: Desde and Hasta go blank, so the URL leaves them out.
 	function reload(event: Event & { currentTarget: HTMLFormElement }) {
-		const range = event.currentTarget;
+		const giverAndRange = event.currentTarget;
 		if ('de' === (event.target as HTMLElement).id) {
 			for (const name of ['desde', 'hasta']) {
-				(range.elements.namedItem(name) as HTMLInputElement).value = '';
+				(giverAndRange.elements.namedItem(name) as HTMLInputElement).value = '';
 			}
 		}
-		range.requestSubmit();
+		giverAndRange.requestSubmit();
 	}
 
 	let isConfirmOpen = $state(false);

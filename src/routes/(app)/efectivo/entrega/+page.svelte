@@ -10,7 +10,7 @@
 	const backHref = $derived(
 		null === data.back
 			? resolve('/(app)/efectivo')
-			: resolve('/(app)/efectivo/[persona]', { persona: data.back })
+			: resolve('/(app)/efectivo/[persona]', { persona: String(data.back) })
 	);
 </script>
 

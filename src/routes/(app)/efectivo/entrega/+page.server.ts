@@ -14,20 +14,18 @@ import type { Actions, PageServerLoad } from './$types';
 
 // «Registrar entrega»: a manager or admin picks De and A; a Sales rep receives her own, so A isn't
 // asked. The giver and the range live in the URL, `?de=`, `?desde=` and `?hasta=`: a missing one
-// takes its default. `?volver=` is the statement the form was opened from.
+// takes its default. `?volver=` is the statement the form was opened from, following «De».
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.receivesHandovers);
 	const input = {
 		employee_id: url.searchParams.get('de'),
 		from: url.searchParams.get('desde'),
-		to: url.searchParams.get('hasta')
+		to: url.searchParams.get('hasta'),
+		back: url.searchParams.get('volver')
 	};
-	const read = await getHandoverForm(getDb(platform), input, locals.user);
-	const back = url.searchParams.get('volver');
 	return {
 		today: getTodaysDate(),
-		...read,
-		back: null !== back && /^\d+$/.test(back) ? back : null
+		...(await getHandoverForm(getDb(platform), input, locals.user))
 	};
 };
 

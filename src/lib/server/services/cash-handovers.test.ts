@@ -2,7 +2,7 @@ import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Role } from '$lib/roles';
-import type { Actor } from '../actor';
+import { ROLE_REFUSED, type Actor } from '../actor';
 import { ADMIN, createFixture, MANAGER, TEST_PASSWORD, TEST_PEPPER } from '../db/fixture';
 import { recordMovement, recordOffset } from './cash';
 import {
@@ -281,6 +281,22 @@ test('a non-manager reads only their own tab; the manager reads anyone who has o
 });
 
 const tabOf = (actor: Actor) => ({ ...today(), employee_id: actor.employeeId });
+
+test("a statement's «Registrar entrega» is the drawer's and a Sales rep's, and says whose own it is", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	expect(await getCashStatement(db, today(), driver)).toMatchObject({
+		allows: { record: ROLE_REFUSED },
+		isOwn: true
+	});
+	expect(await getCashStatement(db, tabOf(seller), seller)).toMatchObject({
+		allows: { record: null },
+		isOwn: true
+	});
+	expect(await getCashStatement(db, today(), MANAGER)).toMatchObject({
+		allows: { record: null },
+		isOwn: false
+	});
+});
 
 test('managers and admins have no tab, nor does the warehouse, which takes no cash', async () => {
 	const manager = await fixture.employee({ roles: ['MANAGER'] });
@@ -880,6 +896,22 @@ test('«De» lists the drivers and Sales reps holding cash or deposits, the rece
 	expect(await statusOf(getHandoverForm(db, {}, driver))).toBe(403);
 });
 
+test('`back` follows the giver asked for, stays when none is, and is dropped when unreadable', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	await depositCollected(driver);
+	await collect(seller, await onTheRoad(), AFTER_CUTOVER);
+	const back = async (input: Record<string, unknown>, actor: Actor = MANAGER) =>
+		(await getHandoverForm(db, input, actor)).back;
+	expect(await back({})).toBeNull();
+	expect(await back({ back: 'https://evil.test' })).toBeNull();
+	expect(await back({ back: String(driver.employeeId) })).toBe(driver.employeeId);
+	expect(
+		await back({ employee_id: String(seller.employeeId), back: String(driver.employeeId) })
+	).toBe(seller.employeeId);
+	expect(await back({ employee_id: String(seller.employeeId) })).toBeNull();
+	expect(await back({ back: String(seller.employeeId) }, seller)).toBe(seller.employeeId);
+});
+
 test('«A» offers the Sales reps, the manager and the admin on payroll, by name; never a driver', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	const manager = await theManager();
@@ -994,22 +1026,44 @@ test('the summary lists the drivers and Sales reps holding cash or deposits now,
 	await fixture.employee({ roles: ['DRIVER'], full_name: 'Diego Arango' });
 	await depositCollected(seller);
 	await collect(driver, await onTheRoad(), { movement_date: '2026-11-01' });
-	expect(await listHoldingPeople(db, MANAGER)).toEqual([
-		{ employeeId: seller.employeeId, name: 'Ana Restrepo', pending: 0, depositsHeld: 300000 },
-		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 680000, depositsHeld: 0 }
-	]);
+	expect(await listHoldingPeople(db, MANAGER)).toEqual({
+		people: [
+			{
+				employeeId: seller.employeeId,
+				name: 'Ana Restrepo',
+				pending: 0,
+				depositsHeld: 300000,
+				total: 300000
+			},
+			{
+				employeeId: driver.employeeId,
+				name: 'Carlos Ospina',
+				pending: 680000,
+				depositsHeld: 0,
+				total: 680000
+			}
+		],
+		totals: { pending: 680000, depositsHeld: 300000, total: 980000 },
+		allows: { record: null }
+	});
 });
 
 test('a driver or Sales rep reads only their own row on the summary, even at $0; the warehouse none', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	const warehouse = await fixture.employee({ roles: ['WAREHOUSE'] });
 	await depositCollected(seller);
-	expect(await listHoldingPeople(db, driver)).toEqual([
-		{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 0, depositsHeld: 0 }
-	]);
-	expect(await listHoldingPeople(db, seller)).toEqual([
-		{ employeeId: seller.employeeId, name: 'Ana Restrepo', pending: 0, depositsHeld: 300000 }
-	]);
+	expect(await listHoldingPeople(db, driver)).toMatchObject({
+		people: [{ employeeId: driver.employeeId, name: 'Carlos Ospina', pending: 0, depositsHeld: 0 }],
+		totals: { pending: 0, depositsHeld: 0, total: 0 },
+		allows: { record: ROLE_REFUSED }
+	});
+	expect(await listHoldingPeople(db, seller)).toMatchObject({
+		people: [
+			{ employeeId: seller.employeeId, name: 'Ana Restrepo', pending: 0, depositsHeld: 300000 }
+		],
+		totals: { pending: 0, depositsHeld: 300000, total: 300000 },
+		allows: { record: null }
+	});
 	expect(await statusOf(listHoldingPeople(db, warehouse))).toBe(403);
 });
 

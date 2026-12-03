@@ -143,7 +143,7 @@ test('a driver sees only their own row, at $0 too, and no «Registrar entrega»'
 	const body = await screen(driver);
 	expect(body).toContain(`href="/efectivo/${driver.employeeId}"`);
 	expect(body).not.toContain(`href="/efectivo/${seller.employeeId}"`);
-	expect(body).toContain('Efectivo $0 · Depósitos $0');
+	expect(body).toContain('Efectivo $0 · Depósitos de clientes $0');
 	expect(body).not.toContain('Registrar entrega');
 });
 
@@ -158,6 +158,56 @@ test("a statement's «Registrar entrega» starts on that person and returns to i
 		`href="/efectivo/entrega?de=${driver.employeeId}&amp;volver=${driver.employeeId}"`
 	);
 	expect(await statementBody(driver, driver.employeeId ?? 0)).not.toContain('Registrar entrega');
+});
+
+test("a Sales rep's own statement opens the form returning to it, never with herself as De", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	expect(await statementBody(seller, seller.employeeId ?? 0)).toContain(
+		`href="/efectivo/entrega?volver=${seller.employeeId}"`
+	);
+});
+
+test('opened from a statement, picking another De makes going back follow the new giver', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	await collect(driver, '680.000');
+	await collect(seller, '50.000');
+	const body = await form(MANAGER, `?de=${seller.employeeId}&volver=${driver.employeeId}`);
+	expect(body).toContain(`name="volver" value="${seller.employeeId}"`);
+	expect(body).not.toContain(`name="volver" value="${driver.employeeId}"`);
+	expect(body).toContain(`href="/efectivo/${seller.employeeId}"`);
+});
+
+test('opened from /efectivo, picking another De keeps going back to /efectivo', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	await collect(driver, '680.000');
+	await collect(seller, '50.000');
+	const body = await form(MANAGER, `?de=${seller.employeeId}`);
+	expect(body).not.toContain('name="volver"');
+});
+
+test('an unreadable `volver` is dropped', async () => {
+	await collect(driver, '680.000');
+	expect(await form(MANAGER, '?volver=https://evil.test')).not.toContain('name="volver"');
+});
+
+test('the old cash-handover routes are gone', () => {
+	const pages = Object.keys(import.meta.glob('/src/routes/**/+page*.{ts,svelte}'));
+	const routes = pages.map((path) =>
+		path
+			.replace(/^\/src\/routes/, '')
+			.replace(/\/\([^)]+\)/g, '')
+			.replace(/\/\+page.*$/, '')
+	);
+	expect(routes).toContain('/efectivo/entrega');
+	for (const gone of [
+		'/entrega-efectivo',
+		'/entrega-efectivo/[persona]',
+		'/entrega-efectivo/registrar',
+		'/efectivo/recibir',
+		'/reportes/entrega-efectivo'
+	]) {
+		expect(routes).not.toContain(gone);
+	}
 });
 
 test('a driver is refused at /efectivo/entrega', async () => {
@@ -217,9 +267,10 @@ test('each holder shows Efectivo, Depósitos and their sum, links to their state
 	expect(body).not.toContain('Nadie tiene efectivo');
 	expect(body).toContain(`href="/efectivo/${driver.employeeId}"`);
 	expect(body).toContain(`href="/efectivo/${seller.employeeId}"`);
-	expect(body).toContain('Efectivo $680.000 · Depósitos $300.000');
+	expect(body).toContain('Efectivo $680.000 · Depósitos de clientes $300.000');
 	expect(body).toContain('$980.000');
-	expect(body).toContain('Efectivo $50.000 · Depósitos $0');
+	expect(body).toContain('Efectivo $50.000 · Depósitos de clientes $0');
+	expect(body).toMatch(/<th class="num[^"]*">Depósitos de clientes<\/th>/);
 	expect(body).toContain('$730.000');
 	expect(body).toContain('$1.030.000');
 	expect(body).toContain('href="/efectivo/entrega"');

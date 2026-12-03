@@ -1,18 +1,14 @@
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { hasAnyRole, type Actor } from '$lib/server/actor';
+import type { CashStatement } from '$lib/server/services/cash-handovers';
 
 /**
- * Where «Registrar entrega» opens: the one form, starting on `persona` and returning to their
- * statement when opened from it; null for a driver, who never receives entregas.
+ * Where a statement's «Registrar entrega» opens: the one form, returning to the statement and
+ * starting on its person, unless it's the actor's own, who is never their own «De».
  */
-export function getRecordHref(actor: Actor, persona?: number): string | null {
-	if (!hasAnyRole(actor, POLICIES.receivesHandovers)) {
-		return null;
-	}
-	const href = resolve('/(app)/efectivo/entrega');
-	if (undefined === persona) {
-		return href;
-	}
-	return `${href}?${new URLSearchParams({ de: String(persona), volver: String(persona) })}`;
+export function getRecordHref({ employeeId, isOwn }: CashStatement): string {
+	const persona = String(employeeId);
+	const search = new URLSearchParams(
+		isOwn ? { volver: persona } : { de: persona, volver: persona }
+	);
+	return `${resolve('/(app)/efectivo/entrega')}?${search}`;
 }

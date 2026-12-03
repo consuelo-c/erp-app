@@ -7,7 +7,6 @@ import {
 	getPersonWithTab,
 	getStatementOpeningRange
 } from '$lib/server/services/cash-handovers';
-import { getRecordHref } from '../record-href';
 import type { PageServerLoad } from './$types';
 
 // One person's tab, the same for every role: a non-manager reads only their own. The range lives in
@@ -29,5 +28,5 @@ export const load: PageServerLoad = async ({ locals, params, platform, url }) =>
 	if (null === person || null === statement) {
 		error(404, 'Esa persona no tiene efectivo por entregar');
 	}
-	return { person, statement, recordHref: getRecordHref(locals.user, person.employeeId) };
+	return { person, statement };
 };

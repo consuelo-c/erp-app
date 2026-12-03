@@ -4,6 +4,7 @@
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import CashStatementView from '../CashStatementView.svelte';
+	import { getRecordHref } from '../record-href';
 	import type { PageProps } from './$types';
 
 	// One person's «Efectivo por entregar» and «Depósitos de clientes», the same for every role, and
@@ -22,9 +23,9 @@
 
 	<CashStatementView statement={data.statement} />
 
-	{#if null !== data.recordHref}
+	{#if null === data.statement.allows.record}
 		<div class="screen__action">
-			<Button href={data.recordHref}>Registrar entrega</Button>
+			<Button href={getRecordHref(data.statement)}>Registrar entrega</Button>
 		</div>
 	{/if}
 </Screen>

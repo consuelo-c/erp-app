@@ -8,7 +8,7 @@ import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import { parsePesos } from '$lib/payroll';
 import { formatBalance } from '$lib/format';
 import { hasCashTab, holdsAnyRole, POLICIES, type Role } from '$lib/roles';
-import { hasAnyRole, requireRole, type Actor } from '../actor';
+import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { optional, paginate } from '../query';
@@ -141,6 +141,9 @@ const handoverAttributesSchema = z.object({
 		.default([])
 });
 
+/** A range of days, both ends included, as `YYYY-MM-DD`. */
+export type DateRange = { from: string; to: string };
+
 // The range comes from the URL: missing or unreadable, an end is today.
 const statementInputSchema = z.object({
 	employee_id: z.coerce.number().int().positive(),
@@ -201,13 +204,17 @@ export type CashStatement = {
 	/** All-time, by order, and their sum. */
 	deposits: HeldDeposit[];
 	depositsHeld: number;
-	range: { from: string; to: string };
+	range: DateRange;
 	groups: StatementGroup[];
 	handovers: Handover[];
+	/** «Registrar entrega»: null when the actor can record one, else why not. */
+	allows: { record: string | null };
+	/** The actor's own tab: then they're never its «De». */
+	isOwn: boolean;
 };
 
 /** Whose tab, and the dates its movements and handovers are read between. */
-type StatementQuery = { employeeId: number; from: string; to: string };
+type StatementQuery = DateRange & { employeeId: number };
 
 /**
  * Efectivo por entregar: the cash movements on the person's tab, tracked deposits aside, plus the
@@ -463,7 +470,7 @@ const DEPOSITS_AMOUNT_SQL = `(select coalesce(sum(json_extract(deposit.value, '$
 	from json_each(cash_handovers.attributes, '$.deposits') as deposit)`;
 
 /** The Monday-to-Sunday week the entregas list shows around `date`: today's by default. */
-function handoverListWeek(date: string): { from: string; to: string } {
+function handoverListWeek(date: string): DateRange {
 	const weekStart = getWeekStart(date);
 	return { from: weekStart, to: addDays(weekStart, 6) };
 }
@@ -618,6 +625,11 @@ function isHolding({ pending, deposits }: PersonHolding): boolean {
 	return 0 !== pending || 0 < deposits.length;
 }
 
+// Every employee with a tab holding cash or deposits now, by name.
+async function readHoldingPeople(db: D1Database): Promise<PersonHolding[]> {
+	return (await readPeopleWithTab(db)).filter(isHolding);
+}
+
 // A «Persona» choice: one whose login was deactivated or went to someone else stays while they
 // still hold cash or deposits, so it can still be handed in.
 function isChoosable(person: PersonHolding): boolean {
@@ -684,21 +696,53 @@ export async function listHandoverPeople(db: D1Database, actor: Actor | null): P
 	return [...byId.values()].sort((first, second) => first.name.localeCompare(second.name, 'es'));
 }
 
+/** A row of `/efectivo`: what the person holds, and its Total. */
+export type HoldingRow = PersonWithTab & { total: number };
+
+export type HoldingTotals = { pending: number; depositsHeld: number; total: number };
+
+export type HoldingTable = {
+	people: HoldingRow[];
+	/** What the rows add up to. */
+	totals: HoldingTotals;
+	/** «Registrar entrega»: null when the actor can record one, else why not. */
+	allows: { record: string | null };
+};
+
+function toHoldingRow(person: PersonHolding): HoldingRow {
+	const row = toPersonWithTab(person);
+	return { ...row, total: row.pending + row.depositsHeld };
+}
+
 /**
  * The table of `/efectivo`: for the drawer, whoever holds cash or deposits now, by name, those at
- * zero aside; for anyone else, exactly their own row, holding or not.
+ * zero aside; for anyone else, exactly their own row, holding or not. With the rows' totals.
  */
 export async function listHoldingPeople(
 	db: D1Database,
 	actor: Actor | null
-): Promise<PersonWithTab[]> {
+): Promise<HoldingTable> {
 	requireRole(actor, POLICIES.readsCashTab);
+	const people = (await readTableRows(db, actor)).map(toHoldingRow);
+	const sumOf = (pick: (row: HoldingRow) => number): number =>
+		people.reduce((sum, row) => sum + pick(row), 0);
+	return {
+		people,
+		totals: {
+			pending: sumOf(({ pending }) => pending),
+			depositsHeld: sumOf(({ depositsHeld }) => depositsHeld),
+			total: sumOf(({ total }) => total)
+		},
+		allows: { record: refusedFor(actor, POLICIES.receivesHandovers, null) }
+	};
+}
+
+async function readTableRows(db: D1Database, actor: Actor): Promise<PersonHolding[]> {
 	if (hasAnyRole(actor, POLICIES.managesCash)) {
-		const people = await readPeopleWithTab(db);
-		return people.filter(isHolding).map(toPersonWithTab);
+		return readHoldingPeople(db);
 	}
 	const own = null === actor.employeeId ? null : await readPersonHolding(db, actor.employeeId);
-	return null === own ? [] : [toPersonWithTab(own)];
+	return null === own ? [] : [own];
 }
 
 /**
@@ -706,8 +750,8 @@ export async function listHoldingPeople(
  * rep receives from anyone but herself.
  */
 async function readGivers(db: D1Database, actor: Actor): Promise<PersonHolding[]> {
-	const people = await readPeopleWithTab(db);
-	return people.filter((person) => isHolding(person) && person.row.id !== actor.employeeId);
+	const people = await readHoldingPeople(db);
+	return people.filter((person) => person.row.id !== actor.employeeId);
 }
 
 export type Receiver = { employeeId: number; name: string };
@@ -736,7 +780,7 @@ export type RangeDeposit = HeldDeposit & { isInRange: boolean };
 export type HandoverGiver = PersonWithTab & {
 	/** All-time, by order: those that came into their hands in the range flagged, to start ticked. */
 	deposits: RangeDeposit[];
-	range: { from: string; to: string };
+	range: DateRange;
 	/** Their Efectivo por entregar as it closed on `to`, less as it closed the day before `from`. */
 	rangeCash: number;
 	/** The flagged deposits' sum. */
@@ -753,20 +797,25 @@ export type HandoverFormRead = {
 	defaultReceiver: number | null;
 	/** Null when nobody holds anything. */
 	giver: HandoverGiver | null;
+	/** The statement saving returns to, by employee id; null for `/efectivo`. */
+	back: number | null;
 };
 
-// The giver and the range come from the URL: missing or unreadable, each takes its default.
+// The giver, the range and where to go back come from the URL: missing or unreadable, each takes
+// its default.
 const handoverFormInputSchema = z.object({
 	employee_id: optional(z.coerce.number().int().positive()),
 	from: optional(z.iso.date()),
-	to: optional(z.iso.date())
+	to: optional(z.iso.date()),
+	back: optional(z.coerce.number().int().positive())
 });
 
 /**
  * The entrega form: «De», and for the drawer «A» with where it starts; the giver asked for when
  * they're a «De» choice, else the first, with the range applied. A missing Desde is the day of
  * their last entrega given, or with none, the start of their statement's opening range; a missing
- * Hasta, today.
+ * Hasta, today. Opened from a statement (`back`), going back follows the giver once one is asked
+ * for, so saving lands on the current giver's statement; opened from `/efectivo`, it stays there.
  */
 export async function getHandoverForm(
 	db: D1Database,
@@ -781,10 +830,12 @@ export async function getHandoverForm(
 		readReceiverChoices(db, actor)
 	]);
 	const chosen = givers.find(({ row }) => row.id === asked.employee_id) ?? givers.at(0);
+	const followsGiver = undefined !== asked.back && undefined !== asked.employee_id;
 	return {
 		givers: givers.map(toPersonWithTab),
 		...choices,
-		giver: undefined === chosen ? null : await readGiver(db, chosen, asked)
+		giver: undefined === chosen ? null : await readGiver(db, chosen, asked),
+		back: (followsGiver ? chosen?.row.id : asked.back) ?? null
 	};
 }
 
@@ -803,10 +854,10 @@ async function readReceiverChoices(
 async function readGiver(
 	db: D1Database,
 	person: PersonHolding,
-	asked: { from?: string; to?: string }
+	asked: Partial<DateRange>
 ): Promise<HandoverGiver> {
 	const employeeId = person.row.id;
-	const range = {
+	const range: DateRange = {
 		from: asked.from ?? (await defaultFrom(db, employeeId)),
 		to: asked.to ?? getTodaysDate()
 	};
@@ -860,7 +911,11 @@ export async function getCashStatement(
 	if (!canReadTab(actor, employeeId) || !(await employeeHasTab(db, employeeId))) {
 		return null;
 	}
-	return readStatement(db, range);
+	return {
+		...(await readStatement(db, range)),
+		allows: { record: refusedFor(actor, POLICIES.receivesHandovers, null) },
+		isOwn: actor.employeeId === employeeId
+	};
 }
 
 /** The person's Total, Efectivo por entregar plus Depósitos de clientes: now, or as it closed on `asOf`. */
@@ -908,7 +963,7 @@ export async function getStatementOpeningRange(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
-): Promise<{ from: string; to: string } | null> {
+): Promise<DateRange | null> {
 	requireRole(actor, POLICIES.readsCashTab);
 	const typed = openingRangeInputSchema.safeParse(input);
 	if (!typed.success || !canReadTab(actor, typed.data.employee_id)) {
@@ -917,10 +972,7 @@ export async function getStatementOpeningRange(
 	return readOpeningRange(db, typed.data.employee_id);
 }
 
-async function readOpeningRange(
-	db: D1Database,
-	employeeId: number
-): Promise<{ from: string; to: string }> {
+async function readOpeningRange(db: D1Database, employeeId: number): Promise<DateRange> {
 	const today = getTodaysDate();
 	if (isSettled(await sumTotal(db, employeeId))) {
 		const weekStart = getWeekStart(today);
@@ -936,7 +988,10 @@ async function readOpeningRange(
 	return { from: dates.at(-1) ?? today, to: today };
 }
 
-async function readStatement(db: D1Database, query: StatementQuery): Promise<CashStatement> {
+async function readStatement(
+	db: D1Database,
+	query: StatementQuery
+): Promise<Omit<CashStatement, 'allows' | 'isOwn'>> {
 	const [pending, deposits, groups, handovers] = await Promise.all([
 		sumPending(db, query.employeeId),
 		listHeldDeposits(db, query.employeeId),
