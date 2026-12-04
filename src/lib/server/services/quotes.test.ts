@@ -553,7 +553,8 @@ test('each row carries what the list shows: the state, the event date or none, a
 		validUntil: '2026-12-01',
 		state: 'VALID',
 		quoteTotal: 993600,
-		isTransportPending: true
+		isTransportPending: true,
+		hasNotes: false
 	});
 });
 

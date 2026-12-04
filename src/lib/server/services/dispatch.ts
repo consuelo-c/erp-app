@@ -16,6 +16,7 @@ import {
 	type PickupAttributes,
 	type ReturnMethod
 } from './orders';
+import { hasNotesSql } from './notes';
 import { clientAttributesSchema } from './priced-documents';
 
 // A day shows every trip dated on it, whatever its state, but a cancelled one's.
@@ -44,6 +45,8 @@ export type DispatchRow = TripFields & {
 	status: OrderStatus;
 	hasIncident: boolean;
 	modifiedAfterStaging: boolean;
+	/** Whether the order has any nota: the card's «Tiene notas» icon, offline too. */
+	hasNotes: boolean;
 	clientName: string;
 	date: string;
 	isLate: boolean;
@@ -64,6 +67,7 @@ type Row = {
 	status: OrderStatus;
 	has_incident: number;
 	modified_after_staging: number;
+	has_notes: number;
 	client_attributes: string;
 	direction: Direction;
 	date: string;
@@ -86,6 +90,7 @@ function toDispatchRow(row: Row, date: string): DispatchRow {
 		status: row.status,
 		hasIncident: 1 === row.has_incident,
 		modifiedAfterStaging: 1 === row.modified_after_staging,
+		hasNotes: 1 === row.has_notes,
 		clientName: clientAttributesSchema.parse(JSON.parse(row.client_attributes)).name,
 		date: row.date,
 		isLate: row.date < date,
@@ -119,6 +124,7 @@ function selectTrips(direction: Direction, windows: Window[]) {
 		.join(' or ');
 	const sql = `select id, status, has_incident,
 		${MODIFIED_AFTER_STAGING_AT} is not null as modified_after_staging,
+		${hasNotesSql('ORDER', 'orders.id')} as has_notes,
 		client_attributes, '${direction}' as direction,
 		${direction}_date as date, ${direction}_attributes as trip,
 		json_extract(${direction}_attributes, '$.time') as time,

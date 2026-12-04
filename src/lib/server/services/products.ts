@@ -7,7 +7,7 @@ import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { fold } from '$lib/format';
-import { firstNoteStatements, readNotes, type Note } from './notes';
+import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 
 /** Fixed, like the CHECK on `products.category`: a new category is a code change. */
 export const CATEGORIES = [
@@ -41,8 +41,11 @@ export type Product = {
 /** A variant group the form's picker offers, with the category its variants are in. */
 export type VariantGroup = { name: string; category: Category };
 
-/** A catalog row: when its `total_quantity` last changed (epoch seconds), for the list's ℹ. */
-export type ListedProduct = Product & { quantityUpdatedAt: number };
+/**
+ * A catalog row: when its `total_quantity` last changed (epoch seconds), for the list's ℹ, and
+ * whether it has any nota, for its «Tiene notas» icon.
+ */
+export type ListedProduct = Product & { quantityUpdatedAt: number; hasNotes: boolean };
 
 type ProductRow = {
 	id: number;
@@ -187,7 +190,7 @@ const SELECT_PRODUCT = `select ${PRODUCT_COLUMNS} from products`;
 
 // Every write to `total_quantity` (create, edit, count, incident, their reversals) logs it in its
 // event's `after`: the latest such event, or the creation for a seeded product with none.
-const SELECT_LISTED_PRODUCT = `select ${PRODUCT_COLUMNS}, coalesce((select max(events.created_at) from events where events.entity_type = 'PRODUCT' and events.entity_id = products.id and json_extract(events.after, '$.total_quantity') is not null), products.created_at) as quantity_updated_at from products`;
+const SELECT_LISTED_PRODUCT = `select ${PRODUCT_COLUMNS}, coalesce((select max(events.created_at) from events where events.entity_type = 'PRODUCT' and events.entity_id = products.id and json_extract(events.after, '$.total_quantity') is not null), products.created_at) as quantity_updated_at, ${hasNotesSql('PRODUCT', 'products.id')} as has_notes from products`;
 
 function toProduct(row: ProductRow): Product {
 	const attributes = productAttributesSchema.parse(JSON.parse(row.attributes));
@@ -283,9 +286,13 @@ export async function listProducts(
 	// ponytail: the whole catalog read, narrowed here so accents fold; SQL if it reaches thousands.
 	const { results } = await db
 		.prepare(SELECT_LISTED_PRODUCT)
-		.all<ProductRow & { quantity_updated_at: number }>();
+		.all<ProductRow & { quantity_updated_at: number; has_notes: number }>();
 	const products = results
-		.map((row) => ({ ...toProduct(row), quantityUpdatedAt: row.quantity_updated_at }))
+		.map((row) => ({
+			...toProduct(row),
+			quantityUpdatedAt: row.quantity_updated_at,
+			hasNotes: 1 === row.has_notes
+		}))
 		.filter(({ category }) => undefined === filters.category || category === filters.category)
 		.filter((product) => matches(product, search))
 		.sort((first, second) => first.name.localeCompare(second.name, 'es'));

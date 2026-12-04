@@ -11,6 +11,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
+	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
@@ -511,6 +512,7 @@
 												<a class="row-link" href={bookHref(entry.id)}
 													>{CASH_CONCEPT_LABELS[entry.concept]}</a
 												>
+												{#if entry.hasNotes}<NotesMark />{/if}
 												<div class="meta">{summary(entry)}</div>
 												<div class="meta">
 													{joined(PAYMENT_METHOD_LABELS[entry.method], entry.recordedBy)}
@@ -549,6 +551,7 @@
 												<a class="row-link" href={bookHref(entry.id)}
 													>{CASH_CONCEPT_LABELS[entry.concept]}</a
 												>
+												{#if entry.hasNotes}<NotesMark />{/if}
 												<div class="meta">{entry.description ?? party(entry)}</div>
 											</td>
 											<td class="num nowrap">

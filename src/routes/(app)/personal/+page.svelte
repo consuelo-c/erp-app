@@ -4,6 +4,7 @@
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
@@ -35,6 +36,7 @@
 		>
 			{#snippet head()}
 				<strong>{employee.fullName}</strong>
+				{#if employee.hasNotes}<NotesMark />{/if}
 			{/snippet}
 			<p class="meta">CC {formatIdNumber(employee.idNumber)} · {employee.position}</p>
 			{#if employee.isEmployed}

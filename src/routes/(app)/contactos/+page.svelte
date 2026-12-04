@@ -8,6 +8,7 @@
 	import Field from '$lib/components/Field.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Input from '$lib/components/Input.svelte';
+	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
@@ -133,7 +134,10 @@
 							class="contact__open"
 							href={resolve('/(app)/contactos/[id]', { id: String(contact.id) })}
 						>
-							<span class="contact__name">{contact.fullName}</span>
+							<span class="contact__name"
+								>{contact.fullName}
+								{#if contact.hasNotes}<NotesMark />{/if}</span
+							>
 							{#if 0 < badges.length}
 								<span class="contact__badges">
 									{#each badges as { text, tone }, i (i)}

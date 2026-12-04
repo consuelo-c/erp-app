@@ -4,6 +4,7 @@
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
@@ -51,6 +52,7 @@
 		{#if order.hasIncident}
 			<Badge tone="error">Con novedad</Badge>
 		{/if}
+		{#if order.hasNotes}<NotesMark />{/if}
 	</span>
 {/snippet}
 
