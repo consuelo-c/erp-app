@@ -23,9 +23,11 @@
 		product: Product | null;
 		groups: VariantGroup[];
 		form: Submitted | null | undefined;
+		/** The screen's action it posts to, when the screen has more than one. */
+		action?: string;
 	}
 
-	let { product, groups, form }: Props = $props();
+	let { product, groups, form, action }: Props = $props();
 
 	// The picker's last option. While it's picked the picker posts nothing: the typed name does.
 	const NEW_GROUP = '__nuevo';
@@ -70,6 +72,7 @@
 			rentalPrice: text('rental_price'),
 			totalQuantity: text('total_quantity'),
 			replacementCost: text('replacement_cost'),
+			note: text('note'),
 			isActive: 'on' === posted.active
 		};
 		const composed = compose(isNewGroup ? fields.newGroup.trim() : fields.group, fields.variant);
@@ -108,7 +111,7 @@
 <UnsavedChangesGuard form="product" />
 
 <!-- The submit button sits in the screen's action bar and reaches this form through its `form` attribute. -->
-<form id="product" class="form-stack" method="POST">
+<form id="product" class="form-stack" method="POST" {action}>
 	<Field
 		label="Nombre"
 		id="name"
@@ -290,6 +293,17 @@
 		<Chip type="radio" name="active" value="on" label="Activo" checked={fields.isActive} />
 		<Chip type="radio" name="active" value="off" label="Inactivo" checked={!fields.isActive} />
 	</Choice>
+	<!-- Only on a new product: its first nota. Later ones go in through «Agregar nota». -->
+	{#if null === product}
+		<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
+			<textarea
+				id="note"
+				name="note"
+				rows="3"
+				placeholder="Ej. Tres sillas del lote vienen despicadas"
+				value={fields.note}></textarea>
+		</Field>
+	{/if}
 
 	{#if form}
 		<Notice tone="error">{form.message}</Notice>

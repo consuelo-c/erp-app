@@ -82,7 +82,8 @@ test('without a picked contact, the contact and the employee in one batch, each 
 		position: 'Bodega',
 		salaryBankAccount: null,
 		employment: [{ start: '2024-07-15', end: null }],
-		isEmployed: true
+		isEmployed: true,
+		notes: []
 	});
 	expect(contact).toEqual({ id: contactId, full_name: 'Carlos Vélez', document_id: '71384902' });
 	expect(events()).toMatchObject([
@@ -378,4 +379,25 @@ test('employmentSchema rejects overlapping, unsorted and open-but-not-last perio
 		]).success
 	).toBe(false);
 	expect(employmentSchema.safeParse([]).success).toBe(false);
+});
+
+test("the create form's «Nota» is the employee's first nota; a blank one adds none", async () => {
+	const id = await hire({ ...carlos, note: ' Pide permiso los viernes ' });
+	expect((await getEmployee(db, id, MANAGER))?.notes).toMatchObject([
+		{ text: 'Pide permiso los viernes', author: 'manager', editedAt: null }
+	]);
+	const blank = await hire({
+		...jorge,
+		monthly_salary: '1.500.000',
+		position: 'Conductor',
+		start: '2024-08-01',
+		note: ' '
+	});
+	expect((await getEmployee(db, blank, MANAGER))?.notes).toEqual([]);
+	// The nota is the employee's, not its contact's, and never part of its attributes.
+	const [stored] = database.prepare('select attributes from employees where id = ?').all(id);
+	expect(String(stored.attributes)).not.toContain('note');
+	expect(database.prepare('select entity_type, entity_id from notes').all()).toEqual([
+		{ entity_type: 'EMPLOYEE', entity_id: id }
+	]);
 });
