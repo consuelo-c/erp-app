@@ -26,8 +26,8 @@ export function getClientWindowStart(): string {
 }
 
 /**
- * Exactly what the client's page shows: no carrier, delivery or pickup dates, times, notes, list
- * prices, phone or payments.
+ * Exactly what the client's page shows: its «Observaciones para el cliente», and no carrier,
+ * delivery or pickup dates, times, notas, list prices, phone or payments.
  */
 export type PublicOrder = {
 	id: number;
@@ -43,6 +43,8 @@ export type PublicOrder = {
 	transportCost: number;
 	orderTotal: number;
 	depositAmount: number;
+	/** «Observaciones para el cliente»: written for the client, never the team's notas. */
+	observations: string | null;
 	/** The deposits net of their refunds: a figure, never the payments one by one. */
 	depositHeld: number;
 	/** The cuenta de cobro billing it: only its statement row reaches the page, never a link. */
@@ -62,7 +64,7 @@ function toPublicOrder(
 		clientName: order.client.name,
 		eventDate: order.eventDate,
 		rentalDays: order.rentalDays,
-		// The delivery's method and address only: never its date, time, carrier or notes.
+		// The delivery's method and address only: never its date, time or carrier.
 		delivery: {
 			method: delivery.method,
 			address_1: delivery.address_1,
@@ -75,6 +77,7 @@ function toPublicOrder(
 		transportCost: order.transportCost,
 		orderTotal: order.orderTotal,
 		depositAmount: order.depositAmount,
+		observations: order.observations,
 		depositHeld,
 		receivableId: order.receivableId,
 		money
@@ -135,7 +138,8 @@ export type PublicQuote = {
 	/** «Entrega»: who moves the products both ways. */
 	transportedBy: TransportedBy;
 	quoteTotal: number;
-	notes: string | null;
+	/** «Observaciones para el cliente»: written for the client, never the team's notas. */
+	observations: string | null;
 };
 
 /**
@@ -147,7 +151,7 @@ export async function getPublicQuote(db: D1Database, token: unknown): Promise<Pu
 	if (null === quote || 'VALID' !== quote.state) {
 		return null;
 	}
-	const { id, validUntil, eventDate, address1, address2, rentalDays, notes } = quote;
+	const { id, validUntil, eventDate, address1, address2, rentalDays, observations } = quote;
 	const { itemsTotal, discount, transportCost, transportedBy, quoteTotal } = quote;
 	return {
 		id,
@@ -164,7 +168,7 @@ export async function getPublicQuote(db: D1Database, token: unknown): Promise<Pu
 		transportCost,
 		transportedBy,
 		quoteTotal,
-		notes
+		observations
 	};
 }
 

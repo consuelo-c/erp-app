@@ -47,3 +47,16 @@ WHERE '' <> trim(coalesce(json_extract(`cash_movements`.`attributes`, '$.notes')
 ORDER BY `cash_movements`.`id`;
 --> statement-breakpoint
 UPDATE `cash_movements` SET `attributes` = json_remove(`attributes`, '$.notes') WHERE json_type(`attributes`, '$.notes') IS NOT NULL;
+--> statement-breakpoint
+-- Each order's notes, internal until now, become a nota on it, by the order's last editor on its last change.
+INSERT INTO `notes` (`entity_type`, `entity_id`, `body`, `employee_id`, `created_at`, `created_by`, `updated_at`, `updated_by`)
+SELECT 'ORDER', `orders`.`id`, json_extract(`orders`.`attributes`, '$.notes'), `users`.`employee_id`, `orders`.`updated_at`, `orders`.`updated_by`, `orders`.`updated_at`, `orders`.`updated_by`
+FROM `orders`
+LEFT JOIN `users` ON `users`.`username` = `orders`.`updated_by`
+WHERE '' <> trim(coalesce(json_extract(`orders`.`attributes`, '$.notes'), ''))
+ORDER BY `orders`.`id`;
+--> statement-breakpoint
+UPDATE `orders` SET `attributes` = json_remove(`attributes`, '$.notes') WHERE json_type(`attributes`, '$.notes') IS NOT NULL;
+--> statement-breakpoint
+-- Each quote's notes, already printed for the client, are its «Observaciones para el cliente».
+UPDATE `quotes` SET `attributes` = json_remove(json_set(`attributes`, '$.observations', json_extract(`attributes`, '$.notes')), '$.notes') WHERE json_type(`attributes`, '$.notes') IS NOT NULL;

@@ -35,6 +35,7 @@ import {
 } from './orders';
 import { clientAttributesSchema, orderItemsSchema } from './priced-documents';
 import type { MoneyRowKind } from './order-money';
+import { addNote } from './notes';
 import { getQuote, getSourceQuoteId } from './quotes';
 import { reportIncident, reverseIncident } from './incidents';
 import { getReceivableDetail, issueReceivable, recordReceivablePayment } from './receivables';
@@ -100,7 +101,7 @@ function editedBrief() {
 			{ product_id: GLASSES, qty: 120, unit_price: 1000 }
 		],
 		transport_cost: 150000,
-		notes: 'Portón blanco después del puente'
+		observations: 'Portón blanco después del puente'
 	};
 }
 
@@ -207,7 +208,7 @@ test('creating stores the snapshots and works out the totals, ignoring any sent'
 		transportCost: 180000,
 		orderTotal: 1173600,
 		depositAmount: 200000,
-		notes: null,
+		observations: null,
 		parentOrderId: null
 	});
 	expect(order.items[0]).toEqual({
@@ -2207,7 +2208,7 @@ test('an edit opens in its named, formatted changes, the client by name and line
 		{ label: 'Copa para vino tinto', change: 'Precio $900 → $1.000' },
 		{ label: 'Mesa redonda 10 puestos', change: 'Quitada: 12 × $12.000' },
 		{ label: 'Transporte', change: '$180.000 → $150.000' },
-		{ label: 'Notas', change: '— → Portón blanco después del puente' }
+		{ label: 'Observaciones para el cliente', change: '— → Portón blanco después del puente' }
 	]);
 });
 
@@ -2348,6 +2349,17 @@ test('an extension is born DELIVERED the day after the pickup, copying the origi
 		.prepare("select action from events where entity_type = 'ORDER' and entity_id = ?")
 		.all(result.id);
 	expect(events).toEqual([{ action: 'CREATED' }]);
+});
+
+test("an extension's «Nota» is its first nota, in the same batch; a blank one adds none", async () => {
+	const parent = await create({ status: 'DELIVERED' });
+	const noted = await extend(parent, { ...extension, note: '  Se quedan las sillas  ' });
+	const blank = await extend(parent, { ...extension, note: '   ' });
+	expect(await thread(noted.ok ? noted.id : 0)).toMatchObject([
+		{ text: 'Se quedan las sillas', author: SALES.username }
+	]);
+	expect(await thread(blank.ok ? blank.id : 0)).toEqual([]);
+	expect(await thread(parent)).toEqual([]);
 });
 
 test('only an order that exists and is DELIVERED gets an extension', async () => {
@@ -2799,6 +2811,20 @@ test('converting saves a CONFIRMED order and links the quote, ORDER CREATED and 
 	expect(await getSourceQuoteId(db, result.id, SALES)).toBe(quote);
 });
 
+test("converting carries the posted observaciones and makes the «Nota» the order's first nota, never the quote's notas", async () => {
+	const quote = await quoteOf1043({ observations: 'Incluye montaje' });
+	await addNote(db, { subject: 'QUOTE', id: quote, text: 'Cliente difícil' }, SALES);
+	const result = await convertWithoutForce(quote, {
+		observations: 'Incluye montaje',
+		note: 'Pidió factura'
+	});
+	const id = result.ok ? result.id : 0;
+	expect((await read(id)).observations).toBe('Incluye montaje');
+	expect((await thread(id))?.map((note) => note.text)).toEqual(['Pidió factura']);
+	const blank = await convertWithoutForce(await quoteOf1043(), { note: ' ' });
+	expect(await thread(blank.ok ? blank.id : 0)).toEqual([]);
+});
+
 test('the quoted lines stay frozen, an inactive product’s too; a line added takes the catalog', async () => {
 	const lines = [
 		{ product_id: CHAIRS, qty: 120, unit_price: 2200 },
@@ -2912,7 +2938,7 @@ async function requotedOrder(fields: Record<string, unknown> = {}) {
 		],
 		discount_percent: 5,
 		transport_cost: 90000,
-		notes: 'Entrar por el portón de servicio',
+		observations: 'Entrar por el portón de servicio',
 		...fields
 	});
 	await fixture.editProduct(CHAIRS, { name: 'Silla Tiffany oro', rental_price: '2800' });
@@ -2937,7 +2963,7 @@ test('«Cotizar de nuevo» fills the quote from the order at today’s prices, i
 				discountPercent: 5,
 				transportCost: 90000,
 				transportedBy: 'COMPANY',
-				notes: 'Entrar por el portón de servicio',
+				observations: null,
 				items: [
 					{
 						product_id: CHAIRS,

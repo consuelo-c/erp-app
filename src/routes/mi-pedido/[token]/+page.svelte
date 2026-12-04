@@ -95,6 +95,11 @@
 	<MoneyRows rows={order.money.rows} credit />
 </ul>
 
+{#if order.observations}
+	<h2 class="section-title">Observaciones</h2>
+	<p class="observations">{order.observations}</p>
+{/if}
+
 {#if data.terms}
 	<h2 class="section-title terms-title">Términos y condiciones</h2>
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- renderTerms' output: raw HTML escaped, links and images filtered -->
@@ -133,6 +138,13 @@
 
 	.rental-days {
 		margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+	}
+
+	.observations {
+		margin: 0;
+		font-size: var(--text-base);
+		line-height: 1.4;
+		white-space: pre-line;
 	}
 
 	.terms-title {

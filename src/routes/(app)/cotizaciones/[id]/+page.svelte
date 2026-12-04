@@ -10,6 +10,7 @@
 	import { formatPesos } from '$lib/format';
 	import { discountLabel } from '$lib/orders';
 	import { QUOTE_STATE_LABELS, TRANSPORTED_BY_LABELS } from '$lib/labels';
+	import ClientObservations from '../../ClientObservations.svelte';
 	import NoteThread from '../../NoteThread.svelte';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
@@ -141,6 +142,8 @@
 		</li>
 	</ul>
 
+	<ClientObservations observations={quote.observations} />
+
 	<h2 class="section-title">Vigencia</h2>
 	<ul class="detail-list">
 		<li class="detail-list__row--plain">
@@ -148,11 +151,6 @@
 		</li>
 		<li><span>Válida hasta</span><span>{formatLongDay(quote.validUntil)}</span></li>
 	</ul>
-
-	{#if quote.clientNotes}
-		<h2 class="section-title">Notas</h2>
-		<p class="notes">{quote.clientNotes}</p>
-	{/if}
 
 	<h2 class="section-title">Productos ({quote.items.length})</h2>
 	<ul class="detail-list">
@@ -223,15 +221,6 @@
 
 	.place {
 		text-align: right;
-	}
-
-	.notes {
-		font-size: var(--text-base);
-		line-height: 1.4;
-	}
-
-	.notes + .section-title {
-		margin-top: var(--space-9);
 	}
 
 	.detail-list .meta {

@@ -33,6 +33,7 @@
 	} from '$lib/orders';
 	import type { Carrier, OrderDetail, OrderPayment } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
+	import ClientObservations from '../../ClientObservations.svelte';
 	import IncidentCards from '../../IncidentCards.svelte';
 	import NoteThread from '../../NoteThread.svelte';
 	import ReachLines from '../../ReachLines.svelte';
@@ -305,6 +306,8 @@
 	<ul class="detail-list">
 		<li><span>Fecha del evento</span><span>{formatLongDay(order.eventDate)}</span></li>
 	</ul>
+
+	<ClientObservations observations={order.observations} />
 
 	<h2 class="section-title">Entrega y recogida</h2>
 	<ul class="detail-list">

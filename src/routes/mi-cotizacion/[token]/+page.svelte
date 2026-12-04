@@ -85,9 +85,9 @@
 	</li>
 </ul>
 
-{#if quote.notes}
-	<h2 class="section-title">Notas</h2>
-	<p class="notes">{quote.notes}</p>
+{#if quote.observations}
+	<h2 class="section-title">Observaciones</h2>
+	<p class="observations">{quote.observations}</p>
 {/if}
 
 <!-- Plain links to WhatsApp: no form, no endpoint, nothing written. -->
@@ -125,10 +125,11 @@
 		margin: calc(-1 * var(--space-2)) 0 var(--space-4);
 	}
 
-	.notes {
+	.observations {
 		margin: 0;
 		font-size: var(--text-base);
 		line-height: 1.4;
+		white-space: pre-line;
 	}
 
 	.answers {

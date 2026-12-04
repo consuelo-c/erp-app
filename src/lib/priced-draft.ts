@@ -60,7 +60,8 @@ export type PricedDraft = {
 	/** A legacy discount's pesos, under its rounded percentage: saving recalculates them. */
 	discountNote: string;
 	transport: string;
-	notes: string;
+	/** «Observaciones para el cliente»: on the client's page and the printouts. */
+	observations: string;
 	/** «Cambió al escoger a …» under the phone, the username and the address; typing clears each. */
 	phoneNote: string;
 	whatsappNote: string;
@@ -80,7 +81,7 @@ export function emptyDraft(): PricedDraft {
 		discountPercent: '',
 		discountNote: '',
 		transport: '',
-		notes: '',
+		observations: '',
 		phoneNote: '',
 		whatsappNote: '',
 		addressNote: ''
@@ -99,7 +100,7 @@ export type SavedPricedDocument = {
 	discountPercent: number | null;
 	/** A quote's null is «Por acordar». */
 	transportCost: number | null;
-	notes: string | null;
+	observations: string | null;
 };
 
 // No discount is blank. A legacy one starts at its rounded share of the items' total, noted with
@@ -136,7 +137,7 @@ export function draftFrom(saved: SavedPricedDocument, isClientBanned: boolean): 
 		rentalDays: String(saved.rentalDays),
 		...discountFields(saved),
 		transport: null === saved.transportCost ? '' : formatPesos(saved.transportCost),
-		notes: saved.notes ?? ''
+		observations: saved.observations ?? ''
 	};
 }
 
@@ -234,7 +235,7 @@ function sharedPart(draft: PricedDraft) {
 		discount_percent: isBlank(draft.discountPercent)
 			? undefined
 			: parseQuantity(draft.discountPercent),
-		notes: draft.notes
+		observations: draft.observations
 	};
 }
 

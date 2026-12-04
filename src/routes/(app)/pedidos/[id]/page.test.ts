@@ -11,11 +11,14 @@ import {
 	load as loadQuoteEdit
 } from '../../cotizaciones/[id]/editar/+page.server';
 import QuoteEditPage from '../../cotizaciones/[id]/editar/+page.svelte';
+import { load as loadNewQuote } from '../../cotizaciones/nueva/+page.server';
+import NewQuotePage from '../../cotizaciones/nueva/+page.svelte';
 import { actions as convertActions, load as loadConversion } from '../nuevo/+page.server';
 import ConversionPage from '../nuevo/+page.svelte';
 import { actions as editActions, load as loadEdit } from './editar/+page.server';
 import EditPage from './editar/+page.svelte';
-import { actions as extensionActions } from './extension/+page.server';
+import { actions as extensionActions, load as loadExtension } from './extension/+page.server';
+import ExtensionPage from './extension/+page.svelte';
 import { actions as detailActions, load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -355,4 +358,58 @@ test("a blank nota is the dialog's message; only its author is offered «Cambiar
 	).toEqual({
 		noteChanged: true
 	});
+});
+
+test('the observaciones show after «Evento», in their box, apart from the notas', async () => {
+	const id = await newOrder({ observations: 'Incluye montaje' });
+	const html = withoutComments(await detailAt(id, ''));
+	const box = html.indexOf('Observaciones para el cliente');
+	expect(box).toBeGreaterThan(html.indexOf('Fecha del evento'));
+	expect(html.slice(box)).toMatch(
+		/Incluye montaje[^]*Las ve el cliente en su enlace y en la impresión[^]*Productos/
+	);
+	expect(await detailAt(await newOrder(), '')).not.toContain('Observaciones para el cliente');
+});
+
+test('a quote’s order form carries its observaciones and offers «Nota»; the edit form offers none', async () => {
+	const quote = await fixture.quote({ ...quoteInput(), observations: 'Incluye montaje' });
+	const url = `http://localhost/pedidos/nuevo?cotizacion=${quote}`;
+	const conversion = await rendered({ page: ConversionPage, load: loadConversion }, {}, url);
+	expect(conversion).toMatch(/id="observations"[^>]*>Incluye montaje<\/textarea>/);
+	expect(conversion).toContain('Nota (opcional)');
+	const id = await newOrder({ observations: 'Incluye montaje' });
+	const edit = await rendered({ page: EditPage, load: loadEdit }, { id: String(id) });
+	expect(edit).toMatch(/id="observations"[^>]*>Incluye montaje<\/textarea>/);
+	expect(edit).not.toContain('Nota (opcional)');
+});
+
+test('«Extender pedido» starts without the original’s observaciones, and offers «Nota»', async () => {
+	const parent = await newOrder({ status: 'DELIVERED', observations: 'Incluye montaje' });
+	const extension = await rendered(
+		{ page: ExtensionPage, load: loadExtension },
+		{ id: String(parent) }
+	);
+	expect(extension).toMatch(/id="observations"[^>]*><\/textarea>/);
+	expect(extension).toContain('Nota (opcional)');
+});
+
+test('«Duplicar» carries the observaciones and offers «Nota»; «Cotizar de nuevo» carries none', async () => {
+	const quote = await fixture.quote({ ...quoteInput(), observations: 'Incluye montaje' });
+	const duplicate = await rendered(
+		{ page: NewQuotePage, load: loadNewQuote },
+		{},
+		`http://localhost/cotizaciones/nueva?desde=${quote}`
+	);
+	expect(duplicate).toMatch(/id="observations"[^>]*>Incluye montaje<\/textarea>/);
+	expect(duplicate).toContain('Nota (opcional)');
+	const order = await newOrder({ observations: 'Incluye montaje' });
+	const requote = await rendered(
+		{ page: NewQuotePage, load: loadNewQuote },
+		{},
+		`http://localhost/cotizaciones/nueva?pedido=${order}`
+	);
+	expect(requote).toMatch(/id="observations"[^>]*><\/textarea>/);
+	const edit = await rendered({ page: QuoteEditPage, load: loadQuoteEdit }, { id: String(quote) });
+	expect(edit).toMatch(/id="observations"[^>]*>Incluye montaje<\/textarea>/);
+	expect(edit).not.toContain('Nota (opcional)');
 });

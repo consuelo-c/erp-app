@@ -30,7 +30,7 @@ function typedDraft(changes: Partial<PricedDraft> = {}): PricedDraft {
 		rentalDays: '2',
 		lines: [LINE],
 		discountPercent: '10',
-		notes: 'Portería 3',
+		observations: 'Portería 3',
 		...changes
 	};
 }
@@ -44,7 +44,7 @@ test("an order's blank transport is left out, so the server saves $0", () => {
 		rental_days: 2,
 		order_items: [{ product_id: 7, qty: 120, unit_price: 2500 }],
 		discount_percent: 10,
-		notes: 'Portería 3'
+		observations: 'Portería 3'
 	});
 });
 
@@ -165,7 +165,7 @@ const SAVED = {
 	rentalDays: 2,
 	discount: 0,
 	discountPercent: null,
-	notes: null
+	observations: null
 };
 
 test("an order's draft: its client as its snapshot, its lines, its money as typed text", () => {
@@ -174,7 +174,7 @@ test("an order's draft: its client as its snapshot, its lines, its money as type
 		discount: 52800,
 		discountPercent: 10,
 		transportCost: 180000,
-		notes: 'Portería 3'
+		observations: 'Portería 3'
 	};
 	expect(draftFrom(order, true)).toEqual({
 		choice: 31,
@@ -197,7 +197,7 @@ test("an order's draft: its client as its snapshot, its lines, its money as type
 		discountPercent: '10',
 		discountNote: '',
 		transport: '$180.000',
-		notes: 'Portería 3',
+		observations: 'Portería 3',
 		phoneNote: '',
 		whatsappNote: '',
 		addressNote: ''
@@ -210,7 +210,7 @@ test("a quote's draft: «Por acordar» is a blank transport, $0 is $0, no discou
 		transport: '',
 		discountPercent: '',
 		discountNote: '',
-		notes: '',
+		observations: '',
 		whatsapp: ''
 	});
 	expect(draftFrom({ ...quote, transportCost: 0 }, false).transport).toBe('$0');

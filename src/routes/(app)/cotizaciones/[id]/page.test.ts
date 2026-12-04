@@ -72,3 +72,14 @@ test("a blank nota is the dialog's message; a nota is changed by its author", as
 		{ text: 'Llamar el martes' }
 	]);
 });
+
+test('the observaciones show after «Evento», in their box, apart from the notas', async () => {
+	const id = await fixture.quote({ observations: 'Incluye montaje', event_date: '2026-12-12' });
+	const html = await detailOf(id);
+	const box = html.indexOf('Observaciones para el cliente');
+	expect(box).toBeGreaterThan(html.indexOf('Evento'));
+	expect(html.slice(box)).toMatch(
+		/Incluye montaje[^]*Las ve el cliente en su enlace y en la impresión[^]*Notas internas/
+	);
+	expect(await detailOf(await fixture.quote())).not.toContain('Observaciones para el cliente');
+});

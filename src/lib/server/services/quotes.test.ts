@@ -98,7 +98,7 @@ function designBrief() {
 		transported_by: 'COMPANY',
 		address_1: 'Cra 43A #18-95, El Poblado',
 		address_2: 'Salón Social Torre Verde, piso 2',
-		notes: 'Precios incluyen montaje y desmontaje'
+		observations: 'Precios incluyen montaje y desmontaje'
 	};
 }
 
@@ -125,17 +125,18 @@ function errorsOf(result: Awaited<ReturnType<typeof createQuote>>) {
 	return result.ok ? {} : result.errors;
 }
 
-test('attributes take the event address and the notes, every key optional, and nothing else', () => {
+test('attributes take the event address and the observaciones, every key optional, and nothing else', () => {
 	const accepts = (attributes: unknown) => quoteAttributesSchema.safeParse(attributes).success;
 	expect(accepts({})).toBe(true);
-	expect(accepts({ notes: 'Precios incluyen montaje y desmontaje' })).toBe(true);
+	expect(accepts({ observations: 'Precios incluyen montaje y desmontaje' })).toBe(true);
 	expect(accepts({ address_1: 'Hacienda Fizebad, km 38 vía Las Palmas' })).toBe(true);
 	expect(
 		accepts({ address_1: 'Hacienda Fizebad, km 38 vía Las Palmas', address_2: 'Salón principal' })
 	).toBe(true);
 	expect(accepts({ address_2: 'Salón principal' })).toBe(false);
-	expect(accepts({ notes: 'x', status: 'REJECTED' })).toBe(false);
-	expect(accepts({ notes: '' })).toBe(false);
+	expect(accepts({ observations: 'x', status: 'REJECTED' })).toBe(false);
+	expect(accepts({ notes: 'Precios incluyen montaje' })).toBe(false);
+	expect(accepts({ observations: '' })).toBe(false);
 });
 
 test("#1043's lines total $1.173.600 at 10 % off, worked out by the service, ignoring any total sent", async () => {
@@ -150,7 +151,7 @@ test("#1043's lines total $1.173.600 at 10 % off, worked out by the service, ign
 		transportCost: 180000,
 		quoteTotal: 1173600,
 		address1: 'Cra 43A #18-95, El Poblado',
-		notes: 'Precios incluyen montaje y desmontaje'
+		observations: 'Precios incluyen montaje y desmontaje'
 	});
 	const items = (await read(id)).items;
 	expect(items.map((item) => [item.name, item.list_price, item.line_total])).toEqual([
@@ -242,11 +243,11 @@ test('the event date and «Lugar del evento» are optional; a second line needs 
 		event_date: '',
 		address_1: '',
 		address_2: '',
-		notes: '',
+		observations: '',
 		discount_percent: 0
 	};
 	const quote = await read(await fixture.quote(bare));
-	expect([quote.eventDate, quote.address1, quote.address2, quote.notes]).toEqual([
+	expect([quote.eventDate, quote.address1, quote.address2, quote.observations]).toEqual([
 		null,
 		null,
 		null,
@@ -607,6 +608,23 @@ test('the detail returns «Notas internas», newest first, signed by their autho
 	]);
 });
 
+test("a new quote's «Nota» is its first nota, in the same batch; a blank one adds none", async () => {
+	const noted = await createQuote(
+		db,
+		{ ...quote1043, note: '  Cliente de la boda de 2025 ' },
+		SALES
+	);
+	const blank = await createQuote(db, { ...quote1043, note: '  ' }, SALES);
+	const thread = async (id: number) => (await getQuoteDetail(db, id, SALES))?.notes;
+	expect(await thread(noted.ok ? noted.id : 0)).toMatchObject([
+		{ text: 'Cliente de la boda de 2025', author: 'sales' }
+	]);
+	expect(await thread(blank.ok ? blank.id : 0)).toEqual([]);
+	expect(database.prepare('select attributes from quotes where id = 1').get()).toEqual({
+		attributes: expect.not.stringContaining('boda')
+	});
+});
+
 test('the timeline lists created, edited and converted, newest first, without before or after', async () => {
 	const created = await createQuote(db, quote1043, SALES);
 	const id = created.ok ? created.id : 0;
@@ -635,7 +653,7 @@ test('an edit opens into its changes: Spanish labels, «Sin fecha», «Por acord
 	const id = await fixture.quote(quote1043);
 	const items = [quote1043.quote_items[0], { ...quote1043.quote_items[1], qty: 15 }];
 	const edit = { ...quote1043, id, event_date: '', transport_cost: null, quote_items: items };
-	await updateQuote(db, { ...edit, notes: 'Llamar antes' }, SALES);
+	await updateQuote(db, { ...edit, observations: 'Llamar antes' }, SALES);
 	const [edited] = database.prepare("select id from events where action = 'EDITED'").all();
 	const changes = await getQuoteChange(db, { quote: id, event: edited.id }, SALES);
 	expect(changes).toEqual([
@@ -643,7 +661,10 @@ test('an edit opens into its changes: Spanish labels, «Sin fecha», «Por acord
 		{ label: 'Mesa redonda 10 puestos', change: 'Cantidad 12 → 15' },
 		{ label: 'Copa para vino tinto', change: 'Quitada: 120 × $900' },
 		{ label: 'Transporte', change: '$180.000 → Por acordar' },
-		{ label: 'Notas', change: 'Precios incluyen montaje y desmontaje → Llamar antes' }
+		{
+			label: 'Observaciones para el cliente',
+			change: 'Precios incluyen montaje y desmontaje → Llamar antes'
+		}
 	]);
 	const [created] = database.prepare("select id from events where action = 'CREATED'").all();
 	expect(await getQuoteChange(db, { quote: id, event: created.id }, SALES)).toBeNull();
@@ -724,7 +745,7 @@ test('«Duplicar» reprices every line from today’s catalog: name, list price 
 			rentalDays: 2,
 			discount: 0,
 			transportCost: 180000,
-			notes: quote1043.notes
+			observations: quote1043.observations
 		}
 	});
 });
@@ -804,7 +825,7 @@ function draftInput(draft: QuoteDraft) {
 		transported_by: draft.transportedBy,
 		address_1: draft.address1,
 		address_2: draft.address2,
-		notes: draft.notes
+		observations: draft.observations
 	};
 }
 
@@ -871,7 +892,7 @@ function orderInput(overrides: object = {}) {
 		order_items: quote1043.quote_items,
 		discount_percent: 10,
 		transport_cost: 180000,
-		notes: quote1043.notes,
+		observations: quote1043.observations,
 		...overrides
 	};
 }

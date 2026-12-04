@@ -8,6 +8,7 @@ import {
 	type OrderPrintout as Printout,
 	type OrderStatus
 } from '$lib/server/services/orders';
+import { addNote } from '$lib/server/services/notes';
 import type { MoneyRow } from '$lib/server/services/order-money';
 import DispatchPrintoutPage from '../despachos/[id]/impresion/+page@.svelte';
 import OrderPrintout from './OrderPrintout.svelte';
@@ -191,6 +192,25 @@ test('the dates print as «Entrega aproximada» and «Recogida tentativa»; «Pr
 	expect(body).toContain('Recogida tentativa');
 	expect(body).toContain('<span>Productos</span><span>1</span>');
 	expect(body).toContain('1 de 1');
+});
+
+test('the observaciones print above the signature, never the notas', async () => {
+	const id = await fixture.order({
+		client_id: LUZ_MARINA,
+		order_items: [{ product_id: TIFFANY, qty: 10, unit_price: 2500 }],
+		observations: 'Incluye montaje y desmontaje',
+		note: 'Cliente difícil'
+	});
+	await addNote(fixture.db, { subject: 'ORDER', id, text: 'Pidió descuento' }, SALES);
+	const read = await getOrderPrintout(fixture.db, String(id), SALES);
+	expect(read?.order).not.toHaveProperty('notes');
+	const body = sheetOf(read!);
+	expect(body).toMatch(
+		/Observaciones para el cliente[\s\S]*Incluye montaje y desmontaje[\s\S]*Recibí/
+	);
+	expect(body).not.toContain('Cliente difícil');
+	expect(body).not.toContain('Pidió descuento');
+	expect(sheetOf(printout)).not.toContain('Observaciones');
 });
 
 test('the sheet is titled «Remisión #NN», not «Pedido #NN»', () => {

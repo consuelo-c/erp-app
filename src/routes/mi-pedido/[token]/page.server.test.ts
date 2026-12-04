@@ -139,6 +139,7 @@ test("the load sends neither the client's phone nor username: its keys, listed",
 			'transportCost',
 			'orderTotal',
 			'depositAmount',
+			'observations',
 			'depositHeld',
 			'receivableId',
 			'money'

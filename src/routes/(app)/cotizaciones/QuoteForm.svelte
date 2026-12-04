@@ -71,10 +71,9 @@
 	// event date.
 	function readFields(): Fields {
 		if (null !== quote) {
-			const saved = { ...quote, notes: quote.clientNotes };
 			return {
-				...ownFields(saved),
-				draft: draftFrom(saved, isClientBanned),
+				...ownFields(quote),
+				draft: draftFrom(quote, isClientBanned),
 				eventDate: quote.eventDate ?? '',
 				validUntil: quote.validUntil
 			};
@@ -113,6 +112,8 @@
 	let address1 = $state(fields.address1);
 	let address2 = $state(fields.address2);
 	let transportedBy = $state(fields.transportedBy);
+	// Only a new quote, «Duplicar» included, takes «Nota»: its first nota.
+	let note = $state('');
 
 	const errorOf = (path: string): string | undefined => form?.errors[path];
 
@@ -168,7 +169,8 @@
 			valid_until: validUntil,
 			address_1: address1,
 			address_2: address2,
-			transported_by: transportedBy
+			transported_by: transportedBy,
+			...(null === quote ? { note } : {})
 		})
 	);
 
@@ -352,14 +354,29 @@
 			field="quote_items"
 		/>
 
-		<Field label="Notas (opcional)" id="notes" hint="Salen impresas en la cotización.">
+		<Field
+			label="Observaciones para el cliente (opcional)"
+			id="observations"
+			hint="Las ve el cliente en su enlace y en la impresión."
+		>
 			<textarea
 				class="notes"
-				id="notes"
+				id="observations"
 				rows="3"
 				placeholder="Ej. Precios incluyen montaje y desmontaje"
-				bind:value={draft.notes}></textarea>
+				bind:value={draft.observations}></textarea>
 		</Field>
+
+		{#if null === quote}
+			<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
+				<textarea
+					class="notes"
+					id="note"
+					rows="3"
+					placeholder="Ej. Pidió precio especial"
+					bind:value={note}></textarea>
+			</Field>
+		{/if}
 	</div>
 
 	<div class="quote__side">

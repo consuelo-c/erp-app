@@ -176,7 +176,7 @@
 		return {
 			// A $0 transport shows blank, as the server's default.
 			draft: {
-				...draftFrom({ ...saved, notes: saved.internalNotes }, isClientBanned),
+				...draftFrom(saved, isClientBanned),
 				transport: pesosOf(saved.transportCost)
 			},
 			eventDate: saved.eventDate,
@@ -204,7 +204,7 @@
 		const saved = savedFields({ ...from, items: rentedLines(from.items) });
 		const money = {
 			rentalDays: '1',
-			notes: '',
+			observations: '',
 			discountPercent: '',
 			discountNote: '',
 			transport: ''
@@ -292,6 +292,8 @@
 	let pickup = $state(fields.pickup);
 	let isPickupTyped = $state(fields.isPickupTyped);
 	let deposit = $state(fields.deposit);
+	// Only a new order, an extension included, takes «Nota»: its first nota.
+	let note = $state('');
 	let schedule = $state<OrderSchedule | null>(null);
 
 	const errorOf = (path: string): string | undefined => form?.errors[path];
@@ -354,7 +356,8 @@
 				address_2: pickupAddress.address2,
 				carrier_id: carrierIdOf(pickup.carrierId)
 			},
-			deposit_amount: pesosOrUndefined(deposit)
+			deposit_amount: pesosOrUndefined(deposit),
+			...(null === order ? { note } : {})
 		})
 	);
 
@@ -731,16 +734,32 @@
 		/>
 
 		<section class="section">
-			<h2 class="section-title"><label for="notes">Notas</label></h2>
+			<h2 class="section-title">
+				<label for="observations">Observaciones para el cliente (opcional)</label>
+			</h2>
 			<textarea
 				class="notes"
-				id="notes"
+				id="observations"
 				rows="3"
-				placeholder="Ej. Entrar por el portón de servicio"
-				aria-describedby="notes-hint"
-				bind:value={draft.notes}></textarea>
-			<p class="note" id="notes-hint">Opcional: lo que bodega y el conductor deben saber.</p>
+				placeholder="Ej. Precios incluyen montaje y desmontaje"
+				aria-describedby="observations-hint"
+				bind:value={draft.observations}></textarea>
+			<p class="note" id="observations-hint">Las ve el cliente en su enlace y en la impresión.</p>
 		</section>
+
+		{#if null === order}
+			<section class="section">
+				<h2 class="section-title"><label for="note">Nota (opcional)</label></h2>
+				<textarea
+					class="notes"
+					id="note"
+					rows="3"
+					placeholder="Ej. Entrar por el portón de servicio"
+					aria-describedby="note-hint"
+					bind:value={note}></textarea>
+				<p class="note" id="note-hint">La ve todo el equipo, nunca el cliente.</p>
+			</section>
+		{/if}
 	</div>
 
 	<div class="order__side">
