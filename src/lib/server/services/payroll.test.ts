@@ -417,6 +417,9 @@ test("a settlement's notas come once its run exists, and a paid one still takes 
 		{ text: 'Pagado en la bodega', author: 'manager', canChange: true },
 		{ text: 'Se le prestaron $50.000' }
 	]);
+	// The printed receipt never carries them, not even to the browser.
+	const receipt = await getReceipt(db, { employeeId: anaId, week: WEEK }, MANAGER);
+	expect('draft' in receipt && receipt.draft).not.toHaveProperty('notes');
 });
 
 test('a settlement paid before a rename keeps the old name and ID number', async () => {

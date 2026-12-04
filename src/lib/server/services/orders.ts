@@ -116,19 +116,31 @@ const carrierSchema = z.strictObject({
 	whatsapp: textSchema.nullable()
 });
 
+function isCarrierOnlyExternal(trip: { method: string; carrier: unknown }): boolean {
+	return isExternalCarrier(trip.method) === (null !== trip.carrier);
+}
+
+function tripShape<Methods extends readonly [string, ...string[]]>(methods: Methods) {
+	return {
+		method: z.enum(methods),
+		time: clockTimeSchema.nullable(),
+		address_1: textSchema,
+		address_2: textSchema.nullable(),
+		carrier: carrierSchema.nullable()
+	};
+}
+
 function tripSchema<Methods extends readonly [string, ...string[]]>(methods: Methods) {
 	return z
-		.strictObject({
-			method: z.enum(methods),
-			time: clockTimeSchema.nullable(),
-			address_1: textSchema,
-			address_2: textSchema.nullable(),
-			carrier: carrierSchema.nullable()
-		})
-		.refine(
-			(trip) => isExternalCarrier(trip.method) === (null !== trip.carrier),
-			'Only an external carrier is a carrier'
-		);
+		.strictObject(tripShape(methods))
+		.refine(isCarrierOnlyExternal, 'Only an external carrier is a carrier');
+}
+
+// A trip as past edits logged it: before notas, it carried the driver's `notes`.
+function editedTripSchema<Methods extends readonly [string, ...string[]]>(methods: Methods) {
+	return z
+		.strictObject({ ...tripShape(methods), notes: textSchema.nullable().optional() })
+		.refine(isCarrierOnlyExternal, 'Only an external carrier is a carrier');
 }
 
 export const deliveryAttributesSchema = tripSchema(DELIVERY_METHODS);
@@ -289,8 +301,8 @@ const ORDER_EDITED_FIELDS = {
 	discount: pesosSchema.optional(),
 	transport_cost: pesosSchema.optional(),
 	deposit_amount: pesosSchema.optional(),
-	delivery_attributes: jsonColumn(deliveryAttributesSchema),
-	pickup_attributes: jsonColumn(pickupAttributesSchema),
+	delivery_attributes: jsonColumn(editedTripSchema(DELIVERY_METHODS)),
+	pickup_attributes: jsonColumn(editedTripSchema(RETURN_METHODS)),
 	// Edits logged before notas carry the order's old internal `notes`: still read, as they were.
 	attributes: jsonColumn(orderAttributesSchema.extend({ notes: textSchema.optional() }))
 };
@@ -1144,7 +1156,7 @@ export async function listOrders(
 			`select id, json_extract(client_attributes, '$.name') as client_name, event_date, status,
 			has_incident, json_extract(delivery_attributes, '$.method') as delivery_method,
 			order_total, ${BALANCE_DUE_SQL} as balance_due, receivable_id,
-			${hasNotesSql('ORDER', 'orders.id')} as has_notes
+			${hasNotesSql('ORDER')} as has_notes
 			from orders where ${where} order by event_date desc, id desc limit ? offset ?`
 		)
 		.bind(...params, ORDERS_PAGE_SIZE, offset)

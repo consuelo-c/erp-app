@@ -219,10 +219,8 @@ export function firstNoteStatements(
 	});
 }
 
-/** Whether the record in the caller's query (`idColumn`, as `orders.id`) has any nota. */
-export function hasNotesSql(subject: NoteSubject, idColumn: string): string {
-	if (!/^[a-z_]+\.id$/.test(idColumn)) {
-		throw new Error(`Invalid id column: ${idColumn}`);
-	}
-	return `exists (select 1 from notes where notes.entity_type = '${subject}' and notes.entity_id = ${idColumn})`;
+/** Whether the caller's row of the subject's table (`orders.id`, read unaliased) has any nota. */
+export function hasNotesSql(subject: NoteSubject): string {
+	const { table } = NOTE_SUBJECTS[subject];
+	return `exists (select 1 from notes where notes.entity_type = '${subject}' and notes.entity_id = ${table}.id)`;
 }

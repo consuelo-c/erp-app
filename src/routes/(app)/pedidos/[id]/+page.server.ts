@@ -1,8 +1,8 @@
 import { error, fail } from '@sveltejs/kit';
 import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '$lib/server/actor';
+import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
 import { getDb } from '$lib/server/platform';
-import { addNote, changeNote } from '$lib/server/services/notes';
 import {
 	listIncidents,
 	reverseIncident,
@@ -76,21 +76,12 @@ export const actions: Actions = {
 		return result.ok ? { assigned: true } : fail(400, { assignMessage: result.message });
 	},
 	// In any status, cancelled and completed included: only a missing order refuses a nota.
-	agregarNota: async ({ locals, params, platform, request }) => {
-		requireRole(locals.user, POLICIES.orders);
-		const { text } = Object.fromEntries(await request.formData());
-		const input = { subject: 'ORDER', id: params.id, text };
-		const result = await addNote(getDb(platform), input, locals.user);
-		return result.ok
-			? { noteAdded: true }
-			: fail(400, { addNoteMessage: result.errors.text ?? result.message });
+	agregarNota: async (event) => {
+		requireRole(event.locals.user, POLICIES.orders);
+		return addNoteAction(event, { subject: 'ORDER', id: event.params.id });
 	},
-	cambiarNota: async ({ locals, platform, request }) => {
-		requireRole(locals.user, POLICIES.orders);
-		const { note_id, text } = Object.fromEntries(await request.formData());
-		const result = await changeNote(getDb(platform), { noteId: note_id, text }, locals.user);
-		return result.ok
-			? { noteChanged: true }
-			: fail(400, { changeNoteMessage: result.errors.text ?? result.message });
+	cambiarNota: async (event) => {
+		requireRole(event.locals.user, POLICIES.orders);
+		return changeNoteAction(event);
 	}
 };

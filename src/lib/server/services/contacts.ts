@@ -614,7 +614,7 @@ export async function listContacts(
 	const { results } = await db
 		.prepare(
 			`select contacts.id, full_name, phone, contacts.whatsapp, labels, employees.id is not null as is_employee,
-			${hasNotesSql('CONTACT', 'contacts.id')} as has_notes
+			${hasNotesSql('CONTACT')} as has_notes
 			${from} where ${where}
 			order by full_name collate nocase, contacts.id limit ? offset ?`
 		)

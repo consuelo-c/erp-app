@@ -16,8 +16,14 @@ export function optional<T extends z.ZodType>(schema: T) {
  */
 export function withThisWeek(input: unknown): Record<string, unknown> {
 	const given = (input ?? {}) as Record<string, unknown>;
+	const week = getThisWeek();
+	return { ...given, from: given.from ?? week.from, to: given.to ?? week.to };
+}
+
+/** This week in Bogotá, Monday to Sunday: what a range with no end of its own falls back to. */
+export function getThisWeek(): { from: string; to: string } {
 	const monday = getWeekStart(getTodaysDate());
-	return { ...given, from: given.from ?? monday, to: given.to ?? addDays(monday, 6) };
+	return { from: monday, to: addDays(monday, 6) };
 }
 
 // The text as typed, its runs of spaces collapsed: «ivan     betancur» is two words.

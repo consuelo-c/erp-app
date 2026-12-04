@@ -49,20 +49,25 @@ const SCHEDULE_FIELDS: Fields<Schedule> = {
 	rental_days: { label: 'Días cobrados', format: orBlank(formatInteger) }
 };
 
-const DELIVERY_FIELDS: Fields<DeliveryAttributes> = {
+// Past edits' trips may carry the old driver's notes: they read as they did.
+type EditedTrip<Trip> = Trip & { notes?: string | null };
+
+const DELIVERY_FIELDS: Fields<EditedTrip<DeliveryAttributes>> = {
 	method: { label: 'Método de entrega', format: (method) => DELIVERY_METHOD_LABELS[method] },
 	time: { label: 'Hora de entrega', format: clockTime },
 	address_1: { label: 'Dirección de entrega', format: text },
 	address_2: { label: 'Dirección de entrega, segunda línea', format: text },
-	carrier: { label: 'Transportador de la entrega', format: carrier }
+	carrier: { label: 'Transportador de la entrega', format: carrier },
+	notes: { label: 'Notas de la entrega', format: text }
 };
 
-const PICKUP_FIELDS: Fields<PickupAttributes> = {
+const PICKUP_FIELDS: Fields<EditedTrip<PickupAttributes>> = {
 	method: { label: 'Método de retorno', format: (method) => RETURN_METHOD_LABELS[method] },
 	time: { label: 'Hora de recogida', format: clockTime },
 	address_1: { label: 'Dirección de recogida', format: text },
 	address_2: { label: 'Dirección de recogida, segunda línea', format: text },
-	carrier: { label: 'Transportador del retorno', format: carrier }
+	carrier: { label: 'Transportador del retorno', format: carrier },
+	notes: { label: 'Notas de la recogida', format: text }
 };
 
 type Money = Pick<EditedFields, 'discount' | 'transport_cost' | 'deposit_amount'>;

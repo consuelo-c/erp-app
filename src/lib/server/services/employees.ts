@@ -165,7 +165,7 @@ export async function listEmployees(
 	requireRole(actor, POLICIES.employees);
 	const { results } = await db
 		.prepare(
-			`select ${EMPLOYEE_COLUMNS}, ${hasNotesSql('EMPLOYEE', 'employees.id')} as has_notes
+			`select ${EMPLOYEE_COLUMNS}, ${hasNotesSql('EMPLOYEE')} as has_notes
 			${EMPLOYEES_JOINED}`
 		)
 		.all<EmployeeRow & { has_notes: number }>();

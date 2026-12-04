@@ -3,19 +3,13 @@
 
 import { z } from 'zod';
 import { resolve } from '$app/paths';
-import {
-	addDays,
-	getDayStartInstant,
-	getMonthRange,
-	getTodaysDate,
-	getWeekStart
-} from '$lib/datetime';
+import { addDays, getDayStartInstant, getMonthRange, getTodaysDate } from '$lib/datetime';
 import { fold } from '$lib/format';
 import { isOtherProduct } from '$lib/orders';
 import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { eventFieldsSchema } from '../audit';
-import { optional, paginate } from '../query';
+import { getThisWeek, optional, paginate } from '../query';
 import { type CashConcept } from './cash';
 import { HELD_LINES_SQL } from './inventory';
 import { DAMAGE_CHARGED_SQL } from './order-money';
@@ -259,8 +253,8 @@ export async function getAuditLog(
 	};
 }
 
-// Missing or unreadable, an end is today.
-const subLendingSchema = z.object({
+// Missing or unreadable, an end is the report's default: Subalquiler's today, Alistar's week.
+const dateRangeSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date())
 });
@@ -361,7 +355,7 @@ export async function getSubLending(
 	actor: Actor | null
 ): Promise<SubLending> {
 	requireRole(actor, POLICIES.orders);
-	const parsed = subLendingSchema.parse(input ?? {});
+	const parsed = dateRangeSchema.parse(input ?? {});
 	const today = getTodaysDate();
 	// Hasta typed before Desde still means the days between them.
 	const [from, to] = [parsed.from ?? today, parsed.to ?? today].sort();
@@ -458,10 +452,11 @@ export async function getProductsToReady(
 	actor: Actor | null
 ): Promise<ProductsToReady> {
 	requireRole(actor, POLICIES.productsToReady);
-	const parsed = subLendingSchema.parse(input ?? {});
-	const monday = getWeekStart(getTodaysDate());
+	const parsed = dateRangeSchema.parse(input ?? {});
+	// An empty end still opens the week: the report has no unbounded range, unlike the lists.
+	const week = getThisWeek();
 	// Hasta typed before Desde still means the days between them.
-	const [from, to] = [parsed.from ?? monday, parsed.to ?? addDays(monday, 6)].sort();
+	const [from, to] = [parsed.from ?? week.from, parsed.to ?? week.to].sort();
 	const { results } = await db.prepare(TO_READY_SQL).bind(from, to).all<ToReadyRow>();
 	const totals = groupProducts(results).map(({ key, name, qty }) => ({ key, name, qty }));
 	const days = [...Map.groupBy(results, (row) => row.date)].map(([date, dayRows]) => ({
