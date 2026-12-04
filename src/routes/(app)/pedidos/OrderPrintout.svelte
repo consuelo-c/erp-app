@@ -5,9 +5,10 @@
 	import type { OrderPrintout } from '$lib/server/services/orders';
 	import { printedContact } from '$lib/whatsapp';
 	import HalfLetterPrintout from './HalfLetterPrintout.svelte';
+	import PrintedObservations, { observationsRows } from './PrintedObservations.svelte';
 
 	// The half-letter sheets the client signs on receiving the order: the client's data and the dates
-	// open the first, the signature and the totals close the last. Pedidos and Despachos print it, each going
+	// open the first, the observaciones, the signature and the totals close the last. Pedidos and Despachos print it, each going
 	// back to its own detail.
 	let { printout, backHref }: { printout: OrderPrintout; backHref: string } = $props();
 
@@ -77,8 +78,11 @@
 {/snippet}
 
 {#snippet signature()}
-	<!-- The client's proof of receipt: never sacrificed for space. -->
-	<div class="signature">Recibí: Nombre / C.C. / NIT</div>
+	<div class="closing">
+		<PrintedObservations observations={order.observations} />
+		<!-- The client's proof of receipt: never sacrificed for space. -->
+		<div class="signature">Recibí: Nombre / C.C. / NIT</div>
+	</div>
 {/snippet}
 
 {#snippet totals()}
@@ -106,10 +110,19 @@
 	{opening}
 	closingLeft={signature}
 	closingRight={totals}
-	closingRows={{ left: 2, right: TOTALS_PRICE_ROWS + order.money.rows.length }}
+	closingRows={{
+		left: 2 + observationsRows(order.observations),
+		right: TOTALS_PRICE_ROWS + order.money.rows.length
+	}}
 />
 
 <style>
+	.closing {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-5);
+	}
+
 	.signature {
 		width: 80%;
 		padding-top: var(--space-2);

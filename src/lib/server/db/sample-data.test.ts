@@ -156,6 +156,29 @@ test("the corrected expense's remark loads as its nota, never in its attributes"
 	expect(withNotes).toEqual([]);
 });
 
+test("orders' remarks load as their notas, never in their attributes; quotes' as their observaciones", () => {
+	const notes = database
+		.prepare(`select entity_id, body from notes where entity_type = 'ORDER' order by entity_id`)
+		.all();
+	expect(notes.map((note) => note.entity_id)).toEqual([
+		1003, 1006, 1007, 1017, 1034, 1043, 1047, 1051, 1075, 1076, 1077
+	]);
+	expect(notes[5].body).toBe(
+		'Entrar por el portón de servicio. Llamar 30 minutos antes de llegar.'
+	);
+	const withNotes = database
+		.prepare(
+			`select id from orders where json_type(attributes, '$.notes') is not null
+			union all select id from quotes where json_type(attributes, '$.notes') is not null`
+		)
+		.all();
+	expect(withNotes).toEqual([]);
+	const quote = database.prepare('select attributes from quotes where id = 2').get();
+	expect(JSON.parse(String(quote?.attributes))).toEqual({
+		observations: 'Llevar a la portería 3; preguntar por Juliana Ríos.'
+	});
+});
+
 test('a second run duplicates nothing and keeps an edit', () => {
 	database.exec(
 		"update products set rental_price = 3000, total_quantity = 790 where name = 'Sillas Tiffany'"

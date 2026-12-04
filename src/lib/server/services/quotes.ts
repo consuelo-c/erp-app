@@ -43,7 +43,7 @@ import {
 	type OrderItem
 } from './priced-documents';
 import { queryAvailability, type Availability } from './inventory';
-import { readNotes, type Note } from './notes';
+import { firstNoteStatements, readNotes, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import {
 	getContact,
@@ -67,7 +67,8 @@ export const quoteAttributesSchema = z
 	.strictObject({
 		address_1: textSchema.optional(),
 		address_2: textSchema.optional(),
-		notes: textSchema.optional(),
+		/** «Observaciones para el cliente»: on its page and the printout. */
+		observations: textSchema.optional(),
 		...discountAttributesShape
 	})
 	.refine(hasFirstAddressLine, 'The second address line needs the first');
@@ -94,7 +95,9 @@ const quoteInputSchema = z
 		transported_by: z.enum(TRANSPORTED_BY, 'Escoge quién transporta'),
 		address_1: blankable,
 		address_2: blankable,
-		notes: blankable
+		observations: blankable,
+		// Only a new quote takes «Nota»: its first nota, never part of the quote's row.
+		note: z.string().optional()
 	})
 	.refine((quote) => null === quote.address_2 || null !== quote.address_1, {
 		message: 'Escribe la primera línea de la dirección',
@@ -120,7 +123,7 @@ export type Quote = DocumentDiscount & {
 	quoteTotal: number;
 	address1: string | null;
 	address2: string | null;
-	notes: string | null;
+	observations: string | null;
 	createdAt: number;
 };
 
@@ -166,7 +169,7 @@ function toQuote(row: QuoteRow): Quote {
 		quoteTotal: row.quote_total,
 		address1: attributes.address_1 ?? null,
 		address2: attributes.address_2 ?? null,
-		notes: attributes.notes ?? null,
+		observations: attributes.observations ?? null,
 		createdAt: row.created_at
 	};
 }
@@ -174,6 +177,15 @@ function toQuote(row: QuoteRow): Quote {
 const quoteIdSchema = z.coerce.number().int().positive();
 
 const NOT_FOUND: Refusal = messageRefusal('Esa cotización no existe');
+
+// Edits logged before observaciones call them `notes`: the same text, printed for the client.
+function renameLegacyNotes(attributes: unknown): unknown {
+	if ('object' !== typeof attributes || null === attributes || !('notes' in attributes)) {
+		return attributes;
+	}
+	const { notes, ...rest } = attributes as Record<string, unknown>;
+	return { ...rest, observations: notes };
+}
 
 // What an edit logs beyond the client and the lines, read back through each column's schema. The
 // totals the lines and the discount work out aren't changes of their own: z.object drops them.
@@ -185,7 +197,7 @@ const QUOTE_EDITED_FIELDS = {
 	discount: z.number().int().optional(),
 	transport_cost: z.number().int().nullable().optional(),
 	transported_by: z.enum(TRANSPORTED_BY).optional(),
-	attributes: jsonColumn(quoteAttributesSchema)
+	attributes: jsonColumn(z.preprocess(renameLegacyNotes, quoteAttributesSchema))
 };
 
 export type QuoteEditedFields = EditedFieldsOf<'quote_items', typeof QUOTE_EDITED_FIELDS>;
@@ -278,7 +290,7 @@ function ownColumns(quote: QuoteInput, discount: DiscountAttributes) {
 	const attributes = {
 		address_1: quote.address_1 ?? undefined,
 		address_2: quote.address_2 ?? undefined,
-		notes: quote.notes ?? undefined,
+		observations: quote.observations ?? undefined,
 		...discount
 	};
 	return {
@@ -316,7 +328,12 @@ export async function createQuote(
 		return tooSoon;
 	}
 	const resolved = await resolveColumns(db, parsed.data, null);
-	return 'ok' in resolved ? resolved : { ok: true, id: await quotes.insert(db, actor, resolved) };
+	if ('ok' in resolved) {
+		return resolved;
+	}
+	const firstNote = firstNoteStatements(db, { subject: 'QUOTE', text: parsed.data.note }, actor);
+	const id = await quotes.insert(db, actor, { ...resolved, followUps: () => firstNote });
+	return { ok: true, id };
 }
 
 // Each refusal is the one rule its read's `allows` and its write share: the role, then the quote's
@@ -491,9 +508,7 @@ function allowsFor(actor: Actor, quote: Quote): QuoteAllows {
  * The quote as its detail reads it: which of its lines hold a product deactivated since, and what
  * may be done with it.
  */
-export type QuoteDetail = Omit<Quote, 'notes'> & {
-	// STUB: #840 turns the quote's printed text into its observaciones and removes this.
-	clientNotes: Quote['notes'];
+export type QuoteDetail = Quote & {
 	inactiveProductIds: number[];
 	allows: QuoteAllows;
 	/** «Notas internas», newest first: never printed, never on the client's page. */
@@ -520,9 +535,7 @@ export async function getQuoteDetail(
 		readNotes(db, { subject: 'QUOTE', id: quote.id }, actor)
 	]);
 	const inactiveProductIds = results.map((row) => row.id);
-	const { notes: clientNotes, ...rest } = quote;
-	const allows = allowsFor(actor, quote);
-	return { ...rest, clientNotes, inactiveProductIds, allows, notes };
+	return { ...quote, inactiveProductIds, allows: allowsFor(actor, quote), notes };
 }
 
 /** One row of a quote's timeline. The edit's fields stay in `events` until it's expanded. */
@@ -578,7 +591,7 @@ export type QuoteDraft = Pick<
 	| 'discountPercent'
 	| 'transportCost'
 	| 'transportedBy'
-	| 'notes'
+	| 'observations'
 >;
 
 /**
@@ -673,8 +686,8 @@ export async function getQuoteDuplicate(
 		discountPercent,
 		transportCost
 	};
-	const { notes, transportedBy } = quote;
-	const fresh = await freshDraft(db, { ...terms, notes, transportedBy });
+	const { observations, transportedBy } = quote;
+	const fresh = await freshDraft(db, { ...terms, observations, transportedBy });
 	return { source: { kind: 'QUOTE', id: quote.id }, ...fresh };
 }
 

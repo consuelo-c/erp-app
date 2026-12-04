@@ -70,7 +70,7 @@ async function quoteInput({ validUntil = '2026-11-30', transportCost = 250000 }:
 		transport_cost: transportCost,
 		transported_by: 'COMPANY',
 		address_1: 'Hacienda Fizebad',
-		notes: 'Montaje desde las 7:00 a.m.'
+		observations: 'Montaje desde las 7:00 a.m.'
 	};
 }
 
@@ -148,7 +148,7 @@ test('a valid quote shows, with no session, built for the client: no phone, docu
 		transportCost: 250000,
 		transportedBy: 'COMPANY',
 		quoteTotal: 646000,
-		notes: 'Montaje desde las 7:00 a.m.'
+		observations: 'Montaje desde las 7:00 a.m.'
 	});
 	expect(data.terms).toBe('<h2>Depósito</h2>\n');
 	const shown = JSON.stringify(data);
@@ -181,7 +181,7 @@ test("the load sends neither the client's phone nor username: its keys, listed",
 			'transportCost',
 			'transportedBy',
 			'quoteTotal',
-			'notes'
+			'observations'
 		].sort()
 	);
 	const shown = JSON.stringify(data.quote).toLowerCase();

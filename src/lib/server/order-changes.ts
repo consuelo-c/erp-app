@@ -11,7 +11,6 @@ import type {
 	Carrier,
 	DeliveryAttributes,
 	EditedFields,
-	OrderAttributes,
 	PickupAttributes
 } from './services/orders';
 import type { ClientAttributes, DiscountAttributes, OrderItem } from './services/priced-documents';
@@ -74,9 +73,13 @@ const MONEY_FIELDS: Fields<Money> = {
 	deposit_amount: { label: 'Depósito de garantía', format: pesos }
 };
 
+type EditedAttributes = NonNullable<EditedFields['attributes']>;
+
 // The discount is read by `discountChanges`.
-const ATTRIBUTE_FIELDS: Fields<Omit<OrderAttributes, 'discount' | 'discount_percent'>> = {
+const ATTRIBUTE_FIELDS: Fields<Omit<EditedAttributes, 'discount' | 'discount_percent'>> = {
 	parent_order_id: { label: 'Pedido original', format: orBlank((id: number) => `#${id}`) },
+	observations: { label: 'Observaciones para el cliente', format: text },
+	// Only in edits logged before notas: the order's old internal text.
 	notes: { label: 'Notas', format: text }
 };
 
@@ -142,7 +145,7 @@ function lineChanges(before: OrderItem[] = [], after: OrderItem[] = []): OrderCh
 	return [...after.flatMap((line) => lineChange(old.get(line.product_id), line)), ...removed];
 }
 
-/** An `EDITED` event's diff, in the form's order: client, dates, trips, lines, money, notes. */
+/** An `EDITED` event's diff, in the form's order: client, dates, trips, lines, money, observaciones. */
 export function describeOrderEdit(before: EditedFields, after: EditedFields): OrderChange[] {
 	return [
 		...columnChanges(CLIENT_FIELDS, before.client_attributes, after.client_attributes),
@@ -179,7 +182,7 @@ const QUOTE_MONEY_FIELDS: Fields<QuoteMoney> = {
 	}
 };
 
-// The place goes with the dates, the notes last, as on the form.
+// The place goes with the dates, the observaciones last, as on the form.
 const QUOTE_PLACE_FIELDS: Fields<Pick<QuoteAttributes, 'address_1' | 'address_2'>> = {
 	address_1: { label: 'Lugar del evento', format: text },
 	address_2: { label: 'Lugar del evento, segunda línea', format: text }
@@ -192,13 +195,13 @@ const QUOTE_TRANSPORT_FIELDS: Fields<Pick<QuoteEditedFields, 'transported_by'>> 
 	}
 };
 
-const QUOTE_NOTES_FIELDS: Fields<Pick<QuoteAttributes, 'notes'>> = {
-	notes: { label: 'Notas', format: text }
+const QUOTE_OBSERVATIONS_FIELDS: Fields<Pick<QuoteAttributes, 'observations'>> = {
+	observations: { label: 'Observaciones para el cliente', format: text }
 };
 
 /**
  * A quote's `EDITED` event's diff, in its form's order: client, dates, place, who transports, lines,
- * money, notes.
+ * money, observaciones.
  */
 export function describeQuoteEdit(
 	before: QuoteEditedFields,
@@ -212,6 +215,6 @@ export function describeQuoteEdit(
 		...lineChanges(before.quote_items, after.quote_items),
 		...changesOf(QUOTE_MONEY_FIELDS, before, after),
 		...discountChanges(before.attributes, after.attributes),
-		...columnChanges(QUOTE_NOTES_FIELDS, before.attributes, after.attributes)
+		...columnChanges(QUOTE_OBSERVATIONS_FIELDS, before.attributes, after.attributes)
 	];
 }

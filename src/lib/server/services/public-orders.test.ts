@@ -2,6 +2,7 @@ import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES } from '../db/fixture';
 import { createPublicToken } from '../public-token';
 import { reportIncident } from './incidents';
+import { addNote } from './notes';
 import { advanceOrder, getOrderDetail, getPublicToken, type OrderStatus } from './orders';
 import {
 	findConvertedOrderToken,
@@ -137,6 +138,7 @@ test("#1043's page: the printout's figures, and exactly the fields the client se
 		transportCost: 180000,
 		orderTotal: 1173600,
 		depositAmount: 200000,
+		observations: null,
 		depositHeld: 0,
 		receivableId: null,
 		money: expect.objectContaining({ rows: expect.any(Array) })
@@ -173,7 +175,7 @@ test('a billed order reads its own Saldo, and $0 once its cuenta is paid', async
 	expect(await amountOf('balance')).toBe(0);
 });
 
-test('never the carrier, trip dates, times, notes, list prices, phone, incident or payments', async () => {
+test('the observaciones, never the carrier, trip dates, times, notas, list prices, phone, incident or payments', async () => {
 	const external = { method: 'EXTERNAL_CARRIER', carrier_id: WILSON, time: '14:00', ...address };
 	const { id, token } = await create('DELIVERED', {
 		delivery_attributes: external,
@@ -183,8 +185,10 @@ test('never the carrier, trip dates, times, notes, list prices, phone, incident 
 			time: '14:00',
 			address_1: 'Finca La Esperanza'
 		},
-		notes: 'Cliente difícil'
+		observations: 'Incluye montaje',
+		note: 'Cliente difícil'
 	});
+	await addNote(db, { subject: 'ORDER', id, text: 'Pidió descuento' }, SALES);
 	// The driver's note on the carrier's pickup, then a chair lost: an active incident.
 	const pickup = { id, status: 'OUT_FOR_PICKUP', notes: 'Portería cerrada' };
 	expect(await advanceOrder(db, pickup, DRIVER)).toMatchObject({ ok: true });
@@ -192,6 +196,7 @@ test('never the carrier, trip dates, times, notes, list prices, phone, incident 
 	const incident = { order_id: id, incident_description: 'Se perdió una silla', items };
 	expect(await reportIncident(db, incident, DRIVER)).toMatchObject({ ok: true });
 	const order = await getPublicOrder(db, token);
+	expect(order?.observations).toBe('Incluye montaje');
 	const keys = JSON.stringify(order).match(/"\w+":/g) ?? [];
 	for (const forbidden of [
 		'carrier',
@@ -218,6 +223,7 @@ test('never the carrier, trip dates, times, notes, list prices, phone, incident 
 		'573119085512',
 		'573104428890',
 		'Cliente difícil',
+		'Pidió descuento',
 		'Portería',
 		'Finca La Esperanza',
 		'14:00'
@@ -262,8 +268,10 @@ async function quote(validUntil = '2026-10-31'): Promise<{ id: number; token: st
 		transport_cost: null,
 		transported_by: 'COMPANY',
 		...address,
-		notes: 'Incluye montaje'
+		observations: 'Incluye montaje',
+		note: 'Cliente difícil'
 	});
+	await addNote(db, { subject: 'QUOTE', id, text: 'Pidió descuento' }, SALES);
 	return { id, token: String(await getQuotePublicToken(db, id, SALES)) };
 }
 
@@ -307,7 +315,7 @@ test('«Su cotización»: exactly the fields the client sees, no list price on a
 		transportCost: null,
 		transportedBy: 'COMPANY',
 		quoteTotal: 993600,
-		notes: 'Incluye montaje'
+		observations: 'Incluye montaje'
 	});
 	expect(JSON.stringify(shown)).not.toMatch(/"(list_price|phone|clientId|client_id)":/);
 });

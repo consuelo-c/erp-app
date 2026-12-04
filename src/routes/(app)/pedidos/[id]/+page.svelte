@@ -30,6 +30,7 @@
 	import type { Carrier } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
 	import IncidentCards from '../../IncidentCards.svelte';
+	import ClientObservations from '../../ClientObservations.svelte';
 	import NoteThread from '../../NoteThread.svelte';
 	import PaymentList from '../../PaymentList.svelte';
 	import ReachLines from '../../ReachLines.svelte';
@@ -361,10 +362,7 @@
 		<li><span>Fecha del evento</span><span>{formatLongDay(order.eventDate)}</span></li>
 	</ul>
 
-	{#if order.internalNotes}
-		<h2 class="section-title">Notas</h2>
-		<p class="notes">{order.internalNotes}</p>
-	{/if}
+	<ClientObservations observations={order.observations} />
 
 	<h2 class="section-title">Productos ({order.items.length})</h2>
 	<ul class="detail-list">
@@ -598,15 +596,6 @@
 		background: var(--text-body);
 		border-radius: var(--radius-input);
 		box-shadow: var(--shadow-dialog);
-	}
-
-	.notes {
-		font-size: var(--text-base);
-		line-height: 1.4;
-	}
-
-	.notes + .section-title {
-		margin-top: var(--space-9);
 	}
 
 	.detail-list .meta {

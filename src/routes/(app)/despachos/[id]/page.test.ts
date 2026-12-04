@@ -204,3 +204,15 @@ test('the phone’s copy shows the thread, with «Agregar nota» and «Cambiar»
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>\s*<svg[^]*?<\/svg>\s*Agregar nota/);
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>\s*Cambiar/);
 });
+
+test('the phone’s copy shows the observaciones after «Evento», read-only', async () => {
+	const id = await newOrder({ observations: 'Incluye montaje' });
+	const order = await getOrderDetail(db, id, DRIVER);
+	const data = { order, incidents: null, paymentConcepts: null, capturedAt: 1793020440 };
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	expect(body.indexOf('Observaciones para el cliente')).toBeGreaterThan(
+		body.indexOf('Fecha del evento')
+	);
+	expect(body).toMatch(/Incluye montaje[^]*Las ve el cliente en su enlace y en la impresión/);
+});

@@ -46,7 +46,7 @@ import {
 	type MoneyStatement
 } from './order-money';
 import { queryAvailability, type Availability } from './inventory';
-import { noteStatements, readNotes, type Note } from './notes';
+import { firstNoteStatements, noteStatements, readNotes, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import { listTransporters, readBankAccount, searchClause, type Transporter } from './contacts';
 import {
@@ -136,7 +136,8 @@ export const pickupAttributesSchema = tripSchema(RETURN_METHODS);
 
 export const orderAttributesSchema = z.strictObject({
 	parent_order_id: idSchema.optional(),
-	notes: textSchema.optional(),
+	/** «Observaciones para el cliente»: on its page and the printouts. */
+	observations: textSchema.optional(),
 	...discountAttributesShape
 });
 
@@ -181,7 +182,9 @@ const orderInputSchema = z
 		discount_percent: discountInputSchema,
 		transport_cost: pesosInputSchema('Escribe el transporte en pesos'),
 		deposit_amount: pesosInputSchema('Escribe el depósito en pesos'),
-		notes: blankable
+		observations: blankable,
+		// Only a new order takes «Nota»: its first nota, never part of the order's row.
+		note: z.string().optional()
 	})
 	// The event date isn't checked: the event can fall anywhere around the trips.
 	.refine((order) => order.delivery_date <= order.pickup_date, {
@@ -211,7 +214,7 @@ export type Order = DocumentDiscount & {
 	transportCost: number;
 	orderTotal: number;
 	depositAmount: number;
-	notes: string | null;
+	observations: string | null;
 	parentOrderId: number | null;
 	/** The cuenta de cobro billing it, or null. */
 	receivableId: number | null;
@@ -267,7 +270,7 @@ function toOrder(row: OrderRow): Order {
 		transportCost: row.transport_cost,
 		orderTotal: row.order_total,
 		depositAmount: row.deposit_amount,
-		notes: attributes.notes ?? null,
+		observations: attributes.observations ?? null,
 		parentOrderId: attributes.parent_order_id ?? null,
 		receivableId: row.receivable_id
 	};
@@ -288,7 +291,8 @@ const ORDER_EDITED_FIELDS = {
 	deposit_amount: pesosSchema.optional(),
 	delivery_attributes: jsonColumn(deliveryAttributesSchema),
 	pickup_attributes: jsonColumn(pickupAttributesSchema),
-	attributes: jsonColumn(orderAttributesSchema)
+	// Edits logged before notas carry the order's old internal `notes`: still read, as they were.
+	attributes: jsonColumn(orderAttributesSchema.extend({ notes: textSchema.optional() }))
 };
 
 export type EditedFields = EditedFieldsOf<'order_items', typeof ORDER_EDITED_FIELDS>;
@@ -361,7 +365,7 @@ type OwnResolved = {
 function ownColumns(order: OrderInput, resolved: OwnResolved): OwnColumns {
 	const attributes = {
 		parent_order_id: resolved.parentOrderId ?? undefined,
-		notes: order.notes ?? undefined,
+		observations: order.observations ?? undefined,
 		...resolved.discount
 	};
 	return {
@@ -508,7 +512,10 @@ export async function convertQuote(
 		return { ok: false, message: '', errors: {}, shortages };
 	}
 	// ponytail: two saves racing on one quote both pass the check above; a guarded link if it ever happens.
-	const followUps = (idQuery: IdQuery) => quoteLinkStatements(db, actor, { quote, idQuery });
+	const followUps = (idQuery: IdQuery) => [
+		...firstNoteStatements(db, { subject: 'ORDER', text: order.data.note }, actor),
+		...quoteLinkStatements(db, actor, { quote, idQuery })
+	];
 	return insertOrder(db, actor, { resolved, status: 'CONFIRMED', followUps });
 }
 
@@ -534,7 +541,8 @@ export async function getOrderRequote(
 	const { address_1: address1, address_2: address2 } = order.delivery;
 	const transportedBy = transportedByOf(order.delivery.method);
 	const money = { discount, discountPercent, transportCost };
-	const terms = { clientId, client, rentalDays, items, ...money, notes: order.notes };
+	// The order's observaciones were written for that order: a new quote starts without them.
+	const terms = { clientId, client, rentalDays, items, ...money, observations: null };
 	const fresh = await freshDraft(db, { ...terms, address1, address2, transportedBy });
 	return { source: { kind: 'ORDER', id: order.id }, ...fresh };
 }
@@ -760,7 +768,12 @@ export async function createExtension(
 		current: { ...original, parentOrderId: original.id },
 		frozenItems: original.items
 	});
-	return 'ok' in resolved ? resolved : insertOrder(db, actor, { resolved, status: 'DELIVERED' });
+	if ('ok' in resolved) {
+		return resolved;
+	}
+	const followUps = () =>
+		firstNoteStatements(db, { subject: 'ORDER', text: parsed.data.note }, actor);
+	return insertOrder(db, actor, { resolved, status: 'DELIVERED', followUps });
 }
 
 // An order is never deleted and there's no other to edit: `order_id` is the one being edited.
@@ -1181,9 +1194,7 @@ export const CANCELLED_FROM_SQL = `(select json_extract(cancelled.before, '$.sta
 	order by cancelled.id desc limit 1)`;
 
 /** The order with its money: the statement is the only reading of it. */
-export type OrderDetail = Omit<Order, 'notes'> & {
-	// STUB: #840 moves the order's internal text into its notas and removes this.
-	internalNotes: Order['notes'];
+export type OrderDetail = Order & {
 	/** The deposits net of their refunds, for the payment entry's state; never rendered as a row. */
 	depositHeld: number;
 	/** The money statement: the only reading of the order's money. */
@@ -1375,24 +1386,36 @@ export async function getOrderDetail(
 	if (!parsedId.success) {
 		return null;
 	}
-	const orderId = parsedId.data;
-	const [row, payments, cancellation, money, extensions, modifiedAfterStagingAt, notes] =
+	const [detail, notes] = await Promise.all([
+		readPrintedDetail(db, parsedId.data, actor),
+		readNotes(db, { subject: 'ORDER', id: parsedId.data }, actor)
+	]);
+	return null === detail ? null : { ...detail, notes };
+}
+
+/** The detail without its notas: everything the printout may show. */
+type PrintedDetail = Omit<OrderDetail, 'notes'>;
+
+async function readPrintedDetail(
+	db: D1Database,
+	orderId: number,
+	actor: Actor
+): Promise<PrintedDetail | null> {
+	const [row, payments, cancellation, money, extensions, modifiedAfterStagingAt] =
 		await Promise.all([
 			findRow(db, orderId),
 			findPayments(db, orderId),
 			findCancellation(db, orderId),
 			findDetailMoney(db, orderId),
 			findExtensions(db, orderId),
-			findModifiedAfterStagingAt(db, orderId),
-			readNotes(db, { subject: 'ORDER', id: orderId }, actor)
+			findModifiedAfterStagingAt(db, orderId)
 		]);
 	if (null === row || null === money) {
 		return null;
 	}
-	const { notes: internalNotes, ...order } = toOrder(row);
-	const linked = { payments, cancellation, extensions, modifiedAfterStagingAt, notes };
-	const allows = allowsFor(actor, { ...order, notes: internalNotes });
-	return { ...order, internalNotes, ...money, ...linked, allows };
+	const order = toOrder(row);
+	const linked = { payments, cancellation, extensions, modifiedAfterStagingAt };
+	return { ...order, ...money, ...linked, allows: allowsFor(actor, order) };
 }
 
 /**
@@ -1415,7 +1438,8 @@ type PrintedTrip<Trip extends DeliveryAttributes | PickupAttributes> = Pick<
 >;
 
 export type OrderPrintout = {
-	order: Omit<OrderDetail, 'delivery' | 'pickup'> & {
+	// Notas never print: the sheet goes to the client.
+	order: Omit<PrintedDetail, 'delivery' | 'pickup'> & {
 		delivery: PrintedTrip<DeliveryAttributes>;
 		pickup: PrintedTrip<PickupAttributes>;
 	};
@@ -1440,8 +1464,12 @@ export async function getOrderPrintout(
 	actor: Actor | null
 ): Promise<OrderPrintout | null> {
 	requireRole(actor, POLICIES.anyLogin);
+	const parsedId = orderIdSchema.safeParse(id);
+	if (!parsedId.success) {
+		return null;
+	}
 	const [order, company] = await Promise.all([
-		getOrderDetail(db, id, actor),
+		readPrintedDetail(db, parsedId.data, actor),
 		readSettings(db, COMPANY_SETTINGS)
 	]);
 	if (null === order) {
@@ -1469,7 +1497,7 @@ type PaymentInput = z.output<typeof paymentInputSchema>;
 type TripCarrier = { trip: TripKind; carrier: Carrier };
 
 /** The carriers an order pays, by trip: one when both trips go with the same one. */
-function carriersOf(order: Omit<Order, 'notes'>): TripCarrier[] {
+function carriersOf(order: Order): TripCarrier[] {
 	const trips: [TripKind, Carrier | null][] = [
 		['DELIVERY', order.delivery.carrier],
 		['PICKUP', order.pickup.carrier]
@@ -1810,7 +1838,7 @@ export type PaymentOptions = { clientBankAccount: string | null; carriers: Payab
 
 export async function getPaymentOptions(
 	db: D1Database,
-	order: Omit<Order, 'notes'>,
+	order: Order,
 	actor: Actor | null
 ): Promise<PaymentOptions> {
 	requireRole(actor, POLICIES.recordsPayments);

@@ -827,11 +827,8 @@ test("the discount's migration moves each peso discount into attributes, read ba
 		stored.exec(readFileSync(`migrations/${file}`, 'utf8'));
 	}
 	const legacy = { discount: 50000, discountPercent: null };
-	expect(await getOrder(db, 1, SALES)).toMatchObject({
-		...legacy,
-		notes: 'Portería 3',
-		orderTotal: 380000
-	});
+	expect(await getOrder(db, 1, SALES)).toMatchObject({ ...legacy, orderTotal: 380000 });
+	expect((await getOrderDetail(db, 1, SALES))?.notes[0].text).toBe('Portería 3');
 	expect(await getOrder(db, 2, SALES)).toMatchObject({ discount: 0, discountPercent: null });
 	expect(await getQuote(db, 1, SALES)).toMatchObject({ ...legacy, quoteTotal: 380000 });
 	// Saved through its form, at its rounded 12 %: the pesos follow the percentage from then on.
@@ -1430,5 +1427,67 @@ test("notas' migration turns each movement's notes into a nota by its last edito
 	expect(stored.prepare('select employee_id, created_by from notes order by id').all()).toEqual([
 		{ employee_id: 1, created_by: 'gloria' },
 		{ employee_id: null, created_by: 'jefe' }
+	]);
+});
+
+test("observaciones' migration turns each order's notes into a nota and each quote's into its observaciones", async () => {
+	const { db, database: stored } = createMemoryD1({ before: '0008_' });
+	seedTripNotes(stored);
+	stored.exec(`update orders set attributes = '{"notes":"Cliente difícil","discount_percent":10}' where id = 1;
+		update orders set attributes = '{"notes":"  "}' where id = 3;`);
+	const client = '{"name":"Carlos Ospina","phone":"573104428890","whatsapp":null}';
+	const lines =
+		'[{"product_id":1,"name":"Silla Tiffany dorada","qty":10,"list_price":2500,"unit_price":2500,"line_total":25000}]';
+	const insertQuote = stored.prepare(
+		`insert into quotes (public_token, client_id, valid_until, rental_days, client_attributes, quote_items, items_total, quote_total, attributes, created_at, created_by, updated_at, updated_by) values (?, 1, '2026-12-01', 1, ?, ?, 25000, 25000, ?, ${AUDIT})`
+	);
+	const attributes = '{"address_1":"Calle 10","notes":"Incluye montaje"}';
+	insertQuote.run('legacyquote01', client, lines, attributes);
+	insertQuote.run('legacyquote02', client, lines, '{}');
+	// Edits logged before: an order's and a quote's notes, changed.
+	const insertEdit = stored.prepare(
+		`insert into events (entity_type, entity_id, action, actor_username, actor_kind, before, after, created_at) values (?, 1, 'EDITED', 'jefe', 'user', ?, ?, 0)`
+	);
+	insertEdit.run(
+		'ORDER',
+		'{"attributes":"{}"}',
+		'{"attributes":"{\\"notes\\":\\"Cliente difícil\\"}"}'
+	);
+	insertEdit.run(
+		'QUOTE',
+		'{"attributes":"{\\"notes\\":\\"Con montaje\\"}"}',
+		'{"attributes":"{\\"notes\\":\\"Incluye montaje\\"}"}'
+	);
+	for (const file of MIGRATION_FILES.filter((each) => each >= '0008_')) {
+		stored.exec(readFileSync(`migrations/${file}`, 'utf8'));
+	}
+	const order = await getOrderDetail(db, 1, MANAGER);
+	expect(order?.observations).toBeNull();
+	expect(order?.discountPercent).toBe(10);
+	expect(order?.notes[0]).toEqual({
+		id: 4,
+		text: 'Cliente difícil',
+		author: 'Carlos Ospina',
+		createdAt: 1786000000,
+		editedAt: null,
+		canChange: false
+	});
+	expect((await getOrderDetail(db, 3, MANAGER))?.notes).toEqual([]);
+	expect(stored.prepare('select attributes from orders order by id').all()).toEqual([
+		{ attributes: '{"discount_percent":10}' },
+		{ attributes: '{}' },
+		{ attributes: '{}' }
+	]);
+	expect(await getQuote(db, 1, SALES)).toMatchObject({
+		address1: 'Calle 10',
+		observations: 'Incluye montaje'
+	});
+	expect((await getQuote(db, 2, SALES))?.observations).toBeNull();
+	expect(stored.prepare('select count(*) as total from notes').get()).toEqual({ total: 4 });
+	expect(await getOrderChange(db, { order: 1, event: 1 }, SALES)).toEqual([
+		{ label: 'Notas', change: '— → Cliente difícil' }
+	]);
+	expect(await getQuoteChange(db, { quote: 1, event: 2 }, SALES)).toEqual([
+		{ label: 'Observaciones para el cliente', change: 'Con montaje → Incluye montaje' }
 	]);
 });
