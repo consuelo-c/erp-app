@@ -889,8 +889,7 @@ test('a payment lands on each order with a Saldo, for its Saldo, tied to the cue
 		concept: 'INSTALLMENT_REFUND',
 		amount: '$1.300.000',
 		payment_method: 'TRANSFER',
-		bank_account: 'Bancolombia',
-		notes: 'Pagó la cuenta'
+		bank_account: 'Bancolombia'
 	});
 	const movements = movementsOf(id);
 	expect(movements).toMatchObject([
@@ -905,7 +904,7 @@ test('a payment lands on each order with a Saldo, for its Saldo, tied to the cue
 			movement_date: '2026-11-01',
 			payee: 'Postobón S.A.',
 			created_by: 'manager',
-			attributes: { receivable_id: id, bank_account: 'Bancolombia', notes: 'Pagó la cuenta' }
+			attributes: { receivable_id: id, bank_account: 'Bancolombia' }
 		});
 	}
 	expect(movements[1].attributes.receivable_payment).toBe(

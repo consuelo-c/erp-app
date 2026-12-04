@@ -20,7 +20,6 @@ const movement = {
 	receiptNumber: 12,
 	otherMethod: null,
 	bankAccount: null,
-	notes: null,
 	reverses: null,
 	reversedBy: null,
 	settlement: null

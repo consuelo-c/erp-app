@@ -99,3 +99,18 @@ test('a slip with every earnings and deductions row prints them all, then the si
 	}
 	expect(body).toMatch(/Total deducciones[\s\S]*Firma del trabajador[\s\S]*Elaboró: gerente/);
 });
+
+test('the slip prints no notas', () => {
+	const note = {
+		id: 1,
+		text: 'Se le prestaron $50.000',
+		author: 'gerente',
+		createdAt: 1791640800,
+		editedAt: null,
+		canChange: true
+	};
+	const noted = { ...receipt, draft: { ...receipt.draft, runId: 1, notes: [note] } };
+	const { body } = render(Page, { props: { data: { receipt: noted } } as never });
+	expect(body).not.toContain('Se le prestaron');
+	expect(body).not.toContain('Notas');
+});

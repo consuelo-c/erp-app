@@ -145,6 +145,17 @@ test("four contacts' remarks load as their notas, signed by system", () => {
 	]);
 });
 
+test("the corrected expense's remark loads as its nota, never in its attributes", () => {
+	const notes = database
+		.prepare(`select entity_id, body, created_by from notes where entity_type = 'CASH_MOVEMENT'`)
+		.all();
+	expect(notes).toEqual([{ entity_id: 15, body: 'El valor era $85.000', created_by: 'system' }]);
+	const withNotes = database
+		.prepare("select id from cash_movements where json_type(attributes, '$.notes') is not null")
+		.all();
+	expect(withNotes).toEqual([]);
+});
+
 test('a second run duplicates nothing and keeps an edit', () => {
 	database.exec(
 		"update products set rental_price = 3000, total_quantity = 790 where name = 'Sillas Tiffany'"

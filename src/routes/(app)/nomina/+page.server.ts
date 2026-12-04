@@ -4,6 +4,7 @@ import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { rememberEmployee } from '$lib/server/chosen-employee';
 import { getDb } from '$lib/server/platform';
+import { addNote, changeNote } from '$lib/server/services/notes';
 import { openWeek, recordPayment, saveDraft } from '$lib/server/services/payroll';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -40,5 +41,26 @@ function action(write: Write, done: Record<string, true>): Actions[string] {
 
 export const actions: Actions = {
 	guardar: action(saveDraft, { saved: true }),
-	pagar: action(recordPayment, { paid: true })
+	pagar: action(recordPayment, { paid: true }),
+	// The settlement's notas, on its run: the dialog posts the run's id. A paid one still takes them.
+	agregarNota: async ({ locals, platform, request }) => {
+		requireRole(locals.user, POLICIES.payroll);
+		const { id, text } = Object.fromEntries(await request.formData());
+		const result = await addNote(
+			getDb(platform),
+			{ subject: 'PAYROLL_RUN', id, text },
+			locals.user
+		);
+		return result.ok
+			? { noteAdded: true }
+			: fail(400, { addNoteMessage: result.errors.text ?? result.message });
+	},
+	cambiarNota: async ({ locals, platform, request }) => {
+		requireRole(locals.user, POLICIES.payroll);
+		const { note_id, text } = Object.fromEntries(await request.formData());
+		const result = await changeNote(getDb(platform), { noteId: note_id, text }, locals.user);
+		return result.ok
+			? { noteChanged: true }
+			: fail(400, { changeNoteMessage: result.errors.text ?? result.message });
+	}
 };

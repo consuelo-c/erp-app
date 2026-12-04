@@ -28,16 +28,17 @@
 	import type {
 		CashBookEntry,
 		CashConcept,
-		MovementDetail,
+		MovementScreen,
 		ReceiptReference
 	} from '$lib/server/services/cash';
+	import NoteThread from '../NoteThread.svelte';
 	import type { PageProps } from './$types';
 
 	// An auditable record, not a day's close: no opening balance, and the net mixes cash with
 	// transfers. Rows on a phone, a wider table from 1024px; the filters in a sheet on a phone and
 	// under a toggle on a desktop, both a GET form, so a filtered book is a URL. A movement's detail
 	// is the same URL plus `?movimiento=`: its own view on a phone, a side panel on a desktop.
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const movement = $derived(data.movement);
 
@@ -65,6 +66,8 @@
 	const net = $derived(formatBalance(totals.net));
 
 	let isSheetOpen = $state(false);
+	// The phone's view and the desktop's panel each have their own «Agregar nota» dialog.
+	let isAddNoteOpen = $state({ phone: false, panel: false });
 	let areFiltersShown = $state(false);
 
 	type FilterChoice = {
@@ -177,13 +180,13 @@
 		return 0 < amount ? 'Imprimir recibo de caja' : 'Imprimir comprobante de egreso';
 	}
 
-	function receiptHref({ id }: MovementDetail): string {
+	function receiptHref({ id }: MovementScreen): string {
 		const query = new URLSearchParams({ movimiento: String(id) });
 		return `${resolve('/(app)/caja/comprobante')}?${query}`;
 	}
 
 	// A PAYROLL movement says which week it paid, an order's which order, a cuenta's which cuenta.
-	function detailTitle(detail: MovementDetail): string {
+	function detailTitle(detail: MovementScreen): string {
 		const concept = CASH_CONCEPT_LABELS[detail.concept];
 		if (null !== detail.receivableId) {
 			return `${concept} · Nº ${detail.receivableId}`;
@@ -195,7 +198,7 @@
 	}
 
 	// An offsetting movement is never offset, and a movement is offset at most once.
-	function isReversible(detail: MovementDetail): boolean {
+	function isReversible(detail: MovementScreen): boolean {
 		return null === detail.reverses && null === detail.reversedBy;
 	}
 
@@ -304,7 +307,7 @@
 						id="{prefix}texto"
 						name="texto"
 						type="search"
-						placeholder="Nombre, descripción o notas"
+						placeholder="Nombre o descripción"
 						value={filters.text ?? ''}
 					/>
 				</span>
@@ -319,11 +322,11 @@
 	>
 {/snippet}
 
-{#snippet printReceipt(detail: MovementDetail)}
+{#snippet printReceipt(detail: MovementScreen)}
 	<IconButton icon="printer" label={printReceiptLabel(detail)} href={receiptHref(detail)} />
 {/snippet}
 
-{#snippet movementDetail(detail: MovementDetail)}
+{#snippet movementDetail(detail: MovementScreen, place: 'phone' | 'panel')}
 	{#if isJustRecorded}
 		<div class="detail__notice">
 			<Notice tone="success">Movimiento registrado con éxito</Notice>
@@ -356,9 +359,6 @@
 				>
 			</li>
 		{/if}
-		{#if detail.notes}
-			<li><span>Notas</span><span>{detail.notes}</span></li>
-		{/if}
 		<li><span>Fecha</span><span>{formatLongDay(detail.movementDate)}</span></li>
 		<li><span>Registrado por</span><span>{detail.recordedBy}</span></li>
 		<li><span>Registrado el</span><span>{formatInstant(detail.recordedAt)}</span></li>
@@ -375,6 +375,13 @@
 			<span>Valor</span><span>{formatSignedPesos(detail.amount)}</span>
 		</li>
 	</ul>
+	<NoteThread
+		notes={detail.notes}
+		recordId={detail.id}
+		bind:isAddOpen={isAddNoteOpen[place]}
+		addMessage={form?.addNoteMessage}
+		changeMessage={form?.changeNoteMessage}
+	/>
 	<div class="screen__action detail__actions">
 		<!-- Where the money came from or went to: its order or cuenta, or the settlement it paid. -->
 		{#if originHref(detail)}
@@ -590,6 +597,15 @@
 								<div class="panel__icons">
 									{#if movement}
 										{@render printReceipt(movement)}
+										<ActionMenu
+											actions={[
+												{
+													label: 'Agregar nota',
+													icon: 'sticky-note',
+													onclick: () => (isAddNoteOpen.panel = true)
+												}
+											]}
+										/>
 									{/if}
 									<span class="panel__close">
 										<IconButton
@@ -601,7 +617,7 @@
 								</div>
 							</div>
 							{#if movement}
-								{@render movementDetail(movement)}
+								{@render movementDetail(movement, 'panel')}
 							{:else}
 								{@render emptyDetail()}
 							{/if}
@@ -623,13 +639,18 @@
 											label: printReceiptLabel(movement),
 											icon: 'printer',
 											href: receiptHref(movement)
+										},
+										{
+											label: 'Agregar nota',
+											icon: 'sticky-note',
+											onclick: () => (isAddNoteOpen.phone = true)
 										}
 									]}
 								/>
 							{/snippet}
 						</ScreenHeader>
 					{/snippet}
-					{@render movementDetail(movement)}
+					{@render movementDetail(movement, 'phone')}
 				</Screen>
 			</div>
 		{/if}

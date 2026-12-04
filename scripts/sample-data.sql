@@ -540,7 +540,7 @@ FROM (VALUES
 	(12, 'INSTALLMENT_REFUND', 'TRANSFER', -100000, '2026-10-01', 'ORDER', 1004, 'Emily Carter', '{"bank_account":"Bancolombia ahorros 031-552210-88"}', NULL, NULL),
 	(13, 'OTHER_INCOME', 'CASH', 120000, '2026-10-05', NULL, NULL, 'Chatarrería El Progreso', '{"description":"Venta de sillas plásticas dadas de baja"}', NULL, '1037598420'),
 	(14, 'OTHER_EXPENSE', 'CASH', -850000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega"}', NULL, '1037598420'),
-	(15, 'OTHER_EXPENSE', 'CASH', 850000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega","notes":"El valor era $85.000"}', 14, '1037598420'),
+	(15, 'OTHER_EXPENSE', 'CASH', 850000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega"}', 14, '1037598420'),
 	(16, 'OTHER_EXPENSE', 'CASH', -85000, '2026-10-08', NULL, NULL, 'Ferretería Laureles', '{"description":"Bombillos y extensiones para la bodega"}', NULL, '1037598420'),
 	(17, 'OTHER_EXPENSE', 'TRANSFER', -320000, '2026-10-20', NULL, NULL, 'EPM', '{"description":"Servicios públicos de la bodega, septiembre","bank_account":"Convenio EPM 0045821"}', NULL, NULL),
 	(18, 'INSTALLMENT', 'TRANSFER', 770000, '2026-10-12', 'ORDER', 1073, 'Postobón S.A.', '{"bank_account":"Bancolombia","receivable_id":4795,"receivable_payment":"sample-4795-1"}', NULL, NULL),
@@ -551,6 +551,11 @@ FROM (VALUES
 ) AS sample
 WHERE NOT EXISTS (SELECT 1 FROM cash_movements WHERE cash_movements.id = sample.column1)
 ORDER BY column1;
+
+-- The corrected expense's remark is its nota, signed by system; a second run finds it.
+INSERT INTO notes (entity_type, entity_id, body, created_at, created_by, updated_at, updated_by)
+SELECT 'CASH_MOVEMENT', 15, 'El valor era $85.000', unixepoch(), 'system', unixepoch(), 'system'
+WHERE NOT EXISTS (SELECT 1 FROM notes WHERE entity_type = 'CASH_MOVEMENT' AND entity_id = 15);
 
 -- Twenty-two entregas from Friday 9 to Thursday 15 October, two pages in a month's range: Luis hands
 -- his tab to Gloria, the manager (the drawer), or to Natalia, who passes hers on; one, before receivers

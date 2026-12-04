@@ -15,6 +15,7 @@ import {
 	getOffsetOriginal,
 	type Movement
 } from './cash';
+import { addNote } from './notes';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -148,8 +149,8 @@ async function seedBook(): Promise<void> {
 	await record({ ...income, payee: 'Silvia Ruiz', movement_date: '2026-09-30' });
 	await paidSettlement({ full_name: 'Ana Pérez' }, '480.000');
 	await paidSettlement({ full_name: 'Jorge Salamanca' }, '390.000');
-	const notes = { description: 'Venta de sillas dadas de baja', notes: 'Pagó con jabón de regalo' };
-	await record({ ...income, movement_date: '2026-10-10', attributes: notes });
+	const attributes = { description: 'Venta de sillas dadas de baja' };
+	await record({ ...income, movement_date: '2026-10-10', attributes });
 }
 
 async function bookIds(filters: Record<string, string> = {}): Promise<number[]> {
@@ -194,9 +195,11 @@ test('each filter narrows the book on its own', async () => {
 	expect(await bookIds({ direction: 'OUT' })).toEqual([4, 3, 1]);
 	expect(await bookIds({ employee: 'ana pé' })).toEqual([3]);
 	expect(await bookIds({ min: '$100.000', max: '400.000' })).toEqual([4, 5]);
-	// The free text looks in the payee, the description and the notes.
+	// The free text looks in the payee and the description, never in the notas.
 	expect(await bookIds({ text: 'gloria' })).toEqual([1]);
-	expect(await bookIds({ text: 'jabón' })).toEqual([5, 1]);
+	expect(await bookIds({ text: 'jabón' })).toEqual([1]);
+	await addNote(db, { subject: 'CASH_MOVEMENT', id: 5, text: 'Pagó con jabón' }, MANAGER);
+	expect(await bookIds({ text: 'jabón' })).toEqual([1]);
 	expect(await bookIds({ text: '%' })).toEqual([]);
 });
 
@@ -268,11 +271,7 @@ test('only MANAGER and ADMIN open the cash book', async () => {
 });
 
 test("a movement's detail has what its receipt prints, plus who recorded it and when", async () => {
-	const attributes = {
-		description: 'Compra de jabón',
-		bank_account: 'Nequi 300',
-		notes: 'Con IVA'
-	};
+	const attributes = { description: 'Compra de jabón', bank_account: 'Nequi 300' };
 	await record({ ...expense, payee: 'Almacén La Gloria', payment_method: 'TRANSFER', attributes });
 	expect(await getMovement(db, 1, MANAGER)).toEqual({
 		id: 1,
@@ -288,7 +287,7 @@ test("a movement's detail has what its receipt prints, plus who recorded it and 
 		payee: 'Almacén La Gloria',
 		description: 'Compra de jabón',
 		bankAccount: 'Nequi 300',
-		notes: 'Con IVA',
+		notes: [],
 		recordedBy: 'manager',
 		recordedAt: expect.any(Number),
 		receiptNumber: 1,
@@ -330,6 +329,25 @@ test('an offsetting movement names the one it corrects, and the corrected one na
 		reversedBy: null
 	});
 	expect(await getMovement(db, 1, MANAGER)).toMatchObject({ reverses: null, reversedBy: null });
+});
+
+test("a movement's detail carries its notas, newest first; its receipt carries none", async () => {
+	await record(expense);
+	expect(await addNote(db, { subject: 'CASH_MOVEMENT', id: 1, text: 'Con IVA' }, MANAGER)).toEqual({
+		ok: true,
+		id: 1
+	});
+	expect((await getMovement(db, 1, MANAGER))?.notes).toEqual([
+		{
+			id: 1,
+			text: 'Con IVA',
+			author: 'manager',
+			createdAt: expect.any(Number),
+			editedAt: null,
+			canChange: true
+		}
+	]);
+	expect((await getReceipt(db, 1, MANAGER))?.movement).not.toHaveProperty('notes');
 });
 
 test("only MANAGER and ADMIN open a movement's detail", async () => {
@@ -378,6 +396,14 @@ test('«Salida» saves an OTHER_EXPENSE with a negative amount, and «Entrada» 
 	});
 	await recordMovement(db, { ...typedExpense, direction: 'IN', amount: '120000' }, MANAGER);
 	expect(storedMovement(2)).toMatchObject({ concept: 'OTHER_INCOME', amount: 120000 });
+});
+
+test("Registrar's «Nota» is the movement's first nota, never its attributes; a blank one adds none", async () => {
+	await recordMovement(db, { ...typedExpense, notes: '  Con IVA ' }, MANAGER);
+	await recordMovement(db, typedExpense, MANAGER);
+	expect(storedMovement(1).attributes).toBe('{"description":"Compra de jabón y desinfectante"}');
+	expect((await getMovement(db, 1, MANAGER))?.notes).toMatchObject([{ text: 'Con IVA' }]);
+	expect((await getMovement(db, 2, MANAGER))?.notes).toEqual([]);
 });
 
 test('saving fails without a description, a payee or a value greater than zero', async () => {
@@ -461,6 +487,14 @@ test('an offset keeps the concept and link, flips the amount and points at the o
 		attributes: '{"description":"Corrige el comprobante de egreso # 0001"}'
 	});
 	expect(storedMovement(1)).toMatchObject({ amount: -48500, receipt_number: 1 });
+});
+
+test("a correction's «Nota» is its first nota", async () => {
+	await recordMovement(db, typedExpense, MANAGER);
+	await recordOffset(db, { ...typedCorrection, notes: 'El valor era otro' }, MANAGER);
+	expect(JSON.parse(String(storedMovement(2).attributes))).not.toHaveProperty('notes');
+	expect((await getMovement(db, 2, MANAGER))?.notes).toMatchObject([{ text: 'El valor era otro' }]);
+	expect((await getMovement(db, 1, MANAGER))?.notes).toEqual([]);
 });
 
 test('a movement is offset once, and a correction never', async () => {

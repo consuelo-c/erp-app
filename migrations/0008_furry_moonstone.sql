@@ -37,3 +37,13 @@ WHERE '' <> trim(coalesce(json_extract(`contacts`.`attributes`, '$.notes'), ''))
 ORDER BY `contacts`.`id`;
 --> statement-breakpoint
 UPDATE `contacts` SET `attributes` = json_remove(`attributes`, '$.notes') WHERE json_type(`attributes`, '$.notes') IS NOT NULL;
+--> statement-breakpoint
+-- Each cash movement's notes become a nota on it, by the movement's last editor on its last change.
+INSERT INTO `notes` (`entity_type`, `entity_id`, `body`, `employee_id`, `created_at`, `created_by`, `updated_at`, `updated_by`)
+SELECT 'CASH_MOVEMENT', `cash_movements`.`id`, json_extract(`cash_movements`.`attributes`, '$.notes'), `users`.`employee_id`, `cash_movements`.`updated_at`, `cash_movements`.`updated_by`, `cash_movements`.`updated_at`, `cash_movements`.`updated_by`
+FROM `cash_movements`
+LEFT JOIN `users` ON `users`.`username` = `cash_movements`.`updated_by`
+WHERE '' <> trim(coalesce(json_extract(`cash_movements`.`attributes`, '$.notes'), ''))
+ORDER BY `cash_movements`.`id`;
+--> statement-breakpoint
+UPDATE `cash_movements` SET `attributes` = json_remove(`attributes`, '$.notes') WHERE json_type(`attributes`, '$.notes') IS NOT NULL;

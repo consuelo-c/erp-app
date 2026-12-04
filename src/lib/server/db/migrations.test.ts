@@ -19,6 +19,7 @@ import {
 } from '../services/orders';
 import { getQuote, getQuoteChange, getQuoteDuplicate, updateQuote } from '../services/quotes';
 import { issueReceivable } from '../services/receivables';
+import { getMovement } from '../services/cash';
 import { getCashStatement, listHandovers, recordHandover } from '../services/cash-handovers';
 import { getAuditLog } from '../services/reports';
 import { getSystemSettings, updateSystemSettings } from '../services/settings';
@@ -1374,6 +1375,60 @@ test("notas' migration turns each contact's notes into a nota by its last editor
 	]);
 	expect(stored.prepare('select employee_id, created_by from notes order by id').all()).toEqual([
 		{ employee_id: 1, created_by: 'carlos' },
+		{ employee_id: null, created_by: 'jefe' }
+	]);
+});
+
+test("notas' migration turns each movement's notes into a nota by its last editor, and drops the key", async () => {
+	const { db, database: stored } = createMemoryD1({ before: '0008_' });
+	stored.exec(
+		`insert into contacts (phone, full_name, document_id, created_at, created_by, updated_at, updated_by) values ('573104428890', 'Gloria Restrepo', '43512876', ${AUDIT})`
+	);
+	stored.exec(
+		`insert into employees (contact_id, created_at, created_by, updated_at, updated_by) values (1, ${AUDIT})`
+	);
+	for (const [username, employeeId] of [
+		['gloria', 1],
+		['jefe', null]
+	]) {
+		stored.exec(
+			`insert into users (username, roles, employee_id, password_hash, password_salt, password_iterations, created_at, created_by, updated_at, updated_by) values ('${username}', '["MANAGER"]', ${employeeId}, 'hash', 'salt', 1, ${AUDIT})`
+		);
+	}
+	const insertMovement = stored.prepare(
+		`insert into cash_movements (concept, payment_method, amount, movement_date, payee, attributes, receipt_number, created_at, created_by, updated_at, updated_by) values ('OTHER_EXPENSE', 'TRANSFER', -45000, '2026-10-17', 'Almacén La Gloria', ?, ?, 0, 'ana', ?, ?)`
+	);
+	const movements: [string, number, string][] = [
+		['{"description":"Jabón","bank_account":"Nequi 300","notes":"Con IVA"}', 1786000000, 'gloria'],
+		['{"description":"Bombillos","notes":"El valor era $85.000"}', 1786100000, 'jefe'],
+		['{"description":"Arriendo"}', 1786200000, 'gloria']
+	];
+	for (const [index, [attributes, updatedAt, updatedBy]] of movements.entries()) {
+		insertMovement.run(attributes, index + 1, updatedAt, updatedBy);
+	}
+	for (const file of MIGRATION_FILES.filter((each) => each >= '0008_')) {
+		stored.exec(readFileSync(`migrations/${file}`, 'utf8'));
+	}
+	const thread = async (id: number) => (await getMovement(db, id, MANAGER))?.notes;
+	const unchanged = { editedAt: null, canChange: false };
+	expect(await thread(1)).toEqual([
+		{ ...unchanged, id: 1, text: 'Con IVA', author: 'Gloria Restrepo', createdAt: 1786000000 }
+	]);
+	expect(await thread(2)).toEqual([
+		{ ...unchanged, id: 2, text: 'El valor era $85.000', author: 'jefe', createdAt: 1786100000 }
+	]);
+	expect(await thread(3)).toEqual([]);
+	expect(await getMovement(db, 1, MANAGER)).toMatchObject({
+		description: 'Jabón',
+		bankAccount: 'Nequi 300'
+	});
+	expect(stored.prepare('select attributes from cash_movements order by id').all()).toEqual([
+		{ attributes: '{"description":"Jabón","bank_account":"Nequi 300"}' },
+		{ attributes: '{"description":"Bombillos"}' },
+		{ attributes: '{"description":"Arriendo"}' }
+	]);
+	expect(stored.prepare('select employee_id, created_by from notes order by id').all()).toEqual([
+		{ employee_id: 1, created_by: 'gloria' },
 		{ employee_id: null, created_by: 'jefe' }
 	]);
 });
