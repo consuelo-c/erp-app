@@ -29,7 +29,6 @@
 		discountLabel,
 		isIncidentReportable,
 		isOtherProduct,
-		isPickupStatus,
 		nextOperationalStatus,
 		type OperationalStatus
 	} from '$lib/orders';
@@ -38,11 +37,20 @@
 	import IncidentCards from '../../IncidentCards.svelte';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
+	// PROTOTYPE (#831), throwaway: the order's one thread replaces the trip notes; same switches.
+	import PrototypeSwitcher from '../../pedidos/[id]/prototype-notas/PrototypeSwitcher.svelte';
+	import { stubNotas } from '../../pedidos/[id]/prototype-notas/stub';
+	import NotasA from '../../pedidos/[id]/prototype-notas/VariantA.svelte';
+	import NotasB from '../../pedidos/[id]/prototype-notas/VariantB.svelte';
+	import NotasC from '../../pedidos/[id]/prototype-notas/VariantC.svelte';
 
 	// The order as the warehouse and the driver work it: who, where, when, what, and its money.
 	// No commercial action lives here: only the status button, and the payments collected on the road. Every control is 48px, for a phone in
 	// the street.
 	let { data, form }: PageProps = $props();
+
+	const variant = $derived(page.url.searchParams.get('variant') ?? 'A');
+	const stubbed = $derived(stubNotas(Number(page.url.searchParams.get('notas') ?? 3)));
 
 	const order = $derived(data.order);
 	const delivery = $derived(order.delivery);
@@ -115,9 +123,10 @@
 	let isAdvanceOpen = $state(false);
 	let note = $state('');
 
-	// Pre-filled with the direction's current note: what the field holds replaces it.
+	// PROTOTYPE (#831): the field adds a nota to the thread, so it starts empty.
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars -- throwaway prototype
 	function startAdvance(to: OperationalStatus) {
-		note = (isPickupStatus(to) ? pickup.notes : delivery.notes) ?? '';
+		note = '';
 		isAdvanceOpen = true;
 	}
 
@@ -166,13 +175,6 @@
 	// The pickup address only when the products come back from somewhere else.
 	const isPickupElsewhere = $derived(
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
-	);
-	const notes = $derived(
-		[
-			{ label: 'Nota de entrega', text: delivery.notes },
-			{ label: 'Nota de recogida', text: pickup.notes },
-			{ label: 'Notas del pedido', text: order.notes }
-		].filter((note) => null !== note.text)
 	);
 	// Handing the cuenta over is a delivery instruction, apart from the money rows.
 	const deliveryInstruction = $derived(receivableLine(order));
@@ -334,17 +336,11 @@
 		</li>
 	</ul>
 
-	{#if notes.length}
-		<h2 class="section-title">Notas</h2>
-		<div class="notes">
-			{#each notes as note (note.label)}
-				<div>
-					<div class="notes__label">{note.label}</div>
-					<p class="notes__text">{note.text}</p>
-				</div>
-			{/each}
-		</div>
-	{/if}
+	{#key stubbed}
+		{#if 'A' === variant}<NotasA notas={stubbed} />{/if}
+		{#if 'B' === variant}<NotasB notas={stubbed} />{/if}
+		{#if 'C' === variant}<NotasC notas={stubbed} />{/if}
+	{/key}
 
 	<h2 class="section-title">Productos ({productsCount})</h2>
 	<ul class="detail-list">
@@ -412,6 +408,14 @@
 	{/if}
 </Screen>
 
+<PrototypeSwitcher
+	variants={[
+		{ key: 'A', name: 'Hilo en la página' },
+		{ key: 'B', name: 'Resumen y hoja' },
+		{ key: 'C', name: 'Bitácora al final' }
+	]}
+/>
+
 {#if nextStatus}
 	<Modal
 		bind:open={isAdvanceOpen}
@@ -423,7 +427,7 @@
 			<Field
 				label="Nota (opcional)"
 				id="advance-note"
-				hint="Reemplaza la nota de {isPickupStatus(nextStatus) ? 'recogida' : 'entrega'}."
+				hint="Se agrega a las notas internas del pedido."
 				error={form?.advanceMessage}
 			>
 				<textarea

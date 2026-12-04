@@ -33,10 +33,21 @@
 	import PaymentList from '../../PaymentList.svelte';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
+	// PROTOTYPE (#831), throwaway: `?variant=A|B|C` swaps today's single «Notas» for a thread,
+	// `?notas=0|3|12` picks how many (default 3). Stub data, nothing saved.
+	import Observaciones from './prototype-notas/Observaciones.svelte';
+	import PrototypeSwitcher from './prototype-notas/PrototypeSwitcher.svelte';
+	import { stubNotas } from './prototype-notas/stub';
+	import NotasA from './prototype-notas/VariantA.svelte';
+	import NotasB from './prototype-notas/VariantB.svelte';
+	import NotasC from './prototype-notas/VariantC.svelte';
 
 	// The order as everyone at the office reads it: who, where, when, what, and its money. The
 	// actions follow its state; an outstanding balance is shown, never treated as an error.
 	let { data, form }: PageProps = $props();
+
+	const variant = $derived(page.url.searchParams.get('variant') ?? 'A');
+	const notas = $derived(stubNotas(Number(page.url.searchParams.get('notas') ?? 3)));
 
 	const order = $derived(data.order);
 	const id = $derived(String(order.id));
@@ -307,6 +318,10 @@
 	</div>
 	<div class="delivery-address">{@render address(delivery.address_1, delivery.address_2)}</div>
 
+	{#if 'B' === variant}
+		{#key notas}<NotasB {notas} />{/key}
+	{/if}
+
 	{#if order.extensions.length}
 		<h2 class="section-title">Extensiones</h2>
 		<ul class="detail-list">
@@ -357,9 +372,10 @@
 		<li><span>Fecha del evento</span><span>{formatLongDay(order.eventDate)}</span></li>
 	</ul>
 
-	{#if order.notes}
-		<h2 class="section-title">Notas</h2>
-		<p class="notes">{order.notes}</p>
+	<Observaciones />
+
+	{#if 'A' === variant}
+		{#key notas}<NotasA {notas} />{/key}
 	{/if}
 
 	<h2 class="section-title">Productos ({order.items.length})</h2>
@@ -429,10 +445,22 @@
 		<PaymentList payments={order.payments} />
 	</div>
 
+	{#if 'C' === variant}
+		{#key notas}<NotasC {notas} />{/key}
+	{/if}
+
 	{#if copyNotice}
 		<p class="copy-notice" role="status">{copyNotice}</p>
 	{/if}
 </Screen>
+
+<PrototypeSwitcher
+	variants={[
+		{ key: 'A', name: 'Hilo en la página' },
+		{ key: 'B', name: 'Resumen y hoja' },
+		{ key: 'C', name: 'Bitácora al final' }
+	]}
+/>
 
 {#if canCancel}
 	<Modal
