@@ -17,7 +17,7 @@
 </script>
 
 <section>
-	<h2 class="heading">Total del rango</h2>
+	<h2 class="heading">Totales</h2>
 	{#each STUB_PRODUCTS as product (product.name)}
 		<div class="product product--total">
 			<span class="product__name">{product.name}</span>
