@@ -134,7 +134,7 @@ type AnchorRow = {
 async function findAnchor(
 	db: D1Database,
 	employeeId: number
-): Promise<{ anchor: StatementAnchor; sequence: number } | null> {
+): Promise<{ anchor: StatementAnchor; sequence: number; counted: number | undefined } | null> {
 	const row = await db
 		.prepare(
 			`select handover_date, attributes, ${employeeNameSql(RECEIVER_SQL)} as receiver,
@@ -147,13 +147,13 @@ async function findAnchor(
 	if (null === row) {
 		return null;
 	}
-	const { kind } = handoverAttributesSchema.parse(JSON.parse(row.attributes));
+	const { kind, counted } = handoverAttributesSchema.parse(JSON.parse(row.attributes));
 	const date = row.handover_date;
 	const anchor: StatementAnchor =
 		'COUNT' === kind
 			? { kind: 'COUNT', date }
 			: { kind: 'HANDOVER', date, counterpart: row.receiver };
-	return { anchor, sequence: row.sequence };
+	return { anchor, sequence: row.sequence, counted };
 }
 
 /** The lines of the person's page, each the sum of its rows, in the order the page shows them. */
@@ -254,7 +254,8 @@ function toStatementRow(row: SourceRow): StatementRow {
 	};
 }
 
-type Since = { date: string; sequence: number };
+// A null date takes every row recorded after the anchor, whatever its date.
+type Since = { date: string | null; sequence: number };
 
 /**
  * The cash movements on the person's tab and the entregas they received, after `since` (all of
@@ -281,10 +282,10 @@ async function listRowsSince(
 					${sequenceSql('CASH_HANDOVER', 'cash_handovers.id')}
 				from cash_handovers where ${RECEIVER_SQL} = ?1
 			)
-			where row_date > ?2 or (row_date = ?2 and sequence > ?3)
+			where (?2 is null and sequence > ?3) or row_date > ?2 or (row_date = ?2 and sequence > ?3)
 			order by row_date, sequence`
 		)
-		.bind(employeeId, since?.date ?? '', since?.sequence ?? 0)
+		.bind(employeeId, null === since ? '' : since.date, since?.sequence ?? 0)
 		.all<SourceRow>();
 	return results;
 }
@@ -325,12 +326,18 @@ export type CashStatement = {
 	isOwn: boolean;
 };
 
+// A cuadre's count is what the person held then, so the page lists everything recorded after
+// it, even dated before; an entrega's page goes by date.
+function sinceAnchor(anchor: StatementAnchor, sequence: number): Since {
+	return 'COUNT' === anchor.kind ? { date: null, sequence } : { date: anchor.date, sequence };
+}
+
 async function readStatement(
 	db: D1Database,
 	employeeId: number
 ): Promise<Omit<CashStatement, 'allows' | 'isOwn'>> {
 	const found = await findAnchor(db, employeeId);
-	const since = null === found ? null : { date: found.anchor.date, sequence: found.sequence };
+	const since = null === found ? null : sinceAnchor(found.anchor, found.sequence);
 	const [rows, closing, depositsToReturn] = await Promise.all([
 		listRowsSince(db, employeeId, since),
 		sumBalance(db, employeeId),
@@ -339,7 +346,7 @@ async function readStatement(
 	return {
 		employeeId,
 		anchor: found?.anchor ?? null,
-		opening: closing - sumAmounts(rows),
+		opening: found?.counted ?? closing - sumAmounts(rows),
 		lines: buildLines(rows),
 		closing,
 		depositsToReturn
@@ -725,7 +732,7 @@ async function readGivers(db: D1Database, actor: Actor): Promise<PersonHolding[]
 }
 
 /** An «A» choice: the drawer (a manager or admin) or a Sales rep. */
-export type Receiver = HandoverPerson & { isDrawer: boolean };
+export type Receiver = HandoverPerson;
 
 /** «A»: the employees whose active login receives entregas, by name. */
 export async function listReceivers(db: D1Database, actor: Actor | null): Promise<Receiver[]> {
@@ -741,11 +748,7 @@ export async function listReceivers(db: D1Database, actor: Actor | null): Promis
 	return results
 		.map((row) => ({ row, roles: parseRoles(row.roles) }))
 		.filter(({ roles }) => canReceive(roles))
-		.map(({ row, roles }) => ({
-			employeeId: row.id,
-			name: row.full_name,
-			isDrawer: isDrawer(roles)
-		}))
+		.map(({ row }) => ({ employeeId: row.id, name: row.full_name }))
 		.sort((first, second) => first.name.localeCompare(second.name, 'es'));
 }
 
@@ -757,7 +760,7 @@ export type HandoverFormRead = {
 	defaultReceiver: number | null;
 	/** Null when nobody holds anything. */
 	giver: PersonWithTab | null;
-	/** The company's: what the drawer leaves with the giver when pre-filling «Monto». */
+	/** The company's, as guidance for what the giver keeps aside. */
 	depositsToReturn: number;
 	/** The statement saving returns to, by employee id; null for `/efectivo`. */
 	back: number | null;

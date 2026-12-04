@@ -71,7 +71,7 @@ The cash a driver or Sales rep holds, one envelope per person: the cash they've 
 _Avoid_: cash on hand, running balance, Depósitos de clientes
 
 **Depósitos por devolver**:
-The company's, one figure: the cash deposits of every order whose deposit hasn't been given back, less its refunds by any method. Guidance for what to keep aside, not anyone's envelope: an entrega to the drawer starts at «Tiene» less it.
+The company's, one figure: the cash deposits of every order whose deposit hasn't been given back, less its refunds by any method. Guidance for what to keep aside, not anyone's envelope: the refund method is agreed with each client, so an entrega still starts at all of «Tiene».
 _Avoid_: depósitos de clientes, depósitos en poder
 
 **Cuadre**:

@@ -545,8 +545,8 @@ test('«A» offers the Sales reps, the manager and the admin on payroll, by name
 	await fixture.employee({ roles: ['WAREHOUSE'] });
 	await deactivate(await fixture.employee({ roles: ['SALES'] }));
 	expect(await listReceivers(db, MANAGER)).toEqual([
-		{ employeeId: seller.employeeId, name: 'Ana Restrepo', isDrawer: false },
-		{ employeeId: manager.employeeId, name: 'Gloria Cárdenas', isDrawer: true }
+		{ employeeId: seller.employeeId, name: 'Ana Restrepo' },
+		{ employeeId: manager.employeeId, name: 'Gloria Cárdenas' }
 	]);
 	expect(await statusOf(listReceivers(db, seller))).toBe(403);
 });
@@ -585,6 +585,15 @@ test('a cuadre writes the difference on the tab and the page then opens on it, q
 		['OTHER_EXPENSE', -30000],
 		['OTHER_INCOME', 40000]
 	]);
+});
+
+test('after a cuadre, quedó con stays the counted cash: a payment recorded later, dated before, shows as a row', async () => {
+	await collect(driver, await onTheRoad());
+	await count(driver, '680.000');
+	await collect(driver, await onTheRoad(), { amount: '10.000', movement_date: '2026-11-19' });
+	const statement = await statementOf(driver);
+	expect(statement).toMatchObject({ opening: 680000, closing: 690000 });
+	expect(statement?.lines[0]).toMatchObject({ kind: 'ORDER_PAYMENTS', total: 10000 });
 });
 
 test('a cuadre with no difference writes no movement, only the marker', async () => {

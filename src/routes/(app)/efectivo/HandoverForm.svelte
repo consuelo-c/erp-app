@@ -14,9 +14,8 @@
 
 	// An entrega de efectivo out of the giver's envelope. «De» is a GET form, so the giver is a URL:
 	// changing it reloads the figures and «Monto» starts over. Once «A» is chosen, «Monto» starts at
-	// what the giver hands in: to the drawer, «Tiene» less the company's «Depósitos por devolver»,
-	// never below $0, so the deposits stay at hand; to a Sales rep, all of «Tiene». It stays editable,
-	// up to «Tiene». The drawer picks «A» (`receivers`); a Sales rep receives her own, so it isn't
+	// all of the giver's «Tiene»: the refund method is agreed with each client, so «Depósitos por
+	// devolver» is only shown as guidance. It stays editable, up to «Tiene». The drawer picks «A» (`receivers`); a Sales rep receives her own, so it isn't
 	// asked (null). `back` is the statement the form was opened from, following «De», posted as
 	// `volver` so the save goes back to it.
 	interface Props {
@@ -48,15 +47,7 @@
 	// A Sales rep receiving her own isn't the drawer; the drawer's form waits for «A».
 	const isReceiverChosen = $derived(null === receivers || undefined !== receiver);
 
-	function suggestedAmount(balance: number, isDrawer: boolean): number {
-		return Math.max(0, isDrawer ? balance - depositsToReturn : balance);
-	}
-
-	let amountText = $derived(
-		isReceiverChosen
-			? formatPesos(suggestedAmount(giver?.balance ?? 0, receiver?.isDrawer ?? false))
-			: ''
-	);
+	let amountText = $derived(isReceiverChosen ? formatPesos(giver?.balance ?? 0) : '');
 
 	const amount = $derived(parsePesos(amountText));
 	const isOverBalance = $derived(amount > (giver?.balance ?? 0));

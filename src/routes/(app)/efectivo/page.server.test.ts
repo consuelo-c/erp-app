@@ -307,11 +307,11 @@ test('an unreadable return field falls back to /efectivo', async () => {
 	expect(await locationAfterSaving('200.000', 'https://evil.test')).toBe('/efectivo');
 });
 
-test('to the drawer, Monto starts at Tiene less Depósitos por devolver; there is no deposits checklist', async () => {
+test('to the drawer, Monto starts at all of Tiene, deposits included; there is no deposits checklist', async () => {
 	await collect(driver, '680.000');
 	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
 	const body = await form(receiver, `?de=${driver.employeeId}`);
-	expect(body).toContain('value="$680.000"');
+	expect(body).toContain('value="$980.000"');
 	expect(body).not.toContain('name="deposits"');
 	expect(body).not.toContain('name="desde"');
 	expect(body).toContain('$980.000');
@@ -334,7 +334,7 @@ test('the live line says what the giver is left with', async () => {
 		/\s+/g,
 		' '
 	);
-	expect(body).toContain('Queda con $300.000');
+	expect(body).toContain('Queda con $0');
 });
 
 const text = (body: string) => withoutComments(body).replace(/\s+/g, ' ');
