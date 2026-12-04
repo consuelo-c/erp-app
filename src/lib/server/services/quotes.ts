@@ -43,6 +43,7 @@ import {
 	type OrderItem
 } from './priced-documents';
 import { queryAvailability, type Availability } from './inventory';
+import { readNotes, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import {
 	getContact,
@@ -490,7 +491,14 @@ function allowsFor(actor: Actor, quote: Quote): QuoteAllows {
  * The quote as its detail reads it: which of its lines hold a product deactivated since, and what
  * may be done with it.
  */
-export type QuoteDetail = Quote & { inactiveProductIds: number[]; allows: QuoteAllows };
+export type QuoteDetail = Omit<Quote, 'notes'> & {
+	// STUB: #840 turns the quote's printed text into its observaciones and removes this.
+	clientNotes: Quote['notes'];
+	inactiveProductIds: number[];
+	allows: QuoteAllows;
+	/** «Notas internas», newest first: never printed, never on the client's page. */
+	notes: Note[];
+};
 
 export async function getQuoteDetail(
 	db: D1Database,
@@ -502,12 +510,19 @@ export async function getQuoteDetail(
 	if (null === quote) {
 		return null;
 	}
-	const { results } = await db
-		.prepare('select id from products where active = 0 and id in (select value from json_each(?))')
-		.bind(JSON.stringify(quote.items.map((item) => item.product_id)))
-		.all<{ id: number }>();
+	const [{ results }, notes] = await Promise.all([
+		db
+			.prepare(
+				'select id from products where active = 0 and id in (select value from json_each(?))'
+			)
+			.bind(JSON.stringify(quote.items.map((item) => item.product_id)))
+			.all<{ id: number }>(),
+		readNotes(db, { subject: 'QUOTE', id: quote.id }, actor)
+	]);
 	const inactiveProductIds = results.map((row) => row.id);
-	return { ...quote, inactiveProductIds, allows: allowsFor(actor, quote) };
+	const { notes: clientNotes, ...rest } = quote;
+	const allows = allowsFor(actor, quote);
+	return { ...rest, clientNotes, inactiveProductIds, allows, notes };
 }
 
 /** One row of a quote's timeline. The edit's fields stay in `events` until it's expanded. */

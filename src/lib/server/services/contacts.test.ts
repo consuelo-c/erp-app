@@ -45,11 +45,24 @@ async function rejection(promise: Promise<unknown>): Promise<number | null> {
 	}
 }
 
-test('attributes take only their five keys: {} is valid, an unknown key is rejected', () => {
+test('attributes take only their four keys: {} is valid, an unknown key is rejected', () => {
 	expect(contactAttributesSchema.safeParse({}).success).toBe(true);
-	expect(contactAttributesSchema.safeParse({ email: 'a@b.co', notes: 'Tarde' }).success).toBe(true);
+	expect(contactAttributesSchema.safeParse({ email: 'a@b.co' }).success).toBe(true);
 	expect(contactAttributesSchema.safeParse({ nickname: 'Lucho' }).success).toBe(false);
-	expect(contactAttributesSchema.safeParse({ notes: '' }).success).toBe(false);
+	// Notas moved to their own table: the key is gone.
+	expect(contactAttributesSchema.safeParse({ notes: 'Tarde' }).success).toBe(false);
+	expect(contactAttributesSchema.safeParse({ email: '' }).success).toBe(false);
+});
+
+test("the create form's «Nota» is the contact's first nota; a blank one adds none", async () => {
+	const id = await fixture.contact({ ...luzMarina, note: ' Llamar después de las 2 ' });
+	expect((await getContact(db, id, SALES))?.notes).toMatchObject([
+		{ text: 'Llamar después de las 2', author: 'manager', editedAt: null }
+	]);
+	const blank = await fixture.contact({ full_name: 'Jorge Iván Betancur', note: ' ' });
+	expect((await getContact(db, blank, SALES))?.notes).toEqual([]);
+	const [stored] = database.prepare('select attributes from contacts where id = ?').all(id);
+	expect(stored).toEqual({ attributes: '{}' });
 });
 
 test('labels: a key not in CONTACTS_LABELS or a repeated one is refused on its field', async () => {
@@ -81,7 +94,7 @@ test('a contact saves its phone normalized and its optional fields in attributes
 		address1: 'Cra 43A #18-95',
 		address2: null,
 		bankAccount: null,
-		notes: null,
+		notes: [],
 		hasAutoDocument: false,
 		isEmployee: false
 	});
@@ -354,10 +367,10 @@ test("an employee's document is Manager's and Admin's, and never left empty", as
 });
 
 test('an edit logs only the changed attributes key, old and new', async () => {
-	const id = await fixture.contact({ ...withAccount, notes: 'Llamar tarde' });
+	const id = await fixture.contact({ ...withAccount, email: 'luz@gmail.com' });
 	await updateContact(
 		db,
-		{ ...withAccount, notes: 'Llamar tarde', bank_account: 'Daviplata 1', id },
+		{ ...withAccount, email: 'luz@gmail.com', bank_account: 'Daviplata 1', id },
 		MANAGER
 	);
 	const edit = database.prepare("select before, after from events where action = 'EDITED'").all();

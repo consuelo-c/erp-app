@@ -10,17 +10,20 @@
 	import { formatPesos } from '$lib/format';
 	import { discountLabel } from '$lib/orders';
 	import { QUOTE_STATE_LABELS, TRANSPORTED_BY_LABELS } from '$lib/labels';
+	import NoteThread from '../../NoteThread.svelte';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
 
 	// The order detail's order without its trips or its money: client, event, validity, notes,
 	// products, totals. «Editar» and «Convertir en pedido» show while it can be edited: an expired
 	// quote is converted by renewing it first, and the conversion page says why.
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const quote = $derived(data.quote);
 	const id = $derived(String(quote.id));
 	const isOpen = $derived(null === quote.allows.edit);
+
+	let isAddNoteOpen = $state(false);
 
 	// «Copiar enlace del cliente», in every state: the link is copied, never shown; the notice clears
 	// itself. An expired quote's link opens «ya no está disponible»; a converted one's, its order.
@@ -70,7 +73,9 @@
 			label: 'Convertir en pedido',
 			icon: 'file-check',
 			href: `${resolve('/pedidos/nuevo')}?cotizacion=${id}`
-		}
+		},
+		// In any state: an expired or converted quote still takes a nota.
+		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
 	]);
 </script>
 
@@ -144,9 +149,9 @@
 		<li><span>Válida hasta</span><span>{formatLongDay(quote.validUntil)}</span></li>
 	</ul>
 
-	{#if quote.notes}
+	{#if quote.clientNotes}
 		<h2 class="section-title">Notas</h2>
-		<p class="notes">{quote.notes}</p>
+		<p class="notes">{quote.clientNotes}</p>
 	{/if}
 
 	<h2 class="section-title">Productos ({quote.items.length})</h2>
@@ -186,6 +191,13 @@
 			<span>{formatPesos(quote.quoteTotal)}</span>
 		</li>
 	</ul>
+
+	<NoteThread
+		notes={quote.notes}
+		bind:isAddOpen={isAddNoteOpen}
+		addMessage={form?.addNoteMessage}
+		changeMessage={form?.changeNoteMessage}
+	/>
 
 	{#if copyNotice}
 		<p class="copy-notice" role="status">{copyNotice}</p>

@@ -27,3 +27,13 @@ WHERE '' <> trim(coalesce(`trips`.`body`, ''))
 ORDER BY `orders`.`id`, `trips`.`position`;
 --> statement-breakpoint
 UPDATE `orders` SET `delivery_attributes` = json_remove(`delivery_attributes`, '$.notes'), `pickup_attributes` = json_remove(`pickup_attributes`, '$.notes');
+--> statement-breakpoint
+-- Each contact's notes become a nota on it, by the contact's last editor on its last change.
+INSERT INTO `notes` (`entity_type`, `entity_id`, `body`, `employee_id`, `created_at`, `created_by`, `updated_at`, `updated_by`)
+SELECT 'CONTACT', `contacts`.`id`, json_extract(`contacts`.`attributes`, '$.notes'), `users`.`employee_id`, `contacts`.`updated_at`, `contacts`.`updated_by`, `contacts`.`updated_at`, `contacts`.`updated_by`
+FROM `contacts`
+LEFT JOIN `users` ON `users`.`username` = `contacts`.`updated_by`
+WHERE '' <> trim(coalesce(json_extract(`contacts`.`attributes`, '$.notes'), ''))
+ORDER BY `contacts`.`id`;
+--> statement-breakpoint
+UPDATE `contacts` SET `attributes` = json_remove(`attributes`, '$.notes') WHERE json_type(`attributes`, '$.notes') IS NOT NULL;

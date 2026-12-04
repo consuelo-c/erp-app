@@ -4,7 +4,7 @@ import type { Role } from '$lib/roles';
 import type { Actor } from '$lib/server/actor';
 import { load as loadList } from './+page.server';
 import { actions as newActions, load as loadNew } from './nueva/+page.server';
-import { load as loadDetail } from './[id]/+page.server';
+import { actions as detailActions, load as loadDetail } from './[id]/+page.server';
 import { actions as editActions, load as loadEdit } from './[id]/editar/+page.server';
 import { load as loadTimeline } from './[id]/historial/+page.server';
 import { GET as getChange } from './[id]/historial/[evento]/+server';
@@ -28,7 +28,9 @@ test('WAREHOUSE and DRIVER get the no-permission screen on every route under /co
 			loadPrintout,
 			getChange,
 			newActions.default,
-			editActions.default
+			editActions.default,
+			detailActions.agregarNota,
+			detailActions.cambiarNota
 		];
 		for (const handler of handlers) {
 			await expect(

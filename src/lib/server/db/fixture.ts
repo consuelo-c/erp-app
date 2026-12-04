@@ -241,8 +241,7 @@ async function editContact({ db }: Context, { id, changes, actor }: Edit): Promi
 		email: current.email,
 		address_1: current.address1,
 		address_2: current.address2,
-		bank_account: current.bankAccount,
-		notes: current.notes
+		bank_account: current.bankAccount
 	});
 	const form = { id, ...typed, labels: current.labels, ...changes };
 	savedId('editContact', await updateContact(db, form, actor));

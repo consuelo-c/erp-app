@@ -6,6 +6,7 @@ import { addDays } from '$lib/datetime';
 import { getQuoteState, QUOTE_STATE_SQL } from '$lib/quotes';
 import { POLICIES } from '$lib/roles';
 import { messageRefusal } from '../result';
+import { addNote } from './notes';
 import { cancelOrder, convertQuote, getOrder } from './orders';
 import {
 	createQuote,
@@ -593,6 +594,17 @@ test('the detail names the lines whose product was deactivated since: they stay 
 	const quote = await getQuoteDetail(db, id, SALES);
 	expect([quote?.inactiveProductIds, quote?.items.length]).toEqual([[ROUND_TABLE], 3]);
 	expect(await getQuoteDetail(db, 99, SALES)).toBeNull();
+});
+
+test('the detail returns «Notas internas», newest first, signed by their author', async () => {
+	const id = await fixture.quote(quote1043);
+	expect((await getQuoteDetail(db, id, SALES))?.notes).toEqual([]);
+	await addNote(db, { subject: 'QUOTE', id, text: 'Pidió precio especial' }, SALES);
+	await addNote(db, { subject: 'QUOTE', id, text: 'Llamar el lunes' }, MANAGER);
+	expect((await getQuoteDetail(db, id, SALES))?.notes).toMatchObject([
+		{ text: 'Llamar el lunes', author: 'manager', canChange: false },
+		{ text: 'Pidió precio especial', author: 'sales', canChange: true }
+	]);
 });
 
 test('the timeline lists created, edited and converted, newest first, without before or after', async () => {

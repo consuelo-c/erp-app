@@ -1,8 +1,8 @@
 -- Sample data, development only: stock for the catalog products it uses and a retired chair, a few
--- contacts, five employees, a login per role on four of them, their punches from 10 to 18 October
--- 2026, fifty-five orders between 1 and 18 October (the brief's three among them), three counts, the
--- orders' and standalone cash movements (two deposits in December), twenty-two entregas de
--- efectivo, six quotes, and three cuentas de cobro. Its lines and counts name catalog.sql's
+-- contacts (four with a nota), five employees, a login per role on four of them, their punches from
+-- 10 to 18 October 2026, fifty-five orders between 1 and 18 October (the brief's three among them),
+-- three counts, the orders' and standalone cash movements (two deposits in December), twenty-two
+-- entregas de efectivo, six quotes, and three cuentas de cobro. Its lines and counts name catalog.sql's
 -- products, so it runs after it.
 -- `npm run db:seed` loads it into the local D1 after settings-defaults.sql and catalog.sql;
 -- deploy.yml never applies it. Idempotent: a product whose name exists, a contact whose document
@@ -92,10 +92,10 @@ WHERE NOT EXISTS (SELECT 1 FROM products WHERE name = 'Silla Rimax');
 INSERT INTO contacts (phone, full_name, document_id, labels, attributes, created_at, created_by, updated_at, updated_by)
 SELECT column1, column2, column3, column4, column5, unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES
-	('573104428890', 'Luz Marina Restrepo', '1036452118', '[]', '{"email":"luzmarina.r@gmail.com","address_1":"Cra 43A #18-95, El Poblado","address_2":"Salón Social Torre Verde, piso 2","notes":"Prefiere que lo llamen después de las 2"}'),
+	('573104428890', 'Luz Marina Restrepo', '1036452118', '[]', '{"email":"luzmarina.r@gmail.com","address_1":"Cra 43A #18-95, El Poblado","address_2":"Salón Social Torre Verde, piso 2"}'),
 	('573007712043', 'Jorge Iván Betancur', '@7Q2M9KXA', '["BANNED"]', '{}'),
 	('573119085512', 'Wilson Muñoz', '98552017', '["TRANSPORTER"]', '{"bank_account":"Nequi 311 908 5512"}'),
-	('573125557788', 'Paula Andrea Ríos', '@3HWD8RNE', '["DECORATOR"]', '{"notes":"Arreglos florales y centros de mesa"}'),
+	('573125557788', 'Paula Andrea Ríos', '@3HWD8RNE', '["DECORATOR"]', '{}'),
 	('13055550142', 'Emily Carter', '@C5VB0PZT', '[]', '{"email":"emily.carter@example.com"}'),
 	('573006152290', 'Diana Zuluaga', '@4MZT7QJD', '[]', '{"address_1":"Calle 10 Sur #50-120, El Poblado","address_2":"Club Campestre Las Palmas, salón Orquídea"}'),
 	('573128904417', 'Carolina Gómez Vélez', '1152203874', '[]', '{"address_1":"Cra 81 #34-56, Belén","address_2":"Unidad Altos del Rodeo, salón comunal"}'),
@@ -105,14 +105,28 @@ FROM (VALUES
 	('573164420981', 'Beatriz Elena Ochoa', '42889016', '[]', '{"address_1":"Vereda El Chuscal km 3, Envigado","address_2":"Finca Villa Carmen, portón blanco después del puente"}'),
 	('573105549217', 'Juan Camilo Arbeláez', '@2RXF6HMB', '[]', '{"address_1":"Cra 45 #75 Sur-30, Sabaneta","address_2":"Casa 14, conjunto Cañaveral"}'),
 	('573122268804', 'Hernán Darío Zapata', '15387620', '["TRANSPORTER"]', '{"bank_account":"Bancolombia ahorros 245-118903-41"}'),
-	('573137724518', 'Sebastián Mejía', '1017234590', '["WAITER"]', '{"bank_account":"Nequi 313 772 4518","notes":"Trae su propio uniforme"}'),
+	('573137724518', 'Sebastián Mejía', '1017234590', '["WAITER"]', '{"bank_account":"Nequi 313 772 4518"}'),
 	('573158841203', 'Valentina Arango', '1037619844', '["WEDDING_PLANNER"]', '{"email":"valentina@arangoeventos.co"}'),
-	('573176630492', 'Mateo Londoño', '1020456781', '["BARISTA","BARTENDER"]', '{"notes":"Coctelería y estación de café"}'),
+	('573176630492', 'Mateo Londoño', '1020456781', '["BARISTA","BARTENDER"]', '{}'),
 	('573189952074', 'Natalia Cardona', '43987125', '["BARISTA"]', '{}'),
 	('576045765100', 'Postobón S.A.', '8909039395', '[]', '{}')
 ) AS sample
 WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
 ON CONFLICT (document_id) DO NOTHING;
+
+-- Their remarks are notas, one each, signed by system; one whose contact and text exist is skipped.
+INSERT INTO notes (entity_type, entity_id, body, created_at, created_by, updated_at, updated_by)
+SELECT 'CONTACT', contacts.id, sample.column2, unixepoch(), 'system', unixepoch(), 'system'
+FROM (VALUES
+	('1036452118', 'Prefiere que lo llamen después de las 2'),
+	('@3HWD8RNE', 'Arreglos florales y centros de mesa'),
+	('1017234590', 'Trae su propio uniforme'),
+	('1020456781', 'Coctelería y estación de café')
+) AS sample
+JOIN contacts ON contacts.document_id = sample.column1
+WHERE NOT EXISTS (
+	SELECT 1 FROM notes WHERE entity_type = 'CONTACT' AND entity_id = contacts.id AND body = sample.column2
+);
 
 -- Two clients who wrote from WhatsApp: Mayra hid her number behind a username, so she has only that
 -- and an automatic document, as «Cliente nuevo» leaves it; Daniela gave both.
