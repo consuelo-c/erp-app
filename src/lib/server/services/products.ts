@@ -190,7 +190,7 @@ const SELECT_PRODUCT = `select ${PRODUCT_COLUMNS} from products`;
 
 // Every write to `total_quantity` (create, edit, count, incident, their reversals) logs it in its
 // event's `after`: the latest such event, or the creation for a seeded product with none.
-const SELECT_LISTED_PRODUCT = `select ${PRODUCT_COLUMNS}, coalesce((select max(events.created_at) from events where events.entity_type = 'PRODUCT' and events.entity_id = products.id and json_extract(events.after, '$.total_quantity') is not null), products.created_at) as quantity_updated_at, ${hasNotesSql('PRODUCT', 'products.id')} as has_notes from products`;
+const SELECT_LISTED_PRODUCT = `select ${PRODUCT_COLUMNS}, coalesce((select max(events.created_at) from events where events.entity_type = 'PRODUCT' and events.entity_id = products.id and json_extract(events.after, '$.total_quantity') is not null), products.created_at) as quantity_updated_at, ${hasNotesSql('PRODUCT')} as has_notes from products`;
 
 function toProduct(row: ProductRow): Product {
 	const attributes = productAttributesSchema.parse(JSON.parse(row.attributes));

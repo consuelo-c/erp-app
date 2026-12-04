@@ -961,6 +961,36 @@ test('a past edit of the peso discount still reads', async () => {
 	]);
 });
 
+test("a past edit of a trip, logged with the trip's old notes, still reads", async () => {
+	const fixture = createFixture();
+	const id = await fixture.order();
+	// Before notas, an edit logged the whole trip, its driver's notes included.
+	const trip = (address: string, notes: string | null) =>
+		JSON.stringify({
+			method: 'COMPANY_DELIVERY',
+			time: null,
+			address_1: address,
+			address_2: null,
+			carrier: null,
+			notes
+		});
+	fixture.database
+		.prepare(
+			`insert into events (entity_type, entity_id, action, actor_username, actor_kind, before, after,
+			created_at) values ('ORDER', ?, 'EDITED', 'sales', 'user', ?, ?, 0)`
+		)
+		.run(
+			id,
+			JSON.stringify({ delivery_attributes: trip('Calle 10', null) }),
+			JSON.stringify({ delivery_attributes: trip('Calle 12', 'Portería 3') })
+		);
+	const edit = { order: id, event: await editedEventId(fixture.db, 'ORDER') };
+	expect(await getOrderChange(fixture.db, edit, SALES)).toEqual([
+		{ label: 'Dirección de entrega', change: 'Calle 10 → Calle 12' },
+		{ label: 'Notas de la entrega', change: '— → Portería 3' }
+	]);
+});
+
 test('a stored replacement cost that is not whole pesos above zero fails on read', async () => {
 	const fixture = createFixture();
 	const id = await fixture.product({ name: 'Silla Tiffany' });

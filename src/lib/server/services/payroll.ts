@@ -190,10 +190,15 @@ type Period = {
 	extraHours: { start: string; end: string };
 };
 
-export type PayrollWeek = Period & {
+/** A settlement without its notas: everything the receipt may print. */
+type PrintedDraft = Omit<Draft, 'notes'>;
+
+type OpenedWeek<Settlement> = Period & {
 	employees: { id: number; fullName: string; position: string }[];
-	draft: Draft | null;
+	draft: Settlement | null;
 };
+
+export type PayrollWeek = OpenedWeek<Draft>;
 
 // What a draft keeps between saves: the quantities, the three typed amounts and their descriptions.
 type Entries = {
@@ -438,9 +443,9 @@ function pickEmployee(employees: Employee[], input: EmployeeChoice): Employee | 
 
 function toDraft(
 	run: Computed,
-	details: Omit<Draft, keyof Computed | 'parameters'>,
+	details: Omit<PrintedDraft, keyof Computed | 'parameters'>,
 	settings: PayrollSettings
-): Draft {
+): PrintedDraft {
 	return {
 		...details,
 		earnings: run.earnings.map((line) => ({
@@ -474,6 +479,23 @@ export async function openWeek(
 	actor: Actor | null
 ): Promise<PayrollWeek | null> {
 	requireRole(actor, POLICIES.payroll);
+	const opened = await openPrintedWeek(db, input, actor);
+	if (null === opened || null === opened.draft) {
+		return null === opened ? null : { ...opened, draft: null };
+	}
+	const { runId } = opened.draft;
+	// Notas are written on the run: none until its first save.
+	const notes =
+		null === runId ? [] : await readNotes(db, { subject: 'PAYROLL_RUN', id: runId }, actor);
+	return { ...opened, draft: { ...opened.draft, notes } };
+}
+
+async function openPrintedWeek(
+	db: D1Database,
+	input: EmployeeChoice & { week: unknown },
+	actor: Actor | null
+): Promise<OpenedWeek<PrintedDraft> | null> {
+	requireRole(actor, POLICIES.payroll);
 	const period = findPeriod(input.week);
 	const employees = (await listEmployees(db, actor)).filter((each) => worksDuring(each, period));
 	const options = employees.map(({ id, fullName, position }) => ({ id, fullName, position }));
@@ -487,12 +509,12 @@ export async function openWeek(
 	return {
 		...period,
 		employees: options,
-		draft: await buildDraft(db, { employee, period }, actor)
+		draft: await buildDraft(db, { employee, period })
 	};
 }
 
 export type Receipt = Period & {
-	draft: Draft;
+	draft: PrintedDraft;
 	payment: Payment;
 	company: CompanySettings;
 };
@@ -510,7 +532,7 @@ export async function getReceipt(
 	actor: Actor | null
 ): Promise<Receipt | MissingReceipt> {
 	const [opened, company] = await Promise.all([
-		openWeek(db, input, actor),
+		openPrintedWeek(db, input, actor),
 		readSettings(db, COMPANY_SETTINGS)
 	]);
 	if (null === opened) {
@@ -528,9 +550,8 @@ export async function getReceipt(
 
 async function buildDraft(
 	db: D1Database,
-	{ employee, period }: { employee: Employee; period: Period },
-	actor: Actor
-): Promise<Draft> {
+	{ employee, period }: { employee: Employee; period: Period }
+): Promise<PrintedDraft> {
 	const [settings, row, proposal, days] = await Promise.all([
 		readSettings(db, PAYROLL_SETTINGS),
 		findRun(db, employee.id, period.periodStart),
@@ -553,27 +574,23 @@ async function buildDraft(
 	const run =
 		'PAID' === row.status ? readStored(row) : calculate(readEntries(row, context.derived), context);
 	const saved = { weekNumber: Number(row.week_number), paymentDate: String(row.payment_date) };
-	const stored = await readRunState(db, row, actor);
+	const stored = await readRunState(db, row);
 	return toDraft(run, { ...details, ...saved, ...stored }, settings);
 }
 
-type RunState = Pick<Draft, 'status' | 'isSaved' | 'payment' | 'runId' | 'notes'>;
+type RunState = Pick<Draft, 'status' | 'isSaved' | 'payment' | 'runId'>;
 
 const UNSAVED: RunState = {
 	status: 'DRAFT',
 	isSaved: false,
 	payment: null,
-	runId: null,
-	notes: []
+	runId: null
 };
 
-// A saved run's state: its payment, once paid, and its notas.
-async function readRunState(db: D1Database, row: RunRow, actor: Actor): Promise<RunState> {
-	const [payment, notes] = await Promise.all([
-		findPayment(db, row),
-		readNotes(db, { subject: 'PAYROLL_RUN', id: row.id }, actor)
-	]);
-	return { status: row.status, isSaved: true, payment, runId: row.id, notes };
+// A saved run's state: its payment, once paid.
+async function readRunState(db: D1Database, row: RunRow): Promise<RunState> {
+	const payment = await findPayment(db, row);
+	return { status: row.status, isSaved: true, payment, runId: row.id };
 }
 
 type MovementRow = {

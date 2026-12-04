@@ -2,10 +2,10 @@ import { error, fail } from '@sveltejs/kit';
 import { getTodaysDate } from '$lib/datetime';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
+import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
 import { getDb } from '$lib/server/platform';
 import type { SaveResult } from '$lib/server/result';
 import { endEmployment, getEmployee, rehire, updateEmployee } from '$lib/server/services/employees';
-import { addNote, changeNote } from '$lib/server/services/notes';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 export const load: PageServerLoad = async ({ locals, platform, params }) => {
@@ -41,21 +41,12 @@ export const actions: Actions = {
 		requireRole(event.locals.user, POLICIES.employees);
 		return submit(event, rehire);
 	},
-	agregarNota: async ({ locals, params, platform, request }) => {
-		requireRole(locals.user, POLICIES.employees);
-		const { text } = Object.fromEntries(await request.formData());
-		const input = { subject: 'EMPLOYEE', id: params.id, text };
-		const result = await addNote(getDb(platform), input, locals.user);
-		return result.ok
-			? { noteAdded: true }
-			: fail(400, { addNoteMessage: result.errors.text ?? result.message });
+	agregarNota: async (event) => {
+		requireRole(event.locals.user, POLICIES.employees);
+		return addNoteAction(event, { subject: 'EMPLOYEE', id: event.params.id });
 	},
-	cambiarNota: async ({ locals, platform, request }) => {
-		requireRole(locals.user, POLICIES.employees);
-		const { note_id, text } = Object.fromEntries(await request.formData());
-		const result = await changeNote(getDb(platform), { noteId: note_id, text }, locals.user);
-		return result.ok
-			? { noteChanged: true }
-			: fail(400, { changeNoteMessage: result.errors.text ?? result.message });
+	cambiarNota: async (event) => {
+		requireRole(event.locals.user, POLICIES.employees);
+		return changeNoteAction(event);
 	}
 };

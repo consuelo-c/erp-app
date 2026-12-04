@@ -779,7 +779,7 @@ async function listEntries(db: D1Database, where: Clause): Promise<CashBookRow[]
 				cash_movements.entity_id, cash_movements.attributes,
 				cash_movements.receipt_number, cash_movements.created_by, cash_movements.created_at,
 				payroll_runs.week_number, contacts.full_name,
-				${hasNotesSql('CASH_MOVEMENT', 'cash_movements.id')} as has_notes
+				${hasNotesSql('CASH_MOVEMENT')} as has_notes
 			from cash_movements
 			left join payroll_runs on cash_movements.entity_type = 'PAYROLL_RUN' and payroll_runs.id = cash_movements.entity_id
 			left join employees on employees.id = payroll_runs.employee_id

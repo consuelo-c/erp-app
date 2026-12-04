@@ -124,7 +124,7 @@ function selectTrips(direction: Direction, windows: Window[]) {
 		.join(' or ');
 	const sql = `select id, status, has_incident,
 		${MODIFIED_AFTER_STAGING_AT} is not null as modified_after_staging,
-		${hasNotesSql('ORDER', 'orders.id')} as has_notes,
+		${hasNotesSql('ORDER')} as has_notes,
 		client_attributes, '${direction}' as direction,
 		${direction}_date as date, ${direction}_attributes as trip,
 		json_extract(${direction}_attributes, '$.time') as time,

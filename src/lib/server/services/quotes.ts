@@ -487,7 +487,7 @@ export async function listQuotes(
 		.prepare(
 			`select id, json_extract(client_attributes, '$.name') as client_name, event_date,
 			valid_until, order_id, quote_total, transport_cost,
-			${hasNotesSql('QUOTE', 'quotes.id')} as has_notes
+			${hasNotesSql('QUOTE')} as has_notes
 			from quotes where ${where} order by id desc limit ? offset ?`
 		)
 		.bind(...params, QUOTES_PAGE_SIZE, offset)
