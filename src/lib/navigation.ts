@@ -99,6 +99,11 @@ const MENU: MenuParent[] = [
 				href: resolve('/reportes/subalquiler'),
 				policy: 'subrental'
 			},
+			{
+				label: 'Alistar (Prod por fecha)',
+				href: resolve('/reportes/alistar'),
+				policy: 'productsToReady'
+			},
 			{ label: 'Auditoría', href: resolve('/reportes/auditoria'), policy: 'reports' }
 		]
 	},
@@ -187,7 +192,8 @@ export type BarSlot = { label: string; icon: IconName; href: string };
 /** The bottom bar before «Más»: each slot is the first of its choices the login can open. */
 const BAR: BarSlot[][] = [
 	[{ label: 'Despachos', icon: 'truck', href: resolve('/despachos') }],
-	[{ label: 'Horas', icon: 'clock', href: resolve('/horas') }]
+	[{ label: 'Horas', icon: 'clock', href: resolve('/horas') }],
+	[{ label: 'Alistar', icon: 'clipboard-list', href: resolve('/reportes/alistar') }]
 ];
 
 /** The login's bar slots; a slot it can open none of is left out, and the bar is shorter. */

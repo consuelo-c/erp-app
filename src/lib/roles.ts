@@ -41,6 +41,7 @@ export const POLICIES = {
 	overrideClosedDate: ['ADMIN'],
 	reports: ['ADMIN', 'MANAGER'],
 	subrental: ['ADMIN', 'MANAGER', 'SALES'],
+	productsToReady: ['ADMIN', 'MANAGER', 'SALES', 'WAREHOUSE', 'DRIVER'],
 	cashBookLink: ['ADMIN', 'MANAGER']
 } as const satisfies Record<string, readonly Role[]>;
 
