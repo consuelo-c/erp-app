@@ -47,6 +47,7 @@ import {
 	type MoneyStatement
 } from './order-money';
 import { queryAvailability, type Availability } from './inventory';
+import { readNotes, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import { listTransporters, readBankAccount, searchClause, type Transporter } from './contacts';
 import {
@@ -1209,7 +1210,9 @@ export const CANCELLED_FROM_SQL = `(select json_extract(cancelled.before, '$.sta
 	order by cancelled.id desc limit 1)`;
 
 /** The order with its money: the statement is the only reading of it. */
-export type OrderDetail = Order & {
+export type OrderDetail = Omit<Order, 'notes'> & {
+	// STUB: #840 moves the order's internal text into its notas and removes this.
+	internalNotes: Order['notes'];
 	/** The deposits net of their refunds, for the payment entry's state; never rendered as a row. */
 	depositHeld: number;
 	/** The money statement: the only reading of the order's money. */
@@ -1221,6 +1224,8 @@ export type OrderDetail = Order & {
 	modifiedAfterStagingAt: number | null;
 	/** What the actor may do with it; Despachos ignores it. */
 	allows: OrderAllows;
+	/** «Notas internas», newest first: Despachos' offline copy carries them too. */
+	notes: Note[];
 };
 
 // Staged from PICKED on.
@@ -1400,21 +1405,23 @@ export async function getOrderDetail(
 		return null;
 	}
 	const orderId = parsedId.data;
-	const [row, payments, cancellation, money, extensions, modifiedAfterStagingAt] =
+	const [row, payments, cancellation, money, extensions, modifiedAfterStagingAt, notes] =
 		await Promise.all([
 			findRow(db, orderId),
 			findPayments(db, orderId),
 			findCancellation(db, orderId),
 			findDetailMoney(db, orderId),
 			findExtensions(db, orderId),
-			findModifiedAfterStagingAt(db, orderId)
+			findModifiedAfterStagingAt(db, orderId),
+			readNotes(db, { subject: 'ORDER', id: orderId }, actor)
 		]);
 	if (null === row || null === money) {
 		return null;
 	}
-	const order = toOrder(row);
-	const linked = { payments, cancellation, extensions, modifiedAfterStagingAt };
-	return { ...order, ...money, ...linked, allows: allowsFor(actor, order) };
+	const { notes: internalNotes, ...order } = toOrder(row);
+	const linked = { payments, cancellation, extensions, modifiedAfterStagingAt, notes };
+	const allows = allowsFor(actor, { ...order, notes: internalNotes });
+	return { ...order, internalNotes, ...money, ...linked, allows };
 }
 
 /**
@@ -1491,7 +1498,7 @@ type PaymentInput = z.output<typeof paymentInputSchema>;
 type TripCarrier = { trip: TripKind; carrier: Carrier };
 
 /** The carriers an order pays, by trip: one when both trips go with the same one. */
-function carriersOf(order: Order): TripCarrier[] {
+function carriersOf(order: Omit<Order, 'notes'>): TripCarrier[] {
 	const trips: [TripKind, Carrier | null][] = [
 		['DELIVERY', order.delivery.carrier],
 		['PICKUP', order.pickup.carrier]
@@ -1832,7 +1839,7 @@ export type PaymentOptions = { clientBankAccount: string | null; carriers: Payab
 
 export async function getPaymentOptions(
 	db: D1Database,
-	order: Order,
+	order: Omit<Order, 'notes'>,
 	actor: Actor | null
 ): Promise<PaymentOptions> {
 	requireRole(actor, POLICIES.recordsPayments);

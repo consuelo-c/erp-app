@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
 import { getContact, updateContact } from '$lib/server/services/contacts';
 import { reportIncident } from '$lib/server/services/incidents';
+import { getOrderDetail } from '$lib/server/services/orders';
 import {
 	actions as quoteEditActions,
 	load as loadQuoteEdit
@@ -15,7 +16,7 @@ import ConversionPage from '../nuevo/+page.svelte';
 import { actions as editActions, load as loadEdit } from './editar/+page.server';
 import EditPage from './editar/+page.svelte';
 import { actions as extensionActions } from './extension/+page.server';
-import { load } from './+page.server';
+import { actions as detailActions, load } from './+page.server';
 import Page from './+page.svelte';
 
 // The detail reads its notices from the URL the form's redirect leaves.
@@ -308,4 +309,50 @@ test('a Vetado client warns under «Cliente» when a quote loads, edited or conv
 	const post = { locals: { user: SALES }, platform: { env: { DB: db } }, request };
 	const saved = () => quoteEditActions.default({ ...post, params: { id: String(quote) } } as never);
 	expect(await locationAfter(saved)).toBe(`/cotizaciones/${quote}?guardado`);
+});
+
+// A dialog's post to the detail's own action, as SALES.
+function postToDetail(action: 'agregarNota' | 'cambiarNota', id: number, fields: object) {
+	const body = new URLSearchParams(fields as Record<string, string>);
+	const event = {
+		locals: { user: SALES },
+		params: { id: String(id) },
+		platform: { env: { DB: db } },
+		request: new Request('http://localhost', { method: 'POST', body })
+	};
+	return detailActions[action](event as never);
+}
+
+test('«Notas internas» is the last section, empty until a nota is added, also on a cancelled order', async () => {
+	const id = await newOrder({ status: 'CANCELLED' });
+	const empty = withoutComments(await detailAt(id, ''));
+	expect(empty).toContain('Notas internas (0)');
+	expect(empty).toContain('Sin notas. Solo las ve el equipo.');
+	expect(empty).toContain('Agregar nota');
+	expect(await postToDetail('agregarNota', id, { text: 'Llamó a aplazar' })).toEqual({
+		noteAdded: true
+	});
+	const html = withoutComments(await detailAt(id, ''));
+	expect(html).toContain('Notas internas (1)');
+	expect(html).toContain('Llamó a aplazar');
+	expect(html).toMatch(/sales · [^<]*·\s*<button[^>]*>\s*Cambiar/);
+	expect(html.lastIndexOf('section-title')).toBe(
+		html.indexOf('Notas internas') - 'section-title">'.length
+	);
+});
+
+test("a blank nota is the dialog's message; only its author is offered «Cambiar»", async () => {
+	const id = await newOrder();
+	expect(await postToDetail('agregarNota', id, { text: ' ' })).toMatchObject({
+		status: 400,
+		data: { addNoteMessage: 'Escribe la nota' }
+	});
+	await postToDetail('agregarNota', id, { text: 'Faltan copas' });
+	const [note] = (await getOrderDetail(db, id, MANAGER))?.notes ?? [];
+	expect(note.canChange).toBe(false);
+	expect(
+		await postToDetail('cambiarNota', id, { note_id: String(note.id), text: 'Faltan 12 copas' })
+	).toEqual({
+		noteChanged: true
+	});
 });

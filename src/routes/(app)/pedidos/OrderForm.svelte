@@ -175,7 +175,10 @@
 		const { delivery: trip, pickup: back } = saved;
 		return {
 			// A $0 transport shows blank, as the server's default.
-			draft: { ...draftFrom(saved, isClientBanned), transport: pesosOf(saved.transportCost) },
+			draft: {
+				...draftFrom({ ...saved, notes: saved.internalNotes }, isClientBanned),
+				transport: pesosOf(saved.transportCost)
+			},
 			eventDate: saved.eventDate,
 			deliveryDate: saved.deliveryDate,
 			pickupDate: saved.pickupDate,

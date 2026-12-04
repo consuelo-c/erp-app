@@ -435,3 +435,27 @@ export const cashHandovers = sqliteTable(
 		check('cash_handovers_amount', sql`${table.amount} >= 0`)
 	]
 );
+
+// Notas: dated remarks on a record, each signed by its author. Linked like `events`, by entity_type
+// + entity_id with no foreign key. A table, not the record's JSON: two people adding at once would
+// lose one in a read-modify-write, an order's EDITED event would count as «modified after staging»,
+// and cash movements and paid payrolls must not be rewritten. `employee_id` is the author when the
+// login has an employee, `created_by` the login's username; «editada» when updated_at ≠ created_at.
+export const notes = sqliteTable(
+	'notes',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		entityType: text('entity_type').notNull(),
+		entityId: integer('entity_id').notNull(),
+		body: text('body').notNull(),
+		employeeId: integer('employee_id').references(() => employees.id),
+		...auditColumns
+	},
+	(table) => [
+		index('notes_entity').on(table.entityType, table.entityId),
+		check(
+			'notes_entity_type',
+			sql`${table.entityType} IN ('CONTACT', 'ORDER', 'QUOTE', 'EMPLOYEE', 'PRODUCT', 'PAYROLL_RUN', 'CASH_MOVEMENT')`
+		)
+	]
+);
