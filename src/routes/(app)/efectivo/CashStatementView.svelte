@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import Card from '$lib/components/Card.svelte';
 	import { formatShortDay } from '$lib/datetime';
 	import { formatBalance, formatPesos, formatSignedPesos } from '$lib/format';
@@ -12,7 +11,7 @@
 
 	// A person's envelope, the same whoever reads it: what they were left with at their latest
 	// entrega or cuadre, each line since with its rows, and «Tiene»; then the company's «Depósitos
-	// por devolver» as guidance, and for the drawer the report of earlier entregas.
+	// por devolver» as guidance.
 	interface Props {
 		statement: CashStatement;
 		name: string;
@@ -35,10 +34,6 @@
 	function lineAmount({ isOutgoing, total }: StatementLine): string {
 		return formatBalance(isOutgoing ? -total : total);
 	}
-
-	const historyHref = $derived(
-		`${resolve('/(app)/reportes/efectivo')}?${new URLSearchParams({ persona: String(statement.employeeId) })}`
-	);
 </script>
 
 <Card>
@@ -88,13 +83,6 @@
 	</div>
 	<p class="meta">Los depósitos en efectivo que la empresa debe devolver a sus clientes.</p>
 </div>
-
-{#if null === statement.allows.history}
-	<p>
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- historyHref builds it with resolve() -->
-		<a href={historyHref}>Ver entregas anteriores</a>
-	</p>
-{/if}
 
 <style>
 	.card-label {

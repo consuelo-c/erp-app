@@ -9,23 +9,31 @@
 	import type { PageProps } from './$types';
 
 	// One person's envelope, the same for every role, and where the cash they bring in is recorded.
-	// The drawer's «Cuadrar» is in the «…» menu.
+	// The drawer's «Cuadrar» and «Ver entregas anteriores», the Efectivo report filtered by the person,
+	// are in the «…» menu.
 	let { data }: PageProps = $props();
 
 	const employeeId = $derived(String(data.person.employeeId));
+	const allows = $derived(data.statement.allows);
+	const hasMenu = $derived(null === allows.count || null === allows.history);
 </script>
 
 <svelte:head>
 	<title>{data.person.name} · Efectivo por entregar · Banquetes Consuelo C</title>
 </svelte:head>
 
-{#snippet countMenu()}
+{#snippet menu()}
 	<ActionMenu
 		actions={[
-			{
+			null === allows.count && {
 				label: 'Cuadrar',
 				icon: 'wallet',
 				href: resolve('/(app)/efectivo/[persona]/cuadre', { persona: employeeId })
+			},
+			null === allows.history && {
+				label: 'Ver entregas anteriores',
+				icon: 'receipt',
+				href: `${resolve('/(app)/reportes/efectivo')}?${new URLSearchParams({ persona: employeeId })}`
 			}
 		]}
 	/>
@@ -36,7 +44,7 @@
 		<ScreenHeader
 			title={data.person.name}
 			backHref={resolve('/(app)/efectivo')}
-			actions={null === data.statement.allows.count ? countMenu : undefined}
+			actions={hasMenu ? menu : undefined}
 		/>
 	{/snippet}
 
