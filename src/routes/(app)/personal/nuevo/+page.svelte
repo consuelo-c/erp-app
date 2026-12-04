@@ -225,6 +225,14 @@
 		<Field label="Fecha de ingreso" id="start" hint="Abre el primer período de trabajo.">
 			<Input id="start" name="start" type="date" value={value('start') || data.today} required />
 		</Field>
+		<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
+			<textarea
+				id="note"
+				name="note"
+				rows="3"
+				placeholder="Ej. Pide permiso los viernes en la tarde"
+				value={value('note')}></textarea>
+		</Field>
 	</form>
 
 	<div class="screen__action">

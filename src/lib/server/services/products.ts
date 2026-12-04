@@ -7,6 +7,7 @@ import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { fold } from '$lib/format';
+import { firstNoteStatements, readNotes, type Note } from './notes';
 
 /** Fixed, like the CHECK on `products.category`: a new category is a code change. */
 export const CATEGORIES = [
@@ -168,9 +169,13 @@ const productSchema = z
 
 type ParsedProduct = z.output<typeof productSchema>;
 
-// Typed only on creation: after that only incidents, their reversals and counts change it.
+// Typed only on creation: after that only incidents, their reversals and counts change it. «Nota»
+// becomes the product's first nota, never part of its row.
 const newProductSchema = productSchema.and(
-	z.object({ total_quantity: wholeNumberSchema('Escribe la cantidad total') })
+	z.object({
+		total_quantity: wholeNumberSchema('Escribe la cantidad total'),
+		note: z.string().optional()
+	})
 );
 
 const idSchema = z.object({ id: z.coerce.number().int().positive() });
@@ -302,14 +307,20 @@ export async function listVariantGroups(
 	return results;
 }
 
+/** The product as its screen reads it, with «Notas internas» newest first. */
+export type ProductDetail = Product & { notes: Note[] };
+
 export async function getProduct(
 	db: D1Database,
 	id: number,
 	actor: Actor | null
-): Promise<Product | null> {
+): Promise<ProductDetail | null> {
 	requireRole(actor, POLICIES.manageProducts);
-	const row = await findRow(db, id);
-	return null === row ? null : toProduct(row);
+	const [row, notes] = await Promise.all([
+		findRow(db, id),
+		readNotes(db, { subject: 'PRODUCT', id }, actor)
+	]);
+	return null === row ? null : { ...toProduct(row), notes };
 }
 
 export async function createProduct(
@@ -332,7 +343,8 @@ export async function createProduct(
 		actor,
 		values: { ...parsed.data.columns, total_quantity: parsed.data.total_quantity }
 	});
-	const results = await batchUnlessDuplicateVariant(db, statements);
+	const firstNote = firstNoteStatements(db, { subject: 'PRODUCT', text: parsed.data.note }, actor);
+	const results = await batchUnlessDuplicateVariant(db, [...statements, ...firstNote]);
 	if (null === results) {
 		return DUPLICATE_VARIANT;
 	}

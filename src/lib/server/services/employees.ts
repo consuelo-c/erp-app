@@ -8,6 +8,7 @@ import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 import { containing } from '../query';
+import { firstNoteStatements, readNotes, type Note } from './notes';
 import {
 	capitalizeName,
 	documentIdSchema,
@@ -116,7 +117,9 @@ const createSchema = detailsSchema.extend({
 		.string()
 		.optional()
 		.transform((value) => (value ? Number(value) : undefined))
-		.pipe(z.number().int().positive().optional())
+		.pipe(z.number().int().positive().optional()),
+	// Becomes the employee's first nota, never part of its attributes.
+	note: z.string().optional()
 });
 const updateSchema = detailsSchema.extend({ id: idSchema });
 const endSchema = z.object({ id: idSchema, end: z.iso.date('Escoge la fecha de retiro') });
@@ -163,14 +166,20 @@ export async function listEmployees(db: D1Database, actor: Actor | null): Promis
 		);
 }
 
+/** The employee as its screen reads it, with «Notas internas» newest first. */
+export type EmployeeDetail = Employee & { notes: Note[] };
+
 export async function getEmployee(
 	db: D1Database,
 	id: number,
 	actor: Actor | null
-): Promise<Employee | null> {
+): Promise<EmployeeDetail | null> {
 	requireRole(actor, POLICIES.employees);
-	const row = await findRow(db, id);
-	return null === row ? null : toEmployee(row);
+	const [row, notes] = await Promise.all([
+		findRow(db, id),
+		readNotes(db, { subject: 'EMPLOYEE', id }, actor)
+	]);
+	return null === row ? null : { ...toEmployee(row), notes };
 }
 
 type CandidateRow = {
@@ -298,18 +307,25 @@ export async function createEmployee(
 	if (!parsed.success) {
 		return invalid(parsed.error);
 	}
-	const { contact_id, phone, whatsapp, full_name, document_id, start, ...details } = parsed.data;
+	const { contact_id, phone, whatsapp, full_name, document_id, start, note, ...details } =
+		parsed.data;
 	const { picked, refusal } = await pickedContact(db, contact_id);
 	const taken = refusal ?? (await documentTakenRefusal(db, document_id, picked?.id ?? 0));
 	if (null !== taken) {
 		return taken;
 	}
 	const attributes = attributesJson({ ...details, employment: [{ start, end: null }] });
+	const contact = contactWrite(db, actor, {
+		picked,
+		contact: { phone, whatsapp, full_name, document_id }
+	});
 	const results = await db.batch([
-		...contactWrite(db, actor, { picked, contact: { phone, whatsapp, full_name, document_id } }),
-		...employeeInsert(db, actor, { documentId: document_id, attributes })
+		...contact,
+		...employeeInsert(db, actor, { documentId: document_id, attributes }),
+		...firstNoteStatements(db, { subject: 'EMPLOYEE', text: note }, actor)
 	]);
-	return { ok: true, id: results.at(-2)!.meta.last_row_id };
+	// The employee's insert comes right after its contact's statements.
+	return { ok: true, id: results[contact.length].meta.last_row_id };
 }
 
 type ContactColumns = {

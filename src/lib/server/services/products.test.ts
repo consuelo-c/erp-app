@@ -61,7 +61,8 @@ test('creating stores digits only and writes a PRODUCT / CREATED event', async (
 		replacementCost: null,
 		rentalPrice: 8000,
 		totalQuantity: 120,
-		isActive: true
+		isActive: true,
+		notes: []
 	});
 	expect(events()).toMatchObject([{ entity_type: 'PRODUCT', action: 'CREATED', before: null }]);
 });
@@ -326,4 +327,15 @@ test('a change of replacement cost is logged in the product EDITED event', async
 	expect(edited).toMatchObject({ entity_type: 'PRODUCT', action: 'EDITED' });
 	expect(JSON.parse(String(edited.before))).toEqual({ 'attributes.replacement_cost': 95000 });
 	expect(JSON.parse(String(edited.after))).toEqual({ 'attributes.replacement_cost': 110000 });
+});
+
+test("the create form's «Nota» is the product's first nota; a blank one adds none", async () => {
+	const id = await product({ ...chair, note: ' Lote con 3 sillas despicadas ' });
+	expect((await getProduct(db, id, MANAGER))?.notes).toMatchObject([
+		{ text: 'Lote con 3 sillas despicadas', author: 'manager', editedAt: null }
+	]);
+	const blank = await product({ ...golden, note: '' });
+	expect((await getProduct(db, blank, MANAGER))?.notes).toEqual([]);
+	const [stored] = database.prepare('select attributes from products where id = ?').all(id);
+	expect(String(stored.attributes)).not.toContain('note');
 });

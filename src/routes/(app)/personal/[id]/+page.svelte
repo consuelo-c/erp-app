@@ -15,6 +15,7 @@
 	import { formatIdNumber, formatPesos } from '$lib/format';
 	import { formatPhone } from '$lib/phone';
 	import { formatWhatsapp } from '$lib/whatsapp';
+	import NoteThread from '../../NoteThread.svelte';
 	import WhatsappField from '../../WhatsappField.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { PageProps } from './$types';
@@ -28,12 +29,14 @@
 
 	let endOpen = $state(false);
 	let rehireOpen = $state(false);
+	let isAddNoteOpen = $state(false);
 
 	// The header's «…» menu: ending the current period, or starting a new one once it's ended.
 	const menuActions: MenuAction[] = $derived([
 		employee.isEmployed
 			? { label: 'Terminar contrato', icon: 'user-x', onclick: () => (endOpen = true) }
-			: { label: 'Reingresar', icon: 'user-plus', onclick: () => (rehireOpen = true) }
+			: { label: 'Reingresar', icon: 'user-plus', onclick: () => (rehireOpen = true) },
+		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
 	]);
 
 	// After a failed save the fields come back with what was typed.
@@ -214,6 +217,13 @@
 			<Button type="submit" form="rehire">Reingresar</Button>
 		{/snippet}
 	</Modal>
+
+	<NoteThread
+		notes={employee.notes}
+		bind:isAddOpen={isAddNoteOpen}
+		addMessage={form?.addNoteMessage}
+		changeMessage={form?.changeNoteMessage}
+	/>
 
 	<div class="screen__action">
 		<Button type="submit" form="save">Guardar cambios</Button>
