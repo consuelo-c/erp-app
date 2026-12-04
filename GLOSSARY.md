@@ -79,7 +79,7 @@ The manager or admin counting a person's cash. The difference with «Tiene» is 
 _Avoid_: arqueo, conciliación
 
 **Vendido**:
-What the company sold in a period: the totals of the orders whose party falls in it, paid or not, cancelled ones left out. Split into rental and transport.
+What the company sold in a period: the totals of the orders whose delivery falls in it, paid or not, cancelled ones left out. Split into rental and transport.
 _Avoid_: ventas, facturado
 
 **Recaudado**:
@@ -141,6 +141,14 @@ An hour worked past the jornada, by day or at night; on a Sunday or festivo it's
 _Avoid_: recargo
 
 ## Audit
+
+**Nota**:
+A dated remark left on a record (a contact, order, quote, employee, product, payroll or cash movement), signed with the employee who wrote it, or with the login's username when no employee is behind it. A record holds any number of them; the client never sees them. Only its author can change it, and only for three days after writing it; nobody deletes one.
+_Avoid_: comment, the driver's note
+
+**Observaciones para el cliente**:
+The one text on a **Priced document** that its client reads, on their page and on the printout. It follows a quote into its order; a **Nota** never does.
+_Avoid_: client notes, nota
 
 **Event**:
 The record of one change to a record, or one access to the app, by whom and when: what was saved, never edited or deleted. Listed in the «Auditoría» report; never the client's party, which is what «evento» means to the company's staff and clients.
