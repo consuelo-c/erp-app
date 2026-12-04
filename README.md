@@ -340,7 +340,7 @@ Then check in the browser at `https://app.consueloc.com`.
 
 ## Back up the database
 
-The `.github/workflows/backup-d1.yml` workflow exports the production database, `consueloc-erp-db`, to a plain SQL file and uploads it to the private R2 bucket `consueloc-erp-arch`. It uses the same `CLOUDFLARE_API_TOKEN` secret as the deploy, and the account ID in `wrangler.jsonc`.
+The `.github/workflows/backup-d1.yml` workflow exports the production database, `consueloc-erp-db`, to a SQL file, compresses it with gzip, and uploads it to the private R2 bucket `consueloc-erp-arch`. It uses the same `CLOUDFLARE_API_TOKEN` secret as the deploy, and the account ID in `wrangler.jsonc`.
 
 ### When it runs
 
@@ -352,15 +352,17 @@ gh workflow run backup-d1.yml --ref main --repo consuelo-c/erp-app
 gh run watch --exit-status --repo consuelo-c/erp-app
 ```
 
-A failed export or upload fails the run, and GitHub emails the failure. A failed export never uploads.
+A failed export, compression or upload fails the run, and GitHub emails the failure. A failed export or compression never uploads.
 
 ### Where the dumps live
 
 Each run uploads one object to `consueloc-erp-arch` under `backups/d1/`, named after the database and the run's UTC time, so the keys sort by time:
 
 ```text
-backups/d1/consueloc-erp-db-2026-11-25T08-00-00Z.sql
+backups/d1/consueloc-erp-db-2026-11-25T08-00-00Z.sql.gz
 ```
+
+Older dumps are plain `.sql`: restore them without the `gunzip` step. The lifecycle rule removes them too.
 
 Retention is the R2 lifecycle rule `d1-backups`: every object under the `backups/d1/` prefix, manual runs included, is deleted 60 days after it's uploaded. The workflow never deletes anything. The rule is already live on `consueloc-erp-arch`; on a new bucket, re-create it with:
 
@@ -374,10 +376,11 @@ npx wrangler r2 bucket lifecycle list consueloc-erp-arch
 
 ### Restore a dump
 
-Wrangler can't list R2 objects, so find the key of the dump to restore in the dashboard (_R2 -> `consueloc-erp-arch` -> `backups/d1/`_), or from a run's log in _Actions -> Back up D1_. Download it:
+Wrangler can't list R2 objects, so find the key of the dump to restore in the dashboard (_R2 -> `consueloc-erp-arch` -> `backups/d1/`_), or from a run's log in _Actions -> Back up D1_. Download and decompress it:
 
 ```bash
-npx wrangler r2 object get consueloc-erp-arch/backups/d1/consueloc-erp-db-2026-11-25T08-00-00Z.sql --file dump.sql --remote
+npx wrangler r2 object get consueloc-erp-arch/backups/d1/consueloc-erp-db-2026-11-25T08-00-00Z.sql.gz --file dump.sql.gz --remote
+gunzip dump.sql.gz
 ```
 
 Then load it into an **empty** database: the dump creates the tables, so it fails on a database that already has them.
