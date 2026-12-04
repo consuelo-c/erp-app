@@ -1,6 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { addDays } from '$lib/datetime';
 import type { Actor } from '../actor';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { logIn } from './auth';
@@ -1015,18 +1016,19 @@ describe('getProfitAndLoss', () => {
 		});
 	});
 
-	type Sold = { eventDate: string; status: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' };
+	type Sold = { deliveryDate: string; status: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' };
 
-	// An order of one line worth `items`, with its discount's percentage and transport, its trips on
-	// its event day.
+	// An order of one line worth `items`, with its discount's percentage and transport, delivered on
+	// `deliveryDate` for an event two days later, so a period on the event would count other orders.
 	async function soldOn(
-		{ eventDate, status }: Sold,
+		{ deliveryDate, status }: Sold,
 		[items, discountPercent, transport]: number[]
 	) {
+		const eventDate = addDays(deliveryDate, 2);
 		return fixture.order({
 			status,
 			event_date: eventDate,
-			delivery_date: eventDate,
+			delivery_date: deliveryDate,
 			pickup_date: eventDate,
 			order_items: [{ product_id: await fixture.product(), qty: 1, unit_price: items }],
 			discount_percent: discountPercent,
@@ -1034,12 +1036,12 @@ describe('getProfitAndLoss', () => {
 		});
 	}
 
-	test('Vendido is the orders with their event in the period, paid or not, cancelled left out, split exactly', async () => {
-		await soldOn({ eventDate: '2026-11-01', status: 'CONFIRMED' }, [1_000_000, 10, 150_000]);
-		await soldOn({ eventDate: '2026-11-30', status: 'COMPLETED' }, [2_300_000, 0, 200_000]);
-		await soldOn({ eventDate: '2026-11-15', status: 'CANCELLED' }, [5_000_000, 0, 300_000]);
-		await soldOn({ eventDate: '2026-10-31', status: 'COMPLETED' }, [700_000, 0, 0]);
-		await soldOn({ eventDate: '2026-12-01', status: 'CONFIRMED' }, [700_000, 0, 0]);
+	test('Vendido is the orders delivered in the period, paid or not, cancelled left out, split exactly', async () => {
+		await soldOn({ deliveryDate: '2026-11-01', status: 'CONFIRMED' }, [1_000_000, 10, 150_000]);
+		await soldOn({ deliveryDate: '2026-11-30', status: 'COMPLETED' }, [2_300_000, 0, 200_000]);
+		await soldOn({ deliveryDate: '2026-11-15', status: 'CANCELLED' }, [5_000_000, 0, 300_000]);
+		await soldOn({ deliveryDate: '2026-10-31', status: 'COMPLETED' }, [700_000, 0, 0]);
+		await soldOn({ deliveryDate: '2026-12-01', status: 'CONFIRMED' }, [700_000, 0, 0]);
 
 		const report = await getProfitAndLoss(db, NOVEMBER, MANAGER);
 

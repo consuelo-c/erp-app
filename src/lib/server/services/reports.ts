@@ -413,7 +413,7 @@ export type ProfitAndLoss = {
 	};
 	/** Income plus expenses: only money that came in or went out, so it matches Caja. */
 	result: number;
-	/** Vendido: orders with their event in the period, cancelled ones left out, paid or not. */
+	/** Vendido: orders delivered in the period, cancelled ones left out, paid or not. */
 	sold: { count: number; rental: number; transport: number; total: number };
 	/**
 	 * Pérdidas: what incidents reported in the period cost, at today's Costo de reposición, whoever
@@ -496,7 +496,7 @@ async function sumSold(db: D1Database, from: string, to: string): Promise<Profit
 		.prepare(
 			`select count(*) as count, coalesce(sum(order_total - transport_cost), 0) as rental,
 				coalesce(sum(transport_cost), 0) as transport, coalesce(sum(order_total), 0) as total
-			from orders where event_date between ? and ? and status <> 'CANCELLED'`
+			from orders where delivery_date between ? and ? and status <> 'CANCELLED'`
 		)
 		.bind(from, to)
 		.first<ProfitAndLoss['sold']>();

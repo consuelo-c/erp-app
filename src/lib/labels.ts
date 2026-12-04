@@ -12,12 +12,7 @@ import type {
 	ResponsibleParty
 } from './server/services/incidents';
 import type { InventoryCountStatus } from './server/services/inventory';
-import type {
-	DeliveryMethod,
-	DeliveryPeriod,
-	OrderStatus,
-	ReturnMethod
-} from './server/services/orders';
+import type { DeliveryMethod, OrderStatus, ReturnMethod } from './server/services/orders';
 import type { Category } from './server/services/products';
 import type { QuoteStateFilter } from './server/services/quotes';
 import type { EventAction, EventEntityType } from './server/services/reports';
@@ -123,13 +118,6 @@ export const TRANSPORTED_BY_LABELS: Record<TransportedBy, string> = {
 export const CLIENT_TRANSPORTED_BY_LABELS: Record<TransportedBy, string> = {
 	COMPANY: 'Entrega y recogida en su evento',
 	CLIENT: 'Recoge y devuelve en la bodega'
-};
-
-export const DELIVERY_PERIOD_LABELS: Record<DeliveryPeriod, string> = {
-	TODAY: 'Hoy',
-	THIS_WEEK: 'Esta semana',
-	NEXT_WEEK: 'La semana entrante',
-	ALL: 'Todas'
 };
 
 // Despachos' tiles, short enough for five in a row at 360px: which way the products go, under its
