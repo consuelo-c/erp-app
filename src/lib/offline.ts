@@ -11,6 +11,7 @@ import {
 } from './dispatch';
 import type { DispatchDay } from './server/services/dispatch';
 import type { OrderDetail } from './server/services/orders';
+import type { ProductsToReady } from './server/services/reports';
 
 /**
  * An endpoint's JSON, or null when there's no network. Only a failed fetch means offline: an HTTP
@@ -94,10 +95,12 @@ export function saveDispatchCache(cache: DispatchCache): void {
 }
 
 // Without a session the phone keeps no clients' data: offline, nothing else would stop it showing.
-// The checklists and the filters go with it: they're the same phone's notes on the same list.
+// The checklists and the filters go with it: they're the same phone's notes on the same list. So
+// does Alistar's copy, which names clients too.
 export function clearDispatchCache(): void {
 	try {
 		localStorage.removeItem(DISPATCH_CACHE_KEY);
+		localStorage.removeItem(PRODUCTS_TO_READY_CACHE_KEY);
 		localStorage.removeItem(CHECKLIST_KEY);
 		localStorage.removeItem(DISPATCH_FILTERS_KEY);
 	} catch {
@@ -186,5 +189,51 @@ export function saveDispatchFilters(filters: DispatchFilters): void {
 		localStorage.setItem(DISPATCH_FILTERS_KEY, JSON.stringify(filters));
 	} catch {
 		// Not kept this time: the tiles still filter until a reload.
+	}
+}
+
+// Alistar with no signal: the last report loaded with signal, whatever its range or day, saved
+// apart from Despachos' so neither overwrites the other.
+export const PRODUCTS_TO_READY_CACHE_KEY = 'alistar';
+
+/** Shown when there's no network and no copy of Alistar's. */
+export const NO_PRODUCTS_TO_READY_CACHE_MESSAGE = 'No hay datos descargados de Alistar';
+
+// ponytail: as Despachos', the envelope is checked and the report trusted as this app wrote it.
+const productsToReadyCacheSchema = z.object({
+	from: z.iso.date(),
+	to: z.iso.date(),
+	capturedAt: z.number().int(),
+	report: z.custom<ProductsToReady>((report) => {
+		const { totals, days } = (report ?? {}) as Partial<ProductsToReady>;
+		return Array.isArray(totals) && Array.isArray(days);
+	})
+});
+
+export type ProductsToReadyCache = z.infer<typeof productsToReadyCacheSchema>;
+
+/** The saved copy, with no "today" check: the last one is shown whatever its date. */
+export function readProductsToReadyCache(raw: string | null): ProductsToReadyCache | null {
+	try {
+		const cache = productsToReadyCacheSchema.safeParse(JSON.parse(raw ?? 'null'));
+		return cache.success ? cache.data : null;
+	} catch {
+		return null;
+	}
+}
+
+export function loadProductsToReadyCache(): ProductsToReadyCache | null {
+	try {
+		return readProductsToReadyCache(localStorage.getItem(PRODUCTS_TO_READY_CACHE_KEY));
+	} catch {
+		return null;
+	}
+}
+
+export function saveProductsToReadyCache(cache: ProductsToReadyCache): void {
+	try {
+		localStorage.setItem(PRODUCTS_TO_READY_CACHE_KEY, JSON.stringify(cache));
+	} catch {
+		// No copy this time: the next load with signal tries again.
 	}
 }

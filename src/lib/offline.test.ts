@@ -6,9 +6,11 @@ import {
 	DISPATCH_FILTERS_KEY,
 	fetchJson,
 	lineMark,
+	PRODUCTS_TO_READY_CACHE_KEY,
 	readChecklist,
 	readDispatchCache,
-	readDispatchFilters
+	readDispatchFilters,
+	readProductsToReadyCache
 } from './offline';
 
 const cache = {
@@ -73,11 +75,12 @@ test('missing or malformed ticks are none', () => {
 	expect(readChecklist('{"1043":{"lines":"7:20"}}', '1043', 'CONFIRMED')).toEqual([]);
 });
 
-test('logging out clears the ticks and the filters with the copy', () => {
+test("logging out clears the ticks, the filters and Alistar's copy with Despachos'", () => {
 	const storage = new Map([
 		[DISPATCH_CACHE_KEY, JSON.stringify(cache)],
 		[CHECKLIST_KEY, checklists],
-		[DISPATCH_FILTERS_KEY, '{"directions":["PICKUPS"],"movers":["CLIENT"]}']
+		[DISPATCH_FILTERS_KEY, '{"directions":["PICKUPS"],"movers":["CLIENT"]}'],
+		[PRODUCTS_TO_READY_CACHE_KEY, JSON.stringify(toReady)]
 	]);
 	vi.stubGlobal('localStorage', { removeItem: (key: string) => storage.delete(key) });
 	clearDispatchCache();
@@ -103,4 +106,26 @@ test('a Phase 30, broken, unknown or missing value reads as every tile ticked', 
 	expect(readDispatchFilters('{"directions":')).toEqual(every);
 	expect(readDispatchFilters('{"directions":["PICKUPS"],"movers":["TRUCK"]}')).toEqual(every);
 	expect(readDispatchFilters('{"directions":["ALL"],"movers":["CLIENT"]}')).toEqual(every);
+});
+
+const toReady = {
+	from: '2026-11-23',
+	to: '2026-11-29',
+	capturedAt: 1793020440,
+	report: { from: '2026-11-23', to: '2026-11-29', totals: [], days: [] }
+};
+
+test("Alistar's copy is returned whatever its range or date: the last one is all there is", () => {
+	expect(readProductsToReadyCache(JSON.stringify(toReady))).toEqual(toReady);
+});
+
+test("a missing or malformed copy of Alistar's is nothing", () => {
+	expect(readProductsToReadyCache(null)).toBeNull();
+	expect(readProductsToReadyCache('{"from":')).toBeNull();
+	expect(readProductsToReadyCache(JSON.stringify({ ...toReady, from: 'lunes' }))).toBeNull();
+	expect(readProductsToReadyCache(JSON.stringify({ ...toReady, capturedAt: null }))).toBeNull();
+	expect(readProductsToReadyCache(JSON.stringify({ ...toReady, report: null }))).toBeNull();
+	expect(
+		readProductsToReadyCache(JSON.stringify({ ...toReady, report: { totals: [] } }))
+	).toBeNull();
 });

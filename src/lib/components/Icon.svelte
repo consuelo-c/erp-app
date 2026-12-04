@@ -51,7 +51,8 @@
 		| 'user-check'
 		| 'user-x'
 		| 'user-plus'
-		| 'sticky-note';
+		| 'sticky-note'
+		| 'clipboard-list';
 
 	interface Props {
 		name: IconName;

@@ -13,7 +13,14 @@ import { advanceOrder, cancelOrder, getAvailability, type OrderStatus } from './
 import { openWeek, recordPayment } from './payroll';
 import { createProduct } from './products';
 import { issueReceivable, recordReceivablePayment } from './receivables';
-import { getAuditLog, getProfitAndLoss, getSubLending, type SubLending } from './reports';
+import {
+	getAuditLog,
+	getProductsToReady,
+	getProfitAndLoss,
+	getSubLending,
+	type ProductsToReady,
+	type SubLending
+} from './reports';
 import { updateHelp } from './settings';
 import type { SaveResult } from '../result';
 import { saveEmployeePunch } from './timesheets';
@@ -692,6 +699,235 @@ describe('getSubLending', () => {
 		expect(await refusedWith(WAREHOUSE)).toBe(403);
 		expect(await refusedWith(ADMIN)).toBeNull();
 		expect(await refusedWith(SALES)).toBeNull();
+	});
+});
+
+describe('getProductsToReady', () => {
+	type Delivery = {
+		lines: [productId: number, qty: number][];
+		date: string;
+		time?: string | null;
+		status?: OrderStatus;
+		client?: string;
+	};
+
+	// An order delivered on `date` at `time`, for a client of its own named `client`.
+	async function deliver({ lines, date, time = null, status = 'CONFIRMED', client }: Delivery) {
+		return fixture.order({
+			client_id: await fixture.contact({ full_name: client ?? 'Luz Marina Restrepo' }),
+			status,
+			event_date: date,
+			delivery_date: date,
+			pickup_date: addDays(date, 2),
+			delivery_attributes: { method: 'COMPANY_DELIVERY', time, address_1: 'Calle 10 # 43-12' },
+			order_items: lines.map(([productId, qty]) => ({
+				product_id: productId,
+				qty,
+				unit_price: 1000
+			}))
+		});
+	}
+
+	const WEEK = { from: '2026-11-23', to: '2026-11-29' };
+
+	test('totals first, then each delivery day with its products and the orders needing them', async () => {
+		const chairs = await fixture.product({ name: 'Silla Tiffany dorada' });
+		const glasses = await fixture.product({ name: 'Copa para vino tinto' });
+		const friday = await deliver({
+			lines: [
+				[chairs, 70],
+				[glasses, 100]
+			],
+			date: '2026-11-27',
+			time: '09:00',
+			client: 'Laura Gómez'
+		});
+		const saturday = await deliver({ lines: [[chairs, 50]], date: '2026-11-28' });
+
+		const report = await getProductsToReady(db, WEEK, WAREHOUSE);
+
+		expect(report).toEqual({
+			from: '2026-11-23',
+			to: '2026-11-29',
+			totals: [
+				{ key: `${glasses}`, name: 'Copa para vino tinto', qty: 100 },
+				{ key: `${chairs}`, name: 'Silla Tiffany dorada', qty: 120 }
+			],
+			days: [
+				{
+					date: '2026-11-27',
+					products: [
+						{
+							key: `${glasses}`,
+							name: 'Copa para vino tinto',
+							qty: 100,
+							orders: [{ orderId: friday, clientName: 'Laura Gómez', time: '09:00', qty: 100 }]
+						},
+						{
+							key: `${chairs}`,
+							name: 'Silla Tiffany dorada',
+							qty: 70,
+							orders: [{ orderId: friday, clientName: 'Laura Gómez', time: '09:00', qty: 70 }]
+						}
+					]
+				},
+				{
+					date: '2026-11-28',
+					products: [
+						{
+							key: `${chairs}`,
+							name: 'Silla Tiffany dorada',
+							qty: 50,
+							orders: [
+								{ orderId: saturday, clientName: 'Luz Marina Restrepo', time: null, qty: 50 }
+							]
+						}
+					]
+				}
+			]
+		});
+	});
+
+	function totalsOf(report: ProductsToReady): Record<string, number> {
+		return Object.fromEntries(report.totals.map(({ name, qty }) => [name, qty]));
+	}
+
+	test('opens on this week, Monday to Sunday', async () => {
+		vi.setSystemTime(bogota('2026-11-25T12:00:00'));
+		const chairs = await fixture.product({ name: 'Silla Tiffany dorada' });
+		await deliver({ lines: [[chairs, 1]], date: '2026-11-23' });
+		await deliver({ lines: [[chairs, 10]], date: '2026-11-29' });
+		await deliver({ lines: [[chairs, 100]], date: '2026-11-30' });
+
+		const report = await getProductsToReady(db, { from: '', to: null }, DRIVER);
+
+		expect(report).toMatchObject({ from: '2026-11-23', to: '2026-11-29' });
+		expect(totalsOf(report)).toEqual({ 'Silla Tiffany dorada': 11 });
+	});
+
+	test('a range counts its first and last days; Hasta before Desde is the same range, swapped', async () => {
+		const chairs = await fixture.product({ name: 'Silla Tiffany dorada' });
+		await deliver({ lines: [[chairs, 1]], date: '2026-11-26' });
+		await deliver({ lines: [[chairs, 10]], date: '2026-11-27' });
+		await deliver({ lines: [[chairs, 100]], date: '2026-11-28' });
+		await deliver({ lines: [[chairs, 1000]], date: '2026-11-29' });
+
+		const report = await getProductsToReady(db, { from: '2026-11-28', to: '2026-11-27' }, SALES);
+
+		expect(report).toMatchObject({ from: '2026-11-27', to: '2026-11-28' });
+		expect(totalsOf(report)).toEqual({ 'Silla Tiffany dorada': 110 });
+	});
+
+	test('only orders not yet delivered count: not delivered, cancelled or completed ones, nor quotes', async () => {
+		const chairs = await fixture.product({ name: 'Silla Tiffany dorada' });
+		const counted: OrderStatus[] = ['CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY'];
+		const left: OrderStatus[] = ['DELIVERED', 'OUT_FOR_PICKUP', 'COMPLETED', 'CANCELLED'];
+		for (const status of [...counted, ...left]) {
+			await deliver({ lines: [[chairs, 1]], date: '2026-11-27', status });
+		}
+		await fixture.quote({
+			event_date: '2026-11-27',
+			quote_items: [{ product_id: chairs, qty: 500, unit_price: 1000 }]
+		});
+
+		const report = await getProductsToReady(db, WEEK, MANAGER);
+
+		expect(totalsOf(report)).toEqual({ 'Silla Tiffany dorada': counted.length });
+	});
+
+	test('the totals are the sum of the days', async () => {
+		const chairs = await fixture.product({ name: 'Silla Tiffany dorada' });
+		const tables = await fixture.product({ name: 'Mesa redonda 10 puestos' });
+		await deliver({ lines: [[chairs, 70]], date: '2026-11-24' });
+		await deliver({
+			lines: [
+				[chairs, 30],
+				[tables, 8]
+			],
+			date: '2026-11-26'
+		});
+		await deliver({ lines: [[tables, 2]], date: '2026-11-28' });
+
+		const report = await getProductsToReady(db, WEEK, MANAGER);
+
+		expect(totalsOf(report)).toEqual({
+			'Silla Tiffany dorada': 100,
+			'Mesa redonda 10 puestos': 10
+		});
+		expect(report.days.map(({ date, products }) => [date, products.map(({ qty }) => qty)])).toEqual(
+			[
+				['2026-11-24', [70]],
+				['2026-11-26', [8, 30]],
+				['2026-11-28', [2]]
+			]
+		);
+	});
+
+	test('«Otro producto» lines group by their typed name', async () => {
+		const otherLine = (name: string, qty: number) => ({
+			product_id: -1,
+			name,
+			qty,
+			unit_price: 1000
+		});
+		for (const [name, qty] of [
+			['Aguardiente', 12],
+			['Hielo', 5],
+			['Aguardiente', 3]
+		] as const) {
+			await fixture.order({
+				event_date: '2026-11-27',
+				delivery_date: '2026-11-27',
+				pickup_date: '2026-11-28',
+				order_items: [otherLine(name, qty)]
+			});
+		}
+
+		const report = await getProductsToReady(db, WEEK, MANAGER);
+
+		expect(report.totals).toEqual([
+			{ key: 'otro:Aguardiente', name: 'Aguardiente', qty: 15 },
+			{ key: 'otro:Hielo', name: 'Hielo', qty: 5 }
+		]);
+	});
+
+	test('products by name, accents aside; orders by delivery time, none last, then by number', async () => {
+		const chairs = await fixture.product({ name: 'Silla Tiffany dorada' });
+		const vase = await fixture.product({ name: 'Ánfora decorativa' });
+		const glasses = await fixture.product({ name: 'copa para vino tinto' });
+		const noTime = await deliver({ lines: [[chairs, 1]], date: '2026-11-27' });
+		const afternoon = await deliver({ lines: [[chairs, 2]], date: '2026-11-27', time: '15:00' });
+		const morning = await deliver({
+			lines: [
+				[chairs, 3],
+				[glasses, 1],
+				[vase, 1]
+			],
+			date: '2026-11-27',
+			time: '09:00'
+		});
+		const alsoMorning = await deliver({ lines: [[chairs, 4]], date: '2026-11-27', time: '09:00' });
+
+		const [day] = (await getProductsToReady(db, WEEK, MANAGER)).days;
+
+		expect(day.products.map(({ name }) => name)).toEqual([
+			'Ánfora decorativa',
+			'copa para vino tinto',
+			'Silla Tiffany dorada'
+		]);
+		expect(day.products[2].orders.map(({ orderId }) => orderId)).toEqual([
+			morning,
+			alsoMorning,
+			afternoon,
+			noTime
+		]);
+	});
+
+	test('every role reads it', async () => {
+		for (const actor of [ADMIN, MANAGER, SALES, WAREHOUSE, DRIVER]) {
+			await expect(getProductsToReady(db, WEEK, actor)).resolves.toMatchObject(WEEK);
+		}
+		await expect(getProductsToReady(db, WEEK, null)).rejects.toSatisfy(isHttpError);
 	});
 });
 

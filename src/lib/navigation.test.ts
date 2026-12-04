@@ -26,7 +26,7 @@ test('ADMIN sees the whole tree, in its order', () => {
 		'Contactos',
 		'Pagos/Efectivo: Cuentas de cobro, Movimiento, Efectivo por entregar',
 		'Nómina: Nómina, Horas, Logins',
-		'Reportes: Planilla horas, Movimientos caja, Entregas de efectivo, Pérdidas y ganancias, Subalquiler, Auditoría',
+		'Reportes: Planilla horas, Movimientos caja, Entregas de efectivo, Pérdidas y ganancias, Subalquiler, Alistar (Prod por fecha), Auditoría',
 		'Configuración: Nómina, Festivos, Ayuda, Términos, Etiquetas',
 		'Ayuda'
 	]);
@@ -41,13 +41,14 @@ test('each role sees only what it opens; two roles see the union', () => {
 		'Contactos',
 		'Pagos/Efectivo: Cuentas de cobro, Efectivo por entregar',
 		'Nómina: Horas',
-		'Reportes: Subalquiler',
+		'Reportes: Subalquiler, Alistar (Prod por fecha)',
 		'Ayuda'
 	]);
 	expect(outline(getMenu(['WAREHOUSE']))).toEqual([
 		'Despachos',
 		'Productos/Inventario: Nuevo conteo',
 		'Nómina: Horas',
+		'Reportes: Alistar (Prod por fecha)',
 		'Ayuda'
 	]);
 	expect(outline(getMenu(['DRIVER']))).toEqual([
@@ -55,6 +56,7 @@ test('each role sees only what it opens; two roles see the union', () => {
 		'Productos/Inventario: Nuevo conteo',
 		'Pagos/Efectivo: Efectivo por entregar',
 		'Nómina: Horas',
+		'Reportes: Alistar (Prod por fecha)',
 		'Ayuda'
 	]);
 	expect(outline(getMenu(['SALES', 'WAREHOUSE']))).toContain('Productos/Inventario: Nuevo conteo');
@@ -82,6 +84,14 @@ test('a parent without its own page, or one the login cannot open, opens its fir
 	expect(getMenu(['DRIVER']).find(({ label }) => 'Nómina' === label)?.href).toBe('/horas');
 });
 
+test('Reportes opens on Alistar for the warehouse and the driver, its only page for them', () => {
+	for (const role of ['WAREHOUSE', 'DRIVER'] as const) {
+		expect(getMenu([role]).find(({ label }) => 'Reportes' === label)?.href).toBe(
+			'/reportes/alistar'
+		);
+	}
+});
+
 test('the most specific path is the current page', () => {
 	const menu = getMenu(['ADMIN']);
 	expect(findCurrentHref(menu, '/horas/equipo')).toBe('/horas/equipo');
@@ -100,12 +110,17 @@ test('the most specific path is the current page', () => {
 	expect(findCurrentHref(getMenu(['SALES']), '/caja')).toBeUndefined();
 });
 
-test('the bar is Despachos · Horas for every login; a slot nobody opens goes', () => {
+test('the bar is Despachos · Horas · Alistar for every role; a slot nobody opens goes', () => {
 	const slots = (roles: Parameters<typeof getMenu>[0]) =>
 		getBarSlots(getMenu(roles)).map(({ label, href }) => `${label} ${href}`);
-	expect(slots(['ADMIN'])).toEqual(['Despachos /despachos', 'Horas /horas']);
-	expect(slots(['WAREHOUSE'])).toEqual(slots(['ADMIN']));
-	expect(slots(['SALES'])).toEqual(slots(['ADMIN']));
+	expect(slots(['ADMIN'])).toEqual([
+		'Despachos /despachos',
+		'Horas /horas',
+		'Alistar /reportes/alistar'
+	]);
+	for (const role of ['MANAGER', 'SALES', 'WAREHOUSE', 'DRIVER'] as const) {
+		expect(slots([role])).toEqual(slots(['ADMIN']));
+	}
 	expect(slots([])).toEqual(['Despachos /despachos', 'Horas /horas']);
 });
 

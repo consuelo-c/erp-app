@@ -3,7 +3,15 @@
 
 import { z } from 'zod';
 import { resolve } from '$app/paths';
-import { addDays, getDayStartInstant, getMonthRange, getTodaysDate } from '$lib/datetime';
+import {
+	addDays,
+	getDayStartInstant,
+	getMonthRange,
+	getTodaysDate,
+	getWeekStart
+} from '$lib/datetime';
+import { fold } from '$lib/format';
+import { isOtherProduct } from '$lib/orders';
 import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { eventFieldsSchema } from '../audit';
@@ -11,6 +19,7 @@ import { optional, paginate } from '../query';
 import { type CashConcept } from './cash';
 import { HELD_LINES_SQL } from './inventory';
 import { DAMAGE_CHARGED_SQL } from './order-money';
+import type { OrderStatus } from './orders';
 
 /** Every `events.entity_type` the app writes: Auditoría's «Registro». */
 export const EVENT_ENTITY_TYPES = [
@@ -366,6 +375,100 @@ export async function getSubLending(
 				second.missing - first.missing || first.name.localeCompare(second.name, 'es')
 		);
 	return { from, to, products };
+}
+
+/** An order needing a product on its delivery day, and how many. */
+export type ProductToReadyOrder = {
+	orderId: number;
+	clientName: string;
+	time: string | null;
+	qty: number;
+};
+
+/** A product and how many: a catalog one keyed by its id, an «Otro producto» by its typed name. */
+export type ProductToReady = { key: string; name: string; qty: number };
+
+export type ProductsToReady = {
+	from: string;
+	to: string;
+	/** The whole range's, by name. */
+	totals: ProductToReady[];
+	/** Each delivery day with something to ready, oldest first. */
+	days: {
+		date: string;
+		products: (ProductToReady & { orders: ProductToReadyOrder[] })[];
+	}[];
+};
+
+// Not yet delivered: what's still to be made ready. Later ones are out, and quotes hold nothing.
+const TO_READY_STATUSES = [
+	'CONFIRMED',
+	'PICKED',
+	'OUT_FOR_DELIVERY'
+] as const satisfies OrderStatus[];
+
+// One row per line, by day, then by time (none last), then by order.
+const TO_READY_SQL = `select orders.delivery_date as date, orders.id as orderId,
+		json_extract(orders.client_attributes, '$.name') as clientName,
+		json_extract(orders.delivery_attributes, '$.time') as time,
+		json_extract(item.value, '$.product_id') as productId,
+		json_extract(item.value, '$.name') as name,
+		cast(json_extract(item.value, '$.qty') as integer) as qty
+	from orders
+	join json_each(orders.order_items) as item
+	where orders.delivery_date between ?1 and ?2
+		and orders.status in (${TO_READY_STATUSES.map((status) => `'${status}'`).join(', ')})
+	order by orders.delivery_date, time is null, time, orders.id`;
+
+type ToReadyRow = ProductToReadyOrder & { date: string; productId: number; name: string };
+
+function productKey(row: ToReadyRow): string {
+	return isOtherProduct({ product_id: row.productId }) ? `otro:${row.name}` : `${row.productId}`;
+}
+
+function byFoldedName(first: { name: string }, second: { name: string }): number {
+	return fold(first.name).localeCompare(fold(second.name), 'es');
+}
+
+// Each product's rows summed, its name its first line's; an order's two lines of it, one order.
+function groupProducts(rows: ToReadyRow[]) {
+	return [...Map.groupBy(rows, productKey)]
+		.map(([key, productRows]) => {
+			const orders = [...Map.groupBy(productRows, (row) => row.orderId).values()].map(
+				(orderRows) => ({
+					orderId: orderRows[0].orderId,
+					clientName: orderRows[0].clientName,
+					time: orderRows[0].time,
+					qty: orderRows.reduce((sum, row) => sum + row.qty, 0)
+				})
+			);
+			const qty = orders.reduce((sum, order) => sum + order.qty, 0);
+			return { key, name: productRows[0].name, qty, orders };
+		})
+		.sort(byFoldedName);
+}
+
+/**
+ * Alistar: how many of each product the orders not yet delivered need, by delivery day, in a
+ * range of Bogotá dates, both included; this week by default. Quantities only, never stock.
+ */
+export async function getProductsToReady(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<ProductsToReady> {
+	requireRole(actor, POLICIES.productsToReady);
+	const parsed = subLendingSchema.parse(input ?? {});
+	const monday = getWeekStart(getTodaysDate());
+	// Hasta typed before Desde still means the days between them.
+	const [from, to] = [parsed.from ?? monday, parsed.to ?? addDays(monday, 6)].sort();
+	const { results } = await db.prepare(TO_READY_SQL).bind(from, to).all<ToReadyRow>();
+	const totals = groupProducts(results).map(({ key, name, qty }) => ({ key, name, qty }));
+	const days = [...Map.groupBy(results, (row) => row.date)].map(([date, dayRows]) => ({
+		date,
+		products: groupProducts(dayRows)
+	}));
+	return { from, to, totals, days };
 }
 
 // Missing or unreadable, the period is the current Bogotá month.

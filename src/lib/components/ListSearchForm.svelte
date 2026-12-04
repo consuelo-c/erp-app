@@ -6,11 +6,12 @@
 
 	// A list's one search form, always visible: the text and an icon-only «Buscar» on one row,
 	// «Desde» and «Hasta» below, then the list's own filters in `children`. A GET form, so a search
-	// is a URL. Both dates are always posted, an empty one meaning no bound.
+	// is a URL. Both dates are always posted, an empty one meaning no bound. Without `textLabel`,
+	// a report's range: only the dates, with «Buscar» beside them.
 	interface Props {
-		textLabel: string;
-		placeholder: string;
-		text: string | undefined;
+		textLabel?: string;
+		placeholder?: string;
+		text?: string;
 		from: string | undefined;
 		to: string | undefined;
 		children?: Snippet;
@@ -19,15 +20,21 @@
 	let { textLabel, placeholder, text, from, to, children }: Props = $props();
 </script>
 
+{#snippet submit()}
+	<button class="search-form__submit" type="submit" aria-label="Buscar" title="Buscar">
+		<Icon name="search" />
+	</button>
+{/snippet}
+
 <form class="search-form" method="GET" data-sveltekit-keepfocus data-sveltekit-noscroll>
-	<div class="search-form__row">
-		<Field label={textLabel} id="search-texto">
-			<Input id="search-texto" name="texto" type="search" {placeholder} value={text ?? ''} />
-		</Field>
-		<button class="search-form__submit" type="submit" aria-label="Buscar" title="Buscar">
-			<Icon name="search" />
-		</button>
-	</div>
+	{#if undefined !== textLabel}
+		<div class="search-form__row">
+			<Field label={textLabel} id="search-texto">
+				<Input id="search-texto" name="texto" type="search" {placeholder} value={text ?? ''} />
+			</Field>
+			{@render submit()}
+		</div>
+	{/if}
 	<div class="search-form__row">
 		<Field label="Desde" id="search-desde">
 			<Input id="search-desde" name="desde" type="date" value={from ?? ''} />
@@ -35,6 +42,7 @@
 		<Field label="Hasta" id="search-hasta">
 			<Input id="search-hasta" name="hasta" type="date" value={to ?? ''} />
 		</Field>
+		{#if undefined === textLabel}{@render submit()}{/if}
 	</div>
 	{@render children?.()}
 </form>
