@@ -1,3 +1,14 @@
+import { fold } from '$lib/format';
+
+/**
+ * Whether «Otro producto» leads the products picker's results: once the query starts with the whole
+ * word «otro», what's typed is the other product, even if a catalog name also contains it.
+ */
+export function leadsWithOtherProduct(query: string): boolean {
+	const folded = fold(query).trim();
+	return 'otro' === folded || folded.startsWith('otro ');
+}
+
 /**
  * A search's results by keyboard: the up and down arrows move the focus from the search into its
  * results and through them, and up from the first goes back to the search.
