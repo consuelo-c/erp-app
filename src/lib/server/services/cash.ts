@@ -10,6 +10,7 @@ import { requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert } from '../audit';
 import { containing, optional } from '../query';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
+import { firstNoteStatements, readNotes, type Note } from './notes';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
 export const CASH_CONCEPTS = [
@@ -54,7 +55,6 @@ export const movementAttributesSchema = z.object({
 	description: z.string().min(1).optional(),
 	bank_account: z.string().min(1).optional(),
 	other_method: z.string().min(1).optional(),
-	notes: z.string().min(1).optional(),
 	/** The employee whose Efectivo por entregar paid a cash expense: it comes off their tab. */
 	paid_by_employee_id: z.number().int().positive().optional(),
 	/**
@@ -179,6 +179,8 @@ const entryBase = z.object({
 	other_method: optionalText,
 	bank_account: optionalText,
 	movement_date: z.iso.date('Escoge la fecha'),
+	// The «Nota»: the movement's first nota, never part of its attributes. Registrar and its
+	// corrections write it; STUB: #844 writes a payment entry's.
 	notes: optionalText
 });
 
@@ -210,17 +212,28 @@ function toAttributes(
 		description: form.description,
 		other_method: 'OTHER' === form.payment_method ? form.other_method : undefined,
 		bank_account: isTransfer(form) ? form.bank_account : undefined,
-		notes: form.notes,
 		paid_by_employee_id: form.paid_by_employee_id
 	};
+}
+
+// The movement and its «Nota», one batch: the nota right after the movement's statements.
+function withFirstNote(
+	db: D1Database,
+	actor: Actor,
+	{ movement, note }: { movement: Movement; note: string | undefined }
+): D1PreparedStatement[] {
+	return [
+		...movementStatements(db, actor, movement),
+		...firstNoteStatements(db, { subject: 'CASH_MOVEMENT', text: note }, actor)
+	];
 }
 
 async function insertMovement(
 	db: D1Database,
 	actor: Actor,
-	movement: Movement
+	{ note, ...movement }: Movement & { note: string | undefined }
 ): Promise<SaveResult<{ id: number }>> {
-	const [inserted] = await db.batch(movementStatements(db, actor, movement));
+	const [inserted] = await db.batch(withFirstNote(db, actor, { movement, note }));
 	return { ok: true, id: inserted.meta.last_row_id };
 }
 
@@ -319,7 +332,8 @@ export async function recordMovement(
 		entity_type: null,
 		entity_id: null,
 		payee: form.data.payee,
-		attributes: toAttributes(form.data)
+		attributes: toAttributes(form.data),
+		note: form.data.notes
 	});
 }
 
@@ -456,7 +470,8 @@ export async function getOffsetOriginal(
 	input: unknown,
 	actor: Actor | null
 ): Promise<(MovementDetail & { paymentTotal: number }) | Refusal | null> {
-	const original = await getMovement(db, input, actor);
+	requireRole(actor, POLICIES.managesCash);
+	const original = await findDetail(db, input);
 	if (null === original) {
 		return null;
 	}
@@ -563,7 +578,7 @@ export async function recordOffset(
 		return invalid(form.error);
 	}
 	const statements = payment.map((original) =>
-		movementStatements(db, actor, toOffset(original, form.data))
+		withFirstNote(db, actor, { movement: toOffset(original, form.data), note: form.data.notes })
 	);
 	// ponytail: two corrections racing past the check: the UNIQUE on reverses_id rejects the second as a 500.
 	const results = await db.batch(statements.flat());
@@ -643,12 +658,11 @@ export type CashBookTotals = { inflow: number; outflow: number; net: number };
 
 type Clause = { sql: string; params: (string | number)[] };
 
-// Free text over who was paid or paid us, the description and the notes.
+// Free text over who was paid or paid us and the description; never the notas.
 function textClause(pattern: string): Clause {
 	const columns = [
 		'cash_movements.payee',
-		"json_extract(cash_movements.attributes, '$.description')",
-		"json_extract(cash_movements.attributes, '$.notes')"
+		"json_extract(cash_movements.attributes, '$.description')"
 	];
 	return {
 		sql: columns.map((column) => `${column} like ? escape '\\'`).join(' or '),
@@ -787,7 +801,6 @@ export type ReceiptReference = { amount: number; receiptNumber: number };
 export type MovementDetail = CashBookEntry & {
 	otherMethod: string | null;
 	bankAccount: string | null;
-	notes: string | null;
 	/** The movement this one offsets, and the one that offsets it: at most one of the two is set. */
 	reverses: ReceiptReference | null;
 	reversedBy: ReceiptReference | null;
@@ -820,7 +833,6 @@ function toDetail(row: DetailRow): MovementDetail {
 		employeeName: snapshot ? snapshotNameSchema.parse(snapshot).full_name : null,
 		otherMethod: attributes.other_method ?? null,
 		bankAccount: attributes.bank_account ?? null,
-		notes: attributes.notes ?? null,
 		reverses: toReference(row.original_amount, row.original_receipt_number),
 		reversedBy: toReference(row.correction_amount, row.correction_receipt_number),
 		settlement:
@@ -830,14 +842,24 @@ function toDetail(row: DetailRow): MovementDetail {
 	};
 }
 
+/** A movement as Caja's detail shows it, with «Notas internas» newest first. */
+export type MovementScreen = MovementDetail & { notes: Note[] };
+
 /** One movement's detail, or null when there's no such movement: a tampered id included. */
 export async function getMovement(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
-): Promise<MovementDetail | null> {
+): Promise<MovementScreen | null> {
 	requireRole(actor, POLICIES.managesCash);
-	return findDetail(db, input);
+	const movement = await findDetail(db, input);
+	if (null === movement) {
+		return null;
+	}
+	return {
+		...movement,
+		notes: await readNotes(db, { subject: 'CASH_MOVEMENT', id: movement.id }, actor)
+	};
 }
 
 async function findDetail(db: D1Database, input: unknown): Promise<MovementDetail | null> {

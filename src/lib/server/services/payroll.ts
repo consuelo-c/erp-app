@@ -36,6 +36,7 @@ import {
 	type PaymentMethod
 } from './cash';
 import { getEmployee, listEmployees, type Employee } from './employees';
+import { readNotes, type Note } from './notes';
 import {
 	COMPANY_SETTINGS,
 	readSettings,
@@ -162,6 +163,10 @@ export type Draft = {
 	employeeBankAccount: string | null;
 	// Paid only: the movement recorded, and who the settlement was for when it was paid.
 	payment: Payment | null;
+	// The saved settlement's run, null until the first save: notas are written on it.
+	runId: number | null;
+	// «Notas internas» newest first; none until the run exists. The slip never prints them.
+	notes: Note[];
 };
 
 export type Payment = {
@@ -479,7 +484,11 @@ export async function openWeek(
 	if (undefined === employee) {
 		return null;
 	}
-	return { ...period, employees: options, draft: await buildDraft(db, employee, period) };
+	return {
+		...period,
+		employees: options,
+		draft: await buildDraft(db, { employee, period }, actor)
+	};
 }
 
 export type Receipt = Period & {
@@ -517,7 +526,11 @@ export async function getReceipt(
 	return { periodStart, periodEnd, extraHours, draft, payment: draft.payment, company };
 }
 
-async function buildDraft(db: D1Database, employee: Employee, period: Period): Promise<Draft> {
+async function buildDraft(
+	db: D1Database,
+	{ employee, period }: { employee: Employee; period: Period },
+	actor: Actor
+): Promise<Draft> {
 	const [settings, row, proposal, days] = await Promise.all([
 		readSettings(db, PAYROLL_SETTINGS),
 		findRun(db, employee.id, period.periodStart),
@@ -534,19 +547,33 @@ async function buildDraft(db: D1Database, employee: Employee, period: Period): P
 	if (null === row) {
 		const run = calculate(newEntries(context, period), context);
 		const proposed = { weekNumber: proposal.weekNumber, paymentDate: period.periodEnd };
-		const fresh = { status: 'DRAFT', isSaved: false, payment: null } as const;
-		return toDraft(run, { ...details, ...proposed, ...fresh }, settings);
+		return toDraft(run, { ...details, ...proposed, ...UNSAVED }, settings);
 	}
 	// A paid settlement is frozen: it shows what was stored, never a recalculation.
 	const run =
 		'PAID' === row.status ? readStored(row) : calculate(readEntries(row, context.derived), context);
 	const saved = { weekNumber: Number(row.week_number), paymentDate: String(row.payment_date) };
-	const payment = await findPayment(db, row);
-	return toDraft(
-		run,
-		{ ...details, ...saved, status: row.status, isSaved: true, payment },
-		settings
-	);
+	const stored = await readRunState(db, row, actor);
+	return toDraft(run, { ...details, ...saved, ...stored }, settings);
+}
+
+type RunState = Pick<Draft, 'status' | 'isSaved' | 'payment' | 'runId' | 'notes'>;
+
+const UNSAVED: RunState = {
+	status: 'DRAFT',
+	isSaved: false,
+	payment: null,
+	runId: null,
+	notes: []
+};
+
+// A saved run's state: its payment, once paid, and its notas.
+async function readRunState(db: D1Database, row: RunRow, actor: Actor): Promise<RunState> {
+	const [payment, notes] = await Promise.all([
+		findPayment(db, row),
+		readNotes(db, { subject: 'PAYROLL_RUN', id: row.id }, actor)
+	]);
+	return { status: row.status, isSaved: true, payment, runId: row.id, notes };
 }
 
 type MovementRow = {

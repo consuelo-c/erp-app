@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '../actor';
 import { createFixture, MANAGER } from '../db/fixture';
 import { movementStatements } from './cash';
+import { addNote } from './notes';
 import { endEmployment, updateEmployee } from './employees';
 import {
 	getReceipt,
@@ -399,6 +400,23 @@ test('a paid settlement shows what was stored and is never written again', async
 		refusal
 	);
 	expect(movements()).toHaveLength(1);
+});
+
+test("a settlement's notas come once its run exists, and a paid one still takes them", async () => {
+	expect(await openDraft()).toMatchObject({ runId: null, notes: [] });
+	await saveDraft(db, formOf(await openDraft(), WEEK), MANAGER);
+	const { runId } = await openDraft();
+	expect(runId).toBe(runRow().id);
+	const note = { subject: 'PAYROLL_RUN', id: runId, text: 'Se le prestaron $50.000' };
+	expect(await addNote(db, note, MANAGER)).toMatchObject({ ok: true });
+	await recordPayment(db, { ...formOf(await openDraft(), WEEK), ...CASH }, MANAGER);
+	expect(await addNote(db, { ...note, text: 'Pagado en la bodega' }, MANAGER)).toMatchObject({
+		ok: true
+	});
+	expect((await openDraft()).notes).toMatchObject([
+		{ text: 'Pagado en la bodega', author: 'manager', canChange: true },
+		{ text: 'Se le prestaron $50.000' }
+	]);
 });
 
 test('a settlement paid before a rename keeps the old name and ID number', async () => {

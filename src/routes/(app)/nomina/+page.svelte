@@ -31,6 +31,7 @@
 	} from '$lib/payroll';
 	import type { DeductionRow, Draft, EarningRow } from '$lib/server/services/payroll';
 	import type { SubmitFunction } from '@sveltejs/kit';
+	import NoteThread from '../NoteThread.svelte';
 	import PaidSettlement from './PaidSettlement.svelte';
 	import type { PageProps } from './$types';
 
@@ -142,6 +143,9 @@
 	);
 
 	let confirmOpen = $state(false);
+	let isAddNoteOpen = $state(false);
+	// Notas are written on the week's run: there's none until the settlement is first saved.
+	const hasRun = $derived(null !== (draft?.runId ?? null));
 
 	// The fields are checked before asking, since the dialog covers them.
 	function askToConfirm(event: MouseEvent) {
@@ -178,7 +182,12 @@
 									icon: 'printer',
 									href: receiptHref(draft.employeeId)
 								}
-							: false
+							: false,
+						hasRun && {
+							label: 'Agregar nota',
+							icon: 'sticky-note',
+							onclick: () => (isAddNoteOpen = true)
+						}
 					]}
 				/>
 			{/snippet}
@@ -484,6 +493,16 @@
 				</Button>
 			{/snippet}
 		</Modal>
+	{/if}
+
+	{#if draft && hasRun}
+		<NoteThread
+			notes={draft.notes}
+			recordId={draft.runId ?? undefined}
+			bind:isAddOpen={isAddNoteOpen}
+			addMessage={form?.addNoteMessage}
+			changeMessage={form?.changeNoteMessage}
+		/>
 	{/if}
 </Screen>
 

@@ -303,8 +303,9 @@
 				</Field>
 			</div>
 
-			<Field label="Notas (opcional)" id="notes">
-				<Input id="notes" name="notes" />
+			<Field label="Nota (opcional)" id="notes" hint="La ve todo el equipo, nunca el cliente.">
+				<textarea id="notes" name="notes" rows="3" placeholder="Ej. El valor incluye el domicilio"
+				></textarea>
 			</Field>
 		</div>
 

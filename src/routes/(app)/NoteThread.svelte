@@ -18,6 +18,8 @@
 		changeMessage?: string;
 		// Despachos offline: «Cambiar» stays in sight, greyed, as its other writes do.
 		isOffline?: boolean;
+		// Posted as `id` when the screen's URL doesn't name the record: Caja's movement, Nómina's run.
+		recordId?: number;
 	}
 
 	let {
@@ -25,8 +27,14 @@
 		isAddOpen = $bindable(),
 		addMessage,
 		changeMessage,
-		isOffline = false
+		isOffline = false,
+		recordId
 	}: Props = $props();
+
+	// Caja draws the thread twice, the phone's view and the desktop's panel: each posts its own forms.
+	const uid = $props.id();
+	const addFormId = `${uid}-add-note`;
+	const changeFormId = `${uid}-change-note`;
 
 	let text = $state('');
 	let changing = $state<Note | null>(null);
@@ -103,16 +111,19 @@
 	body="La ve todo el equipo, nunca el cliente. No se puede borrar."
 >
 	<form
-		id="add-note"
+		id={addFormId}
 		method="POST"
 		action="?/agregarNota"
 		use:enhance={closeOnSuccess(() => (isAddOpen = false))}
 	>
-		{@render noteField('add-note-text', addMessage)}
+		{#if undefined !== recordId}
+			<input type="hidden" name="id" value={recordId} />
+		{/if}
+		{@render noteField(`${addFormId}-text`, addMessage)}
 	</form>
 	{#snippet actions()}
 		<Button type="button" variant="secondary" onclick={() => (isAddOpen = false)}>Cancelar</Button>
-		<Button type="submit" form="add-note" size="md" disabled={'' === text.trim()}>Guardar</Button>
+		<Button type="submit" form={addFormId} size="md" disabled={'' === text.trim()}>Guardar</Button>
 	{/snippet}
 </Modal>
 
@@ -123,19 +134,19 @@
 		body="Puedes cambiarla hasta 72 horas después de escribirla; queda marcada como editada."
 	>
 		<form
-			id="change-note"
+			id={changeFormId}
 			method="POST"
 			action="?/cambiarNota"
 			use:enhance={closeOnSuccess(() => (isChangeOpen = false))}
 		>
 			<input type="hidden" name="note_id" value={changing.id} />
-			{@render noteField('change-note-text', changeMessage)}
+			{@render noteField(`${changeFormId}-text`, changeMessage)}
 		</form>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (isChangeOpen = false)}>
 				Cancelar
 			</Button>
-			<Button type="submit" form="change-note" size="md" disabled={'' === text.trim()}>
+			<Button type="submit" form={changeFormId} size="md" disabled={'' === text.trim()}>
 				Guardar
 			</Button>
 		{/snippet}
