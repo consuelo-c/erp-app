@@ -16,9 +16,17 @@
 		isAddOpen: boolean;
 		addMessage?: string;
 		changeMessage?: string;
+		// Despachos offline: «Cambiar» stays in sight, greyed, as its other writes do.
+		isOffline?: boolean;
 	}
 
-	let { notes, isAddOpen = $bindable(), addMessage, changeMessage }: Props = $props();
+	let {
+		notes,
+		isAddOpen = $bindable(),
+		addMessage,
+		changeMessage,
+		isOffline = false
+	}: Props = $props();
 
 	let text = $state('');
 	let changing = $state<Note | null>(null);
@@ -61,7 +69,12 @@
 						{note.author} · {formatInstant(note.createdAt)}{#if null !== note.editedAt}
 							· editada {formatInstant(note.editedAt)}{/if}{#if note.canChange}
 							·
-							<button type="button" class="notes__change" onclick={() => startChange(note)}>
+							<button
+								type="button"
+								class="notes__change"
+								disabled={isOffline}
+								onclick={() => startChange(note)}
+							>
 								Cambiar
 							</button>{/if}
 					</p>
@@ -151,6 +164,11 @@
 		cursor: pointer;
 		background: none;
 		border: 0;
+	}
+
+	.notes__change:disabled {
+		color: var(--text-secondary);
+		cursor: not-allowed;
 	}
 
 	.notes__input {

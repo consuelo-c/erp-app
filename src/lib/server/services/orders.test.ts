@@ -223,8 +223,7 @@ test('creating stores the snapshots and works out the totals, ignoring any sent'
 		method: 'COMPANY_DELIVERY',
 		time: '14:00',
 		...address,
-		carrier: null,
-		notes: null
+		carrier: null
 	});
 });
 
@@ -888,13 +887,11 @@ test('a client pickup and return goes picked → delivered → completed', async
 		delivery_attributes: { ...atWarehouse, method: 'CLIENT_PICKUP' },
 		pickup_attributes: { ...atWarehouse, method: 'CLIENT_RETURN' }
 	});
-	await advanceOrder(db, { id, status: 'PICKED', notes: 'Listo en bodega' }, WAREHOUSE);
+	await advanceOrder(db, { id, status: 'PICKED' }, WAREHOUSE);
 	const skipped = { id, status: 'OUT_FOR_DELIVERY', notes: 'Salió' };
 	expect(await advanceOrder(db, skipped, DRIVER)).toMatchObject({ ok: false });
-	expect(await read(id)).toMatchObject({
-		status: 'PICKED',
-		delivery: { notes: 'Listo en bodega' }
-	});
+	expect(await status(id)).toBe('PICKED');
+	expect(await thread(id)).toEqual([]);
 	expect(await advanceOrder(db, { id, status: 'DELIVERED' }, WAREHOUSE)).toMatchObject({
 		ok: true
 	});
@@ -907,7 +904,11 @@ test('a client pickup and return goes picked → delivered → completed', async
 	expect(await status(id)).toBe('COMPLETED');
 });
 
-test('DRIVER marks DELIVERED with a note: one STATUS_CHANGED carries it, no EDITED', async () => {
+async function thread(id: number) {
+	return (await getOrderDetail(db, id, SALES))?.notes;
+}
+
+test("DRIVER marks DELIVERED with a note: it's a nota signed by the driver, not the trip's", async () => {
 	const id = await create({ status: 'OUT_FOR_DELIVERY' });
 	const earlier = orderEvents().length;
 	const input = { id, status: 'DELIVERED', notes: '  Recibió el celador. Cobré $20.000  ' };
@@ -915,63 +916,26 @@ test('DRIVER marks DELIVERED with a note: one STATUS_CHANGED carries it, no EDIT
 	expect(orderEvents().slice(earlier)).toEqual([
 		{
 			action: 'STATUS_CHANGED',
-			before: { status: 'OUT_FOR_DELIVERY', 'delivery_attributes.notes': null },
-			after: {
-				status: 'DELIVERED',
-				'delivery_attributes.notes': 'Recibió el celador. Cobré $20.000'
-			}
+			before: { status: 'OUT_FOR_DELIVERY' },
+			after: { status: 'DELIVERED' }
 		}
 	]);
-	expect((await read(id)).pickup.notes).toBeNull();
+	expect(await thread(id)).toEqual([
+		expect.objectContaining({ text: 'Recibió el celador. Cobré $20.000', author: 'driver' })
+	]);
+	const { delivery, pickup } = await read(id);
+	expect(delivery).not.toHaveProperty('notes');
+	expect(pickup).not.toHaveProperty('notes');
 });
 
-test('a note on an external-carrier trip saves, logging the note but not the carrier', async () => {
-	const external = {
-		...order1043.delivery_attributes,
-		method: 'EXTERNAL_CARRIER',
-		carrier_id: WILSON
-	};
-	const id = await create({
-		status: 'PICKED',
-		delivery_attributes: external,
-		pickup_attributes: { ...external, time: '09:00' }
-	});
-	const earlier = orderEvents().length;
-	const delivery = { id, status: 'OUT_FOR_DELIVERY', notes: 'Portería cerrada' };
-	expect(await advanceOrder(db, delivery, DRIVER)).toEqual({ ok: true, id });
-	await advanceOrder(db, { id, status: 'DELIVERED' }, DRIVER);
-	const pickup = { id, status: 'OUT_FOR_PICKUP', notes: 'Llamar antes' };
-	expect(await advanceOrder(db, pickup, DRIVER)).toEqual({ ok: true, id });
-	expect(await status(id)).toBe('OUT_FOR_PICKUP');
-	const changes = orderEvents().slice(earlier);
-	expect(changes.at(0)).toEqual({
-		action: 'STATUS_CHANGED',
-		before: { status: 'PICKED', 'delivery_attributes.notes': null },
-		after: { status: 'OUT_FOR_DELIVERY', 'delivery_attributes.notes': 'Portería cerrada' }
-	});
-	expect(changes.at(-1)).toEqual({
-		action: 'STATUS_CHANGED',
-		before: { status: 'DELIVERED', 'pickup_attributes.notes': null },
-		after: { status: 'OUT_FOR_PICKUP', 'pickup_attributes.notes': 'Llamar antes' }
-	});
-});
-
-test('a pickup transition writes the pickup note; blank clears it, unchanged logs nothing', async () => {
+test('a pickup transition adds its note as a nota; a blank note adds none', async () => {
 	const id = await create({ status: 'DELIVERED' });
-	await advanceOrder(db, { id, status: 'OUT_FOR_PICKUP', notes: 'Llamar antes' }, DRIVER);
-	expect(await read(id)).toMatchObject({
-		delivery: { notes: null },
-		pickup: { notes: 'Llamar antes' }
-	});
+	await advanceOrder(db, { id, status: 'OUT_FOR_PICKUP', notes: 'Llamar antes' }, WAREHOUSE);
 	await advanceOrder(db, { id, status: 'COMPLETED', notes: '   ' }, DRIVER);
-	expect((await read(id)).pickup.notes).toBeNull();
-	const another = await create({ status: 'DELIVERED' });
-	await advanceOrder(db, { id: another, status: 'OUT_FOR_PICKUP', notes: '' }, DRIVER);
-	expect(orderEvents().at(-1)).toEqual({
-		action: 'STATUS_CHANGED',
-		before: { status: 'DELIVERED' },
-		after: { status: 'OUT_FOR_PICKUP' }
-	});
+	expect(await status(id)).toBe('COMPLETED');
+	expect(await thread(id)).toEqual([
+		expect.objectContaining({ text: 'Llamar antes', author: 'warehouse' })
+	]);
 });
 
 test('SALES marks DELIVERED on an external carrier order', async () => {
@@ -994,7 +958,7 @@ test('two people marking the same transition: the second is illegal and writes n
 	});
 	const second = { id, status: 'PICKED', notes: 'Falta un mantel' };
 	expect(await advanceOrder(db, second, SALES)).toMatchObject({ ok: false });
-	expect((await read(id)).delivery.notes).toBe('Todo');
+	expect(await thread(id)).toEqual([expect.objectContaining({ text: 'Todo' })]);
 	expect(orderEvents()).toHaveLength(2);
 });
 
@@ -1487,8 +1451,7 @@ test("the snapshots' Zod schemas require both the phone and the username, each a
 		method: 'EXTERNAL_CARRIER',
 		time: null,
 		address_1: 'Calle 10',
-		address_2: null,
-		notes: null
+		address_2: null
 	};
 	const carrier = { id: 2, name: 'Wilson Muñoz', phone: null, whatsapp: 'WilsonMudanzas' };
 	expect(deliveryAttributesSchema.safeParse({ ...trip, carrier }).success).toBe(true);
@@ -2479,7 +2442,7 @@ test('an edit before picking is no modification after staging; one after picking
 test("a later status change with the driver's note, or an incident, isn't a modification after staging", async () => {
 	const id = await pickedOrder();
 	await advanceOrder(db, { id, status: 'OUT_FOR_DELIVERY' }, DRIVER);
-	// The delivery note rides on the STATUS_CHANGED event.
+	// The delivery note is a nota, never an order edit.
 	const delivered = { id, status: 'DELIVERED', notes: 'Lo recibió el portero' };
 	expect(await advanceOrder(db, delivered, DRIVER)).toEqual({ ok: true, id });
 	// An incident writes its own event, and has_incident with no ORDER event.

@@ -11,6 +11,7 @@ import { getProduct } from '../services/products';
 import {
 	getOrder,
 	getOrderChange,
+	getOrderDetail,
 	getOrderRequote,
 	recordOrderPayment,
 	updateOrder
@@ -820,6 +821,9 @@ test("the discount's migration moves each peso discount into attributes, read ba
 		{ attributes: '{"notes":"Portería 3","discount":50000}' },
 		{ attributes: '{}' }
 	]);
+	for (const file of MIGRATION_FILES.filter((each) => each > discountMigration)) {
+		stored.exec(readFileSync(`migrations/${file}`, 'utf8'));
+	}
 	const legacy = { discount: 50000, discountPercent: null };
 	expect(await getOrder(db, 1, SALES)).toMatchObject({
 		...legacy,
@@ -1223,4 +1227,89 @@ test("tabs' migration moves each movement's tab and each handover to the login's
 			`insert into cash_handovers (employee_id, amount, handover_date, created_at, created_by, updated_at, updated_by) values (1, -1, '2026-11-21', ${AUDIT})`
 		)
 	).toThrow(/CHECK/);
+});
+
+// Before notas: Carlos (a driver with an employee) and «jefe» (a login with none) left trip notes.
+function seedTripNotes(stored: DatabaseSync) {
+	stored.exec(
+		`insert into contacts (phone, full_name, document_id, created_at, created_by, updated_at, updated_by) values ('573104428890', 'Carlos Ospina', '1036452118', ${AUDIT})`
+	);
+	stored.exec(
+		`insert into employees (contact_id, created_at, created_by, updated_at, updated_by) values (1, ${AUDIT})`
+	);
+	for (const [username, employeeId] of [
+		['carlos', 1],
+		['jefe', null]
+	]) {
+		stored.exec(
+			`insert into users (username, roles, employee_id, password_hash, password_salt, password_iterations, created_at, created_by, updated_at, updated_by) values ('${username}', '["DRIVER"]', ${employeeId}, 'hash', 'salt', 1, ${AUDIT})`
+		);
+	}
+	const client = '{"name":"Carlos Ospina","phone":"573104428890","whatsapp":null}';
+	const lines =
+		'[{"product_id":1,"name":"Silla Tiffany dorada","qty":10,"list_price":2500,"unit_price":2500,"line_total":25000}]';
+	const trip = (method: string, notes: string | null) =>
+		JSON.stringify({
+			method,
+			time: null,
+			address_1: 'Calle 10',
+			address_2: null,
+			carrier: null,
+			notes
+		});
+	const insertOrder = stored.prepare(
+		`insert into orders (public_token, client_id, status, event_date, delivery_date, pickup_date, rental_days, client_attributes, delivery_attributes, pickup_attributes, order_items, items_total, order_total, attributes, created_at, created_by, updated_at, updated_by) values (?, 1, 'COMPLETED', '2026-08-15', '2026-08-14', '2026-08-16', 1, ?, ?, ?, ?, 25000, 25000, '{}', 0, 'ana', ?, ?)`
+	);
+	const orders: [string, string | null, string | null, number, string][] = [
+		['legacyorder01', 'Portería cerrada', 'Llamar antes', 1786000000, 'carlos'],
+		['legacyorder02', null, 'Faltó un mantel', 1786100000, 'jefe'],
+		['legacyorder03', null, null, 1786200000, 'carlos']
+	];
+	for (const [token, delivery, pickup, updatedAt, updatedBy] of orders) {
+		insertOrder.run(
+			token,
+			client,
+			trip('COMPANY_DELIVERY', delivery),
+			trip('COMPANY_PICKUP', pickup),
+			lines,
+			updatedAt,
+			updatedBy
+		);
+	}
+}
+
+test("notas' migration turns each trip's note into a nota by the order's last editor, and drops the key", async () => {
+	const { db, database: stored } = createMemoryD1({ before: '0008_' });
+	seedTripNotes(stored);
+	for (const file of MIGRATION_FILES.filter((each) => each >= '0008_')) {
+		stored.exec(readFileSync(`migrations/${file}`, 'utf8'));
+	}
+	const thread = async (id: number) => (await getOrderDetail(db, id, MANAGER))?.notes;
+	const unchanged = { editedAt: null, canChange: false };
+	expect(await thread(1)).toEqual([
+		{ ...unchanged, id: 2, text: 'Llamar antes', author: 'Carlos Ospina', createdAt: 1786000000 },
+		{
+			...unchanged,
+			id: 1,
+			text: 'Portería cerrada',
+			author: 'Carlos Ospina',
+			createdAt: 1786000000
+		}
+	]);
+	expect(await thread(2)).toEqual([
+		{ ...unchanged, id: 3, text: 'Faltó un mantel', author: 'jefe', createdAt: 1786100000 }
+	]);
+	expect(await thread(3)).toEqual([]);
+	for (const id of [1, 2, 3]) {
+		const { delivery, pickup } = (await getOrder(db, id, SALES))!;
+		expect(delivery).not.toHaveProperty('notes');
+		expect(pickup).not.toHaveProperty('notes');
+	}
+	expect(
+		stored.prepare('select employee_id, created_by, updated_by from notes order by id').all()
+	).toEqual([
+		{ employee_id: 1, created_by: 'carlos', updated_by: 'carlos' },
+		{ employee_id: 1, created_by: 'carlos', updated_by: 'carlos' },
+		{ employee_id: null, created_by: 'jefe', updated_by: 'jefe' }
+	]);
 });

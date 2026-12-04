@@ -1,9 +1,11 @@
 import { render } from 'svelte/server';
 import { withoutComments } from '$lib/test-html';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, DRIVER, MANAGER } from '$lib/server/db/fixture';
+import type { Actor } from '$lib/server/actor';
+import { createFixture, DRIVER, MANAGER, WAREHOUSE } from '$lib/server/db/fixture';
 import { getOrderDetail } from '$lib/server/services/orders';
 import { GET } from './detalle/+server';
+import { actions } from './+page.server';
 import Page from './+page.svelte';
 
 // The toast reads the payment just recorded from `?pago=`.
@@ -135,4 +137,70 @@ test('the phone’s copy renders the rows without signal', async () => {
 		'Depósito acordado $200.000',
 		'Depósito recibido $0'
 	]);
+});
+
+// A dialog's post to the screen's own action.
+function postTo(
+	action: 'agregarNota' | 'cambiarNota' | 'avanzar',
+	actor: Actor,
+	{ id, ...fields }: { id: number; [field: string]: string | number }
+) {
+	const body = new URLSearchParams(fields as Record<string, string>);
+	const event = {
+		locals: { user: actor },
+		params: { id: String(id) },
+		platform: { env: { DB: db } },
+		request: new Request('http://localhost', { method: 'POST', body })
+	};
+	return actions[action](event as never);
+}
+
+test.each([WAREHOUSE, DRIVER])(
+	'«Notas internas» is the last section above «Marcar como …», and «Agregar nota» adds to it',
+	async (actor) => {
+		const id = await newOrder();
+		expect(await postTo('agregarNota', actor, { id, text: 'Faltan copas' })).toEqual({
+			noteAdded: true
+		});
+		const html = withoutComments(await detailAt(id));
+		expect(html).toContain('Agregar nota');
+		expect(html).toContain('Notas internas (1)');
+		expect(html).toContain('Faltan copas');
+		const thread = html.indexOf('Notas internas');
+		expect(html.lastIndexOf('section-title')).toBe(thread - 'section-title">'.length);
+		expect(html.indexOf('Marcar como')).toBeGreaterThan(thread);
+	}
+);
+
+test('the author changes their nota from Despachos; another login is refused', async () => {
+	const id = await newOrder();
+	await postTo('agregarNota', WAREHOUSE, { id, text: 'Faltan copas' });
+	const [note] = (await getOrderDetail(db, id, MANAGER))?.notes ?? [];
+	const change = { id, note_id: String(note.id), text: 'Faltan 12 copas' };
+	expect(await postTo('cambiarNota', DRIVER, change)).toMatchObject({ status: 400 });
+	expect(await postTo('cambiarNota', WAREHOUSE, change)).toEqual({ noteChanged: true });
+});
+
+test('«Marcar como …» starts with an empty note that replaces nothing, and a note becomes a nota', async () => {
+	const id = await newOrder();
+	const html = withoutComments(await detailAt(id));
+	expect(html).not.toContain('Reemplaza la nota');
+	expect(
+		await postTo('avanzar', WAREHOUSE, { id, status: 'PICKED', notes: 'Faltó un mantel' })
+	).toEqual({
+		advanced: true
+	});
+	expect(withoutComments(await detailAt(id))).toContain('Faltó un mantel');
+});
+
+test('the phone’s copy shows the thread, with «Agregar nota» and «Cambiar» disabled', async () => {
+	const id = await newOrder();
+	await postTo('agregarNota', DRIVER, { id, text: 'Faltan copas' });
+	const order = await getOrderDetail(db, id, DRIVER);
+	const data = { order, incidents: null, paymentConcepts: null, capturedAt: 1793020440 };
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	expect(body).toContain('Faltan copas');
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>\s*<svg[^]*?<\/svg>\s*Agregar nota/);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>\s*Cambiar/);
 });

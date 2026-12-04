@@ -12,4 +12,18 @@ CREATE TABLE `notes` (
 	CONSTRAINT "notes_entity_type" CHECK("notes"."entity_type" IN ('CONTACT', 'ORDER', 'QUOTE', 'EMPLOYEE', 'PRODUCT', 'PAYROLL_RUN', 'CASH_MOVEMENT'))
 );
 --> statement-breakpoint
-CREATE INDEX `notes_entity` ON `notes` (`entity_type`,`entity_id`);
+CREATE INDEX `notes_entity` ON `notes` (`entity_type`,`entity_id`);--> statement-breakpoint
+-- Each trip's note becomes a nota on its order, by the order's last editor on its last change.
+INSERT INTO `notes` (`entity_type`, `entity_id`, `body`, `employee_id`, `created_at`, `created_by`, `updated_at`, `updated_by`)
+SELECT 'ORDER', `orders`.`id`, `trips`.`body`, `users`.`employee_id`, `orders`.`updated_at`, `orders`.`updated_by`, `orders`.`updated_at`, `orders`.`updated_by`
+FROM `orders`
+JOIN (
+	SELECT `id`, 1 AS `position`, json_extract(`delivery_attributes`, '$.notes') AS `body` FROM `orders`
+	UNION ALL
+	SELECT `id`, 2 AS `position`, json_extract(`pickup_attributes`, '$.notes') AS `body` FROM `orders`
+) AS `trips` ON `trips`.`id` = `orders`.`id`
+LEFT JOIN `users` ON `users`.`username` = `orders`.`updated_by`
+WHERE '' <> trim(coalesce(`trips`.`body`, ''))
+ORDER BY `orders`.`id`, `trips`.`position`;
+--> statement-breakpoint
+UPDATE `orders` SET `delivery_attributes` = json_remove(`delivery_attributes`, '$.notes'), `pickup_attributes` = json_remove(`pickup_attributes`, '$.notes');

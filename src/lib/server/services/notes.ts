@@ -95,14 +95,7 @@ export async function addNote(
 	if (!(await recordExists(db, subject, id))) {
 		return messageRefusal(NOTE_SUBJECTS[subject].missing);
 	}
-	const [insert, event] = auditedInsert(db, {
-		table: 'notes',
-		entityType: 'NOTE',
-		actor,
-		values: { entity_type: subject, entity_id: id, body: text },
-		unlogged: { employee_id: actor.employeeId }
-	});
-	const [inserted] = await db.batch([insert, event]);
+	const [inserted] = await db.batch(noteStatements(db, { subject, id, text }, actor));
 	return { ok: true, id: inserted.meta.last_row_id };
 }
 
@@ -177,6 +170,28 @@ export async function readNotes(
 		editedAt: note.updated_at === note.created_at ? null : note.updated_at,
 		canChange: null === changeRefusal(note, actor)
 	}));
+}
+
+/**
+ * A nota on an existing record, for a sibling service's batch (Despachos' «Marcar como …»). None
+ * for a blank text: the dialog's note is optional.
+ */
+export function noteStatements(
+	db: D1Database,
+	{ subject, id, text }: { subject: NoteSubject; id: number; text: string | null | undefined },
+	actor: Actor
+): D1PreparedStatement[] {
+	const body = text?.trim() ?? '';
+	if ('' === body) {
+		return [];
+	}
+	return auditedInsert(db, {
+		table: 'notes',
+		entityType: 'NOTE',
+		actor,
+		values: { entity_type: subject, entity_id: id, body },
+		unlogged: { employee_id: actor.employeeId }
+	});
 }
 
 /**

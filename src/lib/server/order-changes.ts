@@ -55,8 +55,7 @@ const DELIVERY_FIELDS: Fields<DeliveryAttributes> = {
 	time: { label: 'Hora de entrega', format: clockTime },
 	address_1: { label: 'Dirección de entrega', format: text },
 	address_2: { label: 'Dirección de entrega, segunda línea', format: text },
-	carrier: { label: 'Transportador de la entrega', format: carrier },
-	notes: { label: 'Notas de la entrega', format: text }
+	carrier: { label: 'Transportador de la entrega', format: carrier }
 };
 
 const PICKUP_FIELDS: Fields<PickupAttributes> = {
@@ -64,8 +63,7 @@ const PICKUP_FIELDS: Fields<PickupAttributes> = {
 	time: { label: 'Hora de recogida', format: clockTime },
 	address_1: { label: 'Dirección de recogida', format: text },
 	address_2: { label: 'Dirección de recogida, segunda línea', format: text },
-	carrier: { label: 'Transportador del retorno', format: carrier },
-	notes: { label: 'Notas de la recogida', format: text }
+	carrier: { label: 'Transportador del retorno', format: carrier }
 };
 
 type Money = Pick<EditedFields, 'discount' | 'transport_cost' | 'deposit_amount'>;

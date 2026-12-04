@@ -29,13 +29,12 @@
 		discountLabel,
 		isIncidentReportable,
 		isOtherProduct,
-		isPickupStatus,
-		nextOperationalStatus,
-		type OperationalStatus
+		nextOperationalStatus
 	} from '$lib/orders';
 	import type { Carrier, OrderDetail, OrderPayment } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
 	import IncidentCards from '../../IncidentCards.svelte';
+	import NoteThread from '../../NoteThread.svelte';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
 
@@ -87,6 +86,12 @@
 			icon: 'alert',
 			href: keepOrigin(resolve('/(app)/despachos/[id]/novedad', { id })),
 			disabled: isOffline
+		},
+		{
+			label: 'Agregar nota',
+			icon: 'sticky-note',
+			onclick: () => (isAddNoteOpen = true),
+			disabled: isOffline
 		}
 	]);
 
@@ -113,11 +118,12 @@
 	}
 
 	let isAdvanceOpen = $state(false);
+	let isAddNoteOpen = $state(false);
 	let note = $state('');
 
-	// Pre-filled with the direction's current note: what the field holds replaces it.
-	function startAdvance(to: OperationalStatus) {
-		note = (isPickupStatus(to) ? pickup.notes : delivery.notes) ?? '';
+	// Each opening starts empty: only what's new from this step becomes a nota.
+	function startAdvance() {
+		note = '';
 		isAdvanceOpen = true;
 	}
 
@@ -166,13 +172,6 @@
 	// The pickup address only when the products come back from somewhere else.
 	const isPickupElsewhere = $derived(
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
-	);
-	const notes = $derived(
-		[
-			{ label: 'Nota de entrega', text: delivery.notes },
-			{ label: 'Nota de recogida', text: pickup.notes },
-			{ label: 'Notas del pedido', text: order.internalNotes }
-		].filter((note) => null !== note.text)
 	);
 	// Handing the cuenta over is a delivery instruction, apart from the money rows.
 	const deliveryInstruction = $derived(receivableLine(order));
@@ -334,18 +333,6 @@
 		</li>
 	</ul>
 
-	{#if notes.length}
-		<h2 class="section-title">Notas</h2>
-		<div class="notes">
-			{#each notes as note (note.label)}
-				<div>
-					<div class="notes__label">{note.label}</div>
-					<p class="notes__text">{note.text}</p>
-				</div>
-			{/each}
-		</div>
-	{/if}
-
 	<h2 class="section-title">Productos ({productsCount})</h2>
 	<ul class="detail-list">
 		{#each order.items as item (item.product_id)}
@@ -402,11 +389,18 @@
 		/>
 	{/if}
 
+	<NoteThread
+		notes={order.notes}
+		bind:isAddOpen={isAddNoteOpen}
+		addMessage={form?.addNoteMessage}
+		changeMessage={form?.changeNoteMessage}
+		{isOffline}
+	/>
+
 	{#if nextStatus}
-		{@const to = nextStatus}
 		<div class="screen__action">
-			<Button size="xl" type="button" disabled={isOffline} onclick={() => startAdvance(to)}>
-				Marcar como {ORDER_STATUS_LABELS[to]}
+			<Button size="xl" type="button" disabled={isOffline} onclick={startAdvance}>
+				Marcar como {ORDER_STATUS_LABELS[nextStatus]}
 			</Button>
 		</div>
 	{/if}
@@ -420,12 +414,7 @@
 	>
 		<form id="advance" method="POST" action="?/avanzar" use:enhance={closeOnSuccess}>
 			<input type="hidden" name="status" value={nextStatus} />
-			<Field
-				label="Nota (opcional)"
-				id="advance-note"
-				hint="Reemplaza la nota de {isPickupStatus(nextStatus) ? 'recogida' : 'entrega'}."
-				error={form?.advanceMessage}
-			>
+			<Field label="Nota (opcional)" id="advance-note" error={form?.advanceMessage}>
 				<textarea
 					class="note-input"
 					id="advance-note"
@@ -494,29 +483,6 @@
 
 	.delivery-address {
 		margin: var(--space-3) 0 var(--space-8);
-	}
-
-	.notes {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-6);
-		padding-top: var(--space-6);
-		border-top: var(--border-w-strong) solid var(--border-strong);
-	}
-
-	.notes__label {
-		font: var(--type-label);
-		color: var(--text-secondary);
-	}
-
-	.notes__text {
-		margin-top: var(--space-1);
-		font-size: var(--text-base);
-		line-height: 1.4;
-	}
-
-	.notes + .section-title {
-		margin-top: var(--space-9);
 	}
 
 	.detail-list .meta {
