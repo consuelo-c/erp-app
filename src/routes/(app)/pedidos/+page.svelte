@@ -2,43 +2,30 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
-	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
+	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
-	import Select from '$lib/components/Select.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import SearchButton from '$lib/components/SearchButton.svelte';
-	import { formatLongDay, formatPeriod, formatCivilDate } from '$lib/datetime';
+	import { formatLongDay } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
-	import { DELIVERY_METHOD_LABELS, DELIVERY_PERIOD_LABELS, ORDER_STATUS_LABELS } from '$lib/labels';
+	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS } from '$lib/labels';
 	import type { OrderSummary } from '$lib/server/services/orders';
 	import type { PageProps } from './$types';
 
-	// Every order by event date, latest first. Cards on a phone, a table from 1024px; the filters in
-	// a sheet on a phone and under a toggle on a desktop, as in Caja, both a GET form, so a filtered
-	// list is a URL.
+	// Every order delivered in «Desde»–«Hasta» (this week's by default), latest event first. Cards on
+	// a phone, a table from 1024px; the search form always above, a GET form, so a search is a URL.
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
 
-	// What narrows the list, as the screen reads it; the event range counts as one filter, and so
-	// does this week's deliveries, the default.
-	const applied = $derived.by(() => {
-		const { text, delivery, from, to, status, hasIncident } = filters;
-		return [
-			text && `Búsqueda: ${text}`,
-			'ALL' !== delivery && `Entrega: ${DELIVERY_PERIOD_LABELS[delivery].toLowerCase()}`,
-			eventRange(from, to),
-			status && `Estado: ${ORDER_STATUS_LABELS[status]}`,
-			hasIncident && 'Solo con novedad'
-		].filter((piece) => 'string' === typeof piece);
-	});
-	const isFiltered = $derived(0 < applied.length);
+	const isFiltered = $derived(
+		[filters.text, filters.from, filters.to, filters.hasIncident].some(
+			(value) => undefined !== value
+		)
+	);
 	const countLabel = $derived.by(() => {
 		const count = `${data.total} ${1 === data.total ? 'pedido' : 'pedidos'}`;
 		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
@@ -46,28 +33,11 @@
 	// No order at all, as opposed to none matching.
 	const isEmpty = $derived(!isFiltered && 0 === data.orders.length);
 
-	let isSheetOpen = $state(false);
-	let areFiltersShown = $state(false);
-
-	function eventRange(from: string | undefined, to: string | undefined): string | undefined {
-		if (from && to) {
-			return `Evento ${from === to ? formatLongDay(from) : formatPeriod(from, to)}`;
-		}
-		if (from) {
-			return `Evento desde ${formatCivilDate(from)}`;
-		}
-		return to && `Evento hasta ${formatCivilDate(to)}`;
-	}
-
 	// Another page of the same filters.
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
 		return `?${new URLSearchParams([...kept, ...turned])}`;
-	}
-
-	function submitOnChange(event: Event & { currentTarget: HTMLFormElement }) {
-		event.currentTarget.requestSubmit();
 	}
 </script>
 
@@ -84,56 +54,6 @@
 	</span>
 {/snippet}
 
-{#snippet fields(prefix: string)}
-	<div class="filters">
-		<Field label="Nombre, teléfono o usuario (WA)" id="{prefix}texto">
-			<Input
-				id="{prefix}texto"
-				name="texto"
-				type="search"
-				placeholder="Ej. Restrepo o 310 442"
-				value={filters.text ?? ''}
-			/>
-		</Field>
-		<Field label="Entrega" id="{prefix}entrega">
-			<Select id="{prefix}entrega" name="entrega" value={filters.delivery}>
-				{#each Object.entries(DELIVERY_PERIOD_LABELS) as [period, label] (period)}
-					<option value={period}>{label}</option>
-				{/each}
-			</Select>
-		</Field>
-		<div class="filters__range">
-			<div class="field-row">
-				<Field label="Evento desde" id="{prefix}desde">
-					<Input id="{prefix}desde" name="desde" type="date" value={filters.from ?? ''} />
-				</Field>
-				<Field label="Hasta" id="{prefix}hasta">
-					<Input id="{prefix}hasta" name="hasta" type="date" value={filters.to ?? ''} />
-				</Field>
-			</div>
-			<p class="field__hint">La misma fecha en los dos es un día exacto.</p>
-		</div>
-		<!-- '' is «no filter». -->
-		<Field label="Estado" id="{prefix}estado">
-			<Select id="{prefix}estado" name="estado" value={filters.status ?? ''}>
-				<option value="">Todos</option>
-				{#each Object.entries(ORDER_STATUS_LABELS) as [status, label] (status)}
-					<option value={status}>{label}</option>
-				{/each}
-			</Select>
-		</Field>
-		<!-- Not a status: an order completed with damage is still completed. -->
-		<div class="filters__wide">
-			<Chip
-				name="novedad"
-				value="1"
-				label="Solo con novedad"
-				checked={true === filters.hasIncident}
-			/>
-		</div>
-	</div>
-{/snippet}
-
 <Screen>
 	{#snippet header()}
 		<ScreenHeader title="Pedidos" />
@@ -144,41 +64,29 @@
 			<p>Aún no hay pedidos.</p>
 		</div>
 	{:else}
-		<div class="toolbar phone-only">
-			<SearchButton appliedCount={applied.length} onclick={() => (isSheetOpen = true)} />
-			<span class="meta">{countLabel}</span>
-		</div>
-		{#if isFiltered}
-			<p class="meta summary phone-only">{applied.join(' · ')}</p>
-		{/if}
-
-		<div class="desktop-only">
-			<div class="toolbar">
-				<p class="meta">{[countLabel, ...applied].join(' · ')}</p>
-				<SearchButton
-					appliedCount={applied.length}
-					isExpanded={areFiltersShown}
-					onclick={() => (areFiltersShown = !areFiltersShown)}
+		<ListSearchForm
+			textLabel="Nombre, teléfono o usuario (WA)"
+			placeholder="Ej. Restrepo o 310 442"
+			text={filters.text}
+			from={filters.from}
+			to={filters.to}
+		>
+			<!-- Not a status: an order completed with damage is still completed. -->
+			<div>
+				<Chip
+					name="novedad"
+					value="1"
+					label="Solo con novedad"
+					checked={true === filters.hasIncident}
 				/>
 			</div>
-			{#if areFiltersShown}
-				<!-- No apply button: a changed field reloads the list from its first page. -->
-				<form
-					class="filters-form"
-					method="GET"
-					data-sveltekit-keepfocus
-					data-sveltekit-noscroll
-					onchange={submitOnChange}
-				>
-					{@render fields('desktop-')}
-				</form>
-			{/if}
-		</div>
+		</ListSearchForm>
+		<p class="meta count">{countLabel}</p>
 
 		{#if 0 === data.orders.length}
 			<div class="none">
 				<p>Ningún pedido coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/pedidos')}?entrega=ALL"
+				<Button variant="secondary" inline href="{resolve('/pedidos')}?desde=&hasta="
 					>Ver todos</Button
 				>
 			</div>
@@ -255,22 +163,6 @@
 	</div>
 </Screen>
 
-<BottomSheet bind:open={isSheetOpen} title="Buscar">
-	<form method="GET" data-sveltekit-noscroll onsubmit={() => (isSheetOpen = false)}>
-		{@render fields('phone-')}
-		<div class="sheet__actions">
-			<Button
-				variant="secondary"
-				href="{resolve('/pedidos')}?limpiar"
-				onclick={() => (isSheetOpen = false)}
-			>
-				Limpiar
-			</Button>
-			<Button type="submit">Ver pedidos</Button>
-		</div>
-	</form>
-</BottomSheet>
-
 <style>
 	p {
 		margin: 0;
@@ -280,15 +172,7 @@
 		display: none;
 	}
 
-	.toolbar {
-		display: flex;
-		gap: var(--space-5);
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: var(--space-4);
-	}
-
-	.summary {
+	.count {
 		margin-bottom: var(--space-7);
 	}
 
@@ -321,38 +205,6 @@
 
 	.pages {
 		margin-top: var(--space-8);
-	}
-
-	/* The filters: pairs side by side and the rest full width on a phone, a grid on a desktop. */
-	.filters {
-		display: flex;
-		flex-direction: column;
-		gap: var(--field-gap);
-	}
-
-	.field-row {
-		display: flex;
-		gap: var(--control-gap);
-	}
-
-	.field__hint {
-		margin-top: var(--space-3);
-		font-size: var(--text-xs);
-		color: var(--text-secondary);
-	}
-
-	.sheet__actions {
-		display: flex;
-		gap: var(--control-gap);
-		margin-top: var(--space-9);
-	}
-
-	.sheet__actions > :global(:first-child) {
-		flex: 1;
-	}
-
-	.sheet__actions > :global(:last-child) {
-		flex: 2;
 	}
 
 	.table {
@@ -417,35 +269,6 @@
 
 		.table.desktop-only {
 			display: table;
-		}
-
-		.toolbar {
-			margin-bottom: var(--space-7);
-		}
-
-		.filters-form {
-			margin-bottom: var(--space-9);
-		}
-
-		.filters {
-			display: grid;
-			grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-			gap: var(--space-7);
-			align-items: end;
-		}
-
-		/* The pairs become cells of the grid like every other field. */
-		.field-row,
-		.filters__range {
-			display: contents;
-		}
-
-		.filters__range .field__hint {
-			display: none;
-		}
-
-		.filters__wide {
-			grid-column: 1 / -1;
 		}
 
 		/* The sentence on the left, the buttons on the right. */

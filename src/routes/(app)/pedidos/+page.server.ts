@@ -6,8 +6,8 @@ import { listOrders } from '$lib/server/services/orders';
 import type { PageServerLoad } from './$types';
 
 // The filters live in the URL, so a filtered list can be shared and reloaded: `?texto=` (name or
-// phone), `?entrega=` (this week's by default), `?desde=`, `?hasta=`, `?estado=`, `?novedad=1`, and
-// `?pagina=`, the page shown.
+// phone), `?desde=` and `?hasta=` (the delivery date: this week's when absent, no bound when empty),
+// `?novedad=1`, and `?pagina=`, the page shown. An old link's `?entrega=` or `?estado=` is ignored.
 export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.orders);
 	rememberFilters('pedidos', url, cookies);
@@ -15,10 +15,8 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 	const params = url.searchParams;
 	const input = {
 		text: params.get('texto'),
-		delivery: params.get('entrega'),
 		from: params.get('desde'),
 		to: params.get('hasta'),
-		status: params.get('estado'),
 		hasIncident: params.get('novedad'),
 		page: params.get('pagina') ?? undefined
 	};

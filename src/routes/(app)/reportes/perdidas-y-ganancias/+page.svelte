@@ -74,7 +74,7 @@
 	}
 
 	const ordersHref = $derived(
-		`${resolve('/pedidos')}?${new URLSearchParams({ entrega: 'ALL', desde: report.from, hasta: report.to })}`
+		`${resolve('/pedidos')}?${new URLSearchParams({ desde: report.from, hasta: report.to })}`
 	);
 
 	function submitOnChange(event: Event & { currentTarget: HTMLFormElement }) {
@@ -216,7 +216,7 @@
 					<b class="card-value">{formatPesos(report.sold.total)}</b>
 				{/snippet}
 				<p class="meta sold__note">
-					{countOf(report.sold.count, 'pedido', 'pedidos')} con evento en el periodo, sin cancelados,
+					{countOf(report.sold.count, 'pedido', 'pedidos')} con entrega en el periodo, sin cancelados,
 					pagados o no. No entra en el resultado.
 				</p>
 				<ul class="detail-list">

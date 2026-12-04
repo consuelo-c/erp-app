@@ -999,11 +999,14 @@ test('two people marking the same transition: the second is illegal and writes n
 });
 
 // Every delivery date unless the test says otherwise: the list's default is this week's.
+const ANY_DELIVERY = { from: '', to: '' };
+
 async function listIds(input: Record<string, string> = {}): Promise<number[]> {
-	return (await listOrders(db, { delivery: 'ALL', ...input }, SALES)).orders.map(({ id }) => id);
+	return (await listOrders(db, { ...ANY_DELIVERY, ...input }, SALES)).orders.map(({ id }) => id);
 }
 
-// Three orders: Luz Marina's on Aug 15, Jorge's on Aug 22 (a client pickup) and Luz Marina's on Sep 5.
+// Three orders: Luz Marina's on Aug 15, Jorge's on Aug 22 (a client pickup) and Luz Marina's on Sep 5,
+// each delivered the day before its event.
 async function createThree(): Promise<[number, number, number]> {
 	const luzMarina = await create();
 	const atWarehouse = { ...order1043.delivery_attributes, method: 'CLIENT_PICKUP' };
@@ -1012,16 +1015,24 @@ async function createThree(): Promise<[number, number, number]> {
 		client_id: JORGE,
 		client_name: 'Jorge Iván Betancur',
 		event_date: '2026-08-22',
+		delivery_date: '2026-08-21',
+		pickup_date: '2026-08-23',
 		delivery_attributes: atWarehouse,
 		discount_percent: 0
 	});
-	const september = await create({ ...order1043, event_date: '2026-09-05', transport_cost: 0 });
+	const september = await create({
+		...order1043,
+		event_date: '2026-09-05',
+		delivery_date: '2026-09-04',
+		pickup_date: '2026-09-06',
+		transport_cost: 0
+	});
 	return [luzMarina, jorge, september];
 }
 
 test('the list shows every order by event date, latest first, with its summary', async () => {
 	const [luzMarina, jorge, september] = await createThree();
-	const page = await listOrders(db, { delivery: 'ALL' }, SALES);
+	const page = await listOrders(db, ANY_DELIVERY, SALES);
 	expect(page.orders.map(({ id }) => id)).toEqual([september, jorge, luzMarina]);
 	expect(page.total).toBe(3);
 	expect(page.orders[1]).toEqual({
@@ -1041,7 +1052,7 @@ test("the balance is the total less the order's installments and refunds, not it
 	const id = await create();
 	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '500.000' });
 	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
-	expect((await listOrders(db, { delivery: 'ALL' }, SALES)).orders[0].balanceDue).toBe(673600);
+	expect((await listOrders(db, ANY_DELIVERY, SALES)).orders[0].balanceDue).toBe(673600);
 });
 
 test('the filters combine, each over the order snapshot', async () => {
@@ -1050,11 +1061,9 @@ test('the filters combine, each over the order snapshot', async () => {
 	expect(await listIds({ text: '442 88' })).toEqual([september, luzMarina]);
 	expect(await listIds({ text: '44' })).toHaveLength(3);
 	expect(await listIds({ text: 'BETANCUR' })).toEqual([jorge]);
-	expect(await listIds({ from: '2026-08-22', to: '2026-08-22' })).toEqual([jorge]);
+	expect(await listIds({ from: '2026-08-21', to: '2026-08-21' })).toEqual([jorge]);
 	expect(await listIds({ from: '2026-08-16' })).toEqual([september, jorge]);
 	expect(await listIds({ to: '2026-08-31', text: 'luz' })).toEqual([luzMarina]);
-	await fixture.advanceTo(luzMarina, 'PICKED');
-	expect(await listIds({ status: 'PICKED' })).toEqual([luzMarina]);
 });
 
 test("letters also find the snapshot's username, without the @ and ignoring case", async () => {
@@ -1078,11 +1087,11 @@ test('an empty or tampered value is ignored, not an error', async () => {
 	await createThree();
 	const page = await listOrders(
 		db,
-		{ delivery: 'ALL', status: 'FOO', from: 'ayer', hasIncident: 'sí', text: '  ' },
+		{ entrega: 'ALL', estado: 'FOO', from: 'ayer', to: '', hasIncident: 'sí', text: '  ' },
 		SALES
 	);
 	expect(page.orders).toHaveLength(3);
-	expect(page.filters).toEqual({ delivery: 'ALL', page: 1 });
+	expect(page.filters).toEqual({ page: 1 });
 });
 
 test('the list is paginated in SQL, a page past the last showing the last', async () => {
@@ -1090,13 +1099,13 @@ test('the list is paginated in SQL, a page past the last showing the last', asyn
 	for (let i = 0; i <= ORDERS_PAGE_SIZE; i += 1) {
 		ids.push(await create());
 	}
-	const first = await listOrders(db, { delivery: 'ALL' }, SALES);
+	const first = await listOrders(db, ANY_DELIVERY, SALES);
 	expect(first.orders).toHaveLength(ORDERS_PAGE_SIZE);
 	expect(first).toMatchObject({ total: ORDERS_PAGE_SIZE + 1, pageCount: 2 });
-	const second = await listOrders(db, { delivery: 'ALL', page: '2' }, SALES);
+	const second = await listOrders(db, { ...ANY_DELIVERY, page: '2' }, SALES);
 	expect(second.orders.map(({ id }) => id)).toEqual([ids[0]]);
 	expect(second.filters.page).toBe(2);
-	const beyond = await listOrders(db, { delivery: 'ALL', page: '9' }, SALES);
+	const beyond = await listOrders(db, { ...ANY_DELIVERY, page: '9' }, SALES);
 	expect(beyond.orders.map(({ id }) => id)).toEqual([ids[0]]);
 	expect(beyond.filters.page).toBe(2);
 	expect((await listOrders(db, { page: 'dos' }, SALES)).filters.page).toBe(1);
@@ -1121,35 +1130,35 @@ test('the name search ignores accents, tildes, case and extra spaces, every word
 	);
 });
 
-test("the list defaults to this week's deliveries, Monday to Sunday in Bogotá", async () => {
+test("Desde and Hasta are the delivery date, this week's in Bogotá when absent, no bound when empty", async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	onTestFinished(() => {
 		vi.useRealTimers();
 	});
 	// Wednesday Aug 12, 2026 at 8 p.m. in Bogotá, already Thursday in UTC.
 	vi.setSystemTime(new Date('2026-08-13T01:00:00Z'));
-	const deliveringOn = (delivery: string, pickup: string) =>
-		create({ ...order1043, delivery_date: delivery, pickup_date: pickup, event_date: pickup });
-	const today = await deliveringOn('2026-08-12', '2026-08-13');
+	// The event is days after the delivery, so a filter on the event would tell them apart.
+	const deliveringOn = (delivery: string, event: string) =>
+		create({ ...order1043, delivery_date: delivery, pickup_date: event, event_date: event });
+	const monday = await deliveringOn('2026-08-10', '2026-08-18');
 	const sunday = await deliveringOn('2026-08-16', '2026-08-17');
 	const nextMonday = await deliveringOn('2026-08-17', '2026-08-18');
-	const later = await deliveringOn('2026-08-24', '2026-08-25');
 	const lastSunday = await deliveringOn('2026-08-09', '2026-08-10');
-	expect(await listIds({ delivery: 'TODAY' })).toEqual([today]);
-	expect(await listIds({ delivery: 'THIS_WEEK' })).toEqual([sunday, today]);
-	expect(await listIds({ delivery: 'NEXT_WEEK' })).toEqual([nextMonday]);
-	expect(await listIds({ delivery: 'ALL' })).toEqual([
-		later,
-		nextMonday,
-		sunday,
-		today,
-		lastSunday
-	]);
-	const thisWeek = [sunday, today];
-	expect((await listOrders(db, {}, SALES)).orders.map(({ id }) => id)).toEqual(thisWeek);
-	const tampered = await listOrders(db, { delivery: 'FOO' }, SALES);
-	expect(tampered.orders.map(({ id }) => id)).toEqual(thisWeek);
-	expect(tampered.filters.delivery).toBe('THIS_WEEK');
+	const defaulted = await listOrders(db, {}, SALES);
+	expect(defaulted.orders.map(({ id }) => id)).toEqual([monday, sunday]);
+	expect(defaulted.filters).toMatchObject({ from: '2026-08-10', to: '2026-08-16' });
+	expect(await listIds({ from: '2026-08-17', to: '2026-08-17' })).toEqual([nextMonday]);
+	expect(await listIds({ from: '', to: '2026-08-09' })).toEqual([lastSunday]);
+	expect(await listIds({ from: '2026-08-16', to: '' })).toEqual([nextMonday, sunday]);
+	expect(await listIds()).toHaveLength(4);
+});
+
+test('old links and remembered cookies with entrega or estado are ignored', async () => {
+	const [luzMarina, jorge, september] = await createThree();
+	await fixture.advanceTo(luzMarina, 'PICKED');
+	expect(
+		await listIds({ entrega: 'TODAY', estado: 'PICKED', delivery: 'TODAY', status: 'PICKED' })
+	).toEqual([september, jorge, luzMarina]);
 });
 
 test('WAREHOUSE and DRIVER get a 403 on the list', async () => {

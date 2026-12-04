@@ -1036,21 +1036,24 @@ async function findShortages(db: D1Database, columns: Columns): Promise<Shortage
 /** A page of the order list: it never loads the whole table. */
 export const ORDERS_PAGE_SIZE = 20;
 
-/** Which deliveries the list shows: this week's unless asked. Weeks run Monday to Sunday. */
-export const DELIVERY_PERIODS = ['TODAY', 'THIS_WEEK', 'NEXT_WEEK', 'ALL'] as const;
-
-export type DeliveryPeriod = (typeof DELIVERY_PERIODS)[number];
-
-// `page` past the last one shows the last: a typed URL is tolerated like any other filter.
+// `page` past the last one shows the last: a typed URL is tolerated like any other filter. Unknown
+// keys (an old link's `entrega` or `estado`) are dropped. «Desde» and «Hasta» are the delivery
+// date; present but empty (or tampered), no bound.
 const listSchema = z.object({
 	text: optional(searchTextSchema),
-	delivery: z.enum(DELIVERY_PERIODS).catch('THIS_WEEK'),
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
-	status: optional(z.enum(ORDER_STATUSES)),
 	hasIncident: optional(z.literal('1').transform(() => true)),
 	page: z.coerce.number().int().min(1).catch(1)
 });
+
+// An absent «Desde» or «Hasta» is this week's Monday or Sunday in Bogotá, so the list opens on the
+// week's deliveries.
+function withThisWeek(input: unknown): Record<string, unknown> {
+	const given = (input ?? {}) as Record<string, unknown>;
+	const monday = getWeekStart(getTodaysDate());
+	return { ...given, from: given.from ?? monday, to: given.to ?? addDays(monday, 6) };
+}
 
 export type OrderFilters = z.output<typeof listSchema>;
 
@@ -1080,27 +1083,12 @@ type Clause = { sql: string; params: (string | number)[] };
 
 const FOLDED_NAME_SQL = foldedSql("json_extract(client_attributes, '$.name')");
 
-// Bogotá's today, so the week turns at its midnight.
-function deliveryClause(period: DeliveryPeriod): Clause | null {
-	const today = getTodaysDate();
-	const monday = getWeekStart(today);
-	const ranges = {
-		TODAY: [today, today],
-		THIS_WEEK: [monday, addDays(monday, 6)],
-		NEXT_WEEK: [addDays(monday, 7), addDays(monday, 13)],
-		ALL: null
-	};
-	const range = ranges[period];
-	return null === range ? null : { sql: 'delivery_date between ? and ?', params: range };
-}
-
 // Each filter in SQL, over the order's own snapshot: never the contact, whose name, phone or username may
 // have changed since.
 function listClauses(filters: OrderFilters): Clause[] {
 	const candidates: [unknown, Clause][] = [
-		[filters.from, { sql: 'event_date >= ?', params: [filters.from ?? ''] }],
-		[filters.to, { sql: 'event_date <= ?', params: [filters.to ?? ''] }],
-		[filters.status, { sql: 'status = ?', params: [filters.status ?? ''] }],
+		[filters.from, { sql: 'delivery_date >= ?', params: [filters.from ?? ''] }],
+		[filters.to, { sql: 'delivery_date <= ?', params: [filters.to ?? ''] }],
 		[filters.hasIncident, { sql: 'has_incident = 1', params: [] }]
 	];
 	const set = candidates.filter(([value]) => undefined !== value).map(([, clause]) => clause);
@@ -1112,7 +1100,7 @@ function listClauses(filters: OrderFilters): Clause[] {
 					phoneSql: "json_extract(client_attributes, '$.phone')",
 					whatsappSql: "json_extract(client_attributes, '$.whatsapp')"
 				});
-	return [...set, deliveryClause(filters.delivery), search].filter((clause) => null !== clause);
+	return [...set, search].filter((clause) => null !== clause);
 }
 
 type SummaryRow = {
@@ -1148,7 +1136,7 @@ export async function listOrders(
 	actor: Actor | null
 ): Promise<OrderPage> {
 	requireRole(actor, POLICIES.orders);
-	const parsed = listSchema.parse(input ?? {});
+	const parsed = listSchema.parse(withThisWeek(input));
 	const clauses = listClauses(parsed);
 	const where = clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1';
 	const params = clauses.flatMap((clause) => clause.params);
