@@ -26,5 +26,8 @@ jobs:
       - id: name
         run: echo "file=consueloc-erp-db-$(date -u +%Y-%m-%dT%H-%M-%SZ).sql" >> "$GITHUB_OUTPUT"
       - run: npx wrangler d1 export consueloc-erp-db --remote --output "$RUNNER_TEMP/${{ steps.name.outputs.file }}"
+      # gzip deletes the .sql, so the upload reads the .gz.
+      - run: gzip "$RUNNER_TEMP/${{ steps.name.outputs.file }}"
       # --remote is required: without it, Wrangler writes to the local bucket. Retention is the R2 lifecycle rule `d1-backups`.
-      - run: npx wrangler r2 object put "consueloc-erp-arch/backups/d1/${{ steps.name.outputs.file }}" --file "$RUNNER_TEMP/${{ steps.name.outputs.file }}" --remote
+      # A content type, not a content encoding, so a download returns the .gz as stored.
+      - run: npx wrangler r2 object put "consueloc-erp-arch/backups/d1/${{ steps.name.outputs.file }}.gz" --file "$RUNNER_TEMP/${{ steps.name.outputs.file }}.gz" --content-type application/gzip --remote
