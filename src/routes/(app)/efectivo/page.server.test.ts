@@ -3,16 +3,19 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, MANAGER } from '$lib/server/db/fixture';
-import { DEPOSITS_CUTOVER } from '$lib/server/services/cash-handovers';
 import { deactivateLogin } from '$lib/server/services/logins';
 import { recordOrderPayment } from '$lib/server/services/orders';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 import { load as loadStatement } from './[persona]/+page.server';
+import { actions as countActions, load as loadCount } from './[persona]/cuadre/+page.server';
 import StatementPage from './[persona]/+page.svelte';
 import { actions, load as loadForm } from './entrega/+page.server';
 import FormPage from './entrega/+page.svelte';
 import { withoutComments } from '$lib/test-html';
+
+// A Monday, noon in Bogotá.
+const TODAY = '2026-12-07';
 
 let fixture: ReturnType<typeof createFixture>;
 let db: D1Database;
@@ -21,7 +24,7 @@ let receiver: Actor;
 
 beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
-	vi.setSystemTime(new Date(`${DEPOSITS_CUTOVER}T17:00:00Z`)); // noon in Bogotá
+	vi.setSystemTime(new Date(`${TODAY}T17:00:00Z`)); // noon in Bogotá
 	fixture = createFixture();
 	({ db } = fixture);
 	driver = await fixture.employee({ roles: ['DRIVER'], full_name: 'Carlos Ospina' });
@@ -45,7 +48,7 @@ async function collect(actor: Actor, amount: string, concept = 'INSTALLMENT'): P
 		concept,
 		payment_method: 'CASH',
 		amount,
-		movement_date: DEPOSITS_CUTOVER
+		movement_date: TODAY
 	};
 	const result = await recordOrderPayment(db, payment, actor);
 	if (!result.ok) {
@@ -111,7 +114,7 @@ async function locationAfterSaving(
 	formData.set('employee_id', String(driver.employeeId));
 	formData.set('receiver_employee_id', String(receiver.employeeId));
 	formData.set('amount', amount);
-	formData.set('handover_date', DEPOSITS_CUTOVER);
+	formData.set('handover_date', TODAY);
 	if (undefined !== back) {
 		formData.set('volver', back);
 	}
@@ -135,7 +138,7 @@ async function locationAfterSaving(
 }
 
 test('nobody holding anything says so', async () => {
-	expect(await screen()).toContain('Nadie tiene efectivo ni depósitos por entregar.');
+	expect(await screen()).toContain('Nadie tiene efectivo por entregar.');
 });
 
 test('a driver sees only their own row, at $0 too, and no «Registrar entrega»', async () => {
@@ -144,7 +147,7 @@ test('a driver sees only their own row, at $0 too, and no «Registrar entrega»'
 	const body = await screen(driver);
 	expect(body).toContain(`href="/efectivo/${driver.employeeId}"`);
 	expect(body).not.toContain(`href="/efectivo/${seller.employeeId}"`);
-	expect(body).toContain('Efectivo $0 · Depósitos de clientes $0');
+	expect(body).toContain('Última entrega: Nunca');
 	expect(body).not.toContain('Registrar entrega');
 });
 
@@ -219,7 +222,7 @@ test('opened with `de`, De starts on that person and the form posts `volver`', a
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	await collect(driver, '680.000');
 	await collect(seller, '50.000');
-	const body = await form(MANAGER, `?de=${seller.employeeId}&volver=${seller.employeeId}`);
+	const body = await form(receiver, `?de=${seller.employeeId}&volver=${seller.employeeId}`);
 	expect(body).toMatch(new RegExp(`<option value="${seller.employeeId}" selected`));
 	expect(body).toContain(`name="volver" value="${seller.employeeId}"`);
 	expect(body).toContain('value="$50.000"');
@@ -259,21 +262,22 @@ test('a Sales rep saving from her statement goes back to it, the receiver being 
 	expect(await statementBody(seller, seller.employeeId ?? 0)).toContain('$680.000');
 });
 
-test('each holder shows Efectivo, Depósitos and their sum, links to their statement, and a totals row adds them up', async () => {
+test('the list shows Depósitos por devolver once, then each holder with Tiene and their last entrega', async () => {
 	await collect(driver, '680.000');
 	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	await collect(seller, '50.000');
-	const body = await screen();
-	expect(body).not.toContain('Nadie tiene efectivo');
+	const body = withoutComments(await screen()).replace(/\s+/g, ' ');
+	expect(body.match(/Depósitos por devolver/g)).toHaveLength(1);
+	expect(body).toContain('$300.000');
 	expect(body).toContain(`href="/efectivo/${driver.employeeId}"`);
 	expect(body).toContain(`href="/efectivo/${seller.employeeId}"`);
-	expect(body).toContain('Efectivo $680.000 · Depósitos de clientes $300.000');
 	expect(body).toContain('$980.000');
-	expect(body).toContain('Efectivo $50.000 · Depósitos de clientes $0');
-	expect(body).toMatch(/<th class="num[^"]*">Depósitos de clientes<\/th>/);
-	expect(body).toContain('$730.000');
-	expect(body).toContain('$1.030.000');
+	expect(body).toContain('$50.000');
+	expect(body).toMatch(
+		/<th[^>]*>Persona<\/th> ?<th class="num[^"]*">Tiene<\/th> ?<th[^>]*>Última entrega<\/th>/
+	);
+	expect(body).not.toContain('Depósitos de clientes');
 	expect(body).toContain('href="/efectivo/entrega"');
 });
 
@@ -303,30 +307,105 @@ test('an unreadable return field falls back to /efectivo', async () => {
 	expect(await locationAfterSaving('200.000', 'https://evil.test')).toBe('/efectivo');
 });
 
-test('Monto starts at the whole Efectivo por entregar, every deposit ticked, with no range on the form', async () => {
+test('to the drawer, Monto starts at all of Tiene, deposits included; there is no deposits checklist', async () => {
 	await collect(driver, '680.000');
 	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
-	const body = await form(
-		MANAGER,
-		`?de=${driver.employeeId}&volver=${driver.employeeId}&desde=2026-12-08&hasta=2026-12-09`
-	);
+	const body = await form(receiver, `?de=${driver.employeeId}`);
+	expect(body).toContain('value="$980.000"');
+	expect(body).not.toContain('name="deposits"');
 	expect(body).not.toContain('name="desde"');
-	expect(body).not.toContain('name="hasta"');
-	expect(body).not.toContain('En estas fechas');
-	expect(body).toContain('value="$680.000"');
-	expect(body).toMatch(/name="deposits" value="\d+" checked/);
-	expect(body).toContain('Marca los depósitos que vienen en el sobre');
 	expect(body).toContain('$980.000');
 });
 
-test('the live line says what is received and what is still owed', async () => {
+test('to a Sales rep, Monto starts at all of Tiene; with no A chosen yet it is empty', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	await collect(driver, '680.000');
 	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
-	const body = withoutComments(await form(MANAGER, `?de=${driver.employeeId}`)).replace(
+	expect(await form(seller, `?de=${driver.employeeId}`)).toContain('value="$980.000"');
+	expect(await form(MANAGER, `?de=${driver.employeeId}`)).not.toMatch(
+		/name="amount"[^>]*value="\$/
+	);
+});
+
+test('the live line says what the giver is left with', async () => {
+	await collect(driver, '680.000');
+	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
+	const body = withoutComments(await form(receiver, `?de=${driver.employeeId}`)).replace(
 		/\s+/g,
 		' '
 	);
-	expect(body).toContain(
-		'Recibes $680.000 en efectivo + $300.000 en depósitos = $980.000 · Queda debiendo $0'
-	);
+	expect(body).toContain('Queda con $0');
+});
+
+const text = (body: string) => withoutComments(body).replace(/\s+/g, ' ');
+
+test('a person who never handed over reads so; their page has no date filter', async () => {
+	await collect(driver, '680.000');
+	const body = text(await statementBody(MANAGER, driver.employeeId ?? 0));
+	expect(body).toContain('Carlos Ospina quedó con $0');
+	expect(body).toContain('Carlos Ospina nunca ha entregado efectivo.');
+	expect(body).toContain('+ Pagos de pedidos');
+	expect(body).toContain('= Tiene');
+	expect(body).not.toContain('name="desde"');
+	expect(text(await statementBody(driver, driver.employeeId ?? 0))).toContain('Usted quedó con $0');
+});
+
+test('after an entrega, the page opens on it and names its receiver', async () => {
+	await collect(driver, '680.000');
+	await locationAfterSaving('600.000');
+	const body = text(await statementBody(MANAGER, driver.employeeId ?? 0));
+	expect(body).toContain('Carlos Ospina quedó con $80.000');
+	expect(body).toContain('después de su última entrega a Gloria Cárdenas');
+});
+
+test("«Ver entregas anteriores» and «Cuadrar» are the drawer's", async () => {
+	const managers = await statementBody(MANAGER, driver.employeeId ?? 0);
+	expect(managers).toContain(`href="/reportes/efectivo?persona=${driver.employeeId}"`);
+	expect(managers).toContain(`href="/efectivo/${driver.employeeId}/cuadre"`);
+	const drivers = await statementBody(driver, driver.employeeId ?? 0);
+	expect(drivers).not.toContain('Ver entregas anteriores');
+	expect(drivers).not.toContain('/cuadre');
+});
+
+// Saves a cuadre of the driver's cash as `user`.
+async function saveCount(counted: string, user: Actor = MANAGER) {
+	const formData = new FormData();
+	formData.set('counted', counted);
+	const event = {
+		locals: { user },
+		params: { persona: String(driver.employeeId) },
+		platform: { env: { DB: db } },
+		request: new Request('http://localhost/efectivo', { method: 'POST', body: formData })
+	};
+	try {
+		return await countActions.default(event as never);
+	} catch (thrown) {
+		if (isRedirect(thrown)) {
+			return thrown.location;
+		}
+		throw thrown;
+	}
+}
+
+test("a cuadre saves back on the person's page, which then opens on it", async () => {
+	await collect(driver, '680.000');
+	expect(await saveCount('650.000')).toBe(`/efectivo/${driver.employeeId}`);
+	const body = text(await statementBody(MANAGER, driver.employeeId ?? 0));
+	expect(body).toContain('Carlos Ospina quedó con $650.000');
+	expect(body).toContain('cuadre del');
+	expect(await saveCount('')).toMatchObject({ status: 400 });
+});
+
+test('only the drawer opens or saves a cuadre', async () => {
+	const seller = await fixture.employee({ roles: ['SALES'] });
+	const event = (user: Actor) => ({
+		locals: { user },
+		params: { persona: String(driver.employeeId) },
+		platform: { env: { DB: db } }
+	});
+	await expect(loadCount(event(seller) as never)).rejects.toMatchObject({ status: 403 });
+	await expect(saveCount('0', driver)).rejects.toMatchObject({ status: 403 });
+	await expect(loadCount(event(MANAGER) as never)).resolves.toMatchObject({
+		person: { employeeId: driver.employeeId }
+	});
 });

@@ -5,6 +5,7 @@ import type { DirectionFilter, MoverFilter } from './dispatch';
 import type { FeeSource } from './orders';
 import type { DeductionConcept, EarningConcept } from './payroll';
 import type { CashConcept, PaymentMethod } from './server/services/cash';
+import type { StatementLineKind } from './server/services/cash-handovers';
 import type {
 	IncidentOutcome,
 	IncidentStatus,
@@ -69,6 +70,16 @@ export const CASH_CONCEPT_LABELS: Record<CashConcept, string> = {
 	SUPPLIES_EXPENSE: 'Insumos',
 	RENT: 'Arriendo',
 	OTHER_EXPENSE: 'Otro egreso'
+};
+
+/** A person's envelope, line by line: the sign says whether it adds to «Tiene» or takes from it. */
+export const STATEMENT_LINE_LABELS: Record<StatementLineKind, string> = {
+	ORDER_PAYMENTS: '+ Pagos de pedidos',
+	DEPOSITS_RECEIVED: '+ Depósitos recibidos',
+	HANDOVERS_RECEIVED: '+ Recibido de empleados',
+	OTHER_INCOME: '+ Otros ingresos',
+	DEPOSITS_RETURNED: '− Depósitos devueltos',
+	EXPENSES: '− Gastos'
 };
 
 export const FEE_SOURCE_LABELS: Record<FeeSource, string> = {

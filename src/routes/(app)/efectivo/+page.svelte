@@ -3,15 +3,20 @@
 	import Button from '$lib/components/Button.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import { formatShortDay } from '$lib/datetime';
 	import { formatBalance, formatPesos } from '$lib/format';
 	import type { PageProps } from './$types';
 
-	// Everyone holding cash or deposits, or a driver's or Sales rep's own row, each opening their
-	// statement: a list with the Total on the right on a phone, a table from 1024px, both closed by
-	// what the rows add up to.
+	// Everyone holding cash, or a driver's or Sales rep's own row, each opening their envelope:
+	// «Depósitos por devolver» once on top, the company's, then a list with «Tiene» on the right on
+	// a phone, a table from 1024px.
 	let { data }: PageProps = $props();
 
-	const { people, totals, allows } = $derived(data.holding);
+	const { people, depositsToReturn, allows } = $derived(data.holding);
+
+	function lastHandoverText(date: string | null): string {
+		return null === date ? 'Nunca' : formatShortDay(date);
+	}
 </script>
 
 <svelte:head>
@@ -23,8 +28,13 @@
 		<ScreenHeader title="Efectivo por entregar" />
 	{/snippet}
 
+	<p class="deposits">
+		<span>Depósitos por devolver</span>
+		<b class="nowrap">{formatPesos(depositsToReturn)}</b>
+	</p>
+
 	{#if 0 === people.length}
-		<p class="meta none">Nadie tiene efectivo ni depósitos por entregar.</p>
+		<p class="meta none">Nadie tiene efectivo por entregar.</p>
 	{:else}
 		<ul class="detail-list phone-only">
 			{#each people as person (person.employeeId)}
@@ -37,36 +47,20 @@
 					>
 						<span class="holder__name">
 							<b>{person.name}</b>
-							<span class="meta">
-								Efectivo {formatBalance(person.pending)} · Depósitos de clientes {formatPesos(
-									person.depositsHeld
-								)}
-							</span>
+							<span class="meta">Última entrega: {lastHandoverText(person.lastHandoverDate)}</span>
 						</span>
-						<b class="nowrap">{formatBalance(person.total)}</b>
+						<b class="nowrap">{formatBalance(person.balance)}</b>
 					</a>
 				</li>
 			{/each}
-			<li class="holder holder--total">
-				<span class="holder__name">
-					<b>Total</b>
-					<span class="meta">
-						Efectivo {formatBalance(totals.pending)} · Depósitos de clientes {formatPesos(
-							totals.depositsHeld
-						)}
-					</span>
-				</span>
-				<b class="nowrap">{formatBalance(totals.total)}</b>
-			</li>
 		</ul>
 
 		<table class="table desktop-only">
 			<thead>
 				<tr>
 					<th>Persona</th>
-					<th class="num">Efectivo</th>
-					<th class="num">Depósitos de clientes</th>
-					<th class="num">Total</th>
+					<th class="num">Tiene</th>
+					<th>Última entrega</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -80,20 +74,11 @@
 								})}><b>{person.name}</b></a
 							></td
 						>
-						<td class="num nowrap">{formatBalance(person.pending)}</td>
-						<td class="num nowrap">{formatPesos(person.depositsHeld)}</td>
-						<td class="num nowrap"><b>{formatBalance(person.total)}</b></td>
+						<td class="num nowrap"><b>{formatBalance(person.balance)}</b></td>
+						<td class="nowrap">{lastHandoverText(person.lastHandoverDate)}</td>
 					</tr>
 				{/each}
 			</tbody>
-			<tfoot>
-				<tr>
-					<th>Total</th>
-					<td class="num nowrap"><b>{formatBalance(totals.pending)}</b></td>
-					<td class="num nowrap"><b>{formatPesos(totals.depositsHeld)}</b></td>
-					<td class="num nowrap"><b>{formatBalance(totals.total)}</b></td>
-				</tr>
-			</tfoot>
 		</table>
 	{/if}
 
@@ -107,6 +92,16 @@
 <style>
 	.desktop-only {
 		display: none;
+	}
+
+	.deposits {
+		display: flex;
+		gap: var(--space-5);
+		justify-content: space-between;
+		padding: var(--space-4) 0;
+		margin: 0;
+		font-variant-numeric: tabular-nums;
+		border-bottom: var(--border-w-strong) solid var(--border-strong);
 	}
 
 	.none {
@@ -157,12 +152,6 @@
 		font-variant-numeric: tabular-nums;
 		vertical-align: middle;
 		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.table tfoot th,
-	.table tfoot td {
-		border-top: var(--border-w-strong) solid var(--border-strong);
-		border-bottom: none;
 	}
 
 	.table .num {

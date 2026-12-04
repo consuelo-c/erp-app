@@ -63,16 +63,20 @@ What the company holds for the client of a cancelled order: Pagado plus the depo
 _Avoid_: Saldo a favor, Saldo a su favor
 
 **Entrega de efectivo**:
-What a driver or Sales rep hands to a Sales rep or the manager in one go, recorded by whoever receives it, or by the manager or admin on their behalf: the company's cash they hold, the cash deposits they hold for clients, or both. It moves money from one pocket to another, or to the drawer when the manager receives it, so it isn't income or expense.
+What a driver or Sales rep hands to a Sales rep or the manager in one go, out of their efectivo por entregar, recorded by whoever receives it, or by the manager or admin on their behalf. It moves money from one pocket to another, or to the drawer when the manager receives it, so it isn't income or expense. One from before one envelope per person may also have carried deposits: they left the giver with its cash.
 _Avoid_: reconciliation, settlement
 
 **Efectivo por entregar**:
-The cash a driver or Sales rep is holding for the company: the cash they've collected or received in entregas de efectivo, less the cash they've given back, less the expenses they paid out of it, less the cash they've handed over in entregas de efectivo. Deposits aren't in it until the company keeps them: a deposit refunded by transfer, or kept for a cobro por novedad, becomes cash for the company in its holder's hands. The manager and admin don't have one: they are the drawer.
-_Avoid_: cash on hand, running balance
+The cash a driver or Sales rep holds, one envelope per person: the cash they've collected (payments and clients' deposits alike), plus what they received in entregas de efectivo, less what they gave back or paid out of it, less what they handed over. Shown as «Tiene». Their page opens on their latest entrega given or cuadre. The manager and admin don't have one: they are the drawer.
+_Avoid_: cash on hand, running balance, Depósitos de clientes
 
-**Depósitos de clientes**:
-The cash deposits a driver or Sales rep is holding for clients, order by order. Each order's cash deposit has one holder at a time: whoever collected it, until they hand it to a Sales rep or the manager. It leaves when its holder gives it back in cash, or when the company keeps it. Drivers never give deposits back. The manager and admin don't have one: they are the drawer.
-_Avoid_: depósitos en poder, depósitos por devolver, depósitos en mi poder
+**Depósitos por devolver**:
+The company's, one figure: the cash deposits of every order whose deposit hasn't been given back, less its refunds by any method. Guidance for what to keep aside, not anyone's envelope: the refund method is agreed with each client, so an entrega still starts at all of «Tiene».
+_Avoid_: depósitos de clientes, depósitos en poder
+
+**Cuadre**:
+The manager or admin counting a person's cash. The difference with «Tiene» is recorded as an «Otro ingreso» or «Otro egreso» on their tab, and their page then opens on it, with what was counted. It isn't an entrega de efectivo.
+_Avoid_: arqueo, conciliación
 
 **Vendido**:
 What the company sold in a period: the totals of the orders whose party falls in it, paid or not, cancelled ones left out. Split into rental and transport.

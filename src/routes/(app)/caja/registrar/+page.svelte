@@ -77,8 +77,8 @@
 			: PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS]
 	);
 
-	function personOption({ name, pending }: (typeof data.people)[number]): string {
-		return [name, `por entregar ${formatBalance(pending)}`].join(' · ');
+	function personOption({ name, balance }: (typeof data.people)[number]): string {
+		return [name, `tiene ${formatBalance(balance)}`].join(' · ');
 	}
 
 	function oppositeDirection(amount: number): 'IN' | 'OUT' {
