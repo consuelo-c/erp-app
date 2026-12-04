@@ -17,7 +17,13 @@ import {
 	recordOrderPayment,
 	updateOrder
 } from '../services/orders';
-import { getQuote, getQuoteChange, getQuoteDuplicate, updateQuote } from '../services/quotes';
+import {
+	getQuote,
+	getQuoteChange,
+	getQuoteDuplicate,
+	listQuotes,
+	updateQuote
+} from '../services/quotes';
 import { issueReceivable } from '../services/receivables';
 import { getMovement } from '../services/cash';
 import { getCashStatement, listHandovers, recordHandover } from '../services/cash-handovers';
@@ -718,6 +724,23 @@ test('a quote saved before «Quién transporta» existed reads as the company', 
 	expect((await getQuote(fixture.db, id, SALES))?.transportedBy).toBe('COMPANY');
 });
 
+test('a quote saved before the event date was required lists only with both dates cleared', async () => {
+	const fixture = createFixture();
+	const clientId = await fixture.contact({ full_name: 'Luz Marina Restrepo' });
+	fixture.database.exec(
+		`insert into quotes (public_token, client_id, valid_until, rental_days, client_attributes,
+		quote_items, items_total, quote_total, created_at, created_by, updated_at, updated_by)
+		values ('legacyquote02', ${clientId}, '2026-12-01', 1,
+		'{"name":"Luz Marina Restrepo","phone":"573104428890","whatsapp":null}', '[]', 0, 0, 0, 'admin', 0, 'admin')`
+	);
+	const listed = async (input: object) =>
+		(await listQuotes(fixture.db, input, SALES)).quotes.map(({ eventDate }) => eventDate);
+	expect(await listed({})).toEqual([]);
+	expect(await listed({ from: '', to: '2099-12-31' })).toEqual([]);
+	expect(await listed({ from: '2000-01-01', to: '' })).toEqual([]);
+	expect(await listed({ from: '', to: '' })).toEqual([null]);
+});
+
 test('an entrega that carried deposits, before one envelope per person, gives its amount plus its deposits', async () => {
 	const fixture = createFixture();
 	const { db } = fixture;
@@ -836,6 +859,7 @@ test("the discount's migration moves each peso discount into attributes, read ba
 		id: 1,
 		client_id: 1,
 		client_name: 'Luz Marina Restrepo',
+		event_date: '2026-12-12',
 		valid_until: '2026-12-01',
 		rental_days: 1,
 		quote_items: [{ product_id: 1, qty: 172, unit_price: 2500 }],
@@ -906,6 +930,7 @@ test("a peso discount's first percentage reads from its pesos, on an order and a
 		id: 1,
 		client_id: 1,
 		client_name: 'Luz Marina Restrepo',
+		event_date: '2026-12-12',
 		valid_until: '2026-12-01',
 		rental_days: 1,
 		quote_items: [{ product_id: 1, qty: 172, unit_price: 2500 }],
@@ -914,7 +939,9 @@ test("a peso discount's first percentage reads from its pesos, on an order and a
 	};
 	expect(await updateQuote(db, quote, SALES)).toEqual({ ok: true, id: 1 });
 	const quoteEdit = { quote: 1, event: await editedEventId(db, 'QUOTE') };
-	expect(await getQuoteChange(db, quoteEdit, SALES)).toEqual(percentFromPesos);
+	// The legacy quote had no event date, now required on every save.
+	const datedNow = { label: 'Fecha del evento', change: 'Sin fecha → 12 dic 2026' };
+	expect(await getQuoteChange(db, quoteEdit, SALES)).toEqual([datedNow, ...percentFromPesos]);
 });
 
 test('a past edit of the peso discount still reads', async () => {

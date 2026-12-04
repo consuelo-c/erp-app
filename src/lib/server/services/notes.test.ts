@@ -334,7 +334,7 @@ test("a create form's first nota goes with the record inserted right before it",
 const LIST_READERS = new Map<NoteSubject, () => Promise<{ id: number; hasNotes: boolean }[]>>([
 	['CONTACT', async () => (await listContacts(db, {}, MANAGER)).contacts],
 	['ORDER', async () => (await listOrders(db, { from: '', to: '' }, MANAGER)).orders],
-	['QUOTE', async () => (await listQuotes(db, { state: 'ALL' }, MANAGER)).quotes],
+	['QUOTE', async () => (await listQuotes(db, { from: '', to: '' }, MANAGER)).quotes],
 	['EMPLOYEE', () => listEmployees(db, MANAGER)],
 	['PRODUCT', async () => (await listProducts(db, {}, MANAGER)).products],
 	['CASH_MOVEMENT', async () => (await getCashBook(db, {}, MANAGER)).entries]

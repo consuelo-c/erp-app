@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { TRANSPORTER } from '$lib/contact-labels';
-import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
+import { addDays } from '$lib/datetime';
 import { formatPesos } from '$lib/format';
 import { parsePesos } from '$lib/payroll';
 import {
@@ -27,7 +27,7 @@ import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
 import { describeOrderEdit, type OrderChange } from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { foldedSql, optional, paginate, searchTextSchema } from '../query';
+import { foldedSql, optional, paginate, searchTextSchema, withThisWeek } from '../query';
 import { filterTimelineForActor } from '../timeline';
 import {
 	PAYMENT_METHODS,
@@ -1042,14 +1042,6 @@ const listSchema = z.object({
 	hasIncident: optional(z.literal('1').transform(() => true)),
 	page: z.coerce.number().int().min(1).catch(1)
 });
-
-// An absent «Desde» or «Hasta» is this week's Monday or Sunday in Bogotá, so the list opens on the
-// week's deliveries.
-function withThisWeek(input: unknown): Record<string, unknown> {
-	const given = (input ?? {}) as Record<string, unknown>;
-	const monday = getWeekStart(getTodaysDate());
-	return { ...given, from: given.from ?? monday, to: given.to ?? addDays(monday, 6) };
-}
 
 export type OrderFilters = z.output<typeof listSchema>;
 

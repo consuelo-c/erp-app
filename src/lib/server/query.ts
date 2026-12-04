@@ -1,12 +1,23 @@
 // The lists' shared helpers: URL filters, typed search text, LIKE patterns and paging.
 
 import { z } from 'zod';
+import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 
 /** A filter from the URL: an empty or tampered value is ignored, not an error. */
 export function optional<T extends z.ZodType>(schema: T) {
 	return z
 		.preprocess((value) => ('' === value || null === value ? undefined : value), schema.optional())
 		.catch(undefined);
+}
+
+/**
+ * A list's input with an absent «Desde» or «Hasta» as this week's Monday or Sunday in Bogotá, so
+ * the list opens on the week; a present one, even empty (no bound), is kept.
+ */
+export function withThisWeek(input: unknown): Record<string, unknown> {
+	const given = (input ?? {}) as Record<string, unknown>;
+	const monday = getWeekStart(getTodaysDate());
+	return { ...given, from: given.from ?? monday, to: given.to ?? addDays(monday, 6) };
 }
 
 // The text as typed, its runs of spaces collapsed: «ivan     betancur» is two words.

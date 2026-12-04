@@ -9,8 +9,6 @@ import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
 import { calculateOrderTotals, isOtherProduct } from '$lib/orders';
 import {
 	getQuoteState,
-	QUOTE_STATE_SQL,
-	QUOTE_STATES,
 	toOrderMethods,
 	TRANSPORTED_BY,
 	type OrderMethods,
@@ -22,7 +20,7 @@ import { refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
 import { describeQuoteEdit, type OrderChange } from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { foldedSql, optional, paginate, searchTextSchema } from '../query';
+import { foldedSql, optional, paginate, searchTextSchema, withThisWeek } from '../query';
 import {
 	blankable,
 	clientAttributesSchema,
@@ -85,7 +83,7 @@ const transportInputSchema = z
 const quoteInputSchema = z
 	.object({
 		...clientInputShape,
-		event_date: blankable.pipe(z.iso.date('Escoge la fecha del evento').nullable()),
+		event_date: blankable.pipe(z.iso.date('Escoge la fecha del evento')),
 		valid_until: z.iso.date('Escoge hasta cuándo es válida'),
 		rental_days: z.number('Escribe los días cobrados').int().min(1, 'Se cobra al menos un día'),
 		quote_items: linesInputSchema,
@@ -383,16 +381,12 @@ export async function updateQuote(
 /** A page of the quote list: it never loads the whole table. */
 export const QUOTES_PAGE_SIZE = 20;
 
-/** The list's state filter: a state, or all of them. */
-export const QUOTE_STATE_FILTERS = [...QUOTE_STATES, 'ALL'] as const;
-
-export type QuoteStateFilter = (typeof QUOTE_STATE_FILTERS)[number];
-
-// The open ones still valid by default; a tampered value is the default too. `page` past the last
-// one shows the last.
+// `page` past the last one shows the last. Unknown keys (an old link's `estado`) are dropped.
+// «Desde» and «Hasta» are the event date; present but empty (or tampered), no bound.
 const listSchema = z.object({
 	text: optional(searchTextSchema),
-	state: z.enum(QUOTE_STATE_FILTERS).catch('VALID'),
+	from: optional(z.iso.date()),
+	to: optional(z.iso.date()),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -423,18 +417,18 @@ export type QuotePage = {
 type Clause = { sql: string; params: (string | number)[] };
 
 // The order list's rules, over the quote's own snapshot: never the contact's current name or phone.
-function listClauses(filters: QuoteFilters, today: string): Clause[] {
+// A quote saved before the event date was required has none: any bound leaves it out.
+function listClauses(filters: QuoteFilters): Clause[] {
 	const columns = {
 		textSql: foldedSql("json_extract(client_attributes, '$.name')"),
 		phoneSql: "json_extract(client_attributes, '$.phone')",
 		whatsappSql: "json_extract(client_attributes, '$.whatsapp')"
 	};
 	const search = undefined === filters.text ? null : searchClause(filters.text, columns);
-	const state =
-		'ALL' === filters.state
-			? null
-			: { sql: `(${QUOTE_STATE_SQL}) = ?`, params: [today, filters.state] };
-	return [search, state].filter((clause) => null !== clause);
+	const from =
+		undefined === filters.from ? null : { sql: 'event_date >= ?', params: [filters.from] };
+	const to = undefined === filters.to ? null : { sql: 'event_date <= ?', params: [filters.to] };
+	return [search, from, to].filter((clause) => null !== clause);
 }
 
 type SummaryRow = {
@@ -482,8 +476,8 @@ export async function listQuotes(
 ): Promise<QuotePage> {
 	requireRole(actor, POLICIES.quotes);
 	const today = getTodaysDate();
-	const parsed = listSchema.parse(input ?? {});
-	const clauses = listClauses(parsed, today);
+	const parsed = listSchema.parse(withThisWeek(input));
+	const clauses = listClauses(parsed);
 	const where = clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1';
 	const params = clauses.flatMap((clause) => clause.params);
 	const { total, hasQuotes } = await countQuotes(db, { where, params });

@@ -269,6 +269,7 @@ function quoteInput() {
 	return {
 		client_id: LUZ_MARINA,
 		client_name: 'Luz Marina Restrepo',
+		event_date: '2030-06-15',
 		valid_until: '2099-12-31',
 		rental_days: 2,
 		quote_items: orderInput.order_items,
@@ -412,4 +413,16 @@ test('«Duplicar» carries the observaciones and offers «Nota»; «Cotizar de n
 	const edit = await rendered({ page: QuoteEditPage, load: loadQuoteEdit }, { id: String(quote) });
 	expect(edit).toMatch(/id="observations"[^>]*>Incluye montaje<\/textarea>/);
 	expect(edit).not.toContain('Nota (opcional)');
+});
+
+test('the quote form requires «Fecha del evento», new and edited', async () => {
+	const fresh = await rendered({ page: NewQuotePage, load: loadNewQuote }, {});
+	const edit = await rendered(
+		{ page: QuoteEditPage, load: loadQuoteEdit },
+		{ id: String(await newQuote()) }
+	);
+	for (const form of [fresh, edit]) {
+		expect(form).toMatch(/>Fecha del evento<\/label>/);
+		expect(form).toMatch(/<input[^>]*id="event-date"[^>]*required/);
+	}
 });

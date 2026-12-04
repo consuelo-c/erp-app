@@ -263,10 +263,11 @@
 		</div>
 
 		<div class="field-row">
-			<Field label="Fecha del evento (opcional)" id="event-date" error={errorOf('event_date')}>
+			<Field label="Fecha del evento" id="event-date" error={errorOf('event_date')}>
 				<Input
 					id="event-date"
 					type="date"
+					required
 					aria-invalid={undefined !== errorOf('event_date')}
 					bind:value={eventDate}
 				/>

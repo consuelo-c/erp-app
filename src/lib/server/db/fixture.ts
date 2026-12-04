@@ -53,6 +53,9 @@ const DEFAULT_RENTAL_PRICE = 10_000;
 // Far enough ahead that a default quote stays VALID whatever day the suite runs.
 const DEFAULT_VALID_UNTIL = '2099-12-31';
 
+// A quote's event date, required on save.
+const DEFAULT_QUOTE_EVENT_DATE = '2030-06-15';
+
 const DEFAULT_TRIP = { time: null, address_1: 'Calle 10 # 43-12' };
 
 /** A login with these roles and no employee behind it. */
@@ -123,6 +126,7 @@ async function defaultLines(context: Context): Promise<Fields[]> {
 async function quote(context: Context, fields: Fields = {}): Promise<number> {
 	const defaults = {
 		...(await clientOf(context, fields)),
+		event_date: DEFAULT_QUOTE_EVENT_DATE,
 		valid_until: DEFAULT_VALID_UNTIL,
 		rental_days: 1,
 		quote_items: fields.quote_items ?? (await defaultLines(context)),
