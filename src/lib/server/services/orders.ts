@@ -15,7 +15,6 @@ import {
 	isLegalTransition,
 	isOtherProduct,
 	isOrderInflow,
-	isPickupStatus,
 	OPERATIONAL_STATUSES,
 	ORDER_PAYMENT_CONCEPTS,
 	RETAINED_FROM_DEPOSIT,
@@ -47,7 +46,7 @@ import {
 	type MoneyStatement
 } from './order-money';
 import { queryAvailability, type Availability } from './inventory';
-import { readNotes, type Note } from './notes';
+import { noteStatements, readNotes, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import { listTransporters, readBankAccount, searchClause, type Transporter } from './contacts';
 import {
@@ -124,8 +123,7 @@ function tripSchema<Methods extends readonly [string, ...string[]]>(methods: Met
 			time: clockTimeSchema.nullable(),
 			address_1: textSchema,
 			address_2: textSchema.nullable(),
-			carrier: carrierSchema.nullable(),
-			notes: textSchema.nullable() // the driver's, written from Phase 10
+			carrier: carrierSchema.nullable()
 		})
 		.refine(
 			(trip) => isExternalCarrier(trip.method) === (null !== trip.carrier),
@@ -337,19 +335,18 @@ async function snapshotCarrier(
 		.first<Carrier>();
 }
 
-/** The trip to store, or null when its carrier isn't a transporter. The driver's note is kept. */
+/** The trip to store, or null when its carrier isn't a transporter. */
 async function resolveTrip(
 	db: D1Database,
 	trip: TripInput,
 	current: Trip | null
 ): Promise<Trip | null> {
 	const { carrier_id, ...details } = trip;
-	const notes = current?.notes ?? null;
 	if (!isExternalCarrier(trip.method)) {
-		return { ...details, carrier: null, notes };
+		return { ...details, carrier: null };
 	}
 	const carrier = await snapshotCarrier(db, carrier_id ?? 0, current?.carrier ?? null);
-	return null === carrier ? null : { ...details, carrier, notes };
+	return null === carrier ? null : { ...details, carrier };
 }
 
 type OwnResolved = {
@@ -906,7 +903,7 @@ const cancellationSchema = transitionSchema.extend({
 
 const advanceSchema = transitionSchema.extend({
 	status: z.enum(OPERATIONAL_STATUSES, 'Escoge el estado'),
-	// The direction's note, replaced whole; blank clears it. Absent leaves it as it is.
+	// What the driver or the warehouse saw: a nota on the order, none when blank.
 	notes: z.string().trim().optional()
 });
 
@@ -918,32 +915,18 @@ type Transition = {
 	notes?: string;
 };
 
-// Logged key by key, so the note shows in the event as `delivery_attributes.notes`.
-const TRIP_COLUMNS = ['delivery_attributes', 'pickup_attributes'] as const;
-
-// The driver's note goes to the trip the transition belongs to.
-function noteChange(row: OrderRow, to: OrderStatus, notes: string): Partial<OrderRow> {
-	const { delivery, pickup } = toOrder(row);
-	const note = { notes: notes || null };
-	return isPickupStatus(to)
-		? { pickup_attributes: JSON.stringify(pickupAttributesSchema.parse({ ...pickup, ...note })) }
-		: {
-				delivery_attributes: JSON.stringify(
-					deliveryAttributesSchema.parse({ ...delivery, ...note })
-				)
-			};
-}
-
+// The dialog's note is a nota in the same batch, so the status and the nota can't drift apart.
 function transitionStatements(
 	db: D1Database,
 	actor: Actor,
 	{ row, transition }: { row: OrderRow; transition: Transition }
 ): D1PreparedStatement[] {
 	const { id, to, notes, ...event } = transition;
-	const note = undefined === notes ? {} : noteChange(row, to, notes);
-	const changes = { status: to, ...note };
-	const write = { table: 'orders', entityType: 'ORDER', actor, id, current: row, changes };
-	return auditedUpdate(db, { ...write, ...event, jsonColumns: TRIP_COLUMNS });
+	const write = { table: 'orders', entityType: 'ORDER', actor, id, current: row };
+	return [
+		...auditedUpdate(db, { ...write, ...event, changes: { status: to } }),
+		...noteStatements(db, { subject: 'ORDER', id, text: notes }, actor)
+	];
 }
 
 // Every status change goes through here: `refuse` is the one rule for it, whoever asks.
@@ -1224,7 +1207,7 @@ const STAGED = ['PICKED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP', 'CO
 /**
  * The only rule for «modified after staging», over `orders` in the caller's query: the time of the
  * order's latest `EDITED` event when it's later than its latest move to `PICKED`, else null. Never
- * `updated_at`: every transition and the driver's notes move it too, and neither is an `EDITED`.
+ * `updated_at`: every transition moves it too, and none is an `EDITED`.
  * An extension is born `DELIVERED`, with no `PICKED`: never. Event ids order it, not `created_at`,
  * so an edit in the same second as the pick still counts.
  */
