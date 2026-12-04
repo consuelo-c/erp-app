@@ -11,7 +11,7 @@
 	import type { OrderDetail } from '$lib/server/services/orders';
 	import type { OrderItem } from '$lib/server/services/priced-documents';
 	import type { CatalogProduct } from '$lib/server/services/products';
-	import { moveThroughResults } from './order-form';
+	import { isOtherProductQuery, moveThroughResults, OTHER_PRODUCT } from './order-form';
 
 	// The grid: an expandable compact row per line on a phone, one open at a time; an invoice table
 	// on a desktop. Products are added from a search over the active catalog, accents and case
@@ -20,6 +20,8 @@
 	// also opened with Ctrl+K from any field. The arrows move through the results, and Enter, a click
 	// or a tap adds the first or the chosen one and moves on to its quantity. «Otro producto», always
 	// offered, adds a line sold rather than rented, named and priced by hand: its name takes the focus.
+	// It comes after the catalog's matches, unless the query starts with «otro»: then it's first, so
+	// Enter adds it even when a product's name also contains the word.
 	interface Props {
 		lines: FormLine[];
 		products: CatalogProduct[];
@@ -73,11 +75,12 @@
 			return words.every((word) => text.includes(word));
 		});
 	});
-	const OTHER_PRODUCT = 'Otro producto';
 	const offersOtherProduct = $derived.by(() => {
 		const words = fold(query).split(/\s+/).filter(Boolean);
 		return words.every((word) => fold(OTHER_PRODUCT).includes(word));
 	});
+	const isOtherProductFirst = $derived(offersOtherProduct && isOtherProductQuery(query));
+	const isOtherProductLast = $derived(offersOtherProduct && !isOtherProductFirst);
 	const resultCount = $derived(found.length + (offersOtherProduct ? 1 : 0));
 
 	function isOther(line: FormLine): boolean {
@@ -182,7 +185,9 @@
 			return;
 		}
 		event.preventDefault();
-		if (found.length) {
+		if (isOtherProductFirst) {
+			pickOtherProduct();
+		} else if (found.length) {
 			pick(found[0]);
 		} else if (offersOtherProduct) {
 			pickOtherProduct();
@@ -446,7 +451,25 @@
 	<span>Subtotal</span><span>{formatPesos(subtotal)}</span>
 </div>
 
+{#snippet otherProduct()}
+	<button
+		class="result"
+		type="button"
+		onclick={pickOtherProduct}
+		onkeydown={(event) => keyInResults(event, pickOtherProduct)}
+	>
+		<span class="result__text">
+			<span>{OTHER_PRODUCT}</span>
+			<span class="meta">Se vende: nombre y precio a mano</span>
+		</span>
+		<Icon name="plus" />
+	</button>
+{/snippet}
+
 {#snippet results()}
+	{#if isOtherProductFirst}
+		{@render otherProduct()}
+	{/if}
 	{#each found as product (product.id)}
 		<button
 			class="result"
@@ -464,19 +487,8 @@
 			<Icon name="plus" />
 		</button>
 	{/each}
-	{#if offersOtherProduct}
-		<button
-			class="result"
-			type="button"
-			onclick={pickOtherProduct}
-			onkeydown={(event) => keyInResults(event, pickOtherProduct)}
-		>
-			<span class="result__text">
-				<span>{OTHER_PRODUCT}</span>
-				<span class="meta">Se vende: nombre y precio a mano</span>
-			</span>
-			<Icon name="plus" />
-		</button>
+	{#if isOtherProductLast}
+		{@render otherProduct()}
 	{/if}
 {/snippet}
 
