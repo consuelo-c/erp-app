@@ -264,6 +264,7 @@ export const EVENT_ENTITY_TYPE_LABELS: Record<EventEntityType, string> = {
 	RECEIVABLE: 'Cuenta de cobro',
 	INCIDENT: 'Novedad',
 	INVENTORY_COUNT: 'Conteo',
+	NOTE: 'Nota',
 	SETTINGS: 'Configuración'
 };
 

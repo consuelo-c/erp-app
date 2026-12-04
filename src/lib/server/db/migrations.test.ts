@@ -91,6 +91,7 @@ test('creates exactly the tables of the phases built so far', () => {
 		'events',
 		'incidents',
 		'inventory_counts',
+		'notes',
 		'orders',
 		'payroll_runs',
 		'products',
@@ -139,6 +140,18 @@ function insertProduct(category: string, variantGroup: string | null, variantNam
 		)
 		.run(category, variantGroup, variantName);
 }
+
+test('notes: the database rejects a subject notas are not written on', () => {
+	const insert = (entityType: string) =>
+		database
+			.prepare(
+				`insert into notes (entity_type, entity_id, body, created_at, created_by, updated_at, updated_by)
+				values (?, 1, 'Faltan copas', ${AUDIT})`
+			)
+			.run(entityType);
+	insert('ORDER');
+	expect(() => insert('RECEIVABLE')).toThrow(/CHECK/);
+});
 
 test('products: the database rejects an unknown category', () => {
 	insertProduct('LINENS', null, null);

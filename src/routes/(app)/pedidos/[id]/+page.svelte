@@ -30,6 +30,7 @@
 	import type { Carrier } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
 	import IncidentCards from '../../IncidentCards.svelte';
+	import NoteThread from '../../NoteThread.svelte';
 	import PaymentList from '../../PaymentList.svelte';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
@@ -60,6 +61,7 @@
 	);
 
 	let isCancelOpen = $state(false);
+	let isAddNoteOpen = $state(false);
 	let reason = $state('');
 
 	function tripWhen(date: string, time: string | null): string {
@@ -174,6 +176,8 @@
 			icon: 'receipt',
 			href: `${resolve('/(app)/cuentas-de-cobro/nueva')}?pedido=${id}`
 		},
+		// In any status: a discrepancy found after the order closed is still recorded.
+		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
 		canCancel && { label: 'Cancelar pedido', icon: 'ban', onclick: startCancel }
 	]);
 
@@ -357,9 +361,9 @@
 		<li><span>Fecha del evento</span><span>{formatLongDay(order.eventDate)}</span></li>
 	</ul>
 
-	{#if order.notes}
+	{#if order.internalNotes}
 		<h2 class="section-title">Notas</h2>
-		<p class="notes">{order.notes}</p>
+		<p class="notes">{order.internalNotes}</p>
 	{/if}
 
 	<h2 class="section-title">Productos ({order.items.length})</h2>
@@ -428,6 +432,13 @@
 	<div class="payments">
 		<PaymentList payments={order.payments} />
 	</div>
+
+	<NoteThread
+		notes={order.notes}
+		bind:isAddOpen={isAddNoteOpen}
+		addMessage={form?.addNoteMessage}
+		changeMessage={form?.changeNoteMessage}
+	/>
 
 	{#if copyNotice}
 		<p class="copy-notice" role="status">{copyNotice}</p>
@@ -572,7 +583,7 @@
 	}
 
 	.payments {
-		padding-bottom: var(--space-14);
+		padding-bottom: var(--space-11);
 	}
 
 	/* Sticks to the bottom of the scrolling body, above the bottom bar, wherever it's scrolled. */

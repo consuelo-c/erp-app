@@ -27,6 +27,7 @@ export const EVENT_ENTITY_TYPES = [
 	'RECEIVABLE',
 	'INCIDENT',
 	'INVENTORY_COUNT',
+	'NOTE',
 	'SETTINGS'
 ] as const;
 

@@ -50,7 +50,8 @@
 		| 'user-pen'
 		| 'user-check'
 		| 'user-x'
-		| 'user-plus';
+		| 'user-plus'
+		| 'sticky-note';
 
 	interface Props {
 		name: IconName;

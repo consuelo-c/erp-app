@@ -171,7 +171,7 @@
 		[
 			{ label: 'Nota de entrega', text: delivery.notes },
 			{ label: 'Nota de recogida', text: pickup.notes },
-			{ label: 'Notas del pedido', text: order.notes }
+			{ label: 'Notas del pedido', text: order.internalNotes }
 		].filter((note) => null !== note.text)
 	);
 	// Handing the cuenta over is a delivery instruction, apart from the money rows.
