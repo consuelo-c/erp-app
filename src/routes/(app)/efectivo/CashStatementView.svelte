@@ -32,8 +32,7 @@
 	}
 
 	// The label carries the sign, so an outgoing line shows what it took.
-	function lineAmount({ kind, total }: StatementLine): string {
-		const isOutgoing = 'DEPOSITS_RETURNED' === kind || 'EXPENSES' === kind;
+	function lineAmount({ isOutgoing, total }: StatementLine): string {
 		return formatBalance(isOutgoing ? -total : total);
 	}
 

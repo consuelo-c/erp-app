@@ -12,7 +12,7 @@
 	// The drawer's «Cuadrar» is in the «…» menu.
 	let { data }: PageProps = $props();
 
-	const persona = $derived(String(data.person.employeeId));
+	const employeeId = $derived(String(data.person.employeeId));
 </script>
 
 <svelte:head>
@@ -25,7 +25,7 @@
 			{
 				label: 'Cuadrar',
 				icon: 'wallet',
-				href: resolve('/(app)/efectivo/[persona]/cuadre', { persona })
+				href: resolve('/(app)/efectivo/[persona]/cuadre', { persona: employeeId })
 			}
 		]}
 	/>

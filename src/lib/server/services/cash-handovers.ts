@@ -179,7 +179,15 @@ export type StatementRow = {
 	isCorrection: boolean;
 };
 
-export type StatementLine = { kind: StatementLineKind; total: number; rows: StatementRow[] };
+export type StatementLine = {
+	kind: StatementLineKind;
+	total: number;
+	/** It takes from «Tiene»: its label carries the «−». */
+	isOutgoing: boolean;
+	rows: StatementRow[];
+};
+
+const OUTGOING_LINES: readonly StatementLineKind[] = ['DEPOSITS_RETURNED', 'EXPENSES'];
 
 // Every other concept goes out: payment refunds, carriers, payroll and expenses.
 const LINE_OF_CONCEPT: Partial<Record<CashConcept, StatementLineKind>> = {
@@ -285,15 +293,15 @@ function sumAmounts(rows: { amount: number }[]): number {
 	return rows.reduce((total, row) => total + row.amount, 0);
 }
 
-// «Otros ingresos» shows only when it isn't zero; every other line always does.
-function isShownLine({ kind, total }: StatementLine): boolean {
-	return 'OTHER_INCOME' !== kind || 0 !== total;
+// «Otros ingresos» shows only when it has rows; every other line always does.
+function isShownLine({ kind, rows }: StatementLine): boolean {
+	return 'OTHER_INCOME' !== kind || 0 < rows.length;
 }
 
 function buildLines(rows: SourceRow[]): StatementLine[] {
 	return STATEMENT_LINES.map((kind) => {
 		const own = rows.filter((row) => lineOf(row) === kind).map(toStatementRow);
-		return { kind, total: sumAmounts(own), rows: own };
+		return { kind, total: sumAmounts(own), isOutgoing: OUTGOING_LINES.includes(kind), rows: own };
 	}).filter(isShownLine);
 }
 

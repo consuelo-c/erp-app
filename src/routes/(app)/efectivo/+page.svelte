@@ -14,7 +14,7 @@
 
 	const { people, depositsToReturn, allows } = $derived(data.holding);
 
-	function lastHandover(date: string | null): string {
+	function lastHandoverText(date: string | null): string {
 		return null === date ? 'Nunca' : formatShortDay(date);
 	}
 </script>
@@ -47,7 +47,7 @@
 					>
 						<span class="holder__name">
 							<b>{person.name}</b>
-							<span class="meta">Última entrega: {lastHandover(person.lastHandoverDate)}</span>
+							<span class="meta">Última entrega: {lastHandoverText(person.lastHandoverDate)}</span>
 						</span>
 						<b class="nowrap">{formatBalance(person.balance)}</b>
 					</a>
@@ -75,7 +75,7 @@
 							></td
 						>
 						<td class="num nowrap"><b>{formatBalance(person.balance)}</b></td>
-						<td class="nowrap">{lastHandover(person.lastHandoverDate)}</td>
+						<td class="nowrap">{lastHandoverText(person.lastHandoverDate)}</td>
 					</tr>
 				{/each}
 			</tbody>

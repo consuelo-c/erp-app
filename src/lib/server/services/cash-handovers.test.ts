@@ -246,6 +246,7 @@ test('an entrega received is a row «Entrega de» its giver, under «Recibido de
 	expect(line).toEqual({
 		kind: 'HANDOVERS_RECEIVED',
 		total: 50000,
+		isOutgoing: false,
 		rows: [
 			{
 				key: 'HANDOVER:1',
@@ -258,7 +259,7 @@ test('an entrega received is a row «Entrega de» its giver, under «Recibido de
 	});
 });
 
-test("«Otros ingresos» shows only when it isn't zero", async () => {
+test('«Otros ingresos» shows only when it has rows', async () => {
 	await collect(driver, await onTheRoad());
 	const kinds = (await statementOf(driver))?.lines.map(({ kind }) => kind);
 	expect(kinds).not.toContain('OTHER_INCOME');

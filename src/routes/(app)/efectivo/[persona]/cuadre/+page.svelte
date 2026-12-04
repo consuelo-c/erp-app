@@ -9,6 +9,7 @@
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { formatBalance, formatSignedPesos } from '$lib/format';
+	import { CASH_CONCEPT_LABELS } from '$lib/labels';
 	import { parsePesos } from '$lib/payroll';
 	import type { PageProps } from './$types';
 
@@ -65,9 +66,9 @@
 					{#if 0 === difference}
 						Cuadra: no se registra ninguna diferencia.
 					{:else}
-						Diferencia {formatSignedPesos(difference)} · se registra como {0 < difference
-							? 'otro ingreso'
-							: 'otro egreso'}
+						Diferencia {formatSignedPesos(difference)} · se registra como {CASH_CONCEPT_LABELS[
+							0 < difference ? 'OTHER_INCOME' : 'OTHER_EXPENSE'
+						].toLowerCase()}
 					{/if}
 				</p>
 			{/if}
