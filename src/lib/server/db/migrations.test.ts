@@ -8,10 +8,16 @@ import { correctIncident, reportIncident, reverseIncident } from '../services/in
 import { reverseCount, submitAndApproveCount } from '../services/inventory';
 import { getReceipt, openWeek, recordPayment, saveDraft, type Draft } from '../services/payroll';
 import { getProduct } from '../services/products';
-import { getOrder, getOrderChange, getOrderRequote, updateOrder } from '../services/orders';
+import {
+	getOrder,
+	getOrderChange,
+	getOrderRequote,
+	recordOrderPayment,
+	updateOrder
+} from '../services/orders';
 import { getQuote, getQuoteChange, getQuoteDuplicate, updateQuote } from '../services/quotes';
 import { issueReceivable } from '../services/receivables';
-import { getCashStatement } from '../services/cash-handovers';
+import { getCashStatement, listHandovers, recordHandover } from '../services/cash-handovers';
 import { getAuditLog } from '../services/reports';
 import { getSystemSettings, updateSystemSettings } from '../services/settings';
 import { saveEmployeePunch } from '../services/timesheets';
@@ -696,6 +702,54 @@ test('a quote saved before «Quién transporta» existed reads as the company', 
 	expect((await getQuote(fixture.db, id, SALES))?.transportedBy).toBe('COMPANY');
 });
 
+test('an entrega that carried deposits, before one envelope per person, gives its amount plus its deposits', async () => {
+	const fixture = createFixture();
+	const { db } = fixture;
+	const driver = await fixture.employee({ roles: ['DRIVER'], full_name: 'Carlos Ospina' });
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	const line = { product_id: await fixture.product(), qty: 1, unit_price: 5_000_000 };
+	const orderId = await fixture.order({
+		status: 'OUT_FOR_DELIVERY',
+		deposit_amount: 300000,
+		order_items: [line]
+	});
+	const collected = {
+		order_id: String(orderId),
+		payment_method: 'CASH',
+		movement_date: '2026-11-20'
+	};
+	for (const [concept, amount] of [
+		['INSTALLMENT', '680.000'],
+		['SECURITY_DEPOSIT', '300.000']
+	]) {
+		expect(await recordOrderPayment(db, { ...collected, concept, amount }, driver)).toMatchObject({
+			ok: true
+		});
+	}
+	const handover = {
+		employee_id: String(driver.employeeId),
+		amount: '380.000',
+		handover_date: '2026-11-20'
+	};
+	expect(await recordHandover(db, handover, seller)).toMatchObject({ ok: true });
+	fixture.database.prepare('update cash_handovers set attributes = ?').run(
+		JSON.stringify({
+			receiver_employee_id: seller.employeeId,
+			deposits: [{ order_id: orderId, amount: 300000 }]
+		})
+	);
+	expect((await getCashStatement(db, { employee_id: driver.employeeId }, MANAGER))?.closing).toBe(
+		300000
+	);
+	const sellers = await getCashStatement(db, { employee_id: seller.employeeId }, MANAGER);
+	expect(sellers?.closing).toBe(680000);
+	expect(sellers?.lines.find(({ kind }) => 'HANDOVERS_RECEIVED' === kind)?.total).toBe(680000);
+	const list = await listHandovers(db, { from: '2026-11-20', to: '2026-11-20' }, MANAGER);
+	expect(list.handovers).toMatchObject([
+		{ amount: 380000, depositsAmount: 300000, orderIds: [orderId] }
+	]);
+});
+
 // Before percentages: order 1 and quote 1 with a $50.000 discount in pesos, order 2 with none.
 function seedPesoDiscounts(stored: DatabaseSync) {
 	stored.exec(
@@ -1141,11 +1195,10 @@ test("tabs' migration moves each movement's tab and each handover to the login's
 		{ employee_id: 1, amount: 500000, attributes: '{"receiver_employee_id":3}' },
 		{ employee_id: 2, amount: 50000, attributes: '{}' }
 	]);
-	const range = { from: '2026-11-20', to: '2026-11-20' };
-	const carlos = await getCashStatement(db, { ...range, employee_id: 1 }, MANAGER);
-	const ana = await getCashStatement(db, { ...range, employee_id: 2 }, MANAGER);
-	expect(carlos?.pending).toBe(180000);
-	expect(ana?.pending).toBe(50000);
+	const carlos = await getCashStatement(db, { employee_id: 1 }, MANAGER);
+	const ana = await getCashStatement(db, { employee_id: 2 }, MANAGER);
+	expect(carlos?.closing).toBe(180000);
+	expect(ana?.closing).toBe(50000);
 	// The cash part may now be 0: an entrega of deposits alone.
 	expect(() =>
 		stored.exec(

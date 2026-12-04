@@ -43,7 +43,6 @@ import {
 	buildMoneyStatement,
 	readMoneyFigures,
 	readMoneyStatement,
-	type DepositRefunder,
 	type MoneySource,
 	type MoneyStatement
 } from './order-money';
@@ -1376,17 +1375,12 @@ async function findCancellation(db: D1Database, orderId: number): Promise<Cancel
 // The statement, and the deposit held the payment entry's state reads.
 async function findDetailMoney(
 	db: D1Database,
-	{ orderId, actor }: { orderId: number; actor: Actor }
+	orderId: number
 ): Promise<Pick<OrderDetail, 'depositHeld' | 'money'> | null> {
 	const figures = await readMoneyFigures(db, orderId);
 	return null === figures
 		? null
-		: { depositHeld: figures.depositHeld, money: buildMoneyStatement(figures, refunderOf(actor)) };
-}
-
-/** The actor as the deposit's cash refund reads them: the drawer, or an employee's pocket. */
-function refunderOf(actor: Actor): DepositRefunder {
-	return { employeeId: actor.employeeId, isDrawer: hasAnyRole(actor, POLICIES.managesCash) };
+		: { depositHeld: figures.depositHeld, money: buildMoneyStatement(figures) };
 }
 
 const orderIdSchema = z.coerce.number().int().positive();
@@ -1411,7 +1405,7 @@ export async function getOrderDetail(
 			findRow(db, orderId),
 			findPayments(db, orderId),
 			findCancellation(db, orderId),
-			findDetailMoney(db, { orderId, actor }),
+			findDetailMoney(db, orderId),
 			findExtensions(db, orderId),
 			findModifiedAfterStagingAt(db, orderId)
 		]);
@@ -1613,12 +1607,12 @@ export async function recordOrderPayment(
 	if (!isOfficeEntry) {
 		requireRole(actor, roadRolesFor(concept));
 	}
-	const found = await findPaidOrder(db, { orderId: parsed.data.order_id, actor });
+	const found = await findPaidOrder(db, parsed.data.order_id);
 	if (null === found) {
 		return messageRefusal('Ese pedido no existe.');
 	}
 	const { order, money } = found;
-	const refused = entryRefusal(order, money, { payment: parsed.data, isOfficeEntry });
+	const refused = isOfficeEntry ? null : driverRefusal(order, money, parsed.data);
 	if (null !== refused) {
 		return refused;
 	}
@@ -1626,32 +1620,11 @@ export async function recordOrderPayment(
 	return 'ok' in link ? link : recordLinkedMovement(db, link, actor);
 }
 
-// Only the deposit's holder gives it back in cash: by transfer, or kept, stays open.
-function isCashDepositRefund(payment: PaymentInput): boolean {
-	return 'DEPOSIT_REFUND' === payment.concept && 'CASH' === payment.payment_method;
-}
-
-// Why this login can't record the entry on the order: the deposit's holder, then the road's rules.
-function entryRefusal(
-	order: PaymentState,
-	money: MoneyStatement,
-	{ payment, isOfficeEntry }: { payment: PaymentInput; isOfficeEntry: boolean }
-): Refusal | null {
-	const cashRefundRefused = money.concepts.DEPOSIT_REFUND.cashRefusal;
-	if (isCashDepositRefund(payment) && null !== cashRefundRefused) {
-		return messageRefusal(cashRefundRefused);
-	}
-	return isOfficeEntry ? null : driverRefusal(order, money, payment);
-}
-
 async function findPaidOrder(
 	db: D1Database,
-	{ orderId, actor }: { orderId: number; actor: Actor }
+	orderId: number
 ): Promise<{ order: Order; money: MoneyStatement } | null> {
-	const [row, money] = await Promise.all([
-		findRow(db, orderId),
-		readMoneyStatement(db, orderId, refunderOf(actor))
-	]);
+	const [row, money] = await Promise.all([findRow(db, orderId), readMoneyStatement(db, orderId)]);
 	return null === row || null === money ? null : { order: toOrder(row), money };
 }
 

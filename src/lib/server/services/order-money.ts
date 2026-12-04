@@ -4,7 +4,6 @@
 
 import { formatBalance } from '$lib/format';
 import type { FeeSource, OrderPaymentConcept } from '$lib/orders';
-import { findDepositHolder, type DepositHolder } from './cash-handovers';
 import type { OrderStatus } from './orders';
 
 /** A client's installments and their refunds: the cuenta de cobro's detail lists them by these too. */
@@ -41,8 +40,6 @@ export type MoneyFigures = {
 	status: OrderStatus;
 	receivableId: number | null;
 	hasIncident: boolean;
-	/** Whose pocket its cash deposit is in: only its holder gives it back in cash. */
-	depositHolder: DepositHolder;
 };
 
 /** Over the order's id: its money figures, a row per order. */
@@ -57,24 +54,20 @@ export async function readMoneyFigures(
 	db: D1Database,
 	orderId: number
 ): Promise<MoneyFigures | null> {
-	const [row, depositHolder] = await Promise.all([
-		db
-			.prepare(MONEY_FIGURES_SQL)
-			.bind(orderId)
-			.first<Omit<MoneyFigures, 'hasIncident' | 'depositHolder'> & { hasIncident: number }>(),
-		findDepositHolder(db, orderId)
-	]);
-	return null === row ? null : { ...row, hasIncident: 1 === row.hasIncident, depositHolder };
+	const row = await db
+		.prepare(MONEY_FIGURES_SQL)
+		.bind(orderId)
+		.first<Omit<MoneyFigures, 'hasIncident'> & { hasIncident: number }>();
+	return null === row ? null : { ...row, hasIncident: 1 === row.hasIncident };
 }
 
 /** The order's money statement, the only reading of its money; null for a missing order. */
 export async function readMoneyStatement(
 	db: D1Database,
-	orderId: number,
-	refunder: DepositRefunder | null
+	orderId: number
 ): Promise<MoneyStatement | null> {
 	const figures = await readMoneyFigures(db, orderId);
-	return null === figures ? null : buildMoneyStatement(figures, refunder);
+	return null === figures ? null : buildMoneyStatement(figures);
 }
 
 export type MoneyRowKind =
@@ -115,23 +108,10 @@ export type RetainingConceptMoney<Source extends Exclude<FeeSource, 'NEW'>> = Co
 	sources: Record<Source, MoneySource>;
 };
 
-/** The deposit's refund: in cash, only from whoever holds it. */
-export type DepositRefundMoney = ConceptMoney & {
-	/** Why the reader can't give the deposit back in cash, or null: by transfer stays open. */
-	cashRefusal: string | null;
-};
-
-/**
- * Who reads the statement, for the deposit's cash refund: their employee, and whether they're the
- * drawer (the manager or admin). Null for the client.
- */
-export type DepositRefunder = { employeeId: number | null; isDrawer: boolean };
-
 type StatementConcepts = Record<
-	Exclude<OrderPaymentConcept, 'CANCELLATION_FEE' | 'DAMAGE_CHARGE' | 'DEPOSIT_REFUND'>,
+	Exclude<OrderPaymentConcept, 'CANCELLATION_FEE' | 'DAMAGE_CHARGE'>,
 	ConceptMoney
 > & {
-	DEPOSIT_REFUND: DepositRefundMoney;
 	CANCELLATION_FEE: RetainingConceptMoney<'INSTALLMENTS' | 'DEPOSIT'>;
 	DAMAGE_CHARGE: RetainingConceptMoney<'DEPOSIT'>;
 };
@@ -195,25 +175,10 @@ function limited(pending: number, limit: number, overLimitMessage: string): Conc
 	return { pending, limit, overLimitMessage, refusal: null };
 }
 
-/** Why `refunder` can't give the order's tracked cash deposit back in cash, or null when they can. */
-function cashRefundRefusal(holder: DepositHolder, refunder: DepositRefunder | null): string | null {
-	if (null === refunder || 'untracked' === holder.kind) {
-		return null;
-	}
-	if ('drawer' === holder.kind) {
-		return refunder.isDrawer
-			? null
-			: 'El depósito está en la caja: solo el Gerente o el Administrador lo devuelve en efectivo.';
-	}
-	return holder.employeeId === refunder.employeeId
-		? null
-		: `El depósito lo tiene ${holder.name}: solo esa persona lo devuelve en efectivo.`;
-}
-
 // The money in and out that's recorded as typed: each warns over its limit, if any.
 function movingConcepts(
 	figures: MoneyFigures,
-	{ balance, refunder }: { balance: number; refunder: DepositRefunder | null }
+	balance: number
 ): Omit<StatementConcepts, 'CANCELLATION_FEE' | 'DAMAGE_CHARGE'> {
 	const { netInstallments: paid, depositHeld } = figures;
 	const balanceMessage = `Supera el saldo del pedido (${formatBalance(balance)}).`;
@@ -225,14 +190,11 @@ function movingConcepts(
 		},
 		SECURITY_DEPOSIT: { pending: depositPending, ...NO_LIMIT, refusal: null },
 		INSTALLMENT_REFUND: limited(0, paid, `Devuelve más de lo pagado (${formatBalance(paid)}).`),
-		DEPOSIT_REFUND: {
-			...limited(
-				depositHeld,
-				depositHeld,
-				`Devuelve más del depósito recibido (${formatBalance(depositHeld)}).`
-			),
-			cashRefusal: cashRefundRefusal(figures.depositHolder, refunder)
-		},
+		DEPOSIT_REFUND: limited(
+			depositHeld,
+			depositHeld,
+			`Devuelve más del depósito recibido (${formatBalance(depositHeld)}).`
+		),
 		CARRIER_PAYMENT: { pending: 0, ...NO_LIMIT, refusal: null }
 	};
 }
@@ -269,16 +231,13 @@ function retainingConcepts(
 
 /**
  * The order's money statement: its rows, and what each payment concept starts at, warns over and
- * refuses, the same for every reader but the deposit's cash refund, which only its holder gives.
+ * refuses, the same for every reader.
  * A cancelled order owes nothing: it reads what the company holds for the client instead of Saldo.
  */
-export function buildMoneyStatement(
-	figures: MoneyFigures,
-	refunder: DepositRefunder | null = null
-): MoneyStatement {
+export function buildMoneyStatement(figures: MoneyFigures): MoneyStatement {
 	const balance = figures.orderTotal - figures.netInstallments;
 	const concepts = {
-		...movingConcepts(figures, { balance, refunder }),
+		...movingConcepts(figures, balance),
 		...retainingConcepts(figures)
 	};
 	return { rows: rowsOf(figures, balance), concepts };

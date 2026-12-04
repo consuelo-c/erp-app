@@ -9,7 +9,6 @@ import {
 	getPersonWithTab,
 	recordHandover
 } from '$lib/server/services/cash-handovers';
-import { readHandoverPayload } from '../handover-payload';
 import type { Actions, PageServerLoad } from './$types';
 
 // «Registrar entrega»: a manager or admin picks De and A; a Sales rep receives her own, so A isn't
@@ -33,7 +32,7 @@ export const actions: Actions = {
 		requireRole(locals.user, POLICIES.receivesHandovers);
 		const db = getDb(platform);
 		const formData = await request.formData();
-		const result = await recordHandover(db, readHandoverPayload(formData), locals.user);
+		const result = await recordHandover(db, Object.fromEntries(formData), locals.user);
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
 		}

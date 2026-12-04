@@ -23,6 +23,8 @@ export const POLICIES = {
 	readsCashTab: ['ADMIN', 'MANAGER', 'SALES', 'DRIVER'],
 	// Who receives an entrega de efectivo: a Sales rep into their tab, the drawer into the drawer.
 	receivesHandovers: ['ADMIN', 'MANAGER', 'SALES'],
+	// A cuadre: the drawer counts a person's cash and resets their envelope to it.
+	countsCash: ['ADMIN', 'MANAGER'],
 	contacts: ['ADMIN', 'MANAGER', 'SALES'],
 	lockedContactFields: ['ADMIN', 'MANAGER'],
 	contactLabels: ['ADMIN', 'MANAGER'],

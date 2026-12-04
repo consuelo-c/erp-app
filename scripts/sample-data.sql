@@ -8,7 +8,7 @@
 -- deploy.yml never applies it. Idempotent: a product whose name exists, a contact whose document
 -- exists, an employee whose contact exists, a login whose username exists, a punch whose employee and
 -- day exist, or an order, count, movement, entrega, quote or cuenta de cobro whose id exists, is
--- skipped, so a password admin set survives. Writes no events row but the tracked deposits' three.
+-- skipped, so a password admin set survives. Writes no events row.
 -- Every JSON must pass its Zod schema in the services; sample-data.test.ts checks it.
 
 -- The catalog's products the orders use have no inventory row, so they come at 0 units and every
@@ -501,9 +501,8 @@ ON CONFLICT (id) DO NOTHING;
 -- it was billed, counts as paid on Nº 4796.
 -- The cash the conductor (Luis) and the representante (Natalia) took in the field is on their
 -- tabs, `holder_employee_id`, the last column a document; the rest was taken at the drawer.
--- Natalia took two cash deposits from the deposits cutover on (cash-handovers.ts' DEPOSITS_CUTOVER,
--- 7 December), so they're tracked in her Depósitos de clientes: #1025's was then refunded by
--- transfer from the bank, so it became company cash in her Por entregar; she still holds #1027's.
+-- Natalia took two cash deposits in December: they're in her envelope with the rest of her cash.
+-- #1025's was then refunded by transfer from the bank; #1027's is still to give back.
 -- `receipt_number` per sign as the cash service's INSERT works it out, each sign's highest plus one,
 -- here in id order; explicit ids, so a second run finds them and `reverses_id` can name its original.
 INSERT INTO cash_movements (id, concept, payment_method, amount, movement_date, entity_type, entity_id, payee, attributes, reverses_id, receipt_number, created_at, created_by, updated_at, updated_by)
@@ -541,22 +540,12 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM cash_movements WHERE cash_movements.id = sample.column1)
 ORDER BY column1;
 
--- Who holds a tracked deposit goes by the order things were recorded in, each row's `CREATED`
--- event, so the tracked deposits' movements get theirs, in id order: #1025's refund then finds
--- Natalia holding its deposit. Skipped when the movement already has one.
-INSERT INTO events (entity_type, entity_id, action, actor_username, actor_kind, after, created_at)
-SELECT 'CASH_MOVEMENT', id, 'CREATED', 'system', 'system', '{}', unixepoch()
-FROM cash_movements
-WHERE id IN (20, 21, 22) AND NOT EXISTS (SELECT 1 FROM events WHERE 'CASH_MOVEMENT' = events.entity_type
-	AND events.entity_id = cash_movements.id AND 'CREATED' = events.action)
-ORDER BY id;
-
 -- Twenty-two entregas from Friday 9 to Thursday 15 October, two pages in a month's range: Luis hands
 -- his tab to Gloria, the manager (the drawer), or to Natalia, who passes hers on; one, before receivers
 -- were named, has none, so it reads «Caja». #1043's deposit rides two of them, Luis → Natalia →
--- Gloria. That deposit predates the deposits cutover, so it only shows in the list: no Depósitos de
--- clientes follow it. Luis keeps $120.400 and Natalia $60.000 por entregar. Givers and receivers are
--- looked up by document; explicit ids, so a second run finds them.
+-- Gloria, as entregas did before one envelope per person: each gives its deposits along with its cash.
+-- Luis keeps $120.400 and Natalia $60.000 of October's cash. Givers and receivers are looked up by
+-- document; explicit ids, so a second run finds them.
 INSERT INTO cash_handovers (id, employee_id, amount, handover_date, note, attributes, created_at, created_by, updated_at, updated_by)
 SELECT column1,
 	(SELECT employees.id FROM employees JOIN contacts ON contacts.id = employees.contact_id WHERE contacts.document_id = column2),
@@ -568,7 +557,7 @@ SELECT column1,
 		'deposits', json(coalesce(column7, '[]'))) END,
 	unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES
-	(1, '71698342', '43562781', 300000, '2026-10-09', NULL, NULL),
+	(1, '71698342', '43562781', 100000, '2026-10-09', NULL, NULL),
 	(2, '71698342', '1037598420', 200000, '2026-10-09', 'Para pagar el transporte de mañana', NULL),
 	(3, '71698342', '43562781', 100000, '2026-10-09', NULL, NULL),
 	(4, '71698342', '43562781', 150000, '2026-10-10', NULL, NULL),
