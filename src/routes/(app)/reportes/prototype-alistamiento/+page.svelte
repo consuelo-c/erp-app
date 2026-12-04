@@ -14,6 +14,7 @@
 	import VariantA from './VariantA.svelte';
 	import VariantB from './VariantB.svelte';
 	import VariantC from './VariantC.svelte';
+	import VariantD from './VariantD.svelte';
 
 	const variant = $derived(page.url.searchParams.get('variant') ?? 'A');
 	const isOffline = $derived(page.url.searchParams.has('offline'));
@@ -40,13 +41,15 @@
 	{#if 'A' === variant}<VariantA />{/if}
 	{#if 'B' === variant}<VariantB />{/if}
 	{#if 'C' === variant}<VariantC />{/if}
+	{#if 'D' === variant}<VariantD />{/if}
 </Screen>
 
 <PrototypeSwitcher
 	variants={[
 		{ key: 'A', name: 'Acordeón' },
 		{ key: 'B', name: 'Lista abierta' },
-		{ key: 'C', name: 'Por día' }
+		{ key: 'C', name: 'Por día' },
+		{ key: 'D', name: 'Por día, lista abierta' }
 	]}
 />
 
