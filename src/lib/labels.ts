@@ -14,7 +14,6 @@ import type {
 import type { InventoryCountStatus } from './server/services/inventory';
 import type { DeliveryMethod, OrderStatus, ReturnMethod } from './server/services/orders';
 import type { Category } from './server/services/products';
-import type { QuoteStateFilter } from './server/services/quotes';
 import type { EventAction, EventEntityType } from './server/services/reports';
 import type { QuoteState, TransportedBy } from './quotes';
 import type { Punch, TeamHours } from './server/services/timesheets';
@@ -41,14 +40,6 @@ export const QUOTE_STATE_LABELS: Record<QuoteState, string> = {
 	VALID: 'Vigente',
 	EXPIRED: 'Vencida',
 	CONVERTED: 'Convertida'
-};
-
-/** The quote list's state filter: «Vigentes» by default. */
-export const QUOTE_STATE_FILTER_LABELS: Record<QuoteStateFilter, string> = {
-	VALID: 'Vigentes',
-	EXPIRED: 'Vencidas',
-	CONVERTED: 'Convertidas',
-	ALL: 'Todas'
 };
 
 export const CASH_CONCEPT_LABELS: Record<CashConcept, string> = {

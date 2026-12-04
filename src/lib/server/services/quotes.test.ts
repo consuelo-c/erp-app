@@ -3,7 +3,6 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { addDays } from '$lib/datetime';
-import { getQuoteState, QUOTE_STATE_SQL } from '$lib/quotes';
 import { POLICIES } from '$lib/roles';
 import { messageRefusal } from '../result';
 import { addNote } from './notes';
@@ -237,22 +236,16 @@ test('rental days are a whole number of at least 1', async () => {
 	}
 });
 
-test('the event date and «Lugar del evento» are optional; a second line needs the first', async () => {
+test('«Lugar del evento» is optional; a second line needs the first', async () => {
 	const bare = {
 		...quote1043,
-		event_date: '',
 		address_1: '',
 		address_2: '',
 		observations: '',
 		discount_percent: 0
 	};
 	const quote = await read(await fixture.quote(bare));
-	expect([quote.eventDate, quote.address1, quote.address2, quote.observations]).toEqual([
-		null,
-		null,
-		null,
-		null
-	]);
+	expect([quote.address1, quote.address2, quote.observations]).toEqual([null, null, null]);
 	expect(database.prepare('select attributes from quotes').get()).toEqual({ attributes: '{}' });
 	const result = await createQuote(db, { ...bare, address_2: 'Salón principal' }, SALES);
 	expect(errorsOf(result)).toEqual({ address_1: 'Escribe la primera línea de la dirección' });
@@ -493,63 +486,72 @@ async function createThreeStates(jorgeFields: Record<string, string> = {}) {
 	return { valid, expired, converted };
 }
 
-async function listIds(input: object) {
-	return (await listQuotes(db, input, SALES)).quotes.map((quote) => quote.id);
+// Every event date unless the test says otherwise: the list's default is this week's.
+const ANY_EVENT = { from: '', to: '' };
+
+async function listIds(input: object = {}) {
+	return (await listQuotes(db, { ...ANY_EVENT, ...input }, SALES)).quotes.map((quote) => quote.id);
 }
 
-test('the state filter: valid by default, expired, converted, all, and a tampered value is the default', async () => {
-	const { valid, expired, converted } = await createThreeStates();
-	expect(await listIds({})).toEqual([valid]);
-	expect(await listIds({ state: 'VALID' })).toEqual([valid]);
-	expect(await listIds({ state: 'EXPIRED' })).toEqual([expired]);
-	expect(await listIds({ state: 'CONVERTED' })).toEqual([converted]);
-	expect(await listIds({ state: 'ALL' })).toEqual([converted, expired, valid]);
-	const tampered = await listQuotes(db, { state: 'REJECTED' }, SALES);
-	expect([tampered.filters.state, tampered.quotes.map((quote) => quote.id)]).toEqual([
-		'VALID',
-		[valid]
-	]);
+test("Desde and Hasta are the event date, this week's in Bogotá when absent, no bound when empty", async () => {
+	// Wednesday Aug 12, 2026 at 8 p.m. in Bogotá, already Thursday in UTC.
+	vi.setSystemTime(new Date('2026-08-13T01:00:00Z'));
+	const onEvent = (eventDate: string) => fixture.quote({ ...quote1043, event_date: eventDate });
+	const monday = await onEvent('2026-08-10');
+	const sunday = await onEvent('2026-08-16');
+	const nextMonday = await onEvent('2026-08-17');
+	const lastSunday = await onEvent('2026-08-09');
+	const defaulted = await listQuotes(db, {}, SALES);
+	expect(defaulted.quotes.map(({ id }) => id)).toEqual([sunday, monday]);
+	expect(defaulted.filters).toMatchObject({ from: '2026-08-10', to: '2026-08-16' });
+	expect(await listIds({ from: '2026-08-17', to: '2026-08-17' })).toEqual([nextMonday]);
+	expect(await listIds({ from: '', to: '2026-08-09' })).toEqual([lastSunday]);
+	expect(await listIds({ from: '2026-08-16', to: '' })).toEqual([nextMonday, sunday]);
+	expect(await listIds()).toEqual([lastSunday, nextMonday, sunday, monday]);
 });
 
-test("the SQL state is the state function's, for every row, with Bogotá's today", async () => {
-	const { valid, expired } = await createThreeStates();
-	vi.setSystemTime(new Date('2026-11-01T04:30:00Z')); // 11:30 p.m. on 31 October in Bogotá
-	const today = '2026-10-31';
-	const rows = database
-		.prepare(`select order_id, valid_until, ${QUOTE_STATE_SQL} as state from quotes order by id`)
-		.all(today);
-	for (const row of rows) {
-		const validity = {
-			orderId: row.order_id as number | null,
-			validUntil: String(row.valid_until)
-		};
-		expect(row.state).toBe(getQuoteState(validity, today));
-	}
-	expect(await listIds({ state: 'VALID' })).toEqual([expired, valid]);
-	expect(await listIds({ state: 'EXPIRED' })).toEqual([]);
+test('rows keep their state with no state filter; an old link or cookie with estado is ignored', async () => {
+	const { valid, expired, converted } = await createThreeStates();
+	const listed = await listQuotes(db, { ...ANY_EVENT, estado: 'EXPIRED', state: 'EXPIRED' }, SALES);
+	expect(listed.quotes.map(({ id, state }) => [id, state])).toEqual([
+		[converted, 'CONVERTED'],
+		[expired, 'EXPIRED'],
+		[valid, 'VALID']
+	]);
+	expect(listed.filters).not.toHaveProperty('state');
 });
 
 test("the text filter is the order list's: a name in another word order, or three digits of the phone", async () => {
 	const { valid, expired, converted } = await createThreeStates();
-	expect(await listIds({ state: 'ALL', text: 'restrepo  LUZ' })).toEqual([expired]);
-	expect(await listIds({ state: 'ALL', text: '576 5' })).toEqual([valid]);
-	expect(await listIds({ state: 'ALL', text: 'betancur', page: '1' })).toEqual([converted]);
-	expect(await listIds({ state: 'VALID', text: 'restrepo' })).toEqual([]);
+	expect(await listIds({ text: 'restrepo  LUZ' })).toEqual([expired]);
+	expect(await listIds({ text: '576 5' })).toEqual([valid]);
+	expect(await listIds({ text: 'betancur', page: '1' })).toEqual([converted]);
 });
 
 test("letters also find the snapshot's username, without the @ and ignoring case", async () => {
 	const { converted } = await createThreeStates({ whatsapp: 'LuzMarinaR' });
-	expect(await listIds({ state: 'ALL', text: 'luzma' })).toEqual([converted]);
-	expect(await listIds({ state: 'ALL', text: '@LUZMA' })).toEqual([converted]);
+	expect(await listIds({ text: 'luzma' })).toEqual([converted]);
+	expect(await listIds({ text: '@LUZMA' })).toEqual([converted]);
 });
 
-test('each row carries what the list shows: the state, the event date or none, and a pending transport', async () => {
-	const id = await fixture.quote({ ...quote1043, transport_cost: null, event_date: '' });
-	const [quote] = (await listQuotes(db, {}, SALES)).quotes;
+test('a quote is not saved without an event date, new or edited', async () => {
+	for (const eventDate of ['', null, undefined]) {
+		const created = await createQuote(db, { ...quote1043, event_date: eventDate }, SALES);
+		expect(errorsOf(created)).toEqual({ event_date: 'Escoge la fecha del evento' });
+	}
+	const id = await fixture.quote(quote1043);
+	const edited = await updateQuote(db, { ...quote1043, id, event_date: '' }, SALES);
+	expect(errorsOf(edited)).toEqual({ event_date: 'Escoge la fecha del evento' });
+	expect((await read(id)).eventDate).toBe('2026-12-12');
+});
+
+test('each row carries what the list shows: the state, the event date and a pending transport', async () => {
+	const id = await fixture.quote({ ...quote1043, transport_cost: null });
+	const [quote] = (await listQuotes(db, ANY_EVENT, SALES)).quotes;
 	expect(quote).toEqual({
 		id,
 		clientName: 'Luz Marina Restrepo',
-		eventDate: null,
+		eventDate: '2026-12-12',
 		validUntil: '2026-12-01',
 		state: 'VALID',
 		quoteTotal: 993600,
@@ -559,7 +561,7 @@ test('each row carries what the list shows: the state, the event date or none, a
 });
 
 test('newest first, 20 a page; a page past the last shows the last; no quote at all is told apart', async () => {
-	const empty = await listQuotes(db, {}, SALES);
+	const empty = await listQuotes(db, ANY_EVENT, SALES);
 	expect([empty.hasQuotes, empty.total, empty.pageCount]).toEqual([false, 0, 1]);
 	const line = { product_id: TIFFANY, qty: 10, unit_price: 2500 };
 	const ids: number[] = [];
@@ -567,7 +569,7 @@ test('newest first, 20 a page; a page past the last shows the last; no quote at 
 		const quote = { client_id: POSTOBON, valid_until: '2026-12-01', quote_items: [line] };
 		ids.push(await fixture.quote(quote));
 	}
-	const first = await listQuotes(db, {}, SALES);
+	const first = await listQuotes(db, ANY_EVENT, SALES);
 	expect(first.quotes).toHaveLength(QUOTES_PAGE_SIZE);
 	expect([first.quotes[0].id, first.total, first.pageCount, first.hasQuotes]).toEqual([
 		ids[22],
@@ -575,10 +577,10 @@ test('newest first, 20 a page; a page past the last shows the last; no quote at 
 		2,
 		true
 	]);
-	const last = await listQuotes(db, { page: '9' }, SALES);
+	const last = await listQuotes(db, { ...ANY_EVENT, page: '9' }, SALES);
 	const oldestThree = ids.slice(0, 3).reverse();
 	expect([last.filters.page, last.quotes.map((quote) => quote.id)]).toEqual([2, oldestThree]);
-	const none = await listQuotes(db, { state: 'EXPIRED' }, SALES);
+	const none = await listQuotes(db, { from: '2031-01-01', to: '' }, SALES);
 	expect([none.total, none.hasQuotes]).toEqual([0, true]);
 });
 
@@ -650,15 +652,21 @@ test('the timeline lists created, edited and converted, newest first, without be
 	expect(await getQuoteTimeline(db, 99, SALES)).toBeNull();
 });
 
-test('an edit opens into its changes: Spanish labels, «Sin fecha», «Por acordar», lines per product', async () => {
+test('an edit opens into its changes: Spanish labels, «Por acordar», lines per product', async () => {
 	const id = await fixture.quote(quote1043);
 	const items = [quote1043.quote_items[0], { ...quote1043.quote_items[1], qty: 15 }];
-	const edit = { ...quote1043, id, event_date: '', transport_cost: null, quote_items: items };
+	const edit = {
+		...quote1043,
+		id,
+		event_date: '2026-12-13',
+		transport_cost: null,
+		quote_items: items
+	};
 	await updateQuote(db, { ...edit, observations: 'Llamar antes' }, SALES);
 	const [edited] = database.prepare("select id from events where action = 'EDITED'").all();
 	const changes = await getQuoteChange(db, { quote: id, event: edited.id }, SALES);
 	expect(changes).toEqual([
-		{ label: 'Fecha del evento', change: '12 dic 2026 → Sin fecha' },
+		{ label: 'Fecha del evento', change: '12 dic 2026 → 13 dic 2026' },
 		{ label: 'Mesa redonda 10 puestos', change: 'Cantidad 12 → 15' },
 		{ label: 'Copa para vino tinto', change: 'Quitada: 120 × $900' },
 		{ label: 'Transporte', change: '$180.000 → Por acordar' },
@@ -808,12 +816,12 @@ test('a quote whose every product is inactive opens empty, and saving it needs a
 	expect(errorsOf(result)).toMatchObject({ quote_items: 'Agrega al menos un producto' });
 });
 
-// What the form posts back from a duplicate's draft, with today's «Válida hasta» and no event date.
+// What the form posts back from a duplicate's draft, with today's «Válida hasta» and an event date.
 function draftInput(draft: QuoteDraft) {
 	return {
 		client_id: draft.clientId,
 		client_name: draft.client.name,
-		event_date: '',
+		event_date: '2026-12-12',
 		valid_until: '2026-12-01',
 		rental_days: draft.rentalDays,
 		quote_items: draft.items.map((item) => ({

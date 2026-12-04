@@ -6,7 +6,8 @@ import { listQuotes } from '$lib/server/services/quotes';
 import type { PageServerLoad } from './$types';
 
 // The filters live in the URL, so a filtered list can be shared and reloaded: `?texto=` (name or
-// phone), `?estado=` (the valid ones by default) and `?pagina=`, the page shown.
+// phone), `?desde=` and `?hasta=` (the event date: this week's when absent, no bound when empty),
+// and `?pagina=`, the page shown. An old link's `?estado=` is ignored.
 export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.quotes);
 	rememberFilters('cotizaciones', url, cookies);
@@ -14,7 +15,8 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 	const params = url.searchParams;
 	const input = {
 		text: params.get('texto'),
-		state: params.get('estado'),
+		from: params.get('desde'),
+		to: params.get('hasta'),
 		page: params.get('pagina') ?? undefined
 	};
 	return listQuotes(db, input, locals.user);
