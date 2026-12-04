@@ -11,7 +11,7 @@
 	import type { OrderDetail } from '$lib/server/services/orders';
 	import type { OrderItem } from '$lib/server/services/priced-documents';
 	import type { CatalogProduct } from '$lib/server/services/products';
-	import { leadsWithOtherProduct, moveThroughResults } from './order-form';
+	import { isOtherProductQuery, moveThroughResults, OTHER_PRODUCT } from './order-form';
 
 	// The grid: an expandable compact row per line on a phone, one open at a time; an invoice table
 	// on a desktop. Products are added from a search over the active catalog, accents and case
@@ -75,12 +75,12 @@
 			return words.every((word) => text.includes(word));
 		});
 	});
-	const OTHER_PRODUCT = 'Otro producto';
 	const offersOtherProduct = $derived.by(() => {
 		const words = fold(query).split(/\s+/).filter(Boolean);
 		return words.every((word) => fold(OTHER_PRODUCT).includes(word));
 	});
-	const isOtherProductFirst = $derived(offersOtherProduct && leadsWithOtherProduct(query));
+	const isOtherProductFirst = $derived(offersOtherProduct && isOtherProductQuery(query));
+	const isOtherProductLast = $derived(offersOtherProduct && !isOtherProductFirst);
 	const resultCount = $derived(found.length + (offersOtherProduct ? 1 : 0));
 
 	function isOther(line: FormLine): boolean {
@@ -487,7 +487,7 @@
 			<Icon name="plus" />
 		</button>
 	{/each}
-	{#if offersOtherProduct && !isOtherProductFirst}
+	{#if isOtherProductLast}
 		{@render otherProduct()}
 	{/if}
 {/snippet}

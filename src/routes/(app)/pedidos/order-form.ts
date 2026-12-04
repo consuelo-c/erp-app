@@ -1,12 +1,13 @@
 import { fold } from '$lib/format';
 
+export const OTHER_PRODUCT = 'Otro producto';
+
 /**
- * Whether «Otro producto» leads the products picker's results: once the query starts with the whole
- * word «otro», what's typed is the other product, even if a catalog name also contains it.
+ * Whether the products picker's query asks for «Otro producto» by its first word: then it leads the
+ * results, so Enter adds it even if a catalog name also contains «otro».
  */
-export function leadsWithOtherProduct(query: string): boolean {
-	const folded = fold(query).trim();
-	return 'otro' === folded || folded.startsWith('otro ');
+export function isOtherProductQuery(query: string): boolean {
+	return /^otro(\s|$)/.test(fold(query).trim());
 }
 
 /**
