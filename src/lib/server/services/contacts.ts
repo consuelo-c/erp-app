@@ -21,6 +21,7 @@ import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { containing, foldedSql, paginate } from '../query';
+import { firstNoteStatements, readNotes, type Note } from './notes';
 import { readSettings } from './settings';
 
 const optionalText = z.string().min(1).optional();
@@ -30,8 +31,7 @@ export const contactAttributesSchema = z.strictObject({
 	email: optionalText,
 	address_1: optionalText,
 	address_2: optionalText,
-	bank_account: optionalText,
-	notes: optionalText
+	bank_account: optionalText
 });
 
 type Attributes = z.infer<typeof contactAttributesSchema>;
@@ -52,7 +52,6 @@ export type Contact = {
 	address1: string | null;
 	address2: string | null;
 	bankAccount: string | null;
-	notes: string | null;
 	/** An employee points to it: its ID number is then never automatic. */
 	isEmployee: boolean;
 };
@@ -179,9 +178,11 @@ const formSchema = z.object({
 	address_1: blankable,
 	address_2: blankable,
 	bank_account: blankable,
-	notes: blankable,
 	labels: labelKeysSchema.default([])
 });
+
+// Only a new contact takes «Nota»: it becomes its first nota, never part of the contact's row.
+const createSchema = formSchema.extend({ note: z.string().optional() });
 
 const updateSchema = formSchema.extend({ id: z.coerce.number().int().positive() });
 
@@ -194,9 +195,8 @@ function labelsJson(labels: string[]): string {
 }
 
 function attributesJson(attributes: Attributes): string {
-	const { email, address_1, address_2, bank_account, notes } =
-		contactAttributesSchema.parse(attributes);
-	return JSON.stringify({ email, address_1, address_2, bank_account, notes });
+	const { email, address_1, address_2, bank_account } = contactAttributesSchema.parse(attributes);
+	return JSON.stringify({ email, address_1, address_2, bank_account });
 }
 
 function toColumns(form: Form): Columns {
@@ -225,7 +225,6 @@ function toContact(row: ContactRow): Contact {
 		address1: attributes.address_1 ?? null,
 		address2: attributes.address_2 ?? null,
 		bankAccount: attributes.bank_account ?? null,
-		notes: attributes.notes ?? null,
 		isEmployee: 1 === row.is_employee
 	};
 }
@@ -348,14 +347,20 @@ async function findRow(db: D1Database, id: number): Promise<ContactRow | null> {
 		.first<ContactRow>();
 }
 
+/** The contact as its screen reads it, with «Notas internas» newest first. */
+export type ContactDetail = Contact & { notes: Note[] };
+
 export async function getContact(
 	db: D1Database,
 	id: number,
 	actor: Actor | null
-): Promise<Contact | null> {
+): Promise<ContactDetail | null> {
 	requireRole(actor, POLICIES.contacts);
-	const row = await findRow(db, id);
-	return null === row ? null : toContact(row);
+	const [row, notes] = await Promise.all([
+		findRow(db, id),
+		readNotes(db, { subject: 'CONTACT', id }, actor)
+	]);
+	return null === row ? null : { ...toContact(row), notes };
 }
 
 /** The account a contact keeps for transfers to it, read from its `attributes` column, or null. */
@@ -369,11 +374,12 @@ export async function createContact(
 	actor: Actor | null
 ): Promise<SaveResult<{ id: number }>> {
 	requireRole(actor, POLICIES.contacts);
-	const parsed = formSchema.safeParse(input);
+	const parsed = createSchema.safeParse(input);
 	if (!parsed.success) {
 		return invalid(parsed.error);
 	}
-	const columns = toColumns({ ...parsed.data, full_name: capitalizeName(parsed.data.full_name) });
+	const { note, ...form } = parsed.data;
+	const columns = toColumns({ ...form, full_name: capitalizeName(form.full_name) });
 	const refusal =
 		lockedFieldRefusal(actor, NEW_CONTACT, columns) ??
 		(await unknownLabelRefusal(db, parsed.data.labels)) ??
@@ -387,7 +393,8 @@ export async function createContact(
 		actor,
 		values: columns
 	});
-	const [inserted] = await db.batch(statements);
+	const firstNote = firstNoteStatements(db, { subject: 'CONTACT', text: note }, actor);
+	const [inserted] = await db.batch([...statements, ...firstNote]);
 	return { ok: true, id: inserted.meta.last_row_id };
 }
 

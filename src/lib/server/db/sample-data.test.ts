@@ -121,6 +121,30 @@ test('loads clients, two transporters, a decorator, one banned, the other etique
 	}
 });
 
+test("four contacts' remarks load as their notas, signed by system", () => {
+	const notes = database
+		.prepare(
+			`select contacts.full_name, notes.body, notes.employee_id from notes
+			join contacts on contacts.id = notes.entity_id where notes.entity_type = 'CONTACT'
+			order by notes.id`
+		)
+		.all();
+	expect(notes).toEqual([
+		{
+			full_name: 'Luz Marina Restrepo',
+			body: 'Prefiere que lo llamen después de las 2',
+			employee_id: null
+		},
+		{
+			full_name: 'Paula Andrea Ríos',
+			body: 'Arreglos florales y centros de mesa',
+			employee_id: null
+		},
+		{ full_name: 'Sebastián Mejía', body: 'Trae su propio uniforme', employee_id: null },
+		{ full_name: 'Mateo Londoño', body: 'Coctelería y estación de café', employee_id: null }
+	]);
+});
+
 test('a second run duplicates nothing and keeps an edit', () => {
 	database.exec(
 		"update products set rental_price = 3000, total_quantity = 790 where name = 'Sillas Tiffany'"
@@ -130,6 +154,7 @@ test('a second run duplicates nothing and keeps an edit', () => {
 	const tables = () => [
 		readAll('products'),
 		readAll('contacts'),
+		readAll('notes'),
 		readAll('employees'),
 		readAll('users'),
 		readAll('timesheets'),
@@ -177,7 +202,8 @@ test('every row is created by system and writes no events', () => {
 		'inventory_counts',
 		'cash_movements',
 		'quotes',
-		'receivables'
+		'receivables',
+		'notes'
 	];
 	for (const row of tables.flatMap(readAll)) {
 		expect([row.created_by, row.updated_by]).toEqual(['system', 'system']);

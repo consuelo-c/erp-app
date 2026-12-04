@@ -7,6 +7,7 @@ import { logIn } from '../services/auth';
 import { correctIncident, reportIncident, reverseIncident } from '../services/incidents';
 import { reverseCount, submitAndApproveCount } from '../services/inventory';
 import { getReceipt, openWeek, recordPayment, saveDraft, type Draft } from '../services/payroll';
+import { getContact } from '../services/contacts';
 import { getProduct } from '../services/products';
 import {
 	getOrder,
@@ -1311,5 +1312,68 @@ test("notas' migration turns each trip's note into a nota by the order's last ed
 		{ employee_id: 1, created_by: 'carlos', updated_by: 'carlos' },
 		{ employee_id: 1, created_by: 'carlos', updated_by: 'carlos' },
 		{ employee_id: null, created_by: 'jefe', updated_by: 'jefe' }
+	]);
+});
+
+test("notas' migration turns each contact's notes into a nota by its last editor, and drops the key", async () => {
+	const { db, database: stored } = createMemoryD1({ before: '0008_' });
+	const insertContact = stored.prepare(
+		`insert into contacts (phone, full_name, document_id, attributes, created_at, created_by, updated_at, updated_by) values (?, ?, ?, ?, 0, 'ana', ?, ?)`
+	);
+	const contacts: [string, string, string, number, string][] = [
+		['Carlos Ospina', '1036452118', '{}', 1786000000, 'carlos'],
+		[
+			'Luz Marina',
+			'43987125',
+			'{"email":"luz@gmail.com","notes":"Llamar después de las 2"}',
+			1786100000,
+			'carlos'
+		],
+		['Wilson Muñoz', '98552017', '{"notes":"Solo efectivo"}', 1786200000, 'jefe'],
+		['Postobón', '8909039395', '{"notes":"  "}', 1786300000, 'jefe']
+	];
+	for (const [index, [name, document, attributes, updatedAt, updatedBy]] of contacts.entries()) {
+		insertContact.run(`57310442889${index}`, name, document, attributes, updatedAt, updatedBy);
+	}
+	stored.exec(
+		`insert into employees (contact_id, created_at, created_by, updated_at, updated_by) values (1, ${AUDIT})`
+	);
+	for (const [username, employeeId] of [
+		['carlos', 1],
+		['jefe', null]
+	]) {
+		stored.exec(
+			`insert into users (username, roles, employee_id, password_hash, password_salt, password_iterations, created_at, created_by, updated_at, updated_by) values ('${username}', '["SALES"]', ${employeeId}, 'hash', 'salt', 1, ${AUDIT})`
+		);
+	}
+	for (const file of MIGRATION_FILES.filter((each) => each >= '0008_')) {
+		stored.exec(readFileSync(`migrations/${file}`, 'utf8'));
+	}
+	const thread = async (id: number) => (await getContact(db, id, MANAGER))?.notes;
+	const unchanged = { editedAt: null, canChange: false };
+	expect(await thread(1)).toEqual([]);
+	expect(await thread(2)).toEqual([
+		{
+			...unchanged,
+			id: 1,
+			text: 'Llamar después de las 2',
+			author: 'Carlos Ospina',
+			createdAt: 1786100000
+		}
+	]);
+	expect(await thread(3)).toEqual([
+		{ ...unchanged, id: 2, text: 'Solo efectivo', author: 'jefe', createdAt: 1786200000 }
+	]);
+	expect(await thread(4)).toEqual([]);
+	expect(await getContact(db, 2, SALES)).toMatchObject({ email: 'luz@gmail.com' });
+	expect(stored.prepare('select attributes from contacts order by id').all()).toEqual([
+		{ attributes: '{}' },
+		{ attributes: '{"email":"luz@gmail.com"}' },
+		{ attributes: '{}' },
+		{ attributes: '{}' }
+	]);
+	expect(stored.prepare('select employee_id, created_by from notes order by id').all()).toEqual([
+		{ employee_id: 1, created_by: 'carlos' },
+		{ employee_id: null, created_by: 'jefe' }
 	]);
 });

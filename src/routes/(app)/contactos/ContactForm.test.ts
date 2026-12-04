@@ -23,7 +23,6 @@ const contact: Contact = {
 	address1: null,
 	address2: null,
 	bankAccount: null,
-	notes: null,
 	isEmployee: false
 };
 
@@ -52,4 +51,13 @@ test('an etiqueta refused by its whole path is marked on the etiquetas field', (
 		props: { contact, canEditLockedFields: true, labels, form }
 	}).body;
 	expect(body).toContain('Esa etiqueta no vale');
+});
+
+test('only a new contact takes «Nota», its first nota; neither form has «Notas»', () => {
+	const created = renderForm({ contact: null, canEditLockedFields: true });
+	expect(created).toContain('name="note"');
+	expect(created).not.toContain('name="notes"');
+	const edited = renderForm({ contact, canEditLockedFields: true });
+	expect(edited).not.toContain('name="note"');
+	expect(edited).not.toContain('name="notes"');
 });

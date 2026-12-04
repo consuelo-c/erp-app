@@ -26,9 +26,11 @@
 		/** Every etiqueta, A–Z. */
 		labels: ContactLabel[];
 		form: Submitted | null | undefined;
+		/** The screen's action it posts to, when the screen has more than one. */
+		action?: string;
 	}
 
-	let { contact, canEditLockedFields, labels, form }: Props = $props();
+	let { contact, canEditLockedFields, labels, form, action }: Props = $props();
 
 	// After a failed save the fields come back with what was typed.
 	const value = (name: string, saved: string | null | undefined) =>
@@ -100,7 +102,7 @@
 {/if}
 
 <!-- The submit button sits in the screen's action bar and reaches this form through its `form` attribute. -->
-<form id="contact" class="form-stack" method="POST">
+<form id="contact" class="form-stack" method="POST" {action}>
 	<Field label="Nombre" id="full_name" error={errorOf('full_name')}>
 		<Input
 			id="full_name"
@@ -219,14 +221,17 @@
 			{/each}
 		{/if}
 	</Field>
-	<Field label="Notas (opcional)" id="notes">
-		<textarea
-			id="notes"
-			name="notes"
-			rows="3"
-			placeholder="Ej. Llamar después de las 2:00 p.m."
-			value={value('notes', contact?.notes)}></textarea>
-	</Field>
+	<!-- Only on a new contact: its first nota. Later ones go in through «Agregar nota». -->
+	{#if null === contact}
+		<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
+			<textarea
+				id="note"
+				name="note"
+				rows="3"
+				placeholder="Ej. Llamar después de las 2:00 p.m."
+				value={value('note', null)}></textarea>
+		</Field>
+	{/if}
 
 	{#if form?.message}
 		<Notice tone="error">{form.message}</Notice>

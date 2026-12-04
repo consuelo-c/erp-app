@@ -25,7 +25,7 @@
 	import { describeRemovedProducts, TRANSPORTED_BY, type TransportedBy } from '$lib/quotes';
 	import type { Availability } from '$lib/server/services/inventory';
 	import type {
-		Quote,
+		QuoteDetail,
 		QuoteDraft,
 		QuoteDuplicate,
 		QuoteFormOptions
@@ -42,7 +42,7 @@
 	interface Props {
 		options: QuoteFormOptions;
 		/** The quote being edited; null for a new one. */
-		quote: Quote | null;
+		quote: QuoteDetail | null;
 		/** «Duplicar» or «Cotizar de nuevo»: a new quote filled from a quote's or an order's terms, at today's prices. */
 		copy?: QuoteDuplicate | null;
 		/** The saved or copied quote's client carries Vetado: «Cliente» warns. */
@@ -71,9 +71,10 @@
 	// event date.
 	function readFields(): Fields {
 		if (null !== quote) {
+			const saved = { ...quote, notes: quote.clientNotes };
 			return {
-				...ownFields(quote),
-				draft: draftFrom(quote, isClientBanned),
+				...ownFields(saved),
+				draft: draftFrom(saved, isClientBanned),
 				eventDate: quote.eventDate ?? '',
 				validUntil: quote.validUntil
 			};
