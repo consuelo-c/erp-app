@@ -5,7 +5,7 @@ import type { Role } from '$lib/roles';
 import type { Actor } from '../actor';
 import type { SaveResult } from '../result';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
-import { recordOffset } from './cash';
+import { getMovement, recordOffset } from './cash';
 import { getContact } from './contacts';
 import {
 	advanceOrder,
@@ -1841,6 +1841,27 @@ test('the driver records «Pago» and the deposit on the road, in cash or by tra
 	await fixture.advanceTo(id, 'OUT_FOR_PICKUP');
 	await recordPayment(id, { amount: '500.000' }, DRIVER);
 	expect(await money(id)).toMatchObject({ paid: 1173600, balance: 0, depositReceived: 200000 });
+});
+
+test("a payment's «Nota» is its movement's first nota, office or road; a blank one adds none", async () => {
+	const id = await create({ status: 'OUT_FOR_DELIVERY' });
+	const office = await recordPayment(
+		id,
+		{ amount: '100.000', notes: '  Abono en oficina ' },
+		SALES
+	);
+	const road = await recordPayment(id, { amount: '100.000', notes: 'Pagó al recibir' }, DRIVER);
+	const blank = await recordPayment(id, { amount: '100.000', notes: '   ' }, DRIVER);
+	const notesOf = async (movementId: unknown) =>
+		(await getMovement(db, Number(movementId), MANAGER))?.notes;
+	expect(await notesOf(office.id)).toEqual([
+		expect.objectContaining({ text: 'Abono en oficina', author: 'sales' })
+	]);
+	expect(await notesOf(road.id)).toEqual([
+		expect.objectContaining({ text: 'Pagó al recibir', author: 'driver' })
+	]);
+	expect(await notesOf(blank.id)).toEqual([]);
+	expect(await thread(id)).toEqual([]);
 });
 
 test('the driver is refused off the road, with «Otro», a paid order and a complete deposit', async () => {

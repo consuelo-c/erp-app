@@ -179,8 +179,8 @@ const entryBase = z.object({
 	other_method: optionalText,
 	bank_account: optionalText,
 	movement_date: z.iso.date('Escoge la fecha'),
-	// The «Nota»: the movement's first nota, never part of its attributes. Registrar and its
-	// corrections write it; STUB: #844 writes a payment entry's.
+	// The «Nota»: the movement's first nota, never part of its attributes; a cuenta de cobro's
+	// payment writes it on each of its movements.
 	notes: optionalText
 });
 
@@ -357,7 +357,8 @@ export type LinkedMovement = {
 
 type LinkedForm = EntryForm & { amount: number };
 
-// The movement's statements, its retention's refund first: `[refund, movement]`.
+// The movement's statements, its retention's refund first: `[refund, movement]`, the movement
+// followed by its «Nota».
 function linkedStatements(
 	db: D1Database,
 	actor: Actor,
@@ -377,10 +378,9 @@ function linkedStatements(
 	const sign = INFLOW_CONCEPTS.includes(movement.concept) ? 1 : -1;
 	return [
 		null === refund ? [] : movementStatements(db, actor, { ...written, ...refund }),
-		movementStatements(db, actor, {
-			...written,
-			concept: movement.concept,
-			amount: sign * form.amount
+		withFirstNote(db, actor, {
+			movement: { ...written, concept: movement.concept, amount: sign * form.amount },
+			note: form.notes
 		})
 	];
 }
@@ -415,6 +415,33 @@ export type ReceivableInstallments = {
 	shares: { orderId: number; amount: number }[];
 };
 
+// Each order's INSTALLMENT followed by its «Nota»: the cuenta, the shared key and the nota on each.
+function installmentStatements(
+	db: D1Database,
+	actor: Actor,
+	{ payment, form }: { payment: ReceivableInstallments; form: EntryForm }
+): D1PreparedStatement[] {
+	const attributes = {
+		...toAttributes(form),
+		receivable_id: payment.receivableId,
+		receivable_payment: crypto.randomUUID()
+	};
+	const written = {
+		concept: 'INSTALLMENT',
+		payment_method: form.payment_method,
+		movement_date: form.movement_date,
+		entity_type: 'ORDER',
+		payee: payment.payee,
+		attributes
+	} as const;
+	return payment.shares.flatMap((share) =>
+		withFirstNote(db, actor, {
+			movement: { ...written, amount: share.amount, entity_id: share.orderId },
+			note: form.notes
+		})
+	);
+}
+
 /**
  * Records a cuenta de cobro's payment as one INSTALLMENT per order, in one batch: each carries the
  * cuenta and a key the payment's movements share. Returns the first movement's id.
@@ -428,24 +455,7 @@ export async function recordReceivableInstallments(
 	if (!form.success) {
 		return invalid(form.error);
 	}
-	const attributes = {
-		...toAttributes(form.data),
-		receivable_id: payment.receivableId,
-		receivable_payment: crypto.randomUUID()
-	};
-	const statements = payment.shares.map((share) =>
-		movementStatements(db, actor, {
-			concept: 'INSTALLMENT',
-			payment_method: form.data.payment_method,
-			amount: share.amount,
-			movement_date: form.data.movement_date,
-			entity_type: 'ORDER',
-			entity_id: share.orderId,
-			payee: payment.payee,
-			attributes
-		})
-	);
-	const results = await db.batch(statements.flat());
+	const results = await db.batch(installmentStatements(db, actor, { payment, form: form.data }));
 	return { ok: true, id: results[0].meta.last_row_id };
 }
 

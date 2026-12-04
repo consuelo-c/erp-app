@@ -345,7 +345,7 @@
 				<Notice tone="warning">{overSource}</Notice>
 			{/if}
 
-			<Field label="Notas (opcional)" id="notes">
+			<Field label="Nota (opcional)" id="notes" hint="La ve todo el equipo, nunca el cliente.">
 				<Input id="notes" name="notes" placeholder={notesPlaceholder} />
 			</Field>
 		</div>

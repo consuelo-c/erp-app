@@ -915,6 +915,22 @@ test('a payment lands on each order with a Saldo, for its Saldo, tied to the cue
 	expect(await detailOf(id)).toMatchObject({ total: 1660000, paid: 1660000, balance: 0 });
 });
 
+test("a payment's «Nota» is a nota on each «Pago» it records; a blank one adds none", async () => {
+	const noted = (await billedPair()).id;
+	const blank = (await billedPair()).id;
+	await paid(noted, { notes: ' Transferencia de tesorería ' });
+	await paid(blank, { notes: '  ' });
+	const notesOf = (receivableId: number) =>
+		Promise.all(
+			movementsOf(receivableId).map(
+				async (movement) => (await getMovement(db, movement.id, MANAGER))?.notes
+			)
+		);
+	const nota = [expect.objectContaining({ text: 'Transferencia de tesorería', author: 'manager' })];
+	expect(await notesOf(noted)).toEqual([nota, nota]);
+	expect(await notesOf(blank)).toEqual([[], []]);
+});
+
 test("two payments of one cuenta don't share their key", async () => {
 	const { id, first } = await billedPair();
 	const movementId = await paid(id);
