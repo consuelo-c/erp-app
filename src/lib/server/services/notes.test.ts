@@ -3,8 +3,13 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '../actor';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
-import { recordMovement } from './cash';
-import { getOrderDetail, getOrderTimeline } from './orders';
+import { getCashBook, recordMovement } from './cash';
+import { listContacts } from './contacts';
+import { getDispatchDay } from './dispatch';
+import { listEmployees } from './employees';
+import { getOrderDetail, getOrderTimeline, listOrders } from './orders';
+import { listProducts } from './products';
+import { listQuotes } from './quotes';
 import { recordPayment } from './payroll';
 import { addNote, changeNote, firstNoteStatements, readNotes, type NoteSubject } from './notes';
 
@@ -323,4 +328,43 @@ test("a create form's first nota goes with the record inserted right before it",
 		expect.objectContaining({ text: 'Cliente difícil', author: 'sales' })
 	]);
 	expect(firstNoteStatements(db, { subject: 'ORDER', text: '  ' }, SALES)).toEqual([]);
+});
+
+// Each list's rows, as `id` and `hasNotes`, read by its own list reader.
+const LIST_READERS = new Map<NoteSubject, () => Promise<{ id: number; hasNotes: boolean }[]>>([
+	['CONTACT', async () => (await listContacts(db, {}, MANAGER)).contacts],
+	['ORDER', async () => (await listOrders(db, { from: '', to: '' }, MANAGER)).orders],
+	['QUOTE', async () => (await listQuotes(db, { state: 'ALL' }, MANAGER)).quotes],
+	['EMPLOYEE', () => listEmployees(db, MANAGER)],
+	['PRODUCT', async () => (await listProducts(db, {}, MANAGER)).products],
+	['CASH_MOVEMENT', async () => (await getCashBook(db, {}, MANAGER)).entries]
+]);
+
+test.each([...LIST_READERS.keys()])(
+	"a %s list's row has notes only when its record has a nota",
+	async (subject) => {
+		const build = RECORD_BUILDERS.get(subject)!;
+		const [noted, silent] = [await build(), await build()];
+		await added({ subject, id: noted, text: 'Revisar' });
+		const rows = (await LIST_READERS.get(subject)!()).filter(({ id }) =>
+			[noted, silent].includes(id)
+		);
+		expect(rows.map(({ id, hasNotes }) => ({ id, hasNotes }))).toEqual(
+			expect.arrayContaining([
+				{ id: noted, hasNotes: true },
+				{ id: silent, hasNotes: false }
+			])
+		);
+		expect(rows).toHaveLength(2);
+	}
+);
+
+test("Despachos' rows have notes only when their order has a nota", async () => {
+	const [noted, silent] = [await fixture.order(), await fixture.order()];
+	await added({ subject: 'ORDER', id: noted, text: 'Faltan copas' }, DRIVER);
+	const { rows } = await getDispatchDay(db, '2030-06-14', DRIVER);
+	expect(rows.map(({ id, hasNotes }) => ({ id, hasNotes }))).toEqual([
+		{ id: noted, hasNotes: true },
+		{ id: silent, hasNotes: false }
+	]);
 });

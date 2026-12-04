@@ -176,7 +176,8 @@ test("by default the book shows this month's movements, newest first, with link 
 		description: null,
 		recordedBy: 'manager',
 		recordedAt: expect.any(Number),
-		receiptNumber: 2
+		receiptNumber: 2,
+		hasNotes: false
 	});
 	expect(book.entries[3]).toMatchObject({
 		payee: 'Almacén La Gloria',

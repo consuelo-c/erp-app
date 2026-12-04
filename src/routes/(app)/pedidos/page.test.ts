@@ -12,7 +12,8 @@ const order: OrderSummary = {
 	deliveryMethod: 'COMPANY_DELIVERY',
 	orderTotal: 250000,
 	balanceDue: 0,
-	receivableId: null
+	receivableId: null,
+	hasNotes: false
 };
 
 const THIS_WEEK: OrderPage['filters'] = { from: '2026-10-12', to: '2026-10-18', page: 1 };
@@ -66,4 +67,17 @@ test('cleared dates are posted empty, and «Ver todos» clears them', () => {
 	const cleared = listOf([order], NO_FILTERS);
 	expect(cleared).toMatch(/name="desde"[^>]*value=""/);
 	expect(listOf([], THIS_WEEK)).toContain('href="/pedidos?desde=&amp;hasta="');
+});
+
+test('«Tiene notas» marks only the orders with a nota, on the card and the row', () => {
+	const body = listOf(
+		[
+			{ ...order, hasNotes: true },
+			{ ...order, id: 1053 }
+		],
+		THIS_WEEK
+	);
+	expect(body.match(/role="img" aria-label="Tiene notas"/g)).toHaveLength(2);
+	expect(body).toContain('/icons.svg#sticky-note');
+	expect(listOf([order], THIS_WEEK)).not.toContain('Tiene notas');
 });

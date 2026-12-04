@@ -8,7 +8,7 @@ import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 import { containing } from '../query';
-import { firstNoteStatements, readNotes, type Note } from './notes';
+import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import {
 	capitalizeName,
 	documentIdSchema,
@@ -79,9 +79,10 @@ type EmployeeRow = {
 };
 
 // Every read of an employee's name goes through its contact.
-const EMPLOYEE_SELECT = `select employees.id, employees.contact_id, contacts.phone, contacts.whatsapp,
-	contacts.full_name, contacts.document_id, employees.attributes
-	from employees join contacts on contacts.id = employees.contact_id`;
+const EMPLOYEE_COLUMNS = `employees.id, employees.contact_id, contacts.phone, contacts.whatsapp,
+	contacts.full_name, contacts.document_id, employees.attributes`;
+const EMPLOYEES_JOINED = 'from employees join contacts on contacts.id = employees.contact_id';
+const EMPLOYEE_SELECT = `select ${EMPLOYEE_COLUMNS} ${EMPLOYEES_JOINED}`;
 
 const detailsSchema = z.object({
 	phone: phoneSchema,
@@ -153,12 +154,23 @@ async function findRow(db: D1Database, id: number): Promise<EmployeeRow | null> 
 	return db.prepare(`${EMPLOYEE_SELECT} where employees.id = ?`).bind(id).first<EmployeeRow>();
 }
 
+/** Personal's row: the employee and whether it has any nota, for its «Tiene notas» icon. */
+export type ListedEmployee = Employee & { hasNotes: boolean };
+
 /** Every employee, the currently employed first; a few dozen rows, filtered in JS. */
-export async function listEmployees(db: D1Database, actor: Actor | null): Promise<Employee[]> {
+export async function listEmployees(
+	db: D1Database,
+	actor: Actor | null
+): Promise<ListedEmployee[]> {
 	requireRole(actor, POLICIES.employees);
-	const { results } = await db.prepare(EMPLOYEE_SELECT).all<EmployeeRow>();
+	const { results } = await db
+		.prepare(
+			`select ${EMPLOYEE_COLUMNS}, ${hasNotesSql('EMPLOYEE', 'employees.id')} as has_notes
+			${EMPLOYEES_JOINED}`
+		)
+		.all<EmployeeRow & { has_notes: number }>();
 	return results
-		.map(toEmployee)
+		.map((row) => ({ ...toEmployee(row), hasNotes: 1 === row.has_notes }))
 		.sort(
 			(first, second) =>
 				Number(second.isEmployed) - Number(first.isEmployed) ||

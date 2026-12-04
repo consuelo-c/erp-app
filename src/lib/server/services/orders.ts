@@ -46,7 +46,7 @@ import {
 	type MoneyStatement
 } from './order-money';
 import { queryAvailability, type Availability } from './inventory';
-import { firstNoteStatements, noteStatements, readNotes, type Note } from './notes';
+import { firstNoteStatements, hasNotesSql, noteStatements, readNotes, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import { listTransporters, readBankAccount, searchClause, type Transporter } from './contacts';
 import {
@@ -1065,6 +1065,8 @@ export type OrderSummary = {
 	balanceDue: number;
 	/** The cuenta de cobro billing it, shown in place of the balance, or null. */
 	receivableId: number | null;
+	/** Whether it has any nota: the list's «Tiene notas» icon. */
+	hasNotes: boolean;
 };
 
 /** The filters come back parsed, `page` clamped: what the screen shows as chosen is what was applied. */
@@ -1109,6 +1111,7 @@ type SummaryRow = {
 	order_total: number;
 	balance_due: number;
 	receivable_id: number | null;
+	has_notes: number;
 };
 
 function toSummary(row: SummaryRow): OrderSummary {
@@ -1121,7 +1124,8 @@ function toSummary(row: SummaryRow): OrderSummary {
 		deliveryMethod: row.delivery_method,
 		orderTotal: row.order_total,
 		balanceDue: row.balance_due,
-		receivableId: row.receivable_id
+		receivableId: row.receivable_id,
+		hasNotes: 1 === row.has_notes
 	};
 }
 
@@ -1147,7 +1151,8 @@ export async function listOrders(
 		.prepare(
 			`select id, json_extract(client_attributes, '$.name') as client_name, event_date, status,
 			has_incident, json_extract(delivery_attributes, '$.method') as delivery_method,
-			order_total, ${BALANCE_DUE_SQL} as balance_due, receivable_id
+			order_total, ${BALANCE_DUE_SQL} as balance_due, receivable_id,
+			${hasNotesSql('ORDER', 'orders.id')} as has_notes
 			from orders where ${where} order by event_date desc, id desc limit ? offset ?`
 		)
 		.bind(...params, ORDERS_PAGE_SIZE, offset)

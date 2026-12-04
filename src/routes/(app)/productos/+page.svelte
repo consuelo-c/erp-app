@@ -8,6 +8,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
+	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
@@ -175,6 +176,7 @@
 											<Icon name="info" />
 											<span class="visually-hidden">{updated}</span>
 										</span>
+										{#if product.hasNotes}<NotesMark />{/if}
 										{#if !product.isActive}<Badge>Inactivo</Badge>{/if}
 									</span>
 								</td>

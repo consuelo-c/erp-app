@@ -19,7 +19,8 @@ const product: ListedProduct = {
 	rentalPrice: 8000,
 	totalQuantity: 120,
 	isActive: false,
-	quantityUpdatedAt: 1792000000
+	quantityUpdatedAt: 1792000000,
+	hasNotes: false
 };
 
 function listOf(products: ListedProduct[], canEdit: boolean): string {
@@ -55,4 +56,11 @@ test('for ADMIN and MANAGER the icon sits above the row link, so it opens only t
 
 test('a product without a page gets no icon', () => {
 	expect(listOf([{ ...product, websiteUrl: null }], true)).not.toContain('external-link');
+});
+
+test('«Tiene notas» marks only a product with a nota', () => {
+	expect(listOf([{ ...product, hasNotes: true }], false)).toMatch(
+		/role="img" aria-label="Tiene notas"/
+	);
+	expect(listOf([product], false)).not.toContain('Tiene notas');
 });

@@ -21,7 +21,7 @@ import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { containing, foldedSql, paginate } from '../query';
-import { firstNoteStatements, readNotes, type Note } from './notes';
+import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { readSettings } from './settings';
 
 const optionalText = z.string().min(1).optional();
@@ -493,6 +493,8 @@ export type ContactSummary = {
 	whatsapp: string | null;
 	labels: string[];
 	isEmployee: boolean;
+	/** Whether it has any nota: the list's «Tiene notas» icon. */
+	hasNotes: boolean;
 };
 
 export type ContactFilters = z.output<typeof listSchema>;
@@ -567,6 +569,7 @@ type SummaryRow = {
 	whatsapp: string | null;
 	labels: string;
 	is_employee: number;
+	has_notes: number;
 };
 
 function toSummary(row: SummaryRow): ContactSummary {
@@ -576,7 +579,8 @@ function toSummary(row: SummaryRow): ContactSummary {
 		phone: row.phone,
 		whatsapp: row.whatsapp,
 		labels: labelKeysSchema.parse(JSON.parse(row.labels)),
-		isEmployee: 1 === row.is_employee
+		isEmployee: 1 === row.is_employee,
+		hasNotes: 1 === row.has_notes
 	};
 }
 
@@ -609,7 +613,8 @@ export async function listContacts(
 	// ponytail: nocase folds ASCII only, so «Ángela» sorts after Z; a sort key column if it bothers.
 	const { results } = await db
 		.prepare(
-			`select contacts.id, full_name, phone, contacts.whatsapp, labels, employees.id is not null as is_employee
+			`select contacts.id, full_name, phone, contacts.whatsapp, labels, employees.id is not null as is_employee,
+			${hasNotesSql('CONTACT', 'contacts.id')} as has_notes
 			${from} where ${where}
 			order by full_name collate nocase, contacts.id limit ? offset ?`
 		)

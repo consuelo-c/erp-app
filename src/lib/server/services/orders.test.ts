@@ -1009,7 +1009,8 @@ test('the list shows every order by event date, latest first, with its summary',
 		deliveryMethod: 'CLIENT_PICKUP',
 		orderTotal: 1284000,
 		balanceDue: 1284000,
-		receivableId: null
+		receivableId: null,
+		hasNotes: false
 	});
 });
 

@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -187,6 +188,7 @@
 					{#if row.hasIncident}
 						<Badge tone="error">Con novedad</Badge>
 					{/if}
+					{#if row.hasNotes}<NotesMark />{/if}
 				</span>
 			{/snippet}
 			<p

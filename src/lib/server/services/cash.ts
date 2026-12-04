@@ -10,7 +10,7 @@ import { requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert } from '../audit';
 import { containing, optional } from '../query';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
-import { firstNoteStatements, readNotes, type Note } from './notes';
+import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
 export const CASH_CONCEPTS = [
@@ -663,6 +663,9 @@ export type CashBookEntry = {
 	receiptNumber: number;
 };
 
+/** Caja's row: the entry and whether it has any nota, for its «Tiene notas» icon. */
+export type CashBookRow = CashBookEntry & { hasNotes: boolean };
+
 /** The filtered period's money in and out, as positive pesos, and their difference. */
 export type CashBookTotals = { inflow: number; outflow: number; net: number };
 
@@ -768,14 +771,15 @@ function toEntry(row: EntryRow): CashBookEntry {
 	};
 }
 
-async function listEntries(db: D1Database, where: Clause): Promise<CashBookEntry[]> {
+async function listEntries(db: D1Database, where: Clause): Promise<CashBookRow[]> {
 	const { results } = await db
 		.prepare(
 			`select cash_movements.id, cash_movements.movement_date, cash_movements.concept, cash_movements.amount,
 				cash_movements.payment_method, cash_movements.payee, cash_movements.entity_type,
 				cash_movements.entity_id, cash_movements.attributes,
 				cash_movements.receipt_number, cash_movements.created_by, cash_movements.created_at,
-				payroll_runs.week_number, contacts.full_name
+				payroll_runs.week_number, contacts.full_name,
+				${hasNotesSql('CASH_MOVEMENT', 'cash_movements.id')} as has_notes
 			from cash_movements
 			left join payroll_runs on cash_movements.entity_type = 'PAYROLL_RUN' and payroll_runs.id = cash_movements.entity_id
 			left join employees on employees.id = payroll_runs.employee_id
@@ -784,8 +788,8 @@ async function listEntries(db: D1Database, where: Clause): Promise<CashBookEntry
 			order by cash_movements.movement_date desc, cash_movements.id desc`
 		)
 		.bind(...where.params)
-		.all<EntryRow>();
-	return results.map(toEntry);
+		.all<EntryRow & { has_notes: number }>();
+	return results.map((row) => ({ ...toEntry(row), hasNotes: 1 === row.has_notes }));
 }
 
 // The period's net, not a cash balance: it mixes cash with transfers. One SUM, no join.
@@ -945,7 +949,7 @@ export async function getCashBook(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
-): Promise<{ filters: CashBookFilters; entries: CashBookEntry[]; totals: CashBookTotals }> {
+): Promise<{ filters: CashBookFilters; entries: CashBookRow[]; totals: CashBookTotals }> {
 	requireRole(actor, POLICIES.managesCash);
 	const month = getMonthRange(getTodaysDate());
 	const parsed = cashBookFiltersSchema.parse(input ?? {});

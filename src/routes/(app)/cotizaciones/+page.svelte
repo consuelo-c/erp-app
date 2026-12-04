@@ -5,6 +5,7 @@
 	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
@@ -66,7 +67,10 @@
 {/snippet}
 
 {#snippet badge(quote: QuoteSummary)}
-	<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
+	<span class="badges">
+		<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
+		{#if quote.hasNotes}<NotesMark />{/if}
+	</span>
 {/snippet}
 
 {#snippet fields(prefix: string)}
@@ -240,6 +244,13 @@
 </BottomSheet>
 
 <style>
+	.badges {
+		display: flex;
+		flex: none;
+		gap: var(--space-3);
+		align-items: center;
+	}
+
 	p {
 		margin: 0;
 	}

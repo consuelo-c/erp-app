@@ -43,7 +43,7 @@ import {
 	type OrderItem
 } from './priced-documents';
 import { queryAvailability, type Availability } from './inventory';
-import { firstNoteStatements, readNotes, type Note } from './notes';
+import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import {
 	getContact,
@@ -407,6 +407,8 @@ export type QuoteSummary = {
 	quoteTotal: number;
 	/** Transport «por acordar»: the total leaves it out. */
 	isTransportPending: boolean;
+	/** Whether it has any nota: the list's «Tiene notas» icon. */
+	hasNotes: boolean;
 };
 
 /** The filters come back parsed, `page` clamped. `hasQuotes` tells an empty table from no match. */
@@ -443,6 +445,7 @@ type SummaryRow = {
 	order_id: number | null;
 	quote_total: number;
 	transport_cost: number | null;
+	has_notes: number;
 };
 
 function toSummary(row: SummaryRow, today: string): QuoteSummary {
@@ -453,7 +456,8 @@ function toSummary(row: SummaryRow, today: string): QuoteSummary {
 		validUntil: row.valid_until,
 		state: getQuoteState({ orderId: row.order_id, validUntil: row.valid_until }, today),
 		quoteTotal: row.quote_total,
-		isTransportPending: null === row.transport_cost
+		isTransportPending: null === row.transport_cost,
+		hasNotes: 1 === row.has_notes
 	};
 }
 
@@ -488,7 +492,8 @@ export async function listQuotes(
 	const { results } = await db
 		.prepare(
 			`select id, json_extract(client_attributes, '$.name') as client_name, event_date,
-			valid_until, order_id, quote_total, transport_cost
+			valid_until, order_id, quote_total, transport_cost,
+			${hasNotesSql('QUOTE', 'quotes.id')} as has_notes
 			from quotes where ${where} order by id desc limit ? offset ?`
 		)
 		.bind(...params, QUOTES_PAGE_SIZE, offset)
