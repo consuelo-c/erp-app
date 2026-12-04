@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge from '$lib/components/Badge.svelte';
@@ -31,6 +33,15 @@
 		return '' === search
 			? `Aún no hay productos${among}.`
 			: `Nada coincide con «${search}»${among}.`;
+	});
+
+	// The box keeps what's typed: a slower, older search finishing its load never writes its text
+	// back. Only opening the screen or a link (Ver todos) sets it from the URL.
+	let search = $state(untrack(() => data.filters.search));
+	afterNavigate(({ type }) => {
+		if ('form' !== type) {
+			search = data.filters.search;
+		}
 	});
 
 	let typing: ReturnType<typeof setTimeout> | undefined;
@@ -86,7 +97,7 @@
 					name="texto"
 					aria-label="Buscar por nombre o variante"
 					placeholder="Nombre o variante"
-					value={filters.search}
+					bind:value={search}
 					oninput={searchSoon}
 				/>
 			</label>
