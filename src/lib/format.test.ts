@@ -5,7 +5,8 @@ import {
 	formatPesos,
 	formatPesosInWords,
 	formatReceiptNumber,
-	formatSignedPesos
+	formatSignedPesos,
+	matchesEveryWord
 } from './format';
 
 test('pesos and ID numbers get a dot every three digits', () => {
@@ -46,4 +47,11 @@ test.each([
 	[-417954, 'Cuatrocientos diecisiete mil novecientos cincuenta y cuatro pesos m/cte']
 ])('%i pesos read «%s»', (pesos, words) => {
 	expect(formatPesosInWords(pesos)).toBe(words);
+});
+
+test('a search matches when every typed word is in the text, in any order, accents and case off', () => {
+	expect(matchesEveryWord('Silla Tiffany dorada', 'DORADA  silla')).toBe(true);
+	expect(matchesEveryWord('Cristalería', 'cristaleria')).toBe(true);
+	expect(matchesEveryWord('Silla Tiffany dorada', 'silla blanca')).toBe(false);
+	expect(matchesEveryWord('Silla Tiffany dorada', '   ')).toBe(true);
 });

@@ -16,8 +16,10 @@ import type { PageLoad } from './$types';
 export const ssr = false;
 
 // With signal, every load is saved, whatever its range. Without it, the last copy shows whatever
-// range was asked, and an order opens only if Despachos' copy can show it (`openOrderIds`).
+// range was asked, and an order opens only if Despachos' copy can show it (`openOrderIds`). `?texto=`
+// filters by product name in the page, so it works on the offline copy too.
 export const load: PageLoad = async ({ fetch, url }) => {
+	const text = url.searchParams.get('texto') ?? '';
 	const href = `${resolve('/(app)/reportes/alistar/datos')}${url.search}`;
 	const report = await fetchJson<ProductsToReady>(fetch, href);
 	if (null === report) {
@@ -27,9 +29,9 @@ export const load: PageLoad = async ({ fetch, url }) => {
 		}
 		const details = loadDispatchCache(getTodaysDate())?.details ?? {};
 		const openOrderIds = Object.keys(details).map(Number);
-		return { report: cache.report, capturedAt: cache.capturedAt, openOrderIds };
+		return { report: cache.report, capturedAt: cache.capturedAt, openOrderIds, text };
 	}
 	const capturedAt = Math.floor(Date.now() / 1000);
 	saveProductsToReadyCache({ from: report.from, to: report.to, capturedAt, report });
-	return { report, capturedAt: null, openOrderIds: null };
+	return { report, capturedAt: null, openOrderIds: null, text };
 };

@@ -13,7 +13,7 @@
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { fold, formatInteger } from '$lib/format';
+	import { formatInteger, matchesEveryWord } from '$lib/format';
 	import type {
 		ApprovalPreview,
 		CountableProduct,
@@ -60,11 +60,9 @@
 	);
 
 	const found = $derived.by(() => {
-		const words = fold(query).split(/\s+/).filter(Boolean);
 		const shown = new Set(onScreen.map((product) => product.product_id));
 		return data.products.filter(
-			(product) =>
-				!shown.has(product.product_id) && words.every((word) => fold(product.name).includes(word))
+			(product) => !shown.has(product.product_id) && matchesEveryWord(product.name, query)
 		);
 	});
 

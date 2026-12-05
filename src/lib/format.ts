@@ -152,3 +152,12 @@ export function formatPesosInWords(pesos: number): string {
 export function fold(text: string): string {
 	return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
+
+/** Every search typed in a page: each word of `query`, in any order, folded; a blank one matches. */
+export function matchesEveryWord(text: string, query: string): boolean {
+	const folded = fold(text);
+	return fold(query)
+		.split(/\s+/)
+		.filter(Boolean)
+		.every((word) => folded.includes(word));
+}
