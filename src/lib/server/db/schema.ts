@@ -439,8 +439,9 @@ export const cashHandovers = sqliteTable(
 // Notas: dated remarks on a record, each signed by its author. Linked like `events`, by entity_type
 // + entity_id with no foreign key. A table, not the record's JSON: two people adding at once would
 // lose one in a read-modify-write, an order's EDITED event would count as «modified after staging»,
-// and cash movements and paid payrolls must not be rewritten. `employee_id` is the author when the
-// login has an employee, `created_by` the login's username; «editada» when updated_at ≠ created_at.
+// and cash movements and paid payrolls must not be rewritten. The author is `attributes`' employee,
+// frozen when written with no foreign key, or `created_by`, the login's username, when it has none;
+// «editada» when updated_at ≠ created_at.
 export const notes = sqliteTable(
 	'notes',
 	{
@@ -448,7 +449,7 @@ export const notes = sqliteTable(
 		entityType: text('entity_type').notNull(),
 		entityId: integer('entity_id').notNull(),
 		body: text('body').notNull(),
-		employeeId: integer('employee_id').references(() => employees.id),
+		attributes: text('attributes').notNull().default('{}'), // JSON: employee_id, employee_name
 		...auditColumns
 	},
 	(table) => [

@@ -207,6 +207,18 @@ test("the author is the employee's name, or the username for a login with no emp
 	]);
 });
 
+test("the author's name is the one the employee had when writing the nota", async () => {
+	const ana = await fixture.employee({ roles: ['DRIVER'], full_name: 'Ana Pérez' });
+	const order = await fixture.order();
+	await added({ subject: 'ORDER', id: order, text: 'Dirección errada' }, ana);
+	database
+		.prepare(
+			'update contacts set full_name = ? where id = (select contact_id from employees where id = ?)'
+		)
+		.run('Ana Pérez Gómez', ana.employeeId);
+	expect((await thread('ORDER', order))[0].author).toBe('Ana Pérez');
+});
+
 test('the thread is newest first, with each nota written', async () => {
 	const order = await fixture.order();
 	await added({ subject: 'ORDER', id: order, text: 'Primera' });
