@@ -1,4 +1,5 @@
 import { render } from 'svelte/server';
+import { withoutComments } from '$lib/test-html';
 import { expect, test } from 'vitest';
 import type { QuotePage, QuoteSummary } from '$lib/server/services/quotes';
 import Page from './+page.svelte';
@@ -20,7 +21,7 @@ const NO_FILTERS: QuotePage['filters'] = { page: 1 };
 function listOf(quotes: QuoteSummary[], filters: QuotePage['filters']): string {
 	const data = { quotes, total: quotes.length, pageCount: 1, filters, hasQuotes: true };
 	// Svelte's hydration markers out, so the markup reads as written.
-	return render(Page, { props: { data } as never }).body.replaceAll(/<!--[^>]*-->/g, '');
+	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
 test('the shared GET form, always visible, with the dates and no state filter', () => {

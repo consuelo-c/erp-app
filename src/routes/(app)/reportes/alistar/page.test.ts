@@ -1,4 +1,5 @@
 import { render } from 'svelte/server';
+import { withoutComments } from '$lib/test-html';
 import { expect, test } from 'vitest';
 import type { ProductsToReady } from '$lib/server/services/reports';
 import Page from './+page.svelte';
@@ -43,7 +44,7 @@ type Data = { report: ProductsToReady; capturedAt: number | null; openOrderIds: 
 
 function pageOf(data: Data): string {
 	// Svelte's hydration markers out, so the markup reads as written.
-	return render(Page, { props: { data } as never }).body.replaceAll(/<!--[^>]*-->/g, '');
+	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
 const ONLINE: Data = { report, capturedAt: null, openOrderIds: null };
