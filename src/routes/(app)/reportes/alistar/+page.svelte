@@ -5,6 +5,7 @@
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatClockTime, formatInstant, formatShortDay } from '$lib/datetime';
+	import { matchesEveryWord } from '$lib/format';
 	import type { ProductToReadyOrder } from '$lib/server/services/reports';
 	import type { PageProps } from './$types';
 
@@ -14,14 +15,24 @@
 
 	const report = $derived(data.report);
 
+	// A day left without products would be a heading over nothing.
+	const isTyped = (product: { name: string }): boolean => matchesEveryWord(product.name, data.text);
+	const totals = $derived(report.totals.filter(isTyped));
+	const days = $derived(
+		report.days
+			.map((day) => ({ ...day, products: day.products.filter(isTyped) }))
+			.filter((day) => 0 < day.products.length)
+	);
+
 	// Offline, an order opens only if Despachos' copy holds it: anything else would be an error page.
 	function canOpen(orderId: number): boolean {
 		return null === data.openOrderIds || data.openOrderIds.includes(orderId);
 	}
 
-	function orderLine(order: ProductToReadyOrder): string {
+	// Apart from the number, so only the number is the link.
+	function clientAndTime(order: ProductToReadyOrder): string {
 		const time = null === order.time ? [] : [formatClockTime(order.time)];
-		return [`Pedido ${order.orderId}`, order.clientName, ...time].join(' · ');
+		return [order.clientName, ...time].map((part) => ` · ${part}`).join('');
 	}
 </script>
 
@@ -41,24 +52,26 @@
 		</div>
 	{/if}
 
-	<ListSearchForm from={report.from} to={report.to} />
+	<ListSearchForm textLabel="Producto" text={data.text} from={report.from} to={report.to} />
 
 	{#if 0 === report.totals.length}
 		<p class="meta none">No hay productos por alistar en estas fechas.</p>
+	{:else if 0 === totals.length}
+		<p class="meta none">Ningún producto coincide con la búsqueda.</p>
 	{:else}
 		<section>
 			<h2 class="heading">Totales</h2>
 			<ul class="totals">
-				{#each report.totals as product (product.key)}
+				{#each totals as product (product.key)}
 					<li>
-						<span class="totals__name">{product.name}</span>
+						<span>{product.name}</span>
 						<span class="totals__qty">{product.qty}</span>
 					</li>
 				{/each}
 			</ul>
 		</section>
 
-		{#each report.days as day (day.date)}
+		{#each days as day (day.date)}
 			<section>
 				<h2 class="heading">{formatShortDay(day.date)}</h2>
 				{#each day.products as product (product.key)}
@@ -69,16 +82,14 @@
 						</p>
 						<ul class="orders">
 							{#each product.orders as order (order.orderId)}
+								{@const label = `Pedido ${order.orderId}`}
 								<li>
-									{#if canOpen(order.orderId)}
-										<a
-											class="orders__line"
-											href={resolve('/(app)/despachos/[id]', { id: String(order.orderId) })}
-											>{orderLine(order)}</a
-										>
-									{:else}
-										<span class="orders__line">{orderLine(order)}</span>
-									{/if}
+									<span>
+										{#if canOpen(order.orderId)}
+											<a href={resolve('/(app)/despachos/[id]', { id: String(order.orderId) })}
+												>{label}</a
+											>{:else}{label}{/if}{clientAndTime(order)}
+									</span>
 									<span class="orders__qty">{order.qty}</span>
 								</li>
 							{/each}
@@ -140,13 +151,8 @@
 		border-bottom: var(--border-w-hair) solid var(--border-default);
 	}
 
-	.totals__name {
-		font-weight: var(--weight-bold);
-	}
-
 	.totals__qty {
 		font-size: var(--text-2xl);
-		font-weight: var(--weight-bold);
 	}
 
 	.totals__qty,
@@ -170,9 +176,10 @@
 		font-size: var(--text-sm);
 	}
 
-	/* A line the driver or warehouse taps: tall enough for a thumb. */
-	.orders li {
-		align-items: center;
-		min-height: var(--tap-min);
+	/* A product's orders read as one tight list, so 48px (--tap-min) won't fit: the link takes
+	   the whole row's height instead, leaving no dead strip between two orders. */
+	.orders a {
+		display: inline-block;
+		padding-block: var(--space-1);
 	}
 </style>

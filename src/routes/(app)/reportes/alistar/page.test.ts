@@ -40,14 +40,19 @@ const report: ProductsToReady = {
 	]
 };
 
-type Data = { report: ProductsToReady; capturedAt: number | null; openOrderIds: number[] | null };
+type Data = {
+	report: ProductsToReady;
+	capturedAt: number | null;
+	openOrderIds: number[] | null;
+	text: string;
+};
 
 function pageOf(data: Data): string {
 	// Svelte's hydration markers out, so the markup reads as written.
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
-const ONLINE: Data = { report, capturedAt: null, openOrderIds: null };
+const ONLINE: Data = { report, capturedAt: null, openOrderIds: null, text: '' };
 
 test('«Totales» first, then one section per delivery day, oldest first', () => {
 	const body = pageOf(ONLINE);
@@ -60,25 +65,27 @@ test('«Totales» first, then one section per delivery day, oldest first', () =>
 	expect(body).toMatch(/Mantel blanco 3×3[^]*?>12<[^]*?Silla Tiffany dorada[^]*?>120</);
 });
 
-test('the range is the lists’ search form, kept in the URL', () => {
+test('the range and the product are the lists’ search form, kept in the URL', () => {
 	const body = pageOf(ONLINE);
 	expect(body).toMatch(/<form[^>]*method="GET"/);
 	expect(body).toMatch(/name="desde"[^>]*value="2026-11-30"/);
 	expect(body).toMatch(/name="hasta"[^>]*value="2026-12-06"/);
-	expect(body).not.toContain('name="texto"');
+	expect(body).toMatch(/name="texto"[^>]*value=""/);
 });
 
-test('each order line names the order, the client and the time, and links to Despachos', () => {
+test('each order line names the order, the client and the time; only the order links to Despachos', () => {
 	const body = pageOf(ONLINE);
 	expect(body).toMatch(
-		/<a[^>]*href="\/despachos\/123"[^>]*>[^<]*Pedido 123 · Laura Gómez · 9:00 a\.m\.[^]*?>70</
+		/<a[^>]*href="\/despachos\/123"[^>]*>\s*Pedido 123<\/a>\s*· Laura Gómez · 9:00 a\.m\.[^]*?>70</
 	);
-	expect(body).toMatch(/<a[^>]*href="\/despachos\/130"[^>]*>[^<]*Pedido 130 · Postobón S\.A\.\s*</);
+	expect(body).toMatch(
+		/<a[^>]*href="\/despachos\/130"[^>]*>\s*Pedido 130<\/a>\s*· Postobón S\.A\.\s*</
+	);
 	expect(body).not.toContain('Sin conexión');
 });
 
 test('offline: the copy with «Sin conexión» and its time; only orders in Despachos’ copy open', () => {
-	const body = pageOf({ report, capturedAt: 1796403600, openOrderIds: [131] });
+	const body = pageOf({ report, capturedAt: 1796403600, openOrderIds: [131], text: '' });
 	expect(body).toMatch(/Sin conexión · Datos del [^<]*/);
 	expect(body).toContain('href="/despachos/131"');
 	expect(body).not.toContain('href="/despachos/123"');
@@ -88,4 +95,17 @@ test('offline: the copy with «Sin conexión» and its time; only orders in Desp
 test('no orders in the range is said, not an empty page', () => {
 	const body = pageOf({ ...ONLINE, report: { ...report, totals: [], days: [] } });
 	expect(body).toContain('No hay productos por alistar');
+});
+
+test('«Producto» filters totals and days by name, accents and case off; a day left empty goes', () => {
+	const body = pageOf({ ...ONLINE, text: 'TIFFANY' });
+	expect(body).toMatch(/name="texto"[^>]*value="TIFFANY"/);
+	expect(body).toContain('Silla Tiffany dorada');
+	expect(body).not.toContain('Mantel blanco');
+	expect(body).not.toContain('Sáb 5 dic');
+});
+
+test('a filter matching nothing is said', () => {
+	const body = pageOf({ ...ONLINE, text: 'vajilla' });
+	expect(body).toContain('Ningún producto coincide');
 });

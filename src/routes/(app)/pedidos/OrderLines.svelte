@@ -4,7 +4,7 @@
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
-	import { fold, formatPesos } from '$lib/format';
+	import { formatPesos, matchesEveryWord } from '$lib/format';
 	import { parseQuantity } from '$lib/payroll';
 	import { isOtherProduct, rentedLines } from '$lib/orders';
 	import { addOtherProduct, toFormLine, type FormLine } from '$lib/priced-draft';
@@ -68,17 +68,12 @@
 	let openId = $state<number | null>(null);
 
 	const isSearching = $derived('' !== query.trim());
-	const found = $derived.by(() => {
-		const words = fold(query).split(/\s+/).filter(Boolean);
-		return products.filter((product) => {
-			const text = fold([product.name, product.variantGroup, product.variantName].join(' '));
-			return words.every((word) => text.includes(word));
-		});
-	});
-	const offersOtherProduct = $derived.by(() => {
-		const words = fold(query).split(/\s+/).filter(Boolean);
-		return words.every((word) => fold(OTHER_PRODUCT).includes(word));
-	});
+	const found = $derived(
+		products.filter((product) =>
+			matchesEveryWord([product.name, product.variantGroup, product.variantName].join(' '), query)
+		)
+	);
+	const offersOtherProduct = $derived(matchesEveryWord(OTHER_PRODUCT, query));
 	const isOtherProductFirst = $derived(offersOtherProduct && isOtherProductQuery(query));
 	const isOtherProductLast = $derived(offersOtherProduct && !isOtherProductFirst);
 	const resultCount = $derived(found.length + (offersOtherProduct ? 1 : 0));
