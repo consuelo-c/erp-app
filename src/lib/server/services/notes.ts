@@ -184,7 +184,8 @@ export async function readNotes(
 }
 
 // The actor's employee and their name as of now, read in the insert itself so the statement
-// builders stay synchronous for their callers' batches.
+// builders stay synchronous for their callers' batches. Zod can't see this JSON before it's
+// written: `json_object` fixes its shape, and `parseNote` checks it on every read.
 function authorAttributes(actor: Actor) {
 	return {
 		sql: `select coalesce((select json_object('employee_id', employees.id, 'employee_name', contacts.full_name)

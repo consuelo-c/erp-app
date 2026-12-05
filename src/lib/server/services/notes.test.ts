@@ -6,7 +6,7 @@ import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } fr
 import { getCashBook, recordMovement } from './cash';
 import { listContacts } from './contacts';
 import { getDispatchDay } from './dispatch';
-import { listEmployees } from './employees';
+import { listEmployees, updateEmployee } from './employees';
 import { getOrderDetail, getOrderTimeline, listOrders } from './orders';
 import { listProducts } from './products';
 import { listQuotes } from './quotes';
@@ -208,15 +208,32 @@ test("the author is the employee's name, or the username for a login with no emp
 });
 
 test("the author's name is the one the employee had when writing the nota", async () => {
+	const employee = {
+		full_name: 'Ana Pérez',
+		phone: '3106452118',
+		document_id: '1036452118',
+		monthly_salary: '1750905',
+		position: 'Bodega'
+	};
+	const ana = await fixture.employee({ roles: ['DRIVER'], ...employee });
+	const order = await fixture.order();
+	await added({ subject: 'ORDER', id: order, text: 'Dirección errada' }, ana);
+	const renamed = { ...employee, id: String(ana.employeeId), full_name: 'Ana Pérez Gómez' };
+	expect(await updateEmployee(db, renamed, MANAGER)).toEqual({ ok: true, id: ana.employeeId });
+	expect((await thread('ORDER', order))[0].author).toBe('Ana Pérez');
+});
+
+test("a nota stores its author's employee, or nothing for a login with no employee", async () => {
 	const ana = await fixture.employee({ roles: ['DRIVER'], full_name: 'Ana Pérez' });
 	const order = await fixture.order();
 	await added({ subject: 'ORDER', id: order, text: 'Dirección errada' }, ana);
-	database
-		.prepare(
-			'update contacts set full_name = ? where id = (select contact_id from employees where id = ?)'
-		)
-		.run('Ana Pérez Gómez', ana.employeeId);
-	expect((await thread('ORDER', order))[0].author).toBe('Ana Pérez');
+	await added({ subject: 'ORDER', id: order, text: 'Ya se corrigió' }, ADMIN);
+	expect(
+		database
+			.prepare('select attributes from notes order by id')
+			.all()
+			.map((row) => JSON.parse(String(row.attributes)))
+	).toEqual([{ employee_id: ana.employeeId, employee_name: 'Ana Pérez' }, {}]);
 });
 
 test('the thread is newest first, with each nota written', async () => {

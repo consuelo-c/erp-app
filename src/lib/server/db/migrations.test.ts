@@ -1285,8 +1285,8 @@ test("tabs' migration moves each movement's tab and each handover to the login's
 	).toThrow(/CHECK/);
 });
 
-// A nota by Carlos, signed with his employee as the migration found it.
-const CARLOS = '{"employee_id":1,"employee_name":"Carlos Ospina"}';
+// A nota's attributes when Carlos wrote it: their employee as the migration found it.
+const CARLOS_ATTRIBUTES = '{"employee_id":1,"employee_name":"Carlos Ospina"}';
 
 // Before notas: Carlos (a driver with an employee) and «jefe» (a login with none) left trip notes.
 function seedTripNotes(stored: DatabaseSync) {
@@ -1367,8 +1367,8 @@ test("notas' migration turns each trip's note into a nota by the order's last ed
 	expect(
 		stored.prepare('select attributes, created_by, updated_by from notes order by id').all()
 	).toEqual([
-		{ attributes: CARLOS, created_by: 'carlos', updated_by: 'carlos' },
-		{ attributes: CARLOS, created_by: 'carlos', updated_by: 'carlos' },
+		{ attributes: CARLOS_ATTRIBUTES, created_by: 'carlos', updated_by: 'carlos' },
+		{ attributes: CARLOS_ATTRIBUTES, created_by: 'carlos', updated_by: 'carlos' },
 		{ attributes: '{}', created_by: 'jefe', updated_by: 'jefe' }
 	]);
 });
@@ -1431,7 +1431,7 @@ test("notas' migration turns each contact's notes into a nota by its last editor
 		{ attributes: '{}' }
 	]);
 	expect(stored.prepare('select attributes, created_by from notes order by id').all()).toEqual([
-		{ attributes: CARLOS, created_by: 'carlos' },
+		{ attributes: CARLOS_ATTRIBUTES, created_by: 'carlos' },
 		{ attributes: '{}', created_by: 'jefe' }
 	]);
 });
