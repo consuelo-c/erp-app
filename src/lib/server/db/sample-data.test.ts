@@ -124,7 +124,7 @@ test('loads clients, two transporters, a decorator, one banned, the other etique
 test("four contacts' remarks load as their notas, signed by system", () => {
 	const notes = database
 		.prepare(
-			`select contacts.full_name, notes.body, notes.employee_id from notes
+			`select contacts.full_name, notes.body, notes.attributes from notes
 			join contacts on contacts.id = notes.entity_id where notes.entity_type = 'CONTACT'
 			order by notes.id`
 		)
@@ -133,15 +133,15 @@ test("four contacts' remarks load as their notas, signed by system", () => {
 		{
 			full_name: 'Luz Marina Restrepo',
 			body: 'Prefiere que lo llamen después de las 2',
-			employee_id: null
+			attributes: '{}'
 		},
 		{
 			full_name: 'Paula Andrea Ríos',
 			body: 'Arreglos florales y centros de mesa',
-			employee_id: null
+			attributes: '{}'
 		},
-		{ full_name: 'Sebastián Mejía', body: 'Trae su propio uniforme', employee_id: null },
-		{ full_name: 'Mateo Londoño', body: 'Coctelería y estación de café', employee_id: null }
+		{ full_name: 'Sebastián Mejía', body: 'Trae su propio uniforme', attributes: '{}' },
+		{ full_name: 'Mateo Londoño', body: 'Coctelería y estación de café', attributes: '{}' }
 	]);
 });
 

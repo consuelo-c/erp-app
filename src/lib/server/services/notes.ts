@@ -47,26 +47,39 @@ const idSchema = z.coerce.number().int().positive();
 const addSchema = z.object({ subject: z.enum(SUBJECT_NAMES), id: idSchema, text: textSchema });
 const changeSchema = z.object({ noteId: idSchema, text: textSchema });
 
+// The author's employee, frozen when the nota is written; `{}` for a login with no employee.
+const attributesSchema = z.union([
+	z.strictObject({ employee_id: z.number().int().positive(), employee_name: z.string() }),
+	z.strictObject({})
+]);
+
+type NoteAttributes = z.infer<typeof attributesSchema>;
+
 type NoteRow = {
 	id: number;
 	entity_type: NoteSubject;
 	body: string;
-	employee_id: number | null;
+	attributes: string;
 	created_at: number;
 	created_by: string;
 	updated_at: number;
-	author: string | null;
 };
 
+type StoredNote = Omit<NoteRow, 'attributes'> & { attributes: NoteAttributes };
+
+function parseNote(row: NoteRow): StoredNote {
+	return { ...row, attributes: attributesSchema.parse(JSON.parse(row.attributes)) };
+}
+
 // A reassigned login keeps its username but not its employee: the employee is who wrote it.
-function isAuthor(note: NoteRow, actor: Actor): boolean {
-	return null === note.employee_id
-		? null === actor.employeeId && actor.username === note.created_by
-		: actor.employeeId === note.employee_id;
+function isAuthor(note: StoredNote, actor: Actor): boolean {
+	return 'employee_id' in note.attributes
+		? actor.employeeId === note.attributes.employee_id
+		: null === actor.employeeId && actor.username === note.created_by;
 }
 
 // The one rule for changing a nota: `changeNote` refuses with it, `canChange` reads it.
-function changeRefusal(note: NoteRow, actor: Actor): string | null {
+function changeRefusal(note: StoredNote, actor: Actor): string | null {
 	if (!isAuthor(note, actor)) {
 		return NOT_AUTHOR;
 	}
@@ -99,11 +112,8 @@ export async function addNote(
 	return { ok: true, id: inserted.meta.last_row_id };
 }
 
-const NOTE_SELECT = `select notes.id, notes.entity_type, notes.body, notes.employee_id,
-	notes.created_at, notes.created_by, notes.updated_at, contacts.full_name as author
-	from notes
-	left join employees on employees.id = notes.employee_id
-	left join contacts on contacts.id = employees.contact_id`;
+const NOTE_SELECT = `select id, entity_type, body, attributes, created_at, created_by, updated_at
+	from notes`;
 
 /** Changes the text of the actor's own nota, within 72 hours of writing it. */
 export async function changeNote(
@@ -117,10 +127,11 @@ export async function changeNote(
 		return invalid(parsed.error);
 	}
 	const { noteId, text } = parsed.data;
-	const note = await db.prepare(`${NOTE_SELECT} where notes.id = ?`).bind(noteId).first<NoteRow>();
-	if (null === note) {
+	const row = await db.prepare(`${NOTE_SELECT} where id = ?`).bind(noteId).first<NoteRow>();
+	if (null === row) {
 		return messageRefusal('Esa nota no existe');
 	}
+	const note = parseNote(row);
 	requireRole(actor, POLICIES[NOTE_SUBJECTS[note.entity_type].policy]);
 	const refused = changeRefusal(note, actor);
 	return null === refused ? saveChange(db, actor, { note, text }) : messageRefusal(refused);
@@ -130,7 +141,7 @@ export async function changeNote(
 async function saveChange(
 	db: D1Database,
 	actor: Actor,
-	{ note, text }: { note: NoteRow; text: string }
+	{ note, text }: { note: StoredNote; text: string }
 ): Promise<SaveResult> {
 	const statements = auditedUpdate(db, {
 		table: 'notes',
@@ -157,19 +168,29 @@ export async function readNotes(
 ): Promise<Note[]> {
 	const { results } = await db
 		.prepare(
-			`${NOTE_SELECT} where notes.entity_type = ? and notes.entity_id = ?
-			order by notes.created_at desc, notes.id desc`
+			`${NOTE_SELECT} where entity_type = ? and entity_id = ?
+			order by created_at desc, id desc`
 		)
 		.bind(subject, id)
 		.all<NoteRow>();
-	return results.map((note) => ({
+	return results.map(parseNote).map((note) => ({
 		id: note.id,
 		text: note.body,
-		author: note.author ?? note.created_by,
+		author: 'employee_name' in note.attributes ? note.attributes.employee_name : note.created_by,
 		createdAt: note.created_at,
 		editedAt: note.updated_at === note.created_at ? null : note.updated_at,
 		canChange: null === changeRefusal(note, actor)
 	}));
+}
+
+// The actor's employee and their name as of now, read in the insert itself so the statement
+// builders stay synchronous for their callers' batches.
+function authorAttributes(actor: Actor) {
+	return {
+		sql: `select coalesce((select json_object('employee_id', employees.id, 'employee_name', contacts.full_name)
+			from employees join contacts on contacts.id = employees.contact_id where employees.id = ?), '{}')`,
+		params: [actor.employeeId]
+	};
 }
 
 /**
@@ -190,7 +211,7 @@ export function noteStatements(
 		entityType: 'NOTE',
 		actor,
 		values: { entity_type: subject, entity_id: id, body },
-		unlogged: { employee_id: actor.employeeId }
+		computed: { attributes: authorAttributes(actor) }
 	});
 }
 
@@ -214,8 +235,10 @@ export function firstNoteStatements(
 		entityType: 'NOTE',
 		actor,
 		values: { entity_type: subject, body },
-		unlogged: { employee_id: actor.employeeId },
-		computed: { entity_id: { sql: `select max(id) from ${table}`, params: [], isLogged: true } }
+		computed: {
+			attributes: authorAttributes(actor),
+			entity_id: { sql: `select max(id) from ${table}`, params: [], isLogged: true }
+		}
 	});
 }
 
