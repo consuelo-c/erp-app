@@ -218,6 +218,11 @@ test("a dígito de verificación that doesn't match its number is refused", asyn
 	});
 });
 
+test('only after digits is a hyphen and a digit a dígito: a passport keeps them as typed', async () => {
+	const id = await fixture.contact({ ...luzMarina, document_id: 'AB123-4' });
+	expect((await getContact(db, id, MANAGER))?.documentId).toBe('AB1234');
+});
+
 test('the number alone identifies the document, with or without its dígito', async () => {
 	const taken = {
 		ok: false,
@@ -366,6 +371,23 @@ test('once real, only Manager and Admin change the document: Sales is refused', 
 		expect(await updateContact(db, changed, actor)).toEqual({ ok: true, id });
 	}
 	expect((await getContact(db, id, MANAGER))?.documentId).toBe('900312554-2');
+});
+
+test('the search finds a cédula or NIT by its number, never an automatic document', async () => {
+	await fixture.contact({ full_name: 'Eventos Restrepo S.A.S.', document_id: '811022351-7' });
+	await fixture.contact({ full_name: 'Postobón S.A.', document_id: '890903939' });
+	const automatic = await fixture.contact({ full_name: 'Cliente Nuevo', document_id: '' });
+	const names = async (search: string) =>
+		(await listContacts(db, { search }, SALES)).contacts.map((contact) => contact.fullName);
+	for (const search of ['811022351', '811022351-7', '811.022.351-7', '022.351']) {
+		expect(await names(search)).toEqual(['Eventos Restrepo S.A.S.']);
+	}
+	for (const search of ['890903939', '890.903.939-5']) {
+		expect(await names(search)).toEqual(['Postobón S.A.']);
+	}
+	const documentId = String((await getContact(db, automatic, MANAGER))?.documentId);
+	expect(await names(documentId)).toEqual([]);
+	expect(await names(documentId.slice(1))).toEqual([]);
 });
 
 test('search by name or by three digits of the phone, with the etiqueta filter, a page at a time', async () => {

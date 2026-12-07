@@ -12,10 +12,10 @@ import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes'
 import {
 	capitalizeName,
 	documentIdSchema,
+	documentSearchClause,
 	documentTakenRefusal,
 	isAutoDocument,
 	phoneSchema,
-	typedDocumentNumber,
 	whatsappClause,
 	whatsappSchema
 } from './contacts';
@@ -227,24 +227,15 @@ const CANDIDATES_SHOWN = 5;
 
 type Clause = { sql: string; params: string[] };
 
-// Name or email by what's typed, and the username when it has letters; the phone by its digits and
-// the document by its number, any dígito de verificación left out, three or more of either, as in
-// Contactos. Never an automatic document.
+// Name or email by what's typed, and the username when it has letters; the phone by its digits,
+// three or more, and the document as Contactos searches it.
 function candidateClauses(search: string): Clause[] {
 	const text = containing(search);
 	const digits = search.replace(/\D/g, '');
-	const document = typedDocumentNumber(search);
 	return [
 		{ sql: "contacts.full_name like ? escape '\\'", params: [text] },
 		{ sql: "json_extract(contacts.attributes, '$.email') like ? escape '\\'", params: [text] },
-		...(3 > document.length
-			? []
-			: [
-					{
-						sql: "contacts.document_id like ? escape '\\' and contacts.document_id not like '@%'",
-						params: [containing(document)]
-					}
-				]),
+		...[documentSearchClause(search, 'contacts.document_id')].filter((clause) => null !== clause),
 		...(3 > digits.length ? [] : [{ sql: 'contacts.phone like ?', params: [`%${digits}%`] }]),
 		...(/\p{L}/u.test(search) ? [whatsappClause(search, 'contacts.whatsapp')] : [])
 	];

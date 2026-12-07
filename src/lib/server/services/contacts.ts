@@ -123,17 +123,15 @@ function canCarryCheckDigit(number: string): boolean {
 	return /^\d{1,15}$/.test(number);
 }
 
-function hasMatchingCheckDigit(number: string, checkDigit: string): boolean {
-	return canCarryCheckDigit(number) && checkDigitOf(number) === checkDigit;
-}
-
-// Spaces and dots go anywhere; only a hyphen before a last single digit means anything.
+// Spaces and dots go anywhere; only a hyphen before a last single digit, after a number a NIT can
+// be, means anything: a passport's (`AB123-4`) is just how it's typed.
 function readTypedDocument(typed: string): { number: string; checkDigit: string | null } {
 	const compact = typed.replace(/[\s.]/g, '').toUpperCase();
 	const [, numberPart, checkDigit] = compact.match(/^(.*)-(\d)$/) ?? [];
-	return undefined === checkDigit
-		? { number: compact.replace(/-/g, ''), checkDigit: null }
-		: { number: numberPart.replace(/-/g, ''), checkDigit };
+	const number = numberPart?.replace(/-/g, '');
+	return undefined !== number && canCarryCheckDigit(number)
+		? { number, checkDigit }
+		: { number: compact.replace(/-/g, ''), checkDigit: null };
 }
 
 /** The number of a typed document, its dígito de verificación left out: what a search matches. */
@@ -145,8 +143,8 @@ const CHECK_DIGIT_MISMATCH = 'Revisa el NIT: el dígito de verificación no coin
 
 /**
  * Spaces, dots and hyphens are how it's typed: «1.036.452.118» and «1036452118» are one document.
- * One digit after a last hyphen is a NIT's dígito de verificación, checked and stored after the
- * number: «811.022.351 - 7» is `811022351-7`. Without a hyphen the app can't tell it from a
+ * One digit after a last hyphen, following only digits, is a NIT's dígito de verificación, checked
+ * and stored after the number: «811.022.351 - 7» is `811022351-7`. Without a hyphen the app can't tell it from a
  * cédula's last digit, so it's all number.
  */
 export const documentIdSchema = z
@@ -157,7 +155,7 @@ export const documentIdSchema = z
 		if (null === checkDigit) {
 			return number || null;
 		}
-		if (!hasMatchingCheckDigit(number, checkDigit)) {
+		if (checkDigitOf(number) !== checkDigit) {
 			context.addIssue({ code: 'custom', message: CHECK_DIGIT_MISMATCH });
 			return z.NEVER;
 		}
@@ -637,6 +635,33 @@ export function searchClause(
 	return 3 <= digits.length ? { sql: `${phoneSql} like ?`, params: [`%${digits}%`] } : null;
 }
 
+/**
+ * A cédula or NIT by its number, three characters or more, its dígito de verificación typed or
+ * not; never an automatic document, which nobody types.
+ */
+export function documentSearchClause(search: string, documentSql = 'document_id'): Clause | null {
+	const number = typedDocumentNumber(search);
+	return 3 > number.length
+		? null
+		: {
+				sql: `${documentSql} like ? escape '\\' and ${documentSql} not like '${AUTO_DOCUMENT_PREFIX}%'`,
+				params: [containing(number)]
+			};
+}
+
+// The list's search: what `searchClause` finds, or the document.
+function listSearchClause(search: string): Clause | null {
+	const clauses = [searchClause(search), documentSearchClause(search)].filter(
+		(clause) => null !== clause
+	);
+	return 0 === clauses.length
+		? null
+		: {
+				sql: clauses.map((clause) => `(${clause.sql})`).join(' or '),
+				params: clauses.flatMap((clause) => clause.params)
+			};
+}
+
 // In SQL: this table holds every client, so it can reach thousands of rows.
 function labelClause(label: string | undefined): Clause | null {
 	if (undefined === label) {
@@ -682,14 +707,19 @@ function toSummary(row: SummaryRow): ContactSummary {
 }
 
 function whereOf({ search, label }: ContactFilters): { where: string; params: string[] } {
-	const clauses = [searchClause(search), labelClause(label)].filter((clause) => null !== clause);
+	const clauses = [listSearchClause(search), labelClause(label)].filter(
+		(clause) => null !== clause
+	);
 	return {
 		where: clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1',
 		params: clauses.flatMap((clause) => clause.params)
 	};
 }
 
-/** One page of contacts sorted by name, narrowed by name, phone or username and by etiqueta or employee. */
+/**
+ * One page of contacts sorted by name, narrowed by name, phone, username or cédula/NIT and by
+ * etiqueta or employee.
+ */
 export async function listContacts(
 	db: D1Database,
 	input: unknown,

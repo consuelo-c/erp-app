@@ -102,8 +102,8 @@
 				<Input
 					type="search"
 					name="texto"
-					aria-label="Buscar por nombre, teléfono o usuario de WhatsApp"
-					placeholder="Nombre, teléfono o usuario (WA)"
+					aria-label="Buscar por nombre, teléfono, usuario de WhatsApp, cédula o NIT"
+					placeholder="Nombre, teléfono, usuario (WA) o NIT"
 					bind:value={search}
 					oninput={searchSoon}
 				/>
