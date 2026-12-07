@@ -1,6 +1,7 @@
 <script lang="ts">
 	// PROTOTYPE for #864, throwaway: the accordion both the sidebar and the phone menu use.
 	// A parent with children only opens and closes; Despachos and Ayuda stay links.
+	import { untrack } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { MenuEntry } from '$lib/navigation';
 	import type { NavVariant } from './variants';
@@ -43,12 +44,15 @@
 
 	let openLabels = $state<string[]>(initial());
 
-	// Landing on a page (from the bar, a link) opens its section.
+	// Landing on a page (from the bar, a link) opens its section; only a page change reruns it, so
+	// opening another section by hand isn't undone.
 	$effect(() => {
 		const current = menu.find((parent) => parent.children.length && holdsCurrent(parent))?.label;
-		if (current && !openLabels.includes(current)) {
-			openLabels = variant.isMulti ? [...openLabels, current] : [current];
-		}
+		untrack(() => {
+			if (current && !openLabels.includes(current)) {
+				openLabels = variant.isMulti ? [...openLabels, current] : [current];
+			}
+		});
 	});
 
 	function toggle(label: string) {
