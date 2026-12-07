@@ -174,7 +174,7 @@
 		{#if originHref}
 			<Button variant="secondary" href={originHref}>Ver origen</Button>
 		{/if}
-		<!-- The settlement it paid. -->
+		<!-- A payroll payment comes from its week in Nómina, not from an order or a cuenta. -->
 		{#if movement.settlement}
 			<Button
 				variant="secondary"
