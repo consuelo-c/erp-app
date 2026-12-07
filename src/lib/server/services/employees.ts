@@ -12,10 +12,10 @@ import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes'
 import {
 	capitalizeName,
 	documentIdSchema,
-	documentNumberOf,
 	documentTakenRefusal,
 	isAutoDocument,
 	phoneSchema,
+	typedDocumentNumber,
 	whatsappClause,
 	whatsappSchema
 } from './contacts';
@@ -233,7 +233,7 @@ type Clause = { sql: string; params: string[] };
 function candidateClauses(search: string): Clause[] {
 	const text = containing(search);
 	const digits = search.replace(/\D/g, '');
-	const document = documentNumberOf(search.replace(/[\s.]/g, '').toUpperCase()).replace(/-/g, '');
+	const document = typedDocumentNumber(search);
 	return [
 		{ sql: "contacts.full_name like ? escape '\\'", params: [text] },
 		{ sql: "json_extract(contacts.attributes, '$.email') like ? escape '\\'", params: [text] },

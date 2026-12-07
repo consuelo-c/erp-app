@@ -107,7 +107,7 @@ export const phoneSchema = normalizedOrNull(normalizePhone, INVALID_PHONE);
 /** The typed WhatsApp username, stored without its `@`, or null; the employee form's too. */
 export const whatsappSchema = normalizedOrNull(normalizeWhatsapp, INVALID_WHATSAPP);
 
-// DIAN's weights, from the number's rightmost digit leftwards.
+// DIAN's, from the rightmost digit: a NIT has at most 15, so a longer number carries no dígito.
 const CHECK_DIGIT_WEIGHTS = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];
 
 /** A NIT's dígito de verificación, by DIAN's mod-11: `811022351` → `7`. */
@@ -119,8 +119,26 @@ export function checkDigitOf(number: string): string {
 	return String(remainder < 2 ? remainder : 11 - remainder);
 }
 
+function canCarryCheckDigit(number: string): boolean {
+	return /^\d{1,15}$/.test(number);
+}
+
 function hasMatchingCheckDigit(number: string, checkDigit: string): boolean {
-	return /^\d{1,15}$/.test(number) && checkDigitOf(number) === checkDigit;
+	return canCarryCheckDigit(number) && checkDigitOf(number) === checkDigit;
+}
+
+// Spaces and dots go anywhere; only a hyphen before a last single digit means anything.
+function readTypedDocument(typed: string): { number: string; checkDigit: string | null } {
+	const compact = typed.replace(/[\s.]/g, '').toUpperCase();
+	const [, numberPart, checkDigit] = compact.match(/^(.*)-(\d)$/) ?? [];
+	return undefined === checkDigit
+		? { number: compact.replace(/-/g, ''), checkDigit: null }
+		: { number: numberPart.replace(/-/g, ''), checkDigit };
+}
+
+/** The number of a typed document, its dígito de verificación left out: what a search matches. */
+export function typedDocumentNumber(typed: string): string {
+	return readTypedDocument(typed).number;
 }
 
 const CHECK_DIGIT_MISMATCH = 'Revisa el NIT: el dígito de verificación no coincide';
@@ -135,12 +153,10 @@ export const documentIdSchema = z
 	.string()
 	.optional()
 	.transform((typed, context) => {
-		const compact = typed?.replace(/[\s.]/g, '').toUpperCase() ?? '';
-		const [, numberPart, checkDigit] = compact.match(/^(.*)-(\d)$/) ?? [];
-		if (undefined === checkDigit) {
-			return compact.replace(/-/g, '') || null;
+		const { number, checkDigit } = readTypedDocument(typed ?? '');
+		if (null === checkDigit) {
+			return number || null;
 		}
-		const number = numberPart.replace(/-/g, '');
 		if (!hasMatchingCheckDigit(number, checkDigit)) {
 			context.addIssue({ code: 'custom', message: CHECK_DIGIT_MISMATCH });
 			return z.NEVER;
@@ -148,15 +164,16 @@ export const documentIdSchema = z
 		return `${number}-${checkDigit}`;
 	});
 
-/** The number that identifies a stored document: its dígito de verificación, if any, left out. */
-export function documentNumberOf(documentId: string): string {
+// The number that identifies a stored document: its dígito de verificación, if any, left out.
+function identifyingNumberOf(documentId: string): string {
 	return documentId.replace(/-\d$/, '');
 }
 
-// Every way the document's number can be stored: alone, or with the only dígito it can carry.
+// Its dígito follows from the number, so it can be stored only these two ways: matching both by
+// equality keeps the lookup on the UNIQUE index.
 function storedFormsOf(documentId: string): string[] {
-	const number = documentNumberOf(documentId);
-	return /^\d{1,15}$/.test(number) ? [number, `${number}-${checkDigitOf(number)}`] : [number];
+	const number = identifyingNumberOf(documentId);
+	return canCarryCheckDigit(number) ? [number, `${number}-${checkDigitOf(number)}`] : [number];
 }
 
 /** Marks a document the app made up because none was given; no real one starts with it. */
@@ -293,8 +310,7 @@ function isOverwritten(current: string | null, next: string | null): boolean {
 
 // A dígito de verificación added to the same number fills the document in; it doesn't change it.
 function isDocumentOverwritten(current: string | null, next: string | null): boolean {
-	const isCheckDigitAdded =
-		null !== current && null !== next && current !== next && current === documentNumberOf(next);
+	const isCheckDigitAdded = null !== next && current === identifyingNumberOf(next);
 	return isOverwritten(current, next) && !isCheckDigitAdded;
 }
 

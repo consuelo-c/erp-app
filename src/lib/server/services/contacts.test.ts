@@ -245,6 +245,14 @@ test('Sales adds a dígito to a saved number, and changes nothing else of it', a
 	for (const documentId of ['890903938-8', '811022351', '71384902']) {
 		expect(await updateContact(db, { ...typed, document_id: documentId }, SALES)).toEqual(LOCKED);
 	}
+	const company = await fixture.contact({
+		full_name: 'Eventos S.A.S.',
+		document_id: '860034313-7'
+	});
+	for (const documentId of ['860034313', '890903938-8']) {
+		const changed = { full_name: 'Eventos S.A.S.', document_id: documentId, id: company };
+		expect(await updateContact(db, changed, SALES)).toEqual(LOCKED);
+	}
 	for (const documentId of ['811022351', '890903938-8', '71384902']) {
 		expect(await updateContact(db, { ...typed, document_id: documentId }, MANAGER)).toEqual({
 			ok: true,

@@ -65,6 +65,7 @@
 	// A number still without a dígito de verificación: adding it, Sales doesn't change the number.
 	const canTakeCheckDigit = $derived(hasRealDocument && /^\d+$/.test(contact?.documentId ?? ''));
 	const isDocumentLocked = $derived(!canEditLockedFields && hasRealDocument && !canTakeCheckDigit);
+	const isOnlyCheckDigitOpen = $derived(!canEditLockedFields && canTakeCheckDigit);
 	const shownDocument = $derived(
 		hasRealDocument ? formatIdNumber(contact?.documentId ?? '') : null
 	);
@@ -76,7 +77,7 @@
 		if (isDocumentLocked) {
 			return lockedHint;
 		}
-		if (!canEditLockedFields && canTakeCheckDigit) {
+		if (isOnlyCheckDigitOpen) {
 			return 'Puedes agregarle el dígito de verificación del NIT; solo Gerente o Administrador cambian el número.';
 		}
 		const hint = documentBlankHint();
