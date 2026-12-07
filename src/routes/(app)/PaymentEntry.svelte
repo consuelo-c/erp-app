@@ -58,6 +58,7 @@
 		clientName: string;
 		clientBankAccount?: string | null;
 		carriers?: PayableCarrier[];
+		/** «Fecha»'s latest day. It starts empty: whoever records the money types the day it moved. */
 		today: string;
 		form: { message?: string; errors?: Record<string, string> } | null | undefined;
 		/**
@@ -335,7 +336,7 @@
 						id="movement_date"
 						name="movement_date"
 						type="date"
-						value={today}
+						max={today}
 						required
 						aria-invalid={undefined !== errorOf('movement_date')}
 					/>

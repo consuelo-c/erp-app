@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { withoutComments } from '$lib/test-html';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
 import { cancelOrder } from '$lib/server/services/orders';
@@ -47,6 +47,11 @@ function valorOf(body: string): string | undefined {
 	return /<input[^>]*id="amount"[^>]*>/.exec(body)?.[0].match(/value="([^"]*)"/)?.[1] ?? '';
 }
 
+// «Fecha» as rendered: empty, date only, and never after today in Bogotá.
+function fechaOf(body: string): string {
+	return /<input[^>]*id="movement_date"[^>]*>/.exec(body)?.[0] ?? '';
+}
+
 test('Valor starts at the order’s Saldo, the lead reads it from the statement', async () => {
 	const id = await newOrder();
 	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
@@ -71,4 +76,17 @@ test('a cancelled order’s lead reads «A favor del cliente», not a Saldo', as
 	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
 	await cancelOrder(db, { id, reason: 'Cambió de fecha' }, MANAGER);
 	expect(leadOf(await entryOf(id, MANAGER))).toBe(`Pedido #${id} · A favor del cliente $150.000`);
+});
+
+test('«Fecha» starts empty, a required date no later than today in Bogotá', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+	vi.setSystemTime(new Date('2026-11-21T03:00:00Z')); // 10 p.m. on 20 November in Bogotá
+	const fecha = fechaOf(await entryOf(await newOrder()));
+	expect(fecha).toContain('type="date"');
+	expect(fecha).toContain('required');
+	expect(fecha).toContain('max="2026-11-20"');
+	expect(fecha).not.toMatch(/value="[^"]/);
 });

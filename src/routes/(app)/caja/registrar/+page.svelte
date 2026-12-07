@@ -296,7 +296,7 @@
 						id="movement_date"
 						name="movement_date"
 						type="date"
-						value={data.today}
+						max={data.today}
 						required
 						aria-invalid={undefined !== errorOf('movement_date')}
 					/>

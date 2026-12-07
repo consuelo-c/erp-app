@@ -1029,6 +1029,8 @@ describe('getProfitAndLoss', () => {
 	});
 
 	test('Recaudado nets payments, payment refunds and cancellation fees by movement date, offsets included', async () => {
+		// After the period, so a movement dated past it can be recorded.
+		vi.setSystemTime(bogota('2026-12-05T10:00:00'));
 		const order = await sale();
 		const cancelled = await sale({ status: 'CANCELLED' });
 		const billed = await sale({
@@ -1186,6 +1188,8 @@ describe('getProfitAndLoss', () => {
 	}
 
 	test('each expense line sums its concepts by movement date, offsets included, and Resultado subtracts them', async () => {
+		// After the period, so a movement dated past it can be recorded.
+		vi.setSystemTime(bogota('2026-12-05T10:00:00'));
 		const order = await sale();
 		await pay(order, { concept: 'INSTALLMENT', amount: 5_000_000, date: '2026-11-02' });
 		await standalone('TRANSPORT_EXPENSE', 780_000, '2026-11-03');
@@ -1425,7 +1429,9 @@ describe('getProfitAndLoss', () => {
 		await incident({ orderId: diana, items: [[cloth, 2, 'LOST']], party: 'COMPANY' });
 		await incident({ orderId: diana, items: [[cloth, 5, 'LOST']], isReversed: true });
 		await pay(diana, { concept: 'DAMAGE_CHARGE', amount: 200_000, date: '2026-10-30', ...charge });
+		vi.setSystemTime(bogota('2026-12-02T10:00:00'));
 		await pay(diana, { concept: 'DAMAGE_CHARGE', amount: 100_000, date: '2026-12-02', ...charge });
+		vi.setSystemTime(bogota('2026-11-22T10:00:00'));
 		await incident({ orderId: carlos, items: [[cloth, 4, 'UNRECOVERABLE']] });
 		const mistaken = await pay(carlos, {
 			concept: 'DAMAGE_CHARGE',
@@ -1471,10 +1477,11 @@ describe('getProfitAndLoss', () => {
 	});
 
 	test('opens on the current Bogotá month, first to last day', async () => {
-		vi.setSystemTime(new Date('2026-12-01T03:00:00Z')); // 10 p.m. on 30 November in Bogotá
+		vi.setSystemTime(new Date('2026-12-01T15:00:00Z')); // recorded on 1 December
 		await standalone('OTHER_INCOME', 10_000, '2026-11-01');
 		await standalone('OTHER_INCOME', 20_000, '2026-11-30');
 		await standalone('OTHER_INCOME', 40_000, '2026-12-01');
+		vi.setSystemTime(new Date('2026-12-01T03:00:00Z')); // 10 p.m. on 30 November in Bogotá
 
 		const report = await getProfitAndLoss(db, { from: '', to: null }, MANAGER);
 

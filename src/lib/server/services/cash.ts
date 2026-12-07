@@ -173,12 +173,20 @@ function partyShape(isInflow: boolean) {
 	};
 }
 
+// «Fecha» starts empty on every entry form, so whoever records the money types the day it moved;
+// the server holds a forged or stale post to the same rule. Compared as text: ISO dates sort.
+const DATE_MESSAGE = 'Escribe la fecha';
+const typedDateSchema = z
+	.string(DATE_MESSAGE)
+	.pipe(z.iso.date(DATE_MESSAGE))
+	.refine((date) => date <= getTodaysDate(), 'La fecha no puede ser futura');
+
 // The movement entry tab, every field as text; each form extends it.
 const entryBase = z.object({
 	payment_method: z.enum(PAYMENT_METHODS, 'Escoge el método'),
 	other_method: optionalText,
 	bank_account: optionalText,
-	movement_date: z.iso.date('Escoge la fecha'),
+	movement_date: typedDateSchema,
 	// The «Nota»: the movement's first nota, never part of its attributes; a cuenta de cobro's
 	// payment writes it on each of its movements.
 	notes: optionalText

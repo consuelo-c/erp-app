@@ -23,7 +23,7 @@ let fixture: ReturnType<typeof createFixture>;
 
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
-	vi.setSystemTime(new Date('2026-10-17T17:00:00Z')); // noon in Bogotá
+	vi.setSystemTime(new Date('2026-10-21T17:00:00Z')); // noon in Bogotá
 	fixture = createFixture();
 	({ db, database } = fixture);
 });
@@ -418,6 +418,40 @@ test('saving fails without a description, a payee or a value greater than zero',
 		}
 	});
 	expect(storedMovement(1)).toEqual({});
+});
+
+test('«Fecha» is required and never after today in Bogotá; today is accepted', async () => {
+	expect(await recordMovement(db, { ...typedExpense, movement_date: '' }, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { movement_date: 'Escribe la fecha' }
+	});
+	const undated = { ...typedExpense, movement_date: undefined };
+	expect(await recordMovement(db, undated, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { movement_date: 'Escribe la fecha' }
+	});
+	const tomorrow = { ...typedExpense, movement_date: '2026-10-22' };
+	expect(await recordMovement(db, tomorrow, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { movement_date: 'La fecha no puede ser futura' }
+	});
+	expect(storedMovement(1)).toEqual({});
+	const today = { ...typedExpense, movement_date: '2026-10-21' };
+	expect(await recordMovement(db, today, MANAGER)).toEqual({ ok: true, id: 1 });
+});
+
+test('an offset refuses a missing or future «Fecha»', async () => {
+	await recordMovement(db, typedExpense, MANAGER);
+	expect(await recordOffset(db, { ...typedCorrection, movement_date: '' }, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { movement_date: 'Escribe la fecha' }
+	});
+	const tomorrow = { ...typedCorrection, movement_date: '2026-10-22' };
+	expect(await recordOffset(db, tomorrow, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { movement_date: 'La fecha no puede ser futura' }
+	});
+	expect(receiptNumbers()).toHaveLength(1);
 });
 
 test('«Otro» needs which method, kept in attributes.other_method', async () => {
