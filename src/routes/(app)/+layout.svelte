@@ -1,30 +1,25 @@
 <script lang="ts">
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { MediaQuery } from 'svelte/reactivity';
 	import BottomNav from '$lib/components/BottomNav.svelte';
-	import BottomSheet from '$lib/components/BottomSheet.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Icon from '$lib/components/Icon.svelte';
-	import LogoutButton from '$lib/components/LogoutButton.svelte';
-	import MenuList from '$lib/components/MenuList.svelte';
+	import Drawer from '$lib/components/Drawer.svelte';
 	import Sidebar from '$lib/components/Sidebar.svelte';
-	import {
-		findCurrentHref,
-		findCurrentParent,
-		getBarSlots,
-		getMenu,
-		isAccordionParent
-	} from '$lib/navigation';
+	import { findCurrentHref, getBarSlots, getMenu } from '$lib/navigation';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 
 	let isMoreOpen = $state(false);
 
-	// The sheet's rows are links: leaving the page closes it.
+	// The menu's items are links: leaving the page closes the drawer.
 	afterNavigate(() => {
 		isMoreOpen = false;
 	});
+
+	// The drawer is the phone's: on a desktop width, where the bar hides, it never holds the page inert.
+	const isDesktop = new MediaQuery('min-width: 1024px', false);
+	const isDrawerOpen = $derived(isMoreOpen && !isDesktop.current);
 
 	const menu = $derived(getMenu(data.roles));
 	// A section outside the login's roles marks nothing, even under a parent the login sees.
@@ -32,61 +27,50 @@
 		403 === page.status ? undefined : findCurrentHref(menu, page.url.pathname)
 	);
 
-	// A slot is current only on its own page, and none while the sheet is open: then, and on every
-	// other page, «Más» is.
+	// A slot is current only on its own page, and none while the drawer is open: then «Cerrar» is,
+	// and on every other page «Más» is.
 	const barSlots = $derived(
 		getBarSlots(menu).map((slot) => ({
 			...slot,
-			isCurrent: !isMoreOpen && slot.href === currentHref
+			isCurrent: !isDrawerOpen && slot.href === currentHref
 		}))
 	);
 	const barItems = $derived([
 		...barSlots,
-		{
-			label: 'Más',
-			icon: 'more' as const,
-			onclick: openMore,
-			isCurrent: !barSlots.some(({ isCurrent }) => isCurrent)
-		}
+		isDrawerOpen
+			? { label: 'Cerrar', icon: 'close' as const, onclick: closeMore, isCurrent: true }
+			: {
+					label: 'Más',
+					icon: 'more' as const,
+					onclick: openMore,
+					isCurrent: !barSlots.some(({ isCurrent }) => isCurrent)
+				}
 	]);
 
-	let sheetParentLabel = $state<string>();
-	let isParentListOpen = $state(false);
-	const sheetTitle = $derived((isParentListOpen && sheetParentLabel) || 'Más');
-
-	// The sheet opens on the current parent's list, or on the first list.
 	function openMore() {
-		const parent = findCurrentParent(menu, currentHref);
-		const hasList = undefined !== parent && isAccordionParent(parent);
-		sheetParentLabel = hasList ? parent.label : undefined;
-		isParentListOpen = hasList;
 		isMoreOpen = true;
+	}
+
+	function closeMore() {
+		isMoreOpen = false;
 	}
 </script>
 
 <!-- Both navigations are in the page; the width decides which one shows. -->
 <div class="shell">
-	<div class="shell__sidebar">
+	<div class="shell__sidebar" inert={isDrawerOpen}>
 		<Sidebar {menu} {currentHref} username={data.username ?? ''} />
 	</div>
-	<div class="shell__screen">{@render children()}</div>
+	<div class="shell__screen" inert={isDrawerOpen}>{@render children()}</div>
 	<div class="shell__bar"><BottomNav items={barItems} /></div>
 </div>
 
-<BottomSheet bind:open={isMoreOpen} title={sheetTitle}>
-	<MenuList {menu} {currentHref} bind:parentLabel={sheetParentLabel} bind:isParentListOpen>
-		{#snippet session()}
-			{#if data.username}<p class="meta">Sesión: <b>{data.username}</b></p>{/if}
-			<LogoutButton>
-				{#snippet trigger(open)}
-					<Button type="button" variant="secondary" size="sm" inline onclick={open}>
-						<Icon name="exit" />Cerrar sesión
-					</Button>
-				{/snippet}
-			</LogoutButton>
-		{/snippet}
-	</MenuList>
-</BottomSheet>
+<Drawer
+	bind:open={() => isDrawerOpen, (open) => (isMoreOpen = open)}
+	{menu}
+	{currentHref}
+	username={data.username ?? ''}
+/>
 
 <style>
 	.shell {
@@ -110,6 +94,9 @@
 	.shell__bar {
 		position: sticky;
 		bottom: 0;
+
+		/* Above the phone drawer, so «Cerrar» stays in reach. */
+		z-index: 30;
 		grid-area: bar;
 	}
 

@@ -2,7 +2,7 @@
 	import type { ComponentProps } from 'svelte';
 	import Icon from './Icon.svelte';
 
-	// Mobile navigation, 2 to 5 slots. A slot is a link, or a button (the «Más» sheet).
+	// Mobile navigation, 2 to 5 slots. A slot is a link, or a button («Más» and «Cerrar», the phone drawer).
 	type Item = {
 		label: string;
 		icon: ComponentProps<typeof Icon>['name'];
