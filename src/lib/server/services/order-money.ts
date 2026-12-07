@@ -61,6 +61,31 @@ export async function readMoneyFigures(
 	return null === row ? null : { ...row, hasIncident: 1 === row.hasIncident };
 }
 
+// Which figure each of the order's concepts adds to, as the sums above read them; the rest none.
+const FIGURE_OF_CONCEPT: Partial<
+	Record<OrderPaymentConcept, 'netInstallments' | 'depositHeld' | 'damageCharged'>
+> = {
+	INSTALLMENT: 'netInstallments',
+	INSTALLMENT_REFUND: 'netInstallments',
+	SECURITY_DEPOSIT: 'depositHeld',
+	DEPOSIT_REFUND: 'depositHeld',
+	DAMAGE_CHARGE: 'damageCharged'
+};
+
+/**
+ * The figures as if `movement`, one of the order's, had never been recorded: what an edit of its
+ * amount is held to.
+ */
+export function withoutMovement(
+	figures: MoneyFigures,
+	movement: { concept: OrderPaymentConcept; amount: number }
+): MoneyFigures {
+	const figure = FIGURE_OF_CONCEPT[movement.concept];
+	return undefined === figure
+		? figures
+		: { ...figures, [figure]: figures[figure] - movement.amount };
+}
+
 /** The order's money statement, the only reading of its money; null for a missing order. */
 export async function readMoneyStatement(
 	db: D1Database,

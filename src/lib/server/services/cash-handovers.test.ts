@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Role } from '$lib/roles';
 import { ROLE_REFUSED, type Actor } from '../actor';
 import { ADMIN, createFixture, MANAGER, TEST_PASSWORD, TEST_PEPPER } from '../db/fixture';
-import { recordMovement, recordOffset } from './cash';
+import { editMovement, getMovement, recordMovement, recordOffset } from './cash';
 import {
 	getCashStatement,
 	getHandoverForm,
@@ -756,4 +756,103 @@ test('the list is paged; its totals add up every match, not just the page', asyn
 	expect(last.filters.page).toBe(2);
 	expect(last.handovers.map(({ id }) => id)).toEqual([2, 1]);
 	expect(last.totals).toEqual(first.totals);
+});
+
+// The manager's edit of a movement collected on the road, as the edit form posts it.
+const editOf = (id: number, fields: Record<string, string>) =>
+	editMovement(
+		db,
+		{
+			id: String(id),
+			payment_method: 'CASH',
+			amount: '680.000',
+			movement_date: '2026-11-19',
+			reason: 'Error de digitación',
+			...fields
+		},
+		MANAGER
+	);
+
+const HANDED_OVER = /^Ya pasó por una entrega o un cuadre/;
+
+test('behind an entrega, a movement on the tab takes only text edits; «Tiene» stays as handed over', async () => {
+	const collected = await collect(driver, await onTheRoad(), { movement_date: '2026-11-19' });
+	await addHandover({ person: driver, amount: 680000, date: '2026-11-19' });
+	for (const [field, value] of [
+		['amount', '68.000'],
+		['movement_date', '2026-11-18'],
+		['payment_method', 'TRANSFER']
+	]) {
+		expect(await editOf(collected, { [field]: value })).toMatchObject({
+			ok: false,
+			errors: { [field]: expect.stringMatching(HANDED_OVER) }
+		});
+	}
+	expect((await getMovement(db, collected, MANAGER))?.lockedFields).toEqual({
+		movement_date: expect.stringMatching(HANDED_OVER),
+		payment_method: expect.stringMatching(HANDED_OVER),
+		amount: expect.stringMatching(HANDED_OVER)
+	});
+	const named = { id: String(collected), payee: 'Diana Zuluaga', reason: 'Nombre' };
+	expect(await editMovement(db, named, MANAGER)).toEqual({ ok: true, id: collected });
+	expect(await tieneOf(driver)).toBe(0);
+});
+
+test('a movement after the entrega takes a new amount, «Tiene» following it, but no date on or before the entrega', async () => {
+	const earlier = await collect(driver, await onTheRoad(), { movement_date: '2026-11-18' });
+	await addHandover({ person: driver, amount: 680000, date: '2026-11-18' });
+	const later = await collect(driver, await onTheRoad(), { movement_date: '2026-11-19' });
+	expect(earlier).toBeLessThan(later);
+	expect(await tieneOf(driver)).toBe(680000);
+	expect(await editOf(later, { amount: '68.000' })).toEqual({ ok: true, id: later });
+	expect(await tieneOf(driver)).toBe(68000);
+	expect(await editOf(later, { amount: '68.000', movement_date: '2026-11-18' })).toMatchObject({
+		ok: false,
+		errors: { movement_date: expect.stringMatching(HANDED_OVER) }
+	});
+	expect(await editOf(later, { amount: '68.000', movement_date: '2026-11-20' })).toEqual({
+		ok: true,
+		id: later
+	});
+});
+
+test('a method change moving a movement onto or off the tab is checked on both sides of the entrega', async () => {
+	const transfer = { payment_method: 'TRANSFER', movement_date: '2026-11-18' };
+	const banked = await collect(driver, await onTheRoad(), transfer);
+	const cash = await collect(driver, await onTheRoad(), { movement_date: '2026-11-18' });
+	await addHandover({ person: driver, amount: 680000, date: '2026-11-18' });
+	// Off the tab, a transfer's amount is no one's envelope; onto it, behind the entrega, it is.
+	expect(await editOf(banked, { ...transfer, amount: '68.000' })).toMatchObject({ ok: true });
+	expect(await editOf(banked, { amount: '68.000', movement_date: '2026-11-18' })).toMatchObject({
+		ok: false,
+		errors: { payment_method: expect.stringMatching(HANDED_OVER) }
+	});
+	const onto = { amount: '68.000', movement_date: '2026-11-20' };
+	expect(await editOf(banked, onto)).toMatchObject({
+		ok: false,
+		errors: { payment_method: expect.stringMatching(HANDED_OVER) }
+	});
+	expect(
+		await editOf(cash, { movement_date: '2026-11-18', payment_method: 'TRANSFER' })
+	).toMatchObject({
+		ok: false,
+		errors: { payment_method: expect.stringMatching(HANDED_OVER) }
+	});
+	const later = await collect(driver, await onTheRoad(), { movement_date: '2026-11-20' });
+	expect(await tieneOf(driver)).toBe(680000);
+	const offTab = { movement_date: '2026-11-20', payment_method: 'TRANSFER' };
+	expect(await editOf(later, offTab)).toEqual({ ok: true, id: later });
+	expect(await tieneOf(driver)).toBe(0);
+	expect(await editOf(later, { movement_date: '2026-11-20' })).toEqual({ ok: true, id: later });
+	expect(await tieneOf(driver)).toBe(680000);
+});
+
+test('a cuadre closes the tab to edits as an entrega does', async () => {
+	const collected = await collect(driver, await onTheRoad());
+	await count(driver, '680.000');
+	expect(await editOf(collected, { amount: '68.000', movement_date: '2026-11-20' })).toMatchObject({
+		ok: false,
+		errors: { amount: expect.stringMatching(HANDED_OVER) }
+	});
+	expect(await tieneOf(driver)).toBe(680000);
 });

@@ -22,7 +22,8 @@ const movement = {
 	bankAccount: null,
 	reverses: null,
 	reversedBy: null,
-	settlement: null
+	settlement: null,
+	holderEmployeeId: null
 } satisfies MovementDetail;
 
 const company = {

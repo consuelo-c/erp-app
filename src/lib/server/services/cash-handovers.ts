@@ -156,6 +156,11 @@ async function findAnchor(
 	return { anchor, sequence: row.sequence, counted };
 }
 
+/** The day of the person's latest entrega given or cuadre, where their page starts: null with none. */
+export async function findAnchorDate(db: D1Database, employeeId: number): Promise<string | null> {
+	return (await findAnchor(db, employeeId))?.anchor.date ?? null;
+}
+
 /** The lines of the person's page, each the sum of its rows, in the order the page shows them. */
 export const STATEMENT_LINES = [
 	'ORDER_PAYMENTS',
