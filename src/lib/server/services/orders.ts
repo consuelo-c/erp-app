@@ -1734,7 +1734,7 @@ function linkOf(
 	{ form, payment }: { form: unknown; payment: PaymentInput }
 ): LinkedMovement | Refusal {
 	const { concept } = payment;
-	const refused = moneyRefusal(money, payment);
+	const refused = statementRefusal(money, payment);
 	if (null !== refused) {
 		return refused;
 	}
@@ -1758,21 +1758,25 @@ function linkOf(
 	};
 }
 
-// A «Pago» the order doesn't take, or a deposit return over the deposit held: the one limit that
-// refuses instead of warning, for every role, so the deposit held never goes below 0.
-function moneyRefusal(money: MoneyStatement, payment: PaymentInput): Refusal | null {
-	const { INSTALLMENT, DEPOSIT_REFUND } = money.concepts;
-	if ('INSTALLMENT' === payment.concept && null !== INSTALLMENT.refusal) {
-		return messageRefusal(INSTALLMENT.refusal);
+// What the money statement refuses: a «Pago» the order doesn't take, or a deposit return over the
+// deposit held, the one limit Pago refuses over instead of warning, for every role, so the deposit
+// held never goes below 0.
+function statementRefusal(money: MoneyStatement, payment: PaymentInput): Refusal | null {
+	const installmentRefusal = money.concepts.INSTALLMENT.refusal;
+	if ('INSTALLMENT' === payment.concept && null !== installmentRefusal) {
+		return messageRefusal(installmentRefusal);
 	}
-	return isDepositReturnOverHeld(money, payment)
-		? refusal('amount', DEPOSIT_REFUND.overLimitMessage)
-		: null;
+	if (isDepositReturnOverHeld(money, payment)) {
+		return refusal('amount', money.concepts.DEPOSIT_REFUND.overLimitMessage);
+	}
+	return null;
 }
 
 function isDepositReturnOverHeld(money: MoneyStatement, payment: PaymentInput): boolean {
-	const isOverHeld = parsePesos(payment.amount) > money.concepts.DEPOSIT_REFUND.limit;
-	return 'DEPOSIT_REFUND' === payment.concept && isOverHeld;
+	if ('DEPOSIT_REFUND' !== payment.concept) {
+		return false;
+	}
+	return parsePesos(payment.amount) > money.concepts.DEPOSIT_REFUND.limit;
 }
 
 function retentionOf(
@@ -1787,7 +1791,7 @@ function retentionOf(
 
 /**
  * What the office's payment entry offers: «Pago» while there's a balance and no cuenta de cobro, the
- * deposit while it isn't complete, its return, a damage charge while there's an active incident,
+ * deposit while it isn't complete, its return while one is held, a damage charge while there's an active incident,
  * and the rest of the money out to the manager only, as a cancelled order's fee.
  * Whoever doesn't take orders, nothing: Despachos has its own entry. Empty, the entry isn't offered.
  */
@@ -1799,7 +1803,8 @@ export function offeredPaymentConcepts(order: OrderDetail, actor: Actor): OrderP
 		INSTALLMENT: isOffice && null === concepts.INSTALLMENT.refusal,
 		SECURITY_DEPOSIT: isOffice && 0 < concepts.SECURITY_DEPOSIT.pending,
 		INSTALLMENT_REFUND: canPayOut,
-		DEPOSIT_REFUND: hasAnyRole(actor, POLICIES.refundsDeposits),
+		DEPOSIT_REFUND:
+			hasAnyRole(actor, POLICIES.refundsDeposits) && 0 < concepts.DEPOSIT_REFUND.pending,
 		CARRIER_PAYMENT: canPayOut && 0 < carriersOf(order).length,
 		CANCELLATION_FEE: canPayOut && 'CANCELLED' === order.status,
 		DAMAGE_CHARGE: isOffice && null === concepts.DAMAGE_CHARGE.refusal

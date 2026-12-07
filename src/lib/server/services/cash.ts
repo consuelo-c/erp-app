@@ -966,8 +966,8 @@ function checkedEdit(
 	return null === overLimit ? { ok: true, form: form.data } : refusal('amount', overLimit);
 }
 
-// Pago only warns over a limit; an edit refuses, so that it never overpays or over-refunds. An
-// amount left as it was is never held to it.
+// Pago only warns over most limits; an edit refuses over every one, so that it never overpays or
+// over-refunds. An amount left as it was is never held to it.
 function overLimitMessage(
 	form: EditForm,
 	{ movement, limits }: { movement: MovementDetail; limits: EditLimits }

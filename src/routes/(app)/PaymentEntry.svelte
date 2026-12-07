@@ -23,10 +23,9 @@
 	import {
 		DAMAGE_CHARGE_SOURCES,
 		FEE_SOURCES,
-		bankAccountLabel,
+		bankAccountField,
 		isOrderInflow,
 		RETAINED_FROM_DEPOSIT,
-		requiresAccount,
 		type FeeSource,
 		type OrderPaymentConcept
 	} from '$lib/orders';
@@ -153,7 +152,7 @@
 	// A refund goes to the client's account, a carrier payment to the carrier's. A deposit going back
 	// may leave it blank: the client may not have given one.
 	const savedAccount = $derived(isCarrierPayment ? carrier.bankAccount : clientBankAccount);
-	const isAccountRequired = $derived(requiresAccount(isInflow, concept));
+	const accountField = $derived(bankAccountField(isInflow, concept));
 	const accountHint = $derived.by(() => {
 		if (isInflow) {
 			return 'Y la cuenta, si la sabes.';
@@ -162,7 +161,9 @@
 			null === savedAccount
 				? ''
 				: `La cuenta guardada de ${isCarrierPayment ? carrier.name : clientName}; puedes cambiarla.`;
-		return [isAccountRequired ? 'Obligatoria.' : '', saved].filter(Boolean).join(' ') || undefined;
+		return (
+			[accountField.isRequired ? 'Obligatoria.' : '', saved].filter(Boolean).join(' ') || undefined
+		);
 	});
 
 	const methodOptions = $derived(methods.map((value) => [value, PAYMENT_METHOD_LABELS[value]]));
@@ -300,7 +301,7 @@
 			<!-- The bank an inflow came into, optional; the account an outflow was paid to, pre-filled. -->
 			{#if 'TRANSFER' === method && !isRetained}
 				<Field
-					label={bankAccountLabel(isInflow, concept)}
+					label={accountField.label}
 					id="bank_account"
 					hint={accountHint}
 					error={errorOf('bank_account')}
@@ -310,7 +311,7 @@
 						name="bank_account"
 						placeholder="Ej. Bancolombia ahorros 123-456789-01"
 						value={isInflow ? undefined : (savedAccount ?? undefined)}
-						required={isAccountRequired}
+						required={accountField.isRequired}
 						aria-invalid={undefined !== errorOf('bank_account')}
 					/>
 				</Field>

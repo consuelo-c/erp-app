@@ -1745,16 +1745,24 @@ test.each(['INSTALLMENT', 'SECURITY_DEPOSIT', 'INSTALLMENT_REFUND'])(
 	}
 );
 
-test('the entry offers «Pago» while there is a balance, the deposit until complete, its return to Sales, money out to the manager', async () => {
+test('the entry offers «Pago» while there is a balance, the deposit until complete, its return while one is held, money out to the manager', async () => {
 	const id = await create();
 	const offeredTo = async (actor: Actor) => offeredPaymentConcepts(await detail(id), actor);
-	expect(await offeredTo(SALES)).toEqual(['INSTALLMENT', 'SECURITY_DEPOSIT', 'DEPOSIT_REFUND']);
+	expect(await offeredTo(SALES)).toEqual(['INSTALLMENT', 'SECURITY_DEPOSIT']);
+	expect(await offeredTo(MANAGER)).toEqual([
+		'INSTALLMENT',
+		'SECURITY_DEPOSIT',
+		'INSTALLMENT_REFUND'
+	]);
 	await recordPayment(id, { amount: '1.173.600' }, SALES);
-	expect(await offeredTo(SALES)).toEqual(['SECURITY_DEPOSIT', 'DEPOSIT_REFUND']);
+	expect(await offeredTo(SALES)).toEqual(['SECURITY_DEPOSIT']);
 	const { depositAmount } = await detail(id);
 	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: String(depositAmount) }, SALES);
 	expect(await offeredTo(SALES)).toEqual(['DEPOSIT_REFUND']);
 	expect(await offeredTo(MANAGER)).toEqual(['INSTALLMENT_REFUND', 'DEPOSIT_REFUND']);
+	await recordPayment(id, { concept: 'DEPOSIT_REFUND', amount: String(depositAmount) }, SALES);
+	expect(await offeredTo(SALES)).toEqual(['SECURITY_DEPOSIT']);
+	expect(await offeredTo(MANAGER)).toEqual(['SECURITY_DEPOSIT', 'INSTALLMENT_REFUND']);
 });
 
 test('Sales gives the deposit back from the office in parts, by transfer or in cash, never more than held', async () => {
