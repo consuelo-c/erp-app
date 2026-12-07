@@ -13,12 +13,19 @@
 
 	let { open = $bindable(), variant, children }: Props = $props();
 
+	// Closed from the bar, the drawer is non-modal so the bar stays above it and tappable.
 	function syncOpen(dialog: HTMLDialogElement) {
-		if (open && !dialog.open) {
-			dialog.showModal();
-		}
-		if (!open && dialog.open) {
+		if (!open) {
 			dialog.close();
+			return;
+		}
+		if (dialog.open) {
+			return;
+		}
+		if (variant.isClosedFromBar) {
+			dialog.show();
+		} else {
+			dialog.showModal();
 		}
 	}
 
@@ -27,14 +34,26 @@
 			open = false;
 		}
 	}
+	function closeOnEscape(event: KeyboardEvent) {
+		if (open && variant.isClosedFromBar && 'Escape' === event.key) {
+			open = false;
+		}
+	}
 </script>
+
+<svelte:window onkeydown={closeOnEscape} />
+
+{#if open && variant.isClosedFromBar}
+	<div class="drawer__scrim" aria-hidden="true" onclick={() => (open = false)}></div>
+{/if}
 
 <dialog
 	class={[
 		'drawer',
 		`drawer--${variant.drawerSide}`,
 		`drawer--${variant.drawerTheme}`,
-		variant.isFullScreen && 'drawer--full'
+		variant.isFullScreen && 'drawer--full',
+		variant.isClosedFromBar && 'drawer--above-bar'
 	]}
 	aria-label="Menú"
 	{@attach syncOpen}
@@ -43,7 +62,9 @@
 >
 	<div class="drawer__head">
 		<img class="drawer__logo" src="/banquetes-consuelo-c-logo.svg" alt="Banquetes Consuelo C" />
-		<IconButton icon="close" label="Cerrar" onclick={() => (open = false)} />
+		{#if !variant.isClosedFromBar}
+			<IconButton icon="close" label="Cerrar" onclick={() => (open = false)} />
+		{/if}
 	</div>
 	<div class="drawer__body">{@render children()}</div>
 </dialog>
@@ -61,6 +82,21 @@
 		margin: 0;
 		overflow-y: auto;
 		border: 0;
+	}
+
+	/* Under the bar: the bar (z 30) stays on top, its «Más» now the ×. */
+	.drawer--above-bar {
+		position: fixed;
+		inset: 0 0 0 auto;
+		z-index: 25;
+		padding-bottom: 96px;
+	}
+
+	.drawer__scrim {
+		position: fixed;
+		inset: 0;
+		z-index: 24;
+		background: var(--scrim);
 	}
 
 	.drawer:not([open]) {

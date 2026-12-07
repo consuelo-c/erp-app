@@ -1,10 +1,10 @@
-// PROTOTYPE for #864, throwaway: never merge. Three variants of the accordion menu and the
-// four-icon bar, switched with ?nav=A|B|C on any page of the shell.
+// PROTOTYPE for #864, throwaway: never merge. Four variants of the accordion menu and the
+// four-icon bar, switched with ?nav=A|B|C|D on any page of the shell.
 import { resolve } from '$app/paths';
 import type { BarSlot, MenuEntry } from '$lib/navigation';
 
 export type NavVariant = {
-	key: 'A' | 'B' | 'C';
+	key: 'A' | 'B' | 'C' | 'D';
 	name: string;
 	/** Several sections open at once, or one at a time. */
 	isMulti: boolean;
@@ -17,6 +17,10 @@ export type NavVariant = {
 	drawerTheme: 'dark' | 'light';
 	/** The phone menu covers the whole screen, bar included. */
 	isFullScreen: boolean;
+	/** On the phone, the session row goes above Despachos, away from the thumb. */
+	isSessionFirst: boolean;
+	/** The drawer stops above the bar, and «Más» turns into its ×: a second tap closes it. */
+	isClosedFromBar: boolean;
 	bar: BarSlot[];
 };
 
@@ -35,6 +39,8 @@ export const VARIANTS: NavVariant[] = [
 		drawerSide: 'left',
 		drawerTheme: 'dark',
 		isFullScreen: false,
+		isSessionFirst: false,
+		isClosedFromBar: false,
 		bar: [
 			{ label: 'Despachos', ...despachos },
 			{ label: 'Horas', ...horas },
@@ -51,6 +57,8 @@ export const VARIANTS: NavVariant[] = [
 		drawerSide: 'right',
 		drawerTheme: 'light',
 		isFullScreen: false,
+		isSessionFirst: false,
+		isClosedFromBar: false,
 		bar: [
 			{ label: 'Despachos', ...despachos },
 			{ label: 'Alistar', ...alistar },
@@ -67,8 +75,28 @@ export const VARIANTS: NavVariant[] = [
 		drawerSide: 'left',
 		drawerTheme: 'light',
 		isFullScreen: true,
+		isSessionFirst: false,
+		isClosedFromBar: false,
 		bar: [
 			{ label: 'Despacho', ...despachos },
+			{ label: 'Horas', ...horas },
+			{ label: 'Alistar', ...alistar },
+			{ label: 'Efectivo', ...efectivo }
+		]
+	},
+	{
+		key: 'D',
+		name: 'A, desde la derecha, sesión arriba, «Más» cierra',
+		isMulti: false,
+		isRemembered: false,
+		ownLabel: (parent) => parent.ownLabel ?? parent.label,
+		drawerSide: 'right',
+		drawerTheme: 'dark',
+		isFullScreen: false,
+		isSessionFirst: true,
+		isClosedFromBar: true,
+		bar: [
+			{ label: 'Despachos', ...despachos },
 			{ label: 'Horas', ...horas },
 			{ label: 'Alistar', ...alistar },
 			{ label: 'Efectivo', ...efectivo }

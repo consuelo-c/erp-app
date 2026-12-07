@@ -51,17 +51,28 @@
 	);
 	const barItems = $derived([
 		...barSlots,
-		{
-			label: 'Más',
-			icon: 'more' as const,
-			onclick: openMore,
-			isCurrent: !barSlots.some(({ isCurrent }) => isCurrent)
-		}
+		variant.isClosedFromBar && isMoreOpen
+			? {
+					label: 'Cerrar',
+					icon: 'close' as const,
+					onclick: closeMore,
+					isCurrent: true
+				}
+			: {
+					label: 'Más',
+					icon: 'more' as const,
+					onclick: openMore,
+					isCurrent: !barSlots.some(({ isCurrent }) => isCurrent)
+				}
 	]);
 
 	let sheetParentLabel = $state<string>();
 	let isParentListOpen = $state(false);
 	const sheetTitle = $derived((isParentListOpen && sheetParentLabel) || 'Más');
+
+	function closeMore() {
+		isMoreOpen = false;
+	}
 
 	// The sheet opens on the current parent's list, or on the first list.
 	function openMore() {
@@ -88,11 +99,8 @@
 
 <PrototypeSwitcher current={variant} />
 
-<Drawer bind:open={isMoreOpen} {variant}>
-	{#key variant.key}
-		<AccordionMenu {menu} {currentHref} {variant} theme={variant.drawerTheme} />
-	{/key}
-	<div class="prototype-session">
+{#snippet session()}
+	<div class={['prototype-session', variant.isSessionFirst && 'prototype-session--first']}>
 		{#if data.username}<p class="meta">Sesión: <b>{data.username}</b></p>{/if}
 		<LogoutButton>
 			{#snippet trigger(open)}
@@ -102,6 +110,14 @@
 			{/snippet}
 		</LogoutButton>
 	</div>
+{/snippet}
+
+<Drawer bind:open={isMoreOpen} {variant}>
+	{#if variant.isSessionFirst}{@render session()}{/if}
+	{#key variant.key}
+		<AccordionMenu {menu} {currentHref} {variant} theme={variant.drawerTheme} />
+	{/key}
+	{#if !variant.isSessionFirst}{@render session()}{/if}
 </Drawer>
 
 {#if false}
@@ -130,6 +146,15 @@
 		margin-top: auto;
 	}
 
+	.prototype-session--first {
+		margin-top: 0;
+		border-bottom: var(--border-w-hair) solid var(--border-sidebar);
+	}
+
+	:global(.drawer--dark) .prototype-session .meta {
+		color: var(--neutral-400);
+	}
+
 	.shell {
 		display: grid;
 		grid-template:
@@ -151,6 +176,7 @@
 	.shell__bar {
 		position: sticky;
 		bottom: 0;
+		z-index: 30;
 		grid-area: bar;
 	}
 
