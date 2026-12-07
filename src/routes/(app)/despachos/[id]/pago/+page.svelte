@@ -49,5 +49,4 @@
 	{form}
 	money={order.money.concepts}
 	activeIncidents={data.activeIncidents}
-	amountLockNoteOf={(concept) => data.entry.amountLocks[concept]}
 />

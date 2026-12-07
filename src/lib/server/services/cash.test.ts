@@ -993,6 +993,33 @@ test("an order's payment keeps its concept, link and attributes when its amount 
 	});
 });
 
+test("a deposit return's transfer is fixed with no account; another payment out's still needs one", async () => {
+	const orderId = await fixture.order();
+	await fixture.payment(orderId, { concept: 'SECURITY_DEPOSIT', amount: '20.000' });
+	const editTo = async (concept: string) => {
+		const id = await fixture.payment(orderId, { concept, amount: '10.000' });
+		const { movement_date, payee } = storedMovement(id);
+		return editMovement(
+			db,
+			{
+				id: String(id),
+				payment_method: 'TRANSFER',
+				bank_account: '',
+				amount: '10.000',
+				movement_date: String(movement_date),
+				payee: String(payee),
+				reason: 'Fue por transferencia'
+			},
+			MANAGER
+		);
+	};
+	expect(await editTo('DEPOSIT_REFUND')).toMatchObject({ ok: true });
+	expect(await editTo('INSTALLMENT_REFUND')).toMatchObject({
+		ok: false,
+		errors: { bank_account: 'Escribe la cuenta de destino' }
+	});
+});
+
 test("a movement's detail says who may edit it, what an edit can't change and who edited it last", async () => {
 	await recordMovement(db, typedExpense, MANAGER);
 	expect(await getMovement(db, 1, MANAGER)).toMatchObject({

@@ -5,7 +5,6 @@
 import { z } from 'zod';
 import { TRANSPORTER } from '$lib/contact-labels';
 import { addDays } from '$lib/datetime';
-import { formatPesos } from '$lib/format';
 import { parsePesos } from '$lib/payroll';
 import {
 	clientLockedMessage,
@@ -1642,8 +1641,11 @@ async function findPaidOrder(
 	return null === row || null === money ? null : { order: toOrder(row), money };
 }
 
-// Sales records the money in; the manager the money out and the fee.
+// Sales records the money in and gives the deposit back; the manager the rest of the money out and the fee.
 function officeRolesFor(concept: OrderPaymentConcept): readonly Role[] {
+	if ('DEPOSIT_REFUND' === concept) {
+		return POLICIES.refundsDeposits;
+	}
 	const isSalesConcept = isOrderInflow(concept) && 'CANCELLATION_FEE' !== concept;
 	return isSalesConcept ? POLICIES.orders : POLICIES.paysOut;
 }
@@ -1701,8 +1703,7 @@ function driverRefusal(
 		);
 	}
 	if ('DEPOSIT_REFUND' === payment.concept) {
-		const depositHeld = money.concepts.DEPOSIT_REFUND.pending;
-		return driverRefundRefusal(order, depositHeld, parsePesos(payment.amount));
+		return driverRefundRefusal(order, money.concepts.DEPOSIT_REFUND.pending);
 	}
 	if (onTheRoadConcepts(order, money)[payment.concept]) {
 		return null;
@@ -1714,23 +1715,13 @@ function isDriverMethod(method: PaymentMethod | undefined): boolean {
 	return undefined !== method && DRIVER_METHODS.includes(method);
 }
 
-// Only the whole deposit held, at pickup: what a damage charge kept is no longer held.
-function driverRefundRefusal(
-	order: PaymentState,
-	depositHeld: number,
-	amount: number
-): Refusal | null {
+// Only at pickup, and only while a deposit is held: what a damage charge kept is no longer held.
+function driverRefundRefusal(order: PaymentState, depositHeld: number): Refusal | null {
 	if ('OUT_FOR_PICKUP' !== order.status) {
 		return messageRefusal('El depósito se devuelve en la recogida.');
 	}
 	if (depositHeld <= 0) {
 		return messageRefusal('Este pedido no tiene depósito para devolver.');
-	}
-	if (amount !== depositHeld) {
-		return refusal(
-			'amount',
-			`Se devuelve todo el depósito recibido (${formatPesos(depositHeld)}). Una devolución parcial la hace la oficina.`
-		);
 	}
 	return null;
 }
@@ -1742,9 +1733,9 @@ function linkOf(
 	{ form, payment }: { form: unknown; payment: PaymentInput }
 ): LinkedMovement | Refusal {
 	const { concept } = payment;
-	const installmentRefusal = money.concepts.INSTALLMENT.refusal;
-	if ('INSTALLMENT' === concept && null !== installmentRefusal) {
-		return messageRefusal(installmentRefusal);
+	const refused = moneyRefusal(money, payment);
+	if (null !== refused) {
+		return refused;
 	}
 	const retention = retentionOf(money, payment);
 	if (undefined !== retention && 'ok' in retention) {
@@ -1766,6 +1757,20 @@ function linkOf(
 	};
 }
 
+// A «Pago» the order doesn't take, or a deposit return over the deposit held: the one limit that
+// refuses instead of warning, for every role, so the deposit held never goes below 0.
+function moneyRefusal(money: MoneyStatement, payment: PaymentInput): Refusal | null {
+	const { INSTALLMENT, DEPOSIT_REFUND } = money.concepts;
+	if ('INSTALLMENT' === payment.concept && null !== INSTALLMENT.refusal) {
+		return messageRefusal(INSTALLMENT.refusal);
+	}
+	const isOverHeld = parsePesos(payment.amount) > DEPOSIT_REFUND.limit;
+	if ('DEPOSIT_REFUND' === payment.concept && isOverHeld) {
+		return refusal('amount', DEPOSIT_REFUND.overLimitMessage);
+	}
+	return null;
+}
+
 function retentionOf(
 	money: MoneyStatement,
 	payment: PaymentInput
@@ -1778,8 +1783,8 @@ function retentionOf(
 
 /**
  * What the office's payment entry offers: «Pago» while there's a balance and no cuenta de cobro, the
- * deposit while it isn't complete, a damage charge while there's an active incident, and money out
- * to the manager only, as a cancelled order's fee.
+ * deposit while it isn't complete, its return, a damage charge while there's an active incident,
+ * and the rest of the money out to the manager only, as a cancelled order's fee.
  * Whoever doesn't take orders, nothing: Despachos has its own entry. Empty, the entry isn't offered.
  */
 export function offeredPaymentConcepts(order: OrderDetail, actor: Actor): OrderPaymentConcept[] {
@@ -1790,7 +1795,7 @@ export function offeredPaymentConcepts(order: OrderDetail, actor: Actor): OrderP
 		INSTALLMENT: isOffice && null === concepts.INSTALLMENT.refusal,
 		SECURITY_DEPOSIT: isOffice && 0 < concepts.SECURITY_DEPOSIT.pending,
 		INSTALLMENT_REFUND: canPayOut,
-		DEPOSIT_REFUND: canPayOut,
+		DEPOSIT_REFUND: hasAnyRole(actor, POLICIES.refundsDeposits),
 		CARRIER_PAYMENT: canPayOut && 0 < carriersOf(order).length,
 		CANCELLATION_FEE: canPayOut && 'CANCELLED' === order.status,
 		DAMAGE_CHARGE: isOffice && null === concepts.DAMAGE_CHARGE.refusal
@@ -1802,26 +1807,21 @@ export function offeredPaymentConcepts(order: OrderDetail, actor: Actor): OrderP
 export type DespachosPaymentEntry = {
 	concepts: OrderPaymentConcept[];
 	methods: readonly PaymentMethod[];
-	/** Why an offered concept's Valor is fixed: the whole deposit, for whoever isn't the manager. */
-	amountLocks: Partial<Record<OrderPaymentConcept, string>>;
 	/** What a method's choice means for this login: cash stays on their tab until handed in. */
 	methodHints: Partial<Record<PaymentMethod, string>>;
 };
 
-const WHOLE_REFUND_NOTE =
-	'Se devuelve todo el depósito recibido. Una devolución parcial la hace la oficina.';
-
 const CASH_TAB_HINT =
 	'El efectivo queda en tu cuenta de «Efectivo por entregar» hasta que lo entregues en la oficina.';
 
-// The office's rights hold on the road, and a driver adds the driver's: Sales gives nothing back.
+// The office's rights hold on the road, and a driver adds the driver's.
 function canRecordOnTheRoad(actor: Actor, concept: OrderPaymentConcept): boolean {
 	return hasAnyRole(actor, officeRolesFor(concept)) || hasAnyRole(actor, POLICIES.driverPayments);
 }
 
 /**
  * Despachos' payment entry, the same for every role: what's collected on the road, a damage
- * charge while there's an active incident, and the whole deposit held back at pickup, under what
+ * charge while there's an active incident, and the deposit held back at pickup, under what
  * the service lets the login record, in cash or by transfer. Empty, «Registrar pago» isn't shown.
  */
 export function getDespachosPaymentEntry(order: OrderDetail, actor: Actor): DespachosPaymentEntry {
@@ -1829,11 +1829,9 @@ export function getDespachosPaymentEntry(order: OrderDetail, actor: Actor): Desp
 	const concepts = DRIVER_CONCEPTS.filter(
 		(concept) => true === onTheRoad[concept] && canRecordOnTheRoad(actor, concept)
 	);
-	const isRefundWhole = !hasAnyRole(actor, POLICIES.paysOut);
 	return {
 		concepts,
 		methods: DRIVER_METHODS,
-		amountLocks: isRefundWhole ? { DEPOSIT_REFUND: WHOLE_REFUND_NOTE } : {},
 		methodHints: hasCashTab(actor.roles) ? { CASH: CASH_TAB_HINT } : {}
 	};
 }

@@ -14,6 +14,8 @@ export const POLICIES = {
 	fullTimeline: ['ADMIN', 'MANAGER', 'SALES'],
 	recordsPayments: ['ADMIN', 'MANAGER', 'SALES', 'DRIVER'],
 	paysOut: ['ADMIN', 'MANAGER'],
+	// Giving the client's deposit back, in any amount up to what's held: the office's, not only the drawer's.
+	refundsDeposits: ['ADMIN', 'MANAGER', 'SALES'],
 	driverPayments: ['DRIVER'],
 	paymentReceipts: ['ADMIN', 'MANAGER', 'SALES'],
 	// The drawer: their cash is already the company's, so they have no tab.
