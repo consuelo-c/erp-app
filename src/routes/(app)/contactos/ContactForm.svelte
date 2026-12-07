@@ -65,16 +65,24 @@
 
 	// What Sales fills in once stays: the hint says so before it's saved.
 	const ONCE = 'Cuando la guardes, solo Gerente o Administrador la cambian.';
-	// An automatic one isn't shown in the field: the real one is still to be typed.
+	// An automatic one isn't shown in the field: left blank, the service keeps it or makes one up.
 	const documentHint = $derived.by(() => {
 		if (isDocumentLocked) {
 			return lockedHint;
 		}
-		const hint = contact?.hasAutoDocument
-			? `Tiene uno automático, ${contact.documentId}: escribe el real para guardar.`
-			: '';
+		const hint = documentBlankHint();
 		return canEditLockedFields ? hint || undefined : `${hint} ${ONCE}`.trim();
 	});
+
+	// A real one is never blanked, so its field has no hint of its own.
+	function documentBlankHint(): string {
+		if (null === contact) {
+			return 'Si lo dejas vacío, se guarda uno automático.';
+		}
+		return contact.hasAutoDocument
+			? `Tiene uno automático, ${contact.documentId}: si lo dejas vacío, lo conserva.`
+			: '';
+	}
 	const accountHint = $derived.by(() => {
 		if (isAccountLocked) {
 			return lockedHint;
@@ -124,7 +132,6 @@
 				value={value('document_id', hasRealDocument ? contact?.documentId : null)}
 				placeholder="Ej. C.C. 71.234.567 o NIT 900.456.123-4"
 				aria-invalid={undefined !== errorOf('document_id')}
-				required
 			/>
 		{/if}
 	</Field>

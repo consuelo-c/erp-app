@@ -44,7 +44,7 @@ export type Contact = {
 	fullName: string;
 	/** A real one, or the automatic one «Cliente nuevo» gives: `@` and 8 characters. */
 	documentId: string;
-	/** Still the automatic one: Contactos asks for the real one, and Sales may type it. */
+	/** Still the automatic one: Contactos keeps it while blank, and Sales may type the real one. */
 	hasAutoDocument: boolean;
 	/** The keys of its etiquetas, from `CONTACTS_LABELS`. */
 	labels: string[];
@@ -167,13 +167,12 @@ export function capitalizeName(name: string): string {
 
 const DOCUMENT_REQUIRED = 'Escribe la cédula o NIT';
 
-// Contactos always saves a real one: only «Cliente nuevo» leaves an automatic one, so a call isn't
-// held up.
+// Most clients never give one: a blank one is saved as automatic, as «Cliente nuevo» does.
 const formSchema = z.object({
 	phone: phoneSchema,
 	whatsapp: whatsappSchema,
 	full_name: requiredText('Escribe el nombre'),
-	document_id: documentIdSchema.pipe(z.string(DOCUMENT_REQUIRED)),
+	document_id: documentIdSchema,
 	email: blankable.pipe(z.email('Revisa el correo: le falta la @ o el dominio').optional()),
 	address_1: blankable,
 	address_2: blankable,
@@ -301,9 +300,12 @@ const AUTO_DOCUMENT_TYPED = documentRefusal(
 /** Why the typed document can't be saved on contact `exceptId`, or null when it can. */
 async function documentRefusalOf(
 	db: D1Database,
-	documentId: string,
+	documentId: string | null,
 	exceptId: number
 ): Promise<Refusal | null> {
+	if (null === documentId) {
+		return null;
+	}
 	if (isAutoDocument(documentId)) {
 		return AUTO_DOCUMENT_TYPED;
 	}
@@ -368,6 +370,15 @@ export function readBankAccount(attributes: string): string | null {
 	return bankAccountOf({ ...NEW_CONTACT, attributes });
 }
 
+// A blank document is saved as automatic, as «Cliente nuevo» does.
+function newContactColumns(form: Form): Columns {
+	return toColumns({
+		...form,
+		full_name: capitalizeName(form.full_name),
+		document_id: form.document_id ?? generateDocumentId()
+	});
+}
+
 export async function createContact(
 	db: D1Database,
 	input: unknown,
@@ -379,7 +390,7 @@ export async function createContact(
 		return invalid(parsed.error);
 	}
 	const { note, ...form } = parsed.data;
-	const columns = toColumns({ ...form, full_name: capitalizeName(form.full_name) });
+	const columns = newContactColumns(form);
 	const refusal =
 		lockedFieldRefusal(actor, NEW_CONTACT, columns) ??
 		(await unknownLabelRefusal(db, parsed.data.labels)) ??
@@ -421,6 +432,17 @@ async function applyEdit(
 
 const NOT_FOUND = messageRefusal('Ese contacto no existe');
 
+// The real one goes with refunds and is the contact's key: it's never blanked.
+const DOCUMENT_BLANKED = documentRefusal(DOCUMENT_REQUIRED);
+
+/** The edited row: a blank document keeps the automatic one; null when it would blank a real one. */
+function editedColumns(row: ContactRow, form: Form): Columns | null {
+	const isBlankingReal = null === form.document_id && !isAutoDocument(row.document_id);
+	return isBlankingReal
+		? null
+		: toColumns({ ...form, document_id: form.document_id ?? row.document_id });
+}
+
 /** The whole form: a locked field Sales can't change still arrives, with its current value. */
 export async function updateContact(
 	db: D1Database,
@@ -437,7 +459,10 @@ export async function updateContact(
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	const columns = toColumns(form);
+	const columns = editedColumns(row, form);
+	if (null === columns) {
+		return DOCUMENT_BLANKED;
+	}
 	const refusal =
 		lockedFieldRefusal(actor, row, columns) ??
 		(await unknownLabelRefusal(db, form.labels)) ??
