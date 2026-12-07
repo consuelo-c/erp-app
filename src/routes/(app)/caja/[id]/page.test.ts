@@ -12,9 +12,11 @@ const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/caja/1'
 vi.mock('$app/state', () => state);
 
 let db: D1Database;
+let fixture: ReturnType<typeof createFixture>;
 
 beforeEach(async () => {
-	({ db } = createFixture());
+	fixture = createFixture();
+	({ db } = fixture);
 	const expense = {
 		direction: 'OUT',
 		description: 'Compra de jabón y desinfectante',
@@ -122,4 +124,23 @@ test("the movement's «…» offers «Editar»; once edited, its detail says who
 	};
 	expect(await editMovement(db, edit, ADMIN)).toMatchObject({ ok: true });
 	expect(await screenOf()).toMatch(/Editado · admin · [^<]*\d/);
+});
+
+test('«Registrar movimiento contrario» and «Ver origen» are in the «…», never buttons below the detail', async () => {
+	const html = await screenOf();
+	expect(html).toMatch(
+		/<a[^>]*href="\/caja\/registrar\?corrige=1"[^>]*>[\s\S]*?Registrar movimiento contrario/
+	);
+	expect(html).not.toContain('screen__action');
+	const orderId = await fixture.order();
+	const paymentId = await fixture.payment(orderId);
+	const payment = withoutComments(
+		render(Page, {
+			props: { data: await load(eventFor({}, { id: String(paymentId) }) as never) } as never
+		}).body
+	);
+	expect(payment).toMatch(
+		new RegExp(`<a[^>]*href="/pedidos/${orderId}"[^>]*>[\\s\\S]*?Ver origen`)
+	);
+	expect(payment).not.toContain('screen__action');
 });

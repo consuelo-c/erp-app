@@ -55,13 +55,21 @@
 		return null === movement.weekNumber ? concept : `${concept} · semana ${movement.weekNumber}`;
 	});
 
-	// Where the money came from or went to: its cuenta de cobro, else its order.
+	// Where the money came from or went to: its cuenta de cobro, else its order, else the week in
+	// Nómina a payroll payment settled.
 	const originHref = $derived.by(() => {
 		if (null !== movement.receivableId) {
 			return resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) });
 		}
 		if (null !== movement.orderId) {
 			return resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) });
+		}
+		if (movement.settlement) {
+			const query = new URLSearchParams({
+				empleado: String(movement.settlement.employeeId),
+				semana: movement.settlement.periodStart
+			});
+			return `${resolve('/(app)/nomina')}?${query}`;
 		}
 		return undefined;
 	});
@@ -82,6 +90,12 @@
 	const menuActions: (MenuAction | false)[] = $derived([
 		{ label: printReceiptLabel, icon: 'printer', href: receiptHref },
 		null === movement.allows.edit && { label: 'Editar', icon: 'edit', href: editHref },
+		undefined !== originHref && { label: 'Ver origen', icon: 'external-link', href: originHref },
+		isReversible && {
+			label: 'Registrar movimiento contrario',
+			icon: 'repeat',
+			href: `${resolve('/(app)/caja/registrar')}?${new URLSearchParams({ corrige: id })}`
+		},
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
 	]);
 </script>
@@ -170,35 +184,12 @@
 		changeMessage={form?.changeNoteMessage}
 	/>
 
-	<div class="screen__action detail-actions">
-		{#if originHref}
-			<Button variant="secondary" href={originHref}>Ver origen</Button>
-		{/if}
-		<!-- A payroll payment comes from its week in Nómina, not from an order or a cuenta. -->
-		{#if movement.settlement}
-			<Button
-				variant="secondary"
-				href="{resolve('/(app)/nomina')}?{new URLSearchParams({
-					empleado: String(movement.settlement.employeeId),
-					semana: movement.settlement.periodStart
-				})}"
-			>
-				Ver origen
-			</Button>
-		{/if}
-		{#if isReversible}
-			<Button
-				variant="secondary"
-				href="{resolve('/(app)/caja/registrar')}?{new URLSearchParams({ corrige: id })}"
-			>
-				Registrar movimiento contrario
-			</Button>
-		{/if}
-		<!-- Printing is in the «…», except right after recording: then it's what comes next. -->
-		{#if isJustRecorded}
+	<!-- Printing is in the «…», except right after recording: then it's what comes next. -->
+	{#if isJustRecorded}
+		<div class="screen__action detail-actions">
 			<Button href={receiptHref}>{printReceiptLabel}</Button>
-		{/if}
-	</div>
+		</div>
+	{/if}
 	{#if null === movement.allows.edit && textOnlyReason}
 		<p class="note">{textOnlyReason}</p>
 	{:else if isReversible}
