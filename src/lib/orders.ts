@@ -6,6 +6,7 @@
 
 import { addDays, getDayOfWeek } from '$lib/datetime';
 import { formatBalance } from '$lib/format';
+import type { CashConcept } from '$lib/server/services/cash';
 import type { MoneyRow, MoneyRowKind } from '$lib/server/services/order-money';
 import type { DeliveryMethod, OrderStatus, ReturnMethod } from '$lib/server/services/orders';
 
@@ -270,9 +271,35 @@ export const ORDER_PAYMENT_CONCEPTS = [
 
 export type OrderPaymentConcept = (typeof ORDER_PAYMENT_CONCEPTS)[number];
 
-/** Whether the money comes in; the rest goes out. Only the manager records money out, and the fee. */
+/**
+ * Whether the money comes in; the rest goes out. The office gives a deposit back; the rest of the
+ * money out, and the fee, only the manager records.
+ */
 export function isOrderInflow(concept: OrderPaymentConcept): boolean {
 	return (ORDER_INFLOWS as readonly string[]).includes(concept);
+}
+
+/**
+ * Whether a transfer must name the account it was paid to: one out does, but a deposit going back,
+ * since the client may not have given one. The bank a transfer in came into is always optional.
+ */
+export function requiresAccount(isInflow: boolean, concept: CashConcept): boolean {
+	return !isInflow && 'DEPOSIT_REFUND' !== concept;
+}
+
+/**
+ * A transfer's account field: «Cuenta de destino» or the bank it came into, marked optional where it
+ * may stay blank.
+ */
+export function bankAccountField(
+	isInflow: boolean,
+	concept: CashConcept
+): { label: string; isRequired: boolean } {
+	if (isInflow) {
+		return { label: 'Información bancaria (opcional)', isRequired: false };
+	}
+	const isRequired = requiresAccount(isInflow, concept);
+	return { label: isRequired ? 'Cuenta de destino' : 'Cuenta de destino (opcional)', isRequired };
 }
 
 /** Where a «Cargo por cancelación» comes from: new money, or money the order already holds. */

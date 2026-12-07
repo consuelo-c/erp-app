@@ -23,6 +23,7 @@
 	import {
 		DAMAGE_CHARGE_SOURCES,
 		FEE_SOURCES,
+		bankAccountField,
 		isOrderInflow,
 		RETAINED_FROM_DEPOSIT,
 		type FeeSource,
@@ -36,8 +37,8 @@
 
 	// The payment entry of an order, of a cuenta de cobro and of Despachos: a sheet over it, its own
 	// screen, closed by ✕ back to it. What's typed is read off the form; Concepto and Método decide which fields
-	// show. Nothing blocks on the amounts: the confirmation warns, and says the payment can't be
-	// corrected afterward.
+	// show. Only a deposit return over the deposit held, or a retention over its side, blocks; other
+	// amounts the confirmation warns over, and it says the payment can't be corrected afterward.
 	type Props = {
 		lead: string;
 		/** Why a concept isn't offered, under Concepto. */
@@ -63,7 +64,8 @@
 		form: { message?: string; errors?: Record<string, string> } | null | undefined;
 		/**
 		 * The statement's word on each offered concept: what Valor starts at (picking another fills it
-		 * again), the limit the confirmation warns over, and what a retaining concept's sides can keep.
+		 * again), the limit the confirmation warns over (a deposit return's refuses), and what a
+		 * retaining concept's sides can keep.
 		 */
 		money: Partial<MoneyStatement['concepts']>;
 		/** Why Valor can't be changed from what it starts at under a concept. */
@@ -117,10 +119,14 @@
 	const conceptMoney = $derived(money[concept]);
 	const pending = $derived(conceptMoney?.pending ?? 0);
 	const limit = $derived(conceptMoney?.limit ?? null);
-	// Over the limit only warns: the confirmation says so, and saving goes on.
-	const warning = $derived(
+	const overLimitMessage = $derived(
 		null !== limit && amount > limit ? (conceptMoney?.overLimitMessage ?? null) : null
 	);
+	// Giving back more than the deposit held is refused, as the service does; over any other limit
+	// only warns: the confirmation says so, and saving goes on.
+	const isDepositReturn = $derived('DEPOSIT_REFUND' === concept);
+	const overHeldMessage = $derived(isDepositReturn ? overLimitMessage : null);
+	const warning = $derived(isDepositReturn ? null : overLimitMessage);
 	const depositKept = $derived(money.DAMAGE_CHARGE?.sources.DEPOSIT.cap ?? 0);
 	// What the side a fee or a damage charge is kept from holds: over it, the service refuses.
 	const source = $derived.by((): MoneySource | undefined => {
@@ -143,13 +149,22 @@
 		`${1 < activeIncidents.length ? 'Novedades activas' : 'Novedad activa'}: ${activeIncidents.map(describeIncident).join('; ')}.`
 	);
 
-	// A refund goes to the client's account, a carrier payment to the carrier's.
+	// A refund goes to the client's account, a carrier payment to the carrier's. A deposit going back
+	// may leave it blank: the client may not have given one.
 	const savedAccount = $derived(isCarrierPayment ? carrier.bankAccount : clientBankAccount);
-	const accountHint = $derived(
-		null === savedAccount
-			? 'Obligatoria.'
-			: `Obligatoria. La cuenta guardada de ${isCarrierPayment ? carrier.name : clientName}; puedes cambiarla.`
-	);
+	const accountField = $derived(bankAccountField(isInflow, concept));
+	const accountHint = $derived.by(() => {
+		if (isInflow) {
+			return 'Y la cuenta, si la sabes.';
+		}
+		const saved =
+			null === savedAccount
+				? ''
+				: `La cuenta guardada de ${isCarrierPayment ? carrier.name : clientName}; puedes cambiarla.`;
+		return (
+			[accountField.isRequired ? 'Obligatoria.' : '', saved].filter(Boolean).join(' ') || undefined
+		);
+	});
 
 	const methodOptions = $derived(methods.map((value) => [value, PAYMENT_METHOD_LABELS[value]]));
 	const TRIP_LABELS = { DELIVERY: 'Entrega', PICKUP: 'Retorno' };
@@ -286,9 +301,9 @@
 			<!-- The bank an inflow came into, optional; the account an outflow was paid to, pre-filled. -->
 			{#if 'TRANSFER' === method && !isRetained}
 				<Field
-					label={isInflow ? 'Información bancaria (opcional)' : 'Cuenta de destino'}
+					label={accountField.label}
 					id="bank_account"
-					hint={isInflow ? 'Y la cuenta, si la sabes.' : accountHint}
+					hint={accountHint}
 					error={errorOf('bank_account')}
 				>
 					<Input
@@ -296,7 +311,7 @@
 						name="bank_account"
 						placeholder="Ej. Bancolombia ahorros 123-456789-01"
 						value={isInflow ? undefined : (savedAccount ?? undefined)}
-						required={!isInflow}
+						required={accountField.isRequired}
 						aria-invalid={undefined !== errorOf('bank_account')}
 					/>
 				</Field>
@@ -319,7 +334,12 @@
 			{/if}
 
 			<div class="field-row">
-				<Field label="Valor" id="amount" hint={amountLockNote} error={errorOf('amount')}>
+				<Field
+					label="Valor"
+					id="amount"
+					hint={amountLockNote}
+					error={overHeldMessage ?? errorOf('amount')}
+				>
 					<Input
 						id="amount"
 						name="amount"
@@ -328,7 +348,7 @@
 						value={0 < pending ? formatInteger(pending) : ''}
 						readonly={undefined !== amountLockNote}
 						required
-						aria-invalid={undefined !== errorOf('amount')}
+						aria-invalid={null !== overHeldMessage || undefined !== errorOf('amount')}
 					/>
 				</Field>
 				<Field label="Fecha" id="movement_date" error={errorOf('movement_date')}>
@@ -362,7 +382,11 @@
 		{/if}
 
 		<div class="screen__action">
-			<Button type="button" disabled={isOffline || null !== overSource} onclick={askToConfirm}>
+			<Button
+				type="button"
+				disabled={isOffline || null !== overSource || null !== overHeldMessage}
+				onclick={askToConfirm}
+			>
 				Guardar pago
 			</Button>
 		</div>

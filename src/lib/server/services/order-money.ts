@@ -121,12 +121,15 @@ export type MoneySource = { cap: number; message: string };
 export type ConceptMoney = {
 	/** Valor's starting value. */
 	pending: number;
-	/** Going over it only warns; null with no limit. */
+	/** Going over it only warns, except a deposit return's, which is refused; null with no limit. */
 	limit: number | null;
 	overLimitMessage: string | null;
 	/** Why the order refuses the concept, or null. */
 	refusal: string | null;
 };
+
+/** A concept whose limit is always there: the service refuses a deposit return over it. */
+export type LimitedConceptMoney = ConceptMoney & { limit: number; overLimitMessage: string };
 
 /** A concept kept from what the order holds: each side capped, over a cap refused, not warned. */
 export type RetainingConceptMoney<Source extends Exclude<FeeSource, 'NEW'>> = ConceptMoney & {
@@ -134,9 +137,10 @@ export type RetainingConceptMoney<Source extends Exclude<FeeSource, 'NEW'>> = Co
 };
 
 type StatementConcepts = Record<
-	Exclude<OrderPaymentConcept, 'CANCELLATION_FEE' | 'DAMAGE_CHARGE'>,
+	Exclude<OrderPaymentConcept, 'CANCELLATION_FEE' | 'DAMAGE_CHARGE' | 'DEPOSIT_REFUND'>,
 	ConceptMoney
 > & {
+	DEPOSIT_REFUND: LimitedConceptMoney;
 	CANCELLATION_FEE: RetainingConceptMoney<'INSTALLMENTS' | 'DEPOSIT'>;
 	DAMAGE_CHARGE: RetainingConceptMoney<'DEPOSIT'>;
 };
@@ -196,11 +200,12 @@ function installmentRefusal(figures: MoneyFigures, balance: number): string | nu
 	return 0 < balance ? null : 'Este pedido ya está pagado.';
 }
 
-function limited(pending: number, limit: number, overLimitMessage: string): ConceptMoney {
+function limited(pending: number, limit: number, overLimitMessage: string): LimitedConceptMoney {
 	return { pending, limit, overLimitMessage, refusal: null };
 }
 
-// The money in and out that's recorded as typed: each warns over its limit, if any.
+// The money in and out that's recorded as typed: each warns over its limit, if any, but the deposit
+// return, refused over the deposit held.
 function movingConcepts(
 	figures: MoneyFigures,
 	balance: number

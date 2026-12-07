@@ -993,6 +993,33 @@ test("an order's payment keeps its concept, link and attributes when its amount 
 	});
 });
 
+test("a deposit return's transfer is fixed with no account; another payment out's still needs one", async () => {
+	const orderId = await fixture.order();
+	await fixture.payment(orderId, { concept: 'SECURITY_DEPOSIT', amount: '20.000' });
+	const editTo = async (concept: string) => {
+		const id = await fixture.payment(orderId, { concept, amount: '10.000' });
+		const { movement_date, payee } = storedMovement(id);
+		return editMovement(
+			db,
+			{
+				id: String(id),
+				payment_method: 'TRANSFER',
+				bank_account: '',
+				amount: '10.000',
+				movement_date: String(movement_date),
+				payee: String(payee),
+				reason: 'Fue por transferencia'
+			},
+			MANAGER
+		);
+	};
+	expect(await editTo('DEPOSIT_REFUND')).toMatchObject({ ok: true });
+	expect(await editTo('INSTALLMENT_REFUND')).toMatchObject({
+		ok: false,
+		errors: { bank_account: 'Escribe la cuenta de destino' }
+	});
+});
+
 test("a movement's detail says who may edit it, what an edit can't change and who edited it last", async () => {
 	await recordMovement(db, typedExpense, MANAGER);
 	expect(await getMovement(db, 1, MANAGER)).toMatchObject({
@@ -1116,6 +1143,27 @@ test("an order movement's new amount is held to its concept's limit in the money
 	// Over the limit already, a date fix still passes: only a new amount is held to it.
 	const dated = { ...edit, amount: '40.000', movement_date: '2026-10-20' };
 	expect(await editMovement(db, dated, MANAGER)).toEqual({ ok: true, id: paid });
+});
+
+test("a deposit return's new amount is refused over the deposit received, its own amount taken out", async () => {
+	const orderId = await fixture.order();
+	await fixture.payment(orderId, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
+	const refund = await fixture.payment(orderId, { concept: 'DEPOSIT_REFUND', amount: '20.000' });
+	const edit = {
+		id: String(refund),
+		payment_method: 'CASH',
+		movement_date: '2026-10-21',
+		reason: 'Devolvió todo'
+	};
+	expect(await editMovement(db, { ...edit, amount: '50.001' }, MANAGER)).toEqual({
+		ok: false,
+		message: 'Revisa los campos marcados en rojo antes de guardar.',
+		errors: { amount: 'Devuelve más del depósito recibido ($50.000).' }
+	});
+	expect(await editMovement(db, { ...edit, amount: '50.000' }, MANAGER)).toEqual({
+		ok: true,
+		id: refund
+	});
 });
 
 test("a billed order's own payment still takes a new amount: Pago's refusals are for new entries, only the concept's limit holds", async () => {

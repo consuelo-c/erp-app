@@ -5,7 +5,7 @@
 
 import { z } from 'zod';
 import { getMonthRange, getTodaysDate } from '$lib/datetime';
-import { ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS } from '$lib/orders';
+import { ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS, requiresAccount } from '$lib/orders';
 import { parsePesos } from '$lib/payroll';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
@@ -203,15 +203,14 @@ const entryBase = z.object({
 
 type EntryForm = z.infer<typeof entryBase>;
 
-// «Otro» says which method; a transfer out names the account it was paid to. The bank a transfer
-// in came into is optional.
-function checkMethod<T extends z.ZodType<EntryForm>>(isInflow: boolean, schema: T): T {
+// «Otro» says which method; a transfer that requires it names the account it was paid to.
+function checkMethod<T extends z.ZodType<EntryForm>>(isAccountRequired: boolean, schema: T): T {
 	return schema
 		.refine((form) => 'OTHER' !== form.payment_method || undefined !== form.other_method, {
 			path: ['other_method'],
 			message: 'Escribe el medio de pago'
 		})
-		.refine((form) => isInflow || !isTransfer(form) || undefined !== form.bank_account, {
+		.refine((form) => !isAccountRequired || !isTransfer(form) || undefined !== form.bank_account, {
 			path: ['bank_account'],
 			message: 'Escribe la cuenta de destino'
 		});
@@ -266,7 +265,7 @@ const paidBySchema = z.preprocess(
 // «Entrada» is always an `OTHER_INCOME`, and cash coming in comes out of nobody's pocket: it
 // takes no «Pagado por».
 const inflowSchema = checkMethod(
-	true,
+	false,
 	entryBase.extend({
 		concept: z.literal('OTHER_INCOME', CONCEPT_MESSAGE).default('OTHER_INCOME'),
 		...partyShape(true),
@@ -281,7 +280,7 @@ const inflowSchema = checkMethod(
 // «Salida» picks its expense concept, «Otro egreso» unless told otherwise. «Pagado por»: only
 // cash going out can come out of what an employee holds; empty is «La caja».
 const outflowSchema = checkMethod(
-	false,
+	true,
 	entryBase.extend({
 		concept: z.enum(EXPENSE_CONCEPTS, CONCEPT_MESSAGE).default('OTHER_EXPENSE'),
 		...partyShape(false),
@@ -408,7 +407,10 @@ export async function recordLinkedMovement(
 	actor: Actor
 ): Promise<SaveResult<{ id: number }>> {
 	const isInflow = INFLOW_CONCEPTS.includes(movement.concept);
-	const schema = checkMethod(isInflow, entryBase.extend({ amount: amountSchema }));
+	const schema = checkMethod(
+		requiresAccount(isInflow, movement.concept),
+		entryBase.extend({ amount: amountSchema })
+	);
 	const form = schema.safeParse(movement.form);
 	if (!form.success) {
 		return invalid(form.error);
@@ -467,7 +469,7 @@ export async function recordReceivableInstallments(
 	payment: ReceivableInstallments,
 	actor: Actor
 ): Promise<SaveResult<{ id: number }>> {
-	const form = checkMethod(true, entryBase).safeParse(payment.form);
+	const form = checkMethod(false, entryBase).safeParse(payment.form);
 	if (!form.success) {
 		return invalid(form.error);
 	}
@@ -570,7 +572,10 @@ function sumAmounts(movements: { amount: number }[]): number {
 // keeps its order's or settlement's.
 function offsetSchema(isInflow: boolean, original: OriginalRow) {
 	const isStandalone = null === original.entity_type;
-	return checkMethod(isInflow, entryBase.extend(isStandalone ? partyShape(isInflow) : {}));
+	return checkMethod(
+		requiresAccount(isInflow, original.concept),
+		entryBase.extend(isStandalone ? partyShape(isInflow) : {})
+	);
 }
 
 /**
@@ -858,7 +863,7 @@ function editSchema(movement: MovementDetail) {
 	const isInflow = 0 < movement.amount;
 	const isStandalone = STANDALONE_CONCEPTS.includes(movement.concept);
 	return checkMethod(
-		isInflow,
+		requiresAccount(isInflow, movement.concept),
 		entryBase.extend({
 			amount: amountSchema,
 			...(isStandalone ? partyShape(isInflow) : { description: optionalText, payee: optionalText }),
@@ -961,8 +966,8 @@ function checkedEdit(
 	return null === overLimit ? { ok: true, form: form.data } : refusal('amount', overLimit);
 }
 
-// Pago only warns over a limit; an edit refuses, so that it never overpays or over-refunds. An
-// amount left as it was is never held to it.
+// Pago only warns over most limits; an edit refuses over every one, so that it never overpays or
+// over-refunds. An amount left as it was is never held to it.
 function overLimitMessage(
 	form: EditForm,
 	{ movement, limits }: { movement: MovementDetail; limits: EditLimits }
