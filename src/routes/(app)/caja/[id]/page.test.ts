@@ -1,0 +1,125 @@
+import { isHttpError } from '@sveltejs/kit';
+import { withoutComments } from '$lib/test-html';
+import { render } from 'svelte/server';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { ADMIN, createFixture, MANAGER, SALES, WAREHOUSE, DRIVER } from '$lib/server/db/fixture';
+import { editMovement, getMovement, recordMovement } from '$lib/server/services/cash';
+import { actions, load } from './+page.server';
+import Page from './+page.svelte';
+
+// The detail reads its «aviso» from the URL.
+const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/caja/1') } }));
+vi.mock('$app/state', () => state);
+
+let db: D1Database;
+
+beforeEach(async () => {
+	({ db } = createFixture());
+	const expense = {
+		direction: 'OUT',
+		description: 'Compra de jabón y desinfectante',
+		payee: 'Almacén Éxito Laureles',
+		payment_method: 'CASH',
+		amount: '$48.500',
+		movement_date: '2026-10-20',
+		notes: ''
+	};
+	await recordMovement(db, expense, MANAGER);
+});
+
+const cookies = { get: () => undefined, set: () => {}, delete: () => {} };
+
+function eventFor(fields: object = {}, { user = MANAGER, id = '1' } = {}) {
+	const body = new URLSearchParams(fields as Record<string, string>);
+	return {
+		cookies,
+		locals: { user },
+		params: { id },
+		platform: { env: { DB: db } },
+		url: new URL(`http://localhost/caja/${id}`),
+		request: new Request(`http://localhost/caja/${id}?/agregarNota`, { method: 'POST', body })
+	};
+}
+
+async function screenOf(form: unknown = null): Promise<string> {
+	const data = await load(eventFor() as never);
+	return withoutComments(render(Page, { props: { data, form } as never }).body);
+}
+
+test("the movement's detail has «Agregar nota» in its «…» and «Notas internas» after the detail list", async () => {
+	const empty = await screenOf();
+	expect(empty).toContain('Notas internas (0)');
+	const added = await actions.agregarNota(eventFor({ text: 'Con IVA' }) as never);
+	expect(added).toEqual({ noteAdded: true });
+	const html = await screenOf(added);
+	expect(html).toContain('Notas internas (1)');
+	expect(html).toMatch(/Con IVA[\s\S]*manager · [^<]*·\s*<button[^>]*>\s*Cambiar/);
+	const list = html.indexOf('class="detail-list"');
+	expect(list).toBeGreaterThan(-1);
+	expect(html.indexOf('Notas internas', list)).toBeGreaterThan(list);
+	// The movement is the page's: the dialog posts no id of its own.
+	expect(html).not.toContain('name="id"');
+});
+
+test("a blank nota is the dialog's message; a nota is changed by its author", async () => {
+	expect(await actions.agregarNota(eventFor({ text: ' ' }) as never)).toMatchObject({
+		status: 400,
+		data: { addNoteMessage: 'Escribe la nota' }
+	});
+	expect(await actions.agregarNota(eventFor({ text: 'Nota' }, { id: '9' }) as never)).toMatchObject(
+		{
+			status: 400,
+			data: { addNoteMessage: 'Ese movimiento no existe' }
+		}
+	);
+	await actions.agregarNota(eventFor({ text: 'Con IVA' }) as never);
+	const [note] = (await getMovement(db, 1, MANAGER))?.notes ?? [];
+	const changed = { note_id: String(note.id), text: 'Con IVA del 19%' };
+	expect(await actions.cambiarNota(eventFor(changed) as never)).toEqual({ noteChanged: true });
+	expect((await getMovement(db, 1, MANAGER))?.notes[0].text).toBe('Con IVA del 19%');
+});
+
+test('only MANAGER and ADMIN open a movement or add its notas; a missing one is a 404', async () => {
+	for (const user of [SALES, WAREHOUSE, DRIVER]) {
+		for (const call of [load, actions.agregarNota]) {
+			const thrown = Promise.resolve().then(() =>
+				call(eventFor({ text: 'Nota' }, { user }) as never)
+			);
+			expect(isHttpError(await thrown.catch((error: unknown) => error), 403)).toBe(true);
+		}
+	}
+	expect((await getMovement(db, 1, MANAGER))?.notes).toEqual([]);
+	const missing = Promise.resolve().then(() => load(eventFor({}, { id: '9' }) as never));
+	const thrown = await missing.catch((error: unknown) => error);
+	expect(isHttpError(thrown, 404) && thrown.body.message).toBe('Ese movimiento no existe');
+});
+
+test('a movement just recorded says so and offers its receipt; one just edited says so', async () => {
+	state.page.url = new URL('http://localhost/caja/1?aviso=registrado');
+	const recorded = await screenOf();
+	expect(recorded).toContain('Movimiento registrado con éxito');
+	expect(recorded).toMatch(
+		/<a[^>]*href="\/caja\/comprobante\?movimiento=1"[^>]*>\s*Imprimir comprobante de egreso/
+	);
+	state.page.url = new URL('http://localhost/caja/1?aviso=editado');
+	expect(await screenOf()).toContain('Movimiento editado con éxito');
+	state.page.url = new URL('http://localhost/caja/1');
+});
+
+test("the movement's «…» offers «Editar»; once edited, its detail says who edited it and when", async () => {
+	const before = await screenOf();
+	expect(before).toContain('href="/caja/editar?movimiento=1"');
+	expect(before).toContain('href="/caja/comprobante?movimiento=1"');
+	expect(before).not.toContain('Editado ·');
+	const edit = {
+		id: '1',
+		payment_method: 'CASH',
+		amount: '$48.000',
+		movement_date: '2026-10-20',
+		description: 'Compra de jabón y desinfectante',
+		payee: 'Almacén Éxito Laureles',
+		reason: 'Era otro valor'
+	};
+	expect(await editMovement(db, edit, ADMIN)).toMatchObject({ ok: true });
+	expect(await screenOf()).toMatch(/Editado · admin · [^<]*\d/);
+});

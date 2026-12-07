@@ -1045,26 +1045,15 @@ export async function editMovement(
 	return { ok: true, id: movement.id };
 }
 
-/** Pesos as people type them, $45.000: only the digits count. */
-export const typedPesosSchema = z
-	.string()
-	.transform((value) => value.replace(/\D/g, ''))
-	.pipe(z.string().min(1))
-	.transform(Number);
-
+// A key the book no longer filters by, remembered or bookmarked, is dropped, not refused.
 const cashBookFiltersSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
-	// Several at once, `?concepto=` repeated: a profit-and-loss line sums more than one.
+	// Off the screen: only a profit-and-loss line opens the book on its concepts, `?concepto=`
+	// repeated, as a line sums more than one.
 	concepts: z
 		.preprocess((value) => [value ?? []].flat(), z.array(z.unknown()))
 		.transform((values) => CASH_CONCEPTS.filter((concept) => values.includes(concept))),
-	method: optional(z.enum(PAYMENT_METHODS)),
-	direction: optional(z.enum(DIRECTIONS)),
-	employee: optional(z.string().trim().min(1)),
-	order: optional(typedPesosSchema), // the order number, typed as #1043
-	min: optional(typedPesosSchema),
-	max: optional(typedPesosSchema),
 	text: optional(z.string().trim().min(1))
 });
 
@@ -1112,17 +1101,6 @@ function textClause(pattern: string): Clause {
 	};
 }
 
-// The movements paying an employee whose name contains the text: a subquery, not a join.
-function employeeClause(pattern: string): Clause {
-	return {
-		sql: `cash_movements.entity_type = 'PAYROLL_RUN' and cash_movements.entity_id in (
-			select payroll_runs.id from payroll_runs join employees on employees.id = payroll_runs.employee_id
-			join contacts on contacts.id = employees.contact_id
-			where contacts.full_name like ? escape '\\')`,
-		params: [pattern]
-	};
-}
-
 // One clause per filter, each narrowing on its own. No joins: the totals stay one SUM over the table.
 const CLAUSES: ((filters: CashBookFilters) => Clause | null)[] = [
 	({ from, to }) => ({ sql: 'cash_movements.movement_date between ? and ?', params: [from, to] }),
@@ -1133,25 +1111,6 @@ const CLAUSES: ((filters: CashBookFilters) => Clause | null)[] = [
 					sql: `cash_movements.concept in (${concepts.map(() => '?').join(', ')})`,
 					params: concepts
 				},
-	({ method }) => (method ? { sql: 'cash_movements.payment_method = ?', params: [method] } : null),
-	({ direction }) => {
-		if (undefined === direction) {
-			return null;
-		}
-		return { sql: `cash_movements.amount ${'IN' === direction ? '>' : '<'} 0`, params: [] };
-	},
-	({ employee }) => (employee ? employeeClause(containing(employee)) : null),
-	({ order }) =>
-		undefined === order
-			? null
-			: {
-					sql: "cash_movements.entity_type = 'ORDER' and cash_movements.entity_id = ?",
-					params: [order]
-				},
-	({ min }) =>
-		undefined === min ? null : { sql: 'abs(cash_movements.amount) >= ?', params: [min] },
-	({ max }) =>
-		undefined === max ? null : { sql: 'abs(cash_movements.amount) <= ?', params: [max] },
 	({ text }) => (text ? textClause(containing(text)) : null)
 ];
 

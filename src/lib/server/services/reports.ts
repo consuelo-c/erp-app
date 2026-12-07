@@ -472,7 +472,7 @@ const profitAndLossSchema = z.object({
 	to: optional(z.iso.date())
 });
 
-// Each line of the P&L and the concepts it sums: the page links each line to Movimientos caja
+// Each line of the P&L and the concepts it sums: the page links each line to Caja
 // filtered by these, so the report and the book can't disagree on what a line holds.
 const PROFIT_AND_LOSS_CONCEPTS = {
 	collected: ['INSTALLMENT', 'INSTALLMENT_REFUND', 'CANCELLATION_FEE'],
@@ -700,7 +700,7 @@ function expensesOf(sumOf: SumOf, payrollWeeks: number): ProfitAndLoss['expenses
 
 /**
  * Pérdidas y ganancias: what came in and went out in the period, on cash and by movement date so
- * it matches Movimientos caja, and apart from the result, what was sold for events in it and what
+ * it matches Caja, and apart from the result, what was sold for events in it and what
  * incidents cost.
  */
 export async function getProfitAndLoss(

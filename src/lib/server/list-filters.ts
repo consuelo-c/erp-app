@@ -15,7 +15,7 @@ const LISTS = [
 	'auditoria'
 ] as const;
 
-// A notice or an open movement: where the list was opened, not how it's filtered.
+// A notice, or an old link's movement: where the list was opened, not how it's filtered.
 const TRANSIENT = new Set(['guardado', 'aviso', 'movimiento']);
 
 const DISPATCH_DAY_COOKIE = 'filters_despachos';

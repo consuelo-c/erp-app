@@ -11,7 +11,7 @@
 	import type { CashConcept } from '$lib/server/services/cash';
 	import type { PageProps } from './$types';
 
-	// The period's money in and out, on cash like Movimientos caja, each line opening the book on
+	// The period's money in and out, on cash like Caja, each line opening the book on
 	// its own concepts; and apart from the result, Vendido and Pérdidas. A desktop puts the tiles on
 	// top and Vendido and Pérdidas beside; a phone puts the Resultado card on top and both under
 	// «Aparte del resultado».
@@ -122,7 +122,7 @@
 		</Field>
 	</form>
 	<p class="meta period desktop-only">
-		{formatPeriod(report.from, report.to)} · por fecha del movimiento, como Movimientos caja
+		{formatPeriod(report.from, report.to)} · por fecha del movimiento, como Caja
 	</p>
 
 	<div class="report">
@@ -177,7 +177,7 @@
 					</li>
 				</ul>
 				<p class="meta result__note">
-					Ingresos − gastos. Solo dinero que entró o salió: cuadra con Movimientos caja.
+					Ingresos − gastos. Solo dinero que entró o salió: cuadra con Caja.
 				</p>
 			</div>
 

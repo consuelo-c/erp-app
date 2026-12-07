@@ -24,9 +24,9 @@ test('ADMIN sees the whole tree, in its order', () => {
 		'Pedidos: Cotizaciones',
 		'Productos/Inventario: Nuevo conteo, Confirmar conteo',
 		'Contactos',
-		'Pagos/Efectivo: Cuentas de cobro, Movimiento, Efectivo por entregar',
+		'Pagos/Efectivo: Cuentas de cobro, Caja, Efectivo por entregar',
 		'Nómina: Nómina, Horas, Logins',
-		'Reportes: Planilla horas, Movimientos caja, Entregas de efectivo, Pérdidas y ganancias, Subalquiler, Alistar (Prod por fecha), Auditoría',
+		'Reportes: Planilla horas, Entregas de efectivo, Pérdidas y ganancias, Subalquiler, Alistar (Prod por fecha), Auditoría',
 		'Configuración: Nómina, Festivos, Ayuda, Términos, Etiquetas',
 		'Ayuda'
 	]);
@@ -96,7 +96,8 @@ test('the most specific path is the current page', () => {
 	const menu = getMenu(['ADMIN']);
 	expect(findCurrentHref(menu, '/horas/equipo')).toBe('/horas/equipo');
 	expect(findCurrentHref(menu, '/horas/empleado')).toBe('/horas');
-	expect(findCurrentHref(menu, '/caja/registrar')).toBe('/caja/registrar');
+	expect(findCurrentHref(menu, '/caja/registrar')).toBe('/caja');
+	expect(findCurrentHref(menu, '/caja/7')).toBe('/caja');
 	expect(findCurrentHref(menu, '/caja')).toBe('/caja');
 	expect(findCurrentHref(menu, '/inventario/revisar/3')).toBe('/inventario/revisar');
 	expect(findCurrentHref(menu, '/configuracion/nomina')).toBe('/configuracion/nomina');
@@ -151,7 +152,7 @@ test('the parent holding the current page is the one whose pages list it', () =>
 	expect(parentOf('/pedidos')).toBe('Pedidos');
 	expect(parentOf('/personal/7')).toBe('Nómina');
 	expect(parentOf('/configuracion/nomina')).toBe('Configuración');
-	expect(parentOf('/caja')).toBe('Reportes');
+	expect(parentOf('/caja')).toBe('Pagos/Efectivo');
 	expect(parentOf('/horas/equipo')).toBe('Reportes');
 	expect(parentOf('/contactos')).toBe('Contactos');
 	expect(parentOf('/despachos/4')).toBe('Despachos');
@@ -212,7 +213,7 @@ test('the no-permission screen is titled by the menu page that holds the path', 
 	expect(findPageLabel('/productos')).toBe('Productos');
 	expect(findPageLabel('/pedidos/3')).toBe('Pedidos');
 	expect(findPageLabel('/cotizaciones')).toBe('Cotizaciones');
-	expect(findPageLabel('/caja/registrar')).toBe('Movimiento');
+	expect(findPageLabel('/caja/registrar')).toBe('Caja');
 	expect(findPageLabel('/horas/equipo')).toBe('Planilla horas');
 	expect(findPageLabel('/configuracion/nomina')).toBe('Nómina');
 	expect(findPageLabel('/')).toBeUndefined();
@@ -246,7 +247,7 @@ test('Pagos/Efectivo › «Efectivo por entregar» is for every role but the war
 	expect(driver.find(({ label }) => 'Pagos/Efectivo' === label)?.href).toBe('/efectivo');
 	expect(findPageLabel('/efectivo')).toBe('Efectivo por entregar');
 	expect(findPageLabel('/efectivo/7')).toBe('Efectivo por entregar');
-	expect(findPageLabel('/caja')).toBe('Movimientos caja');
+	expect(findPageLabel('/caja')).toBe('Caja');
 	expect(findPageLabel('/reportes/auditoria')).toBe('Auditoría');
 	expect(findPageLabel('/reportes/perdidas-y-ganancias')).toBe('Pérdidas y ganancias');
 	expect(findPageLabel('/reportes/subalquiler')).toBe('Subalquiler');

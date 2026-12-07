@@ -1059,8 +1059,6 @@ test("the cash book lists a cuenta's payment as one row per order, each naming t
 		{ amount: 500000, receivableId: id, orderId: second },
 		{ id: movementId, amount: 860000, receivableId: id, orderId: first }
 	]);
-	const byOrder = await getCashBook(db, { ...period, order: String(first) }, MANAGER);
-	expect(byOrder.entries).toMatchObject([{ id: movementId }]);
 	const own = await fixture.payment(ORDER_C);
 	expect((await getMovement(db, own, MANAGER))?.receivableId).toBeNull();
 });

@@ -31,9 +31,7 @@
 	const receipt = $derived(
 		`${isInflow ? 'Recibo de caja' : 'Comprobante de egreso'} # ${formatReceiptNumber(movement.receiptNumber)}`
 	);
-	const backHref = $derived(
-		`${resolve('/(app)/caja')}?${new URLSearchParams({ movimiento: String(movement.id) })}`
-	);
+	const backHref = $derived(resolve('/(app)/caja/[id]', { id: String(movement.id) }));
 </script>
 
 <svelte:head>

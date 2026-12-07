@@ -37,8 +37,10 @@
 				label: 'Volver a la cuenta de cobro'
 			};
 		}
-		const query = new URLSearchParams({ movimiento: String(movement.id) });
-		return { href: `${resolve('/(app)/caja')}?${query}`, label: 'Volver al movimiento' };
+		return {
+			href: resolve('/(app)/caja/[id]', { id: String(movement.id) }),
+			label: 'Volver al movimiento'
+		};
 	});
 	// A PAYROLL movement names its week; a standalone one, its description.
 	const concept = $derived(

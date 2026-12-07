@@ -191,21 +191,27 @@ test("by default the book shows this month's movements, newest first, with link 
 	});
 });
 
-test('each filter narrows the book on its own', async () => {
+test('the book narrows by its period and by the payee or description', async () => {
 	await seedBook();
 	expect(await bookIds({ from: '2026-09-01', to: '2026-09-30' })).toEqual([2]);
-	expect(await bookIds({ concepts: 'PAYROLL' })).toEqual([4, 3]);
-	expect(await bookIds({ method: 'CASH' })).toEqual([5, 1]);
-	expect(await bookIds({ direction: 'IN' })).toEqual([5]);
-	expect(await bookIds({ direction: 'OUT' })).toEqual([4, 3, 1]);
-	expect(await bookIds({ employee: 'ana pé' })).toEqual([3]);
-	expect(await bookIds({ min: '$100.000', max: '400.000' })).toEqual([4, 5]);
 	// The free text looks in the payee and the description, never in the notas.
 	expect(await bookIds({ text: 'gloria' })).toEqual([1]);
 	expect(await bookIds({ text: 'jabón' })).toEqual([1]);
+	expect(await bookIds({ text: 'sillas' })).toEqual([5]);
 	await addNote(db, { subject: 'CASH_MOVEMENT', id: 5, text: 'Pagó con jabón' }, MANAGER);
 	expect(await bookIds({ text: 'jabón' })).toEqual([1]);
 	expect(await bookIds({ text: '%' })).toEqual([]);
+});
+
+test('a remembered filter the book no longer has narrows nothing', async () => {
+	await seedBook();
+	const stale = { method: 'CASH', direction: 'IN', employee: 'ana', order: '#1', min: '1' };
+	expect(await bookIds(stale)).toEqual([4, 3, 5, 1]);
+	expect((await getCashBook(db, stale, MANAGER)).filters).toEqual({
+		from: '2026-10-01',
+		to: '2026-10-31',
+		concepts: []
+	});
 });
 
 // A «Pago» by transfer through the order's payment entry.
@@ -213,16 +219,13 @@ async function installment(orderId: number, amount = '500.000'): Promise<void> {
 	await fixture.payment(orderId, { payment_method: 'TRANSFER', amount });
 }
 
-test('an order movement links to its order, which narrows the book and its totals', async () => {
+test('an order movement links to its order', async () => {
 	const orderId = await fixture.order();
 	await record(income);
 	await installment(orderId);
-	await installment(await fixture.order(), '300.000');
-	const book = await getCashBook(db, { order: `#${orderId}` }, MANAGER);
-	expect(book.entries).toMatchObject([{ id: 2, orderId, weekNumber: null }]);
-	expect(book.totals).toEqual({ inflow: 500000, outflow: 0, net: 500000 });
+	const book = await getCashBook(db, {}, MANAGER);
+	expect(book.entries).toMatchObject([{ id: 2, orderId, weekNumber: null }, { id: 1 }]);
 	expect((await getMovement(db, 1, MANAGER))?.orderId).toBeNull();
-	expect(await bookIds({ order: 'nada' })).toEqual([3, 2, 1]);
 });
 
 test("SALES prints an order movement's receipt, never a standalone one's", async () => {
@@ -244,7 +247,7 @@ test("SALES prints an order movement's receipt, never a standalone one's", async
 
 test('a tampered filter is ignored, not an error', async () => {
 	await seedBook();
-	expect(await bookIds({ concepts: 'BOGUS', from: 'ayer', min: 'mucho' })).toEqual([4, 3, 5, 1]);
+	expect(await bookIds({ concepts: 'BOGUS', from: 'ayer' })).toEqual([4, 3, 5, 1]);
 });
 
 test('the three totals follow the filters, and net is in minus out', async () => {
