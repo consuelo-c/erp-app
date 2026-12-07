@@ -216,12 +216,15 @@ test('one document per contact, never typed as an automatic one', async () => {
 
 const DOCUMENT_REQUIRED = { ok: false, errors: { document_id: 'Escribe la cédula o NIT' } };
 
-test('Contactos never creates a contact without a real document', async () => {
-	for (const documentId of [undefined, '', ' . - ']) {
-		const typed = { ...luzMarina, document_id: documentId };
-		expect(await createContact(db, typed, MANAGER)).toMatchObject(DOCUMENT_REQUIRED);
+test('a blank document saves a new contact with an automatic one, as «Cliente nuevo» does', async () => {
+	for (const [index, documentId] of [undefined, '', ' . - '].entries()) {
+		const typed = { ...luzMarina, phone: `310 442 889${index}`, document_id: documentId };
+		const created = await createContact(db, typed, SALES);
+		expect(created).toMatchObject({ ok: true });
+		const saved = await getContact(db, (created as { id: number }).id, SALES);
+		expect(saved?.documentId).toMatch(/^@[0-9A-HJKMNP-TV-Z]{8}$/);
+		expect(saved).toMatchObject({ hasAutoDocument: true });
 	}
-	expect(database.prepare('select count(*) as count from contacts').get()).toEqual({ count: 0 });
 });
 
 /** A contact as «Cliente nuevo» on the order form leaves it: an automatic document. */
@@ -237,23 +240,29 @@ async function newClient(): Promise<{ id: number; automatic: string }> {
 	return { id: inserted.meta.last_row_id, automatic };
 }
 
-test('Contactos never saves an edit that leaves the document empty or still automatic', async () => {
+test('a blank document keeps the automatic one on edit; a real one is never blanked', async () => {
 	const { id, automatic } = await newClient();
 	expect(await getContact(db, id, SALES)).toMatchObject({ hasAutoDocument: true });
-	for (const documentId of ['', automatic]) {
-		for (const actor of [SALES, MANAGER]) {
-			const typed = { ...luzMarina, document_id: documentId, id };
-			expect(await updateContact(db, typed, actor)).toMatchObject(
-				'' === documentId
-					? DOCUMENT_REQUIRED
-					: { ok: false, errors: { document_id: expect.stringContaining('automático') } }
-			);
-		}
+	for (const actor of [SALES, MANAGER]) {
+		const typed = { ...luzMarina, full_name: 'Luz Marina R.', document_id: '', id };
+		expect(await updateContact(db, typed, actor)).toEqual({ ok: true, id });
+		expect(await getContact(db, id, actor)).toMatchObject({
+			fullName: 'Luz Marina R.',
+			documentId: automatic,
+			hasAutoDocument: true
+		});
+		const retyped = { ...luzMarina, document_id: automatic, id };
+		expect(await updateContact(db, retyped, actor)).toMatchObject({
+			ok: false,
+			errors: { document_id: expect.stringContaining('automático') }
+		});
 	}
 	const real = await fixture.contact({ ...luzMarina, document_id: '1036452118' });
-	expect(
-		await updateContact(db, { ...luzMarina, document_id: '', id: real }, MANAGER)
-	).toMatchObject(DOCUMENT_REQUIRED);
+	for (const actor of [SALES, MANAGER]) {
+		expect(
+			await updateContact(db, { ...luzMarina, document_id: '', id: real }, actor)
+		).toMatchObject(DOCUMENT_REQUIRED);
+	}
 	expect((await getContact(db, real, MANAGER))?.documentId).toBe('1036452118');
 });
 

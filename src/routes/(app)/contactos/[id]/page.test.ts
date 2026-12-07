@@ -71,6 +71,19 @@ test('saving the form still redirects to Contactos', async () => {
 	expect(isRedirect(saved) && saved.location).toBe('/contactos?guardado');
 });
 
+test('blanking a real «Cédula o NIT» is refused on the field, the form kept', async () => {
+	const id = await fixture.contact({ full_name: 'Luz Marina Restrepo', document_id: '1036452118' });
+	const fields = { full_name: 'Luz Marina R.', document_id: '' };
+	const refused = await actions.guardar(eventFor(id, fields, MANAGER) as never);
+	expect(refused).toMatchObject({
+		status: 400,
+		data: { errors: { document_id: 'Escribe la cédula o NIT' } }
+	});
+	const html = await screenOf(id, (refused as { data: unknown }).data);
+	expect(html).toContain('Escribe la cédula o NIT');
+	expect(html).toContain('value="Luz Marina R."');
+});
+
 test("WAREHOUSE and DRIVER may not read or add a contact's notas", async () => {
 	const id = await fixture.contact();
 	for (const user of [WAREHOUSE, DRIVER]) {

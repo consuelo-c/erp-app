@@ -61,3 +61,23 @@ test('only a new contact takes «Nota», its first nota; neither form has «Nota
 	expect(edited).not.toContain('name="note"');
 	expect(edited).not.toContain('name="notes"');
 });
+
+function documentInputOf(body: string): string {
+	return body.match(/<input[^>]*name="document_id"[^>]*>/)?.[0] ?? '';
+}
+
+test('«Cédula o NIT» is optional: blank, a new contact gets an automatic one', () => {
+	for (const canEditLockedFields of [true, false]) {
+		const body = renderForm({ contact: null, canEditLockedFields });
+		expect(documentInputOf(body)).not.toContain('required');
+		expect(body).toContain('Si lo dejas vacío, se guarda uno automático.');
+	}
+});
+
+test('a contact with an automatic document keeps it when the field is left blank', () => {
+	const automatic = { ...contact, documentId: '@7K2M9QXA', hasAutoDocument: true };
+	const body = renderForm({ contact: automatic, canEditLockedFields: true });
+	expect(documentInputOf(body)).not.toContain('value="@7K2M9QXA"');
+	expect(body).toContain('Tiene uno automático, @7K2M9QXA: si lo dejas vacío, lo conserva.');
+	expect(body).not.toContain('para guardar');
+});
