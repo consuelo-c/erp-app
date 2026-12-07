@@ -18,6 +18,10 @@ export const POLICIES = {
 	paymentReceipts: ['ADMIN', 'MANAGER', 'SALES'],
 	// The drawer: their cash is already the company's, so they have no tab.
 	managesCash: ['ADMIN', 'MANAGER'],
+	// Caja's book and a movement's detail and notas; recording, editing and offsetting stay the drawer's.
+	readsCashBook: ['ADMIN', 'MANAGER', 'SALES'],
+	// The book's Entradas, Salidas and Neto: what the company made.
+	cashBookTotals: ['ADMIN', 'MANAGER'],
 	// Fixing a typo on a recorded movement in place, instead of offsetting and re-recording it.
 	editsMovements: ['ADMIN', 'MANAGER'],
 	// The roles that take cash for the company: the warehouse never does.

@@ -67,7 +67,7 @@ const MENU: MenuParent[] = [
 		icon: 'wallet',
 		children: [
 			{ label: 'Cuentas de cobro', href: resolve('/cuentas-de-cobro'), policy: 'receivables' },
-			{ label: 'Caja', href: resolve('/caja'), policy: 'managesCash' },
+			{ label: 'Caja', href: resolve('/caja'), policy: 'readsCashBook' },
 			{ label: 'Efectivo por entregar', href: resolve('/efectivo'), policy: 'readsCashTab' }
 		]
 	},

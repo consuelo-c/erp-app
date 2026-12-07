@@ -22,7 +22,6 @@
 	const totals = $derived(data.book.totals);
 
 	const period = $derived(formatPeriod(filters.from, filters.to));
-	const net = $derived(formatBalance(totals.net));
 
 	// The link: the cuenta de cobro whose payment it's part of, else the order it belongs to, the
 	// payroll week it pays, or a standalone movement's party.
@@ -75,21 +74,24 @@
 		{1 === entries.length ? 'movimiento' : 'movimientos'} · {period}
 	</p>
 
-	<!-- The period's net, not a cash balance: it mixes cash with transfers. -->
-	<div class="stat-grid">
-		<div class="stat stat--income">
-			<div class="stat__label">Entradas</div>
-			<div class="stat__value">{formatPesos(totals.inflow)}</div>
+	<!-- The period's net, not a cash balance: it mixes cash with transfers. Only for the roles that
+	     see what the company made. -->
+	{#if totals}
+		<div class="stat-grid">
+			<div class="stat stat--income">
+				<div class="stat__label">Entradas</div>
+				<div class="stat__value">{formatPesos(totals.inflow)}</div>
+			</div>
+			<div class="stat stat--expense">
+				<div class="stat__label">Salidas</div>
+				<div class="stat__value">{formatPesos(totals.outflow)}</div>
+			</div>
+			<div class="stat">
+				<div class="stat__label">Neto</div>
+				<div class="stat__value">{formatBalance(totals.net)}</div>
+			</div>
 		</div>
-		<div class="stat stat--expense">
-			<div class="stat__label">Salidas</div>
-			<div class="stat__value">{formatPesos(totals.outflow)}</div>
-		</div>
-		<div class="stat">
-			<div class="stat__label">Neto</div>
-			<div class="stat__value">{net}</div>
-		</div>
-	</div>
+	{/if}
 
 	{#if 0 === entries.length}
 		<div class="empty">
@@ -185,9 +187,11 @@
 		</table>
 	{/if}
 
-	<div class="screen__action">
-		<Button href={resolve('/(app)/caja/registrar')}>Registrar</Button>
-	</div>
+	{#if data.canRecord}
+		<div class="screen__action">
+			<Button href={resolve('/(app)/caja/registrar')}>Registrar</Button>
+		</div>
+	{/if}
 </Screen>
 
 <style>
@@ -306,10 +310,6 @@
 
 		.table.desktop-only {
 			display: table;
-		}
-
-		.stat-grid {
-			max-width: 560px;
 		}
 	}
 </style>

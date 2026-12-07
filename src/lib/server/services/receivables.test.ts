@@ -1105,8 +1105,6 @@ test("SALES can't offset a cuenta's payment: Caja's money out stays the manager'
 	};
 	const caught = await recordOffset(db, offset, SALES).catch((error) => error);
 	expect(isHttpError(caught, 403)).toBe(true);
-	const book = await getCashBook(db, {}, SALES).catch((error) => error);
-	expect(isHttpError(book, 403)).toBe(true);
 });
 
 test("correcting any movement of a cuenta's payment offsets all of them in one batch, each keeping its link", async () => {

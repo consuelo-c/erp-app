@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
+import { hasAnyRole, requireRole } from '$lib/server/actor';
 import { rememberFilters } from '$lib/server/list-filters';
 import { getDb } from '$lib/server/platform';
 import { getCashBook } from '$lib/server/services/cash';
@@ -11,7 +11,7 @@ import type { PageServerLoad } from './$types';
 // (this month by default) and `?texto=`. `?concepto=`, repeated, has no field: a profit-and-loss
 // line opens the book on its concepts.
 export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
-	requireRole(locals.user, POLICIES.managesCash);
+	requireRole(locals.user, POLICIES.readsCashBook);
 	const params = url.searchParams;
 	// A movement used to open over the book: an old link opens its own page.
 	const movementId = params.get('movimiento') ?? '';
@@ -25,5 +25,8 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 		concepts: params.getAll('concepto'),
 		text: params.get('texto')
 	};
-	return { book: await getCashBook(getDb(platform), input, locals.user) };
+	return {
+		book: await getCashBook(getDb(platform), input, locals.user),
+		canRecord: hasAnyRole(locals.user, POLICIES.managesCash)
+	};
 };

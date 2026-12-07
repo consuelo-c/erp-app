@@ -64,7 +64,7 @@
 		if (null !== movement.orderId) {
 			return resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) });
 		}
-		if (movement.settlement) {
+		if (movement.settlement && data.canOpenPayroll) {
 			const query = new URLSearchParams({
 				empleado: String(movement.settlement.employeeId),
 				semana: movement.settlement.periodStart
@@ -74,8 +74,7 @@
 		return undefined;
 	});
 
-	// An offsetting movement is never offset, and a movement is offset at most once.
-	const isReversible = $derived(null === movement.reverses && null === movement.reversedBy);
+	const canOffset = $derived(null === movement.allows.offset);
 
 	// Why an edit only takes the text, when «Fecha», method and amount are all locked.
 	const textOnlyReason = $derived.by(() => {
@@ -88,10 +87,14 @@
 	});
 
 	const menuActions: (MenuAction | false)[] = $derived([
-		{ label: printReceiptLabel, icon: 'printer', href: receiptHref },
+		null === movement.allows.print && {
+			label: printReceiptLabel,
+			icon: 'printer',
+			href: receiptHref
+		},
 		null === movement.allows.edit && { label: 'Editar', icon: 'edit', href: editHref },
 		undefined !== originHref && { label: 'Ver origen', icon: 'external-link', href: originHref },
-		isReversible && {
+		canOffset && {
 			label: 'Registrar movimiento contrario',
 			icon: 'repeat',
 			href: `${resolve('/(app)/caja/registrar')}?${new URLSearchParams({ corrige: id })}`
@@ -192,7 +195,7 @@
 	{/if}
 	{#if null === movement.allows.edit && textOnlyReason}
 		<p class="note">{textOnlyReason}</p>
-	{:else if isReversible}
+	{:else if null === movement.allows.edit && canOffset}
 		<p class="note">
 			«Editar» corrige un error de digitación. Para corregir el concepto o el origen, registra el
 			movimiento contrario.

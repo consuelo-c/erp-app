@@ -269,10 +269,37 @@ test('the three totals follow the filters, and net is in minus out', async () =>
 	});
 });
 
-test('only MANAGER and ADMIN open the cash book', async () => {
-	for (const role of ['SALES', 'WAREHOUSE', 'DRIVER'] as const) {
+test('SALES opens the cash book without its totals; the warehouse and the driver never open it', async () => {
+	await seedBook();
+	const book = await getCashBook(db, {}, SALES);
+	expect(book.entries.map((entry) => entry.id)).toEqual([4, 3, 5, 1]);
+	expect(book.totals).toBeNull();
+	expect((await getCashBook(db, {}, ADMIN)).totals).not.toBeNull();
+	for (const role of ['WAREHOUSE', 'DRIVER'] as const) {
 		const actor = actorWith(role);
 		await expect(getCashBook(db, {}, actor)).rejects.toSatisfy((thrown) =>
+			isHttpError(thrown, 403)
+		);
+	}
+});
+
+test("SALES opens a movement's detail, but edits, offsets and prints a standalone one's receipt only as the manager does", async () => {
+	const orderId = await fixture.order();
+	await record(income);
+	await installment(orderId);
+	expect((await getMovement(db, 1, SALES))?.allows).toEqual({
+		edit: expect.any(String),
+		offset: expect.any(String),
+		print: expect.any(String)
+	});
+	expect((await getMovement(db, 2, SALES))?.allows).toMatchObject({ print: null });
+	expect((await getMovement(db, 1, MANAGER))?.allows).toEqual({
+		edit: null,
+		offset: null,
+		print: null
+	});
+	for (const role of ['WAREHOUSE', 'DRIVER'] as const) {
+		await expect(getMovement(db, 1, actorWith(role))).rejects.toSatisfy((thrown) =>
 			isHttpError(thrown, 403)
 		);
 	}
@@ -295,7 +322,7 @@ test("a movement's detail has what its receipt prints, plus who recorded it and 
 		payee: 'Almacén La Gloria',
 		description: 'Compra de jabón',
 		bankAccount: 'Nequi 300',
-		allows: { edit: null },
+		allows: { edit: null, offset: null, print: null },
 		lockedFields: {},
 		edited: null,
 		notes: [],
@@ -360,12 +387,6 @@ test("a movement's detail carries its notas, newest first; its receipt carries n
 		}
 	]);
 	expect((await getReceipt(db, 1, MANAGER))?.movement).not.toHaveProperty('notes');
-});
-
-test("only MANAGER and ADMIN open a movement's detail", async () => {
-	await record(expense);
-	const actor = SALES;
-	await expect(getMovement(db, 1, actor)).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
 });
 
 test("a movement's receipt carries the company's header from settings", async () => {
@@ -993,9 +1014,10 @@ test("a movement's detail says who may edit it, what an edit can't change and wh
 		amount: expect.stringMatching(/^Ya tiene su movimiento contrario/)
 	};
 	expect(await getMovement(db, 1, ADMIN)).toMatchObject({
-		allows: { edit: null },
+		allows: { edit: null, offset: 'Ese movimiento ya tiene su movimiento contrario.' },
 		lockedFields: locked
 	});
+	expect((await getMovement(db, 2, ADMIN))?.allows.offset).toMatch(/^Un movimiento contrario/);
 	expect((await getMovement(db, 2, MANAGER))?.lockedFields).toMatchObject({
 		amount: expect.stringMatching(/^Es un movimiento contrario/)
 	});

@@ -1,7 +1,7 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
-import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
+import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
 import { recordMovement } from '$lib/server/services/cash';
 import { withoutComments } from '$lib/test-html';
 import * as route from './+page.server';
@@ -38,8 +38,11 @@ function eventFor(search: string, user = MANAGER) {
 	};
 }
 
-async function bookOf(search = '?desde=2026-10-01&hasta=2026-10-31'): Promise<string> {
-	const data = await route.load(eventFor(search) as never);
+async function bookOf(
+	search = '?desde=2026-10-01&hasta=2026-10-31',
+	user = MANAGER
+): Promise<string> {
+	const data = await route.load(eventFor(search, user) as never);
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
@@ -100,9 +103,15 @@ test('an old link to a movement in the book opens its own page', async () => {
 	expect(isRedirect(thrown) && [thrown.status, thrown.location]).toEqual([308, '/caja/2']);
 });
 
-test('only MANAGER and ADMIN open the book', async () => {
-	const thrown = await Promise.resolve()
-		.then(() => route.load(eventFor('', SALES) as never))
-		.catch((error: unknown) => error);
-	expect(isHttpError(thrown, 403)).toBe(true);
+test('SALES opens the book without its totals or «Registrar»; the warehouse and the driver never', async () => {
+	const html = await bookOf(undefined, SALES);
+	expect(html).toContain('href="/caja/1"');
+	expect(html).not.toMatch(/Entradas|Salidas|Neto|stat-grid/);
+	expect(html).not.toContain('href="/caja/registrar"');
+	for (const user of [WAREHOUSE, DRIVER]) {
+		const thrown = await Promise.resolve()
+			.then(() => route.load(eventFor('', user) as never))
+			.catch((error: unknown) => error);
+		expect(isHttpError(thrown, 403)).toBe(true);
+	}
 });

@@ -2,7 +2,6 @@ import { isHttpError } from '@sveltejs/kit';
 import { expect, test } from 'vitest';
 import type { Role } from '$lib/roles';
 import type { Actor } from '$lib/server/actor';
-import { load as loadCashBook } from '../caja/+page.server';
 import { actions as cashEntryActions, load as loadCashEntry } from '../caja/registrar/+page.server';
 import { load as loadList } from './+page.server';
 import { load as loadDetail } from './[id]/+page.server';
@@ -55,8 +54,8 @@ test('SALES opens every /cuentas-de-cobro route, as MANAGER and ADMIN', async ()
 	}
 });
 
-test('SALES still gets the no-permission screen in Caja', async () => {
-	for (const handler of [loadCashBook, loadCashEntry, cashEntryActions.default]) {
+test("SALES still gets the no-permission screen in Caja's entry form", async () => {
+	for (const handler of [loadCashEntry, cashEntryActions.default]) {
 		await expect(run(handler, 'SALES')).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
 	}
 });
