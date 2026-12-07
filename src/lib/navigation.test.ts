@@ -39,7 +39,7 @@ test('each role sees only what it opens; two roles see the union', () => {
 		'Pedidos: Cotizaciones',
 		'Productos/Inventario',
 		'Contactos',
-		'Pagos/Efectivo: Cuentas de cobro, Efectivo por entregar',
+		'Pagos/Efectivo: Cuentas de cobro, Caja, Efectivo por entregar',
 		'Nómina: Horas',
 		'Reportes: Subalquiler, Alistar (Prod por fecha)',
 		'Ayuda'
@@ -108,7 +108,8 @@ test('the most specific path is the current page', () => {
 	expect(findCurrentHref(menu, '/productos/12')).toBe('/productos');
 	expect(findCurrentHref(menu, '/personal/7')).toBe('/personal');
 	expect(findCurrentHref(menu, '/')).toBeUndefined();
-	expect(findCurrentHref(getMenu(['SALES']), '/caja')).toBeUndefined();
+	expect(findCurrentHref(getMenu(['SALES']), '/caja')).toBe('/caja');
+	expect(findCurrentHref(getMenu(['DRIVER']), '/caja')).toBeUndefined();
 });
 
 test('the bar is Despachos · Horas · Alistar · Efectivo; a slot the login cannot open goes', () => {

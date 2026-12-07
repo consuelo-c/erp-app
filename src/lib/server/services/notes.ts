@@ -18,7 +18,7 @@ export const NOTE_SUBJECTS = {
 	PAYROLL_RUN: { table: 'payroll_runs', policy: 'payroll', missing: 'Esa nómina no existe' },
 	CASH_MOVEMENT: {
 		table: 'cash_movements',
-		policy: 'managesCash',
+		policy: 'readsCashBook',
 		missing: 'Ese movimiento no existe'
 	}
 } as const satisfies Record<string, { table: string; policy: Policy; missing: string }>;

@@ -8,7 +8,7 @@ import { getMonthRange, getTodaysDate } from '$lib/datetime';
 import { ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS } from '$lib/orders';
 import { parsePesos } from '$lib/payroll';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
-import { refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
+import { hasAnyRole, refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { containing, optional } from '../query';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
@@ -1251,11 +1251,12 @@ function toDetail(row: DetailRow): MovementDetail {
 type LastEdit = { by: string; at: number };
 
 /**
- * A movement as Caja's detail shows it: whether the actor may edit it and what an edit can't change,
- * who edited it last and when (epoch seconds), and «Notas internas» newest first.
+ * A movement as Caja's detail shows it: whether the actor may edit it, offset it and print its
+ * receipt, what an edit can't change, who edited it last and when (epoch seconds), and «Notas
+ * internas» newest first.
  */
 export type MovementScreen = MovementDetail & {
-	allows: { edit: string | null };
+	allows: { edit: string | null; offset: string | null; print: string | null };
 	lockedFields: LockedFields;
 	edited: LastEdit | null;
 	notes: Note[];
@@ -1267,7 +1268,7 @@ export async function getMovement(
 	input: unknown,
 	actor: Actor | null
 ): Promise<MovementScreen | null> {
-	requireRole(actor, POLICIES.managesCash);
+	requireRole(actor, POLICIES.readsCashBook);
 	const movement = await findDetail(db, input);
 	if (null === movement) {
 		return null;
@@ -1279,10 +1280,23 @@ export async function getMovement(
 	]);
 	return {
 		...movement,
-		allows: { edit: refusedFor(actor, POLICIES.editsMovements, null) },
+		allows: movementAllows(movement, actor),
 		lockedFields: limits.locked,
 		edited,
 		notes
+	};
+}
+
+// What the actor may do with the movement: each by the rule its write refuses with.
+function movementAllows(movement: MovementDetail, actor: Actor): MovementScreen['allows'] {
+	const offset = offsetRefusal({
+		isOffset: null !== movement.reverses,
+		isCorrected: null !== movement.reversedBy
+	});
+	return {
+		edit: refusedFor(actor, POLICIES.editsMovements, null),
+		offset: refusedFor(actor, POLICIES.managesCash, offset),
+		print: refusedFor(actor, receiptPolicy(movement), null)
 	};
 }
 
@@ -1346,11 +1360,16 @@ export async function getReceipt(
 	if (null === movement) {
 		return null;
 	}
-	if (null === movement.orderId && null === movement.receivableId) {
-		requireRole(actor, POLICIES.managesCash);
-	}
+	requireRole(actor, receiptPolicy(movement));
 	const payment = null === movement.receivableId ? null : await findReceiptLines(db, movement.id);
 	return { movement, company, payment };
+}
+
+// Sales prints the receipts of an order's money; a standalone movement's stays the manager's.
+function receiptPolicy(movement: MovementDetail): readonly Role[] {
+	return null === movement.orderId && null === movement.receivableId
+		? POLICIES.managesCash
+		: POLICIES.paymentReceipts;
 }
 
 // A cuenta de cobro's payment is only ever on orders: every line has one.
@@ -1367,17 +1386,23 @@ async function findReceiptLines(
 	return { lines, total: sumAmounts(lines) };
 }
 
-/** Every movement the filters let through, newest first, and the period's three totals. */
+/**
+ * Every movement the filters let through, newest first, and the period's three totals: null for a
+ * role that reads the book but not what the company made.
+ */
 export async function getCashBook(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
-): Promise<{ filters: CashBookFilters; entries: CashBookRow[]; totals: CashBookTotals }> {
-	requireRole(actor, POLICIES.managesCash);
+): Promise<{ filters: CashBookFilters; entries: CashBookRow[]; totals: CashBookTotals | null }> {
+	requireRole(actor, POLICIES.readsCashBook);
 	const month = getMonthRange(getTodaysDate());
 	const parsed = cashBookFiltersSchema.parse(input ?? {});
 	const filters = { ...parsed, from: parsed.from ?? month.start, to: parsed.to ?? month.end };
 	const where = whereClause(filters);
-	const [entries, totals] = await Promise.all([listEntries(db, where), sumTotals(db, where)]);
+	const [entries, totals] = await Promise.all([
+		listEntries(db, where),
+		hasAnyRole(actor, POLICIES.cashBookTotals) ? sumTotals(db, where) : null
+	]);
 	return { filters, entries, totals };
 }

@@ -170,7 +170,7 @@ test("each subject takes its screen's policy: warehouse and driver write on orde
 		['QUOTE', DRIVER],
 		['EMPLOYEE', SALES],
 		['PAYROLL_RUN', SALES],
-		['CASH_MOVEMENT', SALES]
+		['CASH_MOVEMENT', WAREHOUSE]
 	] as const;
 	for (const [subject, actor] of forbidden) {
 		expect(await refusedWith(addNote(db, { subject, id: 1, text: 'x' }, actor))).toBe(403);

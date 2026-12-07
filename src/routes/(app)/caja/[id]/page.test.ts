@@ -43,8 +43,8 @@ function eventFor(fields: object = {}, { user = MANAGER, id = '1' } = {}) {
 	};
 }
 
-async function screenOf(form: unknown = null): Promise<string> {
-	const data = await load(eventFor() as never);
+async function screenOf(form: unknown = null, user = MANAGER, id = '1'): Promise<string> {
+	const data = await load(eventFor({}, { user, id }) as never);
 	return withoutComments(render(Page, { props: { data, form } as never }).body);
 }
 
@@ -81,8 +81,8 @@ test("a blank nota is the dialog's message; a nota is changed by its author", as
 	expect((await getMovement(db, 1, MANAGER))?.notes[0].text).toBe('Con IVA del 19%');
 });
 
-test('only MANAGER and ADMIN open a movement or add its notas; a missing one is a 404', async () => {
-	for (const user of [SALES, WAREHOUSE, DRIVER]) {
+test('the warehouse and the driver never open a movement or add its notas; a missing one is a 404', async () => {
+	for (const user of [WAREHOUSE, DRIVER]) {
 		for (const call of [load, actions.agregarNota]) {
 			const thrown = Promise.resolve().then(() =>
 				call(eventFor({ text: 'Nota' }, { user }) as never)
@@ -143,4 +143,18 @@ test('«Registrar movimiento contrario» and «Ver origen» are in the «…», 
 		new RegExp(`<a[^>]*href="/pedidos/${orderId}"[^>]*>[\\s\\S]*?Ver origen`)
 	);
 	expect(payment).not.toContain('screen__action');
+});
+
+test('SALES opens a movement and adds its notas, but never edits, offsets or prints a standalone one', async () => {
+	const html = await screenOf(null, SALES);
+	expect(html).toContain('Notas internas (0)');
+	expect(html).toContain('Agregar nota');
+	expect(html).not.toMatch(/\/caja\/editar|corrige=|\/caja\/comprobante|«Editar» corrige/);
+	expect(await actions.agregarNota(eventFor({ text: 'Visto' }, { user: SALES }) as never)).toEqual({
+		noteAdded: true
+	});
+	const paymentId = await fixture.payment(await fixture.order());
+	const payment = await screenOf(null, SALES, String(paymentId));
+	expect(payment).toContain(`href="/caja/comprobante?movimiento=${paymentId}"`);
+	expect(payment).toContain('Ver origen');
 });
