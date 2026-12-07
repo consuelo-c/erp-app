@@ -1091,22 +1091,24 @@ test("an order movement's new amount is held to its concept's limit in the money
 	expect(await editMovement(db, dated, MANAGER)).toEqual({ ok: true, id: paid });
 });
 
-test("a billed order's own payment keeps its amount, with Pago's message: the cuenta de cobro carries the balance", async () => {
+test("a billed order's own payment still takes a new amount: Pago's refusals are for new entries, only the concept's limit holds", async () => {
 	const line = [{ product_id: await fixture.product(), qty: 1, unit_price: 100_000 }];
 	const orderId = await fixture.order({ order_items: line });
 	const paid = await fixture.payment(orderId, { amount: '30.000' });
-	const receivableId = await fixture.receivable([orderId]);
-	const billed = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
-	expect((await getMovement(db, paid, MANAGER))?.lockedFields).toEqual({ amount: billed });
+	await fixture.receivable([orderId]);
+	expect((await getMovement(db, paid, MANAGER))?.lockedFields).toEqual({});
 	const edit = {
 		id: String(paid),
 		payment_method: 'CASH',
-		amount: '20.000',
 		movement_date: '2026-10-21',
 		reason: 'Eran veinte mil'
 	};
-	expect(await editMovement(db, edit, MANAGER)).toMatchObject({
+	expect(await editMovement(db, { ...edit, amount: '100.001' }, MANAGER)).toMatchObject({
 		ok: false,
-		errors: { amount: billed }
+		errors: { amount: 'Supera el saldo del pedido ($100.000).' }
+	});
+	expect(await editMovement(db, { ...edit, amount: '20.000' }, MANAGER)).toEqual({
+		ok: true,
+		id: paid
 	});
 });

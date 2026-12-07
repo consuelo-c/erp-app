@@ -669,8 +669,9 @@ type EditLimits = {
 /**
  * The one rule for what an edit can't change on a movement: `editMovement` refuses with it and
  * `getMovement` hands it to the screen and the form. An offset pair stays on the same footing; a
- * payroll payment matches its settlement, a cuenta de cobro's payment its one total, and an order's
- * movement takes no amount its order's Pago would refuse.
+ * payroll payment matches its settlement and a cuenta de cobro's payment its one total. An order's
+ * movement's new amount is held to its concept's limit (`overLimitMessage`), not to the statement's
+ * refusals: those are for new entries.
  */
 async function readEditLimits(db: D1Database, movement: MovementDetail): Promise<EditLimits> {
 	const [conceptMoney, closedOn] = await Promise.all([
@@ -682,7 +683,7 @@ async function readEditLimits(db: D1Database, movement: MovementDetail): Promise
 	if (null !== everyFieldReason) {
 		return { locked: everyFieldLocked(everyFieldReason), ...limits };
 	}
-	const amountReason = fixedAmountLock(movement) ?? conceptMoney?.refusal ?? null;
+	const amountReason = fixedAmountLock(movement);
 	return { locked: null === amountReason ? {} : { amount: amountReason }, ...limits };
 }
 
@@ -695,9 +696,12 @@ function handedOverLock(
 	movement: Pick<MovementDetail, 'method' | 'movementDate'>,
 	closedOn: string | null
 ): string | null {
-	const isHandedOver =
-		null !== closedOn && 'CASH' === movement.method && movement.movementDate <= closedOn;
-	return isHandedOver ? HANDED_OVER_LOCK : null;
+	return isHandedOver(movement.method, movement.movementDate, closedOn) ? HANDED_OVER_LOCK : null;
+}
+
+// The one rule: cash dated on or before the holder's latest entrega or cuadre.
+function isHandedOver(method: PaymentMethod, date: string, closedOn: string | null): boolean {
+	return null !== closedOn && 'CASH' === method && date <= closedOn;
 }
 
 // The order's statement as if the movement had never been recorded: what its new amount is held to.
@@ -752,8 +756,17 @@ function typedValuesOf(movement: MovementDetail): TypedValues {
 		other_method: movement.otherMethod ?? undefined,
 		bank_account: movement.bankAccount ?? undefined,
 		movement_date: movement.movementDate,
-		amount: Math.abs(movement.amount)
+		amount: typedAmount(movement)
 	};
+}
+
+// An amount as typed, always positive; stored, it takes the movement's sign.
+function typedAmount(movement: Pick<MovementDetail, 'amount'>): number {
+	return Math.abs(movement.amount);
+}
+
+function withSignOf(movement: Pick<MovementDetail, 'amount'>, typed: number): number {
+	return Math.sign(movement.amount) * typed;
 }
 
 // The form posts no disabled field: a locked one reads as it is.
@@ -798,24 +811,34 @@ function changedFields(form: EditForm, movement: MovementDetail): LockableField[
 
 // The first locked field the form changes, with its reason; null when it changes none.
 function lockedChange(
-	form: EditForm,
-	{ movement, locked }: { movement: MovementDetail; locked: LockedFields }
+	changed: LockableField[],
+	locked: LockedFields
 ): { field: LockableField; reason: string } | null {
-	const field = changedFields(form, movement).find((name) => undefined !== locked[name]);
-	return undefined === field ? null : { field, reason: locked[field]! };
+	for (const field of changed) {
+		const reason = locked[field];
+		if (undefined !== reason) {
+			return { field, reason };
+		}
+	}
+	return null;
 }
 
 // The new date or method that would put the movement behind its holder's entrega or cuadre: on the
 // tab before or after the edit, with either date on or before it. Its text never counts.
 function handedOverChange(
 	form: EditForm,
-	{ movement, limits }: { movement: MovementDetail; limits: EditLimits }
+	{
+		movement,
+		closedOn,
+		changed
+	}: { movement: MovementDetail; closedOn: string | null; changed: LockableField[] }
 ): LockableField | null {
-	const { closedOn } = limits;
-	const isOnTab = [movement.method, form.payment_method].includes('CASH');
+	const methods = [movement.method, form.payment_method];
 	const dates = [movement.movementDate, form.movement_date];
-	const isBehind = null !== closedOn && dates.some((date) => date <= closedOn);
-	return isOnTab && isBehind ? (changedFields(form, movement)[0] ?? null) : null;
+	const isBehind = methods.some((method) =>
+		dates.some((date) => isHandedOver(method, date, closedOn))
+	);
+	return isBehind ? (changed[0] ?? null) : null;
 }
 
 // Only the detail the method uses: which «Otro» it was, a transfer's bank or account.
@@ -832,16 +855,15 @@ function editedColumns(
 	form: EditForm,
 	{ movement, stored }: { movement: MovementDetail; stored: string }
 ) {
-	const attributes = {
-		...JSON.parse(stored),
+	const attributes = movementAttributesSchema.parse({
+		...readMovementAttributes(stored),
 		description: form.description,
 		...methodDetails(form)
-	};
-	movementAttributesSchema.parse(attributes);
+	});
 	return {
 		movement_date: form.movement_date,
 		payment_method: form.payment_method,
-		amount: Math.sign(movement.amount) * form.amount,
+		amount: withSignOf(movement, form.amount),
 		payee: form.payee ?? null,
 		attributes: JSON.stringify(attributes)
 	};
@@ -857,11 +879,12 @@ function checkedEdit(
 	if (!form.success) {
 		return invalid(form.error);
 	}
-	const change = lockedChange(form.data, { movement, locked });
+	const changed = changedFields(form.data, movement);
+	const change = lockedChange(changed, locked);
 	if (null !== change) {
 		return refusal(change.field, change.reason);
 	}
-	const handedOver = handedOverChange(form.data, { movement, limits });
+	const handedOver = handedOverChange(form.data, { movement, closedOn: limits.closedOn, changed });
 	if (null !== handedOver) {
 		return refusal(handedOver, HANDED_OVER_LOCK);
 	}
@@ -876,7 +899,7 @@ function overLimitMessage(
 	{ movement, limits }: { movement: MovementDetail; limits: EditLimits }
 ): string | null {
 	const { conceptMoney } = limits;
-	const isChanged = form.amount !== Math.abs(movement.amount);
+	const isChanged = form.amount !== typedAmount(movement);
 	if (!isChanged || null === conceptMoney || null === conceptMoney.limit) {
 		return null;
 	}
@@ -891,28 +914,34 @@ type EditableColumns = {
 	attributes: string;
 };
 
-// The row and its `EDITED` event, only the changed columns: none when nothing changed.
+// The row and its `EDITED` event, only the changed columns: none when nothing changed, null when
+// the row is gone.
 async function editStatements(
 	db: D1Database,
 	actor: Actor,
 	{ movement, form }: { movement: MovementDetail; form: EditForm }
-): Promise<D1PreparedStatement[]> {
+): Promise<D1PreparedStatement[] | null> {
 	const current = await db
 		.prepare(
 			'select movement_date, payment_method, amount, payee, attributes from cash_movements where id = ?'
 		)
 		.bind(movement.id)
 		.first<EditableColumns>();
+	if (null === current) {
+		return null;
+	}
 	return auditedUpdate(db, {
 		table: 'cash_movements',
 		entityType: 'CASH_MOVEMENT',
 		actor,
 		id: movement.id,
-		current: current!,
-		changes: editedColumns(form, { movement, stored: current!.attributes }),
+		current,
+		changes: editedColumns(form, { movement, stored: current.attributes }),
 		jsonColumns: ['attributes']
 	});
 }
+
+const MISSING_MOVEMENT = 'Ese movimiento no existe.';
 
 /**
  * Fixes a typo on a recorded movement in place: «Fecha», method, amount, description and payee,
@@ -928,7 +957,7 @@ export async function editMovement(
 	const posted = z.record(z.string(), z.unknown()).catch({}).parse(input);
 	const movement = await findDetail(db, posted.id);
 	if (null === movement) {
-		return messageRefusal('Ese movimiento no existe.');
+		return messageRefusal(MISSING_MOVEMENT);
 	}
 	const limits = await readEditLimits(db, movement);
 	const checked = checkedEdit(posted, { movement, limits });
@@ -936,6 +965,9 @@ export async function editMovement(
 		return checked;
 	}
 	const update = await editStatements(db, actor, { movement, form: checked.form });
+	if (null === update) {
+		return messageRefusal(MISSING_MOVEMENT);
+	}
 	if (0 === update.length) {
 		return messageRefusal('No cambiaste ningún campo.');
 	}
@@ -1187,6 +1219,9 @@ function toDetail(row: DetailRow): MovementDetail {
 	};
 }
 
+/** Who edited a movement last, and when: epoch seconds. */
+type LastEdit = { by: string; at: number };
+
 /**
  * A movement as Caja's detail shows it: whether the actor may edit it and what an edit can't change,
  * who edited it last and when (epoch seconds), and «Notas internas» newest first.
@@ -1194,7 +1229,7 @@ function toDetail(row: DetailRow): MovementDetail {
 export type MovementScreen = MovementDetail & {
 	allows: { edit: string | null };
 	lockedFields: LockedFields;
-	edited: { by: string; at: number } | null;
+	edited: LastEdit | null;
 	notes: Note[];
 };
 
@@ -1224,10 +1259,7 @@ export async function getMovement(
 }
 
 // From the events, not the row's `updated_*`: the event says the change was an edit.
-async function findLastEdit(
-	db: D1Database,
-	id: number
-): Promise<{ by: string; at: number } | null> {
+async function findLastEdit(db: D1Database, id: number): Promise<LastEdit | null> {
 	const event = await db
 		.prepare(
 			`select actor_username as by, created_at as at from events
@@ -1235,7 +1267,7 @@ async function findLastEdit(
 			order by id desc limit 1`
 		)
 		.bind(id)
-		.first<{ by: string; at: number }>();
+		.first<LastEdit>();
 	return event ?? null;
 }
 
