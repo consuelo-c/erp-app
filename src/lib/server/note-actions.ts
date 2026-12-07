@@ -9,7 +9,7 @@ type NoteEvent = Pick<RequestEvent, 'locals' | 'platform' | 'request'>;
 
 /**
  * «Agregar nota» on `subject`: the record is `id`, the route's; without one, the form's `id` (a
- * list's detail panel, as Caja's movement).
+ * screen showing a record its URL doesn't name, as Nómina's run).
  */
 export async function addNoteAction(
 	{ locals, platform, request }: NoteEvent,

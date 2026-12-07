@@ -25,7 +25,7 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 };
 
 export const actions: Actions = {
-	// Saved, the movement's detail opens over the book, saying it was edited.
+	// Saved, the movement's detail opens, saying it was edited.
 	default: async ({ locals, platform, request, url }) => {
 		requireRole(locals.user, POLICIES.editsMovements);
 		const id = url.searchParams.get('movimiento');
@@ -34,7 +34,6 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
 		}
-		const query = new URLSearchParams({ movimiento: String(result.id), aviso: 'editado' });
-		redirect(303, `${resolve('/(app)/caja')}?${query}`);
+		redirect(303, `${resolve('/(app)/caja/[id]', { id: String(result.id) })}?aviso=editado`);
 	}
 };

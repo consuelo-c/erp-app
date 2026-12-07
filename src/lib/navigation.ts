@@ -67,7 +67,7 @@ const MENU: MenuParent[] = [
 		icon: 'wallet',
 		children: [
 			{ label: 'Cuentas de cobro', href: resolve('/cuentas-de-cobro'), policy: 'receivables' },
-			{ label: 'Movimiento', href: resolve('/caja/registrar'), policy: 'managesCash' },
+			{ label: 'Caja', href: resolve('/caja'), policy: 'managesCash' },
 			{ label: 'Efectivo por entregar', href: resolve('/efectivo'), policy: 'readsCashTab' }
 		]
 	},
@@ -86,7 +86,6 @@ const MENU: MenuParent[] = [
 		icon: 'chart',
 		children: [
 			{ label: 'Planilla horas', href: resolve('/horas/equipo'), policy: 'everyonesHours' },
-			{ label: 'Movimientos caja', href: resolve('/caja'), policy: 'reports' },
 			{
 				label: 'Entregas de efectivo',
 				href: resolve('/reportes/efectivo'),

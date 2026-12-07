@@ -18,7 +18,7 @@
 		changeMessage?: string;
 		// Despachos offline: «Cambiar» stays in sight, greyed, as its other writes do.
 		isOffline?: boolean;
-		// Posted as `id` when the screen's URL doesn't name the record: Caja's movement, Nómina's run.
+		// Posted as `id` when the screen's URL doesn't name the record: Nómina's run.
 		recordId?: number;
 	}
 
@@ -31,7 +31,7 @@
 		recordId
 	}: Props = $props();
 
-	// Caja draws the thread twice, the phone's view and the desktop's panel: each posts its own forms.
+	// Each thread posts its own forms, so a screen may draw more than one.
 	const uid = $props.id();
 	const addFormId = `${uid}-add-note`;
 	const changeFormId = `${uid}-change-note`;

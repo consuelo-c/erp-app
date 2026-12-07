@@ -42,7 +42,7 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 };
 
 export const actions: Actions = {
-	// Saved, the new movement's detail opens over the book, its receipt the primary action.
+	// Saved, the new movement's detail opens, its receipt the primary action.
 	default: async ({ locals, platform, request, url }) => {
 		requireRole(locals.user, POLICIES.managesCash);
 		const db = getDb(platform);
@@ -55,7 +55,6 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
 		}
-		const query = new URLSearchParams({ movimiento: String(result.id), aviso: 'registrado' });
-		redirect(303, `${resolve('/(app)/caja')}?${query}`);
+		redirect(303, `${resolve('/(app)/caja/[id]', { id: String(result.id) })}?aviso=registrado`);
 	}
 };

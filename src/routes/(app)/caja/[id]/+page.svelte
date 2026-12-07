@@ -1,0 +1,224 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
+	import Button from '$lib/components/Button.svelte';
+	import Notice from '$lib/components/Notice.svelte';
+	import Screen from '$lib/components/Screen.svelte';
+	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import { formatInstant, formatLongDay } from '$lib/datetime';
+	import { formatReceiptNumber, formatSignedPesos } from '$lib/format';
+	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
+	import type { ReceiptReference } from '$lib/server/services/cash';
+	import NoteThread from '../../NoteThread.svelte';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	const movement = $derived(data.movement);
+	const id = $derived(String(movement.id));
+	const isInflow = $derived(0 < movement.amount);
+
+	let isAddNoteOpen = $state(false);
+
+	// A movement just recorded opens with `?aviso=registrado`: its receipt is what comes next.
+	const isJustRecorded = $derived('registrado' === page.url.searchParams.get('aviso'));
+	const isJustEdited = $derived('editado' === page.url.searchParams.get('aviso'));
+
+	function receiptTitle({ amount }: ReceiptReference): string {
+		return 0 < amount ? 'Recibo de caja' : 'Comprobante de egreso';
+	}
+
+	function receiptName(receipt: ReceiptReference): string {
+		return `${receiptTitle(receipt)} # ${formatReceiptNumber(receipt.receiptNumber)}`;
+	}
+
+	const printReceiptLabel = $derived(
+		isInflow ? 'Imprimir recibo de caja' : 'Imprimir comprobante de egreso'
+	);
+	const receiptHref = $derived(
+		`${resolve('/(app)/caja/comprobante')}?${new URLSearchParams({ movimiento: id })}`
+	);
+	const editHref = $derived(
+		`${resolve('/(app)/caja/editar')}?${new URLSearchParams({ movimiento: id })}`
+	);
+
+	// A PAYROLL movement says which week it paid, an order's which order, a cuenta's which cuenta.
+	const title = $derived.by(() => {
+		const concept = CASH_CONCEPT_LABELS[movement.concept];
+		if (null !== movement.receivableId) {
+			return `${concept} · Nº ${movement.receivableId}`;
+		}
+		if (null !== movement.orderId) {
+			return `${concept} · #${movement.orderId}`;
+		}
+		return null === movement.weekNumber ? concept : `${concept} · semana ${movement.weekNumber}`;
+	});
+
+	// Where the money came from or went to: its cuenta de cobro, else its order.
+	const originHref = $derived.by(() => {
+		if (null !== movement.receivableId) {
+			return resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) });
+		}
+		if (null !== movement.orderId) {
+			return resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) });
+		}
+		return undefined;
+	});
+
+	// An offsetting movement is never offset, and a movement is offset at most once.
+	const isReversible = $derived(null === movement.reverses && null === movement.reversedBy);
+
+	// Why an edit only takes the text, when «Fecha», method and amount are all locked.
+	const textOnlyReason = $derived.by(() => {
+		const { lockedFields } = movement;
+		const reasons = [lockedFields.movement_date, lockedFields.payment_method, lockedFields.amount];
+		if (reasons.some((reason) => undefined === reason)) {
+			return null;
+		}
+		return [...new Set(reasons)].join(' ');
+	});
+
+	const menuActions: (MenuAction | false)[] = $derived([
+		{ label: printReceiptLabel, icon: 'printer', href: receiptHref },
+		null === movement.allows.edit && { label: 'Editar', icon: 'edit', href: editHref },
+		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
+	]);
+</script>
+
+<svelte:head>
+	<title>{title} · Banquetes Consuelo C</title>
+</svelte:head>
+
+<Screen>
+	{#snippet header()}
+		<ScreenHeader {title} backHref={resolve('/(app)/caja')}>
+			{#snippet actions()}
+				<ActionMenu actions={menuActions} />
+			{/snippet}
+		</ScreenHeader>
+	{/snippet}
+
+	{#if isJustRecorded}
+		<div class="lead-notice">
+			<Notice tone="success">Movimiento registrado con éxito</Notice>
+		</div>
+	{/if}
+	{#if isJustEdited}
+		<div class="lead-notice">
+			<Notice tone="success">Movimiento editado con éxito</Notice>
+		</div>
+	{/if}
+
+	<ul class="detail-list">
+		<li><span>Tipo</span><span>{isInflow ? 'Entrada' : 'Salida'}</span></li>
+		{#if movement.description}
+			<li><span>Descripción</span><span>{movement.description}</span></li>
+		{/if}
+		<li>
+			<span>{isInflow ? 'Recibido de' : 'Pagado a'}</span><span
+				>{movement.employeeName ?? movement.payee ?? ''}</span
+			>
+		</li>
+		{#if null !== movement.weekNumber}
+			<li><span>Nómina</span><span>Semana {movement.weekNumber}</span></li>
+		{/if}
+		{#if null !== movement.orderId}
+			<li><span>Pedido</span><span>#{movement.orderId}</span></li>
+		{/if}
+		{#if null !== movement.receivableId}
+			<li><span>Cuenta de cobro</span><span>Nº {movement.receivableId}</span></li>
+		{/if}
+		<li>
+			<span>Método</span><span
+				>{movement.otherMethod ?? PAYMENT_METHOD_LABELS[movement.method]}</span
+			>
+		</li>
+		{#if movement.bankAccount}
+			<li>
+				<span>{isInflow ? 'Banco' : 'Cuenta de destino'}</span><span>{movement.bankAccount}</span>
+			</li>
+		{/if}
+		<li><span>Fecha</span><span>{formatLongDay(movement.movementDate)}</span></li>
+		<li><span>Registrado por</span><span>{movement.recordedBy}</span></li>
+		<li><span>Registrado el</span><span>{formatInstant(movement.recordedAt)}</span></li>
+		<li>
+			<span>{receiptTitle(movement)}</span><span
+				># {formatReceiptNumber(movement.receiptNumber)}</span
+			>
+		</li>
+		{#if movement.reverses}
+			<li><span>Corrige</span><span>{receiptName(movement.reverses)}</span></li>
+		{/if}
+		{#if movement.reversedBy}
+			<li><span>Corregido con</span><span>{receiptName(movement.reversedBy)}</span></li>
+		{/if}
+		<li class="detail-list__row--strong">
+			<span>Valor</span><span>{formatSignedPesos(movement.amount)}</span>
+		</li>
+	</ul>
+	{#if movement.edited}
+		<p class="meta edited">
+			Editado · {movement.edited.by} · {formatInstant(movement.edited.at)}
+		</p>
+	{/if}
+
+	<NoteThread
+		notes={movement.notes}
+		bind:isAddOpen={isAddNoteOpen}
+		addMessage={form?.addNoteMessage}
+		changeMessage={form?.changeNoteMessage}
+	/>
+
+	<div class="screen__action detail-actions">
+		{#if originHref}
+			<Button variant="secondary" href={originHref}>Ver origen</Button>
+		{/if}
+		<!-- The settlement it paid. -->
+		{#if movement.settlement}
+			<Button
+				variant="secondary"
+				href="{resolve('/(app)/nomina')}?{new URLSearchParams({
+					empleado: String(movement.settlement.employeeId),
+					semana: movement.settlement.periodStart
+				})}"
+			>
+				Ver origen
+			</Button>
+		{/if}
+		{#if isReversible}
+			<Button
+				variant="secondary"
+				href="{resolve('/(app)/caja/registrar')}?{new URLSearchParams({ corrige: id })}"
+			>
+				Registrar movimiento contrario
+			</Button>
+		{/if}
+		<!-- Printing is in the «…», except right after recording: then it's what comes next. -->
+		{#if isJustRecorded}
+			<Button href={receiptHref}>{printReceiptLabel}</Button>
+		{/if}
+	</div>
+	{#if null === movement.allows.edit && textOnlyReason}
+		<p class="note">{textOnlyReason}</p>
+	{:else if isReversible}
+		<p class="note">
+			«Editar» corrige un error de digitación. Para corregir el concepto o el origen, registra el
+			movimiento contrario.
+		</p>
+	{/if}
+</Screen>
+
+<style>
+	.lead-notice {
+		margin-bottom: var(--space-6);
+	}
+
+	.edited {
+		margin: var(--space-4) 0 0;
+	}
+
+	.detail-actions {
+		margin-top: var(--space-10);
+	}
+</style>

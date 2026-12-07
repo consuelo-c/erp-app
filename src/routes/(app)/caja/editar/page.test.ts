@@ -65,13 +65,14 @@ test('the edit form opens on the movement as recorded, with «Fecha» never afte
 	expect(inputOf(body, 'payee')).toContain('value="Almacén Éxito Laureles"');
 	expect(inputOf(body, 'reason')).toContain('required');
 	expect(body).toContain('Pagado a');
+	expect(body).toMatch(/<a[^>]*href="\/caja\/1"[^>]*>/);
 });
 
-test('saving edits the movement and opens its detail in Caja', async () => {
+test('saving edits the movement and opens its detail page', async () => {
 	const saved = await Promise.resolve()
 		.then(() => actions.default(eventFor(edit) as never))
 		.catch((thrown: unknown) => thrown);
-	expect(isRedirect(saved) && saved.location).toBe('/caja?movimiento=1&aviso=editado');
+	expect(isRedirect(saved) && saved.location).toBe('/caja/1?aviso=editado');
 	expect(await getMovement(db, 1, MANAGER)).toMatchObject({
 		amount: -48500,
 		edited: { by: 'manager' },
