@@ -8,12 +8,25 @@
 	import LogoutButton from '$lib/components/LogoutButton.svelte';
 	import MenuList from '$lib/components/MenuList.svelte';
 	import Sidebar from '$lib/components/Sidebar.svelte';
-	import { findCurrentHref, findSheetParent, getBarSlots, getMenu } from '$lib/navigation';
+	import { findCurrentHref, findSheetParent, getMenu, getParentPages } from '$lib/navigation';
 	import type { LayoutProps } from './$types';
+	// PROTOTYPE for #864, throwaway: ?nav=A|B|C picks the variant; it sticks across navigations.
+	import AccordionMenu from './nav-prototype/AccordionMenu.svelte';
+	import Drawer from './nav-prototype/Drawer.svelte';
+	import PrototypeSwitcher from './nav-prototype/PrototypeSwitcher.svelte';
+	import { findVariant } from './nav-prototype/variants';
 
 	let { data, children }: LayoutProps = $props();
 
 	let isMoreOpen = $state(false);
+	let variantKey = $state<string | null>(null);
+	$effect(() => {
+		const key = page.url.searchParams.get('nav');
+		if (key) {
+			variantKey = key;
+		}
+	});
+	const variant = $derived(findVariant(variantKey));
 
 	// The sheet's rows are links: leaving the page closes it.
 	afterNavigate(() => {
@@ -29,10 +42,12 @@
 	// A slot is current only on its own page, and none while the sheet is open: then, and on every
 	// other page, «Más» is.
 	const barSlots = $derived(
-		getBarSlots(menu).map((slot) => ({
-			...slot,
-			isCurrent: !isMoreOpen && slot.href === currentHref
-		}))
+		variant.bar
+			.filter(({ href }) => menu.flatMap(getParentPages).some((page) => page.href === href))
+			.map((slot) => ({
+				...slot,
+				isCurrent: !isMoreOpen && slot.href === currentHref
+			}))
 	);
 	const barItems = $derived([
 		...barSlots,
@@ -50,6 +65,9 @@
 
 	// The sheet opens on the current parent's list, or on the first list.
 	function openMore() {
+		isMoreOpen = true;
+		return;
+		// eslint-disable-next-line no-unreachable -- PROTOTYPE
 		const parent = findSheetParent(menu, currentHref);
 		sheetParentLabel = parent?.label;
 		isParentListOpen = undefined !== parent;
@@ -60,28 +78,58 @@
 <!-- Both navigations are in the page; the width decides which one shows. -->
 <div class="shell">
 	<div class="shell__sidebar">
-		<Sidebar {menu} {currentHref} username={data.username ?? ''} />
+		<Sidebar {menu} {currentHref} username={data.username ?? ''}>
+			{#key variant.key}<AccordionMenu {menu} {currentHref} {variant} theme="dark" />{/key}
+		</Sidebar>
 	</div>
 	<div class="shell__screen">{@render children()}</div>
 	<div class="shell__bar"><BottomNav items={barItems} /></div>
 </div>
 
-<BottomSheet bind:open={isMoreOpen} title={sheetTitle}>
-	<MenuList {menu} {currentHref} bind:parentLabel={sheetParentLabel} bind:isParentListOpen>
-		{#snippet session()}
-			{#if data.username}<p class="meta">Sesión: <b>{data.username}</b></p>{/if}
-			<LogoutButton>
-				{#snippet trigger(open)}
-					<Button type="button" variant="secondary" size="sm" inline onclick={open}>
-						<Icon name="exit" />Cerrar sesión
-					</Button>
-				{/snippet}
-			</LogoutButton>
-		{/snippet}
-	</MenuList>
-</BottomSheet>
+<PrototypeSwitcher current={variant} />
+
+<Drawer bind:open={isMoreOpen} {variant}>
+	{#key variant.key}
+		<AccordionMenu {menu} {currentHref} {variant} theme={variant.drawerTheme} />
+	{/key}
+	<div class="prototype-session">
+		{#if data.username}<p class="meta">Sesión: <b>{data.username}</b></p>{/if}
+		<LogoutButton>
+			{#snippet trigger(open)}
+				<Button type="button" variant="secondary" size="sm" inline onclick={open}>
+					<Icon name="exit" />Cerrar sesión
+				</Button>
+			{/snippet}
+		</LogoutButton>
+	</div>
+</Drawer>
+
+{#if false}
+	<BottomSheet bind:open={isMoreOpen} title={sheetTitle}>
+		<MenuList {menu} {currentHref} bind:parentLabel={sheetParentLabel} bind:isParentListOpen>
+			{#snippet session()}
+				{#if data.username}<p class="meta">Sesión: <b>{data.username}</b></p>{/if}
+				<LogoutButton>
+					{#snippet trigger(open)}
+						<Button type="button" variant="secondary" size="sm" inline onclick={open}>
+							<Icon name="exit" />Cerrar sesión
+						</Button>
+					{/snippet}
+				</LogoutButton>
+			{/snippet}
+		</MenuList>
+	</BottomSheet>
+{/if}
 
 <style>
+	.prototype-session {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: var(--space-6);
+		margin-top: auto;
+	}
+
 	.shell {
 		display: grid;
 		grid-template:

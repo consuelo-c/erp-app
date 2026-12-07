@@ -11,9 +11,11 @@
 		/** The open page's href; none on a section outside the menu. */
 		currentHref?: string;
 		username: string;
+		/** PROTOTYPE #864: replaces the tree. */
+		children?: import('svelte').Snippet;
 	}
 
-	let { menu, currentHref, username }: Props = $props();
+	let { menu, currentHref, username, children }: Props = $props();
 
 	function isOpen({ ownHref, children }: MenuEntry): boolean {
 		return (
@@ -32,40 +34,42 @@
 		<img class="sidebar__logo" src="/banquetes-consuelo-c-logo.svg" alt="Banquetes Consuelo C" />
 	</div>
 	<div class="sidebar__nav">
-		{#each menu as parent (parent.label)}
-			{@const isParentOpen = isOpen(parent)}
-			<div class="sidebar__group">
-				{#if 0 === parent.children.length}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
-					<a class="sidebar__item" href={parent.href} aria-current={ariaCurrent(parent.ownHref)}>
-						<Icon name={parent.icon} />{parent.label}
-					</a>
-				{:else}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
-					<a class="sidebar__item" href={parent.href}>
-						<Icon name={parent.icon} />{parent.label}
-						<span
-							class="sidebar__caret"
-							class:sidebar__caret--open={isParentOpen}
-							aria-hidden="true">›</span
-						>
-					</a>
-					<div class={isParentOpen ? 'sidebar__children' : 'sidebar__flyout'}>
-						{#each getParentPages(parent) as child (child.href)}
-							<!-- eslint-disable svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
-							<a
-								class="sidebar__item sidebar__item--child"
-								href={child.href}
-								aria-current={ariaCurrent(child.href)}
+		{#if children}{@render children()}{:else}
+			{#each menu as parent (parent.label)}
+				{@const isParentOpen = isOpen(parent)}
+				<div class="sidebar__group">
+					{#if 0 === parent.children.length}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
+						<a class="sidebar__item" href={parent.href} aria-current={ariaCurrent(parent.ownHref)}>
+							<Icon name={parent.icon} />{parent.label}
+						</a>
+					{:else}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
+						<a class="sidebar__item" href={parent.href}>
+							<Icon name={parent.icon} />{parent.label}
+							<span
+								class="sidebar__caret"
+								class:sidebar__caret--open={isParentOpen}
+								aria-hidden="true">›</span
 							>
-								{child.label}
-							</a>
-							<!-- eslint-enable svelte/no-navigation-without-resolve -->
-						{/each}
-					</div>
-				{/if}
-			</div>
-		{/each}
+						</a>
+						<div class={isParentOpen ? 'sidebar__children' : 'sidebar__flyout'}>
+							{#each getParentPages(parent) as child (child.href)}
+								<!-- eslint-disable svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
+								<a
+									class="sidebar__item sidebar__item--child"
+									href={child.href}
+									aria-current={ariaCurrent(child.href)}
+								>
+									{child.label}
+								</a>
+								<!-- eslint-enable svelte/no-navigation-without-resolve -->
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{/each}
+		{/if}
 	</div>
 	<div class="sidebar__nav sidebar__foot">
 		<!-- Offline the shell draws with no session to name. -->
