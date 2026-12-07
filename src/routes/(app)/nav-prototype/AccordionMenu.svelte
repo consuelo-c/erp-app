@@ -2,6 +2,7 @@
 	// PROTOTYPE for #864, throwaway: the accordion both the sidebar and the phone menu use.
 	// A parent with children only opens and closes; Despachos and Ayuda stay links.
 	import { untrack } from 'svelte';
+	import { slide } from 'svelte/transition';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { MenuEntry } from '$lib/navigation';
 	import type { NavVariant } from './variants';
@@ -11,9 +12,11 @@
 		currentHref?: string;
 		variant: NavVariant;
 		theme: 'dark' | 'light';
+		/** In the phone's drawer: pushed to the bottom, by the thumb. */
+		isBottomAligned?: boolean;
 	}
 
-	let { menu, currentHref, variant, theme }: Props = $props();
+	let { menu, currentHref, variant, theme, isBottomAligned = false }: Props = $props();
 
 	const STORAGE_KEY = 'nav-prototype-open';
 
@@ -73,7 +76,7 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- PROTOTYPE -->
-<div class={['accordion', `accordion--${theme}`]}>
+<div class={['accordion', `accordion--${theme}`, isBottomAligned && 'accordion--bottom']}>
 	{#each menu as parent (parent.label)}
 		{@const pages = pagesOf(parent)}
 		{#if 0 === parent.children.length}
@@ -94,7 +97,10 @@
 				>
 			</button>
 			{#if isOpen}
-				<div class="accordion__children">
+				<div
+					class="accordion__children"
+					transition:slide={{ duration: variant.isAnimated ? 200 : 0 }}
+				>
 					{#each pages as page (page.href)}
 						<a
 							class="accordion__item accordion__item--child"
@@ -113,6 +119,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
+	}
+
+	.accordion--bottom {
+		margin-top: auto;
 	}
 
 	.accordion__children {

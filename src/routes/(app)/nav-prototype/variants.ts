@@ -21,6 +21,10 @@ export type NavVariant = {
 	isSessionFirst: boolean;
 	/** The drawer stops above the bar, and «Más» turns into its ×: a second tap closes it. */
 	isClosedFromBar: boolean;
+	/** On the phone, the menu sits at the bottom, by the thumb; the empty space is above it. */
+	isBottomAligned: boolean;
+	/** A section's pages slide open and closed instead of appearing. */
+	isAnimated: boolean;
 	bar: BarSlot[];
 };
 
@@ -41,6 +45,8 @@ export const VARIANTS: NavVariant[] = [
 		isFullScreen: false,
 		isSessionFirst: false,
 		isClosedFromBar: false,
+		isBottomAligned: false,
+		isAnimated: false,
 		bar: [
 			{ label: 'Despachos', ...despachos },
 			{ label: 'Horas', ...horas },
@@ -59,6 +65,8 @@ export const VARIANTS: NavVariant[] = [
 		isFullScreen: false,
 		isSessionFirst: false,
 		isClosedFromBar: false,
+		isBottomAligned: false,
+		isAnimated: false,
 		bar: [
 			{ label: 'Despachos', ...despachos },
 			{ label: 'Alistar', ...alistar },
@@ -77,6 +85,8 @@ export const VARIANTS: NavVariant[] = [
 		isFullScreen: true,
 		isSessionFirst: false,
 		isClosedFromBar: false,
+		isBottomAligned: false,
+		isAnimated: false,
 		bar: [
 			{ label: 'Despacho', ...despachos },
 			{ label: 'Horas', ...horas },
@@ -86,7 +96,7 @@ export const VARIANTS: NavVariant[] = [
 	},
 	{
 		key: 'D',
-		name: 'A, desde la derecha, sesión arriba, «Más» cierra',
+		name: 'A, desde la derecha, sesión arriba, menú abajo, «Más» cierra',
 		isMulti: false,
 		isRemembered: false,
 		ownLabel: (parent) => parent.ownLabel ?? parent.label,
@@ -95,6 +105,8 @@ export const VARIANTS: NavVariant[] = [
 		isFullScreen: false,
 		isSessionFirst: true,
 		isClosedFromBar: true,
+		isBottomAligned: true,
+		isAnimated: true,
 		bar: [
 			{ label: 'Despachos', ...despachos },
 			{ label: 'Horas', ...horas },

@@ -115,7 +115,13 @@
 <Drawer bind:open={isMoreOpen} {variant}>
 	{#if variant.isSessionFirst}{@render session()}{/if}
 	{#key variant.key}
-		<AccordionMenu {menu} {currentHref} {variant} theme={variant.drawerTheme} />
+		<AccordionMenu
+			{menu}
+			{currentHref}
+			{variant}
+			theme={variant.drawerTheme}
+			isBottomAligned={variant.isBottomAligned}
+		/>
 	{/key}
 	{#if !variant.isSessionFirst}{@render session()}{/if}
 </Drawer>
