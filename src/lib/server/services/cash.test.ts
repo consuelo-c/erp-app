@@ -17,6 +17,7 @@ import {
 	type Movement
 } from './cash';
 import { addNote } from './notes';
+import { recordReceivablePayment } from './receivables';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -298,7 +299,8 @@ test("a movement's detail has what its receipt prints, plus who recorded it and 
 		receiptNumber: 1,
 		reverses: null,
 		reversedBy: null,
-		settlement: null
+		settlement: null,
+		holderEmployeeId: null
 	});
 	expect(await getMovement(db, '1', MANAGER)).toMatchObject({ id: 1 });
 	expect(await getMovement(db, 2, MANAGER)).toBeNull();
@@ -993,4 +995,118 @@ test("a movement's detail says who may edit it, what an edit can't change and wh
 		amount: expect.stringMatching(/^Es un movimiento contrario/)
 	});
 	expect((await getMovement(db, 2, MANAGER))?.edited).toBeNull();
+});
+
+test("a PAYROLL payment's amount and a cuenta de cobro payment's amounts are locked; their date and method aren't", async () => {
+	const { runId } = await paidSettlement({ full_name: 'Ana Pérez' }, '480.000');
+	const payroll = Number(
+		database.prepare('select id from cash_movements where entity_id = ?').get(runId)?.id
+	);
+	const payrollEdit = {
+		id: String(payroll),
+		payment_method: 'TRANSFER',
+		bank_account: 'Bancolombia 123',
+		amount: '480.000',
+		movement_date: '2026-10-17',
+		reason: 'Se pagó el 16'
+	};
+	expect(await editMovement(db, { ...payrollEdit, amount: '48.000' }, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { amount: expect.stringMatching(/^Un pago de nómina/) }
+	});
+	expect((await getMovement(db, payroll, MANAGER))?.lockedFields).toEqual({
+		amount: expect.stringMatching(/^Un pago de nómina/)
+	});
+	const dated = { ...payrollEdit, movement_date: '2026-10-16' };
+	expect(await editMovement(db, dated, MANAGER)).toEqual({ ok: true, id: payroll });
+
+	const client = await fixture.contact();
+	const line = async () => [{ product_id: await fixture.product(), qty: 1, unit_price: 300_000 }];
+	const first = await fixture.order({ client_id: client, order_items: await line() });
+	const second = await fixture.order({ client_id: client, order_items: await line() });
+	const receivableId = await fixture.receivable([first, second]);
+	const payment = {
+		id: String(receivableId),
+		payment_method: 'CASH',
+		amount: '600.000',
+		movement_date: '2026-10-20'
+	};
+	expect(await recordReceivablePayment(db, payment, MANAGER)).toMatchObject({ ok: true });
+	const share = Number(
+		database.prepare('select id from cash_movements where entity_id = ?').get(first)?.id
+	);
+	// The form posts no locked field: the amount.
+	const shareEdit = {
+		id: String(share),
+		payment_method: 'CASH',
+		movement_date: '2026-10-20',
+		reason: 'Fue un error'
+	};
+	expect(await editMovement(db, { ...shareEdit, amount: '250.000' }, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { amount: expect.stringMatching(/^Un pago de cuenta de cobro/) }
+	});
+	expect((await getMovement(db, share, MANAGER))?.lockedFields).toEqual({
+		amount: expect.stringMatching(/^Un pago de cuenta de cobro/)
+	});
+	const transfer = { ...shareEdit, payment_method: 'TRANSFER' };
+	expect(await editMovement(db, transfer, MANAGER)).toEqual({ ok: true, id: share });
+	expect(storedMovement(share)).toMatchObject({ amount: 300000, payment_method: 'TRANSFER' });
+});
+
+test("an order movement's new amount is held to its concept's limit in the money statement, its own amount taken out, with Pago's message", async () => {
+	const line = [{ product_id: await fixture.product(), qty: 1, unit_price: 100_000 }];
+	const orderId = await fixture.order({ order_items: line });
+	await fixture.payment(orderId, { amount: '60.000' });
+	const paid = await fixture.payment(orderId, { amount: '30.000' });
+	const edit = {
+		id: String(paid),
+		payment_method: 'CASH',
+		movement_date: '2026-10-21',
+		reason: 'Pagó más'
+	};
+	expect(await editMovement(db, { ...edit, amount: '40.001' }, MANAGER)).toEqual({
+		ok: false,
+		message: 'Revisa los campos marcados en rojo antes de guardar.',
+		errors: { amount: 'Supera el saldo del pedido ($40.000).' }
+	});
+	expect(await editMovement(db, { ...edit, amount: '40.000' }, MANAGER)).toEqual({
+		ok: true,
+		id: paid
+	});
+	const refund = await fixture.payment(orderId, {
+		concept: 'INSTALLMENT_REFUND',
+		amount: '20.000'
+	});
+	const refundEdit = { ...edit, id: String(refund), amount: '100.001' };
+	expect(await editMovement(db, refundEdit, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { amount: 'Devuelve más de lo pagado ($100.000).' }
+	});
+	expect(await editMovement(db, { ...refundEdit, amount: '100.000' }, MANAGER)).toMatchObject({
+		ok: true
+	});
+	// Over the limit already, a date fix still passes: only a new amount is held to it.
+	const dated = { ...edit, amount: '40.000', movement_date: '2026-10-20' };
+	expect(await editMovement(db, dated, MANAGER)).toEqual({ ok: true, id: paid });
+});
+
+test("a billed order's own payment keeps its amount, with Pago's message: the cuenta de cobro carries the balance", async () => {
+	const line = [{ product_id: await fixture.product(), qty: 1, unit_price: 100_000 }];
+	const orderId = await fixture.order({ order_items: line });
+	const paid = await fixture.payment(orderId, { amount: '30.000' });
+	const receivableId = await fixture.receivable([orderId]);
+	const billed = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
+	expect((await getMovement(db, paid, MANAGER))?.lockedFields).toEqual({ amount: billed });
+	const edit = {
+		id: String(paid),
+		payment_method: 'CASH',
+		amount: '20.000',
+		movement_date: '2026-10-21',
+		reason: 'Eran veinte mil'
+	};
+	expect(await editMovement(db, edit, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { amount: billed }
+	});
 });

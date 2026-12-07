@@ -5,13 +5,20 @@
 
 import { z } from 'zod';
 import { getMonthRange, getTodaysDate } from '$lib/datetime';
-import { ORDER_INFLOWS } from '$lib/orders';
+import { ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS } from '$lib/orders';
 import { parsePesos } from '$lib/payroll';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { containing, optional } from '../query';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
+import {
+	buildMoneyStatement,
+	readMoneyFigures,
+	withoutMovement,
+	type ConceptMoney
+} from './order-money';
+import { findAnchorDate } from './cash-handovers';
 import { firstNoteStatements, hasNotesSql, noteStatements, readNotes, type Note } from './notes';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
@@ -630,10 +637,11 @@ export type LockedFields = Partial<Record<'movement_date' | 'payment_method' | '
 
 type LockableField = keyof LockedFields;
 
-// A method is its kind plus which «Otro» or which bank: one locked field, three posted ones.
+// A method is its kind plus which «Otro» or which bank: one locked field, three posted ones. A
+// refusal marks the first changed field in this order.
 const LOCKED_INPUTS: Record<LockableField, readonly (keyof TypedValues)[]> = {
-	movement_date: ['movement_date'],
 	payment_method: ['payment_method', 'other_method', 'bank_account'],
+	movement_date: ['movement_date'],
 	amount: ['amount']
 };
 
@@ -642,13 +650,84 @@ const OFFSET_LOCK =
 const CORRECTED_LOCK =
 	'Ya tiene su movimiento contrario: solo cambian la descripción y el nombre, para que el par siga sumando cero.';
 
+const PAYROLL_LOCK =
+	'Un pago de nómina conserva el valor de su liquidación: para cambiarlo, registra el movimiento contrario.';
+const HANDED_OVER_LOCK =
+	'Ya pasó por una entrega o un cuadre del efectivo por entregar: solo cambian la descripción y el nombre. Para corregirlo, registra el movimiento contrario.';
+const RECEIVABLE_LOCK =
+	'Un pago de cuenta de cobro conserva sus valores, repartidos entre sus pedidos: para cambiarlos, registra el movimiento contrario.';
+
+/** What an edit of a movement is held to, read once for `editMovement` and `getMovement`. */
+type EditLimits = {
+	locked: LockedFields;
+	/** On an order's movement, its concept in the statement with the movement taken out. */
+	conceptMoney: ConceptMoney | null;
+	/** The day of its holder's latest entrega given or cuadre: their envelope's start. */
+	closedOn: string | null;
+};
+
 /**
  * The one rule for what an edit can't change on a movement: `editMovement` refuses with it and
- * `getMovement` hands it to the screen and the form. An offset pair stays on the same footing.
+ * `getMovement` hands it to the screen and the form. An offset pair stays on the same footing; a
+ * payroll payment matches its settlement, a cuenta de cobro's payment its one total, and an order's
+ * movement takes no amount its order's Pago would refuse.
  */
-function lockedFields(movement: MovementDetail): LockedFields {
-	const reason = offsetPairLock(movement);
-	return null === reason ? {} : { movement_date: reason, payment_method: reason, amount: reason };
+async function readEditLimits(db: D1Database, movement: MovementDetail): Promise<EditLimits> {
+	const [conceptMoney, closedOn] = await Promise.all([
+		readConceptMoney(db, movement),
+		null === movement.holderEmployeeId ? null : findAnchorDate(db, movement.holderEmployeeId)
+	]);
+	const limits = { conceptMoney, closedOn };
+	const everyFieldReason = offsetPairLock(movement) ?? handedOverLock(movement, closedOn);
+	if (null !== everyFieldReason) {
+		return { locked: everyFieldLocked(everyFieldReason), ...limits };
+	}
+	const amountReason = fixedAmountLock(movement) ?? conceptMoney?.refusal ?? null;
+	return { locked: null === amountReason ? {} : { amount: amountReason }, ...limits };
+}
+
+/**
+ * A movement on its holder's tab dated on or before their latest entrega or cuadre: their envelope
+ * counts by date after it, so its amount, method or date would change «Tiene» after the cash was
+ * handed over or counted.
+ */
+function handedOverLock(
+	movement: Pick<MovementDetail, 'method' | 'movementDate'>,
+	closedOn: string | null
+): string | null {
+	const isHandedOver =
+		null !== closedOn && 'CASH' === movement.method && movement.movementDate <= closedOn;
+	return isHandedOver ? HANDED_OVER_LOCK : null;
+}
+
+// The order's statement as if the movement had never been recorded: what its new amount is held to.
+async function readConceptMoney(
+	db: D1Database,
+	movement: Pick<MovementDetail, 'orderId' | 'concept' | 'amount'>
+): Promise<ConceptMoney | null> {
+	const concept = ORDER_PAYMENT_CONCEPTS.find((each) => each === movement.concept);
+	if (null === movement.orderId || undefined === concept) {
+		return null;
+	}
+	const figures = await readMoneyFigures(db, movement.orderId);
+	if (null === figures) {
+		return null;
+	}
+	const statement = buildMoneyStatement(withoutMovement(figures, { ...movement, concept }));
+	return statement.concepts[concept];
+}
+
+function everyFieldLocked(reason: string): LockedFields {
+	return { movement_date: reason, payment_method: reason, amount: reason };
+}
+
+function fixedAmountLock(
+	movement: Pick<MovementDetail, 'concept' | 'receivableId'>
+): string | null {
+	if ('PAYROLL' === movement.concept) {
+		return PAYROLL_LOCK;
+	}
+	return null === movement.receivableId ? null : RECEIVABLE_LOCK;
 }
 
 function offsetPairLock(movement: Pick<MovementDetail, 'reverses' | 'reversedBy'>): string | null {
@@ -708,17 +787,35 @@ function editSchema(movement: MovementDetail) {
 
 type EditForm = z.infer<ReturnType<typeof editSchema>> & { description?: string; payee?: string };
 
+// The lockable fields the form changes, in `LOCKED_INPUTS`' order.
+function changedFields(form: EditForm, movement: MovementDetail): LockableField[] {
+	const current = typedValuesOf(movement);
+	const typed = { ...form, ...methodDetails(form) };
+	return (Object.keys(LOCKED_INPUTS) as LockableField[]).filter((name) =>
+		LOCKED_INPUTS[name].some((input) => typed[input] !== current[input])
+	);
+}
+
 // The first locked field the form changes, with its reason; null when it changes none.
 function lockedChange(
 	form: EditForm,
 	{ movement, locked }: { movement: MovementDetail; locked: LockedFields }
 ): { field: LockableField; reason: string } | null {
-	const current = typedValuesOf(movement);
-	const typed = { ...form, ...methodDetails(form) };
-	const field = (Object.keys(locked) as LockableField[]).find((name) =>
-		LOCKED_INPUTS[name].some((input) => typed[input] !== current[input])
-	);
+	const field = changedFields(form, movement).find((name) => undefined !== locked[name]);
 	return undefined === field ? null : { field, reason: locked[field]! };
+}
+
+// The new date or method that would put the movement behind its holder's entrega or cuadre: on the
+// tab before or after the edit, with either date on or before it. Its text never counts.
+function handedOverChange(
+	form: EditForm,
+	{ movement, limits }: { movement: MovementDetail; limits: EditLimits }
+): LockableField | null {
+	const { closedOn } = limits;
+	const isOnTab = [movement.method, form.payment_method].includes('CASH');
+	const dates = [movement.movementDate, form.movement_date];
+	const isBehind = null !== closedOn && dates.some((date) => date <= closedOn);
+	return isOnTab && isBehind ? (changedFields(form, movement)[0] ?? null) : null;
 }
 
 // Only the detail the method uses: which «Otro» it was, a transfer's bank or account.
@@ -750,18 +847,40 @@ function editedColumns(
 	};
 }
 
-// The posted form, its locked fields filled in, refused when it breaks a lock.
+// The posted form, its locked fields filled in, refused when it breaks a lock or a limit.
 function checkedEdit(
 	posted: Record<string, unknown>,
-	movement: MovementDetail
+	{ movement, limits }: { movement: MovementDetail; limits: EditLimits }
 ): SaveResult<{ form: EditForm }> {
-	const locked = lockedFields(movement);
+	const { locked } = limits;
 	const form = editSchema(movement).safeParse(withLockedValues(posted, { movement, locked }));
 	if (!form.success) {
 		return invalid(form.error);
 	}
 	const change = lockedChange(form.data, { movement, locked });
-	return null === change ? { ok: true, form: form.data } : refusal(change.field, change.reason);
+	if (null !== change) {
+		return refusal(change.field, change.reason);
+	}
+	const handedOver = handedOverChange(form.data, { movement, limits });
+	if (null !== handedOver) {
+		return refusal(handedOver, HANDED_OVER_LOCK);
+	}
+	const overLimit = overLimitMessage(form.data, { movement, limits });
+	return null === overLimit ? { ok: true, form: form.data } : refusal('amount', overLimit);
+}
+
+// Pago only warns over a limit; an edit refuses, so that it never overpays or over-refunds. An
+// amount left as it was is never held to it.
+function overLimitMessage(
+	form: EditForm,
+	{ movement, limits }: { movement: MovementDetail; limits: EditLimits }
+): string | null {
+	const { conceptMoney } = limits;
+	const isChanged = form.amount !== Math.abs(movement.amount);
+	if (!isChanged || null === conceptMoney || null === conceptMoney.limit) {
+		return null;
+	}
+	return form.amount > conceptMoney.limit ? conceptMoney.overLimitMessage : null;
 }
 
 type EditableColumns = {
@@ -811,7 +930,8 @@ export async function editMovement(
 	if (null === movement) {
 		return messageRefusal('Ese movimiento no existe.');
 	}
-	const checked = checkedEdit(posted, movement);
+	const limits = await readEditLimits(db, movement);
+	const checked = checkedEdit(posted, { movement, limits });
 	if (!checked.ok) {
 		return checked;
 	}
@@ -1028,6 +1148,8 @@ export type MovementDetail = CashBookEntry & {
 	reversedBy: ReceiptReference | null;
 	/** The settlement a PAYROLL movement pays, as Nómina opens it: its employee and week. */
 	settlement: { employeeId: number; periodStart: string } | null;
+	/** Whose tab it's on when paid in cash: null, the drawer's. */
+	holderEmployeeId: number | null;
 };
 
 type DetailRow = Omit<EntryRow, 'full_name'> & {
@@ -1057,6 +1179,7 @@ function toDetail(row: DetailRow): MovementDetail {
 		bankAccount: attributes.bank_account ?? null,
 		reverses: toReference(row.original_amount, row.original_receipt_number),
 		reversedBy: toReference(row.correction_amount, row.correction_receipt_number),
+		holderEmployeeId: attributes.holder_employee_id ?? null,
 		settlement:
 			null === row.employee_id || null === row.period_start
 				? null
@@ -1086,14 +1209,15 @@ export async function getMovement(
 	if (null === movement) {
 		return null;
 	}
-	const [edited, notes] = await Promise.all([
+	const [limits, edited, notes] = await Promise.all([
+		readEditLimits(db, movement),
 		findLastEdit(db, movement.id),
 		readNotes(db, { subject: 'CASH_MOVEMENT', id: movement.id }, actor)
 	]);
 	return {
 		...movement,
 		allows: { edit: refusedFor(actor, POLICIES.editsMovements, null) },
-		lockedFields: lockedFields(movement),
+		lockedFields: limits.locked,
 		edited,
 		notes
 	};
