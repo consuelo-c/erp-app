@@ -23,7 +23,10 @@ type MenuParent = {
 	children: MenuPage[];
 };
 
-/** A parent as one login sees it: `href` is its own page, or else its first child it can open. */
+/**
+ * A parent as one login sees it: `href` is its own page, or else its first child it can open; it's
+ * the parent's link only when that's its single page (see `isAccordionParent`).
+ */
 export type MenuEntry = {
 	label: string;
 	icon: IconName;
@@ -174,17 +177,19 @@ export function findPageLabel(pathname: string): string | undefined {
 	return findPageOf(pages, pathname)?.label;
 }
 
-/** A parent the «Más» sheet slides into: one with more than one page the login can open. */
-export function hasSheetList(parent: MenuEntry): boolean {
+/**
+ * A parent that only opens and closes its pages: one with more than one page the login can open.
+ * Any other parent is a direct link to its `href`, its only page.
+ */
+export function isAccordionParent(parent: MenuEntry): boolean {
 	return 1 < getParentPages(parent).length;
 }
 
-/** The parent whose list the «Más» sheet opens on: the one holding the current page, if it has a list. */
-export function findSheetParent(menu: MenuEntry[], currentHref: string | undefined) {
-	return menu.find(
-		(parent) =>
-			hasSheetList(parent) && getParentPages(parent).some(({ href }) => href === currentHref)
-	);
+/** The parent holding the current page, the one both menus open on arrival. */
+export function findCurrentParent(menu: MenuEntry[], currentHref: string | undefined) {
+	return undefined === currentHref
+		? undefined
+		: menu.find((parent) => getParentPages(parent).some(({ href }) => href === currentHref));
 }
 
 export type BarSlot = { label: string; icon: IconName; href: string };
@@ -193,7 +198,8 @@ export type BarSlot = { label: string; icon: IconName; href: string };
 const BAR: BarSlot[][] = [
 	[{ label: 'Despachos', icon: 'truck', href: resolve('/despachos') }],
 	[{ label: 'Horas', icon: 'clock', href: resolve('/horas') }],
-	[{ label: 'Alistar', icon: 'clipboard-list', href: resolve('/reportes/alistar') }]
+	[{ label: 'Alistar', icon: 'clipboard-list', href: resolve('/reportes/alistar') }],
+	[{ label: 'Efectivo', icon: 'wallet', href: resolve('/efectivo') }]
 ];
 
 /** The login's bar slots; a slot it can open none of is left out, and the bar is shorter. */

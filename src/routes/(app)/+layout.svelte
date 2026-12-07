@@ -8,7 +8,13 @@
 	import LogoutButton from '$lib/components/LogoutButton.svelte';
 	import MenuList from '$lib/components/MenuList.svelte';
 	import Sidebar from '$lib/components/Sidebar.svelte';
-	import { findCurrentHref, findSheetParent, getBarSlots, getMenu } from '$lib/navigation';
+	import {
+		findCurrentHref,
+		findCurrentParent,
+		getBarSlots,
+		getMenu,
+		isAccordionParent
+	} from '$lib/navigation';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -50,9 +56,10 @@
 
 	// The sheet opens on the current parent's list, or on the first list.
 	function openMore() {
-		const parent = findSheetParent(menu, currentHref);
-		sheetParentLabel = parent?.label;
-		isParentListOpen = undefined !== parent;
+		const parent = findCurrentParent(menu, currentHref);
+		const hasList = undefined !== parent && isAccordionParent(parent);
+		sheetParentLabel = hasList ? parent.label : undefined;
+		isParentListOpen = hasList;
 		isMoreOpen = true;
 	}
 </script>

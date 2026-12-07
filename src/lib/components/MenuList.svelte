@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { getParentPages, hasSheetList, type MenuEntry } from '$lib/navigation';
+	import { getParentPages, isAccordionParent, type MenuEntry } from '$lib/navigation';
 	import Icon from './Icon.svelte';
 
 	// The «Más» sheet's menu tree. The first list is the session row, then the parents; a parent
@@ -40,7 +40,7 @@
 		<div class="menu-list" inert={isParentListOpen}>
 			<div class="menu-row menu-row--session">{@render session()}</div>
 			{#each menu as entry (entry.label)}
-				{#if hasSheetList(entry)}
+				{#if isAccordionParent(entry)}
 					<button class="menu-row" type="button" onclick={() => openList(entry.label)}>
 						<Icon name={entry.icon} />{entry.label}
 						<span class="menu-row__chevron" aria-hidden="true">›</span>

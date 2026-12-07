@@ -2,12 +2,12 @@ import { expect, test } from 'vitest';
 import {
 	findCurrentHref,
 	findPageLabel,
-	findSheetParent,
+	findCurrentParent,
 	getBarSlots,
 	getMenu,
 	getParentPages,
 	getPageNumbers,
-	hasSheetList,
+	isAccordionParent,
 	type MenuEntry
 } from './navigation';
 
@@ -110,17 +110,24 @@ test('the most specific path is the current page', () => {
 	expect(findCurrentHref(getMenu(['SALES']), '/caja')).toBeUndefined();
 });
 
-test('the bar is Despachos · Horas · Alistar for every role; a slot nobody opens goes', () => {
+test('the bar is Despachos · Horas · Alistar · Efectivo; a slot the login cannot open goes', () => {
 	const slots = (roles: Parameters<typeof getMenu>[0]) =>
 		getBarSlots(getMenu(roles)).map(({ label, href }) => `${label} ${href}`);
 	expect(slots(['ADMIN'])).toEqual([
 		'Despachos /despachos',
 		'Horas /horas',
-		'Alistar /reportes/alistar'
+		'Alistar /reportes/alistar',
+		'Efectivo /efectivo'
 	]);
-	for (const role of ['MANAGER', 'SALES', 'WAREHOUSE', 'DRIVER'] as const) {
+	for (const role of ['MANAGER', 'SALES', 'DRIVER'] as const) {
 		expect(slots([role])).toEqual(slots(['ADMIN']));
 	}
+	expect(slots(['WAREHOUSE'])).toEqual([
+		'Despachos /despachos',
+		'Horas /horas',
+		'Alistar /reportes/alistar'
+	]);
+	expect(slots(['WAREHOUSE', 'DRIVER'])).toEqual(slots(['ADMIN']));
 	expect(slots([])).toEqual(['Despachos /despachos', 'Horas /horas']);
 });
 
@@ -135,26 +142,48 @@ test('a bar slot is current only on its own page: Confirmar conteo and Planilla 
 	expect(currentSlot('/contactos')).toBeUndefined();
 });
 
-test("the «Más» sheet opens on the current parent's list, or on the first list", () => {
+test('the parent holding the current page is the one whose pages list it', () => {
 	const menu = getMenu(['ADMIN']);
-	expect(findSheetParent(menu, findCurrentHref(menu, '/caja/registrar'))?.label).toBe(
-		'Pagos/Efectivo'
-	);
-	expect(findSheetParent(menu, findCurrentHref(menu, '/productos/12'))?.label).toBe(
-		'Productos/Inventario'
-	);
-	expect(findSheetParent(menu, findCurrentHref(menu, '/contactos'))).toBeUndefined();
-	expect(findSheetParent(menu, findCurrentHref(menu, '/caja'))?.label).toBe('Reportes');
+	const parentOf = (pathname: string) =>
+		findCurrentParent(menu, findCurrentHref(menu, pathname))?.label;
+	expect(parentOf('/caja/registrar')).toBe('Pagos/Efectivo');
+	expect(parentOf('/productos/12')).toBe('Productos/Inventario');
+	expect(parentOf('/pedidos')).toBe('Pedidos');
+	expect(parentOf('/personal/7')).toBe('Nómina');
+	expect(parentOf('/configuracion/nomina')).toBe('Configuración');
+	expect(parentOf('/caja')).toBe('Reportes');
+	expect(parentOf('/horas/equipo')).toBe('Reportes');
+	expect(parentOf('/contactos')).toBe('Contactos');
+	expect(parentOf('/despachos/4')).toBe('Despachos');
+	expect(parentOf('/')).toBeUndefined();
 	// A section outside the login's roles has no current page.
-	expect(findSheetParent(menu, undefined)).toBeUndefined();
+	expect(findCurrentParent(menu, undefined)).toBeUndefined();
 });
 
-test('a parent with one page the login opens is a plain row to that page', () => {
-	const personal = (roles: Parameters<typeof getMenu>[0]) =>
-		getMenu(roles).find(({ label }) => 'Nómina' === label) as MenuEntry;
-	expect(hasSheetList(personal(['ADMIN']))).toBe(true);
-	expect(hasSheetList(personal([]))).toBe(false);
-	expect(personal([]).href).toBe('/horas');
+test('a parent with more than one page opens and closes; one with a single page is a direct link', () => {
+	const kinds = (roles: Parameters<typeof getMenu>[0]) =>
+		getMenu(roles).map(
+			(parent) => `${parent.label} ${isAccordionParent(parent) ? 'opens' : parent.href}`
+		);
+	expect(kinds(['ADMIN'])).toEqual([
+		'Despachos /despachos',
+		'Pedidos opens',
+		'Productos/Inventario opens',
+		'Contactos /contactos',
+		'Pagos/Efectivo opens',
+		'Nómina opens',
+		'Reportes opens',
+		'Configuración opens',
+		'Ayuda /ayuda'
+	]);
+	expect(kinds(['DRIVER'])).toEqual([
+		'Despachos /despachos',
+		'Productos/Inventario /inventario',
+		'Pagos/Efectivo /efectivo',
+		'Nómina /horas',
+		'Reportes /reportes/alistar',
+		'Ayuda /ayuda'
+	]);
 });
 
 test("a parent's own page lists under its own label, or else under the parent's", () => {
