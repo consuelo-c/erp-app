@@ -1,7 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { actorWith, createFixture, MANAGER, SALES } from '../db/fixture';
+import { actorWith, ADMIN, createFixture, MANAGER, SALES } from '../db/fixture';
 import { updateEmployee } from './employees';
 import { openWeek, recordPayment } from './payroll';
 import {
@@ -12,6 +12,7 @@ import {
 	movementStatements,
 	recordMovement,
 	recordOffset,
+	editMovement,
 	getOffsetOriginal,
 	type Movement
 } from './cash';
@@ -288,6 +289,9 @@ test("a movement's detail has what its receipt prints, plus who recorded it and 
 		payee: 'Almacén La Gloria',
 		description: 'Compra de jabón',
 		bankAccount: 'Nequi 300',
+		allows: { edit: null },
+		lockedFields: {},
+		edited: null,
 		notes: [],
 		recordedBy: 'manager',
 		recordedAt: expect.any(Number),
@@ -755,4 +759,238 @@ test('«Pagado por» is refused on a transfer or an «Entrada», for the drawer 
 		});
 	}
 	expect(storedMovement(1)).toEqual({});
+});
+
+// The edit form as it posts: every field typed, the movement's id from `?movimiento=`.
+const typedEdit = {
+	id: '1',
+	payment_method: 'CASH',
+	amount: '48.500',
+	movement_date: '2026-10-20',
+	description: 'Compra de jabón y desinfectante',
+	payee: 'Almacén Éxito Laureles',
+	reason: 'El valor se digitó sin ceros'
+};
+
+function movementEvents(id: number) {
+	return database
+		.prepare(
+			"select action, actor_username, before, after from events where entity_type = 'CASH_MOVEMENT' and entity_id = ? order by id"
+		)
+		.all(id)
+		.map((row) => ({ ...row }));
+}
+
+test('an edit changes «Fecha» and the amount in place, keeping its sign, receipt number and links', async () => {
+	await recordMovement(db, { ...typedExpense, amount: '485' }, MANAGER);
+	const edit = { ...typedEdit, amount: '$48.500', movement_date: '2026-10-18' };
+	expect(await editMovement(db, edit, MANAGER)).toEqual({ ok: true, id: 1 });
+	expect(storedMovement(1)).toMatchObject({
+		concept: 'OTHER_EXPENSE',
+		amount: -48500,
+		movement_date: '2026-10-18',
+		receipt_number: 1,
+		reverses_id: null,
+		entity_type: null,
+		updated_by: 'manager'
+	});
+	expect(movementEvents(1)).toEqual([
+		expect.objectContaining({ action: 'CREATED' }),
+		{
+			action: 'EDITED',
+			actor_username: 'manager',
+			before: '{"movement_date":"2026-10-20","amount":-485}',
+			after: '{"movement_date":"2026-10-18","amount":-48500}'
+		}
+	]);
+	expect((await getReceipt(db, 1, MANAGER))?.movement).toMatchObject({
+		amount: -48500,
+		movementDate: '2026-10-18',
+		receiptNumber: 1
+	});
+});
+
+test('an edit changes the method with its account, the description and the payee; the «Motivo» is a nota', async () => {
+	await recordMovement(db, typedExpense, MANAGER);
+	const edit = {
+		...typedEdit,
+		payment_method: 'TRANSFER',
+		bank_account: 'Bancolombia ahorros 123',
+		description: 'Jabón y desinfectante',
+		payee: 'Almacén La Gloria',
+		reason: '  Se pagó por transferencia '
+	};
+	expect(await editMovement(db, edit, ADMIN)).toEqual({ ok: true, id: 1 });
+	expect(storedMovement(1)).toMatchObject({
+		payment_method: 'TRANSFER',
+		payee: 'Almacén La Gloria',
+		attributes: '{"description":"Jabón y desinfectante","bank_account":"Bancolombia ahorros 123"}'
+	});
+	expect(movementEvents(1)[1]).toEqual({
+		action: 'EDITED',
+		actor_username: 'admin',
+		before: JSON.stringify({
+			payment_method: 'CASH',
+			payee: 'Almacén Éxito Laureles',
+			'attributes.description': 'Compra de jabón y desinfectante',
+			'attributes.bank_account': null
+		}),
+		after: JSON.stringify({
+			payment_method: 'TRANSFER',
+			payee: 'Almacén La Gloria',
+			'attributes.description': 'Jabón y desinfectante',
+			'attributes.bank_account': 'Bancolombia ahorros 123'
+		})
+	});
+	expect((await getMovement(db, 1, MANAGER))?.notes).toMatchObject([
+		{ text: 'Se pagó por transferencia', author: 'admin' }
+	]);
+});
+
+test('an edit is refused without a «Motivo», with a future «Fecha», on a missing movement or changing nothing', async () => {
+	await recordMovement(db, typedExpense, MANAGER);
+	const changed = { ...typedEdit, amount: '50.000' };
+	for (const reason of [undefined, '  ']) {
+		expect(await editMovement(db, { ...changed, reason }, MANAGER)).toMatchObject({
+			ok: false,
+			errors: { reason: 'Escribe el motivo' }
+		});
+	}
+	const tomorrow = { ...changed, movement_date: '2026-10-22' };
+	expect(await editMovement(db, tomorrow, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { movement_date: 'La fecha no puede ser futura' }
+	});
+	expect(await editMovement(db, { ...changed, movement_date: '' }, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { movement_date: 'Escribe la fecha' }
+	});
+	expect(await editMovement(db, { ...changed, id: '9' }, MANAGER)).toMatchObject({
+		ok: false,
+		message: 'Ese movimiento no existe.'
+	});
+	expect(await editMovement(db, typedEdit, MANAGER)).toMatchObject({
+		ok: false,
+		message: 'No cambiaste ningún campo.'
+	});
+	expect(storedMovement(1)).toMatchObject({ amount: -48500, movement_date: '2026-10-20' });
+	expect(movementEvents(1)).toHaveLength(1);
+	expect((await getMovement(db, 1, MANAGER))?.notes).toEqual([]);
+});
+
+test('only MANAGER and ADMIN edit a movement, even calling the service directly', async () => {
+	await recordMovement(db, typedExpense, MANAGER);
+	for (const role of ['SALES', 'WAREHOUSE', 'DRIVER'] as const) {
+		const forged = editMovement(db, { ...typedEdit, amount: '1' }, actorWith(role));
+		await expect(forged).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
+	}
+	expect(storedMovement(1)).toMatchObject({ amount: -48500 });
+});
+
+test('an income keeps its sign, and a typed sign never flips it', async () => {
+	await recordMovement(db, { ...typedExpense, direction: 'IN', amount: '100' }, MANAGER);
+	const edit = { ...typedEdit, amount: '-10.000', direction: 'OUT', concept: 'RENT' };
+	expect(await editMovement(db, edit, MANAGER)).toEqual({ ok: true, id: 1 });
+	expect(storedMovement(1)).toMatchObject({ concept: 'OTHER_INCOME', amount: 10000 });
+});
+
+test('a correction, and an original with one, take only description and payee', async () => {
+	await recordMovement(db, typedExpense, MANAGER);
+	await recordOffset(db, typedCorrection, MANAGER);
+	const offsetEdit = {
+		...typedEdit,
+		id: '2',
+		description: 'Corrige el egreso 1',
+		amount: '48.500',
+		movement_date: '2026-10-21'
+	};
+	for (const [field, value] of [
+		['amount', '50.000'],
+		['movement_date', '2026-10-19'],
+		['payment_method', 'TRANSFER']
+	]) {
+		const refused = await editMovement(
+			db,
+			{ ...offsetEdit, [field]: value, bank_account: 'Nequi' },
+			MANAGER
+		);
+		expect(refused).toMatchObject({
+			ok: false,
+			errors: { [field]: expect.stringMatching(/^Es un movimiento contrario/) }
+		});
+		const original = { ...typedEdit, [field]: value, bank_account: 'Nequi' };
+		expect(await editMovement(db, original, MANAGER)).toMatchObject({
+			ok: false,
+			errors: { [field]: expect.stringMatching(/^Ya tiene su movimiento contrario/) }
+		});
+	}
+	// The form posts no locked field: they keep their values.
+	const textOnly = {
+		id: '2',
+		description: 'Corrige el comprobante 1',
+		payee: 'Almacén Éxito',
+		reason: 'Nombre'
+	};
+	expect(await editMovement(db, textOnly, MANAGER)).toEqual({ ok: true, id: 2 });
+	expect(storedMovement(2)).toMatchObject({
+		amount: 48500,
+		payee: 'Almacén Éxito',
+		movement_date: '2026-10-21'
+	});
+	expect((await getMovement(db, 2, MANAGER))?.description).toBe('Corrige el comprobante 1');
+});
+
+test("an order's payment keeps its concept, link and attributes when its amount and method are fixed", async () => {
+	const orderId = await fixture.order();
+	const paid = await fixture.payment(orderId, { amount: '10.000' });
+	const before = storedMovement(paid);
+	const edit = {
+		id: String(paid),
+		payment_method: 'OTHER',
+		other_method: 'Nequi',
+		amount: '9.000',
+		movement_date: String(before.movement_date),
+		payee: String(before.payee),
+		reason: 'Eran nueve mil'
+	};
+	expect(await editMovement(db, edit, MANAGER)).toEqual({ ok: true, id: paid });
+	expect(storedMovement(paid)).toMatchObject({
+		concept: 'INSTALLMENT',
+		amount: 9000,
+		payment_method: 'OTHER',
+		entity_type: 'ORDER',
+		entity_id: orderId,
+		receipt_number: before.receipt_number,
+		attributes: JSON.stringify({ ...JSON.parse(String(before.attributes)), other_method: 'Nequi' })
+	});
+});
+
+test("a movement's detail says who may edit it, what an edit can't change and who edited it last", async () => {
+	await recordMovement(db, typedExpense, MANAGER);
+	expect(await getMovement(db, 1, MANAGER)).toMatchObject({
+		allows: { edit: null },
+		lockedFields: {},
+		edited: null
+	});
+	await editMovement(db, { ...typedEdit, amount: '50.000' }, MANAGER);
+	vi.setSystemTime(new Date('2026-10-21T18:00:00Z'));
+	await editMovement(db, { ...typedEdit, amount: '49.000' }, ADMIN);
+	expect((await getMovement(db, 1, MANAGER))?.edited).toEqual({
+		by: 'admin',
+		at: Date.parse('2026-10-21T18:00:00Z') / 1000
+	});
+	await recordOffset(db, typedCorrection, MANAGER);
+	const locked = {
+		movement_date: expect.stringMatching(/^Ya tiene su movimiento contrario/),
+		payment_method: expect.stringMatching(/^Ya tiene su movimiento contrario/),
+		amount: expect.stringMatching(/^Ya tiene su movimiento contrario/)
+	};
+	expect(await getMovement(db, 1, ADMIN)).toMatchObject({
+		allows: { edit: null },
+		lockedFields: locked
+	});
+	expect((await getMovement(db, 2, MANAGER))?.lockedFields).toMatchObject({
+		amount: expect.stringMatching(/^Es un movimiento contrario/)
+	});
+	expect((await getMovement(db, 2, MANAGER))?.edited).toBeNull();
 });
