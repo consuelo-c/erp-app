@@ -265,7 +265,7 @@
 	{/if}
 
 	<div class="screen__action">
-		<Button href={resolve('/(app)/caja/registrar')}>Registrar movimiento</Button>
+		<Button href={resolve('/(app)/caja/registrar')}>Registrar</Button>
 	</div>
 </Screen>
 
