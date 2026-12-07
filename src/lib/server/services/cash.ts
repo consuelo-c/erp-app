@@ -650,6 +650,9 @@ const OFFSET_LOCK =
 const CORRECTED_LOCK =
 	'Ya tiene su movimiento contrario: solo cambian la descripción y el nombre, para que el par siga sumando cero.';
 
+const RETENTION_LOCK =
+	'Se retuvo de lo que el pedido ya tenía, junto con su devolución: solo cambian la descripción y el nombre, para que el par siga sumando cero. Para corregirlo, registra el movimiento contrario.';
+
 const PAYROLL_LOCK =
 	'Un pago de nómina conserva el valor de su liquidación: para cambiarlo, registra el movimiento contrario.';
 const HANDED_OVER_LOCK =
@@ -668,18 +671,20 @@ type EditLimits = {
 
 /**
  * The one rule for what an edit can't change on a movement: `editMovement` refuses with it and
- * `getMovement` hands it to the screen and the form. An offset pair stays on the same footing; a
- * payroll payment matches its settlement and a cuenta de cobro's payment its one total. An order's
- * movement's new amount is held to its concept's limit (`overLimitMessage`), not to the statement's
+ * `getMovement` hands it to the screen and the form. An offset pair and a retention pair stay on
+ * the same footing; a payroll payment matches its settlement and a cuenta de cobro's payment its
+ * one total. An order's movement's new amount is held to its concept's limit (`overLimitMessage`), not to the statement's
  * refusals: those are for new entries.
  */
 async function readEditLimits(db: D1Database, movement: MovementDetail): Promise<EditLimits> {
-	const [conceptMoney, closedOn] = await Promise.all([
+	const [conceptMoney, closedOn, retentionReason] = await Promise.all([
 		readConceptMoney(db, movement),
-		null === movement.holderEmployeeId ? null : findAnchorDate(db, movement.holderEmployeeId)
+		null === movement.holderEmployeeId ? null : findAnchorDate(db, movement.holderEmployeeId),
+		retentionPairLock(db, movement)
 	]);
 	const limits = { conceptMoney, closedOn };
-	const everyFieldReason = offsetPairLock(movement) ?? handedOverLock(movement, closedOn);
+	const everyFieldReason =
+		offsetPairLock(movement) ?? retentionReason ?? handedOverLock(movement, closedOn);
 	if (null !== everyFieldReason) {
 		return { locked: everyFieldLocked(everyFieldReason), ...limits };
 	}
@@ -739,6 +744,70 @@ function offsetPairLock(movement: Pick<MovementDetail, 'reverses' | 'reversedBy'
 		return OFFSET_LOCK;
 	}
 	return null === movement.reversedBy ? null : CORRECTED_LOCK;
+}
+
+/** One half of a pair `linkedStatements` may write: what tells a retention pair apart. */
+export type PairHalf = {
+	id: number;
+	concept: CashConcept;
+	amount: number;
+	movementDate: string;
+	method: PaymentMethod;
+	otherMethod: string | null;
+};
+
+// The charges kept from what an order holds, each with the refunds it's paired with.
+const RETAINED_REFUNDS: Partial<Record<CashConcept, readonly CashConcept[]>> = {
+	DAMAGE_CHARGE: ['DEPOSIT_REFUND'],
+	CANCELLATION_FEE: ['INSTALLMENT_REFUND', 'DEPOSIT_REFUND']
+};
+
+/**
+ * Whether `refund` is the one `linkedStatements` wrote with `charge`, kept from what the order
+ * holds: the same batch writes it right before, on its date and method, for the opposite amount.
+ * Both halves must be the same order's.
+ */
+export function isRetentionPair(charge: PairHalf, refund: PairHalf | undefined): boolean {
+	return (
+		undefined !== refund &&
+		0 < charge.amount &&
+		true === RETAINED_REFUNDS[charge.concept]?.includes(refund.concept) &&
+		isWrittenTogether(charge, refund)
+	);
+}
+
+// Adjacent, on one date and method, cancelling to zero.
+function isWrittenTogether(charge: PairHalf, refund: PairHalf): boolean {
+	return (
+		charge.id - 1 === refund.id &&
+		charge.movementDate === refund.movementDate &&
+		charge.method === refund.method &&
+		charge.otherMethod === refund.otherMethod &&
+		-charge.amount === refund.amount
+	);
+}
+
+/**
+ * A charge kept from what the order holds and its refund: editing one half's amount, date or method
+ * would book money that never moved, or put it on someone's tab.
+ */
+async function retentionPairLock(db: D1Database, movement: MovementDetail): Promise<string | null> {
+	if (null === movement.orderId) {
+		return null;
+	}
+	const { results } = await db
+		.prepare(
+			`select id, concept, amount, movement_date as movementDate, payment_method as method,
+				json_extract(attributes, '$.other_method') as otherMethod
+			from cash_movements where entity_type = 'ORDER' and entity_id = ? and id in (?, ?)`
+		)
+		.bind(movement.orderId, movement.id - 1, movement.id + 1)
+		.all<PairHalf>();
+	const previous = results.find((each) => each.id === movement.id - 1);
+	const next = results.find((each) => each.id === movement.id + 1);
+	const isPaired =
+		isRetentionPair(movement, previous) || (undefined !== next && isRetentionPair(next, movement));
+	return isPaired ? RETENTION_LOCK : null;
 }
 
 // The method, date and amount as the form types them: what a locked field must still read.

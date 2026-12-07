@@ -30,6 +30,7 @@ import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from 
 import { foldedSql, optional, paginate, searchTextSchema, withThisWeek } from '../query';
 import { filterTimelineForActor } from '../timeline';
 import {
+	isRetentionPair,
 	PAYMENT_METHODS,
 	recordLinkedMovement,
 	type CashConcept,
@@ -1311,16 +1312,14 @@ function isRetainedPair(charge: OrderPayment, retention: OrderPayment): boolean 
 }
 
 /**
- * Whether `retention` is the deposit refund written with `charge`, kept from the deposit: the
- * same batch writes the refund right before it, on its date, for its amount, both marked retained.
+ * Whether `retention` is the deposit refund written with `charge`, kept from the deposit: Caja's
+ * retention pair, both marked retained.
  */
 function isDepositRetention(charge: OrderPayment, retention: OrderPayment | undefined): boolean {
 	return (
 		undefined !== retention &&
 		isRetainedPair(charge, retention) &&
-		charge.id - 1 === retention.id &&
-		charge.movementDate === retention.movementDate &&
-		-charge.amount === retention.amount
+		isRetentionPair(charge, retention)
 	);
 }
 

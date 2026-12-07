@@ -1,7 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { actorWith, ADMIN, createFixture, MANAGER, SALES } from '../db/fixture';
+import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES } from '../db/fixture';
 import { updateEmployee } from './employees';
 import { openWeek, recordPayment } from './payroll';
 import {
@@ -16,7 +16,9 @@ import {
 	getOffsetOriginal,
 	type Movement
 } from './cash';
+import { reportIncident } from './incidents';
 import { addNote } from './notes';
+import { cancelOrder } from './orders';
 import { recordReceivablePayment } from './receivables';
 
 let db: D1Database;
@@ -1111,4 +1113,71 @@ test("a billed order's own payment still takes a new amount: Pago's refusals are
 		ok: true,
 		id: paid
 	});
+});
+
+// Both halves of a retention take only text edits: every forged change of a locked field is
+// refused on it, and the detail shows the reason on all three.
+async function expectRetentionLocked(id: number): Promise<void> {
+	const retentionLock = expect.stringMatching(/^Se retuvo de lo que el pedido ya tenía/);
+	expect((await getMovement(db, id, MANAGER))?.lockedFields).toEqual({
+		movement_date: retentionLock,
+		payment_method: retentionLock,
+		amount: retentionLock
+	});
+	for (const [field, value] of [
+		['amount', '1.000'],
+		['movement_date', '2026-10-19'],
+		['payment_method', 'TRANSFER']
+	]) {
+		const forged = { id: String(id), reason: 'Fue otro', bank_account: 'Nequi', [field]: value };
+		expect(await editMovement(db, forged, MANAGER)).toMatchObject({
+			ok: false,
+			errors: { [field]: retentionLock }
+		});
+	}
+}
+
+test('both halves of a damage charge kept from the deposit take only description and payee', async () => {
+	const line = [{ product_id: await fixture.product(), qty: 1, unit_price: 100_000 }];
+	const orderId = await fixture.order({ status: 'OUT_FOR_PICKUP', order_items: line });
+	await fixture.payment(orderId, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
+	const items = [{ product_id: line[0].product_id, qty: 1, outcome: 'LOST' }];
+	const incident = { order_id: orderId, incident_description: 'Copa rota', items };
+	expect(await reportIncident(db, incident, DRIVER)).toMatchObject({ ok: true });
+	const charge = await fixture.payment(orderId, {
+		concept: 'DAMAGE_CHARGE',
+		amount: '30.000',
+		fee_source: 'DEPOSIT',
+		description: 'Copa rota'
+	});
+	await expectRetentionLocked(charge);
+	await expectRetentionLocked(charge - 1);
+	const textOnly = { id: String(charge), description: 'Dos copas rotas', reason: 'Eran dos' };
+	expect(await editMovement(db, textOnly, MANAGER)).toEqual({ ok: true, id: charge });
+	expect(storedMovement(charge)).toMatchObject({ amount: 30000, payment_method: 'OTHER' });
+	expect(storedMovement(charge - 1)).toMatchObject({ amount: -30000, payment_method: 'OTHER' });
+	expect((await getMovement(db, charge, MANAGER))?.description).toBe('Dos copas rotas');
+});
+
+test('both halves of a cancellation fee kept from the payments take only description and payee', async () => {
+	const orderId = await fixture.order();
+	await fixture.payment(orderId, { amount: '80.000' });
+	expect(
+		await cancelOrder(db, { id: orderId, reason: 'El cliente canceló' }, MANAGER)
+	).toMatchObject({ ok: true });
+	const fee = await fixture.payment(orderId, {
+		concept: 'CANCELLATION_FEE',
+		amount: '20.000',
+		fee_source: 'INSTALLMENTS'
+	});
+	await expectRetentionLocked(fee);
+	await expectRetentionLocked(fee - 1);
+	const textOnly = { id: String(fee - 1), payee: 'Ana Pérez', reason: 'Nombre' };
+	expect(await editMovement(db, textOnly, MANAGER)).toEqual({ ok: true, id: fee - 1 });
+	expect(storedMovement(fee - 1)).toMatchObject({
+		concept: 'INSTALLMENT_REFUND',
+		amount: -20000,
+		payee: 'Ana Pérez'
+	});
+	expect(storedMovement(fee)).toMatchObject({ concept: 'CANCELLATION_FEE', amount: 20000 });
 });
