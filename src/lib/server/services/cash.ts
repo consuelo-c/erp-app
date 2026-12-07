@@ -5,7 +5,7 @@
 
 import { z } from 'zod';
 import { getMonthRange, getTodaysDate } from '$lib/datetime';
-import { isAccountRequired, ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS } from '$lib/orders';
+import { ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS, requiresAccount } from '$lib/orders';
 import { parsePesos } from '$lib/payroll';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
@@ -204,13 +204,13 @@ const entryBase = z.object({
 type EntryForm = z.infer<typeof entryBase>;
 
 // «Otro» says which method; a transfer that requires it names the account it was paid to.
-function checkMethod<T extends z.ZodType<EntryForm>>(isAccountNeeded: boolean, schema: T): T {
+function checkMethod<T extends z.ZodType<EntryForm>>(isAccountRequired: boolean, schema: T): T {
 	return schema
 		.refine((form) => 'OTHER' !== form.payment_method || undefined !== form.other_method, {
 			path: ['other_method'],
 			message: 'Escribe el medio de pago'
 		})
-		.refine((form) => !isAccountNeeded || !isTransfer(form) || undefined !== form.bank_account, {
+		.refine((form) => !isAccountRequired || !isTransfer(form) || undefined !== form.bank_account, {
 			path: ['bank_account'],
 			message: 'Escribe la cuenta de destino'
 		});
@@ -408,7 +408,7 @@ export async function recordLinkedMovement(
 ): Promise<SaveResult<{ id: number }>> {
 	const isInflow = INFLOW_CONCEPTS.includes(movement.concept);
 	const schema = checkMethod(
-		isAccountRequired(isInflow, movement.concept),
+		requiresAccount(isInflow, movement.concept),
 		entryBase.extend({ amount: amountSchema })
 	);
 	const form = schema.safeParse(movement.form);
@@ -573,7 +573,7 @@ function sumAmounts(movements: { amount: number }[]): number {
 function offsetSchema(isInflow: boolean, original: OriginalRow) {
 	const isStandalone = null === original.entity_type;
 	return checkMethod(
-		isAccountRequired(isInflow, original.concept),
+		requiresAccount(isInflow, original.concept),
 		entryBase.extend(isStandalone ? partyShape(isInflow) : {})
 	);
 }
@@ -863,7 +863,7 @@ function editSchema(movement: MovementDetail) {
 	const isInflow = 0 < movement.amount;
 	const isStandalone = STANDALONE_CONCEPTS.includes(movement.concept);
 	return checkMethod(
-		isAccountRequired(isInflow, movement.concept),
+		requiresAccount(isInflow, movement.concept),
 		entryBase.extend({
 			amount: amountSchema,
 			...(isStandalone ? partyShape(isInflow) : { description: optionalText, payee: optionalText }),

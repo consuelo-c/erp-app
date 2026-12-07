@@ -270,7 +270,10 @@ export const ORDER_PAYMENT_CONCEPTS = [
 
 export type OrderPaymentConcept = (typeof ORDER_PAYMENT_CONCEPTS)[number];
 
-/** Whether the money comes in; the rest goes out. Only the manager records money out but a deposit given back, and the fee. */
+/**
+ * Whether the money comes in; the rest goes out. The office gives a deposit back; the rest of the
+ * money out, and the fee, only the manager records.
+ */
 export function isOrderInflow(concept: OrderPaymentConcept): boolean {
 	return (ORDER_INFLOWS as readonly string[]).includes(concept);
 }
@@ -279,8 +282,16 @@ export function isOrderInflow(concept: OrderPaymentConcept): boolean {
  * Whether a transfer must name the account it was paid to: one out does, but a deposit going back,
  * since the client may not have given one. The bank a transfer in came into is always optional.
  */
-export function isAccountRequired(isInflow: boolean, concept: string): boolean {
+export function requiresAccount(isInflow: boolean, concept: string): boolean {
 	return !isInflow && 'DEPOSIT_REFUND' !== concept;
+}
+
+/** «Cuenta de destino» or the bank a transfer came into, marked optional where it may stay blank. */
+export function bankAccountLabel(isInflow: boolean, concept: string): string {
+	if (isInflow) {
+		return 'Información bancaria (opcional)';
+	}
+	return requiresAccount(isInflow, concept) ? 'Cuenta de destino' : 'Cuenta de destino (opcional)';
 }
 
 /** Where a «Cargo por cancelación» comes from: new money, or money the order already holds. */

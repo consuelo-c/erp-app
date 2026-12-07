@@ -11,7 +11,7 @@
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { formatInteger, formatReceiptNumber } from '$lib/format';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
-	import { isAccountRequired } from '$lib/orders';
+	import { bankAccountLabel, requiresAccount } from '$lib/orders';
 	import type { PageProps } from './$types';
 
 	// A typo fixed in place: the movement as recorded, its locked fields disabled with their reason
@@ -23,7 +23,7 @@
 	const locked = $derived(movement.lockedFields);
 	const isInflow = $derived(0 < movement.amount);
 	// A deposit going back may leave its account blank, as when it was recorded.
-	const isAccountNeeded = $derived(isAccountRequired(isInflow, movement.concept));
+	const isAccountRequired = $derived(requiresAccount(isInflow, movement.concept));
 
 	let typedMethod = $state<string | null>(null);
 	const method = $derived(typedMethod ?? movement.method);
@@ -104,9 +104,7 @@
 
 			{#if 'TRANSFER' === method}
 				<Field
-					label={isAccountNeeded
-						? 'Cuenta de destino'
-						: `${isInflow ? 'Información bancaria' : 'Cuenta de destino'} (opcional)`}
+					label={bankAccountLabel(isInflow, movement.concept)}
 					id="bank_account"
 					error={errorOf('bank_account')}
 				>
@@ -114,7 +112,7 @@
 						id="bank_account"
 						name="bank_account"
 						value={movement.bankAccount ?? ''}
-						required={isAccountNeeded}
+						required={isAccountRequired}
 						disabled={undefined !== locked.payment_method}
 						aria-invalid={undefined !== errorOf('bank_account')}
 					/>

@@ -1602,7 +1602,8 @@ function withRetainedMethod(input: unknown, payment: PaymentInput): unknown {
 
 /**
  * Records one of the order's movements, in any state, cancelled included. «Pago» needs a balance
- * to pay, but never blocks on going over it. Valor is typed positive; the concept gives the sign.
+ * to pay, but never blocks on going over it; a deposit return never goes over the deposit held.
+ * Valor is typed positive; the concept gives the sign.
  * It never changes the order's status.
  */
 export async function recordOrderPayment(
@@ -1764,11 +1765,14 @@ function moneyRefusal(money: MoneyStatement, payment: PaymentInput): Refusal | n
 	if ('INSTALLMENT' === payment.concept && null !== INSTALLMENT.refusal) {
 		return messageRefusal(INSTALLMENT.refusal);
 	}
-	const isOverHeld = parsePesos(payment.amount) > DEPOSIT_REFUND.limit;
-	if ('DEPOSIT_REFUND' === payment.concept && isOverHeld) {
-		return refusal('amount', DEPOSIT_REFUND.overLimitMessage);
-	}
-	return null;
+	return isDepositReturnOverHeld(money, payment)
+		? refusal('amount', DEPOSIT_REFUND.overLimitMessage)
+		: null;
+}
+
+function isDepositReturnOverHeld(money: MoneyStatement, payment: PaymentInput): boolean {
+	const isOverHeld = parsePesos(payment.amount) > money.concepts.DEPOSIT_REFUND.limit;
+	return 'DEPOSIT_REFUND' === payment.concept && isOverHeld;
 }
 
 function retentionOf(

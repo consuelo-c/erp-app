@@ -23,9 +23,10 @@
 	import {
 		DAMAGE_CHARGE_SOURCES,
 		FEE_SOURCES,
-		isAccountRequired,
+		bankAccountLabel,
 		isOrderInflow,
 		RETAINED_FROM_DEPOSIT,
+		requiresAccount,
 		type FeeSource,
 		type OrderPaymentConcept
 	} from '$lib/orders';
@@ -119,14 +120,14 @@
 	const conceptMoney = $derived(money[concept]);
 	const pending = $derived(conceptMoney?.pending ?? 0);
 	const limit = $derived(conceptMoney?.limit ?? null);
-	const overLimit = $derived(
+	const overLimitMessage = $derived(
 		null !== limit && amount > limit ? (conceptMoney?.overLimitMessage ?? null) : null
 	);
 	// Giving back more than the deposit held is refused, as the service does; over any other limit
 	// only warns: the confirmation says so, and saving goes on.
 	const isDepositReturn = $derived('DEPOSIT_REFUND' === concept);
-	const overHeld = $derived(isDepositReturn ? overLimit : null);
-	const warning = $derived(isDepositReturn ? null : overLimit);
+	const overHeldMessage = $derived(isDepositReturn ? overLimitMessage : null);
+	const warning = $derived(isDepositReturn ? null : overLimitMessage);
 	const depositKept = $derived(money.DAMAGE_CHARGE?.sources.DEPOSIT.cap ?? 0);
 	// What the side a fee or a damage charge is kept from holds: over it, the service refuses.
 	const source = $derived.by((): MoneySource | undefined => {
@@ -152,13 +153,7 @@
 	// A refund goes to the client's account, a carrier payment to the carrier's. A deposit going back
 	// may leave it blank: the client may not have given one.
 	const savedAccount = $derived(isCarrierPayment ? carrier.bankAccount : clientBankAccount);
-	const isAccountNeeded = $derived(isAccountRequired(isInflow, concept));
-	const accountLabel = $derived.by(() => {
-		if (isInflow) {
-			return 'Información bancaria (opcional)';
-		}
-		return isAccountNeeded ? 'Cuenta de destino' : 'Cuenta de destino (opcional)';
-	});
+	const isAccountRequired = $derived(requiresAccount(isInflow, concept));
 	const accountHint = $derived.by(() => {
 		if (isInflow) {
 			return 'Y la cuenta, si la sabes.';
@@ -167,7 +162,7 @@
 			null === savedAccount
 				? ''
 				: `La cuenta guardada de ${isCarrierPayment ? carrier.name : clientName}; puedes cambiarla.`;
-		return [isAccountNeeded ? 'Obligatoria.' : '', saved].filter(Boolean).join(' ') || undefined;
+		return [isAccountRequired ? 'Obligatoria.' : '', saved].filter(Boolean).join(' ') || undefined;
 	});
 
 	const methodOptions = $derived(methods.map((value) => [value, PAYMENT_METHOD_LABELS[value]]));
@@ -305,7 +300,7 @@
 			<!-- The bank an inflow came into, optional; the account an outflow was paid to, pre-filled. -->
 			{#if 'TRANSFER' === method && !isRetained}
 				<Field
-					label={accountLabel}
+					label={bankAccountLabel(isInflow, concept)}
 					id="bank_account"
 					hint={accountHint}
 					error={errorOf('bank_account')}
@@ -315,7 +310,7 @@
 						name="bank_account"
 						placeholder="Ej. Bancolombia ahorros 123-456789-01"
 						value={isInflow ? undefined : (savedAccount ?? undefined)}
-						required={isAccountNeeded}
+						required={isAccountRequired}
 						aria-invalid={undefined !== errorOf('bank_account')}
 					/>
 				</Field>
@@ -342,7 +337,7 @@
 					label="Valor"
 					id="amount"
 					hint={amountLockNote}
-					error={overHeld ?? errorOf('amount')}
+					error={overHeldMessage ?? errorOf('amount')}
 				>
 					<Input
 						id="amount"
@@ -352,7 +347,7 @@
 						value={0 < pending ? formatInteger(pending) : ''}
 						readonly={undefined !== amountLockNote}
 						required
-						aria-invalid={null !== overHeld || undefined !== errorOf('amount')}
+						aria-invalid={null !== overHeldMessage || undefined !== errorOf('amount')}
 					/>
 				</Field>
 				<Field label="Fecha" id="movement_date" error={errorOf('movement_date')}>
@@ -388,7 +383,7 @@
 		<div class="screen__action">
 			<Button
 				type="button"
-				disabled={isOffline || null !== overSource || null !== overHeld}
+				disabled={isOffline || null !== overSource || null !== overHeldMessage}
 				onclick={askToConfirm}
 			>
 				Guardar pago

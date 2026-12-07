@@ -128,7 +128,7 @@ export type ConceptMoney = {
 	refusal: string | null;
 };
 
-/** A concept with a limit and its message. */
+/** A concept whose limit is always there: the service refuses a deposit return over it. */
 export type LimitedConceptMoney = ConceptMoney & { limit: number; overLimitMessage: string };
 
 /** A concept kept from what the order holds: each side capped, over a cap refused, not warned. */

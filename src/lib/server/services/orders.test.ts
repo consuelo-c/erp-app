@@ -1793,7 +1793,7 @@ test('a deposit return over the deposit held is refused for every role, office a
 });
 
 // The driver's payments (#605): on the road only, money in under the office's conditions, the
-// whole deposit back at pickup while the order has no active incident.
+// deposit back at pickup, up to what is held.
 function reportLost(orderId: number) {
 	const items = [{ product_id: CHAIRS, qty: 2, outcome: 'LOST' }];
 	const input = { order_id: String(orderId), incident_description: 'Se perdieron', items };
