@@ -107,11 +107,72 @@ export const phoneSchema = normalizedOrNull(normalizePhone, INVALID_PHONE);
 /** The typed WhatsApp username, stored without its `@`, or null; the employee form's too. */
 export const whatsappSchema = normalizedOrNull(normalizeWhatsapp, INVALID_WHATSAPP);
 
-/** Spaces, dots and hyphens are how it's typed: «1.036.452.118» and «1036452118» are one document. */
+// DIAN's, from the rightmost digit: a NIT has at most 15, so a longer number carries no dígito.
+const CHECK_DIGIT_WEIGHTS = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];
+
+/** A NIT's dígito de verificación, by DIAN's mod-11: `811022351` → `7`. */
+export function checkDigitOf(number: string): string {
+	const sum = [...number]
+		.reverse()
+		.reduce((total, digit, index) => total + Number(digit) * CHECK_DIGIT_WEIGHTS[index], 0);
+	const remainder = sum % 11;
+	return String(remainder < 2 ? remainder : 11 - remainder);
+}
+
+function canCarryCheckDigit(number: string): boolean {
+	return /^\d{1,15}$/.test(number);
+}
+
+// Spaces and dots go anywhere; only a hyphen before a last single digit, after a number a NIT can
+// be, means anything: a passport's (`AB123-4`) is just how it's typed.
+function readTypedDocument(typed: string): { number: string; checkDigit: string | null } {
+	const compact = typed.replace(/[\s.]/g, '').toUpperCase();
+	const [, numberPart, checkDigit] = compact.match(/^(.*)-(\d)$/) ?? [];
+	const number = numberPart?.replace(/-/g, '');
+	return undefined !== number && canCarryCheckDigit(number)
+		? { number, checkDigit }
+		: { number: compact.replace(/-/g, ''), checkDigit: null };
+}
+
+/** The number of a typed document, its dígito de verificación left out: what a search matches. */
+export function typedDocumentNumber(typed: string): string {
+	return readTypedDocument(typed).number;
+}
+
+const CHECK_DIGIT_MISMATCH = 'Revisa el NIT: el dígito de verificación no coincide';
+
+/**
+ * Spaces, dots and hyphens are how it's typed: «1.036.452.118» and «1036452118» are one document.
+ * One digit after a last hyphen, following only digits, is a NIT's dígito de verificación, checked
+ * and stored after the number: «811.022.351 - 7» is `811022351-7`. Without a hyphen the app can't tell it from a
+ * cédula's last digit, so it's all number.
+ */
 export const documentIdSchema = z
 	.string()
 	.optional()
-	.transform((value) => value?.replace(/[\s.-]/g, '').toUpperCase() || null);
+	.transform((typed, context) => {
+		const { number, checkDigit } = readTypedDocument(typed ?? '');
+		if (null === checkDigit) {
+			return number || null;
+		}
+		if (checkDigitOf(number) !== checkDigit) {
+			context.addIssue({ code: 'custom', message: CHECK_DIGIT_MISMATCH });
+			return z.NEVER;
+		}
+		return `${number}-${checkDigit}`;
+	});
+
+// The number that identifies a stored document: its dígito de verificación, if any, left out.
+function identifyingNumberOf(documentId: string): string {
+	return documentId.replace(/-\d$/, '');
+}
+
+// Its dígito follows from the number, so it can be stored only these two ways: matching both by
+// equality keeps the lookup on the UNIQUE index.
+function storedFormsOf(documentId: string): string[] {
+	const number = identifyingNumberOf(documentId);
+	return canCarryCheckDigit(number) ? [number, `${number}-${checkDigitOf(number)}`] : [number];
+}
 
 /** Marks a document the app made up because none was given; no real one starts with it. */
 export const AUTO_DOCUMENT_PREFIX = '@';
@@ -245,6 +306,12 @@ function isOverwritten(current: string | null, next: string | null): boolean {
 	return null !== current && current !== next;
 }
 
+// A dígito de verificación added to the same number fills the document in; it doesn't change it.
+function isDocumentOverwritten(current: string | null, next: string | null): boolean {
+	const isCheckDigitAdded = null !== next && current === identifyingNumberOf(next);
+	return isOverwritten(current, next) && !isCheckDigitAdded;
+}
+
 // What Sales may write over: nothing yet, or the automatic one «Cliente nuevo» left.
 function realDocumentOf(columns: Columns): string | null {
 	const documentId = columns.document_id;
@@ -259,7 +326,7 @@ function realDocumentOf(columns: Columns): string | null {
 function changesLockedField(current: Columns, next: Columns): boolean {
 	return (
 		current.labels !== next.labels ||
-		isOverwritten(realDocumentOf(current), next.document_id) ||
+		isDocumentOverwritten(realDocumentOf(current), next.document_id) ||
 		isOverwritten(bankAccountOf(current), bankAccountOf(next))
 	);
 }
@@ -277,16 +344,19 @@ function documentRefusal(message: string): Refusal {
 	return refusal('document_id', message);
 }
 
-/** Why a document number can't be saved on contact `exceptId`: another contact has it. */
+/** Why a document can't be saved on contact `exceptId`: another contact has its number. */
 export async function documentTakenRefusal(
 	db: D1Database,
 	documentId: string,
 	exceptId: number
 ): Promise<Refusal | null> {
 	// The UNIQUE column still guards a race; this turns the common case into a message, not a 500.
+	const forms = storedFormsOf(documentId);
 	const owner = await db
-		.prepare('select full_name from contacts where document_id = ? and id != ?')
-		.bind(documentId, exceptId)
+		.prepare(
+			`select full_name from contacts where document_id in (${forms.map(() => '?').join(', ')}) and id != ?`
+		)
+		.bind(...forms, exceptId)
 		.first<{ full_name: string }>();
 	return null === owner ? null : documentRefusal(`Esa cédula o NIT ya es de ${owner.full_name}`);
 }
@@ -565,6 +635,33 @@ export function searchClause(
 	return 3 <= digits.length ? { sql: `${phoneSql} like ?`, params: [`%${digits}%`] } : null;
 }
 
+/**
+ * A cédula or NIT by its number, three characters or more, its dígito de verificación typed or
+ * not; never an automatic document, which nobody types.
+ */
+export function documentSearchClause(search: string, documentSql = 'document_id'): Clause | null {
+	const number = typedDocumentNumber(search);
+	return 3 > number.length
+		? null
+		: {
+				sql: `${documentSql} like ? escape '\\' and ${documentSql} not like '${AUTO_DOCUMENT_PREFIX}%'`,
+				params: [containing(number)]
+			};
+}
+
+// The list's search: what `searchClause` finds, or the document.
+function listSearchClause(search: string): Clause | null {
+	const clauses = [searchClause(search), documentSearchClause(search)].filter(
+		(clause) => null !== clause
+	);
+	return 0 === clauses.length
+		? null
+		: {
+				sql: clauses.map((clause) => `(${clause.sql})`).join(' or '),
+				params: clauses.flatMap((clause) => clause.params)
+			};
+}
+
 // In SQL: this table holds every client, so it can reach thousands of rows.
 function labelClause(label: string | undefined): Clause | null {
 	if (undefined === label) {
@@ -610,14 +707,19 @@ function toSummary(row: SummaryRow): ContactSummary {
 }
 
 function whereOf({ search, label }: ContactFilters): { where: string; params: string[] } {
-	const clauses = [searchClause(search), labelClause(label)].filter((clause) => null !== clause);
+	const clauses = [listSearchClause(search), labelClause(label)].filter(
+		(clause) => null !== clause
+	);
 	return {
 		where: clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1',
 		params: clauses.flatMap((clause) => clause.params)
 	};
 }
 
-/** One page of contacts sorted by name, narrowed by name, phone or username and by etiqueta or employee. */
+/**
+ * One page of contacts sorted by name, narrowed by name, phone, username or cédula/NIT and by
+ * etiqueta or employee.
+ */
 export async function listContacts(
 	db: D1Database,
 	input: unknown,

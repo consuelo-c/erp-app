@@ -99,9 +99,9 @@ FROM (VALUES
 	('13055550142', 'Emily Carter', '@C5VB0PZT', '[]', '{"email":"emily.carter@example.com"}'),
 	('573006152290', 'Diana Zuluaga', '@4MZT7QJD', '[]', '{"address_1":"Calle 10 Sur #50-120, El Poblado","address_2":"Club Campestre Las Palmas, salón Orquídea"}'),
 	('573128904417', 'Carolina Gómez Vélez', '1152203874', '[]', '{"address_1":"Cra 81 #34-56, Belén","address_2":"Unidad Altos del Rodeo, salón comunal"}'),
-	('573046671230', 'Salón de Eventos Villa Fernanda', '9013345781', '[]', '{"email":"eventos@villafernanda.com.co","address_1":"Km 4 vía Las Palmas","address_2":"Salón de Eventos Villa Fernanda, parqueadero 2"}'),
+	('573046671230', 'Salón de Eventos Villa Fernanda', '901334578-7', '[]', '{"email":"eventos@villafernanda.com.co","address_1":"Km 4 vía Las Palmas","address_2":"Salón de Eventos Villa Fernanda, parqueadero 2"}'),
 	('573215508842', 'Andrés Felipe Cano', '@8KDN4TWR', '[]', '{}'),
-	('573017733905', 'Colegio Monte Verde', '8909041236', '[]', '{"address_1":"Calle 2 Sur #25-40, El Poblado","address_2":"Entrada por el coliseo"}'),
+	('573017733905', 'Colegio Monte Verde', '890904123-7', '[]', '{"address_1":"Calle 2 Sur #25-40, El Poblado","address_2":"Entrada por el coliseo"}'),
 	('573164420981', 'Beatriz Elena Ochoa', '42889016', '[]', '{"address_1":"Vereda El Chuscal km 3, Envigado","address_2":"Finca Villa Carmen, portón blanco después del puente"}'),
 	('573105549217', 'Juan Camilo Arbeláez', '@2RXF6HMB', '[]', '{"address_1":"Cra 45 #75 Sur-30, Sabaneta","address_2":"Casa 14, conjunto Cañaveral"}'),
 	('573122268804', 'Hernán Darío Zapata', '15387620', '["TRANSPORTER"]', '{"bank_account":"Bancolombia ahorros 245-118903-41"}'),
@@ -109,7 +109,7 @@ FROM (VALUES
 	('573158841203', 'Valentina Arango', '1037619844', '["WEDDING_PLANNER"]', '{"email":"valentina@arangoeventos.co"}'),
 	('573176630492', 'Mateo Londoño', '1020456781', '["BARISTA","BARTENDER"]', '{}'),
 	('573189952074', 'Natalia Cardona', '43987125', '["BARISTA"]', '{}'),
-	('576045765100', 'Postobón S.A.', '8909039395', '[]', '{}')
+	('576045765100', 'Postobón S.A.', '890903939-5', '[]', '{}')
 ) AS sample
 WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
 ON CONFLICT (document_id) DO NOTHING;
@@ -228,7 +228,7 @@ ON CONFLICT (employee_id, work_date) DO NOTHING;
 INSERT INTO receivables (id, client_id, issue_date, attributes, created_at, created_by, updated_at, updated_by)
 SELECT column1, contacts.id, column2, '{"payment_terms":"Contado"}', unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES (4794, '2026-10-13'), (4795, '2026-10-09'), (4796, '2026-10-14')) AS sample
-JOIN contacts ON contacts.document_id = '8909039395'
+JOIN contacts ON contacts.document_id = '890903939-5'
 WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
 ON CONFLICT (id) DO NOTHING;
 
@@ -262,7 +262,7 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1002, NULL, '@2RXF6HMB', 'COMPLETED', '2026-10-03', 'sabaneta', 1, 0, 60000, 50000,
 		'2026-10-02', 'COMPANY_DELIVERY', '09:00', NULL, '2026-10-04', 'COMPANY_PICKUP', '16:00', NULL,
 		'[["Sillas Tiffany",40],["Platos Cuadrados Fuerte Grande",40],["Tenedores Grandes",40],["Copas para Vino Tinto",40]]'),
-	(1003, NULL, '9013345781', 'COMPLETED', '2026-10-03', 'villa-fernanda', 2, 5, 220000, 200000,
+	(1003, NULL, '901334578-7', 'COMPLETED', '2026-10-03', 'villa-fernanda', 2, 5, 220000, 200000,
 		'2026-10-02', 'EXTERNAL_CARRIER', '14:00', '98552017', '2026-10-05', 'EXTERNAL_CARRIER', '08:00', '98552017',
 		'[["Sillas Tiffany",150],["Mesas Redondas",15],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",15],["Copas para Vino Tinto",150],["Quinciañero",6]]'),
 	(1004, NULL, '@C5VB0PZT', 'CANCELLED', '2026-10-03', 'estadio', 1, 0, 60000, 50000,
@@ -274,7 +274,7 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1006, NULL, '42889016', 'COMPLETED', '2026-10-03', 'chuscal', 1, 0, 150000, 100000,
 		'2026-10-02', 'COMPANY_DELIVERY', '11:00', NULL, '2026-10-04', 'COMPANY_PICKUP', '09:00', NULL,
 		'[["Sillas Tiffany",80],["Mesas Redondas",8],["Manteles para Mesas Cuadradas — Dorado chinz",8],["Samovares 12 Litros",3]]'),
-	(1007, NULL, '8909041236', 'COMPLETED', '2026-10-07', 'colegio', 1, 7, 80000, 0,
+	(1007, NULL, '890904123-7', 'COMPLETED', '2026-10-07', 'colegio', 1, 7, 80000, 0,
 		'2026-10-06', 'COMPANY_DELIVERY', '07:00', NULL, '2026-10-07', 'COMPANY_PICKUP', '17:00', NULL,
 		'[["Sillas Tiffany",200],["Mesas Redondas",20]]'),
 	(1008, NULL, '@4MZT7QJD', 'COMPLETED', '2026-10-09', 'las-palmas', 1, 0, 90000, 100000,
@@ -286,7 +286,7 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1010, NULL, '@7Q2M9KXA', 'COMPLETED', '2026-10-10', 'laureles', 2, 0, 0, 50000,
 		'2026-10-09', 'CLIENT_PICKUP', '08:00', NULL, '2026-10-12', 'CLIENT_RETURN', NULL, NULL,
 		'[["Sillas Tiffany",40],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",4]]'),
-	(1011, NULL, '9013345781', 'COMPLETED', '2026-10-10', 'villa-fernanda', 2, 5, 220000, 200000,
+	(1011, NULL, '901334578-7', 'COMPLETED', '2026-10-10', 'villa-fernanda', 2, 5, 220000, 200000,
 		'2026-10-09', 'EXTERNAL_CARRIER', '15:00', '15387620', '2026-10-11', 'EXTERNAL_CARRIER', '08:00', '15387620',
 		'[["Sillas Tiffany",180],["Mesas Redondas",18],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",18],["Copas para Vino Tinto",180],["Tenedores Grandes",180],["Platos Cuadrados Fuerte Grande",180],["Quinciañero",8]]'),
 	(1012, NULL, '1036452118', 'COMPLETED', '2026-10-10', 'torre-verde', 1, 0, 120000, 50000,
@@ -307,7 +307,7 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1017, NULL, '1152203874', 'DELIVERED', '2026-10-10', 'rodeo', 3, 0, 80000, 100000,
 		'2026-10-09', 'COMPANY_DELIVERY', '11:00', NULL, '2026-10-15', 'COMPANY_PICKUP', '10:00', NULL,
 		'[["Sillas Tiffany",40],["Mesas Redondas",4],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",4]]'),
-	(1018, NULL, '8909041236', 'COMPLETED', '2026-10-13', 'colegio', 1, 0, 80000, 0,
+	(1018, NULL, '890904123-7', 'COMPLETED', '2026-10-13', 'colegio', 1, 0, 80000, 0,
 		'2026-10-12', 'COMPANY_DELIVERY', '15:00', NULL, '2026-10-13', 'COMPANY_PICKUP', '17:00', NULL,
 		'[["Sillas Tiffany",120],["Mesas Redondas",12],["Samovares 12 Litros",6]]'),
 	(1019, NULL, '@7Q2M9KXA', 'DELIVERED', '2026-10-14', 'laureles', 2, 0, 60000, 50000,
@@ -322,10 +322,10 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1021, NULL, '@8KDN4TWR', 'OUT_FOR_DELIVERY', '2026-10-14', 'salon-laureles', 1, 0, 60000, 50000,
 		'2026-10-14', 'COMPANY_DELIVERY', '11:00', NULL, '2026-10-16', 'COMPANY_PICKUP', '11:00', NULL,
 		'[["Sillas Tiffany",40],["Copas para Vino Tinto",40],["Platos Cuadrados Fuerte Grande",40]]'),
-	(1022, NULL, '9013345781', 'PICKED', '2026-10-16', 'villa-fernanda', 3, 0, 220000, 200000,
+	(1022, NULL, '901334578-7', 'PICKED', '2026-10-16', 'villa-fernanda', 3, 0, 220000, 200000,
 		'2026-10-14', 'EXTERNAL_CARRIER', '15:00', '15387620', '2026-10-17', 'EXTERNAL_CARRIER', '09:00', '15387620',
 		'[["Sillas Tiffany",100],["Mesas Redondas",10],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",10],["Copas para Vino Tinto",100],["Samovares 12 Litros",4]]'),
-	(1023, NULL, '8909041236', 'CONFIRMED', '2026-10-15', 'colegio', 1, 0, 80000, 0,
+	(1023, NULL, '890904123-7', 'CONFIRMED', '2026-10-15', 'colegio', 1, 0, 80000, 0,
 		'2026-10-14', 'COMPANY_DELIVERY', '16:00', NULL, '2026-10-15', 'COMPANY_PICKUP', '14:00', NULL,
 		'[["Sillas Tiffany",100],["Mesas Redondas",10]]'),
 	(1024, NULL, '@C5VB0PZT', 'PICKED', '2026-10-15', 'estadio', 1, 0, 0, 30000,
@@ -358,13 +358,13 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1031, NULL, '1152203874', 'CONFIRMED', '2026-10-17', 'rodeo', 1, 0, 80000, 100000,
 		'2026-10-16', 'COMPANY_DELIVERY', '14:00', NULL, '2026-10-18', 'COMPANY_PICKUP', '12:00', NULL,
 		'[["Sillas Tiffany",80],["Mesas Redondas",6],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",6]]'),
-	(1032, NULL, '9013345781', 'CONFIRMED', '2026-10-17', 'villa-fernanda', 2, 8, 250000, 200000,
+	(1032, NULL, '901334578-7', 'CONFIRMED', '2026-10-17', 'villa-fernanda', 2, 8, 250000, 200000,
 		'2026-10-16', 'EXTERNAL_CARRIER', '10:00', '15387620', '2026-10-18', 'EXTERNAL_CARRIER', '08:00', '98552017',
 		'[["Sillas Tiffany",150],["Mesas Redondas",12],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",12],["Copas para Vino Tinto",150],["Quinciañero",10]]'),
 	(1033, NULL, '@C5VB0PZT', 'CONFIRMED', '2026-10-17', 'estadio', 1, 0, 60000, 50000,
 		'2026-10-16', 'COMPANY_DELIVERY', '16:00', NULL, '2026-10-17', 'COMPANY_PICKUP', '18:00', NULL,
 		'[["Sillas Tiffany",20],["Copas para Vino Tinto",20]]'),
-	(1034, NULL, '8909041236', 'CONFIRMED', '2026-10-16', 'colegio', 1, 0, 40000, 0,
+	(1034, NULL, '890904123-7', 'CONFIRMED', '2026-10-16', 'colegio', 1, 0, 40000, 0,
 		'2026-10-16', 'COMPANY_DELIVERY', '08:00', NULL, '2026-10-17', 'CLIENT_RETURN', NULL, NULL,
 		'[["Sillas Tiffany",60]]'),
 	(1035, NULL, '@2RXF6HMB', 'CONFIRMED', '2026-10-17', 'sabaneta', 1, 0, 60000, 50000,
@@ -385,7 +385,7 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1040, NULL, '1152203874', 'CONFIRMED', '2026-10-18', 'rodeo', 1, 0, 80000, 50000,
 		'2026-10-18', 'COMPANY_DELIVERY', '09:00', NULL, '2026-10-18', 'COMPANY_PICKUP', '19:00', NULL,
 		'[["Sillas Tiffany",40],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",4]]'),
-	(1041, NULL, '9013345781', 'CONFIRMED', '2026-10-18', 'villa-fernanda', 1, 0, 220000, 100000,
+	(1041, NULL, '901334578-7', 'CONFIRMED', '2026-10-18', 'villa-fernanda', 1, 0, 220000, 100000,
 		'2026-10-18', 'COMPANY_DELIVERY', '10:00', NULL, '2026-10-18', 'COMPANY_PICKUP', '20:00', NULL,
 		'[["Sillas Tiffany",100],["Mesas Redondas",10],["Copas para Vino Tinto",100]]'),
 	(1042, NULL, '@C5VB0PZT', 'CONFIRMED', '2026-10-18', 'estadio', 1, 0, 0, 0,
@@ -397,19 +397,19 @@ sample (id, token, document_id, status, event_date, venue, rental_days, discount
 	(1053, NULL, '1040338912', 'CONFIRMED', '2026-10-18', 'estadio', 1, 0, 60000, 50000,
 		'2026-10-17', 'COMPANY_DELIVERY', '10:00', NULL, '2026-10-18', 'COMPANY_PICKUP', '18:00', NULL,
 		'[["Copas para Vino Tinto",30],["Manteles para Mesas Cuadradas — Verde antioquia",3]]'),
-	(1060, NULL, '8909039395', 'COMPLETED', '2026-10-06', 'colegio', 1, 0, 120000, 0,
+	(1060, NULL, '890903939-5', 'COMPLETED', '2026-10-06', 'colegio', 1, 0, 120000, 0,
 		'2026-10-05', 'COMPANY_DELIVERY', '09:00', NULL, '2026-10-07', 'COMPANY_PICKUP', '10:00', NULL,
 		'[["Sillas Tiffany",200],["Mesas Redondas",20]]'),
-	(1061, NULL, '8909039395', 'COMPLETED', '2026-10-09', 'colegio', 1, 0, 80000, 0,
+	(1061, NULL, '890903939-5', 'COMPLETED', '2026-10-09', 'colegio', 1, 0, 80000, 0,
 		'2026-10-08', 'COMPANY_DELIVERY', '09:00', NULL, '2026-10-10', 'COMPANY_PICKUP', '10:00', NULL,
 		'[["Sillas Tiffany",120],["Mesas Redondas",10]]'),
-	(1072, NULL, '8909039395', 'COMPLETED', '2026-10-11', 'colegio', 1, 0, 100000, 0,
+	(1072, NULL, '890903939-5', 'COMPLETED', '2026-10-11', 'colegio', 1, 0, 100000, 0,
 		'2026-10-10', 'COMPANY_DELIVERY', '14:00', NULL, '2026-10-13', 'COMPANY_PICKUP', '10:00', NULL,
 		'[["Sillas Tiffany",80],["Mesas Redondas",5]]'),
-	(1073, NULL, '8909039395', 'CANCELLED', '2026-10-17', 'colegio', 1, 0, 80000, 0,
+	(1073, NULL, '890903939-5', 'CANCELLED', '2026-10-17', 'colegio', 1, 0, 80000, 0,
 		'2026-10-16', 'COMPANY_DELIVERY', '09:00', NULL, '2026-10-18', 'COMPANY_PICKUP', '10:00', NULL,
 		'[["Sillas Tiffany",100],["Mesas Redondas",10]]'),
-	(1074, NULL, '8909039395', 'CONFIRMED', '2026-10-16', 'colegio', 1, 0, 80000, 0,
+	(1074, NULL, '890903939-5', 'CONFIRMED', '2026-10-16', 'colegio', 1, 0, 80000, 0,
 		'2026-10-15', 'COMPANY_DELIVERY', '09:00', NULL, '2026-10-17', 'COMPANY_PICKUP', '10:00', NULL,
 		'[["Sillas Tiffany",150],["Mesas Redondas",15]]'),
 	(1075, NULL, '@9TNB5WQE', 'CONFIRMED', '2026-10-17', 'laureles', 2, 0, 60000, 50000,
@@ -624,11 +624,11 @@ ORDER BY column1;
 -- is fixed, not unixepoch(): it's the date the quote prints, and «Válida hasta» counts from it. Each
 -- has its own fixed token, so «Su cotización» opens at /mi-cotizacion/q000000000001.
 WITH sample (id, document_id, order_id, event_date, valid_until, rental_days, discount_percent, transport_cost, lines, attributes, created_at) AS (VALUES
-	(1, '8909039395', NULL, '2026-12-12', '2027-12-31', 1, 10, 250000,
+	(1, '890903939-5', NULL, '2026-12-12', '2027-12-31', 1, 10, 250000,
 		'[["Sillas Tiffany",200],["Mesas Redondas",20],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",20],["Copas para Vino Tinto",200],["Samovares 12 Litros",4]]',
 		'{"address_1":"Hacienda Fizebad, km 38 vía Las Palmas","address_2":"Salón principal","observations":"Montaje desde las 7:00 a.m. Ingreso de vehículos por la portería 2."}',
 		'2026-10-14 15:00:00'),
-	(2, '8909039395', NULL, NULL, '2026-10-10', 2, 0, NULL,
+	(2, '890903939-5', NULL, NULL, '2026-10-10', 2, 0, NULL,
 		'[["Silla Rimax",150],["Mesas Redondas",15,8000],["Platos Cuadrados Fuerte Grande",150],["Tenedores Grandes",150]]',
 		'{"observations":"Llevar a la portería 3; preguntar por Juliana Ríos."}',
 		'2026-09-10 14:00:00'),

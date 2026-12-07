@@ -7,6 +7,7 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { BANNED, labelNames, type ContactLabel } from '$lib/contact-labels';
+	import { formatIdNumber } from '$lib/format';
 	import { formatPhone, normalizePhone } from '$lib/phone';
 	import type { Contact } from '$lib/server/services/contacts';
 	import { formatWhatsapp } from '$lib/whatsapp';
@@ -61,7 +62,13 @@
 	// changes it.
 	const isAccountLocked = $derived(!canEditLockedFields && null !== (contact?.bankAccount ?? null));
 	const hasRealDocument = $derived(null !== contact && !contact.hasAutoDocument);
-	const isDocumentLocked = $derived(!canEditLockedFields && hasRealDocument);
+	// A number still without a dígito de verificación: adding it, Sales doesn't change the number.
+	const canTakeCheckDigit = $derived(hasRealDocument && /^\d+$/.test(contact?.documentId ?? ''));
+	const isDocumentLocked = $derived(!canEditLockedFields && hasRealDocument && !canTakeCheckDigit);
+	const isOnlyCheckDigitOpen = $derived(!canEditLockedFields && canTakeCheckDigit);
+	const shownDocument = $derived(
+		hasRealDocument ? formatIdNumber(contact?.documentId ?? '') : null
+	);
 
 	// What Sales fills in once stays: the hint says so before it's saved.
 	const ONCE = 'Cuando la guardes, solo Gerente o Administrador la cambian.';
@@ -69,6 +76,9 @@
 	const documentHint = $derived.by(() => {
 		if (isDocumentLocked) {
 			return lockedHint;
+		}
+		if (isOnlyCheckDigitOpen) {
+			return 'Puedes agregarle el dígito de verificación del NIT; solo Gerente o Administrador cambian el número.';
 		}
 		const hint = documentBlankHint();
 		return canEditLockedFields ? hint || undefined : `${hint} ${ONCE}`.trim();
@@ -123,14 +133,14 @@
 	</Field>
 	<Field label="Cédula o NIT" id="document_id" hint={documentHint} error={errorOf('document_id')}>
 		{#if isDocumentLocked}
-			{@render locked('document_id', contact?.documentId ?? '')}
+			{@render locked('document_id', shownDocument ?? '')}
 			<input type="hidden" name="document_id" value={contact?.documentId} />
 		{:else}
 			<Input
 				id="document_id"
 				name="document_id"
-				value={value('document_id', hasRealDocument ? contact?.documentId : null)}
-				placeholder="Ej. C.C. 71.234.567 o NIT 900.456.123-4"
+				value={value('document_id', shownDocument)}
+				placeholder="Ej. C.C. 71.234.567 o NIT 900.456.123-1"
 				aria-invalid={undefined !== errorOf('document_id')}
 			/>
 		{/if}

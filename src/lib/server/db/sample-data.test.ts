@@ -12,7 +12,7 @@ import { openWeek } from '../services/payroll';
 import { getCashBook, movementSchema } from '../services/cash';
 import { getCashStatement, listHandovers, listHoldingPeople } from '../services/cash-handovers';
 import { SETTINGS } from '$lib/settings';
-import { contactAttributesSchema, isAutoDocument } from '../services/contacts';
+import { checkDigitOf, contactAttributesSchema, isAutoDocument } from '../services/contacts';
 import { employeeAttributesSchema } from '../services/employees';
 import { inventoryItemsSchema, listCounts } from '../services/inventory';
 import {
@@ -556,7 +556,7 @@ test("Nº 4794 groups Postobón's #1060 and #1061 and is unpaid", async () => {
 	const receivable = await getReceivableDetail(openSeededD1(), 4794, MANAGER);
 	expect(receivable).toMatchObject({
 		paymentTerms: 'Contado',
-		client: { name: 'Postobón S.A.', documentId: '8909039395' },
+		client: { name: 'Postobón S.A.', documentId: '890903939-5' },
 		total: 2390000,
 		paid: 0,
 		balance: 2390000
@@ -669,4 +669,15 @@ test("Natalia's envelope opens on her last entrega, then her two December deposi
 		{ text: 'Depósito del pedido #1025 – Carolina Gómez Vélez', amount: 50_000 },
 		{ text: 'Depósito del pedido #1027 – Diana Zuluaga', amount: 50_000 }
 	]);
+});
+
+test("the sample NITs carry their dígito de verificación, DIAN's for their number", () => {
+	const nits = readAll('contacts')
+		.map((contact) => String(contact.document_id))
+		.filter((documentId) => /-\d$/.test(documentId));
+	expect(nits).toHaveLength(3);
+	for (const nit of nits) {
+		const [number, checkDigit] = nit.split('-');
+		expect(checkDigitOf(number)).toBe(checkDigit);
+	}
 });

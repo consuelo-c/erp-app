@@ -81,3 +81,24 @@ test('a contact with an automatic document keeps it when the field is left blank
 	expect(body).toContain('Tiene uno automático, @7K2M9QXA: si lo dejas vacío, lo conserva.');
 	expect(body).not.toContain('para guardar');
 });
+
+test('a NIT reads with its dígito de verificación, locked to Sales once it has one', () => {
+	const company = { ...contact, documentId: '811022351-7' };
+	expect(renderForm({ contact: company, canEditLockedFields: true })).toContain(
+		'value="811.022.351-7"'
+	);
+	const body = renderForm({ contact: company, canEditLockedFields: false });
+	expect(body).toContain('811.022.351-7');
+	expect(body).toContain('Solo Gerente o Administrador lo cambian');
+	expect(body).toContain('type="hidden" name="document_id" value="811022351-7"');
+});
+
+test('Sales may add the dígito de verificación to a saved number, never change the number', () => {
+	const company = { ...contact, documentId: '811022351' };
+	const body = renderForm({ contact: company, canEditLockedFields: false });
+	expect(documentInputOf(body)).toContain('value="811.022.351"');
+	expect(documentInputOf(body)).not.toContain('type="hidden"');
+	expect(body).toContain(
+		'Puedes agregarle el dígito de verificación del NIT; solo Gerente o Administrador cambian el número.'
+	);
+});

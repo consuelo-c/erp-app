@@ -14,6 +14,7 @@ test('pesos and ID numbers get a dot every three digits', () => {
 	expect(formatPesos(1500)).toBe('$1.500');
 	expect(formatIdNumber('1036452118')).toBe('1.036.452.118');
 	expect(formatIdNumber('AB123456')).toBe('AB123456');
+	expect(formatIdNumber('811022351-7')).toBe('811.022.351-7');
 });
 
 test('worked minutes read as hours with one decimal', () => {

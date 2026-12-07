@@ -21,9 +21,13 @@ export function formatInteger(value: number): string {
 	return grouped.format(value);
 }
 
-/** A stored ID number as people write it: `71.384.902`; a passport, with letters, as stored. */
+/**
+ * A stored ID number as people write it: `71.384.902`, a NIT with its dígito de verificación
+ * `811.022.351-7`; a passport, with letters, as stored.
+ */
 export function formatIdNumber(documentId: string): string {
-	return /^\d+$/.test(documentId) ? formatInteger(Number(documentId)) : documentId;
+	const [, number, checkDigit] = documentId.match(/^(\d+)(-\d)?$/) ?? [];
+	return undefined === number ? documentId : formatInteger(Number(number)) + (checkDigit ?? '');
 }
 
 /** Worked minutes as hours with one decimal, a dot as the separator: `8.1 h`. */

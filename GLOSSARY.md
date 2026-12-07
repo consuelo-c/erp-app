@@ -46,6 +46,16 @@ _Avoid_: Generic product, catalog item
 A carrier the company hires to move an order's products to or from the client. A carrier the client hires isn't one: that trip counts as the client's.
 _Avoid_: Carrier the client hires
 
+## Contacts
+
+**Documento**:
+A contact's cédula or NIT: the number that identifies them, one contact per number. A contact who never gave one gets an automatic one until the real one is typed.
+_Avoid_: ID, document number
+
+**Dígito de verificación**:
+The single digit a NIT carries after a hyphen (`811.022.351-7`), computed from the number. It belongs to the **Documento** but doesn't identify it: the number with or without it is the same contact.
+_Avoid_: DV, security code
+
 ## Money
 
 **Cuenta de cobro**:

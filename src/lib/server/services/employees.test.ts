@@ -178,6 +178,18 @@ test('the search needs three characters and never matches an automatic document'
 	expect(await searchContactCandidates(db, automatic.slice(1), MANAGER)).toEqual([]);
 });
 
+test('the search finds a document by its number, its dígito de verificación typed or not', async () => {
+	await fixture.contact({ full_name: 'Eventos Restrepo S.A.S.', document_id: '811022351-7' });
+	await fixture.contact({ full_name: 'Jorge Iván Betancur', document_id: '890903938' });
+	for (const [search, fullName] of [
+		['811022351', 'Eventos Restrepo S.A.S.'],
+		['811.022.351-7', 'Eventos Restrepo S.A.S.'],
+		['890903938-8', 'Jorge Iván Betancur']
+	]) {
+		expect(await searchContactCandidates(db, search, MANAGER)).toMatchObject([{ fullName }]);
+	}
+});
+
 test("an automatic document is not an employee's cédula", async () => {
 	const result = await createEmployee(db, { ...carlos, document_id: '@ABCDEFGH' }, MANAGER);
 	expect(result).toMatchObject({ ok: false, errors: { document_id: 'Escribe la cédula real' } });
