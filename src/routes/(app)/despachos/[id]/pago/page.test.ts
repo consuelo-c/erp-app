@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { withoutComments } from '$lib/test-html';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { createFixture, DRIVER } from '$lib/server/db/fixture';
 import { load } from './+page.server';
@@ -51,6 +51,11 @@ function valorOf(body: string): string {
 	return /<input[^>]*id="amount"[^>]*>/.exec(body)?.[0].match(/value="([^"]*)"/)?.[1] ?? '';
 }
 
+// «Fecha» as rendered: empty, date only, and never after today in Bogotá.
+function fechaOf(body: string): string {
+	return /<input[^>]*id="movement_date"[^>]*>/.exec(body)?.[0] ?? '';
+}
+
 test('on the road, Valor starts at the Saldo and the lead reads the statement’s rows', async () => {
 	const id = await newOrder({ status: 'DELIVERED' });
 	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
@@ -71,4 +76,17 @@ test('at pickup with only the refund, Valor starts at the whole deposit held', a
 		`Pedido #${id} · Luz Marina Restrepo · Saldo $0 · Depósito recibido $200.000`
 	);
 	expect(valorOf(body)).toBe('200.000');
+});
+
+test('«Fecha» starts empty, a required date no later than today in Bogotá', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+	vi.setSystemTime(new Date('2026-11-21T03:00:00Z')); // 10 p.m. on 20 November in Bogotá
+	const fecha = fechaOf(await entryOf(await newOrder({ status: 'DELIVERED' })));
+	expect(fecha).toContain('type="date"');
+	expect(fecha).toContain('required');
+	expect(fecha).toContain('max="2026-11-20"');
+	expect(fecha).not.toMatch(/value="[^"]/);
 });

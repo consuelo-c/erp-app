@@ -1592,6 +1592,30 @@ test('a payment on an order that does not exist is rejected, and writes nothing'
 	});
 });
 
+test('a payment needs its «Fecha», never after today in Bogotá, for the office and the driver', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+	// Friday Aug 7, 2026 at 10 p.m. in Bogotá, already Saturday in UTC.
+	vi.setSystemTime(new Date('2026-08-08T03:00:00Z'));
+	const id = await create({ status: 'OUT_FOR_DELIVERY' });
+	for (const actor of [SALES, DRIVER]) {
+		expect(
+			await recordOrderPayment(db, typedPayment(id, { movement_date: '' }), actor)
+		).toMatchObject({ ok: false, errors: { movement_date: 'Escribe la fecha' } });
+		expect(
+			await recordOrderPayment(db, typedPayment(id, { movement_date: '2026-08-08' }), actor)
+		).toMatchObject({ ok: false, errors: { movement_date: 'La fecha no puede ser futura' } });
+	}
+	expect(database.prepare('select count(*) as count from cash_movements').get()).toEqual({
+		count: 0
+	});
+	expect(await recordPayment(id, { movement_date: '2026-08-07' })).toMatchObject({
+		movement_date: '2026-08-07'
+	});
+});
+
 test('a billed order refuses a «Pago», and still takes a refund', async () => {
 	const id = await create();
 	const receivableId = await bill(id);

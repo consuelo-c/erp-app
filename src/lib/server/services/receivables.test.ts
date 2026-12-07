@@ -999,6 +999,21 @@ test("a payment takes the entry's checks, and a cuenta that exists", async () =>
 	expect(await recordReceivablePayment(db, typedPayment(99), MANAGER)).toMatchObject({ ok: false });
 });
 
+test('a payment needs its «Fecha», never after today in Bogotá', async () => {
+	const { id } = await billedPair();
+	const undated = typedPayment(id, { movement_date: '' });
+	expect(await recordReceivablePayment(db, undated, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { movement_date: 'Escribe la fecha' }
+	});
+	const tomorrow = typedPayment(id, { movement_date: '2026-11-02' });
+	expect(await recordReceivablePayment(db, tomorrow, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { movement_date: 'La fecha no puede ser futura' }
+	});
+	expect(movementsOf(id)).toEqual([]);
+});
+
 test('SALES, MANAGER and ADMIN record a payment on a cuenta; WAREHOUSE and DRIVER get a 403', async () => {
 	const { id } = await billedPair();
 	for (const actor of [WAREHOUSE, DRIVER]) {
@@ -1100,6 +1115,7 @@ test("correcting any movement of a cuenta's payment offsets all of them in one b
 	const { id, first, second } = await billedPair();
 	await paid(id);
 	const [payment, share] = movementsOf(id);
+	vi.setSystemTime(new Date('2026-11-02T15:00:00Z')); // corrected the next day, dated that day
 	const result = await recordOffset(
 		db,
 		{ reverses_id: String(share.id), payment_method: 'CASH', movement_date: '2026-11-02' },
