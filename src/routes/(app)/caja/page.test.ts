@@ -65,11 +65,19 @@ test('a filter the screen no longer has narrows nothing and is no error', async 
 	expect(html).toContain('href="/caja/2"');
 });
 
-test('a profit-and-loss line opens the book on its concepts, cleared with «Limpiar filtros»', async () => {
+test('a profit-and-loss line opens the book on its concepts until the next search', async () => {
 	const html = await bookOf('?desde=2026-10-01&hasta=2026-10-31&concepto=OTHER_INCOME');
 	expect(html).toContain('href="/caja/2"');
 	expect(html).not.toContain('href="/caja/1"');
-	expect(html).toContain('href="/caja?limpiar"');
+	expect(html).not.toContain('name="concepto"');
+});
+
+test('the search is always there, sent with its «Buscar» icon, with no «Limpiar filtros»', async () => {
+	const html = await bookOf();
+	expect(html).toMatch(/<form class="search-form[^"]*" method="GET"/);
+	expect(html).toMatch(/<button[^>]*type="submit"[^>]*aria-label="Buscar"/);
+	expect(html).not.toContain('Limpiar');
+	expect(html).not.toContain('búsqueda (');
 });
 
 test('each row opens its movement; no detail panel, no note actions', async () => {
