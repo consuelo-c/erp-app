@@ -12,6 +12,7 @@ import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes'
 import {
 	capitalizeName,
 	documentIdSchema,
+	documentNumberOf,
 	documentTakenRefusal,
 	isAutoDocument,
 	phoneSchema,
@@ -227,11 +228,12 @@ const CANDIDATES_SHOWN = 5;
 type Clause = { sql: string; params: string[] };
 
 // Name or email by what's typed, and the username when it has letters; the phone by its digits and
-// the document as it's stored, three or more of either, as in Contactos. Never an automatic document.
+// the document by its number, any dígito de verificación left out, three or more of either, as in
+// Contactos. Never an automatic document.
 function candidateClauses(search: string): Clause[] {
 	const text = containing(search);
 	const digits = search.replace(/\D/g, '');
-	const document = search.replace(/[\s.-]/g, '').toUpperCase();
+	const document = documentNumberOf(search.replace(/[\s.]/g, '').toUpperCase()).replace(/-/g, '');
 	return [
 		{ sql: "contacts.full_name like ? escape '\\'", params: [text] },
 		{ sql: "json_extract(contacts.attributes, '$.email') like ? escape '\\'", params: [text] },
