@@ -10,12 +10,22 @@
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import type { CashBookEntry } from '$lib/server/services/cash';
 	import type { PageProps } from './$types';
+	// PROTOTYPE (#886)
+	import PrototypeSwitcher from '$lib/components/PrototypeSwitcher.svelte';
+	import VariantA from './concepto-prototype/VariantA.svelte';
+	import VariantB from './concepto-prototype/VariantB.svelte';
+	import VariantC from './concepto-prototype/VariantC.svelte';
 
 	// An auditable record, not a day's close: no opening balance, and the net mixes cash with
 	// transfers. Rows on a phone, a wider table from 1024px; the search form always above, a GET
 	// form, so a search is a URL. A row opens its movement's page. A profit-and-loss line's
 	// `?concepto=` narrows the book until the next search, which doesn't post it.
 	let { data }: PageProps = $props();
+	const variant = $derived(data.variant);
+	const variantProps = $derived({
+		concepts: data.book.filters.concepts,
+		seesPayroll: data.seesPayroll
+	});
 
 	const filters = $derived(data.book.filters);
 	const entries = $derived(data.book.entries);
@@ -68,6 +78,17 @@
 		text={filters.text}
 		from={filters.from}
 		to={filters.to}
+	>
+		<!-- PROTOTYPE (#886) -->
+		{#if 'A' === variant}<VariantA {...variantProps} />
+		{:else if 'B' === variant}<VariantB {...variantProps} />
+		{:else}<VariantC {...variantProps} />{/if}
+		<input type="hidden" name="variant" value={variant} />
+	</ListSearchForm>
+	<PrototypeSwitcher
+		current={variant}
+		variants={['A', 'B', 'C']}
+		names={{ ['A']: 'Un concepto', ['B']: 'Chips', ['C']: 'Líneas de P&G' }}
 	/>
 	<p class="meta count">
 		{entries.length}

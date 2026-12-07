@@ -22,11 +22,16 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 	const input = {
 		from: params.get('desde'),
 		to: params.get('hasta'),
-		concepts: params.getAll('concepto'),
+		concepts: params
+			.getAll('concepto')
+			.flatMap((value) => value.split(','))
+			.filter(Boolean), // PROTOTYPE (#886)
 		text: params.get('texto')
 	};
 	return {
 		book: await getCashBook(getDb(platform), input, locals.user),
-		canRecord: hasAnyRole(locals.user, POLICIES.managesCash)
+		canRecord: hasAnyRole(locals.user, POLICIES.managesCash),
+		seesPayroll: hasAnyRole(locals.user, POLICIES.cashBookTotals), // PROTOTYPE (#886): Sales stand-in
+		variant: url.searchParams.get('variant') ?? 'A' // PROTOTYPE (#886)
 	};
 };
