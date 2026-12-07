@@ -2,8 +2,8 @@ import { isHttpError } from '@sveltejs/kit';
 import { withoutComments } from '$lib/test-html';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, MANAGER, SALES, WAREHOUSE, DRIVER } from '$lib/server/db/fixture';
-import { getMovement, recordMovement } from '$lib/server/services/cash';
+import { ADMIN, createFixture, MANAGER, SALES, WAREHOUSE, DRIVER } from '$lib/server/db/fixture';
+import { editMovement, getMovement, recordMovement } from '$lib/server/services/cash';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -91,4 +91,21 @@ test("only MANAGER and ADMIN add a movement's notas", async () => {
 
 test('the text search reads «Nombre o descripción»', async () => {
 	expect(await screenOf()).toContain('placeholder="Nombre o descripción"');
+});
+
+test("the movement's «…» offers «Editar»; once edited, its detail says who edited it and when", async () => {
+	const before = await screenOf();
+	expect(before.match(/href="\/caja\/editar\?movimiento=1"/g)?.length).toBe(2);
+	expect(before).not.toContain('Editado ·');
+	const edit = {
+		id: '1',
+		payment_method: 'CASH',
+		amount: '$48.000',
+		movement_date: '2026-10-20',
+		description: 'Compra de jabón y desinfectante',
+		payee: 'Almacén Éxito Laureles',
+		reason: 'Era otro valor'
+	};
+	expect(await editMovement(db, edit, ADMIN)).toMatchObject({ ok: true });
+	expect(await screenOf()).toMatch(/Editado · admin · [^<]*\d/);
 });

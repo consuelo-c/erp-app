@@ -355,8 +355,9 @@ export const inventoryCounts = sqliteTable(
 	]
 );
 
-// All the company's money: the sign is the direction (+ in, − out). Immutable by rule, not by
-// schema: no route edits or deletes a movement, a mistake is corrected with an offsetting one.
+// All the company's money: the sign is the direction (+ in, − out). Never deleted. Immutable by
+// rule, not by schema, but for one edit: `editMovement` fixes a typo in «Fecha», method, amount (its
+// sign kept), description or payee; any other mistake is corrected with an offsetting movement.
 // Linked like `events`, by entity_type + entity_id with no foreign key, so a new business line
 // never adds a column here: the per-concept CHECK fixes the entity_type and the sign instead.
 export const cashMovements = sqliteTable(

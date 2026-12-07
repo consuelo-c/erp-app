@@ -1,0 +1,121 @@
+import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { render } from 'svelte/server';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
+import { getMovement, recordMovement, recordOffset } from '$lib/server/services/cash';
+import { withoutComments } from '$lib/test-html';
+import { actions, load } from './+page.server';
+import Page from './+page.svelte';
+
+let db: D1Database;
+
+beforeEach(async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date('2026-11-21T03:00:00Z')); // 10 p.m. on 20 November in Bogotá
+	({ db } = createFixture());
+	const expense = {
+		direction: 'OUT',
+		description: 'Compra de jabón y desinfectante',
+		payee: 'Almacén Éxito Laureles',
+		payment_method: 'CASH',
+		amount: '$485',
+		movement_date: '2026-11-18'
+	};
+	await recordMovement(db, expense, MANAGER);
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+function eventFor(fields: Record<string, string> = {}, { user = MANAGER, id = '1' } = {}) {
+	const url = new URL(`http://localhost/caja/editar?movimiento=${id}`);
+	return {
+		locals: { user },
+		platform: { env: { DB: db } },
+		url,
+		request: new Request(url, { method: 'POST', body: new URLSearchParams(fields) })
+	};
+}
+
+async function formOf(id = '1', form: unknown = null): Promise<string> {
+	const data = await load(eventFor({}, { id }) as never);
+	return withoutComments(render(Page, { props: { data, form } as never }).body);
+}
+
+function inputOf(body: string, id: string): string {
+	return new RegExp(`<(input|textarea)[^>]*id="${id}"[^>]*>`).exec(body)?.[0] ?? '';
+}
+
+const edit = {
+	payment_method: 'CASH',
+	amount: '$48.500',
+	movement_date: '2026-11-18',
+	description: 'Compra de jabón y desinfectante',
+	payee: 'Almacén Éxito Laureles',
+	reason: 'El valor se digitó sin ceros'
+};
+
+test('the edit form opens on the movement as recorded, with «Fecha» never after today and a required «Motivo»', async () => {
+	const body = await formOf();
+	expect(inputOf(body, 'movement_date')).toContain('value="2026-11-18"');
+	expect(inputOf(body, 'movement_date')).toContain('max="2026-11-20"');
+	expect(inputOf(body, 'amount')).toContain('value="485"');
+	expect(inputOf(body, 'description')).toContain('value="Compra de jabón y desinfectante"');
+	expect(inputOf(body, 'payee')).toContain('value="Almacén Éxito Laureles"');
+	expect(inputOf(body, 'reason')).toContain('required');
+	expect(body).toContain('Pagado a');
+});
+
+test('saving edits the movement and opens its detail in Caja', async () => {
+	const saved = await Promise.resolve()
+		.then(() => actions.default(eventFor(edit) as never))
+		.catch((thrown: unknown) => thrown);
+	expect(isRedirect(saved) && saved.location).toBe('/caja?movimiento=1&aviso=editado');
+	expect(await getMovement(db, 1, MANAGER)).toMatchObject({
+		amount: -48500,
+		edited: { by: 'manager' },
+		notes: [{ text: 'El valor se digitó sin ceros' }]
+	});
+});
+
+test('a refused edit is a 400 with its message and fields', async () => {
+	const refused = await actions.default(eventFor({ ...edit, reason: '' }) as never);
+	expect(refused).toMatchObject({ status: 400, data: { errors: { reason: 'Escribe el motivo' } } });
+	const body = await formOf('1', (refused as { data: unknown }).data);
+	expect(body).toContain('Escribe el motivo');
+});
+
+test("a correction's form locks «Fecha», method and amount, saying why", async () => {
+	const correction = {
+		reverses_id: '1',
+		description: 'Corrige el comprobante de egreso # 0001',
+		payee: 'Almacén Éxito Laureles',
+		payment_method: 'CASH',
+		movement_date: '2026-11-19'
+	};
+	await recordOffset(db, correction, MANAGER);
+	const body = await formOf('2');
+	for (const id of ['movement_date', 'amount']) {
+		expect(inputOf(body, id)).toContain('disabled');
+	}
+	expect(body).toMatch(/<input[^>]*name="payment_method"[^>]*disabled/);
+	expect(inputOf(body, 'description')).not.toContain('disabled');
+	expect(body).toContain('Es un movimiento contrario');
+});
+
+test('only MANAGER and ADMIN open or post the edit form; a missing movement is a 404', async () => {
+	for (const user of [SALES, WAREHOUSE, DRIVER]) {
+		for (const call of [load, actions.default]) {
+			const thrown = await Promise.resolve()
+				.then(() => call(eventFor(edit, { user }) as never))
+				.catch((error: unknown) => error);
+			expect(isHttpError(thrown, 403)).toBe(true);
+		}
+	}
+	const missing = await Promise.resolve()
+		.then(() => load(eventFor({}, { id: '9' }) as never))
+		.catch((error: unknown) => error);
+	expect(isHttpError(missing, 404)).toBe(true);
+	expect((await getMovement(db, 1, MANAGER))?.amount).toBe(-485);
+});

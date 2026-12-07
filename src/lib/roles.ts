@@ -18,6 +18,8 @@ export const POLICIES = {
 	paymentReceipts: ['ADMIN', 'MANAGER', 'SALES'],
 	// The drawer: their cash is already the company's, so they have no tab.
 	managesCash: ['ADMIN', 'MANAGER'],
+	// Fixing a typo on a recorded movement in place, instead of offsetting and re-recording it.
+	editsMovements: ['ADMIN', 'MANAGER'],
 	// The roles that take cash for the company: the warehouse never does.
 	takesCash: ['SALES', 'DRIVER'],
 	readsCashTab: ['ADMIN', 'MANAGER', 'SALES', 'DRIVER'],

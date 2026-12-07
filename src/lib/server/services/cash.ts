@@ -1,16 +1,18 @@
-// Caja: every peso in or out. Movements are never edited or deleted: a mistake is offset by
-// another movement with the same concept and link, the opposite sign and `reverses_id`.
+// Caja: every peso in or out. Movements are never deleted. A typo in «Fecha», method, amount,
+// description or payee is fixed in place by `editMovement`, the only edit, within its limits; any
+// other mistake is offset by another movement with the same concept and link, the opposite sign and
+// `reverses_id`.
 
 import { z } from 'zod';
 import { getMonthRange, getTodaysDate } from '$lib/datetime';
 import { ORDER_INFLOWS } from '$lib/orders';
 import { parsePesos } from '$lib/payroll';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
-import { requireRole, rolesSchema, type Actor } from '../actor';
-import { auditedInsert } from '../audit';
+import { refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
+import { auditedInsert, auditedUpdate } from '../audit';
 import { containing, optional } from '../query';
-import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
-import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
+import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
+import { firstNoteStatements, hasNotesSql, noteStatements, readNotes, type Note } from './notes';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
 export const CASH_CONCEPTS = [
@@ -218,8 +220,7 @@ function toAttributes(
 ): Movement['attributes'] {
 	return {
 		description: form.description,
-		other_method: 'OTHER' === form.payment_method ? form.other_method : undefined,
-		bank_account: isTransfer(form) ? form.bank_account : undefined,
+		...methodDetails(form),
 		paid_by_employee_id: form.paid_by_employee_id
 	};
 }
@@ -624,6 +625,205 @@ function toOffset(
 	};
 }
 
+/** The fields an edit may lock on a movement, each with why: its text (description, payee) never is. */
+export type LockedFields = Partial<Record<'movement_date' | 'payment_method' | 'amount', string>>;
+
+type LockableField = keyof LockedFields;
+
+// A method is its kind plus which «Otro» or which bank: one locked field, three posted ones.
+const LOCKED_INPUTS: Record<LockableField, readonly (keyof TypedValues)[]> = {
+	movement_date: ['movement_date'],
+	payment_method: ['payment_method', 'other_method', 'bank_account'],
+	amount: ['amount']
+};
+
+const OFFSET_LOCK =
+	'Es un movimiento contrario: solo cambian la descripción y el nombre, para que el par siga sumando cero.';
+const CORRECTED_LOCK =
+	'Ya tiene su movimiento contrario: solo cambian la descripción y el nombre, para que el par siga sumando cero.';
+
+/**
+ * The one rule for what an edit can't change on a movement: `editMovement` refuses with it and
+ * `getMovement` hands it to the screen and the form. An offset pair stays on the same footing.
+ */
+function lockedFields(movement: MovementDetail): LockedFields {
+	const reason = offsetPairLock(movement);
+	return null === reason ? {} : { movement_date: reason, payment_method: reason, amount: reason };
+}
+
+function offsetPairLock(movement: Pick<MovementDetail, 'reverses' | 'reversedBy'>): string | null {
+	if (null !== movement.reverses) {
+		return OFFSET_LOCK;
+	}
+	return null === movement.reversedBy ? null : CORRECTED_LOCK;
+}
+
+// The method, date and amount as the form types them: what a locked field must still read.
+type TypedValues = {
+	payment_method: PaymentMethod;
+	other_method: string | undefined;
+	bank_account: string | undefined;
+	movement_date: string;
+	amount: number;
+};
+
+function typedValuesOf(movement: MovementDetail): TypedValues {
+	return {
+		payment_method: movement.method,
+		other_method: movement.otherMethod ?? undefined,
+		bank_account: movement.bankAccount ?? undefined,
+		movement_date: movement.movementDate,
+		amount: Math.abs(movement.amount)
+	};
+}
+
+// The form posts no disabled field: a locked one reads as it is.
+function withLockedValues(
+	input: Record<string, unknown>,
+	{ movement, locked }: { movement: MovementDetail; locked: LockedFields }
+): Record<string, unknown> {
+	const current = typedValuesOf(movement);
+	const filled = { ...input };
+	const inputs = (Object.keys(locked) as LockableField[]).flatMap((field) => LOCKED_INPUTS[field]);
+	for (const name of inputs) {
+		filled[name] ??= undefined === current[name] ? undefined : String(current[name]);
+	}
+	return filled;
+}
+
+// Every field as entry types it, the amount positive; a standalone movement keeps its description
+// and payee, a linked one may leave them blank.
+function editSchema(movement: MovementDetail) {
+	const isInflow = 0 < movement.amount;
+	const isStandalone = STANDALONE_CONCEPTS.includes(movement.concept);
+	return checkMethod(
+		isInflow,
+		entryBase.extend({
+			amount: amountSchema,
+			...(isStandalone ? partyShape(isInflow) : { description: optionalText, payee: optionalText }),
+			reason: requiredText('Escribe el motivo')
+		})
+	);
+}
+
+type EditForm = z.infer<ReturnType<typeof editSchema>> & { description?: string; payee?: string };
+
+// The first locked field the form changes, with its reason; null when it changes none.
+function lockedChange(
+	form: EditForm,
+	{ movement, locked }: { movement: MovementDetail; locked: LockedFields }
+): { field: LockableField; reason: string } | null {
+	const current = typedValuesOf(movement);
+	const typed = { ...form, ...methodDetails(form) };
+	const field = (Object.keys(locked) as LockableField[]).find((name) =>
+		LOCKED_INPUTS[name].some((input) => typed[input] !== current[input])
+	);
+	return undefined === field ? null : { field, reason: locked[field]! };
+}
+
+// Only the detail the method uses: which «Otro» it was, a transfer's bank or account.
+function methodDetails(form: EntryForm) {
+	return {
+		other_method: 'OTHER' === form.payment_method ? form.other_method : undefined,
+		bank_account: isTransfer(form) ? form.bank_account : undefined
+	};
+}
+
+// The columns an edit writes. Concept, direction, link, `reverses_id`, the receipt number and the
+// attributes' links are never among them: the amount takes the original's sign.
+function editedColumns(
+	form: EditForm,
+	{ movement, stored }: { movement: MovementDetail; stored: string }
+) {
+	const attributes = {
+		...JSON.parse(stored),
+		description: form.description,
+		...methodDetails(form)
+	};
+	movementAttributesSchema.parse(attributes);
+	return {
+		movement_date: form.movement_date,
+		payment_method: form.payment_method,
+		amount: Math.sign(movement.amount) * form.amount,
+		payee: form.payee ?? null,
+		attributes: JSON.stringify(attributes)
+	};
+}
+
+// The posted form, its locked fields filled in, refused when it breaks a lock.
+function checkedEdit(
+	posted: Record<string, unknown>,
+	movement: MovementDetail
+): SaveResult<{ form: EditForm }> {
+	const locked = lockedFields(movement);
+	const form = editSchema(movement).safeParse(withLockedValues(posted, { movement, locked }));
+	if (!form.success) {
+		return invalid(form.error);
+	}
+	const change = lockedChange(form.data, { movement, locked });
+	return null === change ? { ok: true, form: form.data } : refusal(change.field, change.reason);
+}
+
+type EditableColumns = {
+	movement_date: string;
+	payment_method: string;
+	amount: number;
+	payee: string | null;
+	attributes: string;
+};
+
+// The row and its `EDITED` event, only the changed columns: none when nothing changed.
+async function editStatements(
+	db: D1Database,
+	actor: Actor,
+	{ movement, form }: { movement: MovementDetail; form: EditForm }
+): Promise<D1PreparedStatement[]> {
+	const current = await db
+		.prepare(
+			'select movement_date, payment_method, amount, payee, attributes from cash_movements where id = ?'
+		)
+		.bind(movement.id)
+		.first<EditableColumns>();
+	return auditedUpdate(db, {
+		table: 'cash_movements',
+		entityType: 'CASH_MOVEMENT',
+		actor,
+		id: movement.id,
+		current: current!,
+		changes: editedColumns(form, { movement, stored: current!.attributes }),
+		jsonColumns: ['attributes']
+	});
+}
+
+/**
+ * Fixes a typo on a recorded movement in place: «Fecha», method, amount, description and payee,
+ * within its locks. The «Motivo» is a nota on the movement, in the same batch as the row and its
+ * `EDITED` event; an edit that changes nothing is refused.
+ */
+export async function editMovement(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.editsMovements);
+	const posted = z.record(z.string(), z.unknown()).catch({}).parse(input);
+	const movement = await findDetail(db, posted.id);
+	if (null === movement) {
+		return messageRefusal('Ese movimiento no existe.');
+	}
+	const checked = checkedEdit(posted, movement);
+	if (!checked.ok) {
+		return checked;
+	}
+	const update = await editStatements(db, actor, { movement, form: checked.form });
+	if (0 === update.length) {
+		return messageRefusal('No cambiaste ningún campo.');
+	}
+	const note = { subject: 'CASH_MOVEMENT', id: movement.id, text: checked.form.reason } as const;
+	await db.batch([...update, ...noteStatements(db, note, actor)]);
+	return { ok: true, id: movement.id };
+}
+
 /** Pesos as people type them, $45.000: only the digits count. */
 export const typedPesosSchema = z
 	.string()
@@ -864,8 +1064,16 @@ function toDetail(row: DetailRow): MovementDetail {
 	};
 }
 
-/** A movement as Caja's detail shows it, with «Notas internas» newest first. */
-export type MovementScreen = MovementDetail & { notes: Note[] };
+/**
+ * A movement as Caja's detail shows it: whether the actor may edit it and what an edit can't change,
+ * who edited it last and when (epoch seconds), and «Notas internas» newest first.
+ */
+export type MovementScreen = MovementDetail & {
+	allows: { edit: string | null };
+	lockedFields: LockedFields;
+	edited: { by: string; at: number } | null;
+	notes: Note[];
+};
 
 /** One movement's detail, or null when there's no such movement: a tampered id included. */
 export async function getMovement(
@@ -878,10 +1086,33 @@ export async function getMovement(
 	if (null === movement) {
 		return null;
 	}
+	const [edited, notes] = await Promise.all([
+		findLastEdit(db, movement.id),
+		readNotes(db, { subject: 'CASH_MOVEMENT', id: movement.id }, actor)
+	]);
 	return {
 		...movement,
-		notes: await readNotes(db, { subject: 'CASH_MOVEMENT', id: movement.id }, actor)
+		allows: { edit: refusedFor(actor, POLICIES.editsMovements, null) },
+		lockedFields: lockedFields(movement),
+		edited,
+		notes
 	};
+}
+
+// From the events, not the row's `updated_*`: the event says the change was an edit.
+async function findLastEdit(
+	db: D1Database,
+	id: number
+): Promise<{ by: string; at: number } | null> {
+	const event = await db
+		.prepare(
+			`select actor_username as by, created_at as at from events
+			where entity_type = 'CASH_MOVEMENT' and entity_id = ? and action = 'EDITED'
+			order by id desc limit 1`
+		)
+		.bind(id)
+		.first<{ by: string; at: number }>();
+	return event ?? null;
 }
 
 async function findDetail(db: D1Database, input: unknown): Promise<MovementDetail | null> {

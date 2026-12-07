@@ -158,6 +158,7 @@
 
 	// A movement just recorded opens here with `?aviso=registrado`: its receipt is what comes next.
 	const isJustRecorded = $derived('registrado' === page.url.searchParams.get('aviso'));
+	const isJustEdited = $derived('editado' === page.url.searchParams.get('aviso'));
 
 	// The book as filtered, with or without a movement's detail open over it.
 	function bookHref(movementId?: number): string {
@@ -196,6 +197,19 @@
 			return `${concept} · #${detail.orderId}`;
 		}
 		return null === detail.weekNumber ? concept : `${concept} · semana ${detail.weekNumber}`;
+	}
+
+	function editHref({ id }: MovementScreen): string {
+		return `${resolve('/(app)/caja/editar')}?${new URLSearchParams({ movimiento: String(id) })}`;
+	}
+
+	// Why an edit only takes the text, when «Fecha», method and amount are all locked.
+	function textOnlyReason({ lockedFields }: MovementScreen): string | null {
+		const reasons = [lockedFields.movement_date, lockedFields.payment_method, lockedFields.amount];
+		if (reasons.some((reason) => undefined === reason)) {
+			return null;
+		}
+		return [...new Set(reasons)].join(' ');
 	}
 
 	// An offsetting movement is never offset, and a movement is offset at most once.
@@ -333,6 +347,11 @@
 			<Notice tone="success">Movimiento registrado con éxito</Notice>
 		</div>
 	{/if}
+	{#if isJustEdited}
+		<div class="detail__notice">
+			<Notice tone="success">Movimiento editado con éxito</Notice>
+		</div>
+	{/if}
 	<ul class="detail-list">
 		<li><span>Tipo</span><span>{0 < detail.amount ? 'Entrada' : 'Salida'}</span></li>
 		{#if detail.description}
@@ -376,6 +395,11 @@
 			<span>Valor</span><span>{formatSignedPesos(detail.amount)}</span>
 		</li>
 	</ul>
+	{#if detail.edited}
+		<p class="meta detail__edited">
+			Editado · {detail.edited.by} · {formatInstant(detail.edited.at)}
+		</p>
+	{/if}
 	<NoteThread
 		notes={detail.notes}
 		recordId={detail.id}
@@ -414,9 +438,12 @@
 			<Button href={receiptHref(detail)}>{printReceiptLabel(detail)}</Button>
 		{/if}
 	</div>
-	{#if isReversible(detail)}
+	{#if null === detail.allows.edit && textOnlyReason(detail)}
+		<p class="note">{textOnlyReason(detail)}</p>
+	{:else if isReversible(detail)}
 		<p class="note">
-			Los movimientos no se editan. Para corregir uno, registra el movimiento contrario.
+			«Editar» corrige un error de digitación. Para corregir el concepto o el origen, registra el
+			movimiento contrario.
 		</p>
 	{/if}
 {/snippet}
@@ -602,6 +629,11 @@
 										{@render printReceipt(movement)}
 										<ActionMenu
 											actions={[
+												null === movement.allows.edit && {
+													label: 'Editar',
+													icon: 'edit',
+													href: editHref(movement)
+												},
 												{
 													label: 'Agregar nota',
 													icon: 'sticky-note',
@@ -642,6 +674,11 @@
 											label: printReceiptLabel(movement),
 											icon: 'printer',
 											href: receiptHref(movement)
+										},
+										null === movement.allows.edit && {
+											label: 'Editar',
+											icon: 'edit',
+											href: editHref(movement)
 										},
 										{
 											label: 'Agregar nota',
@@ -726,6 +763,10 @@
 
 	.detail__notice {
 		margin-bottom: var(--space-6);
+	}
+
+	.detail__edited {
+		margin: var(--space-4) 0 0;
 	}
 
 	.detail__actions {
