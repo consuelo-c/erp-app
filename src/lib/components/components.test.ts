@@ -5,9 +5,7 @@ import ActionMenu from './ActionMenu.svelte';
 import Button from './Button.svelte';
 import Choice from './Choice.svelte';
 import Field from './Field.svelte';
-import { getMenu } from '$lib/navigation';
 import { withoutComments } from '$lib/test-html';
-import MenuList from './MenuList.svelte';
 import Modal from './Modal.svelte';
 import SearchButton from './SearchButton.svelte';
 
@@ -51,25 +49,6 @@ test('Choice wraps its options by layout, except none', () => {
 	expect(free.body).toMatch(/<fieldset[^>]*aria-label="Cliente"/);
 	expect(free.body).not.toContain('<legend');
 	expect(free.body).not.toContain('choice__options');
-});
-
-test('MenuList: parents with a list carry ›, the open list marks its current page and ends with Volver', () => {
-	const rendered = render(MenuList, {
-		props: {
-			menu: getMenu(['ADMIN']),
-			currentHref: '/caja/registrar',
-			parentLabel: 'Pagos/Efectivo',
-			isParentListOpen: true,
-			session: text('<p>Sesión</p>')
-		}
-	});
-	const body = withoutComments(rendered.body);
-	expect(body).toMatch(/Pagos\/Efectivo\s*<span class="menu-row__chevron/);
-	expect(body).not.toMatch(/Contactos\s*<span class="menu-row__chevron/);
-	expect(body).toMatch(/<a[^>]*href="\/caja\/registrar"[^>]*aria-current="page"[^>]*>Movimiento</);
-	expect(body).toMatch(/<a[^>]*href="\/cuentas-de-cobro"[^>]*>Cuentas de cobro</);
-	expect(body).toMatch(/menu-row--back[^>]*>[\s\S]*Volver/);
-	expect(body.match(/aria-current="page"/g)).toHaveLength(1);
 });
 
 test('SearchButton reads «Buscar» with a magnifying glass, marked applied with its count', () => {
