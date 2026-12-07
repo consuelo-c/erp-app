@@ -1,11 +1,10 @@
 <script lang="ts">
-	import { getParentPages, type MenuEntry } from '$lib/navigation';
+	import type { MenuEntry } from '$lib/navigation';
+	import AccordionMenu from './AccordionMenu.svelte';
 	import Icon from './Icon.svelte';
 	import LogoutButton from './LogoutButton.svelte';
 
-	// Desktop navigation, always expanded: the login's menu tree. The current parent shows its
-	// pages below it; any other parent shows them in a flyout on hover or keyboard focus. A
-	// parent's list repeats its own page first, as the «Más» sheet does.
+	// Desktop navigation: the logo, the login's menu as an accordion, and the session at its foot.
 	interface Props {
 		menu: MenuEntry[];
 		/** The open page's href; none on a section outside the menu. */
@@ -14,59 +13,13 @@
 	}
 
 	let { menu, currentHref, username }: Props = $props();
-
-	function isOpen({ ownHref, children }: MenuEntry): boolean {
-		return (
-			undefined !== currentHref &&
-			(ownHref === currentHref || children.some(({ href }) => href === currentHref))
-		);
-	}
-
-	function ariaCurrent(href: string | undefined) {
-		return undefined !== currentHref && href === currentHref ? 'page' : undefined;
-	}
 </script>
 
 <nav class="sidebar" aria-label="Principal">
 	<div class="sidebar__brand">
 		<img class="sidebar__logo" src="/banquetes-consuelo-c-logo.svg" alt="Banquetes Consuelo C" />
 	</div>
-	<div class="sidebar__nav">
-		{#each menu as parent (parent.label)}
-			{@const isParentOpen = isOpen(parent)}
-			<div class="sidebar__group">
-				{#if 0 === parent.children.length}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
-					<a class="sidebar__item" href={parent.href} aria-current={ariaCurrent(parent.ownHref)}>
-						<Icon name={parent.icon} />{parent.label}
-					</a>
-				{:else}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
-					<a class="sidebar__item" href={parent.href}>
-						<Icon name={parent.icon} />{parent.label}
-						<span
-							class="sidebar__caret"
-							class:sidebar__caret--open={isParentOpen}
-							aria-hidden="true">›</span
-						>
-					</a>
-					<div class={isParentOpen ? 'sidebar__children' : 'sidebar__flyout'}>
-						{#each getParentPages(parent) as child (child.href)}
-							<!-- eslint-disable svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
-							<a
-								class="sidebar__item sidebar__item--child"
-								href={child.href}
-								aria-current={ariaCurrent(child.href)}
-							>
-								{child.label}
-							</a>
-							<!-- eslint-enable svelte/no-navigation-without-resolve -->
-						{/each}
-					</div>
-				{/if}
-			</div>
-		{/each}
-	</div>
+	<div class="sidebar__nav"><AccordionMenu {menu} {currentHref} /></div>
 	<div class="sidebar__nav sidebar__foot">
 		<!-- Offline the shell draws with no session to name. -->
 		{#if username}<div class="sidebar__session">Sesión: {username}</div>{/if}
@@ -88,8 +41,7 @@
 		flex-direction: column;
 		width: var(--sidebar-w);
 
-		/* Taller than the window, the menu grows the page rather than scroll inside: a scrolling
-		   sidebar would clip the flyouts. */
+		/* Taller than the window, the menu grows the page rather than scroll inside. */
 		min-height: 100%;
 		background: var(--surface-sidebar);
 	}
@@ -116,100 +68,21 @@
 		padding: var(--space-7) var(--space-5);
 	}
 
-	.sidebar__group,
-	.sidebar__children {
-		position: relative;
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-	}
-
+	/* «Cerrar sesión», drawn as the menu's items are. */
 	.sidebar__item {
+		box-sizing: border-box;
 		display: flex;
 		gap: var(--space-6);
 		align-items: center;
+		width: 100%;
 		padding: var(--space-6);
 		font: var(--weight-semibold) var(--text-md) / 1.2 var(--font-sans);
 		color: var(--text-on-dark);
-		text-decoration: none;
-		cursor: pointer;
-		border-radius: var(--radius-md);
-	}
-
-	.sidebar__item:hover {
-		color: var(--text-on-dark);
-	}
-
-	.sidebar__item[aria-current='page'] {
-		font-weight: var(--weight-bold);
-		color: var(--neutral-900);
-		background: var(--brand-yellow);
-	}
-
-	/* A page under a parent: regular weight, so it doesn't read as an item missing its icon. */
-	.sidebar__item--child,
-	.sidebar__item--child[aria-current='page'] {
-		font-weight: var(--weight-regular);
-	}
-
-	/* Aligned with the parent's label: its padding, its icon and the gap. */
-	.sidebar__children > .sidebar__item--child {
-		padding-left: calc(2 * var(--space-6) + var(--icon-size));
-	}
-
-	/* A parent with pages under it: the caret points at the flyout, and down once they're open. */
-	.sidebar__caret {
-		margin-left: auto;
-		font-size: 22px;
-		font-weight: var(--weight-regular);
-		line-height: 0;
-		color: var(--neutral-400);
-	}
-
-	.sidebar__caret--open {
-		transform: rotate(90deg);
-	}
-
-	.sidebar__flyout {
-		position: absolute;
-		top: 0;
-		left: calc(100% + var(--space-5));
-		z-index: var(--z-modal);
-		display: none;
-		flex-direction: column;
-		gap: var(--space-1);
-		min-width: 200px;
-		padding: var(--space-3);
-		background: var(--surface-sidebar);
-		border-radius: var(--radius-md);
-	}
-
-	/* Bridges the gap to the flyout, so moving the pointer onto it doesn't close it. */
-	.sidebar__flyout::before {
-		position: absolute;
-		top: 0;
-		right: 100%;
-		bottom: 0;
-		width: var(--space-5);
-		content: '';
-	}
-
-	.sidebar__group:hover > .sidebar__flyout,
-	.sidebar__group:focus-within > .sidebar__flyout {
-		display: flex;
-	}
-
-	.sidebar__group:hover:has(> .sidebar__flyout) > .sidebar__item,
-	.sidebar__group:focus-within:has(> .sidebar__flyout) > .sidebar__item {
-		background: var(--neutral-800);
-	}
-
-	/* «Cerrar sesión» is a button among the links. */
-	button.sidebar__item {
-		width: 100%;
 		text-align: left;
+		cursor: pointer;
 		background: none;
 		border: 0;
+		border-radius: var(--radius-md);
 	}
 
 	.sidebar__foot {

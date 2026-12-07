@@ -2,7 +2,7 @@
 	import type { ComponentProps } from 'svelte';
 	import Icon from './Icon.svelte';
 
-	// Mobile navigation, 2 to 4 slots. A slot is a link, or a button (the «Más» sheet).
+	// Mobile navigation, 2 to 5 slots. A slot is a link, or a button (the «Más» sheet).
 	type Item = {
 		label: string;
 		icon: ComponentProps<typeof Icon>['name'];
@@ -46,14 +46,23 @@
 		gap: 3px;
 		align-items: center;
 		justify-content: center;
+		min-width: 0;
 		min-height: 44px;
 		padding: 0;
 		font: var(--type-nav);
 		color: var(--text-disabled);
+		white-space: nowrap;
 		text-decoration: none;
 		cursor: pointer;
 		background: none;
 		border: 0;
+	}
+
+	/* Five labels fit 360px as they are; only a narrower screen shrinks them. */
+	@media (width < 360px) {
+		.bottom-nav__item {
+			font-size: 10px;
+		}
 	}
 
 	.bottom-nav__item:hover {
