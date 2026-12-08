@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Choice from '$lib/components/Choice.svelte';
@@ -61,8 +62,11 @@
 	</div>
 
 	{#if null === client.documentId}
+		<!-- Leads to the client's contact, so it's fixed there instead of created again. -->
 		<Notice tone="warning">
-			⚠ Este cliente no tiene cédula ni NIT: la cuenta de cobro sale sin documento.
+			⚠ <a href={resolve('/(app)/contactos/[id]', { id: String(client.id) })}
+				>Este cliente no tiene cédula ni NIT</a
+			>: la cuenta de cobro sale sin documento.
 		</Notice>
 	{/if}
 
