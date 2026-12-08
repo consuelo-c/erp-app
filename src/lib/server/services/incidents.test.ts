@@ -3,6 +3,7 @@ import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Role } from '$lib/roles';
 import type { Actor } from '../actor';
 import { actorWith, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
+import { countStatements } from '../db/memory-d1';
 import {
 	correctIncident,
 	incidentItemsSchema,
@@ -788,5 +789,20 @@ test('the active incidents a damage charge names: what was lost and whose fault,
 			],
 			responsibleParty: 'UNDETERMINED'
 		}
+	]);
+});
+
+test("an order's incidents read their reversal blocks in as many statements for one as for three", async () => {
+	const id = await createOrderIn('COMPLETED');
+	await reported(id, [{ product_id: CHAIR, qty: 4, outcome: 'LOST' }]);
+	const forOne = await countStatements(db, () => listIncidents(db, id, MANAGER));
+	await reported(id, [{ product_id: TABLE, qty: 1, outcome: 'UNRECOVERABLE' }]);
+	await count([[CHAIR, 490]]);
+	await reported(id, [{ product_id: CHAIR, qty: 2, outcome: 'LOST' }]);
+	expect(await countStatements(db, () => listIncidents(db, id, MANAGER))).toBe(forOne);
+	expect((await listIncidents(db, id, MANAGER)).map((incident) => incident.reversalBlock)).toEqual([
+		null,
+		null,
+		FIXED
 	]);
 });

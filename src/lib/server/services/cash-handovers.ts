@@ -48,16 +48,18 @@ const handoverAttributesSchema = z.object({
 
 const newHandoverAttributesSchema = handoverAttributesSchema.omit({ deposits: true }).strict();
 
+function balanceSql(employeeIdSql: string): string {
+	return `((select coalesce(sum(amount), 0) from cash_movements
+			where ${HOLDER_SQL} = ${employeeIdSql} and payment_method = 'CASH')
+		+ (select coalesce(sum(${HANDOVER_VALUE_SQL}), 0) from cash_handovers
+			where ${RECEIVER_SQL} = ${employeeIdSql})
+		- (select coalesce(sum(${HANDOVER_VALUE_SQL}), 0) from cash_handovers
+			where cash_handovers.employee_id = ${employeeIdSql} and not ${IS_COUNT_SQL}))`;
+}
+
 async function sumBalance(db: D1Database, employeeId: number): Promise<number> {
 	const row = await db
-		.prepare(
-			`select (select coalesce(sum(amount), 0) from cash_movements
-					where ${HOLDER_SQL} = ?1 and payment_method = 'CASH')
-				+ (select coalesce(sum(${HANDOVER_VALUE_SQL}), 0) from cash_handovers
-					where ${RECEIVER_SQL} = ?1)
-				- (select coalesce(sum(${HANDOVER_VALUE_SQL}), 0) from cash_handovers
-					where employee_id = ?1 and not ${IS_COUNT_SQL}) as balance`
-		)
+		.prepare(`select ${balanceSql('?1')} as balance`)
 		.bind(employeeId)
 		.first<{ balance: number }>();
 	return row!.balance;
@@ -79,16 +81,8 @@ async function sumDepositsToReturn(db: D1Database): Promise<number> {
 	return row!.total;
 }
 
-async function findLastHandoverDate(db: D1Database, employeeId: number): Promise<string | null> {
-	const row = await db
-		.prepare(
-			`select max(handover_date) as last_date from cash_handovers
-			where employee_id = ? and not ${IS_COUNT_SQL}`
-		)
-		.bind(employeeId)
-		.first<{ last_date: string | null }>();
-	return row?.last_date ?? null;
-}
+const LAST_HANDOVER_DATE_SQL = `(select max(handover_date) from cash_handovers
+	where cash_handovers.employee_id = employees.id and not ${IS_COUNT_SQL})`;
 
 export type StatementAnchor =
 	{ kind: 'HANDOVER'; date: string; counterpart: string | null } | { kind: 'COUNT'; date: string };
@@ -490,6 +484,8 @@ type EmployeeRow = {
 	full_name: string;
 	roles: string | null;
 	active: number | null;
+	balance: number;
+	last_handover_date: string | null;
 };
 
 function hasTab(row: EmployeeRow): boolean {
@@ -502,17 +498,18 @@ function isActiveTab(row: EmployeeRow): boolean {
 
 type PersonHolding = { row: EmployeeRow; balance: number };
 
-const EMPLOYEES_SQL = `select employees.id, contacts.full_name, users.roles, users.active
+const EMPLOYEES_SQL = `select employees.id, contacts.full_name, users.roles, users.active,
+	${balanceSql('employees.id')} as balance, ${LAST_HANDOVER_DATE_SQL} as last_handover_date
 	from employees join contacts on contacts.id = employees.contact_id
 	left join users on users.employee_id = employees.id`;
 
-async function readHolding(db: D1Database, row: EmployeeRow): Promise<PersonHolding> {
-	return { row, balance: await sumBalance(db, row.id) };
+function toHolding(row: EmployeeRow): PersonHolding {
+	return { row, balance: row.balance };
 }
 
 async function readPeopleWithTab(db: D1Database): Promise<PersonHolding[]> {
 	const { results } = await db.prepare(EMPLOYEES_SQL).all<EmployeeRow>();
-	const people = await Promise.all(results.filter(hasTab).map((row) => readHolding(db, row)));
+	const people = results.filter(hasTab).map(toHolding);
 	return people.sort((first, second) =>
 		first.row.full_name.localeCompare(second.row.full_name, 'es')
 	);
@@ -551,7 +548,7 @@ async function readPersonHolding(
 		.prepare(`${EMPLOYEES_SQL} where employees.id = ?`)
 		.bind(employeeId)
 		.first<EmployeeRow>();
-	return null === row || !hasTab(row) ? null : readHolding(db, row);
+	return null === row || !hasTab(row) ? null : toHolding(row);
 }
 
 export async function getPersonWithTab(
@@ -592,11 +589,8 @@ export type HoldingTable = {
 	allows: { record: string | null };
 };
 
-async function toHoldingRow(db: D1Database, person: PersonHolding): Promise<HoldingRow> {
-	return {
-		...toPersonWithTab(person),
-		lastHandoverDate: await findLastHandoverDate(db, person.row.id)
-	};
+function toHoldingRow(person: PersonHolding): HoldingRow {
+	return { ...toPersonWithTab(person), lastHandoverDate: person.row.last_handover_date };
 }
 
 export async function listHoldingPeople(
@@ -610,7 +604,7 @@ export async function listHoldingPeople(
 	]);
 	return {
 		depositsToReturn,
-		people: await Promise.all(holdings.map((person) => toHoldingRow(db, person))),
+		people: holdings.map(toHoldingRow),
 		allows: { record: refusedFor(actor, POLICIES.receivesHandovers, null) }
 	};
 }

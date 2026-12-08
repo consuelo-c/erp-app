@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 
+export const IN_IDS_SQL = 'in (select value from json_each(?))';
+
 export function optional<T extends z.ZodType>(schema: T) {
 	return z
 		.preprocess((value) => ('' === value || null === value ? undefined : value), schema.optional())

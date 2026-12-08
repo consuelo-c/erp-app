@@ -4,7 +4,7 @@ import { requireRole } from '$lib/server/actor';
 import { rememberDispatchDay } from '$lib/server/list-filters';
 import { getDb } from '$lib/server/platform';
 import { getDispatchDay } from '$lib/server/services/dispatch';
-import { getOrderDetail } from '$lib/server/services/orders';
+import { getOrderDetails } from '$lib/server/services/orders';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ cookies, locals, platform, url }) => {
@@ -15,11 +15,6 @@ export const GET: RequestHandler = async ({ cookies, locals, platform, url }) =>
 		return json({ day, details: null });
 	}
 	const ids = [...new Set(day.rows.map((row) => row.id))];
-	const details = await Promise.all(
-		ids.map(async (id) => [id, await getOrderDetail(db, id, locals.user)] as const)
-	);
-	return json({
-		day,
-		details: Object.fromEntries(details.filter(([, detail]) => null !== detail))
-	});
+	const details = await getOrderDetails(db, ids, locals.user);
+	return json({ day, details: Object.fromEntries(details) });
 };

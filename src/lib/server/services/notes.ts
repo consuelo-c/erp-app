@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { POLICIES, type Policy } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
+import { IN_IDS_SQL } from '../query';
 import { invalid, messageRefusal, type SaveResult } from '../result';
 
 export const NOTE_SUBJECTS = {
@@ -51,6 +52,7 @@ type NoteAttributes = z.infer<typeof attributesSchema>;
 type NoteRow = {
 	id: number;
 	entity_type: NoteSubject;
+	entity_id: number;
 	body: string;
 	attributes: string;
 	created_at: number;
@@ -102,7 +104,7 @@ export async function addNote(
 	return { ok: true, id: inserted.meta.last_row_id };
 }
 
-const NOTE_SELECT = `select id, entity_type, body, attributes, created_at, created_by, updated_at
+const NOTE_SELECT = `select id, entity_type, entity_id, body, attributes, created_at, created_by, updated_at
 	from notes`;
 
 export async function changeNote(
@@ -150,21 +152,36 @@ export async function readNotes(
 	{ subject, id }: { subject: NoteSubject; id: number },
 	actor: Actor
 ): Promise<Note[]> {
+	return (await readNotesOf(db, { subject, ids: [id] }, actor)).get(id) ?? [];
+}
+
+export async function readNotesOf(
+	db: D1Database,
+	{ subject, ids }: { subject: NoteSubject; ids: number[] },
+	actor: Actor
+): Promise<Map<number, Note[]>> {
 	const { results } = await db
 		.prepare(
-			`${NOTE_SELECT} where entity_type = ? and entity_id = ?
+			`${NOTE_SELECT} where entity_type = ? and entity_id ${IN_IDS_SQL}
 			order by created_at desc, id desc`
 		)
-		.bind(subject, id)
+		.bind(subject, JSON.stringify(ids))
 		.all<NoteRow>();
-	return results.map(parseNote).map((note) => ({
+	const bySubject = Map.groupBy(results, (row) => row.entity_id);
+	return new Map(
+		[...bySubject].map(([id, rows]) => [id, rows.map((row) => toNote(parseNote(row), actor))])
+	);
+}
+
+function toNote(note: StoredNote, actor: Actor): Note {
+	return {
 		id: note.id,
 		text: note.body,
 		author: 'employee_name' in note.attributes ? note.attributes.employee_name : note.created_by,
 		createdAt: note.created_at,
 		editedAt: note.updated_at === note.created_at ? null : note.updated_at,
 		canChange: null === changeRefusal(note, actor)
-	}));
+	};
 }
 
 function authorAttributes(actor: Actor) {

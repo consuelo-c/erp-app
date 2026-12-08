@@ -22,7 +22,14 @@ import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
 import { describeOrderEdit, type OrderChange } from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { foldedSql, optional, paginate, searchTextSchema, withThisWeek } from '../query';
+import {
+	foldedSql,
+	IN_IDS_SQL,
+	optional,
+	paginate,
+	searchTextSchema,
+	withThisWeek
+} from '../query';
 import { filterTimelineForActor } from '../timeline';
 import {
 	isRetentionPair,
@@ -36,13 +43,13 @@ import {
 	BALANCE_DUE_SQL,
 	billedPaymentMessage,
 	buildMoneyStatement,
-	readMoneyFigures,
+	readMoneyFiguresOf,
 	readMoneyStatement,
 	type MoneySource,
 	type MoneyStatement
 } from './order-money';
 import { queryAvailability, type Availability } from './inventory';
-import { firstNoteStatements, hasNotesSql, noteStatements, readNotes, type Note } from './notes';
+import { firstNoteStatements, hasNotesSql, noteStatements, readNotesOf, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import { listTransporters, readBankAccount, searchClause, type Transporter } from './contacts';
 import {
@@ -1090,12 +1097,15 @@ export const MODIFIED_AFTER_STAGING_AT = `(select edit.created_at from events ed
 		and picked.action = 'STATUS_CHANGED' and json_extract(picked.after, '$.status') = 'PICKED')
 	order by edit.id desc limit 1)`;
 
-async function findModifiedAfterStagingAt(db: D1Database, orderId: number): Promise<number | null> {
-	const row = await db
-		.prepare(`select ${MODIFIED_AFTER_STAGING_AT} as at from orders where id = ?`)
-		.bind(orderId)
-		.first<{ at: number | null }>();
-	return row?.at ?? null;
+async function findModifiedAfterStagingAt(
+	db: D1Database,
+	orderIds: number[]
+): Promise<Map<number, number | null>> {
+	const { results } = await db
+		.prepare(`select id, ${MODIFIED_AFTER_STAGING_AT} as at from orders where id ${IN_IDS_SQL}`)
+		.bind(JSON.stringify(orderIds))
+		.all<{ id: number; at: number | null }>();
+	return new Map(results.map((row) => [row.id, row.at]));
 }
 
 export type Extension = {
@@ -1105,15 +1115,30 @@ export type Extension = {
 	pickupDate: string;
 };
 
-async function findExtensions(db: D1Database, orderId: number): Promise<Extension[]> {
+async function findExtensions(
+	db: D1Database,
+	orderIds: number[]
+): Promise<Map<number, Extension[]>> {
 	const { results } = await db
 		.prepare(
-			`select id, status, delivery_date as deliveryDate, pickup_date as pickupDate from orders
-			where json_extract(attributes, '$.parent_order_id') = ? order by id`
+			`select id, status, delivery_date as deliveryDate, pickup_date as pickupDate,
+			json_extract(attributes, '$.parent_order_id') as parentId from orders
+			where json_extract(attributes, '$.parent_order_id') ${IN_IDS_SQL} order by id`
 		)
-		.bind(orderId)
-		.all<Extension>();
-	return results;
+		.bind(JSON.stringify(orderIds))
+		.all<Extension & { parentId: number }>();
+	const byParent = Map.groupBy(results, (row) => row.parentId);
+	return new Map(
+		[...byParent].map(([parentId, rows]) => [
+			parentId,
+			rows.map((row) => ({
+				id: row.id,
+				status: row.status,
+				deliveryDate: row.deliveryDate,
+				pickupDate: row.pickupDate
+			}))
+		])
+	);
 }
 
 export type PaymentRow = {
@@ -1181,41 +1206,57 @@ function pairRetentions(payments: OrderPayment[]): OrderPayment[] {
 	}));
 }
 
-async function findPayments(db: D1Database, orderId: number): Promise<OrderPayment[]> {
+async function findPayments(
+	db: D1Database,
+	orderIds: number[]
+): Promise<Map<number, OrderPayment[]>> {
 	const { results } = await db
 		.prepare(
 			`select id, movement_date, concept, amount, payment_method,
 			json_extract(attributes, '$.other_method') as other_method, payee, receipt_number,
-			json_extract(attributes, '$.description') as description
-			from cash_movements where entity_type = 'ORDER' and entity_id = ?
+			json_extract(attributes, '$.description') as description, entity_id as order_id
+			from cash_movements where entity_type = 'ORDER' and entity_id ${IN_IDS_SQL}
 			order by movement_date, id`
 		)
-		.bind(orderId)
-		.all<PaymentRow>();
-	return pairRetentions(results.map(toPayment));
+		.bind(JSON.stringify(orderIds))
+		.all<PaymentRow & { order_id: number }>();
+	const byOrder = Map.groupBy(results, (row) => row.order_id);
+	return new Map(
+		[...byOrder].map(([orderId, rows]) => [orderId, pairRetentions(rows.map(toPayment))])
+	);
 }
 
-async function findCancellation(db: D1Database, orderId: number): Promise<Cancellation | null> {
-	return db
+async function findCancellations(
+	db: D1Database,
+	orderIds: number[]
+): Promise<Map<number, Cancellation>> {
+	const { results } = await db
 		.prepare(
-			`select created_at as cancelledAt, actor_username as cancelledBy, reason,
-			json_extract(before, '$.status') as cancelledFrom from events
-			where entity_type = 'ORDER' and entity_id = ?1 and action = 'CANCELLED'
-			and 'CANCELLED' = (select status from orders where id = ?1)
-			order by id desc limit 1`
+			`select cancelled.created_at as cancelledAt, cancelled.actor_username as cancelledBy,
+			cancelled.reason, json_extract(cancelled.before, '$.status') as cancelledFrom,
+			orders.id as orderId
+			from orders join events cancelled on cancelled.id = (select max(id) from events
+				where entity_type = 'ORDER' and entity_id = orders.id and action = 'CANCELLED')
+			where orders.id ${IN_IDS_SQL} and 'CANCELLED' = orders.status`
 		)
-		.bind(orderId)
-		.first<Cancellation>();
+		.bind(JSON.stringify(orderIds))
+		.all<Cancellation & { orderId: number }>();
+	return new Map(results.map(({ orderId, ...cancellation }) => [orderId, cancellation]));
 }
+
+type DetailMoney = Pick<OrderDetail, 'depositHeld' | 'money'>;
 
 async function findDetailMoney(
 	db: D1Database,
-	orderId: number
-): Promise<Pick<OrderDetail, 'depositHeld' | 'money'> | null> {
-	const figures = await readMoneyFigures(db, orderId);
-	return null === figures
-		? null
-		: { depositHeld: figures.depositHeld, money: buildMoneyStatement(figures) };
+	orderIds: number[]
+): Promise<Map<number, DetailMoney>> {
+	const figures = await readMoneyFiguresOf(db, orderIds);
+	return new Map(
+		[...figures].map(([orderId, each]) => [
+			orderId,
+			{ depositHeld: each.depositHeld, money: buildMoneyStatement(each) }
+		])
+	);
 }
 
 const orderIdSchema = z.coerce.number().int().positive();
@@ -1230,11 +1271,27 @@ export async function getOrderDetail(
 	if (!parsedId.success) {
 		return null;
 	}
-	const [detail, notes] = await Promise.all([
-		readPrintedDetail(db, parsedId.data, actor),
-		readNotes(db, { subject: 'ORDER', id: parsedId.data }, actor)
+	return (await getOrderDetails(db, [parsedId.data], actor)).get(parsedId.data) ?? null;
+}
+
+export async function getOrderDetails(
+	db: D1Database,
+	orderIds: unknown,
+	actor: Actor | null
+): Promise<Map<number, OrderDetail>> {
+	requireRole(actor, POLICIES.anyLogin);
+	const parsedIds = z.array(orderIdSchema).safeParse(orderIds);
+	if (!parsedIds.success) {
+		return new Map();
+	}
+	const ids = parsedIds.data;
+	const [details, notes] = await Promise.all([
+		readPrintedDetails(db, ids, actor),
+		readNotesOf(db, { subject: 'ORDER', ids }, actor)
 	]);
-	return null === detail ? null : { ...detail, notes };
+	return new Map(
+		[...details].map(([id, detail]) => [id, { ...detail, notes: notes.get(id) ?? [] }])
+	);
 }
 
 type PrintedDetail = Omit<OrderDetail, 'notes'>;
@@ -1244,20 +1301,60 @@ async function readPrintedDetail(
 	orderId: number,
 	actor: Actor
 ): Promise<PrintedDetail | null> {
-	const [row, payments, cancellation, money, extensions, modifiedAfterStagingAt] =
+	return (await readPrintedDetails(db, [orderId], actor)).get(orderId) ?? null;
+}
+
+async function findRows(db: D1Database, orderIds: number[]): Promise<OrderRow[]> {
+	const { results } = await db
+		.prepare(`${SELECT_ORDER} where id ${IN_IDS_SQL}`)
+		.bind(JSON.stringify(orderIds))
+		.all<OrderRow>();
+	return results;
+}
+
+type DetailParts = {
+	payments: Map<number, OrderPayment[]>;
+	cancellations: Map<number, Cancellation>;
+	money: Map<number, DetailMoney>;
+	extensions: Map<number, Extension[]>;
+	modifiedAfterStagingAt: Map<number, number | null>;
+};
+
+async function readPrintedDetails(
+	db: D1Database,
+	orderIds: number[],
+	actor: Actor
+): Promise<Map<number, PrintedDetail>> {
+	const [rows, payments, cancellations, money, extensions, modifiedAfterStagingAt] =
 		await Promise.all([
-			findRow(db, orderId),
-			findPayments(db, orderId),
-			findCancellation(db, orderId),
-			findDetailMoney(db, orderId),
-			findExtensions(db, orderId),
-			findModifiedAfterStagingAt(db, orderId)
+			findRows(db, orderIds),
+			findPayments(db, orderIds),
+			findCancellations(db, orderIds),
+			findDetailMoney(db, orderIds),
+			findExtensions(db, orderIds),
+			findModifiedAfterStagingAt(db, orderIds)
 		]);
-	if (null === row || null === money) {
+	const parts = { payments, cancellations, money, extensions, modifiedAfterStagingAt };
+	return new Map(
+		rows.flatMap((row) => {
+			const detail = toPrintedDetail(row, parts, actor);
+			return null === detail ? [] : [[row.id, detail] as const];
+		})
+	);
+}
+
+function toPrintedDetail(row: OrderRow, parts: DetailParts, actor: Actor): PrintedDetail | null {
+	const money = parts.money.get(row.id);
+	if (undefined === money) {
 		return null;
 	}
 	const order = toOrder(row);
-	const linked = { payments, cancellation, extensions, modifiedAfterStagingAt };
+	const linked = {
+		payments: parts.payments.get(row.id) ?? [],
+		cancellation: parts.cancellations.get(row.id) ?? null,
+		extensions: parts.extensions.get(row.id) ?? [],
+		modifiedAfterStagingAt: parts.modifiedAfterStagingAt.get(row.id) ?? null
+	};
 	return { ...order, ...money, ...linked, allows: allowsFor(actor, order) };
 }
 
