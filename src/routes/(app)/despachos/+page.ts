@@ -6,14 +6,10 @@ import type { DispatchDay } from '$lib/server/services/dispatch';
 import type { OrderDetail } from '$lib/server/services/orders';
 import type { PageLoad } from './$types';
 
-// Rendered in the browser only: its HTML is an empty shell, which the service worker keeps to open
-// Despachos with no network. No server load, so a failed fetch falls back to the phone's copy.
 export const ssr = false;
 
 type Day = { day: DispatchDay; details: Record<string, OrderDetail> | null };
 
-// With signal, today's list is saved with its orders' details; another day's never. Without it,
-// today's copy shows whatever day was asked: it's the only one there is.
 export const load: PageLoad = async ({ fetch, url }) => {
 	const fetched = await fetchJson<Day>(fetch, `${resolve('/despachos/dia')}${url.search}`);
 	if (null === fetched) {

@@ -1,7 +1,3 @@
-// The help's and the terms' Markdown to HTML: the only output that reaches `{@html}`. The text is
-// written by `MANAGER`, not only `ADMIN`, and read with every role's session or by any client, so
-// it's a trust boundary.
-
 import { Marked, type Token, type Tokens, type TokensList } from 'marked';
 import { fold } from '$lib/format';
 
@@ -57,7 +53,6 @@ const markdown = new Marked({
 	}
 });
 
-/** A heading's anchor: accents and case folded, words joined by hyphens, `-2`, `-3` when repeated. */
 function makeQuestionId(heading: string, usedIds: Map<string, number>): string {
 	const base =
 		fold(heading)
@@ -76,7 +71,6 @@ function renderTokens(tokens: Token[], links: TokensList['links']): string {
 	return markdown.parser(Object.assign(tokens, { links }));
 }
 
-/** The help text as its intro, everything before the first `##`, and one question per `##`. */
 export function renderHelp(text: string): RenderedHelp {
 	const tokens = markdown.lexer(text);
 	const usedIds = new Map<string, number>();
@@ -99,7 +93,6 @@ export function renderHelp(text: string): RenderedHelp {
 	};
 }
 
-/** The terms as one block: `##` a plain heading, no questions. */
 export function renderTerms(text: string): string {
 	return markdown.parse(text, { async: false });
 }

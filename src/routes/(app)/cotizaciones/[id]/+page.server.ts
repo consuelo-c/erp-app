@@ -17,7 +17,6 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 };
 
 export const actions: Actions = {
-	// In any state, expired and converted included: only a missing quote refuses a nota.
 	agregarNota: async (event) => {
 		requireRole(event.locals.user, POLICIES.quotes);
 		return addNoteAction(event, { subject: 'QUOTE', id: event.params.id });

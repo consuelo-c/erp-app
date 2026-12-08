@@ -23,9 +23,6 @@
 	import OverlapNotice from './OverlapNotice.svelte';
 	import type { PageProps } from './$types';
 
-	// Filled standing in the warehouse, on a phone: the suggested products first, any other active
-	// one added from the search. What's typed is the total the company owns, so each row hints what
-	// the system says and what's out on rent. A blank row isn't counted. The service checks it all.
 	let { data, form }: PageProps = $props();
 
 	let added = $state<CountableProduct[]>([]);
@@ -79,8 +76,6 @@
 		return resultList?.querySelectorAll<HTMLElement>('.result') ?? [];
 	}
 
-	// Enter adds the first result, or the focused one, and moves on to its count. The arrows go
-	// from the search into its results and through them.
 	function keyInSearch(event: KeyboardEvent) {
 		if ('Enter' !== event.key) {
 			moveThroughResults(event, event.currentTarget as HTMLElement, resultButtons());
@@ -130,7 +125,6 @@
 		return `${units} · ${1 === orderIds.length ? 'Pedido' : 'Pedidos'} ${orders}`;
 	}
 
-	// Fewer than the system says reads as a shortage: in red.
 	function isShort(product: CountableProduct): boolean {
 		return (counted[product.product_id] ?? product.total_quantity) < product.total_quantity;
 	}
@@ -144,8 +138,6 @@
 		return `Diferencia ${0 < change ? '+' : '−'}${formatInteger(Math.abs(change))}`;
 	}
 
-	// With nothing typed there's nothing to confirm: the service says what's missing. Otherwise the
-	// fields are checked before asking, since the dialog covers them.
 	function isReadyToAsk(): boolean {
 		if (0 === typed.length) {
 			countForm?.requestSubmit();
@@ -158,8 +150,6 @@
 		isSendOpen = isReadyToAsk();
 	}
 
-	// Approving now confirms what it changes and which pending counts share its products, which
-	// only the server knows.
 	async function askToApprove() {
 		if (!isReadyToAsk()) {
 			return;
@@ -178,8 +168,6 @@
 		isApproveOpen = true;
 	}
 
-	// Sent, the screen starts a fresh count over the reloaded suggested list; a refusal keeps what
-	// was typed. The dialog closes once the server answers.
 	const afterSave: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			if ('success' === result.type) {
@@ -429,7 +417,6 @@
 		border-top: var(--border-w-strong) solid var(--border-strong);
 	}
 
-	/* The product beside its count; an added one also gets its 48px «Quitar». */
 	.row {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 104px;

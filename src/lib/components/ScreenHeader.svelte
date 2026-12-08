@@ -2,9 +2,6 @@
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 
-	// Root screens have no back button; detail screens do. `actions` is the one action slot: the
-	// status badges and the «…» menu (`ActionMenu`), at the header's right. `children` what goes at
-	// the row's end.
 	interface Props {
 		title?: string;
 		backHref?: string;
@@ -30,7 +27,6 @@
 </header>
 
 <style>
-	/* The same side padding as the screen's body, so the title starts where its column does. */
 	.screen-header {
 		display: flex;
 		flex: none;
@@ -62,7 +58,6 @@
 		font: var(--type-screen-title);
 	}
 
-	/* On a phone the badges and the menu drop to a second row rather than squeeze the title. */
 	.screen-header:has(> .screen-header__actions) {
 		flex-wrap: wrap;
 	}

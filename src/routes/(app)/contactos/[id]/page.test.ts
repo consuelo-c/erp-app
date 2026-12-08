@@ -38,7 +38,6 @@ test("«Notas internas» is the last section, with «Agregar nota» and its auth
 	expect(empty).toContain('Agregar nota');
 	const added = await actions.agregarNota(eventFor(id, { text: 'Prefiere WhatsApp' }) as never);
 	expect(added).toEqual({ noteAdded: true });
-	// The dialog's answer reaches the screen as its `form`: the contact form keeps its fields.
 	const html = await screenOf(id, added);
 	expect(html).toContain('Notas internas (1)');
 	expect(html).toContain('value="Luz Marina Restrepo"');

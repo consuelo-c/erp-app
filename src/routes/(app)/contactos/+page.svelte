@@ -22,7 +22,6 @@
 
 	const filters = $derived(data.filters);
 	const isFiltered = $derived('' !== filters.search || undefined !== filters.label);
-	// No contact at all, as opposed to none matching: the search has nothing to narrow.
 	const isEmpty = $derived(!isFiltered && 0 === data.contacts.length);
 
 	const filterOptions = $derived([{ key: EMPLOYEE_FILTER, name: 'Empleado' }, ...data.labels]);
@@ -37,15 +36,12 @@
 		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
 	});
 
-	// Another page of the same filters, as in Pedidos.
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
 		return `?${new URLSearchParams([...kept, ...turned])}`;
 	}
 
-	// The box keeps what's typed: a slower, older search finishing its load never writes its text
-	// back. Only opening the screen or a link (Ver todos) sets it from the URL.
 	let search = $state(untrack(() => data.filters.search));
 	afterNavigate(({ type }) => {
 		if ('form' !== type) {
@@ -55,7 +51,6 @@
 
 	let typing: ReturnType<typeof setTimeout> | undefined;
 
-	// The list narrows as it's typed, once the typing pauses; an etiqueta applies when picked.
 	function searchSoon(event: Event & { currentTarget: HTMLInputElement }) {
 		const { form } = event.currentTarget;
 		clearTimeout(typing);
@@ -76,20 +71,17 @@
 		<ScreenHeader title="Contactos" />
 	{/snippet}
 
-	<!-- Set by the contact form's redirect after a save. -->
 	{#if page.url.searchParams.has('guardado')}
 		<div class="saved"><Notice tone="success">Contacto guardado con éxito</Notice></div>
 	{/if}
 
 	{#if isEmpty}
-		<!-- Empty state: the action sits centered under the message. -->
 		<div class="empty">
 			<p><strong>Aún no hay contactos</strong></p>
 			<p class="meta">Crea el primero con Nuevo contacto.</p>
 			<div class="empty__action">{@render newContact()}</div>
 		</div>
 	{:else}
-		<!-- Each filter is in the URL: a new search or etiqueta reloads the list from its first page. -->
 		<form
 			class="tools"
 			method="GET"
@@ -149,7 +141,6 @@
 								</span>
 							{/if}
 						</a>
-						<!-- The number and the username, each with its own icons. Neither, no icons. -->
 						{#if contact.phone || contact.whatsapp}
 							<div class="contact__reach">
 								<ReachLines phone={contact.phone} whatsapp={contact.whatsapp} />
@@ -173,7 +164,7 @@
 {/snippet}
 
 <style>
-	/* Vetado stands out among the etiquetas; a native list may ignore it (macOS, phones). */
+	/* A native select list may ignore this style (macOS, phones). */
 	.banned {
 		font-weight: var(--weight-bold);
 	}
@@ -219,7 +210,6 @@
 		margin: var(--space-6) 0 var(--space-4);
 	}
 
-	/* On a wide screen the search and the etiqueta share one row: the search takes the rest. */
 	@container (width >= 1024px) {
 		.tools {
 			display: flex;
@@ -261,7 +251,6 @@
 		border-bottom: var(--border-w) solid var(--border-default);
 	}
 
-	/* The name opens the contact; the icons, apart, call it or write to it. */
 	.contact__open {
 		display: flex;
 		flex: 1;

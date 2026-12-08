@@ -16,7 +16,6 @@
 
 	let { data, form }: PageProps = $props();
 
-	// One form open at a time: «Nueva etiqueta», or one row's new name.
 	let adding = $state(false);
 	let renaming = $state<string | null>(null);
 	let draft = $state('');
@@ -48,7 +47,6 @@
 		isDeleteOpen = true;
 	}
 
-	// A saved change closes its form and the reloaded list shows it; a refusal keeps what was typed.
 	const submit: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			if ('success' === result.type) {
@@ -145,11 +143,7 @@
 						onclick={() => startRenaming(label)}
 					/>
 					{#if label.isBuiltIn}
-						<IconButton
-							icon="trash"
-							label="{label.name} no se puede eliminar"
-							disabled
-						/>
+						<IconButton icon="trash" label="{label.name} no se puede eliminar" disabled />
 					{:else}
 						<IconButton
 							icon="trash"

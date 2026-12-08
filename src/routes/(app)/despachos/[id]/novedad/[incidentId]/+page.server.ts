@@ -8,7 +8,6 @@ import { correctIncident, listIncidents } from '$lib/server/services/incidents';
 import { getOrderDetail } from '$lib/server/services/orders';
 import type { Actions, PageServerLoad } from './$types';
 
-// «Corregir»: the report form, pre-filled with one of the order's incidents the actor may correct.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
 	const db = getDb(platform);
@@ -28,7 +27,6 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 };
 
 export const actions: Actions = {
-	// Saved, it goes back to the operational detail, on the day it was opened from.
 	default: async ({ locals, params, platform, request, url }) => {
 		requireRole(locals.user, POLICIES.anyLogin);
 		const db = getDb(platform);

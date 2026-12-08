@@ -2,7 +2,6 @@
 	import { resolve } from '$app/paths';
 	import type { ContactMatch } from '$lib/server/services/contacts';
 
-	/** The contacts that look like the one being typed: `nombre` by name, `telefono` by phone. */
 	export async function findSimilar(
 		by: 'nombre' | 'telefono',
 		typed: string
@@ -19,8 +18,6 @@
 </script>
 
 <script lang="ts">
-	// The warning under «Nombre», «Teléfono» or «Usuario de WhatsApp»: the contact may already
-	// exist. It never stops a save. Only while creating one is opening the match the way out.
 	let {
 		heading,
 		matches,
@@ -47,7 +44,6 @@
 		color: var(--warning-fg);
 	}
 
-	/* One per line: the hint is a paragraph, which can't hold a list. */
 	.match,
 	.after {
 		display: block;

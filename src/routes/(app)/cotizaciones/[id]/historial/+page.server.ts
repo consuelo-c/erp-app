@@ -5,7 +5,6 @@ import { getDb } from '$lib/server/platform';
 import { getQuoteTimeline } from '$lib/server/services/quotes';
 import type { PageServerLoad } from './$types';
 
-// The quote's events, newest first; an edit's changes load when its row opens.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.quotes);
 	const db = getDb(platform);

@@ -15,7 +15,6 @@
 	import PhoneField from '../PhoneField.svelte';
 	import WhatsappField from '../WhatsappField.svelte';
 
-	// A failed save: its message, each field's error, what was typed.
 	type Submitted = {
 		message: string;
 		errors: Record<string, string>;
@@ -23,33 +22,26 @@
 	};
 
 	interface Props {
-		/** Null for a new contact. */
 		contact: Contact | null;
 		canEditLockedFields: boolean;
-		/** Every etiqueta, A–Z. */
 		labels: ContactLabel[];
 		form: Submitted | null | undefined;
-		/** The screen's action it posts to, when the screen has more than one. */
 		action?: string;
 	}
 
 	let { contact, canEditLockedFields, labels, form, action }: Props = $props();
 
-	// After a failed save the fields come back with what was typed.
 	const value = (name: string, saved: string | null | undefined) =>
 		String(form?.values[name] ?? saved ?? '');
 	const errorOf = (name: string): string | undefined => form?.errors[name];
-	// Errors come keyed by their whole path: one etiqueta's (`labels.0`) marks the whole field.
 	const labelsError = $derived(
 		errorOf('labels') ??
 			Object.entries(form?.errors ?? {}).find(([path]) => path.startsWith('labels.'))?.[1]
 	);
 
-	// Typing overrides them until the next load.
 	let fullName = $derived(value('full_name', contact?.fullName));
 	let phone = $derived(value('phone', contact && formatPhone(contact.phone)));
 
-	// Shown with its `@`, as every username is; typing overrides it until the next load.
 	let whatsapp = $derived(
 		value('whatsapp', contact?.whatsapp ? formatWhatsapp(contact.whatsapp) : null)
 	);
@@ -57,18 +49,13 @@
 	const chosen: string[] = $derived(
 		Array.isArray(form?.values.labels) ? form.values.labels : (contact?.labels ?? [])
 	);
-	// Filled down each column, A–Z: as many rows as the longest column holds.
 	const labelRows = $derived({
 		phone: Math.ceil(labels.length / 2),
 		desktop: Math.ceil(labels.length / 3)
 	});
 
-	// For Sales, a set account is the manager's to change, and so is a real ID number: it's the
-	// contact's key. A locked field still posts its saved value: the service rejects a save that
-	// changes it.
 	const isAccountLocked = $derived(!canEditLockedFields && null !== (contact?.bankAccount ?? null));
 	const hasRealDocument = $derived(null !== contact && !contact.hasAutoDocument);
-	// A number still without a dígito de verificación: adding it, Sales doesn't change the number.
 	const canTakeCheckDigit = $derived(hasRealDocument && /^\d+$/.test(contact?.documentId ?? ''));
 	const isDocumentLocked = $derived(!canEditLockedFields && hasRealDocument && !canTakeCheckDigit);
 	const isOnlyCheckDigitOpen = $derived(!canEditLockedFields && canTakeCheckDigit);
@@ -76,9 +63,7 @@
 		hasRealDocument ? formatIdNumber(contact?.documentId ?? '') : null
 	);
 
-	// What Sales fills in once stays: the hint says so before it's saved.
 	const ONCE = 'Cuando la guardes, solo Gerente o Administrador la cambian.';
-	// An automatic one isn't shown in the field: left blank, the service keeps it or makes one up.
 	const documentHint = $derived.by(() => {
 		if (isDocumentLocked) {
 			return lockedHint;
@@ -90,7 +75,6 @@
 		return canEditLockedFields ? hint || undefined : `${hint} ${ONCE}`.trim();
 	});
 
-	// A real one is never blanked, so its field has no hint of its own.
 	function documentBlankHint(): string {
 		if (null === contact) {
 			return 'Si lo dejas vacío, se guarda uno automático.';
@@ -117,9 +101,7 @@
 	</div>
 {/if}
 
-<!-- The submit button sits in the screen's action bar and reaches this form through its `form` attribute. -->
 <form id="contact" class="form-stack" method="POST" {action}>
-	<!-- Only a new contact warns of similar ones: an edited one would find itself. -->
 	<NameField
 		bind:value={fullName}
 		name="full_name"
@@ -230,7 +212,6 @@
 			{/each}
 		{/if}
 	</Field>
-	<!-- Only on a new contact: its first nota. Later ones go in through «Agregar nota». -->
 	{#if null === contact}
 		<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
 			<textarea
@@ -251,7 +232,6 @@
 	<span class="locked-hint"><Icon name="lock" />Solo Gerente o Administrador lo cambian</span>
 {/snippet}
 
-<!-- Read in full, only not editable: grey, ink text and a lock, never an empty-looking field. -->
 {#snippet locked(id: string, text: string)}
 	<div class="locked" {id} aria-readonly="true">
 		<span>{text}</span>
@@ -273,7 +253,6 @@
 		gap: var(--space-5);
 	}
 
-	/* Columns, not a wrapping row, so one etiqueta is easy to find among twenty. */
 	.labels {
 		display: grid;
 		grid-template-rows: repeat(var(--rows-phone), auto);

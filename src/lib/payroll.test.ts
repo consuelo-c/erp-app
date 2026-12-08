@@ -13,7 +13,6 @@ import {
 	type SettlementInput
 } from './payroll';
 
-// The default settings (scripts/settings-defaults.sql).
 const DEFAULTS: PayrollParameters = {
 	PAYROLL_DAYS_PER_MONTH: 30,
 	PAYROLL_HOURS_PER_MONTH: 210,
@@ -44,7 +43,6 @@ const NO_QUANTITIES: Record<QuantityConcept, number> = {
 	TRANSPORT_ALLOWANCE: 0
 };
 
-// A usual week: six days worked, the Sunday rest and six days of transport allowance.
 function settle(
 	quantities: Partial<Record<QuantityConcept, number>> = {},
 	typed: Partial<Omit<SettlementInput, 'monthlySalary' | 'quantities'>> = {},
@@ -165,7 +163,6 @@ test('each hours factor comes from the settings: changing one changes only its l
 });
 
 test('the extra-hours range runs from the Saturday before the period to its Friday', () => {
-	// The week of Monday 12 Oct 2026: its salary period ends Saturday 17.
 	expect(getExtraHoursRange('2026-10-12')).toEqual({ start: '2026-10-10', end: '2026-10-16' });
 });
 
@@ -181,7 +178,6 @@ test("a week's Saturday and Sunday hours land in the next week's settlement", ()
 });
 
 test('the range depends only on the period, not on when the payment is recorded', () => {
-	// Paying at 6 p.m. on Saturday 17 doesn't pull that Saturday in: the range takes no time at all.
 	expect(getExtraHoursRange.length).toBe(1);
 	expect(getExtraHoursRange('2026-10-12').end).toBe('2026-10-16');
 });
@@ -192,6 +188,5 @@ test('typed text reads the same on the screen and on save: decimals, pesos and t
 	expect(parseQuantity('dos')).toBeNaN();
 	expect(parsePesos('20.000')).toBe(20000);
 	expect(parsePesos('')).toBe(0);
-	// 17 minutes show as 0.28 h, and 0.28 lands back on exactly 17 minutes.
 	expect(roundToMinute(0.28)).toBe(17 / 60);
 });

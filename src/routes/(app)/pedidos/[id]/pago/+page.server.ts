@@ -13,8 +13,6 @@ import {
 import { listActiveIncidents } from '$lib/server/services/incidents';
 import type { Actions, PageServerLoad } from './$types';
 
-// The payment entry: the order's money statement, which Valor and the warnings read, the accounts Cuenta de
-// destino is pre-filled from, and its concepts. With none to offer, back to the order.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.orders);
 	const db = getDb(platform);
@@ -36,7 +34,6 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 };
 
 export const actions: Actions = {
-	// Saved, the order shows the new payment and offers its receipt.
 	default: async ({ locals, params, platform, request }) => {
 		requireRole(locals.user, POLICIES.orders);
 		const db = getDb(platform);

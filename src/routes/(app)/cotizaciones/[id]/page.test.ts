@@ -28,7 +28,6 @@ async function detailOf(id: number): Promise<string> {
 	return withoutComments(render(Page, { props: { data, form: null } as never }).body);
 }
 
-// A dialog's post to the detail's own action, as SALES.
 function postToDetail(action: 'agregarNota' | 'cambiarNota', id: number, fields: object) {
 	const body = new URLSearchParams(fields as Record<string, string>);
 	const event = {

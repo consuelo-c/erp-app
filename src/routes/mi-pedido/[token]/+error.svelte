@@ -1,8 +1,5 @@
 <script lang="ts">
 	import { page } from '$app/state';
-
-	// An unknown token, or an event more than 30 days past: one page for every case, the
-	// contact beside it in the layout.
 </script>
 
 <svelte:head>

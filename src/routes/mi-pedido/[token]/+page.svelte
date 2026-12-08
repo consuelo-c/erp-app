@@ -10,9 +10,6 @@
 	} from '$lib/labels';
 	import type { PageProps } from './$types';
 
-	// «Su pedido»: the order as the client holds it on paper, read-only. The event's date only,
-	// never the trips' or times; the method as the client sees it, never who carries it; the
-	// money statement the office reads; the terms and conditions last.
 	let { data }: PageProps = $props();
 
 	const order = $derived(data.order);
@@ -151,7 +148,6 @@
 		margin-top: var(--space-9);
 	}
 
-	/* The rule under the section title, like a detail list's; the fine print a step smaller. */
 	.terms {
 		padding-top: var(--space-6);
 		font-size: var(--text-sm);

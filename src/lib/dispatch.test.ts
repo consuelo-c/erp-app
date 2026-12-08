@@ -20,7 +20,6 @@ test("the driver hands a billed order's cuenta over until it is delivered, then 
 	expect(receivableLine({ receivableId: null, status: 'CONFIRMED' })).toBeNull();
 });
 
-// One row per direction and method, the pickups late: the filters don't care when a row is due.
 const rows = [
 	{ id: 1, direction: 'delivery', method: 'COMPANY_DELIVERY', isLate: false },
 	{ id: 2, direction: 'delivery', method: 'EXTERNAL_CARRIER', isLate: false },

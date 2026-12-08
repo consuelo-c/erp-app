@@ -8,9 +8,6 @@
 	import { getRecordHref } from '../record-href';
 	import type { PageProps } from './$types';
 
-	// One person's envelope, the same for every role, and where the cash they bring in is recorded.
-	// The drawer's «Cuadrar» and «Ver entregas anteriores», the Efectivo report filtered by the person,
-	// are in the «…» menu.
 	let { data }: PageProps = $props();
 
 	const employeeId = $derived(String(data.person.employeeId));

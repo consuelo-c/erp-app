@@ -2,8 +2,6 @@
 	import Button from './Button.svelte';
 	import Icon from './Icon.svelte';
 
-	// Every list's filter button: it opens the sheet on a phone and, given `isExpanded`, toggles the
-	// filter panel on a wide screen. Blue while any filter is applied, so a filtered list shows.
 	interface Props {
 		appliedCount: number;
 		isExpanded?: boolean;
@@ -23,7 +21,6 @@
 </span>
 
 <style>
-	/* A wrapper that takes no box: it only hands the button its applied colors. */
 	.search-button {
 		display: contents;
 	}

@@ -15,11 +15,6 @@
 	} from '$lib/labels';
 	import type { Incident } from '$lib/server/services/incidents';
 
-	// An order's «Novedades», the same on the order's detail and in Despachos: every role reads them
-	// all, and each card offers only what the service says the actor may do with it. Reversing posts
-	// to the page's `?/revertir`; `onassign`, where given, opens the page's own responsible-party
-	// dialog. «Corregir» opens `correctHref`'s form, which needs signal: Despachos only shows the
-	// section online.
 	interface Props {
 		incidents: Incident[];
 		correctHref: (incident: Incident) => string;
@@ -51,12 +46,10 @@
 		return incident.isReportedByActor ? 'Reportaste tú' : `Reportó ${incident.reportedBy}`;
 	}
 
-	// The reporter who lost their rights to it, so they know why there's nothing to press.
 	function isFrozenForReporter(incident: Incident): boolean {
 		return incident.isReportedByActor && incident.isFrozen && !incident.canReverse;
 	}
 
-	// An open item for the office: whose fault it was decides whether the deposit is withheld.
 	function isResponsiblePartyPending(incident: Incident): boolean {
 		return incident.canSetResponsibleParty && !incident.isFrozen;
 	}
@@ -67,7 +60,6 @@
 		return incident.canCorrect || canAssign || canReverseNow;
 	}
 
-	// A refusal keeps the dialog open with its message.
 	const closeOnSuccess: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			if ('success' === result.type) {

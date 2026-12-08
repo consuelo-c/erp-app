@@ -5,7 +5,6 @@ import { getDb } from '$lib/server/platform';
 import { getLogin } from '$lib/server/services/logins';
 import type { LayoutServerLoad } from './$types';
 
-// The login every screen under /logins/[id] acts on: its detail, password and reassignment.
 export const load: LayoutServerLoad = async ({ locals, platform, params }) => {
 	requireRole(locals.user, POLICIES.logins);
 	const db = getDb(platform);

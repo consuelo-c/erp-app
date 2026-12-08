@@ -5,7 +5,6 @@ import { cancelOrder } from '$lib/server/services/orders';
 import { issueReceivable } from '$lib/server/services/receivables';
 import { load } from './+page.server';
 
-// A CONFIRMED order, as it's born, of a client with a document, with a $10.000 advance.
 async function billableOrder() {
 	const fixture = createFixture();
 	const client = await fixture.contact({

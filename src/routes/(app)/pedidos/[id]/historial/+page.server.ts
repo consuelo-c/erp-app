@@ -5,7 +5,6 @@ import { getDb } from '$lib/server/platform';
 import { getOrderTimeline } from '$lib/server/services/orders';
 import type { PageServerLoad } from './$types';
 
-// The order's events, newest first; an edit's changes load when its row opens.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.orders);
 	const db = getDb(platform);

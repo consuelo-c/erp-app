@@ -8,16 +8,11 @@
 	import type { ClientCandidate } from '$lib/server/services/contacts';
 	import { moveThroughResults } from './order-form';
 
-	// «Cliente»: the contacts matching what's typed, as cards to pick, and «Cliente nuevo». The order
-	// form and the quote form share it; what picking fills in (phone, name, address) is the form's.
 	interface Props {
-		/** The contact picked, «Cliente nuevo», or nobody yet. */
 		choice: number | 'new' | null;
-		/** The client picked, listed on top while another search is typed; on an edit, the saved one. */
 		picked: ClientCandidate | null;
 		onpick: (candidate: ClientCandidate) => void;
 		onnew: () => void;
-		/** Why the client can't change: then only the one picked shows, read-only, with this note. */
 		lockedNote?: string;
 		error?: string;
 	}
@@ -47,7 +42,6 @@
 
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-	// The contacts matching what's typed, by name, phone or address, once the typing pauses.
 	function searchClients() {
 		clearTimeout(searchTimer);
 		const typed = query.trim();
@@ -79,7 +73,7 @@
 		return clientList?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? [];
 	}
 
-	// Enter would submit the form: it picks the first contact found instead. Down goes to the cards.
+	// Enter in a text field would submit the form.
 	function keyInSearch(event: KeyboardEvent) {
 		if ('Enter' !== event.key) {
 			moveThroughResults(event, event.currentTarget as HTMLElement, clientRadios());
@@ -91,7 +85,6 @@
 		}
 	}
 
-	// The arrows only move the focus between the cards; Enter picks the focused one.
 	function keyInCards(event: KeyboardEvent) {
 		if ('Enter' === event.key) {
 			event.preventDefault();
@@ -120,7 +113,6 @@
 	</Field>
 {/if}
 
-<!-- With nothing searched, only the client picked, if any, and «Cliente nuevo». -->
 <Choice aria-label="Escoge el cliente" layout="none">
 	<div class="clients__list" bind:this={clientList}>
 		{#each clientOptions as candidate (candidate.id)}

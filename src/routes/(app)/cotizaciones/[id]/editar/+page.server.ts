@@ -8,7 +8,6 @@ import { getQuoteDetail, getQuoteFormOptions, updateQuote } from '$lib/server/se
 import { readPostedJson } from '$lib/server/posted-json';
 import type { Actions, PageServerLoad } from './$types';
 
-// A converted quote is read-only: its detail, not the form.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.quotes);
 	const db = getDb(platform);

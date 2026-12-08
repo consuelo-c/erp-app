@@ -13,7 +13,6 @@ let CHAIRS: number;
 beforeEach(async () => {
 	fixture = createFixture();
 	({ db } = fixture);
-	// 8 p.m. in Bogotá: already the next day in UTC.
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date(`${TODAY}T20:00:00-05:00`));
 	onTestFinished(() => {
@@ -38,7 +37,6 @@ function orderInput(trips: Trips = {}) {
 		client_name: 'Luz Marina Restrepo',
 		event_date: TODAY,
 		delivery_date: trips.delivery_date ?? TODAY,
-		// Two days on: a delivery's test isn't crowded by its own pickup.
 		pickup_date: trips.pickup_date ?? '2026-08-16',
 		rental_days: 1,
 		delivery_attributes: {

@@ -8,8 +8,6 @@
 	import { formatDayRange, formatPeriod, formatShortDay } from '$lib/datetime';
 	import type { PageProps } from './$types';
 
-	// What the orders need more of than the company owns, each product on its worst day: a row on
-	// a desktop, a card on a phone, both a `<details>` opening to the orders holding it that day.
 	let { data }: PageProps = $props();
 
 	const report = $derived(data.report);
@@ -32,7 +30,6 @@
 		<ScreenHeader title="Subalquiler" />
 	{/snippet}
 
-	<!-- No apply button: a changed date reloads the report. -->
 	<form
 		class="dates"
 		method="GET"
@@ -157,7 +154,6 @@
 		border-bottom: var(--border-w-hair) solid var(--border-default);
 	}
 
-	/* A phone: the name and what's missing across the top, the facts under them. */
 	.product__summary {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;

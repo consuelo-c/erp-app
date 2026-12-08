@@ -3,19 +3,13 @@
 	import Input from '$lib/components/Input.svelte';
 	import { formatPesos } from '$lib/format';
 
-	// «Totales»: the discount as a whole percentage of the items, with the pesos it works out to
-	// beside it, the transport and the total, as typed. The order form and the quote form share it;
-	// the server works the totals out again, through the same function.
 	interface Props {
 		discountPercent: string;
-		/** The pesos the percentage works out to. */
 		discount: number;
-		/** A legacy discount's pesos, under its rounded percentage. */
 		discountNote: string;
 		transport: string;
 		total: number;
 		errorOf: (path: string) => string | undefined;
-		/** A quote's empty transport is «por acordar»: «Total sin transporte». */
 		totalLabel?: string;
 		transportPlaceholder?: string;
 		transportHint?: string;
@@ -72,7 +66,6 @@
 		margin: var(--space-4) 0 0;
 	}
 
-	/* The Design System's summary row: the total under its ink rule. */
 	.summary-row {
 		display: flex;
 		gap: var(--space-5);

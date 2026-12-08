@@ -13,7 +13,6 @@
 		| 'completed'
 		| 'cancelled';
 
-	/** Each order status has its own color, the same on every screen. */
 	export const ORDER_STATUS_TONES: Record<OrderStatus, StatusTone> = {
 		CONFIRMED: 'confirmed',
 		PICKED: 'picked',
@@ -24,14 +23,12 @@
 		CANCELLED: 'cancelled'
 	};
 
-	/** Each quote state's color, the same in the list and the detail. */
 	export const QUOTE_STATE_TONES: Record<QuoteState, 'success' | 'warning' | 'info'> = {
 		VALID: 'success',
 		EXPIRED: 'warning',
 		CONVERTED: 'info'
 	};
 
-	/** Each count status's color, the same in the list and the detail. */
 	export const INVENTORY_COUNT_STATUS_TONES: Record<
 		InventoryCountStatus,
 		'info' | 'success' | 'error' | 'draft'
@@ -46,8 +43,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	// No tone is the neutral grey (Inactivo, Retirado, a contact's etiquetas); `info` marks an employee,
-	// `error` an order «Con novedad», `warning` a stale count item, and each status tone an order's state.
 	interface Props {
 		tone?: 'success' | 'info' | 'warning' | 'error' | StatusTone;
 		children: Snippet;

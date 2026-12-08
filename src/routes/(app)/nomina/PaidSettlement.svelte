@@ -5,7 +5,6 @@
 	import { DEDUCTION_LABELS, EARNING_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import type { Draft, Payment, PayrollWeek } from '$lib/server/services/payroll';
 
-	// A paid settlement: what was stored and how it was paid, read-only. Nothing here can change it.
 	interface Props {
 		week: PayrollWeek;
 		draft: Draft;

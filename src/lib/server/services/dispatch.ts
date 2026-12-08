@@ -1,5 +1,3 @@
-// Despachos: one day's deliveries and pickups, whoever moves them, for the driver and the warehouse.
-
 import { z } from 'zod';
 import { addDays, getTodaysDate } from '$lib/datetime';
 import { POLICIES } from '$lib/roles';
@@ -19,17 +17,13 @@ import {
 import { hasNotesSql } from './notes';
 import { clientAttributesSchema } from './priced-documents';
 
-// A day shows every trip dated on it, whatever its state, but a cancelled one's.
 const ACTIVE = ORDER_STATUSES.filter((status) => 'CANCELLED' !== status);
 
-// Today also shows what's still pending from the days before: a delivery until it's delivered, a
-// pickup until it's back.
 const PENDING = {
 	delivery: ['CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY'],
 	pickup: ['DELIVERED', 'OUT_FOR_PICKUP']
 } as const satisfies Record<Direction, readonly OrderStatus[]>;
 
-// A trip 5 or more days late is no longer the day's work: Pedidos still has it.
 const MAX_LATE_DAYS = 4;
 
 type TripFields = {
@@ -39,25 +33,21 @@ type TripFields = {
 	carrier: Carrier | null;
 };
 
-/** One row of the list: an order's delivery or its pickup, never both. */
 export type DispatchRow = TripFields & {
 	id: number;
 	status: OrderStatus;
 	hasIncident: boolean;
 	modifiedAfterStaging: boolean;
-	/** Whether the order has any nota: the card's «Tiene notas» icon, offline too. */
 	hasNotes: boolean;
 	clientName: string;
 	date: string;
 	isLate: boolean;
-	/** A pickup's extensions: the products some of them keep go on in those orders. */
 	extensionIds: number[];
 } & (
 		| { direction: 'delivery'; method: DeliveryMethod }
 		| { direction: 'pickup'; method: ReturnMethod }
 	);
 
-/** The rows of `date`, deliveries and pickups mixed, by time; today's late ones first. */
 export type DispatchDay = { today: string; date: string; rows: DispatchRow[] };
 
 type Direction = DispatchRow['direction'];
@@ -104,18 +94,14 @@ function toDispatchRow(row: Row, date: string): DispatchRow {
 	return { ...order, ...toTripFields(trip), direction: row.direction, method: trip.method };
 }
 
-// Only a pickup names its extensions: the lookup scans every order's attributes. An extension is
-// born delivered, with nothing that went out: never a delivery.
 const EXTENSION_IDS = `(select json_group_array(extension.id) from orders extension
 	where json_extract(extension.attributes, '$.parent_order_id') = orders.id)`;
 const NOT_EXTENSION = `json_extract(attributes, '$.parent_order_id') is null`;
 
 const marks = (values: readonly string[]) => values.map(() => '?').join(', ');
 
-// Statuses that count from `from` to `to`.
 type Window = { statuses: readonly OrderStatus[]; from: string; to: string };
 
-// One direction's trips. The column comes from the code, never from the input.
 function selectTrips(direction: Direction, windows: Window[]) {
 	const where = windows
 		.map(
@@ -134,7 +120,6 @@ function selectTrips(direction: Direction, windows: Window[]) {
 	return { sql, params: windows.flatMap((window) => [...window.statuses, window.from, window.to]) };
 }
 
-// The day's trips; today, also what's pending from up to MAX_LATE_DAYS before.
 function windowsOf(direction: Direction, date: string, today: string): Window[] {
 	const day = { statuses: ACTIVE, from: date, to: date };
 	if (date !== today) {
@@ -148,7 +133,6 @@ function windowsOf(direction: Direction, date: string, today: string): Window[] 
 	return [day, late];
 }
 
-/** The list on `date`, today when it's missing or malformed. Open to every role. */
 export async function getDispatchDay(
 	db: D1Database,
 	date: unknown,
@@ -159,7 +143,6 @@ export async function getDispatchDay(
 	const day = z.iso.date().catch(today).parse(date);
 	const delivery = selectTrips('delivery', windowsOf('delivery', day, today));
 	const pickup = selectTrips('pickup', windowsOf('pickup', day, today));
-	// Oldest first, then by time, no time last; an order's delivery before its pickup.
 	const { results } = await db
 		.prepare(
 			`select * from (${delivery.sql} union all ${pickup.sql})

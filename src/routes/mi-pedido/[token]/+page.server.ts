@@ -11,8 +11,6 @@ import {
 } from '$lib/server/services/public-orders';
 import type { PageServerLoad } from './$types';
 
-// Public: no `requireRole`. An employee, who opens it from the client's WhatsApp, goes to the
-// order in the dashboard instead; the session is only read.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	const db = getDb(platform);
 	if (null !== locals.user) {

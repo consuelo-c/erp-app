@@ -36,7 +36,6 @@ beforeEach(() => {
 
 const luzMarina = { phone: '310 442 8890', full_name: 'Luz Marina Restrepo' };
 
-// A field the form shows locked to Sales, changed anyway: only a forged request gets here.
 const LOCKED = { ok: false, message: 'Solo Gerente o Administrador cambian ese dato', errors: {} };
 
 async function rejection(promise: Promise<unknown>): Promise<number | null> {
@@ -52,7 +51,6 @@ test('attributes take only their four keys: {} is valid, an unknown key is rejec
 	expect(contactAttributesSchema.safeParse({}).success).toBe(true);
 	expect(contactAttributesSchema.safeParse({ email: 'a@b.co' }).success).toBe(true);
 	expect(contactAttributesSchema.safeParse({ nickname: 'Lucho' }).success).toBe(false);
-	// Notas moved to their own table: the key is gone.
 	expect(contactAttributesSchema.safeParse({ notes: 'Tarde' }).success).toBe(false);
 	expect(contactAttributesSchema.safeParse({ email: '' }).success).toBe(false);
 });
@@ -148,7 +146,6 @@ test('a username another contact has, in any case, is named for the warning and 
 	});
 	const other = await fixture.contact({ full_name: 'Luz Marina Arango', whatsapp: 'luzmarinar' });
 	expect(await getContact(db, other, SALES)).toMatchObject({ whatsapp: 'luzmarinar' });
-	// The contact's own username doesn't count; an invalid or missing one names no one.
 	expect(
 		await findWhatsappOwner(db, { whatsapp: 'LuzMarinaR', exceptId: other }, SALES)
 	).toMatchObject({ fullName: 'Luz Marina Restrepo' });
@@ -169,7 +166,6 @@ test('a name of 2+ words of 3+ letters finds the contacts holding every one, acc
 	expect(await findContactsByName(db, { fullName: ' ALVAREZ  jose ' }, SALES)).toEqual([
 		{ id: jose, fullName: 'José Restrepo Álvarez' }
 	]);
-	// One word, or short ones that don't count, finds nothing.
 	for (const fullName of ['Luz', 'Restrepo', 'Luz de Al', '', null]) {
 		expect(await findContactsByName(db, { fullName }, SALES)).toEqual([]);
 	}
@@ -340,7 +336,6 @@ test('a blank document saves a new contact with an automatic one, as «Cliente n
 	}
 });
 
-/** A contact as «Cliente nuevo» on the order form leaves it: an automatic document. */
 async function newClient(): Promise<{ id: number; automatic: string }> {
 	const automatic = generateDocumentId();
 	const client = {
@@ -449,7 +444,6 @@ test('search by name or by three digits of the phone, with the etiqueta filter, 
 	expect(await names({ label: 'TRANSPORTER' })).toEqual(['Wilson Muñoz']);
 	expect(await names({ label: 'TRANSPORTER', search: 'luz' })).toEqual([]);
 	expect(await names({ label: 'BOGUS', page: 'x' })).toHaveLength(3);
-	// The search never matches an etiqueta's name.
 	expect(await names({ search: 'Decorador' })).toEqual([]);
 
 	for (let i = 0; i < 19; i++) {
@@ -460,7 +454,6 @@ test('search by name or by three digits of the phone, with the etiqueta filter, 
 	expect(first.contacts).toHaveLength(20);
 	const second = await listContacts(db, { page: '2' }, SALES);
 	expect(second.contacts.map((contact) => contact.fullName)).toEqual(['Zoila 8', 'Zoila 9']);
-	// Past the last page, a typed URL gets the last one.
 	expect((await listContacts(db, { page: '1000' }, SALES)).filters.page).toBe(2);
 });
 
@@ -682,8 +675,6 @@ test('the transporters are the contacts with TRANSPORTER, by name, with phone an
 		whatsapp: 'WilsonMudanzas'
 	});
 });
-
-// Configuración › Etiquetas.
 
 const labelNames = async () => (await listLabelRows(db, MANAGER)).map(({ name }) => name);
 

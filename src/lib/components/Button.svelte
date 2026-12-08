@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 
-	// One yellow primary per screen; everything else is secondary.
 	type Props = HTMLButtonAttributes &
 		HTMLAnchorAttributes & {
 			variant?: 'primary' | 'secondary';
@@ -76,14 +75,12 @@
 		width: auto;
 	}
 
-	/* Full width on a phone; capped on a wide screen so it doesn't stretch across the column. */
 	@container (width >= 1024px) {
 		.btn {
 			max-width: var(--button-max-w);
 		}
 	}
 
-	/* Hover only where a pointer can hover; touch screens stay unchanged. */
 	@media (hover: hover) {
 		.btn:hover:not(:disabled, [aria-disabled='true']) {
 			background: var(--action-primary-bg-hover);

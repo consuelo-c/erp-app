@@ -1,9 +1,3 @@
-// Cotizaciones: an order without its trips or its money, and with a validity of its own. What it
-// shares with the order is code, not rows: its client, lines, money columns, audited writes,
-// timeline, edit diff and client link run on the priced-document core (`priced-documents.ts`),
-// never redefined here. Nothing here reaches `orders`' readers or `cash_movements`, and no quote is
-// ever deleted.
-
 import { z } from 'zod';
 import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
 import { calculateOrderTotals, isOtherProduct } from '$lib/orders';
@@ -55,17 +49,14 @@ import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings
 
 const textSchema = z.string().min(1);
 
-// The second line of «Lugar del evento» completes the first, as on an order's trip.
 function hasFirstAddressLine(attributes: { address_1?: string; address_2?: string }): boolean {
 	return undefined === attributes.address_2 || undefined !== attributes.address_1;
 }
 
-// SQLite validates nothing: checked on write and on read. A new key is a code change.
 export const quoteAttributesSchema = z
 	.strictObject({
 		address_1: textSchema.optional(),
 		address_2: textSchema.optional(),
-		/** «Observaciones para el cliente»: on its page and the printout. */
 		observations: textSchema.optional(),
 		...discountAttributesShape
 	})
@@ -78,8 +69,6 @@ const transportInputSchema = z
 	.int('Escribe el transporte en pesos')
 	.min(0, 'No puede ser negativo');
 
-// Any total sent along is ignored: the service works them out. An empty transport is «por
-// acordar», stored NULL; 0 is a real price, for a client who picks up.
 const quoteInputSchema = z
 	.object({
 		...clientInputShape,
@@ -89,12 +78,10 @@ const quoteInputSchema = z
 		quote_items: linesInputSchema,
 		discount_percent: discountInputSchema,
 		transport_cost: transportInputSchema.nullable().default(null),
-		// Never tied to the transport cost: «por acordar» and 0 keep their meaning either way.
 		transported_by: z.enum(TRANSPORTED_BY, 'Escoge quién transporta'),
 		address_1: blankable,
 		address_2: blankable,
 		observations: blankable,
-		// Only a new quote takes «Nota»: its first nota, never part of the quote's row.
 		note: z.string().optional()
 	})
 	.refine((quote) => null === quote.address_2 || null !== quote.address_1, {
@@ -115,7 +102,6 @@ export type Quote = DocumentDiscount & {
 	rentalDays: number;
 	items: OrderItem[];
 	itemsTotal: number;
-	/** Null is «por acordar». */
 	transportCost: number | null;
 	transportedBy: TransportedBy;
 	quoteTotal: number;
@@ -176,7 +162,6 @@ const quoteIdSchema = z.coerce.number().int().positive();
 
 const NOT_FOUND: Refusal = messageRefusal('Esa cotización no existe');
 
-// Edits logged before observaciones call them `notes`: the same text, printed for the client.
 function renameLegacyNotes(attributes: unknown): unknown {
 	if ('object' !== typeof attributes || null === attributes || !('notes' in attributes)) {
 		return attributes;
@@ -185,9 +170,6 @@ function renameLegacyNotes(attributes: unknown): unknown {
 	return { ...rest, observations: notes };
 }
 
-// What an edit logs beyond the client and the lines, read back through each column's schema. The
-// totals the lines and the discount work out aren't changes of their own: z.object drops them.
-// `discount` is the column it was before it moved into `attributes`, so past events still read.
 const QUOTE_EDITED_FIELDS = {
 	event_date: z.iso.date().nullable().optional(),
 	valid_until: z.iso.date().optional(),
@@ -212,7 +194,6 @@ const quotes = pricedDocuments({
 	timelineColumns: { orderId: "json_extract(after, '$.order_id')" }
 });
 
-/** The quote, with its state as of today in Bogotá, or null when there's no such quote. */
 export async function getQuote(
 	db: D1Database,
 	id: unknown,
@@ -222,15 +203,12 @@ export async function getQuote(
 	return quotes.read(db, id);
 }
 
-/** The quote a client link names, in any state, with no actor: the client's page trims it. */
 export async function getQuoteByToken(db: D1Database, token: unknown): Promise<Quote | null> {
 	return quotes.readByToken(db, token);
 }
 
-/** What the quote form picks from, read once when it opens. */
 export type QuoteFormOptions = {
 	products: CatalogProduct[];
-	/** A new quote's «Válida hasta», today plus `QUOTES_VALIDITY_DAYS`, and those days for its note. */
 	validUntil: string;
 	validityDays: number;
 };
@@ -250,11 +228,6 @@ export async function getQuoteFormOptions(
 
 const availabilitySchema = z.object({ event_date: z.iso.date() });
 
-/**
- * Each product's availability around the quote's event, from the day before to the day after, as
- * an order delivered and picked up then would see it; null without an event date. It only informs:
- * a quote reserves nothing and saves whatever it shows.
- */
 export async function getQuoteAvailability(
 	db: D1Database,
 	input: unknown,
@@ -274,7 +247,6 @@ export async function getQuoteAvailability(
 	});
 }
 
-// A quote can't expire before the day it was made: today for a new one.
 function expiresTooSoon(quote: QuoteInput, createdOn: string): Refusal | null {
 	if (quote.valid_until >= createdOn) {
 		return null;
@@ -282,8 +254,6 @@ function expiresTooSoon(quote: QuoteInput, createdOn: string): Refusal | null {
 	return refusal('valid_until', 'No puede ser antes del día en que se hizo la cotización');
 }
 
-// Through the schema, so the JSON always has the same keys in the same order: an edit that changes
-// nothing produces the same text and logs nothing.
 function ownColumns(quote: QuoteInput, discount: DiscountAttributes) {
 	const attributes = {
 		address_1: quote.address_1 ?? undefined,
@@ -299,7 +269,6 @@ function ownColumns(quote: QuoteInput, discount: DiscountAttributes) {
 	};
 }
 
-/** The columns to store for `quote`, or why it can't be saved. `current` is the quote being edited. */
 async function resolveColumns(db: D1Database, quote: QuoteInput, current: Quote | null) {
 	const basis = { current, frozenItems: current?.items ?? [] };
 	const resolved = await quotes.resolve(db, quote, { basis });
@@ -310,7 +279,6 @@ async function resolveColumns(db: D1Database, quote: QuoteInput, current: Quote 
 	return { newClient, columns: { ...columns, ...ownColumns(quote, discount) } };
 }
 
-/** A new quote, on a client picked or a new one, valid from today. */
 export async function createQuote(
 	db: D1Database,
 	input: unknown,
@@ -334,10 +302,6 @@ export async function createQuote(
 	return { ok: true, id };
 }
 
-// Each refusal is the one rule its read's `allows` and its write share: the role, then the quote's
-// state. The writes check the role first with `requireRole`, so only the state's reason reaches them.
-
-// Valid or expired, a quote is edited: that's how an expired one is renewed. A converted one isn't.
 function editRefusal(actor: Actor, quote: Pick<Quote, 'orderId'>): string | null {
 	return refusedFor(
 		actor,
@@ -348,7 +312,6 @@ function editRefusal(actor: Actor, quote: Pick<Quote, 'orderId'>): string | null
 
 type EditedQuote = { row: QuoteRow; document: Quote };
 
-// A converted quote is read-only, and «Válida hasta» never falls before the day it was made.
 async function prepareEdit(
 	db: D1Database,
 	actor: Actor,
@@ -363,10 +326,6 @@ async function prepareEdit(
 	return tooSoon ?? resolveColumns(db, quote, document);
 }
 
-/**
- * The whole form, valid or expired: editing is how an expired quote is renewed. A converted one is
- * read-only. Lines already on it keep their frozen name and price.
- */
 export async function updateQuote(
 	db: D1Database,
 	input: unknown,
@@ -378,11 +337,8 @@ export async function updateQuote(
 	return quotes.update(db, { input, actor, edit: { inputSchema: quoteInputSchema, prepare } });
 }
 
-/** A page of the quote list: it never loads the whole table. */
 export const QUOTES_PAGE_SIZE = 20;
 
-// `page` past the last one shows the last. Unknown keys (an old link's `estado`) are dropped.
-// «Desde» and «Hasta» are the event date; present but empty (or tampered), no bound.
 const listSchema = z.object({
 	text: optional(searchTextSchema),
 	from: optional(z.iso.date()),
@@ -399,13 +355,10 @@ export type QuoteSummary = {
 	validUntil: string;
 	state: QuoteState;
 	quoteTotal: number;
-	/** Transport «por acordar»: the total leaves it out. */
 	isTransportPending: boolean;
-	/** Whether it has any nota: the list's «Tiene notas» icon. */
 	hasNotes: boolean;
 };
 
-/** The filters come back parsed, `page` clamped. `hasQuotes` tells an empty table from no match. */
 export type QuotePage = {
 	quotes: QuoteSummary[];
 	total: number;
@@ -416,8 +369,6 @@ export type QuotePage = {
 
 type Clause = { sql: string; params: (string | number)[] };
 
-// The order list's rules, over the quote's own snapshot: never the contact's current name or phone.
-// A quote saved before the event date was required has none: any bound leaves it out.
 function listClauses(filters: QuoteFilters): Clause[] {
 	const columns = {
 		textSql: foldedSql("json_extract(client_attributes, '$.name')"),
@@ -468,7 +419,6 @@ async function countQuotes(
 	return { total: count?.total ?? 0, hasQuotes: 0 < (count?.everyone ?? 0) };
 }
 
-/** One page of quotes, newest first, narrowed by every filter at once, in SQL. */
 export async function listQuotes(
 	db: D1Database,
 	input: unknown,
@@ -496,21 +446,15 @@ export async function listQuotes(
 	return { quotes, total, pageCount, filters, hasQuotes };
 }
 
-/** What may be done with a quote: null when allowed, else the Spanish reason. */
 export type QuoteAllows = { edit: string | null; convert: string | null };
 
 function allowsFor(actor: Actor, quote: Quote): QuoteAllows {
 	return { edit: editRefusal(actor, quote), convert: convertRefusal(actor, quote) };
 }
 
-/**
- * The quote as its detail reads it: which of its lines hold a product deactivated since, and what
- * may be done with it.
- */
 export type QuoteDetail = Quote & {
 	inactiveProductIds: number[];
 	allows: QuoteAllows;
-	/** «Notas internas», newest first: never printed, never on the client's page. */
 	notes: Note[];
 };
 
@@ -537,17 +481,14 @@ export async function getQuoteDetail(
 	return { ...quote, inactiveProductIds, allows: allowsFor(actor, quote), notes };
 }
 
-/** One row of a quote's timeline. The edit's fields stay in `events` until it's expanded. */
 export type QuoteTimelineEntry = {
 	id: number;
 	action: 'CREATED' | 'EDITED' | 'CONVERTED';
-	/** The order a `CONVERTED` created. */
 	orderId: number | null;
 	actorUsername: string;
 	createdAt: number;
 };
 
-/** The quote's events, newest first, every one for every role that reaches it. Null: no such quote. */
 export async function getQuoteTimeline(
 	db: D1Database,
 	id: unknown,
@@ -559,7 +500,6 @@ export async function getQuoteTimeline(
 
 const changeInputSchema = z.object({ quote: quoteIdSchema, event: quoteIdSchema });
 
-/** One edit's diff, fetched when its timeline row opens. Null for an event that isn't an edit of that quote. */
 export async function getQuoteChange(
 	db: D1Database,
 	input: unknown,
@@ -577,7 +517,6 @@ export async function getQuoteChange(
 	return null === edit ? null : describeQuoteEdit(edit.before, edit.after);
 }
 
-/** A quote's terms, as the form fills a new one from them. */
 export type QuoteDraft = Pick<
 	Quote,
 	| 'clientId'
@@ -593,10 +532,6 @@ export type QuoteDraft = Pick<
 	| 'observations'
 >;
 
-/**
- * «Duplicar» from a quote, or «Cotizar de nuevo» from an order: the new quote's draft, where it came
- * from, and the inactive products it left out. The new quote keeps no link to its source.
- */
 export type QuoteDuplicate = {
 	source: { kind: 'QUOTE' | 'ORDER'; id: number };
 	draft: QuoteDraft;
@@ -605,7 +540,6 @@ export type QuoteDuplicate = {
 
 type CatalogPrice = { id: number; name: string; rental_price: number };
 
-// Today's name and list price of each active product among `productIds`.
 async function readActivePrices(
 	db: D1Database,
 	productIds: number[]
@@ -620,9 +554,6 @@ async function readActivePrices(
 	return new Map(results.map((product) => [product.id, product]));
 }
 
-// Each line at today's catalog name and list price, charged at that price and totalled by the one
-// formula; an inactive product's line is left out and named. An other product has no catalog
-// price: it's kept as it was typed.
 function repriceLines(quote: QuoteDraft, prices: Map<number, CatalogPrice>) {
 	const isKept = (item: OrderItem) => isOtherProduct(item) || prices.has(item.product_id);
 	const repriced = quote.items.filter(isKept).map((item) => {
@@ -637,12 +568,6 @@ function repriceLines(quote: QuoteDraft, prices: Map<number, CatalogPrice>) {
 	return { items, removed };
 }
 
-/**
- * The one rule for «Duplicar» and «Cotizar de nuevo»: a fresh quote at today's prices, for a client
- * who repeats its event or books it again. Each line takes the catalog's name and list price, and
- * charges that price; what was negotiated isn't carried. An inactive product is left out and named.
- * The event date and «Válida hasta» are the form's: empty, and today's default. Writes nothing.
- */
 export async function freshDraft(
 	db: D1Database,
 	terms: QuoteDraft
@@ -652,7 +577,6 @@ export async function freshDraft(
 	return { draft: { ...terms, items, discount: copiedDiscount(terms, items) }, removed };
 }
 
-// A percentage is worked out again on the copy's lines; a legacy discount carries its pesos.
 function copiedDiscount(terms: QuoteDraft, items: OrderItem[]): number {
 	if (null === terms.discountPercent) {
 		return terms.discount;
@@ -662,7 +586,6 @@ function copiedDiscount(terms: QuoteDraft, items: OrderItem[]): number {
 	return calculateOrderTotals(pricing).discount;
 }
 
-/** «Duplicar»: quote `id`'s terms, fresh. Null: no such quote. */
 export async function getQuoteDuplicate(
 	db: D1Database,
 	id: unknown,
@@ -690,22 +613,14 @@ export async function getQuoteDuplicate(
 	return { source: { kind: 'QUOTE', id: quote.id }, ...fresh };
 }
 
-/**
- * «Convertir en pedido»: the quote, and its client as the contact is today, for the order form;
- * the trips' methods «Quién transporta» starts them with, still editable; the holidays' dates,
- * which the trips' default dates skip.
- */
 export type QuoteConversion = {
 	quote: Quote;
 	client: ClientCandidate;
 	methods: OrderMethods;
 	holidayDates: string[];
-	/** Null when the form may convert it, else why not. */
 	allows: Pick<QuoteAllows, 'convert'>;
 };
 
-// Converting creates an order, so it takes orders' roles. A converted quote is never converted
-// again; an expired one is renewed first, by editing it.
 function convertRefusal(actor: Actor, quote: Quote): string | null {
 	return refusedFor(actor, POLICIES.orders, convertStateRefusal(quote));
 }
@@ -720,7 +635,6 @@ function convertStateRefusal(quote: Quote): string | null {
 	return null;
 }
 
-/** The quote «Guardar pedido» may convert, or why it can't: missing, converted or expired. */
 export async function getConvertibleQuote(
 	db: D1Database,
 	id: unknown,
@@ -735,7 +649,6 @@ export async function getConvertibleQuote(
 	return null === reason ? quote : messageRefusal(reason);
 }
 
-/** What the order form opens filled with. Writes nothing: only «Guardar pedido» converts. Null: no such quote. */
 export async function getQuoteConversion(
 	db: D1Database,
 	id: unknown,
@@ -746,7 +659,6 @@ export async function getQuoteConversion(
 	if (null === quote) {
 		return null;
 	}
-	// The contact is the quote's foreign key: it's always there.
 	const client = toClientCandidate((await getContact(db, quote.clientId, actor)) as Contact);
 	const { PAYROLL_HOLIDAYS: holidays } = await readSettings(db, ['PAYROLL_HOLIDAYS']);
 	const methods = toOrderMethods(quote.transportedBy);
@@ -760,10 +672,6 @@ export async function getQuoteConversion(
 	};
 }
 
-/**
- * The converted quote's side of its order's batch: its `order_id`, and its CONVERTED event's, from
- * the order's id query: by then `last_insert_rowid()` is the order's own event.
- */
 export function quoteLinkStatements(
 	db: D1Database,
 	actor: Actor,
@@ -781,10 +689,6 @@ export function quoteLinkStatements(
 	});
 }
 
-/**
- * The token of the quote's client page, for «Copiar enlace del cliente», in any state. Kept out of
- * `getQuote`: no staff screen shows it as text.
- */
 export async function getQuotePublicToken(
 	db: D1Database,
 	id: number,
@@ -794,7 +698,6 @@ export async function getQuotePublicToken(
 	return quotes.readPublicToken(db, id);
 }
 
-/** The quote order `orderId` came from, read through `quotes.order_id`: null for most orders. */
 export async function getSourceQuoteId(
 	db: D1Database,
 	orderId: number,
@@ -808,10 +711,6 @@ export async function getSourceQuoteId(
 	return row?.id ?? null;
 }
 
-/**
- * The half-letter quote, in any state. `document` is the contact's NIT or cédula as it is when
- * printed, or null when it's an automatic one: nothing prints in its place.
- */
 export type QuotePrintout = { quote: Quote; document: string | null; company: CompanySettings };
 
 export async function getQuotePrintout(

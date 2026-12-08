@@ -22,13 +22,11 @@ export const load: PageServerLoad = async ({ locals, platform, params }) => {
 	};
 };
 
-// Named, not `default`: the screen's nota dialogs post to their own actions beside the form's.
 export const actions: Actions = {
 	guardar: async ({ locals, platform, request, params }) => {
 		requireRole(locals.user, POLICIES.contacts);
 		const db = getDb(platform);
 		const formData = await request.formData();
-		// Etiquetas are checkboxes: one entry per etiqueta picked. The id always comes from the URL.
 		const values = { ...Object.fromEntries(formData), labels: formData.getAll('labels') };
 		const result = await updateContact(db, { ...values, id: params.id }, locals.user);
 		if (!result.ok) {

@@ -6,7 +6,6 @@
 
 	let { data }: PageProps = $props();
 
-	// Back to the detail, its query kept: it knows the tab the order was opened from.
 	const backHref = $derived(
 		`${resolve('/(app)/despachos/[id]', { id: String(data.printout.order.id) })}${page.url.search}`
 	);

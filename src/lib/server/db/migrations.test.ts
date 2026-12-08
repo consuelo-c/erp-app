@@ -185,7 +185,6 @@ type OrderInsert = {
 
 let publicToken = 0;
 
-// Each row gets a token of its own, so only the constraint under test can refuse it.
 function insertOrder({
 	status = 'CONFIRMED',
 	deliveryMethod = 'COMPANY_DELIVERY',
@@ -366,7 +365,6 @@ type MovementInsert = {
 
 let receiptNumber = 0;
 
-// Each row gets a receipt number of its own, so only the CHECK under test can refuse it.
 function insertMovement({ concept, amount, entityType = null, reversesId = null }: MovementInsert) {
 	receiptNumber += 1;
 	const columns =
@@ -419,7 +417,6 @@ test('an offsetting movement flips the sign: it points at the original with reve
 	insertMovement({ concept: 'OTHER_INCOME', amount: 100 });
 	insertMovement({ concept: 'PAYROLL', amount: 100, entityType: 'PAYROLL_RUN', reversesId: 1 });
 	insertMovement({ concept: 'OTHER_INCOME', amount: -100, reversesId: 2 });
-	// A movement is offset at most once.
 	expect(() =>
 		insertMovement({ concept: 'PAYROLL', amount: 100, entityType: 'PAYROLL_RUN', reversesId: 1 })
 	).toThrow(/UNIQUE/);
@@ -656,8 +653,6 @@ test('cash_movements: the three new expense concepts go out on no link, like OTH
 	}
 });
 
-// Rows only an older version of the app left behind: no service writes them anymore.
-
 test('a successful login re-hashes a password stored with a lower iteration count', async () => {
 	const fixture = createFixture();
 	await fixture.employee({ roles: ['MANAGER'], username: 'gerente' });
@@ -694,7 +689,6 @@ test('General loads and saves with the retired ORDERS_SUGGESTED_ADVANCE_PCT row 
 	const modules = ['COMPANY', 'QUOTES'] as const;
 	const values = await getSystemSettings(db, [...modules], MANAGER);
 	expect(values).not.toHaveProperty('ORDERS_SUGGESTED_ADVANCE_PCT');
-	// General has no clock times: the form posts each value as it was read.
 	const form = { ...values, COMPANY_NAME: 'Banquetes C' };
 	expect(await updateSystemSettings(db, { modules: [...modules], values: form }, MANAGER)).toEqual({
 		ok: true
@@ -789,7 +783,6 @@ test('an entrega that carried deposits, before one envelope per person, gives it
 	]);
 });
 
-// Before percentages: order 1 and quote 1 with a $50.000 discount in pesos, order 2 with none.
 function seedPesoDiscounts(stored: DatabaseSync) {
 	stored.exec(
 		`insert into contacts (phone, full_name, document_id, created_at, created_by, updated_at, updated_by) values ('573104428890', 'Luz Marina Restrepo', '1036452118', ${AUDIT})`
@@ -854,7 +847,6 @@ test("the discount's migration moves each peso discount into attributes, read ba
 	expect((await getOrderDetail(db, 1, SALES))?.notes[0].text).toBe('Portería 3');
 	expect(await getOrder(db, 2, SALES)).toMatchObject({ discount: 0, discountPercent: null });
 	expect(await getQuote(db, 1, SALES)).toMatchObject({ ...legacy, quoteTotal: 380000 });
-	// Saved through its form, at its rounded 12 %: the pesos follow the percentage from then on.
 	const form = {
 		id: 1,
 		client_id: 1,
@@ -871,7 +863,6 @@ test("the discount's migration moves each peso discount into attributes, read ba
 	expect(await getQuote(db, 1, SALES)).toMatchObject(saved);
 });
 
-// The peso discounts above, migrated to today's schema, with the settings and the chair they need.
 function migratedPesoDiscounts(): D1Database {
 	const { db, database: stored } = createMemoryD1({ before: '0006_' });
 	seedPesoDiscounts(stored);
@@ -939,7 +930,6 @@ test("a peso discount's first percentage reads from its pesos, on an order and a
 	};
 	expect(await updateQuote(db, quote, SALES)).toEqual({ ok: true, id: 1 });
 	const quoteEdit = { quote: 1, event: await editedEventId(db, 'QUOTE') };
-	// The legacy quote had no event date, now required on every save.
 	const datedNow = { label: 'Fecha del evento', change: 'Sin fecha → 12 dic 2026' };
 	expect(await getQuoteChange(db, quoteEdit, SALES)).toEqual([datedNow, ...percentFromPesos]);
 });
@@ -947,7 +937,6 @@ test("a peso discount's first percentage reads from its pesos, on an order and a
 test('a past edit of the peso discount still reads', async () => {
 	const fixture = createFixture();
 	const id = await fixture.order();
-	// Before percentages, an edit logged the discount in pesos.
 	fixture.database
 		.prepare(
 			`insert into events (entity_type, entity_id, action, actor_username, actor_kind, before, after,
@@ -964,7 +953,6 @@ test('a past edit of the peso discount still reads', async () => {
 test("a past edit of a trip, logged with the trip's old notes, still reads", async () => {
 	const fixture = createFixture();
 	const id = await fixture.order();
-	// Before notas, an edit logged the whole trip, its driver's notes included.
 	const trip = (address: string, notes: string | null) =>
 		JSON.stringify({
 			method: 'COMPANY_DELIVERY',
@@ -1043,7 +1031,6 @@ test("an incident's reversal that lands after a count's approval blocks reversin
 	const id = approved.ok ? approved.id : 0;
 	const reversal = { id: incident, reason: 'Aparecieron' };
 	expect(await reverseIncident(fixture.db, reversal, MANAGER)).toMatchObject({ ok: false });
-	// Nothing locks: a reversal checked just before the approval can still land after it.
 	fixture.database
 		.prepare(
 			"insert into events (entity_type, entity_id, action, actor_username, actor_kind, created_at) values ('INCIDENT', ?, 'REVERSED', 'manager', 'user', 0)"
@@ -1058,7 +1045,6 @@ test("an incident's reversal that lands after a count's approval blocks reversin
 test('the cuenta de cobro number continues a sequence set by hand, and its orders find it', async () => {
 	const fixture = createFixture();
 	const orderId = await fixture.order();
-	// Production's numbering was set straight in sqlite_sequence to follow the paper cuentas.
 	fixture.database.exec("insert into sqlite_sequence (name, seq) values ('receivables', 4793)");
 	const issued = { orders: [orderId], payment_terms: 'Contado' };
 	expect(await issueReceivable(fixture.db, issued, MANAGER)).toEqual({ ok: true, id: 4794 });
@@ -1070,7 +1056,6 @@ test('the cuenta de cobro number continues a sequence set by hand, and its order
 
 test("an Event whose record's row is gone still links, under its plain id", async () => {
 	const fixture = createFixture();
-	// Rows are never deleted: only a row lost outside the app leaves an Event pointing nowhere.
 	fixture.database.exec(
 		"insert into events (entity_type, entity_id, action, actor_username, actor_kind, created_at) values ('EMPLOYEE', 99, 'EDITED', 'manager', 'user', 0)"
 	);
@@ -1078,7 +1063,6 @@ test("an Event whose record's row is gone still links, under its plain id", asyn
 	expect(event.link).toEqual({ href: '/personal/99', label: '99' });
 });
 
-// A settlement as the payroll screen posts it, untouched.
 function payrollForm(draft: Draft, periodStart: string) {
 	const values: Record<string, string> = {
 		employee_id: String(draft.employeeId),
@@ -1096,7 +1080,6 @@ function payrollForm(draft: Draft, periodStart: string) {
 
 const RECARGO_FESTIVO = ['HOLIDAY_SURCHARGE', 'HOLIDAY_NIGHT_SURCHARGE'];
 
-// Strips recargo festivo's rows from a stored settlement: the shape saved before they existed.
 function dropRecargoFestivo(database: DatabaseSync) {
 	const { id, earnings } = database.prepare('select id, earnings from payroll_runs').get() as {
 		id: number;
@@ -1143,7 +1126,6 @@ test('a settlement paid before recargo festivo reads back and prints as stored, 
 	expect(receipt.draft.netPay).toBe(draft.netPay);
 });
 
-// An employee who worked Sunday the 11th, 8:00 to 10:00 a.m.: two hours within the jornada.
 async function workedSundayMorning(fixture: ReturnType<typeof createFixture>): Promise<number> {
 	const employeeId = Number(
 		(await fixture.employee({ roles: ['WAREHOUSE'], start: '2026-07-01' })).employeeId
@@ -1185,7 +1167,6 @@ test("a draft saved before recargo festivo re-derives a corrected holiday overti
 	const fixture = createFixture();
 	const employeeId = await workedSundayMorning(fixture);
 	const draft = await openPayroll(fixture, employeeId);
-	// Before recargo festivo, the manager paid Sunday's jornada as holiday overtime by hand.
 	const corrected = { ...payrollForm(draft, '2026-10-12'), HOLIDAY_OVERTIME_DAY: '2' };
 	expect(await saveDraft(fixture.db, corrected, MANAGER)).toEqual({ ok: true });
 	dropRecargoFestivo(fixture.database);
@@ -1195,8 +1176,6 @@ test("a draft saved before recargo festivo re-derives a corrected holiday overti
 	expect(rowOf('HOLIDAY_OVERTIME_DAY')).toMatchObject({ qty: 0, derivedQty: 0 });
 });
 
-// Before tabs belonged to employees: a driver and a Sales rep, a manager on payroll and an admin
-// who isn't, each a login; a tab went by its username.
 function seedLoginTabs(stored: DatabaseSync) {
 	const people = [
 		['1036452118', 'Carlos Ospina', 'carlos', '["DRIVER"]'],
@@ -1272,7 +1251,6 @@ test("tabs' migration moves each movement's tab and each handover to the login's
 	const ana = await getCashStatement(db, { employee_id: 2 }, MANAGER);
 	expect(carlos?.closing).toBe(180000);
 	expect(ana?.closing).toBe(50000);
-	// The cash part may now be 0: an entrega of deposits alone.
 	expect(() =>
 		stored.exec(
 			`insert into cash_handovers (employee_id, amount, handover_date, created_at, created_by, updated_at, updated_by) values (1, 0, '2026-11-21', ${AUDIT})`
@@ -1285,10 +1263,8 @@ test("tabs' migration moves each movement's tab and each handover to the login's
 	).toThrow(/CHECK/);
 });
 
-// A nota's attributes when Carlos wrote it: their employee as the migration found it.
 const CARLOS_ATTRIBUTES = '{"employee_id":1,"employee_name":"Carlos Ospina"}';
 
-// Before notas: Carlos (a driver with an employee) and «jefe» (a login with none) left trip notes.
 function seedTripNotes(stored: DatabaseSync) {
 	stored.exec(
 		`insert into contacts (phone, full_name, document_id, created_at, created_by, updated_at, updated_by) values ('573104428890', 'Carlos Ospina', '1036452118', ${AUDIT})`
@@ -1504,7 +1480,6 @@ test("observaciones' migration turns each order's notes into a nota and each quo
 	const attributes = '{"address_1":"Calle 10","notes":"Incluye montaje"}';
 	insertQuote.run('legacyquote01', client, lines, attributes);
 	insertQuote.run('legacyquote02', client, lines, '{}');
-	// Edits logged before: an order's and a quote's notes, changed.
 	const insertEdit = stored.prepare(
 		`insert into events (entity_type, entity_id, action, actor_username, actor_kind, before, after, created_at) values (?, 1, 'EDITED', 'jefe', 'user', ?, ?, 0)`
 	);

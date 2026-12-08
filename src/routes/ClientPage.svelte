@@ -2,8 +2,6 @@
 	import type { Snippet } from 'svelte';
 	import WhatsAppButton from '$lib/components/WhatsAppButton.svelte';
 
-	// The client's side, read on their own phone: no shell and no navigation, the logo at the top
-	// and the company's WhatsApp, around «Su pedido», «Su cotización» or «ya no está disponible».
 	let { whatsAppHref, children }: { whatsAppHref: string; children: Snippet } = $props();
 </script>
 
@@ -15,7 +13,6 @@
 <WhatsAppButton href={whatsAppHref} />
 
 <style>
-	/* The bottom padding keeps the last total clear of the WhatsApp button. */
 	.client-page {
 		box-sizing: border-box;
 		max-width: 640px;

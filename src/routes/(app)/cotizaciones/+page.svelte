@@ -16,8 +16,6 @@
 	import type { QuoteSummary } from '$lib/server/services/quotes';
 	import type { PageProps } from './$types';
 
-	// Every quote with its event in «Desde»–«Hasta» (this week's by default), newest first. Cards on a
-	// phone, a table from 1024px; Pedidos' search form always above, a GET form, so a search is a URL.
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
@@ -31,7 +29,6 @@
 		return resolve('/(app)/cotizaciones/[id]', { id: String(quote.id) });
 	}
 
-	// Another page of the same filters.
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
@@ -141,7 +138,6 @@
 								{/if}
 							</td>
 							<td class="num edit">
-								<!-- Above the row's link: editing is its own way in, while the quote is open. -->
 								{#if 'CONVERTED' !== quote.state}
 									<IconButton
 										icon="edit"
@@ -250,7 +246,6 @@
 		white-space: nowrap;
 	}
 
-	/* The quote number is the row's link, and its hit area covers the whole row. */
 	.table tbody tr {
 		position: relative;
 	}
@@ -266,7 +261,6 @@
 		content: '';
 	}
 
-	/* The edit button sits over the row's link, so it gets its own click. */
 	.edit :global(.icon-btn) {
 		position: relative;
 		z-index: 1;

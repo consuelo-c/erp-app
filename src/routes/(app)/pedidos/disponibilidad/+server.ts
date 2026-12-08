@@ -5,8 +5,6 @@ import { getDb } from '$lib/server/platform';
 import { checkOrderSchedule } from '$lib/server/services/orders';
 import type { RequestHandler } from './$types';
 
-// The order form asks, as its dates and times change, what's available for them and what to
-// warn about. `?pedido=` is the order being edited: its own lines and trips don't count.
 export const GET: RequestHandler = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.orders);
 	const db = getDb(platform);

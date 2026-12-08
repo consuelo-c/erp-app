@@ -11,7 +11,6 @@
 	import { CATEGORY_LABELS } from '$lib/labels';
 	import type { Product, VariantGroup } from '$lib/server/services/products';
 
-	// A failed save: its banner, each marked field's message, what was typed.
 	type Submitted = {
 		message: string;
 		errors: Record<string, string>;
@@ -19,17 +18,14 @@
 	};
 
 	interface Props {
-		/** Null for a new product. */
 		product: Product | null;
 		groups: VariantGroup[];
 		form: Submitted | null | undefined;
-		/** The screen's action it posts to, when the screen has more than one. */
 		action?: string;
 	}
 
 	let { product, groups, form, action }: Props = $props();
 
-	// The picker's last option. While it's picked the picker posts nothing: the typed name does.
 	const NEW_GROUP = '__nuevo';
 
 	const errorOf = (name: string): string | undefined => form?.errors[name];
@@ -38,7 +34,6 @@
 		return '' === group || '' === variant.trim() ? '' : `${group} — ${variant.trim()}`;
 	}
 
-	// A product's saved fields, named as the form posts them. A new one starts active.
 	function savedFields(saved: Product | null): Record<string, unknown> {
 		if (null === saved) {
 			return { active: 'on' };
@@ -56,7 +51,6 @@
 		};
 	}
 
-	// Read once: a save, failed or not, loads the page again. A failed one brings back what was typed.
 	function readFields() {
 		const posted = form?.values ?? savedFields(product);
 		const text = (name: string) => String(posted[name] ?? '');
@@ -76,7 +70,6 @@
 			isActive: 'on' === posted.active
 		};
 		const composed = compose(isNewGroup ? fields.newGroup.trim() : fields.group, fields.variant);
-		// Nombre follows the group and the variant until it's typed by hand.
 		return { ...fields, isNameTyped: '' !== fields.name && composed !== fields.name };
 	}
 
@@ -97,7 +90,6 @@
 		}
 	}
 
-	// An existing group brings its category; Categoría stays editable.
 	function pickGroup(picked: string) {
 		group = picked;
 		const existing = groups.find((candidate) => picked === candidate.name);
@@ -110,7 +102,6 @@
 
 <UnsavedChangesGuard form="product" />
 
-<!-- The submit button sits in the screen's action bar and reaches this form through its `form` attribute. -->
 <form id="product" class="form-stack" method="POST" {action}>
 	<Field
 		label="Nombre"
@@ -218,7 +209,6 @@
 			placeholder="Ej. Algodón, para mesa redonda de 10 puestos"
 			value={fields.description}></textarea>
 	</Field>
-	<!-- The saved address, not the one being typed, is the one «Abrir página» opens. -->
 	<Field
 		label="Página en consueloc.com (opcional)"
 		id="website_url"
@@ -249,7 +239,6 @@
 				required
 			/>
 		</Field>
-		<!-- Typed only on creation; afterwards incidents and counts change it, so it posts nothing. -->
 		<Field
 			label="Cantidad total"
 			id="total_quantity"
@@ -293,7 +282,6 @@
 		<Chip type="radio" name="active" value="on" label="Activo" checked={fields.isActive} />
 		<Chip type="radio" name="active" value="off" label="Inactivo" checked={!fields.isActive} />
 	</Choice>
-	<!-- Only on a new product: its first nota. Later ones go in through «Agregar nota». -->
 	{#if null === product}
 		<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
 			<textarea
@@ -320,7 +308,6 @@
 {/snippet}
 
 <style>
-	/* Stacked on a narrow screen, one row on a wide one. */
 	.field-row {
 		display: flex;
 		flex-direction: column;

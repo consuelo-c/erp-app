@@ -25,7 +25,6 @@
 
 	const filters = $derived(data.filters);
 	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
-	// No product at all, as opposed to none matching: the filters have nothing to narrow.
 	const isEmpty = $derived(!isFiltered && 0 === products.length);
 
 	const noneText = $derived.by(() => {
@@ -36,8 +35,6 @@
 			: `Nada coincide con «${search}»${among}.`;
 	});
 
-	// The box keeps what's typed: a slower, older search finishing its load never writes its text
-	// back. Only opening the screen or a link (Ver todos) sets it from the URL.
 	let search = $state(untrack(() => data.filters.search));
 	afterNavigate(({ type }) => {
 		if ('form' !== type) {
@@ -47,7 +44,6 @@
 
 	let typing: ReturnType<typeof setTimeout> | undefined;
 
-	// The list narrows as it's typed, once the typing pauses; a category applies when picked.
 	function searchSoon(event: Event & { currentTarget: HTMLInputElement }) {
 		const { form } = event.currentTarget;
 		clearTimeout(typing);
@@ -68,13 +64,11 @@
 		<ScreenHeader title="Productos" />
 	{/snippet}
 
-	<!-- Set by the product form's redirect after a save. -->
 	{#if page.url.searchParams.has('guardado')}
 		<div class="saved"><Notice tone="success">Producto guardado con éxito</Notice></div>
 	{/if}
 
 	{#if isEmpty}
-		<!-- Empty state: the action sits centered under the message. -->
 		<div class="empty">
 			<p><strong>Aún no hay productos</strong></p>
 			{#if data.canEdit}
@@ -83,7 +77,6 @@
 			{/if}
 		</div>
 	{:else}
-		<!-- Each filter is in the URL, so a reload or the browser's back keeps it. -->
 		<form
 			class="tools"
 			method="GET"
@@ -121,7 +114,6 @@
 				<Button href="{resolve('/productos')}?limpiar" variant="secondary" inline>Ver todos</Button>
 			</div>
 		{:else}
-			<!-- On a phone names never wrap: the table scrolls sideways instead. -->
 			<div class="scroll">
 				<table class="table">
 					<thead>
@@ -171,7 +163,6 @@
 												/>
 											</span>
 										{/if}
-										<!-- Hover only: on a phone a tap doesn't open it. -->
 										<span class="hint hint--info" title={updated}>
 											<Icon name="info" />
 											<span class="visually-hidden">{updated}</span>
@@ -188,7 +179,6 @@
 					</tbody>
 				</table>
 			</div>
-			<!-- What the filters left, inactive ones included. -->
 			<p class="meta count">
 				{formatInteger(products.length)}
 				{1 === products.length ? 'producto' : 'productos'}
@@ -243,7 +233,6 @@
 		padding-left: var(--input-icon-pad);
 	}
 
-	/* Stacked on a phone; side by side, the text wider, from 1024px. */
 	.tools {
 		display: grid;
 		gap: var(--space-4);
@@ -313,14 +302,12 @@
 		font-weight: var(--weight-semibold);
 	}
 
-	/* Above the row's link, so hovering it shows its title. */
 	.hint {
 		position: relative;
 		z-index: 1;
 		display: inline-flex;
 	}
 
-	/* Above the row's link, so a click on it opens only the page. */
 	.page-link {
 		position: relative;
 		z-index: 1;
@@ -342,12 +329,10 @@
 		color: var(--text-disabled);
 	}
 
-	/* The product's link covers its whole row: one tap target per product. */
 	.table__row--link {
 		position: relative;
 	}
 
-	/* Still in its category, faded, with its badge. */
 	.table__row--inactive {
 		opacity: 0.55;
 	}

@@ -2,14 +2,9 @@
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 	import Icon from './Icon.svelte';
 
-	// One of the four daily marks. The hour is always typed, never taken from the clock: every tile
-	// opens the time dialog, a done one to correct it, so it's never disabled. While its dialog is
-	// open the caller sets `aria-expanded`.
 	type Props = HTMLButtonAttributes & {
 		label: string;
-		// The punch as people read it (`7:02 a.m.`), or null while it's pending.
 		time: string | null;
-		// What a pending tile says: «Marcar» today, «Agregar» on another day.
 		pendingText: string;
 	};
 

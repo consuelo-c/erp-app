@@ -11,7 +11,6 @@
 	let { data, form }: PageProps = $props();
 
 	let isAddNoteOpen = $state(false);
-	// Only a refused save fills the contact form back in; a nota's dialog answers on its own.
 	const saveResult = $derived(form && 'values' in form && form.values ? form : null);
 </script>
 
@@ -32,7 +31,6 @@
 		</ScreenHeader>
 	{/snippet}
 
-	<!-- Keyed: «Abrir contacto» moves to another contact on the same route, with a fresh form. -->
 	{#key data.contact.id}
 		<ContactForm
 			contact={data.contact}

@@ -5,7 +5,6 @@
 	import { formatInstantDate } from '$lib/datetime';
 	import type { PageProps } from './$types';
 
-	// No edit button: the editor is in Configuración. Every question starts closed, several open at once.
 	let { data }: PageProps = $props();
 
 	// Not every browser opens a closed <details> for the URL's fragment: it's opened here, on arrival
@@ -79,7 +78,6 @@
 </Screen>
 
 <style>
-	/* Stacked apart, so several open ones stay separate; an open one gets the ink border. */
 	.disclosure-list {
 		display: flex;
 		flex-direction: column;

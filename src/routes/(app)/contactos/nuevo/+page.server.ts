@@ -18,13 +18,11 @@ export const actions: Actions = {
 		requireRole(locals.user, POLICIES.contacts);
 		const db = getDb(platform);
 		const formData = await request.formData();
-		// Etiquetas are checkboxes: one entry per etiqueta picked.
 		const values = { ...Object.fromEntries(formData), labels: formData.getAll('labels') };
 		const result = await createContact(db, values, locals.user);
 		if (!result.ok) {
 			return fail(400, { ...result, values });
 		}
-		// The list shows the saved notice for this flag.
 		redirect(303, `${resolve('/contactos')}?guardado`);
 	}
 };

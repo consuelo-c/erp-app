@@ -11,7 +11,6 @@ import {
 	type MenuEntry
 } from './navigation';
 
-/** A login's menu as `Parent: Child, Child`, one line per parent. */
 function outline(menu: MenuEntry[]): string[] {
 	return menu.map(({ label, children }) =>
 		[label, children.map((child) => child.label).join(', ')].filter(Boolean).join(': ')
@@ -158,7 +157,6 @@ test('the parent holding the current page is the one whose pages list it', () =>
 	expect(parentOf('/contactos')).toBe('Contactos');
 	expect(parentOf('/despachos/4')).toBe('Despachos');
 	expect(parentOf('/')).toBeUndefined();
-	// A section outside the login's roles has no current page.
 	expect(findCurrentParent(menu, undefined)).toBeUndefined();
 });
 

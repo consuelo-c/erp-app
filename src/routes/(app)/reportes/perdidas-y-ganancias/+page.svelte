@@ -11,10 +11,6 @@
 	import type { CashConcept } from '$lib/server/services/cash';
 	import type { PageProps } from './$types';
 
-	// The period's money in and out, on cash like Caja, each line opening the book on
-	// its own concepts; and apart from the result, Vendido and Pérdidas. A desktop puts the tiles on
-	// top and Vendido and Pérdidas beside; a phone puts the Resultado card on top and both under
-	// «Aparte del resultado».
 	let { data }: PageProps = $props();
 
 	const report = $derived(data.report);
@@ -106,7 +102,6 @@
 		<ScreenHeader title="Pérdidas y ganancias" />
 	{/snippet}
 
-	<!-- No apply button: a changed date reloads the report. -->
 	<form
 		class="dates"
 		method="GET"
@@ -360,7 +355,6 @@
 		margin-top: var(--space-9);
 	}
 
-	/* Stat tiles: the period's three answers. */
 	.stat-grid {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: var(--space-4);

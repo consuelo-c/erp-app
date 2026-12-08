@@ -3,9 +3,6 @@
 	import { formatPhone } from '$lib/phone';
 	import { formatWhatsapp, whatsappUsernameHref } from '$lib/whatsapp';
 
-	// A client's or a contact's phone and WhatsApp username, each on its own line with its own icons,
-	// each icon naming the value it opens: the number calls and writes to the number, the username
-	// writes to the username. A missing value shows nothing; with neither, nothing at all.
 	interface Props {
 		phone: string | null;
 		whatsapp: string | null;
@@ -49,14 +46,12 @@
 {/if}
 
 <style>
-	/* 22px between lines: each icon's 48px hit area overhangs its 26px glyph by 11px above and below. */
 	.reach-lines {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-11);
 	}
 
-	/* 24px apart: each icon's 48px hit area overhangs its glyph by 11px on either side. */
 	.reach-lines__line {
 		display: flex;
 		gap: var(--space-12);

@@ -37,24 +37,19 @@
 	import { formatNameAndReach } from '$lib/whatsapp';
 	import type { PageProps } from './$types';
 
-	// One day's deliveries and pickups, mixed by time, whoever moves them: today's late ones first,
-	// any other day picked above. A row only opens its operational detail: the status changes there.
 	let { data }: PageProps = $props();
 
 	const day = $derived(data.day);
 	const isToday = $derived(day.date === day.today);
 	const DIRECTION_LABELS = { delivery: '↑ Entrega', pickup: '↓ Recogida' };
-	// Offline only today's copy exists: no other day to move to.
 	const isOffline = $derived(null !== data.capturedAt);
 
-	// The tiles' glyphs, beside their labels.
 	const DIRECTION_FILTER_ARROWS: Record<DirectionFilter, string> = {
 		DELIVERIES: '↑',
 		PICKUPS: '↓'
 	};
 	const MOVER_ICONS = { COMPANY: 'home', CARRIER: 'truck', CLIENT: 'users' } as const;
 
-	// Rendered in the browser only, so the phone's saved tiles are there from the first paint.
 	let filters = $state<DispatchFilters>(loadDispatchFilters());
 	const rows = $derived(filterDispatchRows(day.rows, filters));
 	const isFiltered = $derived(!isEveryTileTicked(filters));
@@ -76,7 +71,6 @@
 		remember({ ...filters, movers: toggled(filters.movers, mover) });
 	}
 
-	// The row remembers its day, so the detail's «Atrás» comes back to it. Today has no `?fecha=`.
 	function rowHref(row: DispatchRow): string {
 		const href = resolve('/(app)/despachos/[id]', { id: String(row.id) });
 		return isToday ? href : `${href}?${new URLSearchParams({ fecha: day.date })}`;
@@ -100,7 +94,6 @@
 		return time ?? 'Sin hora';
 	}
 
-	// The picked day opens at once: the form is only how the browser builds `?fecha=`.
 	function pick(event: Event & { currentTarget: HTMLInputElement }) {
 		event.currentTarget.form?.requestSubmit();
 	}
@@ -115,7 +108,6 @@
 		<ScreenHeader title="Despachos" />
 	{/snippet}
 
-	<!-- No signal: today's copy from the phone, as it was when it was saved. -->
 	{#if null !== data.capturedAt}
 		<div class="offline">
 			<Notice tone="warning">
@@ -202,12 +194,10 @@
 			</p>
 			<p class="row__client">{row.clientName}</p>
 			<p class="row__method">{methodLabel(row)}</p>
-			<!-- A client's trip happens at the warehouse: nothing more to say. -->
 			{#if isCompanyTrip(row)}
 				<p class="row__address">{row.address1}</p>
 				{#if row.address2}<p class="meta">{row.address2}</p>{/if}
 			{:else if row.carrier}
-				<!-- Text, not a link: the whole row is one. The detail has the links. -->
 				<p class="meta row__carrier">
 					{formatNameAndReach(row.carrier.name, row.carrier.phone, row.carrier.whatsapp)}
 				</p>
@@ -232,7 +222,6 @@
 	{/each}
 </Screen>
 
-<!-- A day away; with no signal it shows but doesn't go anywhere. -->
 {#snippet dayArrow(glyph: string, label: string, date: string)}
 	{#if isOffline}
 		<span class="day__arrow" aria-label={label} aria-disabled="true">{glyph}</span>
@@ -267,7 +256,6 @@
 		align-items: center;
 	}
 
-	/* The driver's 48px hit area around a text glyph. */
 	.day__arrow {
 		display: inline-flex;
 		align-items: center;
@@ -283,7 +271,6 @@
 		color: var(--text-disabled);
 	}
 
-	/* One row even at 360px: direction takes 2/5, mover 3/5, equal tiles within a group. */
 	.filters {
 		display: flex;
 		gap: var(--space-6);
@@ -326,7 +313,6 @@
 		font-weight: var(--weight-semibold);
 	}
 
-	/* The label is the control: the box itself stays out of sight, still focusable and announced. */
 	.tile input {
 		position: absolute;
 		pointer-events: none;

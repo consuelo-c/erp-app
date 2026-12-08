@@ -50,8 +50,6 @@ export default defineConfig(
 			'id-length': ['error', { min: 2, exceptions: ['i', 'j', '_'] }],
 			'unicorn/name-replacements': [
 				'error',
-				// `Props` is Svelte's convention for a component's props type; `getDb` and `getEnv` name the
-				// platform helpers after the `db` and `env` they return.
 				{
 					allowList: {
 						db: true,
@@ -70,9 +68,7 @@ export default defineConfig(
 				'error',
 				{ selector: 'default', format: ['camelCase'], leadingUnderscore: 'allow' },
 				{ selector: 'variable', format: ['camelCase', 'UPPER_CASE'] },
-				// SvelteKit's endpoint handlers: GET, POST…
 				{ selector: 'function', format: ['camelCase', 'UPPER_CASE'] },
-				// Snake_case D1 columns destructured from a row.
 				{ selector: 'variable', modifiers: ['destructured'], format: null },
 				{ selector: 'typeLike', format: ['PascalCase'] },
 				{ selector: ['objectLiteralProperty', 'typeProperty', 'import'], format: null }

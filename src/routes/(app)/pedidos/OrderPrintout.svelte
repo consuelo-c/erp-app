@@ -7,18 +7,13 @@
 	import HalfLetterPrintout from './HalfLetterPrintout.svelte';
 	import PrintedObservations, { observationsRows } from './PrintedObservations.svelte';
 
-	// The half-letter sheets the client signs on receiving the order: the client's data and the dates
-	// open the first, the observaciones, the signature and the totals close the last. Pedidos and Despachos print it, each going
-	// back to its own detail.
 	let { printout, backHref }: { printout: OrderPrintout; backHref: string } = $props();
 
 	const { order, company } = $derived(printout);
 	const delivery = $derived(order.delivery);
 	const pickup = $derived(order.pickup);
-	// «Productos», Subtotal, Descuento and Transporte, above the statement's rows.
 	const TOTALS_PRICE_ROWS = 4;
 	const contact = $derived(printedContact(order.client.phone, order.client.whatsapp));
-	// The pickup address only when the products come back from somewhere else.
 	const isPickupElsewhere = $derived(
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
 	);
@@ -80,7 +75,6 @@
 {#snippet signature()}
 	<div class="closing">
 		<PrintedObservations observations={order.observations} />
-		<!-- The client's proof of receipt: never sacrificed for space. -->
 		<div class="signature">Recibí: Nombre / C.C. / NIT</div>
 	</div>
 {/snippet}

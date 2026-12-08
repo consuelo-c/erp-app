@@ -9,22 +9,16 @@
 	import { printedContact } from '$lib/whatsapp';
 	import type { PageProps } from './$types';
 
-	// Outside the app's shell, the letter sheets that copy the company's paper. The fixed texts are
-	// the template's, not settings: changing one is a code change.
 	let { data }: PageProps = $props();
 
 	const printout = $derived(data.printout);
 	const client = $derived(printout.client);
 	const company = $derived(printout.company);
 	const contact = $derived(printedContact(client.phone, client.whatsapp));
-	// Cancelled orders aren't in `orders`: an «Anulada» cuenta prints no order block at all.
 	const title = $derived(`CUENTA DE COBRO Nº ${printout.id}${printout.isVoid ? ' — ANULADA' : ''}`);
 	const isSingleOrder = $derived(1 === printout.orders.length);
-	// What was paid follows the last total; an «Anulada» cuenta prints no total, so nothing follows.
 	const hasPayments = $derived(0 !== printout.paid && 0 < printout.orders.length);
 	const pages = $derived(splitOrdersIntoPages(printout.orders, hasPayments ? 2 : 0));
-	// As on the paper, a single order's totals sit beside the bank account, unless the closing went
-	// to a sheet of its own: then they stay under the order's last line.
 	const hasTotalsInClosing = $derived(
 		isSingleOrder && pages[pages.length - 1].some((block) => block.isClosed)
 	);
@@ -198,7 +192,6 @@
 </div>
 
 <style>
-	/* Letter portrait, edge to edge: the sheet carries its own margins. */
 	@page {
 		size: letter;
 		margin: 0;
@@ -222,7 +215,6 @@
 		max-width: 100%;
 	}
 
-	/* Every height below adds up to the lines `LETTER_SHEET` counts, in `$lib/orders`. */
 	.print-sheet {
 		position: relative;
 		box-sizing: border-box;
@@ -255,7 +247,6 @@
 		color: var(--text-secondary);
 	}
 
-	/* In the sheet's margin: it never takes a line. */
 	.print-page {
 		position: absolute;
 		right: 64px;
@@ -302,7 +293,6 @@
 		font-weight: var(--weight-bold);
 	}
 
-	/* Tighter than the half-letter sheets' table: three orders of 15 lines fit on two sheets. */
 	.print-table {
 		width: 100%;
 		margin-bottom: 2px;
@@ -351,7 +341,6 @@
 		font-size: var(--print-base);
 	}
 
-	/* Set apart from the last order's total, so the two aren't confused. */
 	.print-totals--grand {
 		padding-top: 10px;
 		margin-top: 28px;
@@ -407,7 +396,6 @@
 		align-items: center;
 	}
 
-	/* Blank lines signed by hand: never sacrificed for space. */
 	.signature {
 		flex: none;
 		width: 300px;

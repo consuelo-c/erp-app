@@ -17,7 +17,6 @@ import {
 	discountLabel
 } from './orders';
 
-// The Design Brief's order #1043, at 10 % off.
 const order1043 = {
 	lines: [
 		{ product_id: 1, qty: 120, unit_price: 2500 },
@@ -178,9 +177,6 @@ function linesOf(count: number): number[] {
 	return Array.from({ length: count }, (_, index) => index);
 }
 
-// A closing of 7 rows under each column, as a quote's with a few lines of notes beside its totals;
-// the order's, 2 on the left for the signature and 9 on the right for its 4 price rows over the
-// money statement's 5.
 const QUOTE_CLOSING = { left: 7, right: 7 };
 const ORDER_CLOSING = { left: 2, right: 9 };
 
@@ -298,7 +294,6 @@ test("the concept lists every order's number", () => {
 	expect(formatRemisiones([1060, 1061, 1072])).toBe('Remisiones 1060, 1061 y 1072');
 });
 
-// 8 December 2026 is a holiday in PAYROLL_HOLIDAYS.
 const HOLIDAYS = ['2026-12-08'];
 const UNTYPED = {
 	deliveryDate: '',

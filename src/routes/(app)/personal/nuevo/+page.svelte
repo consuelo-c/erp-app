@@ -21,11 +21,9 @@
 
 	let { data, form }: PageProps = $props();
 
-	// After a failed submit the form comes back with what was typed.
 	const value = (name: string) => String(form?.values[name] ?? '');
 	const errorOf = (name: string): string | undefined => form?.errors?.[name];
 
-	// Filled in from the contact picked in the search; after a failed submit, what was typed.
 	let phone = $state(value('phone'));
 	let whatsapp = $state(value('whatsapp'));
 	let fullName = $state(value('full_name'));
@@ -38,7 +36,6 @@
 	let typing: ReturnType<typeof setTimeout> | undefined;
 	let latestSearch = '';
 
-	// Searched once the typing pauses; an answer to an older search is dropped.
 	function searchSoon(event: Event & { currentTarget: HTMLInputElement }) {
 		const search = event.currentTarget.value;
 		latestSearch = search;
@@ -55,7 +52,6 @@
 		}
 	}
 
-	// An automatic document isn't payroll's: the real cédula is typed.
 	function pick(candidate: ContactCandidate) {
 		picked = { id: candidate.id, fullName: candidate.fullName };
 		phone = formatPhone(candidate.phone);
@@ -68,14 +64,12 @@
 	let employeeForm: HTMLFormElement;
 	let confirmOpen = $state(false);
 
-	// Employees are never deleted, so creating one asks first, once the fields are valid.
 	function confirmCreate() {
 		if (employeeForm.reportValidity()) {
 			confirmOpen = true;
 		}
 	}
 
-	// The dialog closes once the server answers; an error shows above the form.
 	const closeConfirm: SubmitFunction = () => {
 		return async ({ update }) => {
 			await update();
@@ -95,7 +89,6 @@
 
 	<UnsavedChangesGuard form="employee" />
 
-	<!-- Outside the form: the search posts nothing, and Enter on it doesn't submit. -->
 	<div class="lookup">
 		<Field
 			label="Buscar en Contactos"
@@ -141,7 +134,6 @@
 		{/if}
 	</div>
 
-	<!-- The submit button sits in the confirmation dialog and reaches this form through its `form` attribute. -->
 	<form
 		id="employee"
 		class="form-stack"

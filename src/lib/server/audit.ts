@@ -1,19 +1,13 @@
-// Audited writes: build insert/update statements with the audit columns filled from the actor,
-// each paired with its `events` row, for the caller to run in a single `db.batch()`.
-
 import { z } from 'zod';
 import type { Actor } from './actor';
 
 type ColumnValue = string | number | null;
 export type Row = Record<string, ColumnValue>;
 
-/** `events.before` / `events.after`: only the changed fields, never a snapshot of the whole row. */
 export const eventFieldsSchema = z.record(z.string(), z.union([z.string(), z.number(), z.null()]));
 
 type AuditedWrite = { table: string; entityType: string; actor: Actor };
 
-// Table and column names are interpolated into SQL: they come from code, but a typo or a key
-// spread from client input must fail loudly instead of reaching the query.
 const IDENTIFIER = /^[a-z_]+$/;
 
 function assertIdentifiers(names: string[]): void {
@@ -31,10 +25,6 @@ function toEventJson(fields: Row | null): string | null {
 	return null === fields ? null : JSON.stringify(eventFieldsSchema.parse(fields));
 }
 
-/**
- * Columns whose value a subquery works out inside the same statement: no separate read. Left out of
- * the event unless `isLogged`: then `after` takes the value the subquery found.
- */
 type Computed = Record<string, { sql: string; params: ColumnValue[]; isLogged?: boolean }>;
 
 type EventRow = {
@@ -45,18 +35,15 @@ type EventRow = {
 	after: Row;
 	computed?: Computed;
 	now: number;
-	// NEW_ROW: the row inserted by the statement right before this one in the batch.
 	entityId: number | null | 'NEW_ROW';
 	entityKey?: string;
 	reason?: string;
 };
 
-// Rows keyed by text, like settings, log their key in entity_key and leave entity_id null.
 function entityOf(id: number | string) {
 	return 'string' === typeof id ? { entityId: null, entityKey: id } : { entityId: id };
 }
 
-// `after` as SQL: the logged computed columns merged into it, each from its own subquery.
 function afterSql(computed: Computed = {}): { sql: string; params: ColumnValue[] } {
 	const logged = Object.entries(computed).filter(([, column]) => column.isLogged);
 	if (0 === logged.length) {
@@ -106,14 +93,6 @@ function insertStatement(
 		.bind(...Object.values(row), ...subqueries.flatMap(({ params }) => params));
 }
 
-/**
- * Inserts `values` with the four audit columns filled from `actor`, plus its `CREATED` event.
- * `unlogged` columns are inserted but left out of the event: a password hash never reaches `events`.
- * `logged` fields are the reverse: in the event's `after`, but no column of the row.
- * `computed` columns come from a subquery in the same statement, like a receipt's consecutive.
- * Returns both statements for the caller's `db.batch()`, in this order: the event takes
- * `entity_id` from `last_insert_rowid()`, so it must run right after the insert.
- */
 export function auditedInsert(
 	db: D1Database,
 	write: AuditedWrite & { values: Row; unlogged?: Row; logged?: Row; computed?: Computed }
@@ -139,7 +118,6 @@ export function auditedInsert(
 	return [insert, eventStatement(db, event)];
 }
 
-/** The fields of `changes` whose value differs from `current`, as `{ before, after }`. */
 export function diffFields(current: Row, changes: Row): { before: Row; after: Row } {
 	const changed = Object.keys(changes).filter((column) => changes[column] !== current[column]);
 	return {
@@ -154,9 +132,6 @@ function isNested(value: unknown): value is object {
 	return null !== value && 'object' === typeof value;
 }
 
-// A nested object or array becomes its JSON text: a re-parse of the same value is a new object, so
-// `!==` would always see a change, and an event holds only plain values. The text compares by key
-// order too, which is stable: every JSON column is written through its Zod schema.
 function parseObject(json: ColumnValue | undefined): Row {
 	const object: Record<string, unknown> =
 		null === json || undefined === json ? {} : JSON.parse(String(json));
@@ -168,7 +143,6 @@ function parseObject(json: ColumnValue | undefined): Row {
 	);
 }
 
-// The keys of a JSON column that changed, as `attributes.bank_account`; a missing key logs as null.
 function diffJsonColumn(column: string, before: ColumnValue, after: ColumnValue): Diff {
 	const old = parseObject(before);
 	const next = parseObject(after);
@@ -180,7 +154,6 @@ function diffJsonColumn(column: string, before: ColumnValue, after: ColumnValue)
 	return { before: prefixed(old), after: prefixed(next) };
 }
 
-// What the event logs: the changed fields, each `jsonColumns` one replaced by its changed keys.
 function loggedFields(diff: Diff, jsonColumns: readonly string[]): Diff {
 	const plain = (row: Row) =>
 		Object.fromEntries(Object.entries(row).filter(([column]) => !jsonColumns.includes(column)));
@@ -225,7 +198,6 @@ function updateStatement(db: D1Database, write: UpdateRow): D1PreparedStatement 
 		);
 }
 
-// A logged computed column's value before the update; its `after` is the subquery's.
 function loggedComputedBefore(current: Row, computed: Computed): Row {
 	const logged = Object.keys(computed).filter((column) => computed[column].isLogged);
 	return Object.fromEntries(logged.map((column) => [column, current[column] ?? null]));
@@ -244,18 +216,6 @@ type AuditedEdit = AuditedWrite & {
 	reason?: string;
 };
 
-/**
- * Updates the row `id` (matched on `idColumn`, `id` by default) with the fields of `changes`
- * that differ from `current`, refreshes `updated_at`/`updated_by`, and logs an `EDITED` event
- * (or `action`) with those fields only, and `reason` when the write needs one. `unlogged` columns
- * are always written but never logged: a new password hash. `jsonColumns` are written whole but logged
- * key by key, only the keys that changed. `computed` columns are set from a subquery, like the id of
- * a row inserted earlier in the same batch, and logged only when `isLogged`. `logged` fields are no
- * column of the row, only of the event: its `after` having any counts as a change, and the row still
- * refreshes `updated_at`/`updated_by`. Returns the statements
- * for the caller's `db.batch()`, or none when nothing changed: an edit that changes nothing writes
- * nothing.
- */
 export function auditedUpdate(db: D1Database, write: AuditedEdit): D1PreparedStatement[] {
 	const diff = diffFields(write.current, write.changes);
 	const columns = { ...diff.after, ...write.unlogged };

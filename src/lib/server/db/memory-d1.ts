@@ -1,4 +1,3 @@
-// Tests only: just enough of D1 over node:sqlite, with the migrations applied, to run services.
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
@@ -11,7 +10,6 @@ function statement(database: DatabaseSync, sql: string, params: SQLInputValue[] 
 	};
 }
 
-/** `before`: only the migrations before that file's prefix (`0006_`), for a migration's own test. */
 export function createMemoryD1({ before }: { before?: string } = {}): {
 	db: D1Database;
 	database: DatabaseSync;
@@ -24,7 +22,7 @@ export function createMemoryD1({ before }: { before?: string } = {}): {
 	for (const file of files) {
 		database.exec(readFileSync(`migrations/${file}`, 'utf8'));
 	}
-	// D1's batch is atomic: all statements or none. Each result carries D1's `meta.last_row_id`.
+	// D1's batch is atomic, and each result carries `meta.last_row_id`.
 	const batch = async (statements: ReturnType<typeof statement>[]) => {
 		database.exec('begin');
 		try {

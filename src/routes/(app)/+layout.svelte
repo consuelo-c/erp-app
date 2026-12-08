@@ -12,23 +12,18 @@
 
 	let isMoreOpen = $state(false);
 
-	// The menu's items are links: leaving the page closes the drawer.
 	afterNavigate(() => {
 		isMoreOpen = false;
 	});
 
-	// The drawer is the phone's: on a desktop width, where the bar hides, it never holds the page inert.
 	const isDesktop = new MediaQuery('min-width: 1024px', false);
 	const isDrawerOpen = $derived(isMoreOpen && !isDesktop.current);
 
 	const menu = $derived(getMenu(data.roles));
-	// A section outside the login's roles marks nothing, even under a parent the login sees.
 	const currentHref = $derived(
 		403 === page.status ? undefined : findCurrentHref(menu, page.url.pathname)
 	);
 
-	// A slot is current only on its own page, and none while the drawer is open: then «Cerrar» is,
-	// and on every other page «Más» is.
 	const barSlots = $derived(
 		getBarSlots(menu).map((slot) => ({
 			...slot,
@@ -56,7 +51,6 @@
 	}
 </script>
 
-<!-- Both navigations are in the page; the width decides which one shows. -->
 <div class="shell">
 	<div class="shell__sidebar" inert={isDrawerOpen}>
 		<Sidebar {menu} {currentHref} username={data.username ?? ''} />
@@ -84,18 +78,13 @@
 
 	.shell__screen {
 		grid-area: screen;
-
-		/* A wide child (a chip row, a table) scrolls inside the screen instead of widening it. */
 		min-width: 0;
 		min-height: 0;
 	}
 
-	/* The page scrolls as a whole, so the bottom bar sticks to the viewport's edge to stay in view. */
 	.shell__bar {
 		position: sticky;
 		bottom: 0;
-
-		/* Above the phone drawer, so «Cerrar» stays in reach. */
 		z-index: 30;
 		grid-area: bar;
 	}

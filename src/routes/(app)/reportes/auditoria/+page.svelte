@@ -14,16 +14,12 @@
 	import type { AuditEvent } from '$lib/server/services/reports';
 	import type { PageProps } from './$types';
 
-	// The Event log, newest first: each row a `<details>` opening to its raw before → after. The
-	// filters are a GET form, so a filtered log is a URL: a grid on a desktop, folded on a phone.
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
 
-	// The access Events, whose IP and browser say where a login came from.
 	const ACCESS_ACTIONS = new Set(['LOGIN', 'LOGIN_FAILED', 'LOGOUT']);
 
-	// The dates count as one filter, as in the other lists.
 	const appliedCount = $derived(
 		[filters.from || filters.to, filters.username, filters.entityType, filters.action].filter(
 			Boolean
@@ -66,7 +62,6 @@
 		return null === value ? '—' : String(value);
 	}
 
-	// Another page of the same filters.
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
@@ -91,7 +86,6 @@
 			<Input id="{prefix}hasta" name="hasta" type="date" value={filters.to ?? ''} />
 		</Field>
 	</div>
-	<!-- '' is «no filter». -->
 	<Field label="Usuario" id="{prefix}usuario">
 		<Select id="{prefix}usuario" name="usuario" value={filters.username ?? ''}>
 			<option value="">Todos</option>
@@ -176,7 +170,6 @@
 		<ScreenHeader title="Auditoría" />
 	{/snippet}
 
-	<!-- No apply button: a changed field reloads the log from its first page. -->
 	<form
 		class="filters desktop-only"
 		method="GET"
@@ -274,7 +267,6 @@
 		border-bottom: var(--border-w-hair) solid var(--border-default);
 	}
 
-	/* A phone: the time across the top, then what changed and its record. */
 	.event__summary {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
@@ -353,7 +345,6 @@
 			align-items: end;
 		}
 
-		/* The two dates become cells of the grid like every other field. */
 		.field-row {
 			display: contents;
 		}

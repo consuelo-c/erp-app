@@ -7,9 +7,6 @@
 	import { formatBalance, formatPesos } from '$lib/format';
 	import type { PageProps } from './$types';
 
-	// Everyone holding cash, or a driver's or Sales rep's own row, each opening their envelope:
-	// «Depósitos por devolver» once on top, the company's, then a list with «Tiene» on the right on
-	// a phone, a table from 1024px.
 	let { data }: PageProps = $props();
 
 	const { people, depositsToReturn, allows } = $derived(data.holding);
@@ -158,7 +155,6 @@
 		text-align: right;
 	}
 
-	/* The name is the row's link, and its hit area covers the whole row, as on the other lists. */
 	.table tbody tr {
 		position: relative;
 	}

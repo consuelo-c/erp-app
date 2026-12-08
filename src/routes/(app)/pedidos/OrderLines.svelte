@@ -13,34 +13,16 @@
 	import type { CatalogProduct } from '$lib/server/services/products';
 	import { isOtherProductQuery, moveThroughResults, OTHER_PRODUCT } from './order-form';
 
-	// The grid: an expandable compact row per line on a phone, one open at a time; an invoice table
-	// on a desktop. Products are added from a search over the active catalog, accents and case
-	// folded; each variant is its own product. Availability only warns. On a phone the search climbs
-	// to the top of the screen as it's typed in, its results below it; on a desktop it's a dialog,
-	// also opened with Ctrl+K from any field. The arrows move through the results, and Enter, a click
-	// or a tap adds the first or the chosen one and moves on to its quantity. «Otro producto», always
-	// offered, adds a line sold rather than rented, named and priced by hand: its name takes the focus.
-	// It comes after the catalog's matches, unless the query starts with «otro»: then it's first, so
-	// Enter adds it even when a product's name also contains the word.
 	interface Props {
 		lines: FormLine[];
 		products: CatalogProduct[];
-		/**
-		 * Each product's availability for the range; null until its dates are typed. Left out on an
-		 * extension, whose lines are its original's: no line shows any.
-		 */
 		availability?: Map<number, number> | null;
-		/** The range it was counted for, as `14 ago – 16 ago`. */
 		rangeLabel?: string;
-		/** What a line shows while `availability` is null: which dates to type to see it. */
 		datesHint?: string;
-		/** The lines' field in the posted record, which its errors are named after. */
 		field?: 'order_items' | 'quote_items';
 		rentalDays: number;
-		/** Each line's total for `rentalDays`, in the lines' order: the form's own totals. */
 		lineTotals: number[];
 		errorOf: (path: string) => string | undefined;
-		/** An extension's original: its lines are picked from there, no search, each up to its quantity. */
 		original?: Pick<OrderDetail, 'id' | 'items'> | null;
 	}
 
@@ -64,7 +46,6 @@
 	const DIALOG_SEARCH_ID = 'product-search-dialog';
 
 	let query = $state('');
-	// The phone's row a product was just added to, or picked again from the search, opens.
 	let openId = $state<number | null>(null);
 
 	const isSearching = $derived('' !== query.trim());
@@ -83,7 +64,6 @@
 	}
 
 	const countLabel = $derived(`${lines.length} ${1 === lines.length ? 'línea' : 'líneas'}`);
-	// Each line's total is per day: the label says for how many, so the column adds up.
 	const totalLabel = $derived(
 		0 === rentalDays ? 'Total' : `Total (${rentalDays} ${1 === rentalDays ? 'día' : 'días'})`
 	);
@@ -105,18 +85,15 @@
 		return `Disponible ${rangeLabel}: ${available}${undefined === total ? '' : ` de ${total}`}`;
 	}
 
-	// An other product holds no stock: no availability to show.
 	function showsAvailabilityOf(line: FormLine): boolean {
 		return showsAvailability && !isOther(line);
 	}
 
-	// Overbooked warns and never blocks: the line still saves.
 	function isOver(line: FormLine): boolean {
 		const available = availableOf(line.productId);
 		return undefined !== available && parseQuantity(line.qty) > available;
 	}
 
-	// Adding a product again goes to its line, which opens.
 	function add(product: CatalogProduct) {
 		if (!lines.some((line) => product.id === line.productId)) {
 			const unitPrice = formatPesos(product.rentalPrice);
@@ -132,10 +109,8 @@
 		query = '';
 	}
 
-	// Each line's fields its errors are named after, in the form's order.
 	const LINE_FIELDS = ['name', 'qty', 'unit_price', 'product_id'];
 
-	// A desktop row opens a note under it to warn or to say what's wrong.
 	function isNoted(line: FormLine, index: number): boolean {
 		return isOver(line) || LINE_FIELDS.some((key) => errorOf(`${field}.${index}.${key}`));
 	}
@@ -148,7 +123,6 @@
 		return lines.some((line) => item.product_id === line.productId);
 	}
 
-	// Picked again, a line comes back as the original has it.
 	function toggle(item: OrderItem) {
 		if (isPicked(item)) {
 			remove(item.product_id);
@@ -166,13 +140,12 @@
 
 	let dialog: HTMLDialogElement | undefined = $state();
 
-	// The results of whichever search is in use: the phone's field or the desktop's dialog.
 	function resultButtons(searchId: string): Iterable<HTMLElement> {
 		const list = document.getElementById(searchId)?.closest('.search-area');
 		return list?.querySelectorAll<HTMLElement>('.result') ?? [];
 	}
 
-	// Enter would submit the order: it adds the first result instead. Down goes to the results.
+	// Enter in a text field would submit the form.
 	function keyInSearch(event: KeyboardEvent) {
 		const search = event.currentTarget as HTMLElement;
 		if ('Enter' !== event.key) {
@@ -199,8 +172,6 @@
 		moveThroughResults(event, document.getElementById(searchId), resultButtons(searchId));
 	}
 
-	// By mouse, tap or keyboard, the added line's quantity takes the focus, in whichever of the
-	// phone's rows or the desktop's table is showing: on a phone, the number keyboard opens.
 	async function pick(product: CatalogProduct) {
 		dialog?.close();
 		add(product);
@@ -227,7 +198,6 @@
 		document.getElementById(DIALOG_SEARCH_ID)?.focus();
 	}
 
-	// The phone's field when it's the one showing, else the desktop's dialog.
 	function focusSearch(event: KeyboardEvent) {
 		if (!event.ctrlKey || 'k' !== event.key.toLowerCase()) {
 			return;
@@ -241,8 +211,6 @@
 		}
 	}
 
-	// The phone's results, once there's something typed: the search climbs to the top of the
-	// screen, and the list takes the height left below it, above the keyboard when it's open.
 	function climb(list: HTMLElement) {
 		const area = list.closest<HTMLElement>('.search-area');
 		area?.scrollIntoView({ block: 'start' });
@@ -495,7 +463,6 @@
 {/snippet}
 
 {#if !original}
-	<!-- A phone: the field stays below the subtotal, and climbs once something is typed. -->
 	<div class="search-area phone-only">
 		<label class="search">
 			<Icon name="search" />
@@ -516,7 +483,6 @@
 		{/if}
 	</div>
 
-	<!-- A desktop: a field-shaped button that opens the search in a dialog. -->
 	<div class="desktop-only">
 		<button
 			class="search search--trigger"
@@ -533,7 +499,6 @@
 		</p>
 	</div>
 
-	<!-- Esc, the close button or a click on the scrim close it and clear the search. -->
 	<dialog
 		class="picker search-area"
 		aria-label="Buscar producto"
@@ -580,7 +545,6 @@
 		margin: 0;
 	}
 
-	/* The Design System's summary row, as in the form's Totales. */
 	.subtotal {
 		display: flex;
 		gap: var(--space-5);
@@ -658,7 +622,6 @@
 		translate: none;
 	}
 
-	/* The desktop's dialog: centred, at most 640 by 640, the results scrolling inside it. */
 	.picker {
 		box-sizing: border-box;
 		display: none;
@@ -733,7 +696,6 @@
 		font-weight: var(--weight-semibold);
 	}
 
-	/* The original's lines: a checkbox row each, under an ink rule. */
 	.picks {
 		min-width: 0;
 		padding: 0;
@@ -787,7 +749,6 @@
 		color: var(--error-fg);
 	}
 
-	/* The phone's compact row: the Design System's .order-line. */
 	.order-line {
 		margin: 0 0 var(--space-5);
 		overflow: hidden;
@@ -874,7 +835,6 @@
 		color: var(--text-secondary);
 	}
 
-	/* The Design System's compact input, in the rows and the table. */
 	.order-line__body :global(.input),
 	.table :global(.input) {
 		padding: var(--space-5) var(--space-6);

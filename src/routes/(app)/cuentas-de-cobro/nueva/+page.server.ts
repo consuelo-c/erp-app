@@ -6,7 +6,6 @@ import { getDb } from '$lib/server/platform';
 import { getReceivableIssueForm, issueReceivable } from '$lib/server/services/receivables';
 import type { Actions, PageServerLoad } from './$types';
 
-// An order that can't start a cuenta de cobro gets a null form, which the screen reads as a message.
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.receivables);
 	const db = getDb(platform);

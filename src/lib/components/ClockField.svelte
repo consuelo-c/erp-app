@@ -3,20 +3,15 @@
 	import Chip from './Chip.svelte';
 	import Input from './Input.svelte';
 
-	// A clock time typed the way people say it: hour and minutes on the number pad, then a.m. or
-	// p.m. The fields post as `${prefix}hour`, `${prefix}minute` and `${prefix}period`.
 	interface Props {
 		legend: string;
 		prefix?: string;
 		hour: string;
 		minute: string;
-		// Empty until the rep picks one or types an hour that suggests one.
 		period: 'am' | 'pm' | '';
-		// The form the fields belong to, when they sit outside it.
 		form?: string;
 		placeholder?: { hour: string; minute: string } | null;
 		error?: string;
-		// An optional time posts nothing when its hour is left blank.
 		optional?: boolean;
 	}
 
@@ -32,7 +27,6 @@
 		optional = false
 	}: Props = $props();
 
-	// Once the rep picks a period, typing an hour no longer suggests one over it.
 	let isPeriodChosen = $state(period !== '');
 	let row: HTMLDivElement | undefined = $state();
 
@@ -120,7 +114,6 @@
 		border: 0;
 	}
 
-	/* The same look as a Field's label. */
 	.clock__legend {
 		padding: 0;
 		margin-bottom: var(--space-3);
@@ -128,14 +121,11 @@
 		color: var(--text-secondary);
 	}
 
-	/* Two short number fields, then the a.m./p.m. chips. */
 	.clock__row {
 		display: grid;
 		grid-template-columns: 4rem auto 4rem auto auto;
 		gap: var(--space-3);
 		align-items: center;
-
-		/* On a wide screen the free space stays at the end instead of stretching the chips. */
 		justify-content: start;
 	}
 
@@ -143,7 +133,6 @@
 		font-weight: var(--weight-bold);
 	}
 
-	/* The same look as a Field's error. */
 	.clock__error {
 		margin: var(--space-3) 0 0;
 		font-size: var(--text-label);

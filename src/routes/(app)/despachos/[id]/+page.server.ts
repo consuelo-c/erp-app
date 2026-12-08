@@ -7,9 +7,7 @@ import { reverseIncident } from '$lib/server/services/incidents';
 import { advanceOrder } from '$lib/server/services/orders';
 import type { Actions } from './$types';
 
-// Only the actions: the detail itself loads in the browser (+page.ts), so it opens with no network.
 export const actions: Actions = {
-	// The status button: the next operational status and an optional nota, open to every role.
 	avanzar: async ({ locals, params, platform, request }) => {
 		requireRole(locals.user, POLICIES.anyLogin);
 		const db = getDb(platform);
@@ -18,7 +16,6 @@ export const actions: Actions = {
 		const result = await advanceOrder(db, input, locals.user);
 		return result.ok ? { advanced: true } : fail(400, { advanceMessage: result.message });
 	},
-	// «Novedades»' reversal: its reporter until it's frozen, the manager on any. The service decides.
 	revertir: async ({ locals, platform, request }) => {
 		requireRole(locals.user, POLICIES.anyLogin);
 		const db = getDb(platform);
@@ -29,7 +26,6 @@ export const actions: Actions = {
 		}
 		return fail(400, { reverseMessage: result.errors.reason ?? result.message });
 	},
-	// Despachos opens every order for every role, so every role writes its notas here.
 	agregarNota: async (event) => {
 		requireRole(event.locals.user, POLICIES.anyLogin);
 		return addNoteAction(event, { subject: 'ORDER', id: event.params.id });

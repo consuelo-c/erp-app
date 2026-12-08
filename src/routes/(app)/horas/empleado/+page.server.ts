@@ -13,7 +13,6 @@ import {
 } from '$lib/server/services/timesheets';
 import type { Actions, PageServerLoad } from './$types';
 
-// The employee's day and week; an unknown employee or day is the error page.
 async function findHours(
 	db: D1Database,
 	input: Parameters<typeof getEmployeeHours>[1],
@@ -29,9 +28,6 @@ async function findHours(
 	return hours;
 }
 
-// Any employee's punches, for ADMIN and MANAGER: the selector's employee (`?empleado=`; by default
-// the one picked last, here or in Nómina, then the actor's own, or the first one), then the same
-// day and week as Mis horas.
 export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.everyonesHours);
 	const db = getDb(platform);
@@ -39,7 +35,6 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 	const employeeId =
 		rememberEmployee(url, cookies) ?? locals.user.employeeId ?? employees[0]?.id ?? null;
 	const today = getTodaysDate();
-	// Only what the selector shows: the salary stays on the server.
 	const options = employees.map(({ id, fullName, position, isEmployed }) => ({
 		id,
 		fullName,
@@ -58,7 +53,6 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 };
 
 export const actions: Actions = {
-	// The time dialog: one punch of the employee in the form's `employee_id`.
 	marcar: async ({ locals, platform, request }) => {
 		requireRole(locals.user, POLICIES.everyonesHours);
 		const db = getDb(platform);
@@ -69,7 +63,6 @@ export const actions: Actions = {
 		}
 		return { saved: true };
 	},
-	// «Borrar marcas del día»: the four punches of that day back to empty.
 	borrar: async ({ locals, platform, request }) => {
 		requireRole(locals.user, POLICIES.everyonesHours);
 		const db = getDb(platform);

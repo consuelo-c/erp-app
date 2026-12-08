@@ -70,7 +70,6 @@ function report(orderId: number, items: object[], actor: Actor = WAREHOUSE) {
 	return reportIncident(db, input, actor);
 }
 
-// A report that must be taken: its incident's id.
 async function reported(orderId: number, items: object[], actor: Actor = WAREHOUSE) {
 	const result = await report(orderId, items, actor);
 	if (!result.ok) {
@@ -83,7 +82,6 @@ function incidentRow(id: number) {
 	return fixture.database.prepare('select * from incidents where id = ?').get(id);
 }
 
-// Productos › Editar with «Activo» off, the rest as it is.
 async function deactivate(id: number) {
 	const current = await getProduct(db, id, MANAGER);
 	const form = {
@@ -270,7 +268,6 @@ test('reversing gives the lost and unusable back, records who, when and why, and
 		{ product_id: TABLE, qty: 1, outcome: 'UNRECOVERABLE' }
 	];
 	const incident = await reported(id, items);
-	// Another order loses chairs meanwhile: the reversal adds to the stock as it is now.
 	const other = await fixture.order({
 		order_items: [{ product_id: CHAIR, qty: 200, unit_price: 2500 }],
 		status: 'COMPLETED'
@@ -346,7 +343,6 @@ test('incidents reverse in any order; the flag stays while one is active; twice 
 	]);
 });
 
-// Sends a count of `[product, counted]` pairs; `approve` approves it too.
 async function count(counted: [number, number][], approve = true): Promise<number> {
 	const items = counted.map(([product, qty]) => ({ product_id: product, counted_qty: qty }));
 	const result = await submitCount(db, { items }, WAREHOUSE);
@@ -407,7 +403,6 @@ test('a count approved after it that applied only another product, or a stale sk
 
 test('a count created after the incident but approved before it allows it: the order is by approval', async () => {
 	const id = await createOrderIn('COMPLETED');
-	// The count's clock runs a day ahead of the incident's: its timestamps read as later.
 	vi.useFakeTimers({ toFake: ['Date'] });
 	onTestFinished(() => {
 		vi.useRealTimers();

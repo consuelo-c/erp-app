@@ -7,13 +7,10 @@
 	import PaymentEntry from '../../../PaymentEntry.svelte';
 	import type { PageProps } from './$types';
 
-	// The office's «Registrar pago», cut down to what Despachos records on the road: the concepts,
-	// methods, locks and notes the service gives this login now, and only with signal.
 	let { data, form }: PageProps = $props();
 
 	const order = $derived(data.order);
 
-	// At pickup the deposit held is what's given back; on the way, what's still owed of it too.
 	const isRefundOnly = $derived(
 		data.entry.concepts.every((concept) => 'DEPOSIT_REFUND' === concept)
 	);

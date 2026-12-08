@@ -52,7 +52,6 @@ function printout(overrides: Partial<ReceivablePrintout> = {}) {
 	return render(Page, { props: { data } as never }).body;
 }
 
-// Each sheet, from its own `<article>` to the next.
 function sheetsOf(body: string): string[] {
 	return body.split('<article').slice(1);
 }

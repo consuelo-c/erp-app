@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	// Warnings advise and never block. `strong` is a one-line notice that must jump out.
 	interface Props {
 		tone: 'error' | 'info' | 'success' | 'warning';
 		strong?: boolean;

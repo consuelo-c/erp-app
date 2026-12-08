@@ -6,7 +6,6 @@ import { getSystemSettings, updateSystemSettings } from '$lib/server/services/se
 import type { SettingModule } from '$lib/settings';
 import type { Actions, PageServerLoad } from './$types';
 
-// Nómina's tab: the values that calculate the payroll. The holidays have their own.
 const MODULES: SettingModule[] = ['PAYROLL'];
 
 export const load: PageServerLoad = async ({ locals, platform }) => {

@@ -13,7 +13,6 @@ import type { MoneyRow } from '$lib/server/services/order-money';
 import DispatchPrintoutPage from '../despachos/[id]/impresion/+page@.svelte';
 import OrderPrintout from './OrderPrintout.svelte';
 
-// The dispatch printout's back link keeps the detail's query.
 const state = vi.hoisted(() => ({
 	page: { url: new URL('http://localhost/despachos/1/impresion') }
 }));
@@ -28,12 +27,10 @@ let printout: Printout;
 
 type Movements = { deposits?: number[]; installments?: number[] };
 
-/** A movement's concept, and its refund's for a negative amount. */
 type MovementKind = { concept: string; refundConcept: string };
 const DEPOSIT: MovementKind = { concept: 'SECURITY_DEPOSIT', refundConcept: 'DEPOSIT_REFUND' };
 const INSTALLMENT: MovementKind = { concept: 'INSTALLMENT', refundConcept: 'INSTALLMENT_REFUND' };
 
-/** A movement on order `orderId` through its payment entry, its refund when `amount` is negative. */
 async function pay(orderId: number, { concept, refundConcept }: MovementKind, amount: number) {
 	await fixture.payment(orderId, {
 		concept: amount > 0 ? concept : refundConcept,
@@ -41,10 +38,6 @@ async function pay(orderId: number, { concept, refundConcept }: MovementKind, am
 	});
 }
 
-/**
- * An order in `status` (CONFIRMED unless given) agreeing `depositAmount`, with these deposit and installment movements (a
- * negative one is its refund), read as its sheet.
- */
 async function printoutWith(
 	depositAmount: number,
 	{ deposits = [], installments = [] }: Movements = {},
@@ -75,7 +68,6 @@ async function printoutWith(
 	return read;
 }
 
-// One real order's sheet; each case swaps only the client's frozen phone and username.
 beforeAll(async () => {
 	fixture = createFixture();
 	LUZ_MARINA = await fixture.contact({ full_name: 'Luz Marina Restrepo', phone: '310 442 8890' });
@@ -92,7 +84,6 @@ function sheetOf(read: Printout): string {
 	return render(OrderPrintout, { props }).body;
 }
 
-/** The statement's rows as the sheet prints them, from «Total» down, `strong` marking a strong one. */
 function printedRows(body: string): string[] {
 	const closing = body.slice(body.lastIndexOf('<span>Transporte</span>'));
 	return [
@@ -239,7 +230,6 @@ test("the order and dispatch headers read the company's address and bare WhatsAp
 	}
 });
 
-/** The printout's sheet with `count` lines, each a copy of the order's line under its own name. */
 function sheetWithLines(count: number, nameOf = (index: number) => `Producto ${index + 1}`) {
 	const [line] = printout.order.items;
 	const items = Array.from({ length: count }, (_, index) => ({
@@ -257,7 +247,6 @@ test('a 15-line order, like #4107, prints on one sheet, «1 de 1», with its clo
 	expect(body).toContain('1 de 1');
 	expect(body).toContain('Recibí');
 	expect(body).toContain('<span>Total</span>');
-	// 9 lines by the signature, 6 over the statement's 5 rows.
 	expect(body).toMatch(/Producto 9<[\s\S]*<\/table>[\s\S]*Producto 10</);
 	expect(body).not.toMatch(/Producto 9<[\s\S]*Producto 10<[\s\S]*<\/table>[\s\S]*<table/);
 });
@@ -292,7 +281,6 @@ test('a statement with every optional row still fits the last sheet: the totals 
 		return render(OrderPrintout, { props: { printout: { ...printout, order }, backHref: '/' } })
 			.body;
 	};
-	// 13 lines by the signature, 4 over the 11 rows of the totals.
 	const fitting = sheetOfLines(17);
 	expect(fitting.split('<article')).toHaveLength(2);
 	expect(fitting).toMatch(/Producto 17<[\s\S]*<\/table>[\s\S]*Cobrado por novedades/);

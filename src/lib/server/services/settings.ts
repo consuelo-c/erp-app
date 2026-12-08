@@ -1,7 +1,3 @@
-// System settings, and PAYROLL_HOLIDAYS, HELP_FAQ, TERMS_CONDITIONS and CONTACTS_LABELS through their
-// own editors.
-// One current value per key; each changed key is an `EDITED` event carrying the key in `entity_key`.
-
 import { z } from 'zod';
 import { dialTimeShape, formatLongDay, toClockTime } from '$lib/datetime';
 import { getExtraHoursRange } from '$lib/payroll';
@@ -30,20 +26,16 @@ const SYSTEM_SETTING_KEYS = (Object.keys(SETTINGS) as SettingKey[]).filter(
 	(key): key is SystemSettingKey => !(OWN_EDITOR_KEYS as readonly SettingKey[]).includes(key)
 );
 
-/** Each key's stored text. */
 export type SystemSettings = Record<SystemSettingKey, string>;
 
-// Every form field arrives as text.
 const formSchema = z.record(z.string(), z.string());
 
 type ParsedField = { value: string } | { message: string };
 
-// Each Configuración tab edits its own modules' keys.
 function keysOf(modules: SettingModule[]) {
 	return SYSTEM_SETTING_KEYS.filter((key) => modules.includes(SETTINGS[key].module));
 }
 
-/** The keys of `modules`, in SETTINGS' order. */
 export async function getSystemSettings(
 	db: D1Database,
 	modules: SettingModule[],
@@ -54,11 +46,6 @@ export async function getSystemSettings(
 	return Object.fromEntries(keysOf(modules).map((key) => [key, current[key]]));
 }
 
-/**
- * Validates every field of `modules` (the tab's, never the client's) with its key's schema and
- * saves the ones that changed, with their events, in one batch; the other modules' fields are
- * ignored. Any invalid field saves nothing and comes back with its message.
- */
 export async function updateSystemSettings(
 	db: D1Database,
 	{ modules, values }: { modules: SettingModule[]; values: unknown },
@@ -107,14 +94,12 @@ async function findSystemSettings(db: D1Database): Promise<SystemSettings> {
 	if (undefined !== missing) {
 		throw new Error(`Setting ${missing} is missing: run the settings seed`);
 	}
-	// In SETTINGS' order, the screen's: the query returns them sorted by key.
 	return Object.fromEntries(SYSTEM_SETTING_KEYS.map((key) => [key, values[key]])) as SystemSettings;
 }
 
 type SettingValue<K extends SettingKey> = z.output<(typeof SETTINGS)[K]['schema']>;
 export type SettingValues<K extends SettingKey> = { [Key in K]: SettingValue<Key> };
 
-/** The parsed values of `keys`, for the services that calculate with them; the caller checks the role. */
 export async function readSettings<K extends SettingKey>(
 	db: D1Database,
 	keys: readonly K[]
@@ -129,7 +114,6 @@ export async function readSettings<K extends SettingKey>(
 	) as SettingValues<K>;
 }
 
-// The field as typed, turned into the text its key stores, then checked with the key's schema.
 function parseField(key: SystemSettingKey, form: Record<string, string>): ParsedField {
 	const typed = readTypedValue(key, form);
 	if ('message' in typed) {
@@ -147,7 +131,6 @@ function readTypedValue(key: SystemSettingKey, form: Record<string, string>): Pa
 		return readClockTime(key, form);
 	}
 	const typed = form[key] ?? '';
-	// Thousands separators are how people type pesos (1.750.905); only the digits are stored.
 	return { value: 'number' === input ? typed.replace(/\D/g, '') : typed };
 }
 
@@ -166,7 +149,6 @@ export type Holiday = z.output<typeof holidaysSchema>[number];
 
 export type HolidaysEditor = {
 	holidays: Holiday[];
-	// The last day a PAID settlement paid extra hours for, or null with none paid yet.
 	freezeLine: string | null;
 	canOverrideFreeze: boolean;
 };
@@ -176,7 +158,6 @@ const holidayShape = {
 	label: z.string().trim().min(1, 'Escribe el nombre del festivo')
 };
 
-// The editor posts the dates after the freeze line as one JSON field; the closed ones stay as stored.
 const openHolidaysSchema = z.object({
 	holidays: z
 		.string()
@@ -208,10 +189,6 @@ export async function getHolidays(db: D1Database, actor: Actor | null): Promise<
 	};
 }
 
-/**
- * Saves the holidays after the freeze line as posted; the ones on or before it are kept as stored,
- * for ADMIN too: changing one goes through `overrideFrozenHoliday`, with its reason.
- */
 export async function updateHolidays(
 	db: D1Database,
 	input: unknown,
@@ -231,11 +208,6 @@ export async function updateHolidays(
 	return saveHolidays(db, { current, holidays: [...kept, ...parsed.data.holidays], actor });
 }
 
-/**
- * ADMIN's change to one holiday on or before the freeze line: a new date or name or, with `remove`,
- * its removal (the popup posts the date and name either way).
- * The required reason lands on the write's `events` row, never inside the holiday itself.
- */
 export async function overrideFrozenHoliday(
 	db: D1Database,
 	input: unknown,
@@ -270,7 +242,6 @@ function frozenMessage(holiday: Holiday): string {
 
 type HolidaysWrite = { current: Holiday[]; holidays: Holiday[]; actor: Actor; reason?: string };
 
-// Sorted here, so the key's schema only has duplicates left to reject.
 async function saveHolidays(db: D1Database, write: HolidaysWrite): Promise<SaveResult> {
 	const sorted = write.holidays.toSorted((first, second) => first.date.localeCompare(second.date));
 	if (!holidaysSchema.safeParse(sorted).success) {
@@ -296,7 +267,6 @@ async function findHolidays(db: D1Database): Promise<Holiday[]> {
 	return (await readSettings(db, ['PAYROLL_HOLIDAYS'])).PAYROLL_HOLIDAYS;
 }
 
-// Extra-hours ranges move with period_start, so the latest PAID one ends on the freeze line.
 async function findFreezeLine(db: D1Database): Promise<string | null> {
 	const row = await db
 		.prepare(`select max(period_start) as periodStart from payroll_runs where status = 'PAID'`)
@@ -306,20 +276,15 @@ async function findFreezeLine(db: D1Database): Promise<string | null> {
 
 export type Help = {
 	text: string;
-	// When it was last saved in the app (epoch seconds), or null while it's still the default.
 	updatedAt: number | null;
 };
 
-// The keys with their own Markdown editor.
 type TextKey = 'HELP_FAQ' | 'TERMS_CONDITIONS';
 
-// A textarea posts its line breaks as CRLF: back to LF, so the editor's counter and an unchanged
-// save match what's stored.
 const textFormSchema = z.object({
 	text: z.string().transform((text) => text.replaceAll('\r\n', '\n'))
 });
 
-/** The help's Markdown, open to every login. */
 export async function getHelp(db: D1Database, actor: Actor | null): Promise<Help> {
 	requireRole(actor, POLICIES.anyLogin);
 	const [{ HELP_FAQ: text }, row] = await Promise.all([
@@ -334,14 +299,12 @@ export async function getHelp(db: D1Database, actor: Actor | null): Promise<Help
 	return { text, updatedAt: row?.updatedAt ?? null };
 }
 
-/** The client's terms and conditions as stored, for their editor. */
 export async function getTerms(db: D1Database, actor: Actor | null): Promise<string> {
 	requireRole(actor, POLICIES.settings);
 	const { TERMS_CONDITIONS: text } = await readSettings(db, ['TERMS_CONDITIONS']);
 	return text;
 }
 
-// The last save wins: no lock and no version check; an overwritten text is still in its event.
 async function updateText(
 	db: D1Database,
 	{ key, input }: { key: TextKey; input: unknown },
@@ -384,7 +347,6 @@ export async function updateTerms(
 	return updateText(db, { key: 'TERMS_CONDITIONS', input }, actor);
 }
 
-// The printed formats' header.
 export const COMPANY_SETTINGS = ['COMPANY_NAME', 'COMPANY_ADDRESS', 'COMPANY_WHATSAPP'] as const;
 
 export type CompanySettings = SettingValues<(typeof COMPANY_SETTINGS)[number]>;

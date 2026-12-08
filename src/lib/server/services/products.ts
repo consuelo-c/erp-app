@@ -1,6 +1,3 @@
-// The rental catalog. A variant (one color of a tablecloth) is a complete product row with its own
-// price and quantity; `variant_group` + `variant_name` only group it on the catalog screen.
-
 import { z } from 'zod';
 import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
@@ -9,7 +6,6 @@ import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from 
 import { fold } from '$lib/format';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 
-/** Fixed, like the CHECK on `products.category`: a new category is a code change. */
 export const CATEGORIES = [
 	'CHAIRS_TABLES',
 	'LINENS',
@@ -29,28 +25,21 @@ export type Product = {
 	variantGroup: string | null;
 	variantName: string | null;
 	description: string | null;
-	/** The product's page on consueloc.com, or anywhere: a reference for the team, never shown to clients. */
 	websiteUrl: string | null;
-	/** What replacing one lost or unrecoverable unit costs, in whole pesos; null when unknown. */
 	replacementCost: number | null;
 	rentalPrice: number;
 	totalQuantity: number;
 	isActive: boolean;
 };
 
-/** A variant group the form's picker offers, with the category its variants are in. */
 export type VariantGroup = { name: string; category: Category };
 
-/**
- * A catalog row: when its `total_quantity` last changed (epoch seconds), for the list's ℹ, and
- * whether it has any nota, for its «Tiene notas» icon.
- */
 export type ListedProduct = Product & { quantityUpdatedAt: number; hasNotes: boolean };
 
 type ProductRow = {
 	id: number;
 	name: string;
-	category: Category; // the CHECK admits nothing else
+	category: Category;
 	variant_group: string | null;
 	variant_name: string | null;
 	rental_price: number;
@@ -59,14 +48,12 @@ type ProductRow = {
 	attributes: string;
 };
 
-// Blank is no key at all: a missing key means empty.
 const blankableTextSchema = z
 	.string()
 	.trim()
 	.optional()
 	.transform((value) => value || undefined);
 
-/** What the app only reads about a product: nothing filters, sorts or indexes by these keys. */
 const productAttributesSchema = z.strictObject({
 	description: blankableTextSchema,
 	website_url: blankableTextSchema,
@@ -75,7 +62,6 @@ const productAttributesSchema = z.strictObject({
 
 type ProductAttributes = z.input<typeof productAttributesSchema>;
 
-// In a fixed key order, so an edit that changes nothing produces the same text and logs nothing.
 function attributesJson(attributes: ProductAttributes): string {
 	const { description, website_url, replacement_cost } = productAttributesSchema.parse(attributes);
 	return JSON.stringify({ description, website_url, replacement_cost });
@@ -87,7 +73,6 @@ function withHttps(address: string): string {
 	return /^[a-z][a-z\d+.-]*:/i.test(address) ? address : `https://${address}`;
 }
 
-// Any site, not only consueloc.com's; a host without a dot is a typo, not a page.
 function isWebsiteUrl(address: string): boolean {
 	if (!URL.canParse(address)) {
 		return false;
@@ -96,7 +81,6 @@ function isWebsiteUrl(address: string): boolean {
 	return 'https:' === protocol && /\.[a-z]{2,}$/i.test(hostname);
 }
 
-// Typed without its scheme, https:// is added; blank is no key.
 const websiteUrlSchema = z
 	.string()
 	.trim()
@@ -110,7 +94,6 @@ const optionalTextSchema = z
 	.optional()
 	.transform((value) => value || null);
 
-// Thousands separators are how people type them (8.000); only the digits are stored.
 const wholeNumberSchema = (message: string) =>
 	z
 		.string()
@@ -120,8 +103,6 @@ const wholeNumberSchema = (message: string) =>
 
 const REPLACEMENT_COST_MESSAGE = 'Escribe el costo en pesos enteros, mayor que cero';
 
-// Blank is no cost, not zero: an unknown cost isn't guessed. Dots are thousands separators (95.000),
-// so a comma, a minus sign or any other character is refused rather than silently dropped.
 const replacementCostSchema = z
 	.string()
 	.optional()
@@ -130,7 +111,6 @@ const replacementCostSchema = z
 	.transform((value) => (undefined === value ? undefined : Number(value.replace(/\./g, ''))))
 	.refine((value) => undefined === value || 0 < value, REPLACEMENT_COST_MESSAGE);
 
-// `variant_group` is the picker's existing group; `new_variant_group` is «Nuevo grupo»'s text.
 const productSchema = z
 	.object({
 		name: z.string().trim().min(1, 'Escribe el nombre'),
@@ -144,7 +124,7 @@ const productSchema = z
 		rental_price: wholeNumberSchema('Escribe el precio por día').pipe(
 			z.number().positive('El precio por día debe ser mayor que cero')
 		),
-		// The Activo and Inactivo radios; nothing posted reads as inactive, like an unchecked box.
+		// A form posts nothing for an unchecked radio or box.
 		active: z
 			.enum(['on', 'off'])
 			.optional()
@@ -172,8 +152,6 @@ const productSchema = z
 
 type ParsedProduct = z.output<typeof productSchema>;
 
-// Typed only on creation: after that only incidents, their reversals and counts change it. «Nota»
-// becomes the product's first nota, never part of its row.
 const newProductSchema = productSchema.and(
 	z.object({
 		total_quantity: wholeNumberSchema('Escribe la cantidad total'),
@@ -188,8 +166,6 @@ const PRODUCT_COLUMNS =
 
 const SELECT_PRODUCT = `select ${PRODUCT_COLUMNS} from products`;
 
-// Every write to `total_quantity` (create, edit, count, incident, their reversals) logs it in its
-// event's `after`: the latest such event, or the creation for a seeded product with none.
 const SELECT_LISTED_PRODUCT = `select ${PRODUCT_COLUMNS}, coalesce((select max(events.created_at) from events where events.entity_type = 'PRODUCT' and events.entity_id = products.id and json_extract(events.after, '$.total_quantity') is not null), products.created_at) as quantity_updated_at, ${hasNotesSql('PRODUCT')} as has_notes from products`;
 
 function toProduct(row: ProductRow): Product {
@@ -221,7 +197,6 @@ async function groupExists(db: D1Database, group: string): Promise<boolean> {
 	return null !== row;
 }
 
-// A group is picked from the existing ones, so a typo never starts a phantom group.
 async function findGroupProblem(
 	db: D1Database,
 	{ columns, isNewGroup }: ParsedProduct
@@ -241,7 +216,6 @@ async function findGroupProblem(
 
 const DUPLICATE_VARIANT = refusal('variant_name', 'Esa variante ya existe en el grupo');
 
-// The UNIQUE index is the check: its error is turned into a message on Variante, not a 500.
 async function batchUnlessDuplicateVariant(
 	db: D1Database,
 	statements: D1PreparedStatement[]
@@ -256,7 +230,6 @@ async function batchUnlessDuplicateVariant(
 	}
 }
 
-// Filters come from the URL: an empty or tampered value is ignored, not an error.
 const listSchema = z.object({
 	search: z.string().trim().catch(''),
 	category: z.enum(CATEGORIES).optional().catch(undefined)
@@ -264,7 +237,6 @@ const listSchema = z.object({
 
 export type ProductFilters = z.output<typeof listSchema>;
 
-/** The filters come back parsed: what the screen shows as chosen is what was applied. */
 export type ProductList = { products: ListedProduct[]; filters: ProductFilters };
 
 function matches(product: Product, search: string): boolean {
@@ -274,7 +246,6 @@ function matches(product: Product, search: string): boolean {
 	);
 }
 
-/** Every product, inactive ones included, by name, narrowed by text and category. */
 export async function listProducts(
 	db: D1Database,
 	input: unknown,
@@ -283,7 +254,6 @@ export async function listProducts(
 	requireRole(actor, POLICIES.products);
 	const filters = listSchema.parse(input ?? {});
 	const search = fold(filters.search);
-	// ponytail: the whole catalog read, narrowed here so accents fold; SQL if it reaches thousands.
 	const { results } = await db
 		.prepare(SELECT_LISTED_PRODUCT)
 		.all<ProductRow & { quantity_updated_at: number; has_notes: number }>();
@@ -299,13 +269,11 @@ export async function listProducts(
 	return { products, filters };
 }
 
-/** For the form's picker: a group is chosen from these, never typed again. */
 export async function listVariantGroups(
 	db: D1Database,
 	actor: Actor | null
 ): Promise<VariantGroup[]> {
 	requireRole(actor, POLICIES.manageProducts);
-	// A group's variants share one category; should they differ, any of them pre-fills.
 	const { results } = await db
 		.prepare(
 			'select variant_group as name, min(category) as category from products where variant_group is not null group by variant_group order by variant_group collate nocase'
@@ -314,7 +282,6 @@ export async function listVariantGroups(
 	return results;
 }
 
-/** The product as its screen reads it, with «Notas internas» newest first. */
 export type ProductDetail = Product & { notes: Note[] };
 
 export async function getProduct(
@@ -381,7 +348,6 @@ async function applyEdit(
 	return null === results ? DUPLICATE_VARIANT : saved;
 }
 
-/** Every field but `total_quantity`, `active` included: a product is deactivated, never deleted. */
 export async function updateProduct(
 	db: D1Database,
 	input: unknown,
@@ -407,13 +373,11 @@ export async function updateProduct(
 	return applyEdit(db, actor, { row, product: parsed.data });
 }
 
-/** A product the order and quote forms can add: active, with its catalog price and stock. */
 export type CatalogProduct = Pick<
 	Product,
 	'id' | 'name' | 'category' | 'variantGroup' | 'variantName' | 'rentalPrice' | 'totalQuantity'
 >;
 
-/** The active catalog the order and quote forms add lines from; a line holding an inactive one keeps it, frozen. */
 export async function listCatalogProducts(
 	db: D1Database,
 	actor: Actor | null

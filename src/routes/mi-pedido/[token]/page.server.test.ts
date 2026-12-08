@@ -23,7 +23,6 @@ let fixture: ReturnType<typeof createFixture>;
 let TIFFANY: number;
 
 beforeEach(async () => {
-	// Wednesday 28 October 2026 in Bogotá.
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date('2026-10-28T15:00:00Z'));
 	onTestFinished(() => {
@@ -41,14 +40,9 @@ type Seed = {
 	status?: OrderStatus;
 	eventDate?: string;
 	depositAmount?: number;
-	/** The client's WhatsApp username, frozen into the order. */
 	whatsapp?: string;
 };
 
-/**
- * Luz Marina's order of 10 chairs ($25.000) in `status`, its event on `eventDate`: its id, and
- * its client link's token.
- */
 async function create({
 	status = 'CONFIRMED',
 	eventDate = '2026-10-31',
@@ -151,12 +145,10 @@ test("the load sends neither the client's phone nor username: its keys, listed",
 	}
 });
 
-/** A movement's concept, and its refund's for a negative amount. */
 type MovementKind = { concept: string; refundConcept: string };
 const DEPOSIT: MovementKind = { concept: 'SECURITY_DEPOSIT', refundConcept: 'DEPOSIT_REFUND' };
 const INSTALLMENT: MovementKind = { concept: 'INSTALLMENT', refundConcept: 'INSTALLMENT_REFUND' };
 
-/** A movement on the order through its payment entry, its refund when `amount` is negative. */
 async function pay(orderId: number, { concept, refundConcept }: MovementKind, amount: number) {
 	await fixture.payment(orderId, {
 		concept: amount > 0 ? concept : refundConcept,
@@ -164,10 +156,6 @@ async function pay(orderId: number, { concept, refundConcept }: MovementKind, am
 	});
 }
 
-/**
- * «Su pedido» as the client reads it: the order agreeing `depositAmount`, with these deposit and
- * installment movements (a negative one is its refund).
- */
 async function pageWith(
 	status: string,
 	depositAmount: number,
@@ -183,7 +171,6 @@ async function pageWith(
 	return render(Page, { props: { data: await open(token) } as never }).body;
 }
 
-/** The «Totales» rows from «Total» down, as `label amount`, `(strong)` marking a strong one. */
 function moneyRows(rendered: string): string[] {
 	const body = withoutComments(rendered);
 	const from = body.indexOf('<span>Transporte</span>');

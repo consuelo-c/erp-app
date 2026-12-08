@@ -5,8 +5,6 @@
 	import type { ContactMatch } from '$lib/server/services/contacts';
 	import ContactMatches, { findSimilar } from './ContactMatches.svelte';
 
-	// What NameField and PhoneField share: once left, it warns when other contacts look like what's
-	// typed, in place of its hint; typing again clears the warning.
 	interface Props extends Omit<HTMLInputAttributes, 'value' | 'id'> {
 		value: string;
 		id: string;
@@ -17,7 +15,6 @@
 		heading: string;
 		checksSimilar: boolean;
 		matches: ContactMatch[];
-		/** What's asked for once left, after any tidying of the value; null asks nothing. */
 		query?: () => string | null;
 		ontype?: () => void;
 	}
@@ -41,7 +38,6 @@
 		const asked = query ? query() : value;
 		const typed = value;
 		const found = checksSimilar && null !== asked ? await findSimilar(by, asked) : [];
-		// Typed again while asking: that answer is stale.
 		if (typed === value) {
 			matches = found;
 		}

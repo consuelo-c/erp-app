@@ -6,7 +6,6 @@
 	import MarkdownEditor from '../MarkdownEditor.svelte';
 	import type { PageProps } from './$types';
 
-	// What the client's page shows under the order; empty, it shows no section.
 	let { data, form }: PageProps = $props();
 </script>
 

@@ -4,10 +4,6 @@
 	import { formatHours } from '$lib/format';
 	import type { TimesheetDay } from '$lib/server/services/timesheets';
 
-	// Día | Horas | ›: tapping a day up to today puts its four punches on top of the screen; the days
-	// still to come don't open, nor do the ones outside the employment, which are muted but keep the
-	// hours punched before the period changed, nor the ones a paid settlement locked. The day on top
-	// is marked.
 	interface Props {
 		days: TimesheetDay[];
 		today: string;
@@ -110,7 +106,6 @@
 		text-align: right;
 	}
 
-	/* The day's link covers its whole row: one tap target per day. */
 	.table__row--link {
 		position: relative;
 	}
@@ -119,7 +114,6 @@
 		color: var(--text-secondary);
 	}
 
-	/* A day covered by a paid settlement: read-only. */
 	.table__row--locked td {
 		color: var(--text-disabled);
 		background: var(--surface-subtle);

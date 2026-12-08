@@ -65,7 +65,6 @@ function noteEvents() {
 		}));
 }
 
-// A week's settlement paid in cash, frozen from then on.
 async function paidPayroll(): Promise<number> {
 	const ana = await fixture.employee({ roles: ['WAREHOUSE'], start: '2026-07-01' });
 	const form = {
@@ -119,7 +118,6 @@ async function cashMovement(): Promise<number> {
 	return result.id;
 }
 
-// One record of each subject, written through its own service.
 const RECORD_BUILDERS = new Map<NoteSubject, () => Promise<number>>([
 	['CONTACT', () => fixture.contact()],
 	['ORDER', () => fixture.order()],
@@ -284,7 +282,6 @@ test('only the author changes a nota, and only within 72 hours', async () => {
 	const anas = await added({ subject: 'ORDER', id: order, text: 'Dirección errada' }, ana);
 	const admins = await added({ subject: 'ORDER', id: order, text: 'Revisar' }, ADMIN);
 	const notAuthor = 'Solo quien escribió la nota puede cambiarla';
-	// Another login with no employee, and another employee's login, aren't the author.
 	expect(
 		await changeNote(db, { noteId: admins, text: 'x' }, actorWith('ADMIN', 'MANAGER'))
 	).toEqual({
@@ -359,7 +356,6 @@ test("a create form's first nota goes with the record inserted right before it",
 	expect(firstNoteStatements(db, { subject: 'ORDER', text: '  ' }, SALES)).toEqual([]);
 });
 
-// Each list's rows, as `id` and `hasNotes`, read by its own list reader.
 const LIST_READERS = new Map<NoteSubject, () => Promise<{ id: number; hasNotes: boolean }[]>>([
 	['CONTACT', async () => (await listContacts(db, {}, MANAGER)).contacts],
 	['ORDER', async () => (await listOrders(db, { from: '', to: '' }, MANAGER)).orders],

@@ -1,16 +1,11 @@
-// Notas: dated remarks on a record, each signed by its author. Only the author changes one, for 72
-// hours; nobody deletes one. A nota never touches its record's row, so it never shows in the
-// record's own events (an order's Historial, «modified after staging»).
 import { z } from 'zod';
 import { POLICIES, type Policy } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
 import { invalid, messageRefusal, type SaveResult } from '../result';
 
-/** Each subject a nota is written on: its table and the policy of the screen that opens it. */
 export const NOTE_SUBJECTS = {
 	CONTACT: { table: 'contacts', policy: 'contacts', missing: 'Ese contacto no existe' },
-	// Despachos opens every order for every role.
 	ORDER: { table: 'orders', policy: 'anyLogin', missing: 'Ese pedido no existe' },
 	QUOTE: { table: 'quotes', policy: 'quotes', missing: 'Esa cotización no existe' },
 	EMPLOYEE: { table: 'employees', policy: 'employees', missing: 'Ese empleado no existe' },
@@ -27,7 +22,6 @@ export type NoteSubject = keyof typeof NOTE_SUBJECTS;
 
 const SUBJECT_NAMES = Object.keys(NOTE_SUBJECTS) as [NoteSubject, ...NoteSubject[]];
 
-/** A nota as its thread shows it; `editedAt` is its last change, null when never changed. */
 export type Note = {
 	id: number;
 	text: string;
@@ -47,7 +41,6 @@ const idSchema = z.coerce.number().int().positive();
 const addSchema = z.object({ subject: z.enum(SUBJECT_NAMES), id: idSchema, text: textSchema });
 const changeSchema = z.object({ noteId: idSchema, text: textSchema });
 
-// The author's employee, frozen when the nota is written; `{}` for a login with no employee.
 const attributesSchema = z.union([
 	z.strictObject({ employee_id: z.number().int().positive(), employee_name: z.string() }),
 	z.strictObject({})
@@ -71,14 +64,12 @@ function parseNote(row: NoteRow): StoredNote {
 	return { ...row, attributes: attributesSchema.parse(JSON.parse(row.attributes)) };
 }
 
-// A reassigned login keeps its username but not its employee: the employee is who wrote it.
 function isAuthor(note: StoredNote, actor: Actor): boolean {
 	return 'employee_id' in note.attributes
 		? actor.employeeId === note.attributes.employee_id
 		: null === actor.employeeId && actor.username === note.created_by;
 }
 
-// The one rule for changing a nota: `changeNote` refuses with it, `canChange` reads it.
 function changeRefusal(note: StoredNote, actor: Actor): string | null {
 	if (!isAuthor(note, actor)) {
 		return NOT_AUTHOR;
@@ -92,7 +83,6 @@ async function recordExists(db: D1Database, subject: NoteSubject, id: number): P
 	return null !== row;
 }
 
-/** Writes a nota on a record in any state: only a missing record refuses it. */
 export async function addNote(
 	db: D1Database,
 	input: unknown,
@@ -115,7 +105,6 @@ export async function addNote(
 const NOTE_SELECT = `select id, entity_type, body, attributes, created_at, created_by, updated_at
 	from notes`;
 
-/** Changes the text of the actor's own nota, within 72 hours of writing it. */
 export async function changeNote(
 	db: D1Database,
 	input: unknown,
@@ -137,7 +126,6 @@ export async function changeNote(
 	return null === refused ? saveChange(db, actor, { note, text }) : messageRefusal(refused);
 }
 
-// The same text writes nothing: no event, and the nota isn't marked edited.
 async function saveChange(
 	db: D1Database,
 	actor: Actor,
@@ -157,10 +145,6 @@ async function saveChange(
 	return { ok: true };
 }
 
-/**
- * A record's thread, newest first, for its detail reader: no guard of its own, the reader's guard
- * is the screen's. `canChange` is for `actor`.
- */
 export async function readNotes(
 	db: D1Database,
 	{ subject, id }: { subject: NoteSubject; id: number },
@@ -183,9 +167,6 @@ export async function readNotes(
 	}));
 }
 
-// The actor's employee and their name as of now, read in the insert itself so the statement
-// builders stay synchronous for their callers' batches. Zod can't see this JSON before it's
-// written: `json_object` fixes its shape, and `parseNote` checks it on every read.
 function authorAttributes(actor: Actor) {
 	return {
 		sql: `select coalesce((select json_object('employee_id', employees.id, 'employee_name', contacts.full_name)
@@ -194,10 +175,6 @@ function authorAttributes(actor: Actor) {
 	};
 }
 
-/**
- * A nota on an existing record, for a sibling service's batch (Despachos' «Marcar como …»). None
- * for a blank text: the dialog's note is optional.
- */
 export function noteStatements(
 	db: D1Database,
 	{ subject, id, text }: { subject: NoteSubject; id: number; text: string | null | undefined },
@@ -216,11 +193,6 @@ export function noteStatements(
 	});
 }
 
-/**
- * A create form's first nota, for the caller's batch right after the record's insert and its
- * event: the event's insert takes `last_insert_rowid()`, so the record is its table's newest row.
- * None for a blank text: the form's «Nota» is optional.
- */
 export function firstNoteStatements(
 	db: D1Database,
 	{ subject, text }: { subject: NoteSubject; text: string | null | undefined },
@@ -243,7 +215,6 @@ export function firstNoteStatements(
 	});
 }
 
-/** Whether the caller's row of the subject's table (`orders.id`, read unaliased) has any nota. */
 export function hasNotesSql(subject: NoteSubject): string {
 	const { table } = NOTE_SUBJECTS[subject];
 	return `exists (select 1 from notes where notes.entity_type = '${subject}' and notes.entity_id = ${table}.id)`;

@@ -5,7 +5,6 @@ import { createFixture, MANAGER } from './db/fixture';
 
 let database: DatabaseSync;
 
-// Just enough of D1 for the helpers: prepare().bind(), run here in order like db.batch().
 const db = {
 	prepare: (sql: string) => ({ bind: (...params: SQLInputValue[]) => ({ sql, params }) })
 } as unknown as D1Database;
@@ -21,8 +20,6 @@ function readEvents() {
 }
 
 beforeEach(() => {
-	// The default settings: a table keyed by TEXT. The helpers sit below every service, so
-	// sample_rows, a table no service writes, stands for one with an INTEGER id, like every other.
 	({ database } = createFixture());
 	database.exec(
 		'create table sample_rows (id integer primary key, name text not null, created_at integer not null, created_by text not null, updated_at integer not null, updated_by text not null)'

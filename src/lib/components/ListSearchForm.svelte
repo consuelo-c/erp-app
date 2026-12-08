@@ -4,11 +4,6 @@
 	import Icon from './Icon.svelte';
 	import Input from './Input.svelte';
 
-	// A list's one search form, always visible: the text and an icon-only «Buscar» on one row,
-	// «Desde» and «Hasta» below, then the list's own filters in `children`. A GET form, so a search
-	// is a URL. Both dates are always posted, an empty one meaning no bound. Without `textLabel`,
-	// a report's range: only the dates, with «Buscar» beside them. `textRowField`, a list's field
-	// that goes on the text row on desktop and on its own row below the text on a phone.
 	interface Props {
 		textLabel?: string;
 		placeholder?: string;
@@ -69,7 +64,6 @@
 		flex: 1;
 	}
 
-	/* A square at the foot of the row, level with the input beside it. */
 	.search-form__row > .search-form__submit {
 		box-sizing: border-box;
 		display: inline-flex;
@@ -87,7 +81,6 @@
 		border-radius: var(--radius-input);
 	}
 
-	/* A phone: the text and «Buscar» on the row, the extra field wrapped onto its own row below. */
 	.search-form__row--with-field {
 		flex-wrap: wrap;
 		row-gap: var(--field-gap);

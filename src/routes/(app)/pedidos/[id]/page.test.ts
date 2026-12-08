@@ -23,7 +23,6 @@ import ExtensionPage from './extension/+page.svelte';
 import { actions as detailActions, load } from './+page.server';
 import Page from './+page.svelte';
 
-// The detail reads its notices from the URL the form's redirect leaves.
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/pedidos/1') } }));
 vi.mock('$app/state', () => state);
 
@@ -77,7 +76,6 @@ async function detailAt(id: number, query: string, user: Actor = SALES): Promise
 	return render(Page, { props: { data, form: null } as never }).body;
 }
 
-// Where a form's action sends the browser once it saved.
 async function locationAfter(post: () => unknown): Promise<string> {
 	try {
 		await post();
@@ -122,7 +120,6 @@ test('a saved edit shows only the green notice; a later visit or a payment, neit
 	}
 });
 
-/** The «Totales» rows from «Total» down, as `label amount`, `(strong)` marking a strong one. */
 function moneyRows(rendered: string): string[] {
 	const body = withoutComments(rendered);
 	const totals = body.slice(
@@ -137,7 +134,6 @@ function moneyRows(rendered: string): string[] {
 }
 
 test("«Totales» names the discount's percentage beside its pesos", async () => {
-	// 10 chairs × $2.500 × 2 days: $50.000, 10 % off.
 	const body = withoutComments(await detailAt(await newOrder({ discount_percent: 10 }), ''));
 	expect(body).toContain('<span>Descuento (10 %)</span> <span>−$5.000</span>');
 });
@@ -229,7 +225,6 @@ test('saving an edit lands on the order with `guardado` alone', async () => {
 
 const BANNED_WARNING = '⚠ Cliente vetado. Puedes continuar igual.';
 
-// Contactos › Editar as the manager saves it: Luz Marina as she is, labelled Vetado.
 async function banClient() {
 	const current = await getContact(db, LUZ_MARINA, MANAGER);
 	if (null === current) {
@@ -246,7 +241,6 @@ async function banClient() {
 		bank_account: current.bankAccount,
 		notes: current.notes
 	};
-	// An empty field posts as empty text, never as null.
 	const posted = Object.entries(typed).map(([key, value]) => [key, value ?? '']);
 	const form = { id: LUZ_MARINA, ...Object.fromEntries(posted), labels: ['BANNED'] };
 	expect(await updateContact(db, form, MANAGER)).toMatchObject({ ok: true });
@@ -254,7 +248,6 @@ async function banClient() {
 
 type Route = { page: unknown; load: unknown };
 
-// The form as the route renders it, its data from the route's own load.
 async function rendered({ page, load }: Route, params: object, url = 'http://localhost/') {
 	const event = {
 		locals: { user: SALES },
@@ -316,7 +309,6 @@ test('a Vetado client warns under «Cliente» when a quote loads, edited or conv
 	expect(await locationAfter(saved)).toBe(`/cotizaciones/${quote}?guardado`);
 });
 
-// A dialog's post to the detail's own action, as SALES.
 function postToDetail(action: 'agregarNota' | 'cambiarNota', id: number, fields: object) {
 	const body = new URLSearchParams(fields as Record<string, string>);
 	const event = {
@@ -428,7 +420,6 @@ test('the quote form requires «Fecha del evento», new and edited', async () =>
 	}
 });
 
-// The «…» list, rendered hidden: what's in the header's menu.
 function menuOf(body: string): string {
 	return /<ul class="action-menu__list[^"]*"[\s\S]*?<\/ul>/.exec(body)?.[0] ?? '';
 }

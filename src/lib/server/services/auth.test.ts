@@ -31,7 +31,6 @@ function attempt(username: string, password: string) {
 	return logIn(db, { username, password }, { secrets, request });
 }
 
-// A login of a real employee, with the fixture's password.
 function addUser(username: string, roles: Role[] = ['SALES']) {
 	return fixture.employee({ roles, username });
 }
@@ -105,10 +104,10 @@ test('a session renews only once less than half its life remains', async () => {
 	const later = (days: number) =>
 		vi.setSystemTime((expiresAt - SESSION_SECONDS + days * DAY) * 1000);
 
-	later(10); // 20 days, more than half its life, remain
+	later(10);
 	expect((await validateSession(db, token))?.expiresAt).toBe(expiresAt);
 
-	later(20); // 10 days remain
+	later(20);
 	const renewed = await validateSession(db, token);
 	expect(renewed?.expiresAt).toBeGreaterThanOrEqual(now() + SESSION_SECONDS - 5);
 	expect(database.prepare('select expires_at from sessions').get()?.expires_at).toBe(

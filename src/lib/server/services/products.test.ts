@@ -267,12 +267,10 @@ test('the list narrows by text and category, each variant on its own', async () 
 	expect(await names({ search: 'cristaleria' })).toEqual(['Copa cristalería']);
 	expect(await names({ search: 'silla', category: 'LINENS' })).toEqual([]);
 	expect(await names({ category: 'CHAIRS_TABLES' })).toEqual(['Silla Tiffany']);
-	// A tampered category is ignored, not an error.
 	expect(await names({ category: 'NOPE' })).toHaveLength(4);
 });
 
 test('the list dates each product by the last event that changed its total_quantity', async () => {
-	// The catalog's products are seeded with no event at all, so each is dated by its creation.
 	({ db, database, product } = createFixture({ catalog: true }));
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(1_900_000_000_000);

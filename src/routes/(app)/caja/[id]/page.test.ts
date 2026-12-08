@@ -14,7 +14,6 @@ import { getReceivableDetail, recordReceivablePayment } from '$lib/server/servic
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
-// The detail reads its «aviso» from the URL.
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/caja/1') } }));
 vi.mock('$app/state', () => state);
 
@@ -66,7 +65,6 @@ test("the movement's detail has «Agregar nota» in its «…» and «Notas inte
 	const list = html.indexOf('class="detail-list"');
 	expect(list).toBeGreaterThan(-1);
 	expect(html.indexOf('Notas internas', list)).toBeGreaterThan(list);
-	// The movement is the page's: the dialog posts no id of its own.
 	expect(html).not.toContain('name="id"');
 });
 

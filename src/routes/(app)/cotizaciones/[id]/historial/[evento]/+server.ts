@@ -5,7 +5,6 @@ import { getDb } from '$lib/server/platform';
 import { getQuoteChange } from '$lib/server/services/quotes';
 import type { RequestHandler } from './$types';
 
-// The timeline asks for an edit's changes when its row opens: the list never carries them.
 export const GET: RequestHandler = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.quotes);
 	const db = getDb(platform);

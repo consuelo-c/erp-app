@@ -39,9 +39,6 @@
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
 
-	// The order as the warehouse and the driver work it: who, where, when, what, and its money.
-	// No commercial action lives here: only the status button, and the payments collected on the road. Every control is 48px, for a phone in
-	// the street.
 	let { data, form }: PageProps = $props();
 
 	const order = $derived(data.order);
@@ -49,7 +46,6 @@
 	const pickup = $derived(order.pickup);
 	const id = $derived(String(order.id));
 
-	// One button, one target; none on a draft, a cancelled or a completed order.
 	const nextStatus = $derived(
 		nextOperationalStatus({
 			from: order.status,
@@ -57,12 +53,8 @@
 			returnMethod: pickup.method
 		})
 	);
-	// A copy from the phone, or signal lost after loading: read-only either way, every write and
-	// every page that needs the server disabled. The browser's own events say so; nothing polls.
 	const isOffline = $derived(null !== data.capturedAt || !online.current);
 
-	// The header's «…» menu. Each one needs the server: offline it's there, greyed and disabled.
-	// «Registrar pago» only as loaded with signal, and only with something to collect or give back.
 	const menuActions: (MenuAction | false)[] = $derived([
 		{
 			label: 'Imprimir pedido',
@@ -96,8 +88,6 @@
 		}
 	]);
 
-	// Ticking lines while picking, loading or picking up: only while there's a next step, kept on this
-	// phone. A new status re-reads an empty list, so each stage counts from zero.
 	type Item = OrderDetail['items'][number];
 	const hasChecklist = $derived(null !== nextStatus);
 	let ticked = $derived(loadChecklist(id, order.status));
@@ -110,7 +100,6 @@
 		return ticked.includes(lineMark(item));
 	}
 
-	// Rebuilt from the current lines, so a line Ventas changed leaves no tick behind.
 	function toggleLine(toggled: Item) {
 		ticked = order.items
 			.filter((item) => (item === toggled ? !isTicked(item) : isTicked(item)))
@@ -122,13 +111,11 @@
 	let isAddNoteOpen = $state(false);
 	let note = $state('');
 
-	// Each opening starts empty: only what's new from this step becomes a nota.
 	function startAdvance() {
 		note = '';
 		isAdvanceOpen = true;
 	}
 
-	// There's no way back, so it asks first; a refusal keeps the dialog open with its message.
 	const closeOnSuccess: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			if ('success' === result.type) {
@@ -138,7 +125,6 @@
 		};
 	};
 
-	// Set by the payment entry's redirect: the payment just recorded, to tell the client.
 	const recordedPayment = $derived(
 		order.payments.find((payment) => String(payment.id) === page.url.searchParams.get('pago'))
 	);
@@ -153,9 +139,6 @@
 		return `Pago registrado: ${amount} ${method} · ${receipt} # ${number}.${after}`;
 	}
 
-	// The day the order was opened from (`?fecha=`): «Atrás» goes back to it, through the printout,
-	// the timeline and the orders linked here. Without one, Despachos opens on today. The payment
-	// just recorded isn't carried along.
 	const originSearch = $derived.by(() => {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pago' !== name);
 		return 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
@@ -170,11 +153,9 @@
 		return keepOrigin(resolve('/(app)/despachos/[id]', { id: String(orderId) }));
 	}
 
-	// The pickup address only when the products come back from somewhere else.
 	const isPickupElsewhere = $derived(
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
 	);
-	// Handing the cuenta over is a delivery instruction, apart from the money rows.
 	const deliveryInstruction = $derived(receivableLine(order));
 	const days = $derived(`${order.rentalDays} ${1 === order.rentalDays ? 'día' : 'días'}`);
 
@@ -370,13 +351,10 @@
 	{#if deliveryInstruction}
 		<p class="note balance-note">{deliveryInstruction}</p>
 	{/if}
-	<!-- A balance informs and blocks nothing: the driver may collect it, or not. Never a billed or a
-	paid order's: that Saldo isn't the driver's to collect. -->
 	{#if null === order.money.concepts.INSTALLMENT.refusal}
 		<p class="note balance-note">Saldo pendiente. No impide entregar.</p>
 	{/if}
 
-	<!-- Only as loaded with signal: offline, the «Con novedad» badge is all there is. -->
 	{#if !isOffline && data.incidents?.length}
 		<h2 class="section-title" id="novedades">Novedades ({data.incidents.length})</h2>
 		<IncidentCards
@@ -492,7 +470,6 @@
 		display: block;
 	}
 
-	/* The whole name is the hit area, 48px tall like every control here. */
 	.line__check {
 		display: flex;
 		flex: 1;
@@ -510,7 +487,6 @@
 		accent-color: var(--neutral-800);
 	}
 
-	/* Done lines step back, so what's left to count stands out. */
 	.line--ticked {
 		color: var(--text-secondary);
 	}

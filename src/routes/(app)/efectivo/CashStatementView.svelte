@@ -9,9 +9,6 @@
 		StatementLine
 	} from '$lib/server/services/cash-handovers';
 
-	// A person's envelope, the same whoever reads it: what they were left with at their latest
-	// entrega or cuadre, each line since with its rows, and «Tiene»; then the company's «Depósitos
-	// por devolver» as guidance.
 	interface Props {
 		statement: CashStatement;
 		name: string;
@@ -19,7 +16,6 @@
 
 	let { statement, name }: Props = $props();
 
-	// «Usted» on one's own page.
 	const subject = $derived(statement.isOwn ? 'Usted' : name);
 
 	function anchorText(anchor: StatementAnchor): string {
@@ -30,7 +26,6 @@
 		return `después de su última entrega a ${receiver} · ${formatShortDay(anchor.date)}`;
 	}
 
-	// The label carries the sign, so an outgoing line shows what it took.
 	function lineAmount({ isOutgoing, total }: StatementLine): string {
 		return formatBalance(isOutgoing ? -total : total);
 	}

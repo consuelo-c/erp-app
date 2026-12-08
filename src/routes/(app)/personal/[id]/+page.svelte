@@ -24,14 +24,12 @@
 
 	const employee = $derived(data.employee);
 	const current = $derived(employee.employment.at(-1)!);
-	// Newest first, the way people read a work history.
 	const periods = $derived(employee.employment.toReversed());
 
 	let endOpen = $state(false);
 	let rehireOpen = $state(false);
 	let isAddNoteOpen = $state(false);
 
-	// The header's «…» menu: ending the current period, or starting a new one once it's ended.
 	const menuActions: MenuAction[] = $derived([
 		employee.isEmployed
 			? { label: 'Terminar contrato', icon: 'user-x', onclick: () => (endOpen = true) }
@@ -39,22 +37,17 @@
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
 	]);
 
-	// After a failed save the fields come back with what was typed.
 	const value = (name: string, saved: string) => String(form?.values?.[name] ?? saved);
 	const errorOf = (name: string): string | undefined => form?.errors?.[name];
 
-	// Shown with its `@`; a save reloads the employee, and the field follows what was saved.
 	let whatsapp = $derived(
 		value('whatsapp', data.employee.whatsapp ? formatWhatsapp(data.employee.whatsapp) : '')
 	);
 
-	// Saving stays on the screen: the fields keep what was typed until the reloaded employee replaces it.
 	const keepValues: SubmitFunction = () => {
 		return ({ update }) => update({ reset: false });
 	};
 
-	// A refusal marking the date keeps its dialog open with the field in red; any other answer
-	// closes it, and a refusal's message shows above the form.
 	const closeDialogs: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			await update();
@@ -83,7 +76,6 @@
 
 	<UnsavedChangesGuard form="save" />
 
-	<!-- Every submit button sits outside its form (end of the body, dialogs) and points at it by id. -->
 	<form id="save" class="form-stack" method="POST" action="?/save" use:enhance={keepValues}>
 		{#if form?.message}
 			<Notice tone="error">{form.message}</Notice>

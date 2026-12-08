@@ -4,8 +4,6 @@ import { getDb } from '$lib/server/platform';
 import { getSubLending } from '$lib/server/services/reports';
 import type { PageServerLoad } from './$types';
 
-// The period lives in the URL, so it can be shared and reloaded: `?desde=` and `?hasta=` (Bogotá
-// dates, both inclusive), today only by default.
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.subrental);
 	const db = getDb(platform);

@@ -7,13 +7,10 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { Snippet } from 'svelte';
 
-	// One Markdown setting's editor, the help's or the terms': a textarea, its syntax and counter,
-	// and Guardar. `notice` is what shows next to Guardar, the page's «✓ Guardado».
 	type Props = {
 		id: string;
 		label: string;
 		placeholder: string;
-		// The syntax note's first example: what `##` starts in this text.
 		heading: string;
 		maxLength: number;
 		text: string;
@@ -23,10 +20,8 @@
 
 	let { id, label, placeholder, heading, maxLength, text, error, notice }: Props = $props();
 
-	// After a failed save it comes back with what was typed; after a save, with what's stored.
 	let value = $derived(text);
 
-	// Saving stays on the editor.
 	const keepValues: SubmitFunction = () => {
 		return ({ update }) => update({ reset: false });
 	};
@@ -94,7 +89,6 @@
 		border-color: var(--error-fg);
 	}
 
-	/* The syntax note left, the counter right; past the limit the counter turns red. */
 	.markdown-editor__foot {
 		display: flex;
 		flex-wrap: wrap;

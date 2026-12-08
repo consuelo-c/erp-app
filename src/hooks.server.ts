@@ -15,14 +15,10 @@ async function resolveUser(event: RequestEvent): Promise<Actor | null> {
 		deleteSessionCookie(event.cookies);
 		return null;
 	}
-	// Re-set on every request so a renewed expires_at reaches the browser too.
 	setSessionCookie(event.cookies, token, session.expiresAt);
 	return session.actor;
 }
 
-// Resolves the session cookie into `locals.user`. Who may see what is each route's `requireRole`.
-// The client's pages, their 404 and redirects included: the token never travels in a `Referer`,
-// and nothing indexes or keeps them.
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.user = await resolveUser(event);
 	const response = await resolve(event);

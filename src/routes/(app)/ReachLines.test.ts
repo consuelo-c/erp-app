@@ -2,7 +2,6 @@ import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import ReachLines from './ReachLines.svelte';
 
-// What the order detail (and the other details and the contacts list) shows under the client's name.
 function reach(phone: string | null, whatsapp: string | null): string {
 	return render(ReachLines, { props: { phone, whatsapp } }).body;
 }

@@ -11,7 +11,6 @@
 
 	let { data, form }: PageProps = $props();
 
-	// Every link keeps the chosen employee.
 	function href(query: Record<string, string>): string {
 		const search = new URLSearchParams({ empleado: String(data.hours?.employeeId), ...query });
 		return `${resolve('/(app)/horas/empleado')}?${search}`;
@@ -30,8 +29,6 @@
 	{#if null === data.hours}
 		<Notice tone="info">Todavía no hay empleados</Notice>
 	{:else}
-		<!-- Picking the wrong person is the costly mistake: the selector comes first. Choosing loads that
-		     employee's today; without JS, «Ver» does it. -->
 		<form class="selector" method="GET">
 			<Field label="Empleado" id="empleado">
 				<Select

@@ -5,7 +5,6 @@ import { getDb } from '$lib/server/platform';
 import { getReceivablePrintout } from '$lib/server/services/receivables';
 import type { PageServerLoad } from './$types';
 
-// The cuenta's letter sheets, printed from its detail.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.receivables);
 	const db = getDb(platform);

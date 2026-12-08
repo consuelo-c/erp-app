@@ -1,6 +1,4 @@
 <script lang="ts">
-	// «Observaciones para el cliente» on an order's or a quote's screen: in a dashed box, so they're
-	// never taken for the team's notas.
 	interface Props {
 		observations: string | null;
 	}

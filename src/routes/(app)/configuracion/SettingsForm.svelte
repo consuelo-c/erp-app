@@ -14,7 +14,6 @@
 	import type { Snippet } from 'svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 
-	// General's and Nómina's form: the keys the page loaded, grouped by module when there are several.
 	interface Props {
 		settings: Partial<SystemSettings>;
 		form: {
@@ -22,7 +21,6 @@
 			errors?: Partial<Record<SystemSettingKey, string>>;
 			values?: Record<string, FormDataEntryValue>;
 		} | null;
-		/** Above the fields, under the saved notice. */
 		children?: Snippet;
 	}
 
@@ -35,10 +33,8 @@
 		).filter(([module]) => keys.some((key) => module === SETTINGS[key].module))
 	);
 
-	// After a failed save the fields come back with what was typed.
 	const typed = (name: string, saved: string) => String(form?.values?.[name] ?? saved);
 
-	// A stored number as people type it: 1.750.905.
 	function format(key: SystemSettingKey, stored: string) {
 		return 'number' === getSettingInput(key) ? formatInteger(Number(stored)) : stored;
 	}
@@ -53,7 +49,6 @@
 		};
 	}
 
-	// Saving stays on the screen: the fields keep what was typed until the reloaded values replace it.
 	const keepValues: SubmitFunction = () => {
 		return ({ update }) => update({ reset: false });
 	};

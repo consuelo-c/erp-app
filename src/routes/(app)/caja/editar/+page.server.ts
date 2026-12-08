@@ -7,7 +7,6 @@ import { getDb } from '$lib/server/platform';
 import { editMovement, getMovement } from '$lib/server/services/cash';
 import type { Actions, PageServerLoad } from './$types';
 
-// `?movimiento=` names the movement whose typo is fixed in place, within what its locks allow.
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.editsMovements);
 	const movement = await getMovement(
@@ -25,7 +24,6 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 };
 
 export const actions: Actions = {
-	// Saved, the movement's detail opens, saying it was edited.
 	default: async ({ locals, platform, request, url }) => {
 		requireRole(locals.user, POLICIES.editsMovements);
 		const id = url.searchParams.get('movimiento');

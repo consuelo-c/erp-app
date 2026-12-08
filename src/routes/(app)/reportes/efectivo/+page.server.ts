@@ -5,9 +5,6 @@ import { getDb } from '$lib/server/platform';
 import { listHandoverPeople, listHandovers } from '$lib/server/services/cash-handovers';
 import type { PageServerLoad } from './$types';
 
-// Every entrega in the range. The filters live in the URL, so a filtered list can be shared and
-// reloaded: `?desde=`, `?hasta=` (this week by default), `?persona=` (who gave or received) and
-// `?pagina=`, the page shown.
 export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.managesCash);
 	rememberFilters('entregas', url, cookies);

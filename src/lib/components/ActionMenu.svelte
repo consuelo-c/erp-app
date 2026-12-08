@@ -2,10 +2,6 @@
 	import type { ComponentProps } from 'svelte';
 	import type Icon from './Icon.svelte';
 
-	// One action of a screen: a link or a handler. One the role or the record's state doesn't allow
-	// is passed as `false` and left out; `disabled` is for one that exists but can't run now
-	// (Despachos offline). `reload` makes a link a full page load (a printout whose @page must not
-	// linger).
 	export interface MenuAction {
 		label: string;
 		icon: ComponentProps<typeof Icon>['name'];
@@ -19,8 +15,6 @@
 <script lang="ts">
 	import IconComponent from './Icon.svelte';
 
-	// The header's «…» menu: every action of a screen but its one labelled button. The list is
-	// rendered hidden, opened by the button, and closed on a choice, a tap outside and Escape.
 	interface Props {
 		actions: (MenuAction | false)[];
 	}
@@ -104,7 +98,6 @@
 		flex: none;
 	}
 
-	/* 48px: the driver's and the warehouse's screens use it too. */
 	.action-menu__toggle {
 		display: grid;
 		place-items: center;
@@ -118,7 +111,6 @@
 		border-radius: var(--radius-round);
 	}
 
-	/* Aligned to the header's right edge, under the button. */
 	.action-menu__list {
 		position: absolute;
 		top: calc(100% + var(--space-2));

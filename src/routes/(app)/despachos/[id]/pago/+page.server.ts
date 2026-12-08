@@ -13,8 +13,6 @@ import {
 import { listActiveIncidents } from '$lib/server/services/incidents';
 import type { Actions, PageServerLoad } from './$types';
 
-// Despachos' payment entry: what the order offers this login on the road now, and the client's
-// account a refund by transfer is pre-filled from. With nothing to offer, back to the order.
 export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
 	requireRole(locals.user, POLICIES.recordsPayments);
 	const db = getDb(platform);
@@ -36,7 +34,6 @@ export const load: PageServerLoad = async ({ locals, params, platform, url }) =>
 };
 
 export const actions: Actions = {
-	// Saved, the order's detail says what was recorded, its receipt number and the new Saldo.
 	default: async ({ locals, params, platform, request, url }) => {
 		requireRole(locals.user, POLICIES.recordsPayments);
 		const db = getDb(platform);

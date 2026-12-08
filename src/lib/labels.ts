@@ -1,5 +1,3 @@
-// Enum values never reach the screen raw: every one goes through its label map.
-
 import type { Role } from './roles';
 import type { DirectionFilter, MoverFilter } from './dispatch';
 import type { FeeSource } from './orders';
@@ -58,7 +56,6 @@ export const CASH_CONCEPT_LABELS: Record<CashConcept, string> = {
 	OTHER_EXPENSE: 'Otro egreso'
 };
 
-/** A person's envelope, line by line: the sign says whether it adds to «Tiene» or takes from it. */
 export const STATEMENT_LINE_LABELS: Record<StatementLineKind, string> = {
 	ORDER_PAYMENTS: '+ Pagos de pedidos',
 	DEPOSITS_RECEIVED: '+ Depósitos recibidos',
@@ -86,7 +83,6 @@ export const DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {
 	EXTERNAL_CARRIER: 'Transportador externo'
 };
 
-// The methods as the client reads them on their page: whoever moves it, it comes to their door.
 export const CLIENT_DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {
 	COMPANY_DELIVERY: 'Entrega a domicilio',
 	CLIENT_PICKUP: 'Recoge en la bodega',
@@ -99,20 +95,16 @@ export const CLIENT_RETURN_METHOD_LABELS: Record<ReturnMethod, string> = {
 	EXTERNAL_CARRIER: 'Recogida en su evento'
 };
 
-// «Quién transporta» on the quote, for staff.
 export const TRANSPORTED_BY_LABELS: Record<TransportedBy, string> = {
 	COMPANY: 'La empresa',
 	CLIENT: 'El cliente'
 };
 
-// The quote's «Entrega» row, as the client reads it on the printout and their page.
 export const CLIENT_TRANSPORTED_BY_LABELS: Record<TransportedBy, string> = {
 	COMPANY: 'Entrega y recogida en su evento',
 	CLIENT: 'Recoge y devuelve en la bodega'
 };
 
-// Despachos' tiles, short enough for five in a row at 360px: which way the products go, under its
-// arrow, and who moves them.
 export const DIRECTION_FILTER_LABELS: Record<DirectionFilter, string> = {
 	DELIVERIES: 'Entrega',
 	PICKUPS: 'Recogida'
@@ -147,7 +139,6 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 	DECOR: 'Decoración'
 };
 
-/** Each category's symbol in `static/icons.svg`, before a product's name in the catalog. */
 export const CATEGORY_ICONS = {
 	CHAIRS_TABLES: 'chair',
 	LINENS: 'tablecloth',
@@ -165,7 +156,6 @@ export const PUNCH_LABELS: Record<Punch, string> = {
 	afternoonOut: 'Finalización tarde'
 };
 
-/** The settings screen's groups, in the order it shows them. */
 export const SETTING_MODULE_LABELS = {
 	COMPANY: 'Empresa',
 	QUOTES: 'Cotizaciones',
@@ -186,7 +176,6 @@ export const EARNING_LABELS: Record<EarningConcept, string> = {
 	NON_SALARY_BONUS: 'Bono no salarial'
 };
 
-/** Planilla horas' rows: the settlement's hours rows, so each figure checks against the receipt. */
 export const TEAM_HOURS_LABELS: Record<TeamHours['concept'], string> = {
 	REGULAR: 'Horas laborales regulares',
 	NIGHT_SURCHARGE: EARNING_LABELS.NIGHT_SURCHARGE,
@@ -228,7 +217,6 @@ export const INVENTORY_COUNT_STATUS_LABELS: Record<InventoryCountStatus, string>
 	REVERSED: 'Revertido'
 };
 
-/** Auditoría's «Registro»: what kind of record an Event changed. */
 export const EVENT_ENTITY_TYPE_LABELS: Record<EventEntityType, string> = {
 	ORDER: 'Pedido',
 	QUOTE: 'Cotización',
@@ -247,7 +235,6 @@ export const EVENT_ENTITY_TYPE_LABELS: Record<EventEntityType, string> = {
 	SETTINGS: 'Configuración'
 };
 
-/** Auditoría's «Acción»; an action the code writes that has no label here shows raw. */
 export const EVENT_ACTION_LABELS: Record<EventAction, string> = {
 	CREATED: 'Creado',
 	EDITED: 'Editado',

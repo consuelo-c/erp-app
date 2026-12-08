@@ -41,7 +41,6 @@ let WINE_GLASS: number;
 let RIMAX: number;
 let quote1043: ReturnType<typeof designBrief>;
 
-// The clock on Sunday 1 November 2026, 10:00 a.m. in Bogotá.
 const NOVEMBER_1 = new Date('2026-11-01T15:00:00Z');
 
 beforeEach(async () => {
@@ -79,7 +78,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-// #1043's lines and terms, quoted.
 function designBrief() {
 	return {
 		client_id: LUZ_MARINA,
@@ -224,7 +222,6 @@ test("editing the lines or the rental days recalculates the discount's pesos fro
 	expect(await read(id)).toMatchObject({ itemsTotal: 1656000, discount: 165600 });
 	const lines = [{ product_id: TIFFANY, qty: 1, unit_price: 61727 }];
 	await updateQuote(db, { ...quote1043, id, quote_items: lines }, SALES);
-	// $123.454 at 10 % is $12.345,4: half-up, $12.345.
 	expect(await read(id)).toMatchObject({ discount: 12345, quoteTotal: 291109 });
 });
 
@@ -274,7 +271,6 @@ test('«Válida hasta» is required and never before the creation day, on create
 	const message = 'No puede ser antes del día en que se hizo la cotización';
 	expect(errorsOf(tooSoon)).toEqual({ valid_until: message });
 	const id = await fixture.quote({ ...quote1043, valid_until: '2026-11-01' });
-	// Ten days later the creation day still saves; the day before it doesn't.
 	vi.setSystemTime(new Date('2026-11-11T15:00:00Z'));
 	expect((await read(id)).state).toBe('EXPIRED');
 	const edit = { ...quote1043, id, valid_until: '2026-10-31' };
@@ -311,7 +307,6 @@ test('«Cliente nuevo» creates its contact, automatic document, in the same bat
 	const created = database
 		.prepare("select entity_type, action from events where action = 'CREATED' order by id")
 		.all();
-	// The fixture's own contacts and products come first.
 	expect(created.slice(-2)).toEqual([
 		{ entity_type: 'CONTACT', action: 'CREATED' },
 		{ entity_type: 'QUOTE', action: 'CREATED' }
@@ -459,9 +454,6 @@ test('WAREHOUSE and DRIVER get a 403 creating, editing or reading a quote', asyn
 	expect(database.prepare('select count(*) as count from quotes').get()).toEqual({ count: 1 });
 });
 
-// Today is 1 November: one quote valid through today, one expired yesterday, one converted. Saved
-// on 31 October, the last day the other two were valid, and converted that day; Jorge's `whatsapp`,
-// if any, is frozen into the converted one.
 async function createThreeStates(jorgeFields: Record<string, string> = {}) {
 	vi.setSystemTime(new Date('2026-10-31T15:00:00Z'));
 	const jorgeName = 'Jorge Iván Betancur';
@@ -486,7 +478,6 @@ async function createThreeStates(jorgeFields: Record<string, string> = {}) {
 	return { valid, expired, converted };
 }
 
-// Every event date unless the test says otherwise: the list's default is this week's.
 const ANY_EVENT = { from: '', to: '' };
 
 async function listIds(input: object = {}) {
@@ -494,7 +485,6 @@ async function listIds(input: object = {}) {
 }
 
 test("Desde and Hasta are the event date, this week's in Bogotá when absent, no bound when empty", async () => {
-	// Wednesday Aug 12, 2026 at 8 p.m. in Bogotá, already Thursday in UTC.
 	vi.setSystemTime(new Date('2026-08-13T01:00:00Z'));
 	const onEvent = (eventDate: string) => fixture.quote({ ...quote1043, event_date: eventDate });
 	const monday = await onEvent('2026-08-10');
@@ -730,7 +720,6 @@ function countRows() {
 }
 
 test('«Duplicar» reprices every line from today’s catalog: name, list price and price to charge', async () => {
-	// Quoted at list $2.500 and charged $2.200; the product now lists at $2.800 under a new name.
 	const lines = [{ product_id: TIFFANY, qty: 120, unit_price: 2200 }];
 	const id = await fixture.quote({ ...quote1043, quote_items: lines, discount_percent: 0 });
 	await fixture.editProduct(TIFFANY, { name: 'Silla Tiffany oro', rental_price: '2800' });
@@ -785,7 +774,6 @@ test("«Duplicar» carries the discount's percentage", async () => {
 	await fixture.editProduct(TIFFANY, { active: 'off' });
 	await fixture.editProduct(WINE_GLASS, { active: 'off' });
 	const copy = await getQuoteDuplicate(db, id, SALES);
-	// Only the tables are left: 12 × $12.000 × 2 days.
 	expect(copy?.draft.items.map((item) => item.line_total)).toEqual([288000]);
 	expect([copy?.draft.discountPercent, copy?.draft.discount]).toEqual([10, 28800]);
 });
@@ -816,7 +804,6 @@ test('a quote whose every product is inactive opens empty, and saving it needs a
 	expect(errorsOf(result)).toMatchObject({ quote_items: 'Agrega al menos un producto' });
 });
 
-// What the form posts back from a duplicate's draft, with today's «Válida hasta» and an event date.
 function draftInput(draft: QuoteDraft) {
 	return {
 		client_id: draft.clientId,
@@ -886,7 +873,6 @@ test('WAREHOUSE and DRIVER get a 403 duplicating', async () => {
 	}
 });
 
-// The order form as «Convertir en pedido» fills it from quote1043, with the trips typed in.
 function orderInput(overrides: object = {}) {
 	const trip = { address_1: quote1043.address_1, address_2: quote1043.address_2 };
 	return {
@@ -927,7 +913,6 @@ test('the form opens filled from the quote, with its client as the contact is to
 		quote: { id, state: 'VALID', rentalDays: 2, discount: 110400, transportCost: 180000 },
 		client: { id: LUZ_MARINA, fullName: 'Luz Marina Restrepo Gil', phone: '573104428890' }
 	});
-	// The holidays' dates, which the form's default delivery and pickup skip.
 	expect(conversion?.holidayDates).toContain('2026-12-08');
 	expect({ ...countRows(), ...countOrders() }).toEqual(before);
 	expect((await read(id)).state).toBe('VALID');
@@ -961,7 +946,7 @@ test('an order that came from no quote has no source quote', async () => {
 });
 
 test('a new quote is valid through Bogotá’s today plus QUOTES_VALIDITY_DAYS, at 11:30 p.m. too', async () => {
-	vi.setSystemTime(new Date('2026-11-01T04:30:00Z')); // 11:30 p.m. on 31 October in Bogotá
+	vi.setSystemTime(new Date('2026-11-01T04:30:00Z'));
 	const setting = database
 		.prepare("select value from settings where key = 'QUOTES_VALIDITY_DAYS'")
 		.get();
@@ -971,7 +956,6 @@ test('a new quote is valid through Bogotá’s today plus QUOTES_VALIDITY_DAYS, 
 });
 
 test("the printout carries the contact's document as it is when printed, and none for an automatic one", async () => {
-	// «Cliente nuevo» leaves an automatic document, which Sales fills in from Contactos.
 	const fresh = { client_id: null, client_name: 'Colegio San José', client_phone: '604 444 1500' };
 	const id = await fixture.quote({ ...quote1043, ...fresh });
 	expect(await getQuotePrintout(db, id, SALES)).toMatchObject({
@@ -1035,7 +1019,6 @@ test('«Convertir en pedido» fills both methods from who transports; the order 
 	expect(JSON.stringify(await getOrder(db, orderId, SALES))).not.toContain('transported');
 });
 
-// quote1043 converted: an order of 120 Tiffany chairs, delivered 11 December, picked up the 13th.
 test("the form's availability counts from the day before the event to the day after", async () => {
 	await convert(await fixture.quote(quote1043));
 	const chairsFor = async (eventDate: string) => {
@@ -1070,7 +1053,6 @@ const converted = (id: number) => `La cotización #${id} ya se convirtió en ped
 const expired = (id: number) =>
 	`La cotización #${id} está vencida: edítala con una nueva fecha de vigencia para convertirla.`;
 
-// Quotes in one state: valid as created, expired past their «Válida hasta», or converted.
 async function quotesIn(state: 'VALID' | 'EXPIRED' | 'CONVERTED', count = 1): Promise<number[]> {
 	const ids: number[] = [];
 	for (let i = 0; i < count; i++) {
@@ -1120,7 +1102,6 @@ test.each(QUOTE_ALLOWS)(
 	'on a %s quote the edit and the conversion agree with its allows',
 	async (state) => {
 		const [editedId, convertedId] = await quotesIn(state, 2);
-		// Each read before its write, which may change the quote.
 		const { edit } = (await getQuoteDetail(db, editedId, SALES))!.allows;
 		const { convert } = (await getQuoteDetail(db, convertedId, SALES))!.allows;
 		const result = await updateQuote(db, { ...quote1043, id: editedId }, SALES);
@@ -1135,7 +1116,6 @@ test.each(QUOTE_ALLOWS)(
 test("a role a key doesn't hold reads that action refused", async () => {
 	const [id] = await quotesIn('VALID');
 	const orders = POLICIES.orders;
-	// Today orders and quotes hold the same roles: drop SALES from orders to see the rule apart.
 	Object.assign(POLICIES, { orders: ['ADMIN', 'MANAGER'] });
 	onTestFinished(() => void Object.assign(POLICIES, { orders }));
 	expect((await getQuoteDetail(db, id, SALES))?.allows).toEqual({

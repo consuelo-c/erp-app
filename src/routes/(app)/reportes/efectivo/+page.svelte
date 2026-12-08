@@ -16,9 +16,6 @@
 	import type { HandoverListRow } from '$lib/server/services/cash-handovers';
 	import type { PageProps } from './$types';
 
-	// Every entrega in the range, cards on a phone and a table from 1024px, with a totals row over
-	// every match. The filters in a sheet on a phone and under a toggle on a desktop, both a GET
-	// form, so a filtered list is a URL.
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
@@ -28,7 +25,6 @@
 		data.people.find(({ employeeId }) => employeeId === filters.person)?.name
 	);
 
-	// What narrows the list beyond this week, as the screen reads it.
 	const applied = $derived(
 		[!isThisWeek && 'Fechas', personName && `Persona: ${personName}`].filter(
 			(piece) => 'string' === typeof piece
@@ -44,7 +40,6 @@
 	let isSheetOpen = $state(false);
 	let areFiltersShown = $state(false);
 
-	// Another page of the same filters.
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
@@ -87,7 +82,6 @@
 	</div>
 {/snippet}
 
-<!-- «Depósitos $350.000 · #1061, #1063», each order a link, and the note. -->
 {#snippet detail(handover: HandoverListRow)}
 	{#if 0 < handover.orderIds.length}
 		<span class="meta">
@@ -121,7 +115,6 @@
 			/>
 		</div>
 		{#if areFiltersShown}
-			<!-- No apply button: a changed field reloads the list from its first page. -->
 			<form
 				class="filters-form"
 				method="GET"
@@ -331,7 +324,6 @@
 		border-bottom: none;
 	}
 
-	/* The row and its detail read as one: no rule between them. */
 	.table .has-detail td {
 		padding-bottom: var(--space-1);
 		border-bottom: none;

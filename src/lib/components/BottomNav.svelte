@@ -2,7 +2,6 @@
 	import type { ComponentProps } from 'svelte';
 	import Icon from './Icon.svelte';
 
-	// Mobile navigation, 2 to 5 slots. A slot is a link, or a button («Más» and «Cerrar», the phone drawer).
 	type Item = {
 		label: string;
 		icon: ComponentProps<typeof Icon>['name'];
@@ -58,7 +57,6 @@
 		border: 0;
 	}
 
-	/* Five labels fit 360px as they are; only a narrower screen shrinks them. */
 	@media (width < 360px) {
 		.bottom-nav__item {
 			font-size: 10px;

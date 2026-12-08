@@ -4,9 +4,6 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-
-	// An error outside the shell (401, 404, 500): there may be no session, so it leads to the landing.
-	// A 403 can only come from a section inside the shell, whose own error screen shows it.
 </script>
 
 <svelte:head>

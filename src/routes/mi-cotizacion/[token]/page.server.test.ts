@@ -18,7 +18,6 @@ import { load as loadOrder } from '../../mi-pedido/[token]/+page.server';
 
 const ORIGIN = 'https://app.example.com';
 
-// Wednesday 14 October 2026, when the quotes are saved, and the 28th, when they're opened.
 const OCTOBER_14 = new Date('2026-10-14T15:00:00Z');
 const OCTOBER_28 = new Date('2026-10-28T15:00:00Z');
 
@@ -44,7 +43,6 @@ beforeEach(async () => {
 	await updateTerms(db, { text: '## Depósito' }, MANAGER);
 });
 
-/** Postobón, the quotes' client; `fields` over it only before its first quote. */
 async function client(fields: Record<string, unknown> = {}): Promise<number> {
 	postobon ??= await fixture.contact({
 		full_name: 'Postobón S.A.',
@@ -57,7 +55,6 @@ async function client(fields: Record<string, unknown> = {}): Promise<number> {
 
 type Seed = { validUntil?: string; transportCost?: number | null };
 
-/** The quote as Sales types it: 200 chairs at $2.200, less 10 %. */
 async function quoteInput({ validUntil = '2026-11-30', transportCost = 250000 }: Seed = {}) {
 	return {
 		client_id: await client(),
@@ -74,7 +71,6 @@ async function quoteInput({ validUntil = '2026-11-30', transportCost = 250000 }:
 	};
 }
 
-/** A quote saved on 14 October: its id and its client link's token. */
 async function saveQuote(seed: Seed = {}): Promise<{ id: number; token: string }> {
 	vi.setSystemTime(OCTOBER_14);
 	const id = await fixture.quote(await quoteInput(seed));
@@ -84,7 +80,6 @@ async function saveQuote(seed: Seed = {}): Promise<{ id: number; token: string }
 
 type Converted = { quoteToken: string; orderId: number; orderToken: string };
 
-// An order's quote link and the order's own: the order converted from its quote, then moved on.
 async function tokensOf(orderId: number): Promise<Converted> {
 	const quoteId = Number(await getSourceQuoteId(db, orderId, SALES));
 	return {
@@ -94,7 +89,6 @@ async function tokensOf(orderId: number): Promise<Converted> {
 	};
 }
 
-/** A quote converted into an order in `status`. */
 async function convertedQuote(status: 'CONFIRMED' | 'DELIVERED' | 'CANCELLED' = 'CONFIRMED') {
 	return tokensOf(await fixture.order({ client_id: await client(), status }));
 }
@@ -225,7 +219,6 @@ test("a converted quote's link goes to its order's page, whatever the order's st
 		const { quoteToken, orderToken } = await convertedQuote(status);
 		expect(await redirectOf(quoteToken)).toBe(`/mi-pedido/${orderToken}`);
 	}
-	// Converted on 14 October, valid until the 15th: past its «Válida hasta» now.
 	const { id, token } = await saveQuote({ validUntil: '2026-10-15' });
 	vi.setSystemTime(OCTOBER_14);
 	const order = {

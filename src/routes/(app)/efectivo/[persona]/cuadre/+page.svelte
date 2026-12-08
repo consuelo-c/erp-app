@@ -13,8 +13,6 @@
 	import { parsePesos } from '$lib/payroll';
 	import type { PageProps } from './$types';
 
-	// A cuadre: the cash the drawer counted in the person's envelope. The line under it says what
-	// the difference with «Tiene» records: an «Otro ingreso» over it, an «Otro egreso» under it.
 	let { data, form }: PageProps = $props();
 
 	const person = $derived(data.person);

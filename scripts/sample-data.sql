@@ -1,19 +1,4 @@
--- Sample data, development only: stock for the catalog products it uses and a retired chair, a few
--- contacts (four with a nota), five employees, a login per role on four of them, their punches from
--- 10 to 18 October 2026, fifty-five orders between 1 and 18 October (the brief's three among them),
--- three counts, the orders' and standalone cash movements (two deposits in December), twenty-two
--- entregas de efectivo, six quotes, and three cuentas de cobro. Its lines and counts name catalog.sql's
--- products, so it runs after it.
--- `npm run db:seed` loads it into the local D1 after settings-defaults.sql and catalog.sql;
--- deploy.yml never applies it. Idempotent: a product whose name exists, a contact whose document
--- exists, an employee whose contact exists, a login whose username exists, a punch whose employee and
--- day exist, or an order, count, movement, entrega, quote or cuenta de cobro whose id exists, is
--- skipped, so a password admin set survives. Writes no events row.
--- Every JSON must pass its Zod schema in the services; sample-data.test.ts checks it.
 
--- The catalog's products the orders use have no inventory row, so they come at 0 units and every
--- order would warn of a shortage: they get the Design Brief's stock, only while still at 0, so a
--- count or an edit survives a second run.
 UPDATE products SET total_quantity = sample.column2
 FROM (VALUES
 	('Sillas Tiffany', 800),
@@ -82,13 +67,10 @@ FROM (VALUES
 ) AS sample
 WHERE products.name = sample.column1 AND 0 = products.total_quantity;
 
--- Retired, and on no order: quote #2 holds it, so «Duplicar» leaves it out.
 INSERT INTO products (name, category, rental_price, total_quantity, active, created_at, created_by, updated_at, updated_by)
 SELECT 'Silla Rimax', 'CHAIRS_TABLES', 1500, 300, 0, unixepoch(), 'system', unixepoch(), 'system'
 WHERE NOT EXISTS (SELECT 1 FROM products WHERE name = 'Silla Rimax');
 
--- A client who gave no document gets a fixed automatic one, `@` and 8 Crockford base32 symbols, as
--- the app would make up; fixed so a second run finds it.
 INSERT INTO contacts (phone, full_name, document_id, labels, attributes, created_at, created_by, updated_at, updated_by)
 SELECT column1, column2, column3, column4, column5, unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES
@@ -114,7 +96,6 @@ FROM (VALUES
 WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
 ON CONFLICT (document_id) DO NOTHING;
 
--- Their remarks are notas, one each, signed by system; one whose contact and text exist is skipped.
 INSERT INTO notes (entity_type, entity_id, body, created_at, created_by, updated_at, updated_by)
 SELECT 'CONTACT', contacts.id, sample.column2, unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES
@@ -128,8 +109,6 @@ WHERE NOT EXISTS (
 	SELECT 1 FROM notes WHERE entity_type = 'CONTACT' AND entity_id = contacts.id AND body = sample.column2
 );
 
--- Two clients who wrote from WhatsApp: Mayra hid her number behind a username, so she has only that
--- and an automatic document, as «Cliente nuevo» leaves it; Daniela gave both.
 INSERT INTO contacts (phone, whatsapp, full_name, document_id, labels, attributes, created_at, created_by, updated_at, updated_by)
 SELECT column1, column2, column3, column4, '[]', '{}', unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES
@@ -139,8 +118,6 @@ FROM (VALUES
 WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
 ON CONFLICT (document_id) DO NOTHING;
 
--- Five employees, each on its own contact with a real ID number: four still employed, one a login
--- each below, and one who left in June, with no login and no punches.
 INSERT INTO contacts (phone, full_name, document_id, labels, attributes, created_at, created_by, updated_at, updated_by)
 SELECT column1, column2, column3, '[]', '{}', unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES
@@ -165,8 +142,6 @@ FROM (VALUES
 WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
 ON CONFLICT (contact_id) DO NOTHING;
 
--- A login per role, each on its employee, with no password: the empty hash matches none, and none
--- is in the repository. Each signs in once admin sets one in Logins › Contraseña.
 INSERT INTO users (username, roles, employee_id, password_hash, password_salt, password_iterations, created_at, created_by, updated_at, updated_by)
 SELECT column1, column2,
 	(SELECT employees.id FROM employees JOIN contacts ON contacts.id = employees.contact_id WHERE contacts.document_id = column3),
@@ -180,13 +155,6 @@ FROM (VALUES
 WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
 ON CONFLICT (username) DO NOTHING;
 
--- Saturday 10 to Sunday 18 October 2026, so Horas shows the week of the 12th whole. Its settlement's
--- extra hours, Saturday 10 to Friday 16, fill the seven rows with the default settings (7 ordinary
--- hours, night from 19:00 to 06:00): the night surcharge (bodega on Tuesday 13 and conductor on
--- Friday 16 starting before 06:00), daytime and night overtime (conductor on Saturday 10 until
--- 22:00), daytime and night recargo festivo (Sunday 11, and Monday 12, Día de la Raza), and
--- daytime and night holiday overtime (conductor on Sunday 11 until 23:00). Nobody
--- punched on Thursday 15. No settlement: Nómina works the draft out when it opens.
 INSERT INTO timesheets (employee_id, work_date, morning_in, morning_out, afternoon_in, afternoon_out, created_at, created_by, updated_at, updated_by)
 SELECT (SELECT employees.id FROM employees JOIN contacts ON contacts.id = employees.contact_id WHERE contacts.document_id = column1),
 	column2, column3, column4, column5, column6, unixepoch(), 'system', unixepoch(), 'system'
@@ -220,11 +188,6 @@ FROM (VALUES
 WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
 ON CONFLICT (employee_id, work_date) DO NOTHING;
 
--- Cuentas de cobro, Postobón's, ahead of the orders that point to them: #1060 and #1061 bill in Nº
--- 4794, #1072 is left to try «Emitir cuenta de cobro» and «Editar»; #1073 alone in Nº 4795, paid on
--- it and then cancelled, so it reads «Anulada»; #1074, still `CONFIRMED` with an advance, alone in Nº
--- 4796, which prints «ABONOS» and «SALDO A PAGAR» and goes with the truck. Their explicit ids leave the
--- sequence as if it had been set to 4793 and these were the first ones issued, so the next is Nº 4797.
 INSERT INTO receivables (id, client_id, issue_date, attributes, created_at, created_by, updated_at, updated_by)
 SELECT column1, contacts.id, column2, '{"payment_terms":"Contado"}', unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES (4794, '2026-10-13'), (4795, '2026-10-09'), (4796, '2026-10-14')) AS sample
@@ -232,16 +195,6 @@ JOIN contacts ON contacts.document_id = '890903939-5'
 WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
 ON CONFLICT (id) DO NOTHING;
 
--- Fifty-two orders, every delivery and pickup from Thursday 1 to Sunday 18 October 2026, their
--- statuses read as if today were Wednesday 14: picked up before it `COMPLETED`, out with the client
--- across it `DELIVERED`, its own trips somewhere along the way, after it `CONFIRMED`, and a few
--- `CANCELLED`. The Design Brief's #1043 and #1051 keep their weekdays, #1047 is `DELIVERED` to try
--- editing and an extension. Busiest Friday to Sunday; the 12th's holiday has trips, #1043 and #1031
--- deliver at the same date and time, and the chairs and tables are short on the 16th, so each warning
--- shows. Explicit ids and fixed tokens, so a second
--- run finds them. Clients, carriers and products are looked up by document and name, never by a
--- rowid another seed run may have moved. Each line is `[name, qty]`, priced here from the catalog
--- with the formula, so the totals can't drift; a client's own trip is at the company's address.
 WITH venues (venue, address_1, address_2) AS (VALUES
 	('torre-verde', 'Cra 43A #18-95, El Poblado', 'Salón Social Torre Verde, piso 2'),
 	('las-palmas', 'Calle 10 Sur #50-120, El Poblado', 'Club Campestre Las Palmas, salón Orquídea'),
@@ -438,7 +391,6 @@ summed AS (
 	SELECT priced.*, (SELECT sum(value ->> 'line_total') FROM json_each(order_items)) AS items_total
 	FROM priced
 ),
--- The discount's pesos as calculateOrderTotals works them out: the percentage of the items, half-up.
 totalled AS (
 	SELECT summed.*, (summed.items_total * summed.discount_percent + 50) / 100 AS discount
 	FROM summed
@@ -458,7 +410,6 @@ SELECT
 		'carrier', json((SELECT json_object('id', id, 'name', full_name, 'phone', phone, 'whatsapp', whatsapp) FROM contacts WHERE document_id = totalled.pickup_carrier))),
 	totalled.order_items, totalled.items_total, totalled.transport_cost,
 	totalled.items_total - totalled.discount + totalled.transport_cost, totalled.deposit_amount,
-	-- Patched onto '{}', the NULL keys are left out: no discount.
 	json_patch('{}', json_object(
 		'discount_percent', nullif(totalled.discount_percent, 0), 'discount', nullif(totalled.discount, 0))),
 	CASE WHEN totalled.id IN (1060, 1061) THEN 4794 WHEN 1073 = totalled.id THEN 4795
@@ -470,8 +421,6 @@ JOIN venues ON venues.venue = totalled.venue
 WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
 ON CONFLICT (id) DO NOTHING;
 
--- What the team must know about some orders: their notas, one each, signed by system; one whose order
--- and text exist is skipped.
 INSERT INTO notes (entity_type, entity_id, body, created_at, created_by, updated_at, updated_by)
 SELECT 'ORDER', sample.column1, sample.column2, unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES
@@ -492,10 +441,6 @@ WHERE NOT EXISTS (
 )
 ORDER BY sample.column1;
 
--- Counts only pending or rejected: an approved or reversed one needs the events rows reversalBlock
--- and the suggested list are ordered by, so one is approved in the app to try them. #1 and #2 share
--- the Tiffany chairs, so each warns of the other; #2's glasses were counted against 905, no longer
--- their 900, so the item reads «Desactualizado». Explicit ids, so a second run finds them.
 INSERT INTO inventory_counts (id, status, inventory_items, review_note, reviewed_by, reviewed_at, created_at, created_by, updated_at, updated_by)
 VALUES
 	(1, 'PENDING_APPROVAL',
@@ -517,21 +462,6 @@ VALUES
 		'Faltó contar los de la bodega 2: hay que contar otra vez.', 'gerente', unixepoch(), unixepoch(), 'system', unixepoch(), 'system')
 ON CONFLICT (id) DO NOTHING;
 
--- Every concept but PAYROLL: no settlement is paid. #1043 is paid $500.000 of $1.976.640, owes
--- $1.476.640 and holds a $200.000 deposit; #1051 pays its carrier; four more orders: an advance on
--- #1035, #1009 paid in two, #1012 paid with its deposit given back, #1004 cancelled and refunded.
--- October's standalone ones include an expense typed as $850.000, its offset and the right one.
--- Nº 4794 has no payment: a cuenta de cobro is paid once and in full, so it's left to try it. Nº
--- 4795 was paid in full by transfer before #1073 was cancelled: the client's credit. A cuenta takes
--- no payment of its own: its payment is one INSTALLMENT per order with a Saldo (here #1073 alone),
--- each carrying the cuenta and the payment's shared key. #1074's advance, paid on the order before
--- it was billed, counts as paid on Nº 4796.
--- The cash the conductor (Luis) and the representante (Natalia) took in the field is on their
--- tabs, `holder_employee_id`, the last column a document; the rest was taken at the drawer.
--- Natalia took two cash deposits in December: they're in her envelope with the rest of her cash.
--- #1025's was then refunded by transfer from the bank; #1027's is still to give back.
--- `receipt_number` per sign as the cash service's INSERT works it out, each sign's highest plus one,
--- here in id order; explicit ids, so a second run finds them and `reverses_id` can name its original.
 INSERT INTO cash_movements (id, concept, payment_method, amount, movement_date, entity_type, entity_id, payee, attributes, reverses_id, receipt_number, created_at, created_by, updated_at, updated_by)
 SELECT column1, column2, column3, column4, column5, column6, column7, column8,
 	CASE WHEN column11 IS NULL THEN column9 ELSE json_set(column9, '$.holder_employee_id',
@@ -567,22 +497,14 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM cash_movements WHERE cash_movements.id = sample.column1)
 ORDER BY column1;
 
--- The corrected expense's remark is its nota, signed by system; a second run finds it.
 INSERT INTO notes (entity_type, entity_id, body, created_at, created_by, updated_at, updated_by)
 SELECT 'CASH_MOVEMENT', 15, 'El valor era $85.000', unixepoch(), 'system', unixepoch(), 'system'
 WHERE NOT EXISTS (SELECT 1 FROM notes WHERE entity_type = 'CASH_MOVEMENT' AND entity_id = 15);
 
--- Twenty-two entregas from Friday 9 to Thursday 15 October, two pages in a month's range: Luis hands
--- his tab to Gloria, the manager (the drawer), or to Natalia, who passes hers on; one, before receivers
--- were named, has none, so it reads «Caja». #1043's deposit rides two of them, Luis → Natalia →
--- Gloria, as entregas did before one envelope per person: each gives its deposits along with its cash.
--- Luis keeps $120.400 and Natalia $60.000 of October's cash. Givers and receivers are looked up by
--- document; explicit ids, so a second run finds them.
 INSERT INTO cash_handovers (id, employee_id, amount, handover_date, note, attributes, created_at, created_by, updated_at, updated_by)
 SELECT column1,
 	(SELECT employees.id FROM employees JOIN contacts ON contacts.id = employees.contact_id WHERE contacts.document_id = column2),
 	column4, column5, column6,
-	-- An entrega to the drawer names no receiver.
 	CASE WHEN column3 IS NULL THEN json_object('deposits', json(coalesce(column7, '[]')))
 	ELSE json_object(
 		'receiver_employee_id', (SELECT employees.id FROM employees JOIN contacts ON contacts.id = employees.contact_id WHERE contacts.document_id = column3),
@@ -615,14 +537,6 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM cash_handovers WHERE cash_handovers.id = sample.column1)
 ORDER BY column1;
 
--- Postobón's #1, open until 31 December 2027, to convert and print; its #2, expired, with no event
--- date, transport «por acordar», a negotiated table and the retired «Silla Rimax», for the conversion
--- warning, the empty transport on the order form and «Duplicar» repricing and leaving a product out;
--- #3, #1043's lines and terms, converted into it; #4 to #6, the lines of #1075, #1076 and #1077 (20,
--- 30 and 50 products) as open quotes, to see how a long one prints. Each line is `[name, qty]` priced
--- from the catalog with the formula, or `[name, qty, unit_price]` when the price was negotiated. created_at
--- is fixed, not unixepoch(): it's the date the quote prints, and «Válida hasta» counts from it. Each
--- has its own fixed token, so «Su cotización» opens at /mi-cotizacion/q000000000001.
 WITH sample (id, document_id, order_id, event_date, valid_until, rental_days, discount_percent, transport_cost, lines, attributes, created_at) AS (VALUES
 	(1, '890903939-5', NULL, '2026-12-12', '2027-12-31', 1, 10, 250000,
 		'[["Sillas Tiffany",200],["Mesas Redondas",20],["Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino",20],["Copas para Vino Tinto",200],["Samovares 12 Litros",4]]',

@@ -27,7 +27,6 @@
 	const next = $derived(
 		data.employees.find((employee) => String(employee.id) === employeeId)?.fullName ?? null
 	);
-	// The dialog says plainly whose sessions end: the previous person's phone is logged out.
 	const confirmation = $derived(
 		`El login pasa de ${current ?? 'ningún empleado'} a ${next ?? 'ningún empleado'} con la contraseña nueva. ` +
 			(current
@@ -35,15 +34,12 @@
 				: 'Se cierran todas sus sesiones abiertas.')
 	);
 
-	// The fields are checked before asking, since the dialog covers them.
-	// Button types its handler for a link too; this one is always the button pointing at the form.
 	function askToConfirm(event: MouseEvent) {
 		if ((event.currentTarget as HTMLButtonElement).form?.reportValidity()) {
 			confirmOpen = true;
 		}
 	}
 
-	// The dialog closes once the server answers; an error shows above the form.
 	const closeDialog: SubmitFunction = () => {
 		return async ({ update }) => {
 			await update();
@@ -73,7 +69,6 @@
 		]}
 	/>
 
-	<!-- The submit button sits in the dialog and reaches this form through its `form` attribute. -->
 	<form id="reassign" class="form-stack" method="POST" use:enhance={closeDialog}>
 		{#if form?.message}
 			<Notice tone="error">{form.message}</Notice>

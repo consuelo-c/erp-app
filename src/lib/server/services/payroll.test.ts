@@ -17,8 +17,6 @@ import {
 import { updateHolidays } from './settings';
 import { saveEmployeePunch } from './timesheets';
 
-// Saturday the 17th: the week settled is Monday 12 to Saturday 17, and its extra hours run from
-// Saturday 10 to Friday 16.
 const TODAY = '2026-10-17';
 const WEEK = '2026-10-12';
 const PREVIOUS_WEEK = '2026-10-05';
@@ -29,7 +27,6 @@ let database: DatabaseSync;
 let ana: Actor;
 let anaId: number;
 
-// Another employee on payroll from `start`.
 async function hire(fullName: string, start: string): Promise<number> {
 	const { employeeId } = await fixture.employee({
 		roles: ['WAREHOUSE'],
@@ -41,7 +38,6 @@ async function hire(fullName: string, start: string): Promise<number> {
 
 const PUNCHES = ['morningIn', 'morningOut', 'afternoonIn', 'afternoonOut'];
 
-// Ana's day as the MANAGER logs it in Horas, one punch at a time; null leaves that punch as it is.
 async function punch(workDate: string, ...times: [string, string, string | null, string | null]) {
 	for (const [index, time] of times.entries()) {
 		if (null === time) {
@@ -68,7 +64,7 @@ async function punch(workDate: string, ...times: [string, string, string | null,
 
 beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
-	vi.setSystemTime(new Date(`${TODAY}T17:00:00Z`)); // noon in Bogotá
+	vi.setSystemTime(new Date(`${TODAY}T17:00:00Z`));
 	fixture = createFixture();
 	({ db, database } = fixture);
 	ana = await fixture.employee({
@@ -103,7 +99,6 @@ async function openDraft(week = WEEK): Promise<Draft> {
 const line = (draft: Draft, concept: string) =>
 	draft.earnings.find((each) => concept === each.concept)!;
 
-// The form as the screen posts it, untouched unless overridden.
 function formOf(draft: Draft, periodStart: string, overrides: Record<string, string> = {}) {
 	const values: Record<string, string> = {
 		employee_id: String(draft.employeeId),
@@ -131,8 +126,8 @@ function runRow() {
 }
 
 test('a new draft comes pre-filled: six days, Sunday rest, the hours log, and nothing typed in', async () => {
-	await punch('2026-10-11', '08:00', '10:00', null, null); // Sunday: within the jornada, recargo
-	await punch('2026-10-15', '07:00', '12:00', '13:00', '17:00'); // 9 h: 2 h daytime overtime
+	await punch('2026-10-11', '08:00', '10:00', null, null);
+	await punch('2026-10-15', '07:00', '12:00', '13:00', '17:00');
 	const draft = await openDraft();
 	expect(draft.isSaved).toBe(false);
 	expect(draft.paymentDate).toBe(TODAY);
@@ -156,9 +151,9 @@ test('a new draft comes pre-filled: six days, Sunday rest, the hours log, and no
 });
 
 test('a new draft only counts the days employed: hired or gone mid-week', async () => {
-	const hiredId = await hire('Luis Gómez', '2026-10-15'); // Thursday
+	const hiredId = await hire('Luis Gómez', '2026-10-15');
 	const goneId = await hire('Pedro Ruiz', '2026-07-01');
-	await endEmployment(db, { id: String(goneId), end: '2026-10-13' }, MANAGER); // Tuesday
+	await endEmployment(db, { id: String(goneId), end: '2026-10-13' }, MANAGER);
 	for (const [employeeId, days] of [
 		[hiredId, 3],
 		[goneId, 2]
@@ -171,7 +166,7 @@ test('a new draft only counts the days employed: hired or gone mid-week', async 
 });
 
 test("a week's own Saturday and Sunday hours go to the next week's settlement", async () => {
-	await punch('2026-10-10', '07:00', '12:00', '13:00', '16:00'); // Saturday the 10th: 1 h overtime
+	await punch('2026-10-10', '07:00', '12:00', '13:00', '16:00');
 	expect(line(await openDraft(PREVIOUS_WEEK), 'OVERTIME_DAY').qty).toBe(0);
 	expect(line(await openDraft(WEEK), 'OVERTIME_DAY').qty).toBe(1);
 });
@@ -219,15 +214,15 @@ test('opening a draft recalculates the hours rows, keeping the ones the MANAGER 
 	await punch('2026-10-15', '07:00', '12:00', '13:00', '17:00');
 	const draft = await openDraft();
 	await saveDraft(db, formOf(draft, WEEK, { OVERTIME_DAY: '1' }), MANAGER);
-	await punch('2026-10-11', '08:00', '11:00', null, null); // 3 h now
-	await punch('2026-10-15', '07:00', '12:00', '13:00', '18:00'); // 3 h now
+	await punch('2026-10-11', '08:00', '11:00', null, null);
+	await punch('2026-10-15', '07:00', '12:00', '13:00', '18:00');
 	const reopened = await openDraft();
 	expect(line(reopened, 'HOLIDAY_SURCHARGE')).toMatchObject({ qty: 3, derivedQty: 3 });
 	expect(line(reopened, 'OVERTIME_DAY')).toMatchObject({ qty: 1, derivedQty: 3, amount: 10422 });
 });
 
 test('the hours rows keep the exact minute: an untouched row never reads as corrected', async () => {
-	await punch('2026-10-15', '07:00', '12:00', '13:00', '15:17'); // 17 min of overtime
+	await punch('2026-10-15', '07:00', '12:00', '13:00', '15:17');
 	const draft = await openDraft();
 	expect(formOf(draft, WEEK).OVERTIME_DAY).toBe('0.28');
 	await saveDraft(db, formOf(draft, WEEK), MANAGER);
@@ -261,8 +256,8 @@ test('a draft uses the current settings: a holiday added while preparing it coun
 });
 
 test('a worked Monday festivo stays among the days worked, with recargo festivo and overtime on top', async () => {
-	await punch(WEEK, '19:00', '23:59', null, null); // Día de la Raza, by night
-	await punch('2026-10-11', '08:00', '12:00', '13:00', '18:00'); // Sunday 9 h: 7 h jornada
+	await punch(WEEK, '19:00', '23:59', null, null);
+	await punch('2026-10-11', '08:00', '12:00', '13:00', '18:00');
 	const draft = await openDraft();
 	expect(line(draft, 'DAYS_WORKED').qty).toBe(6);
 	expect(line(draft, 'SUNDAY_REST').qty).toBe(1);
@@ -307,7 +302,6 @@ test('the first settlement of January is proposed as week 1', async () => {
 	vi.setSystemTime(new Date('2027-01-02T17:00:00Z'));
 	const december = await openDraft('2026-12-21');
 	await saveDraft(db, formOf(december, '2026-12-21', { week_number: '51' }), MANAGER);
-	// Monday 28 December to Saturday 2 January: paid in January.
 	expect(await openDraft('2026-12-28')).toMatchObject({ weekNumber: 1, previousWeekNumber: null });
 });
 
@@ -347,7 +341,6 @@ test('recording the payment marks it PAID and writes its PAYROLL movement, in on
 	});
 	const row = runRow();
 	expect(row.status).toBe('PAID');
-	// What's paid is what was on screen, saved in the same action.
 	expect(row.net_pay).toBe(draft.netPay + 50000);
 	expect(movements()).toEqual([
 		{
@@ -374,7 +367,6 @@ test('recording the payment marks it PAID and writes its PAYROLL movement, in on
 
 test('a paid settlement shows what was stored and is never written again', async () => {
 	await recordPayment(db, { ...formOf(await openDraft(), WEEK), ...CASH }, MANAGER);
-	// Its hours are locked once paid; a raise is what would change a recalculated settlement.
 	const raise = {
 		id: String(anaId),
 		phone: '3106452118',
@@ -417,7 +409,6 @@ test("a settlement's notas come once its run exists, and a paid one still takes 
 		{ text: 'Pagado en la bodega', author: 'manager', canChange: true },
 		{ text: 'Se le prestaron $50.000' }
 	]);
-	// The printed receipt never carries them, not even to the browser.
 	const receipt = await getReceipt(db, { employeeId: anaId, week: WEEK }, MANAGER);
 	expect('draft' in receipt && receipt.draft).not.toHaveProperty('notes');
 });
@@ -491,7 +482,6 @@ test('the employee picked earlier is kept if they worked the period, or the firs
 	const opened = (preferredEmployeeId: number) =>
 		openWeek(db, { employeeId: null, preferredEmployeeId, week: WEEK }, MANAGER);
 	expect((await opened(luisId))?.draft?.employeeId).toBe(luisId);
-	// Pedro left in September: the first one of the week, never a 404.
 	expect((await opened(leftId))?.draft?.employeeId).toBe(anaId);
 });
 
@@ -529,7 +519,6 @@ test('the receipt prints a paid settlement: its snapshot, who prepared it, and t
 		preparedBy: 'manager'
 	});
 	expect(receipt.company.COMPANY_NAME).toBe('Banquetes Consuelo C');
-	// Another employee's id never falls back to Ana's receipt.
 	const otherId = await hire('Luis Gómez', '2026-07-01');
 	expect(await getReceipt(db, { employeeId: otherId, week: WEEK }, MANAGER)).toEqual({
 		missing: 'payment'

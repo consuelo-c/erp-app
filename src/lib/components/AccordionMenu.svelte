@@ -10,19 +10,13 @@
 	} from '$lib/navigation';
 	import Icon from './Icon.svelte';
 
-	// The login's menu tree on a dark surface, the sidebar's and the phone drawer's. A parent with
-	// more than one page only opens and closes them beneath it, its own page first; any other parent
-	// is a direct link. One section is open at a time, never stored: the current page's opens on
-	// load and on each page change.
 	interface Props {
 		menu: MenuEntry[];
-		/** The open page's href; none on a section outside the menu. */
 		currentHref?: string;
 	}
 
 	let { menu, currentHref }: Props = $props();
 
-	/** The section holding the current page, if it opens and closes. */
 	function findCurrentSection(): string | undefined {
 		const parent = findCurrentParent(menu, currentHref);
 		return parent && isAccordionParent(parent) ? parent.label : undefined;
@@ -30,7 +24,6 @@
 
 	let openLabel = $state(findCurrentSection());
 
-	// Only a page change reruns this, so a section opened by hand stays open until then.
 	$effect(() => {
 		void currentHref;
 		untrack(() => {
@@ -118,7 +111,6 @@
 		color: var(--text-on-dark);
 	}
 
-	/* A closed section holding the current page. */
 	.accordion__item--holds {
 		background: var(--neutral-800);
 	}
@@ -129,8 +121,6 @@
 		background: var(--brand-yellow);
 	}
 
-	/* A page under a parent: regular weight, aligned with the parent's label (its padding, its icon
-	   and the gap), so it doesn't read as an item missing its icon. */
 	.accordion__item--child,
 	.accordion__item--child[aria-current='page'] {
 		padding-left: calc(2 * var(--space-6) + var(--icon-size));

@@ -1,8 +1,6 @@
 <script lang="ts">
 	import { getPageNumbers } from '$lib/navigation';
 
-	// Links, not buttons: each page is a URL, so a page can be reloaded or shared. `href` builds a
-	// page's URL with the rest of the query kept. Nothing renders when everything fits on one page.
 	interface Props {
 		current: number;
 		count: number;
@@ -74,7 +72,6 @@
 		border-radius: var(--radius-chip);
 	}
 
-	/* Selected is ink with white text, never yellow, as a chip. */
 	.pagination__item--current {
 		font-weight: var(--weight-semibold);
 		color: var(--neutral-0);

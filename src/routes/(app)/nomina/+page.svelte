@@ -40,18 +40,13 @@
 	const week = $derived(data.week);
 	const draft = $derived(data.week.draft);
 
-	// The form as typed, read on every keystroke; back to the server's values whenever the page loads
-	// again: a save, another employee or another week.
 	let entered = $derived.by((): FormData | null => {
 		void data.week;
 		return null;
 	});
 	const isRecalculated = $derived(null !== entered && 'DRAFT' === draft?.status);
-	// What the screen shows: the server's settlement, or the one typed so far.
 	const shown = $derived(isRecalculated ? recalculate(draft!, entered!) : draft);
 
-	// The form's text as the calculation's input, read the way saving reads it. Text that isn't a
-	// quantity counts 0 until saving says why.
 	function readEntered(saved: Draft, form: FormData): SettlementInput {
 		const text = (name: string) => String(form.get(name) ?? '');
 		const quantityOf = ({ concept, derivedQty }: EarningRow) => {
@@ -72,7 +67,6 @@
 		};
 	}
 
-	// The same calculation saving runs, over what's typed.
 	function recalculate(saved: Draft, form: FormData): Draft {
 		const settlement = calculateSettlement(readEntered(saved, form), saved.parameters);
 		const find = <Line extends { concept: string }>(lines: Line[], concept: string) =>
@@ -93,7 +87,6 @@
 		};
 	}
 
-	// Every link keeps the chosen employee.
 	function weekHref(periodStart: string): string {
 		const employee: Record<string, string> = draft ? { empleado: String(draft.employeeId) } : {};
 		return `${resolve('/(app)/nomina')}?${new URLSearchParams({ semana: periodStart, ...employee })}`;
@@ -106,16 +99,12 @@
 		})}`;
 	}
 
-	// After a failed save the fields come back with what was typed.
 	const typed = (name: string, saved: string) => String(form?.values?.[name] ?? saved);
 	const errorOf = (name: string): string | undefined => form?.errors?.[name];
 
-	// Hours rows are whole minutes: two decimals map back to the exact minute.
 	const formatQuantity = (qty: number) => String(Math.round(qty * 100) / 100);
-	// An hours row the manager changed: the hours log's value shows next to it.
 	const isCorrected = (line: EarningRow) =>
 		null !== line.derivedQty && line.qty !== line.derivedQty;
-	// Pension and health are calculated; loans and «Otros» are typed in, with a description.
 	const isContribution = (line: DeductionRow) =>
 		'PENSION' === line.concept || 'HEALTH' === line.concept;
 	const formatTypedPesos = (amount: number) => (0 === amount ? '' : formatInteger(amount));
@@ -126,7 +115,6 @@
 			: `Semana propuesta: la anterior (${draft?.previousWeekNumber}) + 1.`
 	);
 
-	// How it's paid, as typed. A transfer is the default when the employee has an account on file.
 	const enteredText = (name: string, saved: string) =>
 		String(entered?.get(name) ?? typed(name, saved));
 	const method = $derived(
@@ -144,18 +132,14 @@
 
 	let confirmOpen = $state(false);
 	let isAddNoteOpen = $state(false);
-	// Notas are written on the week's run: there's none until the settlement is first saved.
 	const hasRun = $derived(null !== (draft?.runId ?? null));
 
-	// The fields are checked before asking, since the dialog covers them.
 	function askToConfirm(event: MouseEvent) {
 		if ((event.currentTarget as HTMLButtonElement).form?.reportValidity()) {
 			confirmOpen = true;
 		}
 	}
 
-	// Saving stays on the screen: the fields keep what was typed until the reloaded values replace it.
-	// The dialog closes once the server answers; an error shows above the buttons.
 	const keepValues: SubmitFunction = () => {
 		return async ({ update }) => {
 			await update({ reset: false });
@@ -168,12 +152,10 @@
 	<title>Liquidación semanal · Banquetes Consuelo C</title>
 </svelte:head>
 
-<!-- Only a draft has the side column. -->
 <Screen>
 	{#snippet header()}
 		<ScreenHeader title="Nómina">
 			{#snippet actions()}
-				<!-- Only a paid settlement has a receipt; the menu keeps it even as its only entry. -->
 				<ActionMenu
 					actions={[
 						draft?.payment
@@ -197,8 +179,6 @@
 	<UnsavedChangesGuard form="settlement" />
 
 	{#if draft}
-		<!-- One employee at a time, and picking the wrong one is the costly mistake: the selector
-		     comes first. Choosing loads that employee's settlement; without JS, «Ver» does it. -->
 		<form class="payroll__selector" method="GET">
 			<input type="hidden" name="semana" value={week.periodStart} />
 			<Field label="Empleado" id="empleado">
@@ -225,7 +205,6 @@
 			? weekHref(addDays(week.periodStart, 7))
 			: null}
 	/>
-	<!-- The settlement's state under the range it belongs to. -->
 	<div class="payroll__period">
 		<p class="meta">
 			Horas extras que paga: {formatShortDay(week.extraHours.start)} – {formatShortDay(
@@ -298,7 +277,6 @@
 							<tr><th>DEVENGADOS</th><th class="num">Cant.</th><th class="num">Valor</th></tr>
 						</thead>
 						<tbody>
-							<!-- The inputs keep the saved values; the amounts follow what's typed. -->
 							{#each draft.earnings as line, index (line.concept)}
 								{@const current = shown.earnings[index]}
 								{@const error = errorOf(line.concept)}
@@ -410,7 +388,6 @@
 					</table>
 				</div>
 
-				<!-- On a wide screen what's paid stays in view while the lines are corrected. -->
 				<aside class="payroll__side">
 					<div class="summary-row summary-row--net">
 						<span>Neto a pagar</span><span>{formatPesos(shown.netPay)}</span>
@@ -551,7 +528,6 @@
 		}
 	}
 
-	/* The payment in a side column, beside the lines: the column narrows, so the buttons stack. */
 	@container (width >= 1280px) {
 		.payroll__layout {
 			display: grid;
@@ -641,7 +617,6 @@
 		white-space: nowrap;
 	}
 
-	/* The system's .input--compact, narrow and right-aligned inside a number cell. */
 	.payroll__table :global(.input) {
 		padding: var(--space-5) var(--space-6);
 	}

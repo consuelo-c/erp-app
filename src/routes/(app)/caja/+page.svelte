@@ -13,10 +13,6 @@
 	import type { CashBookEntry } from '$lib/server/services/cash';
 	import type { PageProps } from './$types';
 
-	// An auditable record, not a day's close: no opening balance, and the net mixes cash with
-	// transfers. Rows on a phone, a wider table from 1024px; the search form always above, a GET
-	// form, so a search is a URL. A row opens its movement's page. A profit-and-loss line opens it on
-	// its «Concepto», selected; «Todos» and «Buscar» drop it.
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.book.filters);
@@ -26,8 +22,6 @@
 
 	const period = $derived(formatPeriod(filters.from, filters.to));
 
-	// The link: the cuenta de cobro whose payment it's part of, else the order it belongs to, the
-	// payroll week it pays, or a standalone movement's party.
 	function link(entry: CashBookEntry): string {
 		if (null !== entry.receivableId) {
 			return `cuenta de cobro Nº ${entry.receivableId}`;
@@ -38,7 +32,6 @@
 		return null === entry.weekNumber ? (entry.payee ?? '') : `Semana ${entry.weekNumber}`;
 	}
 
-	// Who the money went to or came from: the employee paid, or the payee.
 	function party(entry: CashBookEntry): string {
 		return entry.employeeName ?? entry.payee ?? '';
 	}
@@ -47,7 +40,6 @@
 		return parts.filter(Boolean).join(' · ');
 	}
 
-	// A phone's second line: what it was and for whom.
 	function summary(entry: CashBookEntry): string {
 		if (null === entry.weekNumber && null === entry.orderId && null === entry.receivableId) {
 			return joined(entry.description, entry.payee);
@@ -87,8 +79,6 @@
 		{1 === entries.length ? 'movimiento' : 'movimientos'} · {period}
 	</p>
 
-	<!-- The period's net, not a cash balance: it mixes cash with transfers. Only for the roles that
-	     see what the company made. -->
 	{#if totals}
 		<div class="stat-grid">
 			<div class="stat stat--income">
@@ -177,7 +167,6 @@
 							</b>
 						</td>
 						<td>{PAYMENT_METHOD_LABELS[entry.method]}</td>
-						<!-- Above the row's link, so the order or cuenta opens instead of the movement. -->
 						<td class="related">
 							{#if null !== entry.receivableId}
 								<a
@@ -212,7 +201,6 @@
 		margin: 0;
 	}
 
-	/* The concept is the row's link, and its hit area covers the whole row. */
 	.table tbody tr {
 		position: relative;
 	}
@@ -245,7 +233,6 @@
 		white-space: nowrap;
 	}
 
-	/* Stat tiles: the period's totals. */
 	.stat-grid {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);

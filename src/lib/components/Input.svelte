@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
-	// The error state is the native `aria-invalid="true"`.
 	let { value = $bindable(), ...rest }: HTMLInputAttributes = $props();
 </script>
 
@@ -29,7 +28,6 @@
 		border-color: var(--error-fg);
 	}
 
-	/* The red border hides the focus border change, so focus gets its own ring. */
 	.input[aria-invalid='true']:focus-visible {
 		outline: var(--border-w-strong) solid var(--error-fg);
 		outline-offset: var(--space-1);

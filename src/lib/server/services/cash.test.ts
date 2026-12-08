@@ -27,7 +27,7 @@ let fixture: ReturnType<typeof createFixture>;
 
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
-	vi.setSystemTime(new Date('2026-10-21T17:00:00Z')); // noon in Bogotá
+	vi.setSystemTime(new Date('2026-10-21T17:00:00Z'));
 	fixture = createFixture();
 	({ db, database } = fixture);
 });
@@ -117,8 +117,6 @@ test('a standalone movement needs a description; a PAYROLL one does without', ()
 
 type Settlement = { employeeId: number; runId: number };
 
-// Week 42 (12 to 18 October) settled and paid by transfer on the 17th: a non-salary bonus alone,
-// no days worked, so its PAYROLL movement is exactly `netPay`.
 async function paidSettlement(fields: Record<string, string>, netPay: string): Promise<Settlement> {
 	const { employeeId } = await fixture.employee({ roles: ['WAREHOUSE'], ...fields });
 	const draft = (await openWeek(db, { employeeId, week: '2026-10-12' }, MANAGER))?.draft ?? null;
@@ -194,7 +192,6 @@ test("by default the book shows this month's movements, newest first, with link 
 test('the book narrows by its period and by the payee or description', async () => {
 	await seedBook();
 	expect(await bookIds({ from: '2026-09-01', to: '2026-09-30' })).toEqual([2]);
-	// The free text looks in the payee and the description, never in the notas.
 	expect(await bookIds({ text: 'gloria' })).toEqual([1]);
 	expect(await bookIds({ text: 'jabón' })).toEqual([1]);
 	expect(await bookIds({ text: 'sillas' })).toEqual([5]);
@@ -214,7 +211,6 @@ test('a remembered filter the book no longer has narrows nothing', async () => {
 	});
 });
 
-// A «Pago» by transfer through the order's payment entry.
 async function installment(orderId: number, amount = '500.000'): Promise<void> {
 	await fixture.payment(orderId, { payment_method: 'TRANSFER', amount });
 }
@@ -421,7 +417,6 @@ test("a movement's receipt carries the company's header from settings", async ()
 	await expect(getReceipt(db, 1, actor)).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
 });
 
-// The movement entry tab as it posts: every field as text.
 const typedExpense = {
 	direction: 'OUT',
 	description: 'Compra de jabón y desinfectante',
@@ -548,7 +543,6 @@ test('only MANAGER and ADMIN record a movement, even calling the service directl
 	expect(storedMovement(1)).toEqual({});
 });
 
-// The offsetting movement as the pre-filled tab posts it: the original's id comes from `?corrige=`.
 const typedCorrection = {
 	reverses_id: '1',
 	description: 'Corrige el comprobante de egreso # 0001',
@@ -560,7 +554,6 @@ const typedCorrection = {
 
 test('an offset keeps the concept and link, flips the amount and points at the original', async () => {
 	await recordMovement(db, typedExpense, MANAGER);
-	// Tipo and Valor aren't the form's to set: a tampered one changes nothing.
 	const tampered = { ...typedCorrection, direction: 'OUT', amount: '1' };
 	expect(await recordOffset(db, tampered, MANAGER)).toEqual({ ok: true, id: 2 });
 	expect(storedMovement(2)).toMatchObject({
@@ -810,7 +803,6 @@ test('«Pagado por» is refused on a transfer or an «Entrada», for the drawer 
 	expect(storedMovement(1)).toEqual({});
 });
 
-// The edit form as it posts: every field typed, the movement's id from `?movimiento=`.
 const typedEdit = {
 	id: '1',
 	payment_method: 'CASH',
@@ -973,7 +965,6 @@ test('a correction, and an original with one, take only description and payee', 
 			errors: { [field]: expect.stringMatching(/^Ya tiene su movimiento contrario/) }
 		});
 	}
-	// The form posts no locked field: they keep their values.
 	const textOnly = {
 		id: '2',
 		description: 'Corrige el comprobante 1',
@@ -1110,7 +1101,6 @@ test("a PAYROLL payment's amount and a cuenta de cobro payment's amounts are loc
 	const share = Number(
 		database.prepare('select id from cash_movements where entity_id = ?').get(first)?.id
 	);
-	// The form posts no locked field: the amount.
 	const shareEdit = {
 		id: String(share),
 		payment_method: 'CASH',
@@ -1161,7 +1151,6 @@ test("an order movement's new amount is held to its concept's limit in the money
 	expect(await editMovement(db, { ...refundEdit, amount: '100.000' }, MANAGER)).toMatchObject({
 		ok: true
 	});
-	// Over the limit already, a date fix still passes: only a new amount is held to it.
 	const dated = { ...edit, amount: '40.000', movement_date: '2026-10-20' };
 	expect(await editMovement(db, dated, MANAGER)).toEqual({ ok: true, id: paid });
 });
@@ -1209,8 +1198,6 @@ test("a billed order's own payment still takes a new amount: Pago's refusals are
 	});
 });
 
-// Both halves of a retention take only text edits: every forged change of a locked field is
-// refused on it, and the detail shows the reason on all three.
 async function expectRetentionLocked(id: number): Promise<void> {
 	const retentionLock = expect.stringMatching(/^Se retuvo de lo que el pedido ya tenía/);
 	expect((await getMovement(db, id, MANAGER))?.lockedFields).toEqual({

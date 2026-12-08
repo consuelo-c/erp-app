@@ -1,5 +1,4 @@
 <script lang="ts">
-	// Label and value rows naming what a login screen acts on; read-only.
 	let { rows }: { rows: [label: string, value: string][] } = $props();
 </script>
 

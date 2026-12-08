@@ -6,7 +6,6 @@ import { getDb, getEnv } from '$lib/server/platform';
 import { listEmployeesWithoutLogin, reassignLogin } from '$lib/server/services/logins';
 import type { Actions, PageServerLoad } from './$types';
 
-// The login is loaded by ../+layout.server.ts; this adds who it can pass to.
 export const load: PageServerLoad = async ({ locals, platform }) => {
 	requireRole(locals.user, POLICIES.logins);
 	const db = getDb(platform);

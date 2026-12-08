@@ -20,7 +20,6 @@ export const load: PageServerLoad = async ({ locals, platform, params }) => {
 
 type Service = (db: D1Database, input: unknown, actor: App.Locals['user']) => Promise<SaveResult>;
 
-// The three forms differ only in the service they call; the id always comes from the URL.
 async function submit({ locals, platform, request, params }: RequestEvent, service: Service) {
 	const db = getDb(platform);
 	const values = Object.fromEntries(await request.formData());

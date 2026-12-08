@@ -4,10 +4,8 @@
 	import Icon from './Icon.svelte';
 	import LogoutButton from './LogoutButton.svelte';
 
-	// Desktop navigation: the logo, the login's menu as an accordion, and the session at its foot.
 	interface Props {
 		menu: MenuEntry[];
-		/** The open page's href; none on a section outside the menu. */
 		currentHref?: string;
 		username: string;
 	}
@@ -21,7 +19,6 @@
 	</div>
 	<div class="sidebar__nav"><AccordionMenu {menu} {currentHref} /></div>
 	<div class="sidebar__nav sidebar__foot">
-		<!-- Offline the shell draws with no session to name. -->
 		{#if username}<div class="sidebar__session">Sesión: {username}</div>{/if}
 		<LogoutButton>
 			{#snippet trigger(open)}
@@ -40,8 +37,6 @@
 		flex: none;
 		flex-direction: column;
 		width: var(--sidebar-w);
-
-		/* Taller than the window, the menu grows the page rather than scroll inside. */
 		min-height: 100%;
 		background: var(--surface-sidebar);
 	}
@@ -53,7 +48,6 @@
 		border-bottom: var(--border-w-hair) solid var(--border-sidebar);
 	}
 
-	/* The logo file draws in currentColor, which an <img> renders black: the sidebar needs it white. */
 	.sidebar__logo {
 		display: block;
 		width: 100px;
@@ -68,7 +62,6 @@
 		padding: var(--space-7) var(--space-5);
 	}
 
-	/* «Cerrar sesión», drawn as the menu's items are. */
 	.sidebar__item {
 		box-sizing: border-box;
 		display: flex;

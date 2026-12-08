@@ -8,22 +8,16 @@ type SettingDefinition = {
 	module: SettingModule;
 	label: string;
 	unit: string | null;
-	// An example in the stored format, shown in the empty field so it says what goes there.
 	placeholder?: string;
-	// Under the field, when the label and unit don't say enough.
 	hint?: string;
-	// Parses the stored `settings.value` TEXT into the key's real type.
 	schema: z.ZodType;
 };
 
-// The messages reach the settings screen, next to the field.
 const POSITIVE_INTEGER_MESSAGE = 'Escribe un número entero mayor que cero';
 const VALIDITY_DAYS_MESSAGE = 'Escribe un número entero de 1 a 365';
 
-/** The help's limit, which its editor counts against. */
 export const HELP_MAX_LENGTH = 50_000;
 
-/** The terms' limit, which their editor counts against. */
 export const TERMS_MAX_LENGTH = 10_000;
 
 const textSchema = z.string().trim().min(1, 'Escribe un valor');
@@ -34,7 +28,6 @@ const positiveIntegerSchema = z.coerce
 const clockTimeSchema = z.iso.time({ precision: -1 });
 const dateWithLabelSchema = z.object({ date: z.iso.date(), label: textSchema });
 
-// Strictly ascending dates rule out both duplicates and entries out of order.
 export const holidaysSchema = z
 	.array(dateWithLabelSchema)
 	.refine(
@@ -73,7 +66,6 @@ export const SETTINGS = {
 		placeholder: '604 411 44 29',
 		schema: textSchema
 	},
-	// What `wa.me` takes, so stored normalized; required: every printout and public page shows it.
 	COMPANY_WHATSAPP: {
 		module: 'COMPANY',
 		label: 'WhatsApp',
@@ -91,7 +83,6 @@ export const SETTINGS = {
 				return phone;
 			})
 	},
-	// Only a new quote's default: changing it moves no existing quote's «Válida hasta».
 	QUOTES_VALIDITY_DAYS: {
 		module: 'QUOTES',
 		label: 'Vigencia de las cotizaciones',
@@ -153,7 +144,6 @@ export const SETTINGS = {
 		placeholder: '06:00',
 		schema: clockTimeSchema
 	},
-	// Factors and rates are whole hundredths: 125 means 1.25, 4 means 0.04.
 	PAYROLL_OVERTIME_DAY_FACTOR: {
 		module: 'PAYROLL',
 		label: 'Hora extra diurna',
@@ -223,14 +213,12 @@ export const SETTINGS = {
 		unit: null,
 		schema: jsonTextSchema.pipe(holidaysSchema)
 	},
-	// The contacts' etiquetas, `{ key, name }` sorted by name; its own editor, Configuración › Etiquetas.
 	CONTACTS_LABELS: {
 		module: 'CONTACTS',
 		label: 'Etiquetas',
 		unit: null,
 		schema: jsonTextSchema.pipe(contactLabelsSchema)
 	},
-	// One Markdown text, each `##` a question; its own editor, like PAYROLL_HOLIDAYS.
 	HELP_FAQ: {
 		module: 'HELP',
 		label: 'Ayuda',
@@ -241,7 +229,6 @@ export const SETTINGS = {
 			.min(1, 'Escribe el texto de la ayuda')
 			.max(HELP_MAX_LENGTH, 'La ayuda no puede pasar de 50.000 caracteres')
 	},
-	// The client's page shows it as plain Markdown, `##` a heading, no accordion; empty hides it.
 	TERMS_CONDITIONS: {
 		module: 'TERMS',
 		label: 'Términos y condiciones',
@@ -255,7 +242,6 @@ export const SETTINGS = {
 
 export type SettingKey = keyof typeof SETTINGS;
 
-/** How the settings screen takes a key's value: a clock time, a whole number, or text. */
 export function getSettingInput(key: SettingKey): 'clock' | 'number' | 'text' {
 	const { unit } = SETTINGS[key];
 	if ('hora' === unit) {
@@ -264,7 +250,6 @@ export function getSettingInput(key: SettingKey): 'clock' | 'number' | 'text' {
 	return null === unit ? 'text' : 'number';
 }
 
-/** The note under a key's field, if it has one. */
 export function getSettingHint(key: SettingKey): string | undefined {
 	const definition: SettingDefinition = SETTINGS[key];
 	return definition.hint;
