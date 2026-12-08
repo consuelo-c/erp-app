@@ -7,6 +7,7 @@ const figures: MoneyFigures = {
 	netInstallments: 590000,
 	depositAgreed: 200000,
 	depositHeld: 200000,
+	depositReceived: 200000,
 	damageCharged: 0,
 	status: 'DELIVERED',
 	receivableId: null,
@@ -133,7 +134,12 @@ test('an order paid over its total reads a negative Saldo, and «Pago» is refus
 });
 
 test('an order with no deposit still reads both deposit rows at $0', () => {
-	const money = buildMoneyStatement({ ...figures, depositAgreed: 0, depositHeld: 0 });
+	const money = buildMoneyStatement({
+		...figures,
+		depositAgreed: 0,
+		depositHeld: 0,
+		depositReceived: 0
+	});
 	expect(money.rows.slice(-2)).toEqual([
 		{ kind: 'depositAgreed', label: 'Depósito acordado', amount: 0, isStrong: false },
 		{ kind: 'depositReceived', label: 'Depósito recibido', amount: 0, isStrong: false }
@@ -146,7 +152,7 @@ test('an order with no deposit still reads both deposit rows at $0', () => {
 	});
 });
 
-test('a deposit partly refunded reads what is held, and what is still to receive is pending', () => {
+test('a deposit partly refunded reads what is held, and nothing is pending again', () => {
 	const money = buildMoneyStatement({ ...figures, depositHeld: 50000 });
 	expect(money.rows.at(-1)).toEqual({
 		kind: 'depositReceived',
@@ -154,7 +160,7 @@ test('a deposit partly refunded reads what is held, and what is still to receive
 		amount: 50000,
 		isStrong: false
 	});
-	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(150000);
+	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(0);
 	expect(money.concepts.DEPOSIT_REFUND.pending).toBe(50000);
 	expect(money.concepts.DAMAGE_CHARGE.sources?.DEPOSIT?.cap).toBe(50000);
 });
@@ -195,5 +201,49 @@ test('a damage charge kept from the deposit reads the charge and the deposit it 
 		cap: 170000,
 		message: 'Supera el depósito recibido ($170.000). Cobra el resto con «Dinero nuevo».'
 	});
-	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(30000);
+	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(0);
+});
+
+// The returned deposit (#882): what's pending is the agreed deposit less every deposit received.
+test('a deposit received and then returned in full is not pending again', () => {
+	const money = buildMoneyStatement({ ...figures, depositHeld: 0 });
+	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(0);
+	expect(money.rows.at(-1)).toMatchObject({ kind: 'depositReceived', amount: 0 });
+	expect(money.concepts.DEPOSIT_REFUND).toMatchObject({ pending: 0, limit: 0 });
+});
+
+test('a deposit kept in whole by a damage charge is not pending again', () => {
+	const money = buildMoneyStatement({
+		...figures,
+		depositHeld: 0,
+		damageCharged: 200000,
+		hasIncident: true
+	});
+	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(0);
+	expect(money.concepts.DAMAGE_CHARGE.sources?.DEPOSIT?.cap).toBe(0);
+});
+
+test('a deposit never received, or partly received, is pending for the rest', () => {
+	const never = buildMoneyStatement({ ...figures, depositHeld: 0, depositReceived: 0 });
+	expect(never.concepts.SECURITY_DEPOSIT.pending).toBe(200000);
+	const part = buildMoneyStatement({ ...figures, depositHeld: 0, depositReceived: 80000 });
+	expect(part.concepts.SECURITY_DEPOSIT.pending).toBe(120000);
+});
+
+test('the agreed deposit raised after a return asks only for the difference', () => {
+	const money = buildMoneyStatement({ ...figures, depositAgreed: 250000, depositHeld: 0 });
+	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(50000);
+});
+
+test('an offset of a received deposit makes that part pending again', () => {
+	// $200.000 received, then $50.000 of it reversed as a mistaken entry.
+	const money = buildMoneyStatement({ ...figures, depositHeld: 150000, depositReceived: 150000 });
+	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(50000);
+	expect(money.rows.at(-1)).toMatchObject({ kind: 'depositReceived', amount: 150000 });
+});
+
+test('a cancelled order with its deposit returned reads «A favor del cliente» from what is held', () => {
+	const money = buildMoneyStatement({ ...figures, status: 'CANCELLED', depositHeld: 0 });
+	expect(money.rows[2]).toMatchObject({ kind: 'owedToClient', amount: 590000 });
+	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(0);
 });
