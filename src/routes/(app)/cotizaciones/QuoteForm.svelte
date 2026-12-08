@@ -30,6 +30,8 @@
 		QuoteDuplicate,
 		QuoteFormOptions
 	} from '$lib/server/services/quotes';
+	import NameField from '../NameField.svelte';
+	import PhoneField from '../PhoneField.svelte';
 	import WhatsappField from '../WhatsappField.svelte';
 	import ClientSearch from '../pedidos/ClientSearch.svelte';
 	import OrderLines from '../pedidos/OrderLines.svelte';
@@ -229,28 +231,29 @@
 			error={errorOf('client_id')}
 		/>
 
-		<Field label="Nombre" id="client-name" error={errorOf('client_name')}>
-			<Input
-				id="client-name"
-				placeholder="Ej. Postobón S.A."
-				aria-invalid={undefined !== errorOf('client_name')}
-				bind:value={draft.clientName}
-			/>
-		</Field>
+		<!-- Only «Cliente nuevo» warns of similar contacts: a picked one would find itself. -->
+		<NameField
+			id="client-name"
+			bind:value={draft.clientName}
+			bind:matches={draft.nameMatches}
+			placeholder="Ej. Postobón S.A."
+			error={errorOf('client_name')}
+			checksSimilar={'new' === draft.choice}
+		/>
 
 		<!-- Two side by side even on a phone; with the name a third, they'd be cut off. -->
 		<div class="field-row">
-			<Field label="Teléfono" id="phone" error={errorOf('client_phone')} hint={draft.phoneNote}>
-				<Input
-					id="phone"
-					inputmode="tel"
-					autocomplete="off"
-					placeholder="310 442 8890"
-					aria-invalid={undefined !== errorOf('client_phone')}
-					bind:value={draft.phone}
-					oninput={() => (draft.phoneNote = '')}
-				/>
-			</Field>
+			<PhoneField
+				bind:value={draft.phone}
+				bind:matches={draft.phoneMatches}
+				placeholder="310 442 8890"
+				autocomplete="off"
+				formats={false}
+				hint={draft.phoneNote}
+				error={errorOf('client_phone')}
+				checksSimilar={'new' === draft.choice}
+				ontype={() => (draft.phoneNote = '')}
+			/>
 			<WhatsappField
 				label="Usuario de WhatsApp"
 				bind:value={draft.whatsapp}

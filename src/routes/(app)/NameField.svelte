@@ -12,6 +12,7 @@
 		/** What it posts as; none when the form posts its own payload. */
 		name?: string;
 		label?: string;
+		placeholder?: string;
 		error?: string;
 		required?: boolean;
 		/** Off on an edit screen, or while a picked contact's name shows: only a new one is checked. */
@@ -26,6 +27,7 @@
 		id = 'full_name',
 		name,
 		label = 'Nombre',
+		placeholder = 'Ej. Luz Marina Restrepo',
 		error,
 		required = false,
 		checksSimilar = true,
@@ -48,7 +50,7 @@
 		{id}
 		{name}
 		bind:value
-		placeholder="Ej. Luz Marina Restrepo"
+		{placeholder}
 		aria-invalid={undefined !== error}
 		{required}
 		onblur={check}

@@ -91,6 +91,22 @@ const ANA: ClientCandidate = {
 
 const NOTE = 'Cambió al escoger a Ana Restrepo.';
 
+const SIMILAR = [{ id: 7, fullName: 'Ana María Restrepo' }];
+
+test("picking a client drops «Cliente nuevo»'s similar-contact warnings", () => {
+	const draft = typedDraft({ choice: 'new', nameMatches: SIMILAR, phoneMatches: SIMILAR });
+	const { draft: picked } = pickClient(draft, ANA, null);
+	expect(picked.nameMatches).toEqual([]);
+	expect(picked.phoneMatches).toEqual([]);
+});
+
+test('«Cliente nuevo» starts with no similar-contact warnings, even after an earlier one', () => {
+	const draft = typedDraft({ choice: 'new', nameMatches: SIMILAR, phoneMatches: SIMILAR });
+	const { draft: blanked } = pickNewClient(draft, null);
+	expect(blanked.nameMatches).toEqual([]);
+	expect(blanked.phoneMatches).toEqual([]);
+});
+
 test('picking a client fills its name, phone, username and the place, noting what changed', () => {
 	const draft = typedDraft({ choice: 31, picked: ANA, phone: '300 111 2233' });
 	const place = { address1: 'Hacienda Fizebad', address2: '' };
@@ -200,7 +216,9 @@ test("an order's draft: its client as its snapshot, its lines, its money as type
 		observations: 'Portería 3',
 		phoneNote: '',
 		whatsappNote: '',
-		addressNote: ''
+		addressNote: '',
+		nameMatches: [],
+		phoneMatches: []
 	});
 });
 

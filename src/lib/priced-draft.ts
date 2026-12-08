@@ -8,7 +8,7 @@ import {
 	roundedDiscountPercent,
 	type OrderTotals
 } from '$lib/orders';
-import type { ClientCandidate } from '$lib/server/services/contacts';
+import type { ClientCandidate, ContactMatch } from '$lib/server/services/contacts';
 import type { ClientAttributes, OrderItem } from '$lib/server/services/priced-documents';
 
 // The state the order and quote forms share: the client, the lines, the totals and what gets
@@ -66,6 +66,9 @@ export type PricedDraft = {
 	phoneNote: string;
 	whatsappNote: string;
 	addressNote: string;
+	/** «Cliente nuevo»'s similar contacts, under its name and its phone; a pick drops them. */
+	nameMatches: ContactMatch[];
+	phoneMatches: ContactMatch[];
 };
 
 /** A new document: no client, no lines, billed for one day. */
@@ -84,7 +87,9 @@ export function emptyDraft(): PricedDraft {
 		observations: '',
 		phoneNote: '',
 		whatsappNote: '',
-		addressNote: ''
+		addressNote: '',
+		nameMatches: [],
+		phoneMatches: []
 	};
 }
 
@@ -185,7 +190,9 @@ export function pickClient(
 		phoneNote: phone === draft.phone ? '' : note,
 		whatsapp,
 		whatsappNote: whatsapp === draft.whatsapp ? '' : note,
-		addressNote: ''
+		addressNote: '',
+		nameMatches: [],
+		phoneMatches: []
 	};
 	if (null === place || null === candidate.address1) {
 		return { draft: picked };
@@ -198,7 +205,13 @@ export function pickClient(
 /** «Cliente nuevo» starts blank: name, phone, username, and the place when there's one. */
 export function pickNewClient(draft: PricedDraft, place: Place | null): PickedClient {
 	const blank = { clientName: '', phone: '', whatsapp: '' };
-	const notes = { phoneNote: '', whatsappNote: '', addressNote: '' };
+	const notes = {
+		phoneNote: '',
+		whatsappNote: '',
+		addressNote: '',
+		nameMatches: [],
+		phoneMatches: []
+	};
 	const blanked = { draft: { ...draft, ...blank, ...notes } };
 	return null === place ? blanked : { ...blanked, place: { address1: '', address2: '' } };
 }
