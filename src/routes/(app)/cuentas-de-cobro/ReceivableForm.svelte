@@ -64,7 +64,7 @@
 	{#if null === client.documentId}
 		<!-- Leads to the client's contact, so it's fixed there instead of created again. -->
 		<Notice tone="warning">
-			⚠ <a href={resolve('/(app)/contactos/[id]', { id: String(client.id) })}
+			⚠ <a href={resolve('/(app)/contactos/[id]', { id: String(client.contactId) })}
 				>Este cliente no tiene cédula ni NIT</a
 			>: la cuenta de cobro sale sin documento.
 		</Notice>

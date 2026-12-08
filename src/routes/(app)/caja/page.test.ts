@@ -170,7 +170,7 @@ test('SALES opens the book without its totals or «Registrar»; the warehouse an
 	}
 });
 
-test('SALES never reads a payroll movement, even asking for its concept', async () => {
+test('SALES never reads a payroll movement; asking for its concept reads as the rest of the book', async () => {
 	const payroll = {
 		concept: 'PAYROLL',
 		payment_method: 'TRANSFER',
@@ -183,7 +183,15 @@ test('SALES never reads a payroll movement, even asking for its concept', async 
 	await db.batch(movementStatements(db, MANAGER, payroll));
 	const period = '?desde=2026-10-01&hasta=2026-10-31';
 	expect(await bookOf(period, SALES)).not.toContain('href="/caja/3"');
-	expect(await bookOf(`${period}&concepto=PAYROLL`, SALES)).not.toMatch(/href="\/caja\/\d/);
+	const asked = await bookOf(`${period}&concepto=PAYROLL`, SALES);
+	expect(asked).not.toContain('href="/caja/3"');
+	expect(asked).toContain('href="/caja/1"');
+	expect(selectedOf(asked)).toBe('Todos');
+	const joined = await bookOf(`${period}&concepto=PAYROLL,OTHER_INCOME`, SALES);
+	expect(joined).toContain('href="/caja/2"');
+	expect(joined).not.toMatch(/href="\/caja\/[13]"/);
+	expect(selectedOf(joined)).toBe('Otro ingreso');
+	expect(optionsOf(joined)).not.toContain('Pago de nómina + Otro ingreso');
 	expect(await bookOf(`${period}&concepto=PAYROLL`)).toContain('href="/caja/3"');
 	expect(optionsOf(await bookOf(period, SALES))).not.toContain('Pago de nómina');
 	expect(optionsOf(await bookOf(period))).toContain('Pago de nómina');

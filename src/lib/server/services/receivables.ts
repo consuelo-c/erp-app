@@ -378,7 +378,7 @@ const RECEIVABLE_BALANCE_SQL = `coalesce((select sum(${BALANCE_DUE_SQL}) from or
 	where receivable_id = receivables.id and status <> 'CANCELLED'), 0)`;
 
 export type ReceivableClient = {
-	/** The contact's id. */ id: number;
+	contactId: number;
 	name: string;
 	phone: string | null;
 	whatsapp: string | null;
@@ -459,7 +459,7 @@ async function findPayments(db: D1Database, id: number): Promise<ReceivablePayme
 
 function toClient(row: ClientRow): ReceivableClient {
 	return {
-		id: row.contact_id,
+		contactId: row.contact_id,
 		name: row.full_name,
 		phone: row.phone,
 		whatsapp: row.whatsapp,

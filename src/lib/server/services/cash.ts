@@ -1056,7 +1056,7 @@ const cashBookFiltersSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
 	// «Concepto»: one `?concepto=`, comma-separated, as a profit-and-loss line sums more than one;
-	// the old repeated form still read. In CASH_CONCEPTS' order.
+	// the old repeated form still read.
 	concepts: z
 		.preprocess(
 			(value) =>
@@ -1108,7 +1108,7 @@ function conceptField(concepts: CashConcept[], actor: Actor): ConceptField {
 		1 < concepts.length
 			? [{ value: selected, label: concepts.map((each) => CASH_CONCEPT_LABELS[each]).join(' + ') }]
 			: [];
-	const single = CASH_CONCEPTS.filter((concept) => readsPayroll(actor) || 'PAYROLL' !== concept)
+	const single = CASH_CONCEPTS.filter((concept) => readsConcept(actor, concept))
 		.map((concept) => ({ value: concept, label: CASH_CONCEPT_LABELS[concept] }))
 		.sort((left, right) => left.label.localeCompare(right.label, 'es'));
 	return { options: [{ value: '', label: 'Todos' }, ...joined, ...single], selected };
@@ -1132,8 +1132,6 @@ function textClause(pattern: string): Clause {
 }
 
 // One clause per filter, each narrowing on its own. No joins: the totals stay one SUM over the table.
-// A reader without the `payroll` policy never reads a PAYROLL movement, its offsets included: they
-// keep their original's concept.
 const CLAUSES: ((filters: CashBookFilters, actor: Actor) => Clause | null)[] = [
 	({ from, to }) => ({ sql: 'cash_movements.movement_date between ? and ?', params: [from, to] }),
 	({ concepts }) =>
@@ -1144,12 +1142,21 @@ const CLAUSES: ((filters: CashBookFilters, actor: Actor) => Clause | null)[] = [
 					params: concepts
 				},
 	({ text }) => (text ? textClause(containing(text)) : null),
-	(_, actor) =>
-		readsPayroll(actor) ? null : { sql: 'cash_movements.concept <> ?', params: ['PAYROLL'] }
+	(_, actor) => {
+		const hidden = CASH_CONCEPTS.filter((concept) => !readsConcept(actor, concept));
+		return 0 === hidden.length
+			? null
+			: {
+					sql: `cash_movements.concept not in (${hidden.map(() => '?').join(', ')})`,
+					params: hidden
+				};
+	}
 ];
 
-function readsPayroll(actor: Actor): boolean {
-	return hasAnyRole(actor, POLICIES.payroll);
+// A reader without the `payroll` policy never reads a PAYROLL movement, its offsets included: they
+// keep their original's concept. Nor is it offered or kept as a filter.
+function readsConcept(actor: Actor, concept: CashConcept): boolean {
+	return 'PAYROLL' !== concept || hasAnyRole(actor, POLICIES.payroll);
 }
 
 function whereClause(filters: CashBookFilters, actor: Actor): Clause {
@@ -1313,7 +1320,7 @@ export async function getMovement(
 ): Promise<MovementScreen | null> {
 	requireRole(actor, POLICIES.readsCashBook);
 	const movement = await findDetail(db, input);
-	if (null === movement || ('PAYROLL' === movement.concept && !readsPayroll(actor))) {
+	if (null === movement || !readsConcept(actor, movement.concept)) {
 		return null;
 	}
 	const [limits, edited, notes] = await Promise.all([
@@ -1446,7 +1453,12 @@ export async function getCashBook(
 	requireRole(actor, POLICIES.readsCashBook);
 	const month = getMonthRange(getTodaysDate());
 	const parsed = cashBookFiltersSchema.parse(input ?? {});
-	const filters = { ...parsed, from: parsed.from ?? month.start, to: parsed.to ?? month.end };
+	const filters = {
+		...parsed,
+		concepts: parsed.concepts.filter((concept) => readsConcept(actor, concept)),
+		from: parsed.from ?? month.start,
+		to: parsed.to ?? month.end
+	};
 	const where = whereClause(filters, actor);
 	const [entries, totals] = await Promise.all([
 		listEntries(db, where),
