@@ -64,7 +64,6 @@ export function countWorkedMinutes(day: Omit<DayPunches, 'workDate'>): number {
 	return listDayMinutes(day).length;
 }
 
-// Split, never parsed in a zone: a civil date's weekday is the same everywhere in UTC.
 function isSunday(workDate: string): boolean {
 	const [year, month, day] = workDate.split('-').map(Number);
 	return SUNDAY === new Date(Date.UTC(year, month - 1, day)).getUTCDay();

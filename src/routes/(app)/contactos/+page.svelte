@@ -164,7 +164,6 @@
 {/snippet}
 
 <style>
-	/* A native select list may ignore this style (macOS, phones). */
 	.banned {
 		font-weight: var(--weight-bold);
 	}

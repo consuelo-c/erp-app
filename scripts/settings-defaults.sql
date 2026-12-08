@@ -188,5 +188,5 @@ Toca «Marcar», revisa la hora y toca «Guardar». Marca cada una cuando pase: 
 
 Cuando la semana ya se pagó en la nómina, sus días no se pueden cambiar. Si hay un error en una semana pagada, avísale al Gerente.')
 )
-WHERE true -- Lets SQLite parse ON CONFLICT after a SELECT.
+WHERE true
 ON CONFLICT(key) DO NOTHING;

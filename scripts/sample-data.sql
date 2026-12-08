@@ -93,7 +93,7 @@ FROM (VALUES
 	('573189952074', 'Natalia Cardona', '43987125', '["BARISTA"]', '{}'),
 	('576045765100', 'Postobón S.A.', '890903939-5', '[]', '{}')
 ) AS sample
-WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
+WHERE true
 ON CONFLICT (document_id) DO NOTHING;
 
 INSERT INTO notes (entity_type, entity_id, body, created_at, created_by, updated_at, updated_by)
@@ -115,7 +115,7 @@ FROM (VALUES
 	(NULL, 'MayC47', 'Mayra Castaño', '@9TNB5WQE'),
 	('573014456720', 'DaniOspina', 'Daniela Ospina', '1040338912')
 ) AS sample
-WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
+WHERE true
 ON CONFLICT (document_id) DO NOTHING;
 
 INSERT INTO contacts (phone, full_name, document_id, labels, attributes, created_at, created_by, updated_at, updated_by)
@@ -127,7 +127,7 @@ FROM (VALUES
 	('573148092215', 'Luis Alberto Mejía', '71698342'),
 	('573005519648', 'Óscar Darío Restrepo', '1017224563')
 ) AS sample
-WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
+WHERE true
 ON CONFLICT (document_id) DO NOTHING;
 
 INSERT INTO employees (contact_id, attributes, created_at, created_by, updated_at, updated_by)
@@ -139,7 +139,7 @@ FROM (VALUES
 	('71698342', '{"monthly_salary":1900000,"position":"Conductor","salary_bank_account":"Davivienda ahorros 0570 1946 2208","employment":[{"start":"2020-09-14","end":null}]}'),
 	('1017224563', '{"monthly_salary":1750905,"position":"Auxiliar de bodega","salary_bank_account":"Nequi 300 551 9648","employment":[{"start":"2024-03-04","end":"2026-06-30"}]}')
 ) AS sample
-WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
+WHERE true
 ON CONFLICT (contact_id) DO NOTHING;
 
 INSERT INTO users (username, roles, employee_id, password_hash, password_salt, password_iterations, created_at, created_by, updated_at, updated_by)
@@ -152,7 +152,7 @@ FROM (VALUES
 	('bodega', '["WAREHOUSE"]', '1128401956'),
 	('conductor', '["DRIVER"]', '71698342')
 ) AS sample
-WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
+WHERE true
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO timesheets (employee_id, work_date, morning_in, morning_out, afternoon_in, afternoon_out, created_at, created_by, updated_at, updated_by)
@@ -185,14 +185,14 @@ FROM (VALUES
 	('71698342', '2026-10-17', '07:00', '12:00', '14:00', '20:00'),
 	('71698342', '2026-10-18', '08:00', '12:00', NULL, NULL)
 ) AS sample
-WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
+WHERE true
 ON CONFLICT (employee_id, work_date) DO NOTHING;
 
 INSERT INTO receivables (id, client_id, issue_date, attributes, created_at, created_by, updated_at, updated_by)
 SELECT column1, contacts.id, column2, '{"payment_terms":"Contado"}', unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES (4794, '2026-10-13'), (4795, '2026-10-09'), (4796, '2026-10-14')) AS sample
 JOIN contacts ON contacts.document_id = '890903939-5'
-WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
+WHERE true
 ON CONFLICT (id) DO NOTHING;
 
 WITH venues (venue, address_1, address_2) AS (VALUES
@@ -418,7 +418,7 @@ SELECT
 FROM totalled
 JOIN contacts ON contacts.document_id = totalled.document_id
 JOIN venues ON venues.venue = totalled.venue
-WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
+WHERE true
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO notes (entity_type, entity_id, body, created_at, created_by, updated_at, updated_by)
@@ -594,5 +594,5 @@ SELECT
 	unixepoch(totalled.created_at), 'system', unixepoch(totalled.created_at), 'system'
 FROM totalled
 JOIN contacts ON contacts.document_id = totalled.document_id
-WHERE true -- SQLite reads ON CONFLICT after a SELECT only past a WHERE
+WHERE true
 ON CONFLICT DO NOTHING;

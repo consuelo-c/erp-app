@@ -22,7 +22,6 @@ export function createMemoryD1({ before }: { before?: string } = {}): {
 	for (const file of files) {
 		database.exec(readFileSync(`migrations/${file}`, 'utf8'));
 	}
-	// D1's batch is atomic, and each result carries `meta.last_row_id`.
 	const batch = async (statements: ReturnType<typeof statement>[]) => {
 		database.exec('begin');
 		try {

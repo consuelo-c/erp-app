@@ -2,7 +2,6 @@ import { createHmac, pbkdf2Sync, timingSafeEqual } from 'node:crypto';
 import { expect, test } from 'vitest';
 import { hashPassword, needsRehash, PASSWORD_ITERATIONS, verifyPassword } from './password';
 
-// Workers adds timingSafeEqual to crypto.subtle; Node doesn't, so the tests lend it node:crypto's.
 Object.assign(crypto.subtle, { timingSafeEqual });
 
 const PEPPER = 'test-pepper';

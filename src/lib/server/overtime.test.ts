@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { DEVICE_ZONES, inZone } from '$lib/test-zone';
 import { deriveOvertime, type DayPunches, type OvertimeParameters } from './overtime';
 
 const parameters: OvertimeParameters = {
@@ -127,3 +128,15 @@ test('the ordinary hours come from the parameters', () => {
 		nightOvertime: 120
 	});
 });
+
+test.each(DEVICE_ZONES)(
+	'a Sunday is a Sunday and a Saturday a Saturday in any server zone (%s)',
+	async (zone) => {
+		const sunday = day(SUNDAY, { morningIn: '09:00', morningOut: '15:00' });
+		const saturday = day(SATURDAY, { morningIn: '09:00', morningOut: '15:00' });
+		await inZone(zone, () => {
+			expect(deriveOvertime(sunday, false, parameters).daytimeHolidaySurcharge).toBe(360);
+			expect(deriveOvertime(saturday, false, parameters).daytimeHolidaySurcharge).toBe(0);
+		});
+	}
+);

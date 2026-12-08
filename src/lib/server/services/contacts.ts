@@ -506,7 +506,6 @@ export async function findWhatsappOwner(
 		.int()
 		.catch(0)
 		.parse(input.exceptId ?? 0);
-	// Usernames are ASCII, so nocase folds them whole.
 	const [owner] = await matchesWhere(db, 'whatsapp = ? collate nocase and id != ?', [
 		whatsapp,
 		exceptId
@@ -684,7 +683,6 @@ export async function listContacts(
 	const total = count?.total ?? 0;
 	const { page, pageCount, offset } = paginate(total, parsed.page, CONTACTS_PAGE_SIZE);
 	const filters = { ...parsed, page };
-	// NOCASE folds ASCII only, so «Ángela» sorts after Z.
 	const { results } = await db
 		.prepare(
 			`select contacts.id, full_name, phone, contacts.whatsapp, labels, employees.id is not null as is_employee,

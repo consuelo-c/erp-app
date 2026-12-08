@@ -15,7 +15,6 @@ function escapeHtml(text: string): string {
 		.replaceAll('"', '&quot;');
 }
 
-// Browsers drop spaces, tabs and control characters from a URL before reading its scheme.
 function readScheme(href: string): string {
 	return href.replaceAll(/[\s\p{Cc}]/gu, '');
 }

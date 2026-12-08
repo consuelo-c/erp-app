@@ -1,5 +1,3 @@
-// Runs sequentially (--concurrent false in the hook) so formatters never race on the same file.
-// ESLint goes before Prettier: its fixes (the braces `curly` adds) come out unformatted.
 export default {
 	'*.{js,ts,svelte}': [
 		'eslint --fix --no-warn-ignored',

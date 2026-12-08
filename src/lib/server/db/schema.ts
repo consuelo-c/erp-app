@@ -23,9 +23,6 @@ export const settings = sqliteTable('settings', {
 	...auditColumns
 });
 
-// Drizzle can't express triggers, so the initial migration appends two by hand that
-// abort any UPDATE or DELETE: re-add them whenever a migration recreates the table (drizzle does, to
-// add a CHECK).
 export const events = sqliteTable(
 	'events',
 	{
@@ -212,7 +209,6 @@ export const orders = sqliteTable(
 			'orders_status',
 			sql`${table.status} IN ('CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP', 'COMPLETED', 'CANCELLED')`
 		),
-		// coalesce: a missing method makes json_extract NULL, and a CHECK that evaluates to NULL passes.
 		check(
 			'orders_delivery_method',
 			sql`coalesce(json_extract(${table.deliveryAttributes}, '$.method'), '') IN ('COMPANY_DELIVERY', 'CLIENT_PICKUP', 'EXTERNAL_CARRIER')`

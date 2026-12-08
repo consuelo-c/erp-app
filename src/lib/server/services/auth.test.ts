@@ -6,7 +6,6 @@ import { ADMIN, createFixture, TEST_PASSWORD, TEST_PEPPER } from '../db/fixture'
 import { logIn, logOut, SESSION_SECONDS, validateSession } from './auth';
 import { deactivateLogin } from './logins';
 
-// Workers adds timingSafeEqual to crypto.subtle; Node doesn't, so the tests lend it node:crypto's.
 Object.assign(crypto.subtle, { timingSafeEqual });
 
 const secrets = { pepper: TEST_PEPPER, adminPassword: 'clave-admin' };
