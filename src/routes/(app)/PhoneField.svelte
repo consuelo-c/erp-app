@@ -18,6 +18,9 @@
 		/** The hint when there's no warning. */
 		hint?: string;
 		placeholder?: string;
+		/** Off where a valid phone stays as typed once left, as on the order and quote forms. */
+		formats?: boolean;
+		autocomplete?: 'off';
 		/** Off on an edit screen, or while a picked contact's phone shows: only a new one is checked. */
 		checksSimilar?: boolean;
 		/** The contacts the warning lists. */
@@ -33,6 +36,8 @@
 		error,
 		hint,
 		placeholder = 'Ej. 310 442 8890',
+		formats = true,
+		autocomplete,
 		checksSimilar = true,
 		matches = $bindable([]),
 		ontype
@@ -44,7 +49,9 @@
 			matches = [];
 			return;
 		}
-		value = formatPhone(phone);
+		if (formats) {
+			value = formatPhone(phone);
+		}
 		const typed = value;
 		const found = checksSimilar ? await findSimilar('telefono', phone) : [];
 		// Typed again while asking: that answer is stale.
@@ -62,6 +69,7 @@
 		inputmode="tel"
 		bind:value
 		{placeholder}
+		{autocomplete}
 		aria-invalid={undefined !== error}
 		onblur={tidyAndCheck}
 		oninput={() => {

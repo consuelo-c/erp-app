@@ -57,6 +57,8 @@
 		Shortage
 	} from '$lib/server/services/orders';
 	import type { QuoteConversion } from '$lib/server/services/quotes';
+	import NameField from '../NameField.svelte';
+	import PhoneField from '../PhoneField.svelte';
 	import WhatsappField from '../WhatsappField.svelte';
 	import ClientSearch from './ClientSearch.svelte';
 	import OrderLines from './OrderLines.svelte';
@@ -521,25 +523,25 @@
 		/>
 
 		<div class="field-row field-row--stack">
-			<Field label="Nombre" id="client-name" error={errorOf('client_name')}>
-				<Input
-					id="client-name"
-					placeholder="Ej. Luz Marina Restrepo"
-					aria-invalid={undefined !== errorOf('client_name')}
-					bind:value={draft.clientName}
-				/>
-			</Field>
-			<Field label="Teléfono" id="phone" error={errorOf('client_phone')} hint={draft.phoneNote}>
-				<Input
-					id="phone"
-					inputmode="tel"
-					autocomplete="off"
-					placeholder="310 442 8890"
-					aria-invalid={undefined !== errorOf('client_phone')}
-					bind:value={draft.phone}
-					oninput={() => (draft.phoneNote = '')}
-				/>
-			</Field>
+			<!-- Only «Cliente nuevo» warns of similar contacts: a picked one would find itself. -->
+			<NameField
+				id="client-name"
+				bind:value={draft.clientName}
+				bind:matches={draft.nameMatches}
+				error={errorOf('client_name')}
+				checksSimilar={'new' === draft.choice}
+			/>
+			<PhoneField
+				bind:value={draft.phone}
+				bind:matches={draft.phoneMatches}
+				placeholder="310 442 8890"
+				autocomplete="off"
+				formats={false}
+				hint={draft.phoneNote}
+				error={errorOf('client_phone')}
+				checksSimilar={'new' === draft.choice}
+				ontype={() => (draft.phoneNote = '')}
+			/>
 			<WhatsappField
 				label="Usuario de WhatsApp"
 				bind:value={draft.whatsapp}
