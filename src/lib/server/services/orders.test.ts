@@ -1745,7 +1745,7 @@ test.each(['INSTALLMENT', 'SECURITY_DEPOSIT', 'INSTALLMENT_REFUND'])(
 	}
 );
 
-test('the entry offers «Pago» while there is a balance, the deposit until complete, its return while one is held, money out to the manager', async () => {
+test('the entry offers «Pago» while there is a balance, the deposit until received, its return while one is held, money out to the manager', async () => {
 	const id = await create();
 	const offeredTo = async (actor: Actor) => offeredPaymentConcepts(await detail(id), actor);
 	expect(await offeredTo(SALES)).toEqual(['INSTALLMENT', 'SECURITY_DEPOSIT']);
@@ -1761,8 +1761,8 @@ test('the entry offers «Pago» while there is a balance, the deposit until comp
 	expect(await offeredTo(SALES)).toEqual(['DEPOSIT_REFUND']);
 	expect(await offeredTo(MANAGER)).toEqual(['INSTALLMENT_REFUND', 'DEPOSIT_REFUND']);
 	await recordPayment(id, { concept: 'DEPOSIT_REFUND', amount: String(depositAmount) }, SALES);
-	expect(await offeredTo(SALES)).toEqual(['SECURITY_DEPOSIT']);
-	expect(await offeredTo(MANAGER)).toEqual(['SECURITY_DEPOSIT', 'INSTALLMENT_REFUND']);
+	expect(await offeredTo(SALES)).toEqual([]);
+	expect(await offeredTo(MANAGER)).toEqual(['INSTALLMENT_REFUND']);
 });
 
 test('Sales gives the deposit back from the office in parts, by transfer or in cash, never more than held', async () => {
@@ -1847,6 +1847,17 @@ test('Despachos offers «Pago» and the deposit on the road, and the deposit bac
 	expect(await offered(atPickup)).toEqual(['INSTALLMENT', 'DEPOSIT_REFUND', 'DAMAGE_CHARGE']);
 	await bill(atPickup);
 	expect(await offered(atPickup)).toEqual([]);
+});
+
+test('after the deposit is returned, neither the office nor Despachos offers it again', async () => {
+	const id = await create({ status: 'OUT_FOR_PICKUP' });
+	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
+	await recordPayment(id, { concept: 'DEPOSIT_REFUND', amount: '200.000' }, SALES);
+	const order = await detail(id);
+	expect(order.depositHeld).toBe(0);
+	expect(order.money.concepts.SECURITY_DEPOSIT.pending).toBe(0);
+	expect(offeredPaymentConcepts(order, SALES)).not.toContain('SECURITY_DEPOSIT');
+	expect(getDespachosPaymentEntry(order, DRIVER).concepts).toEqual(['INSTALLMENT']);
 });
 
 test('in Despachos the office gets the on-the-road set too', async () => {

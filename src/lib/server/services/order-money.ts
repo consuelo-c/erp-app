@@ -23,6 +23,13 @@ const DEPOSIT_HELD_SQL = `coalesce((select sum(amount) from cash_movements
 	and concept in ('SECURITY_DEPOSIT', 'DEPOSIT_REFUND')), 0)`;
 
 /**
+ * Every deposit the client ever left, offsets included: what's still to receive is measured against
+ * it, so a deposit given back or kept by a damage charge isn't owed again.
+ */
+const DEPOSIT_RECEIVED_SQL = `coalesce((select sum(amount) from cash_movements
+	where entity_type = 'ORDER' and entity_id = orders.id and concept = 'SECURITY_DEPOSIT'), 0)`;
+
+/**
  * «Cobrado por novedades»: the damage charges' net, offsets included. Apart from the rental's money:
  * never in Pagado, Saldo or what the client is owed. A charge kept from the deposit already lowered
  * the deposit held through its paired refund.
@@ -36,6 +43,7 @@ export type MoneyFigures = {
 	netInstallments: number;
 	depositAgreed: number;
 	depositHeld: number;
+	depositReceived: number;
 	damageCharged: number;
 	status: OrderStatus;
 	receivableId: number | null;
@@ -45,6 +53,7 @@ export type MoneyFigures = {
 /** Over the order's id: its money figures, a row per order. */
 const MONEY_FIGURES_SQL = `select order_total as orderTotal, ${NET_INSTALLMENTS_SQL} as netInstallments,
 	deposit_amount as depositAgreed, ${DEPOSIT_HELD_SQL} as depositHeld,
+	${DEPOSIT_RECEIVED_SQL} as depositReceived,
 	${DAMAGE_CHARGED_SQL} as damageCharged, status, receivable_id as receivableId,
 	has_incident as hasIncident
 	from orders where id = ?`;
@@ -61,15 +70,15 @@ export async function readMoneyFigures(
 	return null === row ? null : { ...row, hasIncident: 1 === row.hasIncident };
 }
 
-// Which figure each of the order's concepts adds to, as the sums above read them; the rest none.
-const FIGURE_OF_CONCEPT: Partial<
-	Record<OrderPaymentConcept, 'netInstallments' | 'depositHeld' | 'damageCharged'>
-> = {
-	INSTALLMENT: 'netInstallments',
-	INSTALLMENT_REFUND: 'netInstallments',
-	SECURITY_DEPOSIT: 'depositHeld',
-	DEPOSIT_REFUND: 'depositHeld',
-	DAMAGE_CHARGE: 'damageCharged'
+type Figure = 'netInstallments' | 'depositHeld' | 'depositReceived' | 'damageCharged';
+
+// Which figures each of the order's concepts adds to, as the sums above read them; the rest none.
+const FIGURES_OF_CONCEPT: Partial<Record<OrderPaymentConcept, readonly Figure[]>> = {
+	INSTALLMENT: ['netInstallments'],
+	INSTALLMENT_REFUND: ['netInstallments'],
+	SECURITY_DEPOSIT: ['depositHeld', 'depositReceived'],
+	DEPOSIT_REFUND: ['depositHeld'],
+	DAMAGE_CHARGE: ['damageCharged']
 };
 
 /**
@@ -80,10 +89,11 @@ export function withoutMovement(
 	figures: MoneyFigures,
 	movement: { concept: OrderPaymentConcept; amount: number }
 ): MoneyFigures {
-	const figure = FIGURE_OF_CONCEPT[movement.concept];
-	return undefined === figure
-		? figures
-		: { ...figures, [figure]: figures[figure] - movement.amount };
+	const without = { ...figures };
+	for (const figure of FIGURES_OF_CONCEPT[movement.concept] ?? []) {
+		without[figure] -= movement.amount;
+	}
+	return without;
 }
 
 /** The order's money statement, the only reading of its money; null for a missing order. */
@@ -212,7 +222,7 @@ function movingConcepts(
 ): Omit<StatementConcepts, 'CANCELLATION_FEE' | 'DAMAGE_CHARGE'> {
 	const { netInstallments: paid, depositHeld } = figures;
 	const balanceMessage = `Supera el saldo del pedido (${formatBalance(balance)}).`;
-	const depositPending = Math.max(0, figures.depositAgreed - depositHeld);
+	const depositPending = Math.max(0, figures.depositAgreed - figures.depositReceived);
 	return {
 		INSTALLMENT: {
 			...limited(Math.max(0, balance), balance, balanceMessage),
