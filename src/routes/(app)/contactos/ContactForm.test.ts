@@ -2,6 +2,7 @@ import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import type { ContactLabel } from '$lib/contact-labels';
 import type { Contact } from '$lib/server/services/contacts';
+import ContactMatches from '../ContactMatches.svelte';
 import NameField from '../NameField.svelte';
 import PhoneField from '../PhoneField.svelte';
 import ContactForm from './ContactForm.svelte';
@@ -111,12 +112,11 @@ const matches = [
 ];
 const AFTER = 'Si es el mismo cliente, ábrelo y edítalo en vez de crear otro.';
 
-test('«Nombre» warns of the contacts with a similar name, each a link opening in a new tab', () => {
+test('«Nombre» warns of the contacts with a similar name, each a link opening in the same tab', () => {
 	const body = render(NameField, { props: { value: 'Luz Restrepo', matches } }).body;
 	expect(body).toContain('Ya hay contactos con un nombre parecido:');
-	expect(body).toMatch(
-		/<a[^>]*href="\/contactos\/7"[^>]*target="_blank"[^>]*>Luz Marina Restrepo<\/a>/
-	);
+	expect(body).toMatch(/<a[^>]*href="\/contactos\/7"[^>]*>Luz Marina Restrepo<\/a>/);
+	expect(body).not.toContain('target="_blank"');
 	expect(body).toMatch(/<a[^>]*href="\/contactos\/9"[^>]*>Luz Restrepo Arango<\/a>/);
 	expect(body).toContain(AFTER);
 });
@@ -125,10 +125,21 @@ test('«Teléfono» warns of the contacts with that phone, in place of its hint'
 	const hint = 'Si es de otro país, escríbelo con + y el indicativo: +13055550142.';
 	const warned = render(PhoneField, { props: { value: '310 442 8890', hint, matches } }).body;
 	expect(warned).toContain('Este teléfono ya lo tiene:');
-	expect(warned).toMatch(/<a[^>]*href="\/contactos\/7"[^>]*target="_blank"/);
+	expect(warned).toMatch(/<a[^>]*href="\/contactos\/7"/);
+	expect(warned).not.toContain('target="_blank"');
 	expect(warned).toContain(AFTER);
 	expect(warned).not.toContain(hint);
 	expect(render(PhoneField, { props: { value: '', hint } }).body).toContain(hint);
+});
+
+test("the WhatsApp owner's warning reads as the name and phone ones: sentence, link, advice", () => {
+	const body = render(ContactMatches, {
+		props: { heading: 'Otro contacto ya tiene este usuario:', matches: [matches[0]] }
+	}).body;
+	expect(body).toMatch(
+		/Otro contacto ya tiene este usuario:[\s\S]*<a[^>]*href="\/contactos\/7"[^>]*>Luz Marina Restrepo<\/a>[\s\S]*Si es el mismo cliente/
+	);
+	expect(body).not.toContain('target="_blank"');
 });
 
 test('a field that does not check, as on an edit screen, never warns', () => {
