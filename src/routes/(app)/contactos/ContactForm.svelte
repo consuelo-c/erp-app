@@ -149,7 +149,12 @@
 		error={errorOf('phone')}
 		checksSimilar={null === contact}
 	/>
-	<WhatsappField bind:value={whatsapp} exceptId={contact?.id ?? null} error={errorOf('whatsapp')} />
+	<WhatsappField
+		bind:value={whatsapp}
+		exceptId={contact?.id ?? null}
+		creating={null === contact}
+		error={errorOf('whatsapp')}
+	/>
 	<Field label="Correo (opcional)" id="email" error={errorOf('email')}>
 		<Input
 			id="email"
