@@ -378,6 +378,7 @@ const RECEIVABLE_BALANCE_SQL = `coalesce((select sum(${BALANCE_DUE_SQL}) from or
 	where receivable_id = receivables.id and status <> 'CANCELLED'), 0)`;
 
 export type ReceivableClient = {
+	/** The contact's id. */ id: number;
 	name: string;
 	phone: string | null;
 	whatsapp: string | null;
@@ -398,6 +399,7 @@ export type ReceivableDetail = {
 };
 
 type ClientRow = {
+	contact_id: number;
 	full_name: string;
 	phone: string | null;
 	whatsapp: string | null;
@@ -418,7 +420,7 @@ type DetailRow = ClientRow & {
 async function findDetailRow(db: D1Database, id: number): Promise<DetailRow | null> {
 	return db
 		.prepare(
-			`select receivables.id, issue_date, receivables.attributes, full_name, phone, whatsapp, document_id,
+			`select receivables.id, issue_date, receivables.attributes, contacts.id as contact_id, full_name, phone, whatsapp, document_id,
 			contacts.attributes as contact_attributes,
 			${RECEIVABLE_TOTAL_SQL} as total, ${RECEIVABLE_PAID_SQL} as paid,
 			${RECEIVABLE_BALANCE_SQL} as balance, ${RECEIVABLE_VOID_SQL} as is_void
@@ -457,6 +459,7 @@ async function findPayments(db: D1Database, id: number): Promise<ReceivablePayme
 
 function toClient(row: ClientRow): ReceivableClient {
 	return {
+		id: row.contact_id,
 		name: row.full_name,
 		phone: row.phone,
 		whatsapp: row.whatsapp,
@@ -584,7 +587,9 @@ export type ReceivableForm = {
 
 async function findClient(db: D1Database, clientId: number): Promise<ReceivableClient> {
 	const row = await db
-		.prepare('select full_name, phone, whatsapp, document_id from contacts where id = ?')
+		.prepare(
+			'select id as contact_id, full_name, phone, whatsapp, document_id from contacts where id = ?'
+		)
 		.bind(clientId)
 		.first<ClientRow>();
 	if (null === row) {

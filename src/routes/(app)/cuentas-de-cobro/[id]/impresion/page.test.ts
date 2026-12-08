@@ -28,6 +28,7 @@ const base: ReceivablePrintout = {
 	issueDate: '2026-10-13',
 	paymentTerms: 'Contado',
 	client: {
+		id: 7,
 		name: 'Postobón S.A.',
 		phone: '576045765100',
 		whatsapp: null,
