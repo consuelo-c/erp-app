@@ -40,3 +40,21 @@ export function createMemoryD1({ before }: { before?: string } = {}): {
 	const db = { prepare: (sql: string) => statement(database, sql), batch };
 	return { db: db as unknown as D1Database, database };
 }
+
+export async function countStatements(
+	db: D1Database,
+	read: () => Promise<unknown>
+): Promise<number> {
+	const prepare = db.prepare;
+	let count = 0;
+	db.prepare = (sql: string) => {
+		count += 1;
+		return prepare.call(db, sql);
+	};
+	try {
+		await read();
+	} finally {
+		db.prepare = prepare;
+	}
+	return count;
+}

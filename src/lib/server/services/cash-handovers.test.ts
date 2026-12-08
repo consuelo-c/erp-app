@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Role } from '$lib/roles';
 import { ROLE_REFUSED, type Actor } from '../actor';
 import { ADMIN, createFixture, MANAGER, TEST_PASSWORD, TEST_PEPPER } from '../db/fixture';
+import { countStatements } from '../db/memory-d1';
 import { editMovement, getMovement, recordMovement, recordOffset } from './cash';
 import {
 	getCashStatement,
@@ -843,4 +844,18 @@ test('a cuadre closes the tab to edits as an entrega does', async () => {
 		errors: { amount: expect.stringMatching(HANDED_OVER) }
 	});
 	expect(await tieneOf(driver)).toBe(680000);
+});
+
+test('the summary and the people with a tab read in as many statements for one holder as for three', async () => {
+	await collect(driver, await onTheRoad());
+	await addHandover({ person: driver, amount: 80000, date: '2026-11-18' });
+	const read = () => Promise.all([listHoldingPeople(db, MANAGER), listPeopleWithTab(db, MANAGER)]);
+	const forOne = await countStatements(db, read);
+	for (const name of ['Ana Restrepo', 'Diego Arango']) {
+		const holder = await fixture.employee({ roles: ['SALES'], full_name: name });
+		await depositCollected(holder);
+		await addHandover({ person: holder, amount: 10000, date: '2026-11-19' });
+	}
+	expect((await listHoldingPeople(db, MANAGER)).people).toHaveLength(3);
+	expect(await countStatements(db, read)).toBe(forOne);
 });

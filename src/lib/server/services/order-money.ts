@@ -36,18 +36,41 @@ const MONEY_FIGURES_SQL = `select order_total as orderTotal, ${NET_INSTALLMENTS_
 	deposit_amount as depositAgreed, ${DEPOSIT_HELD_SQL} as depositHeld,
 	${DEPOSIT_RECEIVED_SQL} as depositReceived,
 	${DAMAGE_CHARGED_SQL} as damageCharged, status, receivable_id as receivableId,
-	has_incident as hasIncident
-	from orders where id = ?`;
+	has_incident as hasIncident, id as orderId
+	from orders where id in (select value from json_each(?))`;
+
+type FiguresRow = Omit<MoneyFigures, 'hasIncident'> & { hasIncident: number; orderId: number };
+
+function toFigures(row: FiguresRow): MoneyFigures {
+	return {
+		orderTotal: row.orderTotal,
+		netInstallments: row.netInstallments,
+		depositAgreed: row.depositAgreed,
+		depositHeld: row.depositHeld,
+		depositReceived: row.depositReceived,
+		damageCharged: row.damageCharged,
+		status: row.status,
+		receivableId: row.receivableId,
+		hasIncident: 1 === row.hasIncident
+	};
+}
 
 export async function readMoneyFigures(
 	db: D1Database,
 	orderId: number
 ): Promise<MoneyFigures | null> {
-	const row = await db
+	return (await readMoneyFiguresOf(db, [orderId])).get(orderId) ?? null;
+}
+
+export async function readMoneyFiguresOf(
+	db: D1Database,
+	orderIds: number[]
+): Promise<Map<number, MoneyFigures>> {
+	const { results } = await db
 		.prepare(MONEY_FIGURES_SQL)
-		.bind(orderId)
-		.first<Omit<MoneyFigures, 'hasIncident'> & { hasIncident: number }>();
-	return null === row ? null : { ...row, hasIncident: 1 === row.hasIncident };
+		.bind(JSON.stringify(orderIds))
+		.all<FiguresRow>();
+	return new Map(results.map((row) => [row.orderId, toFigures(row)]));
 }
 
 type Figure = 'netInstallments' | 'depositHeld' | 'depositReceived' | 'damageCharged';

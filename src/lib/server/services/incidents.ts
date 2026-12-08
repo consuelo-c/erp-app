@@ -294,26 +294,79 @@ export async function listIncidents(
 		.prepare('select * from incidents where order_id = ? order by id desc')
 		.bind(orderId)
 		.all<IncidentRow>();
-	return Promise.all(
-		results.map(async (row) => ({
-			...toIncident(row),
-			reversalBlock: 'ACTIVE' === row.status ? await reversalBlock(db, row) : null,
-			isFrozen: isFrozen(row),
-			isReportedByActor: isReporter(row, actor),
-			...rightsOf(row, actor)
+	const blocks = await reversalBlocks(db, results.filter(isActive));
+	return results.map((row) => ({
+		...toIncident(row),
+		reversalBlock: blocks.get(row.id) ?? null,
+		isFrozen: isFrozen(row),
+		isReportedByActor: isReporter(row, actor),
+		...rightsOf(row, actor)
+	}));
+}
+
+function isActive(row: IncidentRow): boolean {
+	return 'ACTIVE' === row.status;
+}
+
+function subtractedItems(row: IncidentRow): IncidentItem[] {
+	return toIncident(row).items.filter((item) => SUBTRACTING.includes(item.outcome));
+}
+
+function blockMessage(items: IncidentItem[], fixed: number | undefined): string | null {
+	const name = items.find((item) => item.product_id === fixed)?.name;
+	return undefined === name ? null : `Un conteo aprobado después ya fijó ${name}`;
+}
+
+async function reversalBlocks(
+	db: D1Database,
+	rows: IncidentRow[]
+): Promise<Map<number, string | null>> {
+	const subtracted = rows.map((row) => ({ incidentId: row.id, items: subtractedItems(row) }));
+	const fixed = await firstFixedProducts(
+		db,
+		subtracted.map(({ incidentId, items }) => ({
+			incidentId,
+			productIds: items.map((item) => item.product_id)
 		}))
+	);
+	return new Map(
+		subtracted.map(({ incidentId, items }) => [
+			incidentId,
+			blockMessage(items, fixed.get(incidentId))
+		])
 	);
 }
 
 async function reversalBlock(db: D1Database, row: IncidentRow): Promise<string | null> {
-	const subtracted = toIncident(row).items.filter((item) => SUBTRACTING.includes(item.outcome));
-	const fixed = await firstFixedProduct(
-		db,
-		row.id,
-		subtracted.map((item) => item.product_id)
+	return (await reversalBlocks(db, [row])).get(row.id) ?? null;
+}
+
+type FixedProductQuestion = { incidentId: number; productIds: number[] };
+
+async function firstFixedProducts(
+	db: D1Database,
+	questions: FixedProductQuestion[]
+): Promise<Map<number, number>> {
+	const asked = questions.filter((question) => 0 < question.productIds.length);
+	if (0 === asked.length) {
+		return new Map();
+	}
+	const { results } = await db
+		.prepare(
+			`select question.incident_id, (select json_extract(item.value, '$.product_id')
+				from inventory_counts join events on events.entity_type = 'INVENTORY_COUNT' and events.entity_id = inventory_counts.id and events.action = 'APPROVED', json_each(inventory_counts.inventory_items) as item
+				where inventory_counts.status = 'APPROVED' and json_extract(item.value, '$.applied') = 1
+				and json_extract(item.value, '$.product_id') in (select value from json_each(question.product_ids))
+				and events.id > (select id from events where entity_type = 'INCIDENT' and entity_id = question.incident_id and action = 'CREATED')
+				limit 1) as product_id
+			from (select json_extract(value, '$.incidentId') as incident_id,
+				json_extract(value, '$.productIds') as product_ids from json_each(?1)) as question`
+		)
+		.bind(JSON.stringify(asked))
+		.all<{ incident_id: number; product_id: number | null }>();
+	return new Map(
+		results.flatMap((row) => (null === row.product_id ? [] : [[row.incident_id, row.product_id]]))
 	);
-	const name = subtracted.find((item) => item.product_id === fixed)?.name;
-	return undefined === name ? null : `Un conteo aprobado después ya fijó ${name}`;
 }
 
 async function firstFixedProduct(
@@ -321,21 +374,7 @@ async function firstFixedProduct(
 	incidentId: number,
 	productIds: number[]
 ): Promise<number | null> {
-	if (0 === productIds.length) {
-		return null;
-	}
-	const fixed = await db
-		.prepare(
-			`select json_extract(item.value, '$.product_id') as product_id
-			from inventory_counts join events on events.entity_type = 'INVENTORY_COUNT' and events.entity_id = inventory_counts.id and events.action = 'APPROVED', json_each(inventory_counts.inventory_items) as item
-			where inventory_counts.status = 'APPROVED' and json_extract(item.value, '$.applied') = 1
-			and json_extract(item.value, '$.product_id') in (select value from json_each(?1))
-			and events.id > (select id from events where entity_type = 'INCIDENT' and entity_id = ?2 and action = 'CREATED')
-			limit 1`
-		)
-		.bind(JSON.stringify(productIds), incidentId)
-		.first<{ product_id: number }>();
-	return fixed?.product_id ?? null;
+	return (await firstFixedProducts(db, [{ incidentId, productIds }])).get(incidentId) ?? null;
 }
 
 const incidentIdSchema = z.coerce.number().int().positive();

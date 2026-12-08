@@ -5,6 +5,7 @@ import type { Role } from '$lib/roles';
 import type { Actor } from '../actor';
 import type { SaveResult } from '../result';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
+import { countStatements } from '../db/memory-d1';
 import { getMovement, recordOffset } from './cash';
 import { getContact } from './contacts';
 import {
@@ -20,6 +21,7 @@ import {
 	getOrderBilling,
 	getOrderChange,
 	getOrderDetail,
+	getOrderDetails,
 	getOrderPrintout,
 	getOrderRequote,
 	getOrderTimeline,
@@ -3137,4 +3139,27 @@ test('an other-product line holds no stock: no availability, no shortage', async
 	expect(id).toEqual(expect.any(Number));
 	const availability = await getAvailability(db, { ...dates, product_ids: null }, SALES);
 	expect(availability.some(({ productId }) => productId < 0)).toBe(false);
+});
+
+test('the details of several orders read in as many statements as one, each as its own detail, the unknown left out', async () => {
+	const { parent, id: extensionId } = await deliveredWithExtension();
+	await fixture.payment(parent, { concept: 'INSTALLMENT', amount: '500.000' });
+	await fixture.payment(parent, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	await addNote(db, { subject: 'ORDER', id: parent, text: 'Llamar antes' }, SALES);
+	const cancelled = await create();
+	await fixture.payment(cancelled, { concept: 'INSTALLMENT', amount: '100.000' });
+	await cancelOrder(db, { id: cancelled, reason: 'El cliente aplazó el evento' }, SALES);
+	await addNote(db, { subject: 'ORDER', id: cancelled, text: 'Devolver el abono' }, SALES);
+	const forOne = await countStatements(db, () => getOrderDetails(db, [parent], SALES));
+	const ids = [parent, extensionId, cancelled, 9999];
+	expect(await countStatements(db, () => getOrderDetails(db, ids, SALES))).toBe(forOne);
+	const details = await getOrderDetails(db, ids, SALES);
+	expect([...details.keys()].sort()).toEqual([parent, extensionId, cancelled].sort());
+	for (const id of [parent, extensionId, cancelled]) {
+		expect(details.get(id)).toEqual(await getOrderDetail(db, id, SALES));
+	}
+	expect(details.get(parent)?.extensions).toHaveLength(1);
+	expect(details.get(parent)?.payments).toHaveLength(2);
+	expect(details.get(cancelled)?.cancellation).not.toBeNull();
+	expect(details.get(cancelled)?.notes).toHaveLength(1);
 });
