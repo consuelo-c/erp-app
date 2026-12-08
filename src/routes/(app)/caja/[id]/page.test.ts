@@ -3,7 +3,12 @@ import { withoutComments } from '$lib/test-html';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ADMIN, createFixture, MANAGER, SALES, WAREHOUSE, DRIVER } from '$lib/server/db/fixture';
-import { editMovement, getMovement, recordMovement } from '$lib/server/services/cash';
+import {
+	editMovement,
+	getMovement,
+	movementStatements,
+	recordMovement
+} from '$lib/server/services/cash';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -68,12 +73,6 @@ test("a blank nota is the dialog's message; a nota is changed by its author", as
 		status: 400,
 		data: { addNoteMessage: 'Escribe la nota' }
 	});
-	expect(await actions.agregarNota(eventFor({ text: 'Nota' }, { id: '9' }) as never)).toMatchObject(
-		{
-			status: 400,
-			data: { addNoteMessage: 'Ese movimiento no existe' }
-		}
-	);
 	await actions.agregarNota(eventFor({ text: 'Con IVA' }) as never);
 	const [note] = (await getMovement(db, 1, MANAGER))?.notes ?? [];
 	const changed = { note_id: String(note.id), text: 'Con IVA del 19%' };
@@ -157,4 +156,40 @@ test('SALES opens a movement and adds its notas, but never edits, offsets or pri
 	const payment = await screenOf(null, SALES, String(paymentId));
 	expect(payment).toContain(`href="/caja/comprobante?movimiento=${paymentId}"`);
 	expect(payment).toContain('Ver origen');
+});
+
+async function thrownBy(call: () => unknown): Promise<unknown> {
+	return Promise.resolve()
+		.then(call)
+		.catch((error: unknown) => error);
+}
+
+test("SALES never opens a payroll movement nor writes its notas: it's a 404, as a missing one", async () => {
+	const payroll = {
+		concept: 'PAYROLL',
+		payment_method: 'TRANSFER',
+		amount: -480000,
+		movement_date: '2026-10-17',
+		entity_type: 'PAYROLL_RUN',
+		entity_id: 1,
+		attributes: {}
+	} as const;
+	await db.batch(movementStatements(db, MANAGER, payroll));
+	await actions.agregarNota(eventFor({ text: 'Pagado' }, { id: '2' }) as never);
+	const [note] = (await getMovement(db, 2, MANAGER))?.notes ?? [];
+	const calls = [
+		() => load(eventFor({}, { user: SALES, id: '2' }) as never),
+		() => actions.agregarNota(eventFor({ text: 'Visto' }, { user: SALES, id: '2' }) as never),
+		() =>
+			actions.cambiarNota(
+				eventFor({ note_id: String(note.id), text: 'Otro' }, { user: SALES, id: '2' }) as never
+			),
+		() => actions.agregarNota(eventFor({ text: 'Nota' }, { id: '9' }) as never)
+	];
+	for (const call of calls) {
+		const thrown = await thrownBy(call);
+		expect(isHttpError(thrown, 404) && thrown.body.message).toBe('Ese movimiento no existe');
+	}
+	expect((await getMovement(db, 2, MANAGER))?.notes).toMatchObject([{ text: 'Pagado' }]);
+	expect(await screenOf(null, MANAGER, '2')).toContain('Pagado');
 });
