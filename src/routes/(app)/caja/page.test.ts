@@ -2,7 +2,7 @@ import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
-import { recordMovement } from '$lib/server/services/cash';
+import { movementStatements, recordMovement } from '$lib/server/services/cash';
 import { withoutComments } from '$lib/test-html';
 import * as route from './+page.server';
 import Page from './+page.svelte';
@@ -114,4 +114,21 @@ test('SALES opens the book without its totals or «Registrar»; the warehouse an
 			.catch((error: unknown) => error);
 		expect(isHttpError(thrown, 403)).toBe(true);
 	}
+});
+
+test('SALES never reads a payroll movement, even asking for its concept', async () => {
+	const payroll = {
+		concept: 'PAYROLL',
+		payment_method: 'TRANSFER',
+		amount: -480000,
+		movement_date: '2026-10-17',
+		entity_type: 'PAYROLL_RUN',
+		entity_id: 1,
+		attributes: {}
+	} as const;
+	await db.batch(movementStatements(db, MANAGER, payroll));
+	const period = '?desde=2026-10-01&hasta=2026-10-31';
+	expect(await bookOf(period, SALES)).not.toContain('href="/caja/3"');
+	expect(await bookOf(`${period}&concepto=PAYROLL`, SALES)).not.toMatch(/href="\/caja\/\d/);
+	expect(await bookOf(`${period}&concepto=PAYROLL`)).toContain('href="/caja/3"');
 });

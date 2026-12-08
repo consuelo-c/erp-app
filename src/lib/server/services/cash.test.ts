@@ -272,7 +272,7 @@ test('the three totals follow the filters, and net is in minus out', async () =>
 test('SALES opens the cash book without its totals; the warehouse and the driver never open it', async () => {
 	await seedBook();
 	const book = await getCashBook(db, {}, SALES);
-	expect(book.entries.map((entry) => entry.id)).toEqual([4, 3, 5, 1]);
+	expect(book.entries.map((entry) => entry.id)).toEqual([5, 1]);
 	expect(book.totals).toBeNull();
 	expect((await getCashBook(db, {}, ADMIN)).totals).not.toBeNull();
 	for (const role of ['WAREHOUSE', 'DRIVER'] as const) {
@@ -281,6 +281,25 @@ test('SALES opens the cash book without its totals; the warehouse and the driver
 			isHttpError(thrown, 403)
 		);
 	}
+});
+
+test('SALES never reads a PAYROLL movement nor its offset, whatever the concept asked', async () => {
+	await seedBook();
+	await recordOffset(
+		db,
+		{ reverses_id: '3', payment_method: 'TRANSFER', movement_date: '2026-10-21' },
+		MANAGER
+	);
+	expect((await getCashBook(db, {}, SALES)).entries.map((entry) => entry.id)).toEqual([5, 1]);
+	expect((await getCashBook(db, { concepts: 'PAYROLL' }, SALES)).entries).toEqual([]);
+	const manager = await getCashBook(db, { concepts: 'PAYROLL' }, MANAGER);
+	expect(manager.entries.map((entry) => entry.id)).toEqual([6, 4, 3]);
+	expect(manager.totals).toEqual({ inflow: 480000, outflow: 870000, net: -390000 });
+	expect((await getCashBook(db, { concepts: 'PAYROLL' }, ADMIN)).entries).toHaveLength(3);
+	expect(await getMovement(db, 3, SALES)).toBeNull();
+	expect(await getMovement(db, 6, SALES)).toBeNull();
+	expect(await getMovement(db, 5, SALES)).toMatchObject({ id: 5 });
+	expect(await getMovement(db, 6, MANAGER)).toMatchObject({ id: 6, concept: 'PAYROLL' });
 });
 
 test("SALES opens a movement's detail, but edits, offsets and prints a standalone one's receipt only as the manager does", async () => {

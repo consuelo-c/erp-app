@@ -1107,7 +1107,9 @@ function textClause(pattern: string): Clause {
 }
 
 // One clause per filter, each narrowing on its own. No joins: the totals stay one SUM over the table.
-const CLAUSES: ((filters: CashBookFilters) => Clause | null)[] = [
+// A reader without the `payroll` policy never reads a PAYROLL movement, its offsets included: they
+// keep their original's concept.
+const CLAUSES: ((filters: CashBookFilters, actor: Actor) => Clause | null)[] = [
 	({ from, to }) => ({ sql: 'cash_movements.movement_date between ? and ?', params: [from, to] }),
 	({ concepts }) =>
 		0 === concepts.length
@@ -1116,11 +1118,19 @@ const CLAUSES: ((filters: CashBookFilters) => Clause | null)[] = [
 					sql: `cash_movements.concept in (${concepts.map(() => '?').join(', ')})`,
 					params: concepts
 				},
-	({ text }) => (text ? textClause(containing(text)) : null)
+	({ text }) => (text ? textClause(containing(text)) : null),
+	(_, actor) =>
+		readsPayroll(actor) ? null : { sql: 'cash_movements.concept <> ?', params: ['PAYROLL'] }
 ];
 
-function whereClause(filters: CashBookFilters): Clause {
-	const clauses = CLAUSES.map((clause) => clause(filters)).filter((clause) => null !== clause);
+function readsPayroll(actor: Actor): boolean {
+	return hasAnyRole(actor, POLICIES.payroll);
+}
+
+function whereClause(filters: CashBookFilters, actor: Actor): Clause {
+	const clauses = CLAUSES.map((clause) => clause(filters, actor)).filter(
+		(clause) => null !== clause
+	);
 	return {
 		sql: clauses.map((clause) => `(${clause.sql})`).join(' and '),
 		params: clauses.flatMap((clause) => clause.params)
@@ -1267,7 +1277,10 @@ export type MovementScreen = MovementDetail & {
 	notes: Note[];
 };
 
-/** One movement's detail, or null when there's no such movement: a tampered id included. */
+/**
+ * One movement's detail, or null when there's no such movement: a tampered id included, and a
+ * PAYROLL one (or its offset) for a reader without the `payroll` policy.
+ */
 export async function getMovement(
 	db: D1Database,
 	input: unknown,
@@ -1275,7 +1288,7 @@ export async function getMovement(
 ): Promise<MovementScreen | null> {
 	requireRole(actor, POLICIES.readsCashBook);
 	const movement = await findDetail(db, input);
-	if (null === movement) {
+	if (null === movement || ('PAYROLL' === movement.concept && !readsPayroll(actor))) {
 		return null;
 	}
 	const [limits, edited, notes] = await Promise.all([
@@ -1404,7 +1417,7 @@ export async function getCashBook(
 	const month = getMonthRange(getTodaysDate());
 	const parsed = cashBookFiltersSchema.parse(input ?? {});
 	const filters = { ...parsed, from: parsed.from ?? month.start, to: parsed.to ?? month.end };
-	const where = whereClause(filters);
+	const where = whereClause(filters, actor);
 	const [entries, totals] = await Promise.all([
 		listEntries(db, where),
 		hasAnyRole(actor, POLICIES.cashBookTotals) ? sumTotals(db, where) : null
