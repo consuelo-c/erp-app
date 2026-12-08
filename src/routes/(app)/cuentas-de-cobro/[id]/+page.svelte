@@ -21,8 +21,8 @@
 	const isPaid = $derived(receivable.isVoid || receivable.balance <= 0);
 	const hasCredit = $derived(!receivable.isVoid && receivable.balance < 0);
 
-	// The header's «…» menu. Imprimir is a full load: a stylesheet stays once a route loaded it, and
-	// a half-letter printout's @page would otherwise size this one. A payment while there's a balance.
+	// Imprimir is a full load: a stylesheet stays once a route loaded it, and a half-letter
+	// printout's @page would otherwise size this one.
 	const menuActions: (MenuAction | false)[] = $derived([
 		{
 			label: 'Imprimir',

@@ -145,7 +145,7 @@
 		return list?.querySelectorAll<HTMLElement>('.result') ?? [];
 	}
 
-	// Enter would submit the order: it adds the first result instead. Down goes to the results.
+	// Enter in a text field would submit the form.
 	function keyInSearch(event: KeyboardEvent) {
 		const search = event.currentTarget as HTMLElement;
 		if ('Enter' !== event.key) {

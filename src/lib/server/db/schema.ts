@@ -23,7 +23,7 @@ export const settings = sqliteTable('settings', {
 	...auditColumns
 });
 
-// Append-only. Drizzle can't express triggers, so the initial migration appends two by hand that
+// Drizzle can't express triggers, so the initial migration appends two by hand that
 // abort any UPDATE or DELETE: re-add them whenever a migration recreates the table (drizzle does, to
 // add a CHECK).
 export const events = sqliteTable(

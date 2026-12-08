@@ -73,7 +73,7 @@ export function loadDispatchCache(today: string): DispatchCache | null {
 export function saveDispatchCache(cache: DispatchCache): void {
 	try {
 		localStorage.setItem(DISPATCH_CACHE_KEY, JSON.stringify(cache));
-		// eslint-disable-next-line no-empty -- storage may be blocked or full
+		// eslint-disable-next-line no-empty -- localStorage may be blocked, full or missing
 	} catch {}
 }
 
@@ -83,7 +83,7 @@ export function clearDispatchCache(): void {
 		localStorage.removeItem(PRODUCTS_TO_READY_CACHE_KEY);
 		localStorage.removeItem(CHECKLIST_KEY);
 		localStorage.removeItem(DISPATCH_FILTERS_KEY);
-		// eslint-disable-next-line no-empty -- storage may be blocked or full
+		// eslint-disable-next-line no-empty -- localStorage may be blocked, full or missing
 	} catch {}
 }
 
@@ -127,7 +127,7 @@ export function saveChecklist(orderId: string, status: string, lines: string[]):
 		const checklists = parseChecklists(localStorage.getItem(CHECKLIST_KEY));
 		checklists[orderId] = { status, lines };
 		localStorage.setItem(CHECKLIST_KEY, JSON.stringify(checklists));
-		// eslint-disable-next-line no-empty -- storage may be blocked or full
+		// eslint-disable-next-line no-empty -- localStorage may be blocked, full or missing
 	} catch {}
 }
 
@@ -158,7 +158,7 @@ export function loadDispatchFilters(): DispatchFilters {
 export function saveDispatchFilters(filters: DispatchFilters): void {
 	try {
 		localStorage.setItem(DISPATCH_FILTERS_KEY, JSON.stringify(filters));
-		// eslint-disable-next-line no-empty -- storage may be blocked or full
+		// eslint-disable-next-line no-empty -- localStorage may be blocked, full or missing
 	} catch {}
 }
 
@@ -198,6 +198,6 @@ export function loadProductsToReadyCache(): ProductsToReadyCache | null {
 export function saveProductsToReadyCache(cache: ProductsToReadyCache): void {
 	try {
 		localStorage.setItem(PRODUCTS_TO_READY_CACHE_KEY, JSON.stringify(cache));
-		// eslint-disable-next-line no-empty -- storage may be blocked or full
+		// eslint-disable-next-line no-empty -- localStorage may be blocked, full or missing
 	} catch {}
 }

@@ -59,9 +59,7 @@
 		}
 	}
 
-	// The dialog closes once the punch is saved; a refusal keeps it open with the message. No form
-	// reset: it would uncheck the a.m./p.m. radio, whose `checked` isn't bound, and `open` sets
-	// every field anyway.
+	// No form reset: it would uncheck the a.m./p.m. radio, whose `checked` isn't bound.
 	const closeOnSave: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			await update({ reset: false });

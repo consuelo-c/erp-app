@@ -132,9 +132,6 @@ function isNested(value: unknown): value is object {
 	return null !== value && 'object' === typeof value;
 }
 
-// A nested object or array becomes its JSON text: a re-parse of the same value is a new object, so
-// `!==` would always see a change, and an event holds only plain values. The text compares by key
-// order too, which is stable: every JSON column is written through its Zod schema.
 function parseObject(json: ColumnValue | undefined): Row {
 	const object: Record<string, unknown> =
 		null === json || undefined === json ? {} : JSON.parse(String(json));

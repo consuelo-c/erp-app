@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// Workers run in UTC and browsers in the device's zone; every date the app uses is Bogotá's.
+// Workers run in UTC and browsers in the device's zone.
 const COMPANY_TIMEZONE = 'America/Bogota';
 
 const civilDateFormat = new Intl.DateTimeFormat('en-CA', { timeZone: COMPANY_TIMEZONE });

@@ -73,7 +73,7 @@
 		return clientList?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? [];
 	}
 
-	// Enter would submit the form: it picks the first contact found instead. Down goes to the cards.
+	// Enter in a text field would submit the form.
 	function keyInSearch(event: KeyboardEvent) {
 		if ('Enter' !== event.key) {
 			moveThroughResults(event, event.currentTarget as HTMLElement, clientRadios());

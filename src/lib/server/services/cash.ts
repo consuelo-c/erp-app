@@ -85,9 +85,8 @@ export const movementSchema = z
 
 export type Movement = z.input<typeof movementSchema>;
 
-// Recibo de caja (+) and comprobante de egreso (−) are numbered apart, each its sign's highest
-// plus one, worked out by the INSERT itself: one statement is atomic in D1, so there's no
-// transaction and no separate read. The unique index on (sign, receipt_number) is the backstop.
+// One statement is atomic in D1, so the INSERT works out the number itself: no transaction, no
+// separate read.
 const NEXT_RECEIPT_NUMBER =
 	'select coalesce(max(receipt_number), 0) + 1 from cash_movements where (amount > 0) = ?';
 
