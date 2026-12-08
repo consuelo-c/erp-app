@@ -101,8 +101,6 @@ type IssuedReceivable = {
 	orders: EligibleOrder[];
 };
 
-// The cuenta's id from the highest one, not `last_insert_rowid()`: by now that's its event's. Inside
-// the atomic batch it's the row just inserted, since AUTOINCREMENT never hands out a lower one.
 function issueStatements(db: D1Database, actor: Actor, issued: IssuedReceivable) {
 	const insert = auditedInsert(db, {
 		table: 'receivables',

@@ -27,9 +27,6 @@
 
 <svelte:head>
 	<title>Comprobante de nómina · {payment.employeeName} · Banquetes Consuelo C</title>
-	<!-- Portrait letter, edge to edge: Chrome on macOS prints it unscaled on letter or half-letter
-	paper with the dialog's defaults; the sheet carries its own margins. In the head, so it leaves
-	with the receipt. -->
 	<style>
 		@page {
 			size: letter;

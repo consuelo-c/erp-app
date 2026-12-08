@@ -27,7 +27,6 @@ export function containing(text: string): string {
 	return `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 }
 
-// SQLite's lower() only knows ASCII, so the accented letters and tildes are swapped first.
 const FOLDED_LETTERS = [
 	'áa',
 	'ée',

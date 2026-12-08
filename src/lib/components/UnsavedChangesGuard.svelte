@@ -5,7 +5,6 @@
 	import Button from './Button.svelte';
 	import Modal from './Modal.svelte';
 
-	// Reloading or closing the tab can only get the browser's own dialog.
 	let { form }: { form: string } = $props();
 
 	let dirty = false;

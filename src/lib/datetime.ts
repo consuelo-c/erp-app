@@ -1,12 +1,9 @@
 import { z } from 'zod';
 
-// Workers run in UTC and browsers in the device's zone.
 const COMPANY_TIMEZONE = 'America/Bogota';
 
 const civilDateFormat = new Intl.DateTimeFormat('en-CA', { timeZone: COMPANY_TIMEZONE });
 
-// Only numeric parts: the words Intl puts around a locale's date ("a las", ",") change between ICU
-// versions, so the server and the browser could render the same instant differently.
 const instantPartsFormat = new Intl.DateTimeFormat('en-US', {
 	timeZone: COMPANY_TIMEZONE,
 	year: 'numeric',
@@ -135,7 +132,6 @@ export function formatCivilDate(date: string): string {
 	return `${Number(day)} ${MONTH_NAMES[Number(month) - 1].slice(0, 3)} ${year}`;
 }
 
-// Civil-date arithmetic through UTC midnight: no zone, so no daylight-saving or offset surprises.
 function toUtcDate(date: string): Date {
 	const [year, month, day] = date.split('-').map(Number);
 	return new Date(Date.UTC(year, month - 1, day));

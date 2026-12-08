@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { DEVICE_ZONES, inZone } from '$lib/test-zone';
 import {
 	addDays,
 	formatInstantTime,
@@ -122,4 +123,36 @@ test("getInstantDate gives an instant's Bogotá day: 11:30 p.m. on the 1st is th
 
 test('a civil date spelled out, as the cuenta de cobro prints it', () => {
 	expect(formatSpelledDate('2026-10-03')).toBe('3 de octubre de 2026');
+});
+
+async function importUnderZone(zone: string) {
+	return inZone(zone, async () => {
+		vi.resetModules();
+		return import('./datetime');
+	});
+}
+
+test.each(DEVICE_ZONES)(
+	"today and an instant are Bogotá's whatever the device's zone (%s)",
+	async (zone) => {
+		const datetime = await importUnderZone(zone);
+		vi.useFakeTimers();
+		vi.setSystemTime(BOGOTA_10PM);
+		await inZone(zone, () => {
+			expect(datetime.getTodaysDate()).toBe('2026-08-14');
+			expect(datetime.formatInstant(BOGOTA_10PM.getTime() / 1000)).toBe(
+				'14 de agosto de 2026, 10:00 p.m.'
+			);
+		});
+	}
+);
+
+test.each(DEVICE_ZONES)('civil-date arithmetic ignores the device zone (%s)', async (zone) => {
+	const datetime = await importUnderZone(zone);
+	await inZone(zone, () => {
+		expect(datetime.addDays('2026-07-31', 1)).toBe('2026-08-01');
+		expect(datetime.addDays('2026-01-01', -1)).toBe('2025-12-31');
+		expect(datetime.getWeekStart('2026-08-02')).toBe('2026-07-27');
+		expect(datetime.formatShortDay('2026-07-27')).toBe('Lun 27 jul');
+	});
 });

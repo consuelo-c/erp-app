@@ -215,7 +215,6 @@
 		hint={product?.websiteUrl ? pageHint : undefined}
 		error={errorOf('website_url')}
 	>
-		<!-- Not type="url": the browser would refuse an address typed without https://, which the save adds. -->
 		<Input
 			id="website_url"
 			name="website_url"

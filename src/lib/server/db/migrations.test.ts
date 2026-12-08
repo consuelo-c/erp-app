@@ -33,7 +33,6 @@ import { saveEmployeePunch } from '../services/timesheets';
 import { createFixture, DRIVER, MANAGER, SALES, TEST_PASSWORD, TEST_PEPPER } from './fixture';
 import { createMemoryD1 } from './memory-d1';
 
-// Workers adds timingSafeEqual to crypto.subtle; Node doesn't, so the tests lend it node:crypto's.
 Object.assign(crypto.subtle, { timingSafeEqual });
 
 let database: DatabaseSync;
@@ -590,7 +589,6 @@ test("the new cash concepts' migration keeps every row, the receipt index and th
 	insertMovement({ concept: 'OTHER_EXPENSE', amount: 100, reversesId: 1 });
 	const rows = database.prepare('select * from cash_movements order by id').all();
 	const before = readSchema();
-	// D1 runs a migration in a transaction with foreign keys on: `foreign_keys=OFF` does nothing there.
 	database.exec('PRAGMA foreign_keys = ON');
 	database.exec('begin');
 	applyMigrations(MIGRATION_FILES.slice(index, index + 1));

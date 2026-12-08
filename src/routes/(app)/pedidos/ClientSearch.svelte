@@ -73,7 +73,6 @@
 		return clientList?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? [];
 	}
 
-	// Enter in a text field would submit the form.
 	function keyInSearch(event: KeyboardEvent) {
 		if ('Enter' !== event.key) {
 			moveThroughResults(event, event.currentTarget as HTMLElement, clientRadios());

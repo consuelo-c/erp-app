@@ -85,8 +85,6 @@ export const movementSchema = z
 
 export type Movement = z.input<typeof movementSchema>;
 
-// One statement is atomic in D1, so the INSERT works out the number itself: no transaction, no
-// separate read.
 const NEXT_RECEIPT_NUMBER =
 	'select coalesce(max(receipt_number), 0) + 1 from cash_movements where (amount > 0) = ?';
 

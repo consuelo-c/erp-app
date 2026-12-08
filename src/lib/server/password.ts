@@ -1,5 +1,3 @@
-// PBKDF2-SHA512 through WebCrypto: bcrypt and argon2 are native Node bindings that don't run on Workers.
-// 100,000 (the most Workers accepts) measured ~62 ms of login CPU, over the free plan's 10 ms.
 export const PASSWORD_ITERATIONS = 10_000;
 
 const SALT_BYTES = 16;
@@ -59,7 +57,6 @@ function timingSafeEqual(computed: Uint8Array, stored: Uint8Array): boolean {
 	if (undefined !== crypto.subtle.timingSafeEqual) {
 		return computed.length === stored.length && crypto.subtle.timingSafeEqual(computed, stored);
 	}
-	// `vite dev` runs the server on Node, which lacks it: the same constant-time comparison by hand.
 	let difference = computed.length ^ stored.length;
 	for (const [index, byte] of computed.entries()) {
 		difference |= byte ^ (stored[index] ?? 0);

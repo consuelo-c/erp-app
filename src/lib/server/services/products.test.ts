@@ -337,3 +337,9 @@ test("the create form's «Nota» is the product's first nota; a blank one adds n
 	const [stored] = database.prepare('select attributes from products where id = ?').all(id);
 	expect(String(stored.attributes)).not.toContain('note');
 });
+
+test('an unchecked Activo, which the form never posts, deactivates the product', async () => {
+	const id = await product(chair);
+	await updateProduct(db, { ...chair, id, active: undefined }, MANAGER);
+	expect((await getProduct(db, id, MANAGER))?.isActive).toBe(false);
+});

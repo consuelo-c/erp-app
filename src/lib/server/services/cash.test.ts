@@ -1321,3 +1321,16 @@ test('a multi-concept filter adds its joined option right after «Todos», selec
 	]);
 	expect(conceptField.options).toHaveLength(15);
 });
+
+test('movements in one batch each take their own number, worked out as each is inserted', async () => {
+	await db.batch([
+		...movementStatements(db, MANAGER, expense),
+		...movementStatements(db, MANAGER, income),
+		...movementStatements(db, MANAGER, expense)
+	]);
+	expect(receiptNumbers()).toEqual([
+		{ amount: -45000, receipt_number: 1 },
+		{ amount: 120000, receipt_number: 1 },
+		{ amount: -45000, receipt_number: 2 }
+	]);
+});

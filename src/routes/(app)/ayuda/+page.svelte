@@ -7,8 +7,6 @@
 
 	let { data }: PageProps = $props();
 
-	// Not every browser opens a closed <details> for the URL's fragment: it's opened here, on arrival
-	// and on every change of the hash, so a link to one question opens it.
 	$effect(() => {
 		const question = document.getElementById(page.url.hash.slice(1));
 		if (question instanceof HTMLDetailsElement) {
@@ -26,8 +24,6 @@
 		image.replaceWith(missing);
 	}
 
-	// An image that doesn't load leaves its alt text in its place. `error` doesn't bubble, so it's
-	// caught on the way down; one that failed before hydration is found by its empty size.
 	function replaceBrokenImages(node: HTMLElement) {
 		for (const image of node.querySelectorAll('img')) {
 			if (image.complete && 0 === image.naturalWidth) {

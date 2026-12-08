@@ -124,7 +124,6 @@ const productSchema = z
 		rental_price: wholeNumberSchema('Escribe el precio por día').pipe(
 			z.number().positive('El precio por día debe ser mayor que cero')
 		),
-		// A form posts nothing for an unchecked radio or box.
 		active: z
 			.enum(['on', 'off'])
 			.optional()
