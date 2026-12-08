@@ -2,6 +2,8 @@ import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import type { ContactLabel } from '$lib/contact-labels';
 import type { Contact } from '$lib/server/services/contacts';
+import NameField from '../NameField.svelte';
+import PhoneField from '../PhoneField.svelte';
 import ContactForm from './ContactForm.svelte';
 
 const labels: ContactLabel[] = [
@@ -101,4 +103,43 @@ test('Sales may add the dígito de verificación to a saved number, never change
 	expect(body).toContain(
 		'Puedes agregarle el dígito de verificación del NIT; solo Gerente o Administrador cambian el número.'
 	);
+});
+
+const matches = [
+	{ id: 7, fullName: 'Luz Marina Restrepo' },
+	{ id: 9, fullName: 'Luz Restrepo Arango' }
+];
+const AFTER = 'Si es el mismo cliente, ábrelo y edítalo en vez de crear otro.';
+
+test('«Nombre» warns of the contacts with a similar name, each a link opening in a new tab', () => {
+	const body = render(NameField, { props: { value: 'Luz Restrepo', matches } }).body;
+	expect(body).toContain('Ya hay contactos con un nombre parecido:');
+	expect(body).toMatch(
+		/<a[^>]*href="\/contactos\/7"[^>]*target="_blank"[^>]*>Luz Marina Restrepo<\/a>/
+	);
+	expect(body).toMatch(/<a[^>]*href="\/contactos\/9"[^>]*>Luz Restrepo Arango<\/a>/);
+	expect(body).toContain(AFTER);
+});
+
+test('«Teléfono» warns of the contacts with that phone, in place of its hint', () => {
+	const hint = 'Si es de otro país, escríbelo con + y el indicativo: +13055550142.';
+	const warned = render(PhoneField, { props: { value: '310 442 8890', hint, matches } }).body;
+	expect(warned).toContain('Este teléfono ya lo tiene:');
+	expect(warned).toMatch(/<a[^>]*href="\/contactos\/7"[^>]*target="_blank"/);
+	expect(warned).toContain(AFTER);
+	expect(warned).not.toContain(hint);
+	expect(render(PhoneField, { props: { value: '', hint } }).body).toContain(hint);
+});
+
+test('a field that does not check, as on an edit screen, never warns', () => {
+	const props = { value: 'x', matches, checksSimilar: false };
+	expect(render(NameField, { props }).body).not.toContain(AFTER);
+	expect(render(PhoneField, { props }).body).not.toContain(AFTER);
+});
+
+test("a new contact's «Nombre» and «Teléfono» post as before", () => {
+	const body = renderForm({ contact, canEditLockedFields: true });
+	expect(body).toMatch(/<input[^>]*name="full_name"[^>]*value="Carlos Ruiz"/);
+	expect(body).toMatch(/<input[^>]*name="phone"[^>]*value="310 442 8890"/);
+	expect(body).not.toContain(AFTER);
 });

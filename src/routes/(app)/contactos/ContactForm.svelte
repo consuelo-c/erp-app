@@ -8,9 +8,11 @@
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { BANNED, labelNames, type ContactLabel } from '$lib/contact-labels';
 	import { formatIdNumber } from '$lib/format';
-	import { formatPhone, normalizePhone } from '$lib/phone';
+	import { formatPhone } from '$lib/phone';
 	import type { Contact } from '$lib/server/services/contacts';
 	import { formatWhatsapp } from '$lib/whatsapp';
+	import NameField from '../NameField.svelte';
+	import PhoneField from '../PhoneField.svelte';
 	import WhatsappField from '../WhatsappField.svelte';
 
 	// A failed save: its message, each field's error, what was typed.
@@ -42,6 +44,10 @@
 		errorOf('labels') ??
 			Object.entries(form?.errors ?? {}).find(([path]) => path.startsWith('labels.'))?.[1]
 	);
+
+	// Typing overrides them until the next load.
+	let fullName = $derived(value('full_name', contact?.fullName));
+	let phone = $derived(value('phone', contact && formatPhone(contact.phone)));
 
 	// Shown with its `@`, as every username is; typing overrides it until the next load.
 	let whatsapp = $derived(
@@ -100,14 +106,6 @@
 		const hint = 'Para devoluciones al cliente.';
 		return canEditLockedFields ? hint : `${hint} ${ONCE}`;
 	});
-
-	// A Colombian number reads «310 442 8890» once typed; anything not valid stays as typed.
-	function tidyPhone(event: FocusEvent & { currentTarget: HTMLInputElement }) {
-		const phone = normalizePhone(event.currentTarget.value);
-		if (null !== phone) {
-			event.currentTarget.value = formatPhone(phone);
-		}
-	}
 </script>
 
 <UnsavedChangesGuard form="contact" />
@@ -121,16 +119,14 @@
 
 <!-- The submit button sits in the screen's action bar and reaches this form through its `form` attribute. -->
 <form id="contact" class="form-stack" method="POST" {action}>
-	<Field label="Nombre" id="full_name" error={errorOf('full_name')}>
-		<Input
-			id="full_name"
-			name="full_name"
-			value={value('full_name', contact?.fullName)}
-			placeholder="Ej. Luz Marina Restrepo"
-			aria-invalid={undefined !== errorOf('full_name')}
-			required
-		/>
-	</Field>
+	<!-- Only a new contact warns of similar ones: an edited one would find itself. -->
+	<NameField
+		bind:value={fullName}
+		name="full_name"
+		error={errorOf('full_name')}
+		required
+		checksSimilar={null === contact}
+	/>
 	<Field label="Cédula o NIT" id="document_id" hint={documentHint} error={errorOf('document_id')}>
 		{#if isDocumentLocked}
 			{@render locked('document_id', shownDocument ?? '')}
@@ -145,23 +141,14 @@
 			/>
 		{/if}
 	</Field>
-	<Field
+	<PhoneField
+		bind:value={phone}
+		name="phone"
 		label="Teléfono (opcional)"
-		id="phone"
 		hint="Si es de otro país, escríbelo con + y el indicativo: +13055550142."
 		error={errorOf('phone')}
-	>
-		<Input
-			id="phone"
-			name="phone"
-			type="tel"
-			inputmode="tel"
-			value={value('phone', contact && formatPhone(contact.phone))}
-			placeholder="Ej. 310 442 8890"
-			onblur={tidyPhone}
-			aria-invalid={undefined !== errorOf('phone')}
-		/>
-	</Field>
+		checksSimilar={null === contact}
+	/>
 	<WhatsappField bind:value={whatsapp} exceptId={contact?.id ?? null} error={errorOf('whatsapp')} />
 	<Field label="Correo (opcional)" id="email" error={errorOf('email')}>
 		<Input
