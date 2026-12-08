@@ -68,7 +68,7 @@
 		const query = new URLSearchParams([
 			['desde', report.from],
 			['hasta', report.to],
-			...concepts.map((concept) => ['concepto', concept])
+			['concepto', concepts.join(',')]
 		]);
 		return `${resolve('/caja')}?${query}`;
 	}

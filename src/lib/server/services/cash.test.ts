@@ -1273,3 +1273,62 @@ test('both halves of a cancellation fee kept from the payments take only descrip
 	});
 	expect(storedMovement(fee)).toMatchObject({ concept: 'CANCELLATION_FEE', amount: 20000 });
 });
+
+test('the concept filter takes one comma-separated «concepto» or the old repeated one, dropping unknowns', async () => {
+	await recordMovement(db, { ...typedExpense, concept: 'RENT' }, MANAGER);
+	await recordMovement(db, { ...typedExpense, concept: 'SUPPLIES_EXPENSE' }, MANAGER);
+	await recordMovement(db, { ...typedExpense, concept: 'TRANSPORT_EXPENSE' }, MANAGER);
+	const filters = { from: '2026-10-01', to: '2026-10-31' };
+	for (const concepts of ['RENT,BOGUS,TRANSPORT_EXPENSE', ['RENT', 'TRANSPORT_EXPENSE,BOGUS']]) {
+		const book = await getCashBook(db, { ...filters, concepts }, MANAGER);
+		expect(book.filters.concepts).toEqual(['TRANSPORT_EXPENSE', 'RENT']);
+		expect(book.entries.map((entry) => entry.id)).toEqual([3, 1]);
+	}
+	const all = await getCashBook(db, { ...filters, concepts: '' }, MANAGER);
+	expect(all.filters.concepts).toEqual([]);
+	expect(all.entries).toHaveLength(3);
+});
+
+test("the «Concepto» select offers «Todos» then the reader's concepts by Spanish label", async () => {
+	const book = await getCashBook(db, {}, MANAGER);
+	expect(book.conceptField).toEqual({
+		selected: '',
+		options: [
+			{ value: '', label: 'Todos' },
+			{ value: 'RENT', label: 'Arriendo' },
+			{ value: 'CANCELLATION_FEE', label: 'Cargo por cancelación' },
+			{ value: 'DAMAGE_CHARGE', label: 'Cobro por novedad' },
+			{ value: 'SECURITY_DEPOSIT', label: 'Depósito de garantía' },
+			{ value: 'DEPOSIT_REFUND', label: 'Devolución de depósito' },
+			{ value: 'INSTALLMENT_REFUND', label: 'Devolución de pago' },
+			{ value: 'TRANSPORT_EXPENSE', label: 'Gasto de transporte' },
+			{ value: 'SUPPLIES_EXPENSE', label: 'Insumos' },
+			{ value: 'OTHER_EXPENSE', label: 'Otro egreso' },
+			{ value: 'OTHER_INCOME', label: 'Otro ingreso' },
+			{ value: 'INSTALLMENT', label: 'Pago' },
+			{ value: 'CARRIER_PAYMENT', label: 'Pago a transportador' },
+			{ value: 'PAYROLL', label: 'Pago de nómina' }
+		]
+	});
+	const sales = (await getCashBook(db, { concepts: 'PAYROLL' }, SALES)).conceptField;
+	expect(sales.options.map((option) => option.value)).not.toContain('PAYROLL');
+	expect(sales.options).toHaveLength(13);
+	const one = (await getCashBook(db, { concepts: 'RENT' }, SALES)).conceptField;
+	expect(one.selected).toBe('RENT');
+	expect(one.options).toHaveLength(13);
+});
+
+test('a multi-concept filter adds its joined option right after «Todos», selected', async () => {
+	const concepts = 'CANCELLATION_FEE,INSTALLMENT_REFUND,INSTALLMENT';
+	const { conceptField } = await getCashBook(db, { concepts }, MANAGER);
+	expect(conceptField.selected).toBe('INSTALLMENT,INSTALLMENT_REFUND,CANCELLATION_FEE');
+	expect(conceptField.options.slice(0, 3)).toEqual([
+		{ value: '', label: 'Todos' },
+		{
+			value: 'INSTALLMENT,INSTALLMENT_REFUND,CANCELLATION_FEE',
+			label: 'Pago + Devolución de pago + Cargo por cancelación'
+		},
+		{ value: 'RENT', label: 'Arriendo' }
+	]);
+	expect(conceptField.options).toHaveLength(15);
+});

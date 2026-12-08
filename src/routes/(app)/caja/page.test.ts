@@ -46,11 +46,13 @@ async function bookOf(
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
-test('the book filters only by «Desde», «Hasta» and «Nombre o descripción»', async () => {
+test('the book filters by «Desde», «Hasta», «Nombre o descripción» and «Concepto»', async () => {
 	const html = await bookOf();
 	const labels = [...html.matchAll(/<label[^>]*>\s*([^<]+?)\s*</g)].map(([, label]) => label);
-	expect(new Set(labels)).toEqual(new Set(['Desde', 'Hasta', 'Nombre o descripción']));
-	expect(html).not.toMatch(/name="(tipo|concepto|metodo|pedido|empleado|minimo|maximo)"/);
+	expect(new Set(labels)).toEqual(new Set(['Desde', 'Hasta', 'Nombre o descripción', 'Concepto']));
+	expect(html).not.toMatch(/name="(tipo|metodo|pedido|empleado|minimo|maximo)"/);
+	expect(html).toMatch(/<select[^>]*name="concepto"/);
+	expect(html).toMatch(/<option value=""[^>]*selected[^>]*>\s*Todos\s*<\/option>/);
 });
 
 test('the name or description narrows the book and its totals', async () => {
@@ -68,11 +70,63 @@ test('a filter the screen no longer has narrows nothing and is no error', async 
 	expect(html).toContain('href="/caja/2"');
 });
 
-test('a profit-and-loss line opens the book on its concepts until the next search', async () => {
+function optionsOf(html: string): string[] {
+	return [...html.matchAll(/<option[^>]*>\s*([^<]+?)\s*<\/option>/g)].map(([, label]) => label);
+}
+
+function selectedOf(html: string): string | undefined {
+	return html.match(/<option[^>]*selected[^>]*>\s*([^<]+?)\s*<\/option>/)?.[1];
+}
+
+test('a single-concept profit-and-loss line opens the book with its concept selected', async () => {
 	const html = await bookOf('?desde=2026-10-01&hasta=2026-10-31&concepto=OTHER_INCOME');
 	expect(html).toContain('href="/caja/2"');
 	expect(html).not.toContain('href="/caja/1"');
-	expect(html).not.toContain('name="concepto"');
+	expect(selectedOf(html)).toBe('Otro ingreso');
+	expect(optionsOf(html).slice(0, 3)).toEqual(['Todos', 'Arriendo', 'Cargo por cancelación']);
+});
+
+test('a multi-concept line adds its joined option right after «Todos», selected; it is offered only then', async () => {
+	const search = '?desde=2026-10-01&hasta=2026-10-31&concepto=OTHER_INCOME,OTHER_EXPENSE';
+	const html = await bookOf(search);
+	expect(html).toContain('href="/caja/1"');
+	expect(html).toContain('href="/caja/2"');
+	expect(optionsOf(html).slice(0, 2)).toEqual(['Todos', 'Otro ingreso + Otro egreso']);
+	expect(selectedOf(html)).toBe('Otro ingreso + Otro egreso');
+	expect(await bookOf()).not.toContain(' + ');
+	const old = await bookOf(
+		'?desde=2026-10-01&hasta=2026-10-31&concepto=OTHER_INCOME&concepto=BOGUS'
+	);
+	expect(selectedOf(old)).toBe('Otro ingreso');
+	expect(old).not.toContain('href="/caja/1"');
+});
+
+test('choosing «Todos» clears the concept, totals included', async () => {
+	const html = await bookOf('?desde=2026-10-01&hasta=2026-10-31&concepto=');
+	expect(html).toContain('href="/caja/1"');
+	expect(html).toContain('href="/caja/2"');
+	expect(selectedOf(html)).toBe('Todos');
+	expect(html).toMatch(/Salidas<\/div>\s*<div class="stat__value[^"]*">\$\s*48\.500/);
+});
+
+test('the concept is remembered with the other filters and shown selected on reopening Caja', async () => {
+	const jar = new Map<string, string>();
+	const remembering = {
+		get: (name: string) => jar.get(name),
+		set: (name: string, value: string) => jar.set(name, value),
+		delete: (name: string) => jar.delete(name)
+	};
+	const eventWith = (search: string) => ({ ...eventFor(search), cookies: remembering });
+	await route.load(eventWith('?desde=2026-10-01&hasta=2026-10-31&concepto=OTHER_INCOME') as never);
+	const thrown = await Promise.resolve()
+		.then(() => route.load(eventWith('') as never))
+		.catch((error: unknown) => error);
+	if (!isRedirect(thrown)) {
+		throw new Error('Caja from the menu should open on the remembered filters');
+	}
+	const html = await bookOf(new URL(thrown.location, 'http://localhost').search);
+	expect(selectedOf(html)).toBe('Otro ingreso');
+	expect(html).not.toContain('href="/caja/1"');
 });
 
 test('the search is always there, sent with its «Buscar» icon, with no «Limpiar filtros»', async () => {
@@ -131,4 +185,6 @@ test('SALES never reads a payroll movement, even asking for its concept', async 
 	expect(await bookOf(period, SALES)).not.toContain('href="/caja/3"');
 	expect(await bookOf(`${period}&concepto=PAYROLL`, SALES)).not.toMatch(/href="\/caja\/\d/);
 	expect(await bookOf(`${period}&concepto=PAYROLL`)).toContain('href="/caja/3"');
+	expect(optionsOf(await bookOf(period, SALES))).not.toContain('Pago de nómina');
+	expect(optionsOf(await bookOf(period))).toContain('Pago de nómina');
 });

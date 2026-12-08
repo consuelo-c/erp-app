@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { getMonthRange, getTodaysDate } from '$lib/datetime';
 import { ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS, requiresAccount } from '$lib/orders';
+import { CASH_CONCEPT_LABELS } from '$lib/labels';
 import { parsePesos } from '$lib/payroll';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
@@ -1054,10 +1055,14 @@ export async function editMovement(
 const cashBookFiltersSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
-	// Off the screen: only a profit-and-loss line opens the book on its concepts, `?concepto=`
-	// repeated, as a line sums more than one.
+	// «Concepto»: one `?concepto=`, comma-separated, as a profit-and-loss line sums more than one;
+	// the old repeated form still read. In CASH_CONCEPTS' order.
 	concepts: z
-		.preprocess((value) => [value ?? []].flat(), z.array(z.unknown()))
+		.preprocess(
+			(value) =>
+				[value ?? []].flat().flatMap((each) => ('string' === typeof each ? each.split(',') : [])),
+			z.array(z.string())
+		)
 		.transform((values) => CASH_CONCEPTS.filter((concept) => values.includes(concept))),
 	text: optional(z.string().trim().min(1))
 });
@@ -1088,6 +1093,26 @@ export type CashBookEntry = {
 
 /** Caja's row: the entry and whether it has any nota, for its «Tiene notas» icon. */
 export type CashBookRow = CashBookEntry & { hasNotes: boolean };
+
+/** One option of Caja's «Concepto» select: a concept, «Todos» (empty) or a joined combination. */
+export type ConceptOption = { value: string; label: string };
+
+/** What the «Concepto» select shows: its options, «Todos» first, and the one selected. */
+export type ConceptField = { options: ConceptOption[]; selected: string };
+
+// The reader's concepts by Spanish label, after «Todos»; a filter of several concepts, as a
+// profit-and-loss line opens, adds its own option right after «Todos», only while it's the filter.
+function conceptField(concepts: CashConcept[], actor: Actor): ConceptField {
+	const selected = concepts.join(',');
+	const joined =
+		1 < concepts.length
+			? [{ value: selected, label: concepts.map((each) => CASH_CONCEPT_LABELS[each]).join(' + ') }]
+			: [];
+	const single = CASH_CONCEPTS.filter((concept) => readsPayroll(actor) || 'PAYROLL' !== concept)
+		.map((concept) => ({ value: concept, label: CASH_CONCEPT_LABELS[concept] }))
+		.sort((left, right) => left.label.localeCompare(right.label, 'es'));
+	return { options: [{ value: '', label: 'Todos' }, ...joined, ...single], selected };
+}
 
 /** The filtered period's money in and out, as positive pesos, and their difference. */
 export type CashBookTotals = { inflow: number; outflow: number; net: number };
@@ -1412,7 +1437,12 @@ export async function getCashBook(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
-): Promise<{ filters: CashBookFilters; entries: CashBookRow[]; totals: CashBookTotals | null }> {
+): Promise<{
+	filters: CashBookFilters;
+	entries: CashBookRow[];
+	totals: CashBookTotals | null;
+	conceptField: ConceptField;
+}> {
 	requireRole(actor, POLICIES.readsCashBook);
 	const month = getMonthRange(getTodaysDate());
 	const parsed = cashBookFiltersSchema.parse(input ?? {});
@@ -1422,5 +1452,5 @@ export async function getCashBook(
 		listEntries(db, where),
 		hasAnyRole(actor, POLICIES.cashBookTotals) ? sumTotals(db, where) : null
 	]);
-	return { filters, entries, totals };
+	return { filters, entries, totals, conceptField: conceptField(filters.concepts, actor) };
 }

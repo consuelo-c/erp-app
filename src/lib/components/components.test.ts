@@ -5,6 +5,7 @@ import ActionMenu from './ActionMenu.svelte';
 import Button from './Button.svelte';
 import Choice from './Choice.svelte';
 import Field from './Field.svelte';
+import ListSearchForm from './ListSearchForm.svelte';
 import { withoutComments } from '$lib/test-html';
 import Modal from './Modal.svelte';
 import SearchButton from './SearchButton.svelte';
@@ -111,4 +112,18 @@ test('ActionMenu: a link marked `reload` loads the whole page', () => {
 	});
 	expect(body).toMatch(/<a[^>]*href="\/cuentas-de-cobro\/1\/impresion"[^>]*data-sveltekit-reload/);
 	expect(body).not.toMatch(/<a[^>]*href="\/cuentas-de-cobro\/1\/editar"[^>]*data-sveltekit-reload/);
+});
+
+test("ListSearchForm puts a list's extra field on the text row, before «Buscar»; other lists keep theirs", () => {
+	const base = { textLabel: 'Nombre', from: '2026-10-01', to: '2026-10-31' };
+	const select = text('<select name="concepto"></select>');
+	const withField = withoutComments(
+		render(ListSearchForm, { props: { ...base, textRowField: select } }).body
+	);
+	const plain = withoutComments(render(ListSearchForm, { props: base }).body);
+	expect(withField).toMatch(
+		/<div class="search-form__row search-form__row--with-field[^"]*">[\s\S]*name="texto"[\s\S]*<div class="search-form__extra[^"]*"><select name="concepto"><\/select><\/div>\s*<button[^>]*aria-label="Buscar"[\s\S]*name="desde"/
+	);
+	expect(plain).not.toContain('search-form__extra');
+	expect(plain).not.toContain('search-form__row--with-field');
 });
