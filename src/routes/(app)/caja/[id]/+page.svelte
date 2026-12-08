@@ -141,10 +141,22 @@
 			<li><span>Nómina</span><span>Semana {movement.weekNumber}</span></li>
 		{/if}
 		{#if null !== movement.orderId}
-			<li><span>Pedido</span><span>#{movement.orderId}</span></li>
+			<li>
+				<span>Pedido</span><span
+					><a href={resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) })}
+						>#{movement.orderId}</a
+					></span
+				>
+			</li>
 		{/if}
 		{#if null !== movement.receivableId}
-			<li><span>Cuenta de cobro</span><span>Nº {movement.receivableId}</span></li>
+			<li>
+				<span>Cuenta de cobro</span><span
+					><a href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) })}
+						>Nº {movement.receivableId}</a
+					></span
+				>
+			</li>
 		{/if}
 		<li>
 			<span>Método</span><span

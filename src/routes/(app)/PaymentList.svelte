@@ -1,21 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
 	import { formatLongDay } from '$lib/datetime';
 	import { formatReceiptNumber, formatSignedPesos } from '$lib/format';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import type { OrderPayment } from '$lib/server/services/orders';
 
-	// The money on an order or a cuenta de cobro, each movement with its receipt. On a cuenta, `orderId`
-	// marks what was paid on one of its orders.
+	// The money on an order or a cuenta de cobro. On a cuenta, `orderId` marks what was paid on one of
+	// its orders. A Caja reader opens each movement in Caja, where its receipt is printed; anyone
+	// else reads it as plain text.
 	type Payment = OrderPayment & { orderId?: number | null };
 
-	let { payments }: { payments: Payment[] } = $props();
-
-	function receiptHref(payment: Payment): string {
-		const query = new URLSearchParams({ movimiento: String(payment.id) });
-		return `${resolve('/(app)/caja/comprobante')}?${query}`;
-	}
+	let { payments, readsCashBook }: { payments: Payment[]; readsCashBook: boolean } = $props();
 
 	// A damage charge kept from the deposit and its retention read as one operation.
 	function paymentTitle(payment: Payment): string {
@@ -54,13 +49,16 @@
 		{#each payments as payment (payment.id)}
 			<li class="payment">
 				<div class="payment__head">
-					<span>{paymentTitle(payment)}</span>
+					{#if readsCashBook}
+						<a href={resolve('/(app)/caja/[id]', { id: String(payment.id) })}
+							>{paymentTitle(payment)}</a
+						>
+					{:else}
+						<span>{paymentTitle(payment)}</span>
+					{/if}
 					<b>{formatSignedPesos(payment.amount)}</b>
 				</div>
 				<p class="meta payment__meta">{paymentMeta(payment)}</p>
-				<Button variant="secondary" size="sm" inline href={receiptHref(payment)}>
-					Imprimir recibo
-				</Button>
 			</li>
 		{/each}
 	</ul>
@@ -80,7 +78,7 @@
 	}
 
 	.payment__meta {
-		margin: var(--space-1) 0 var(--space-4);
+		margin: var(--space-1) 0 0;
 	}
 
 	.payment__head {

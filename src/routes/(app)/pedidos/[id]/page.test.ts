@@ -2,7 +2,8 @@ import { isRedirect } from '@sveltejs/kit';
 import { withoutComments } from '$lib/test-html';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
+import type { Actor } from '$lib/server/actor';
+import { ADMIN, createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
 import { getContact, updateContact } from '$lib/server/services/contacts';
 import { reportIncident } from '$lib/server/services/incidents';
 import { getOrderDetail } from '$lib/server/services/orders';
@@ -30,9 +31,9 @@ const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };
 
 const GREEN = 'Pedido guardado con éxito';
 const BLUE =
-	'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Registrar pago» el pago del pedido y, aparte, el depósito de garantía.';
+	'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Registrar pago», en el menú «…», el pago del pedido y, aparte, el depósito de garantía.';
 const BLUE_WITHOUT_DEPOSIT =
-	'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Registrar pago».';
+	'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Registrar pago», en el menú «…».';
 
 let db: D1Database;
 let fixture: ReturnType<typeof createFixture>;
@@ -65,10 +66,10 @@ function newOrder(overrides: object = {}): Promise<number> {
 	return fixture.order({ ...orderInput, ...overrides });
 }
 
-async function detailAt(id: number, query: string): Promise<string> {
+async function detailAt(id: number, query: string, user: Actor = SALES): Promise<string> {
 	state.page.url = new URL(`http://localhost/pedidos/${id}${query}`);
 	const event = {
-		locals: { user: SALES },
+		locals: { user },
 		params: { id: String(id) },
 		platform: { env: { DB: db } }
 	};
@@ -425,4 +426,49 @@ test('the quote form requires «Fecha del evento», new and edited', async () =>
 		expect(form).toMatch(/>Fecha del evento<\/label>/);
 		expect(form).toMatch(/<input[^>]*id="event-date"[^>]*required/);
 	}
+});
+
+// The «…» list, rendered hidden: what's in the header's menu.
+function menuOf(body: string): string {
+	return /<ul class="action-menu__list[^"]*"[\s\S]*?<\/ul>/.exec(body)?.[0] ?? '';
+}
+
+test('«Registrar pago» is in the «…» while a payment is offered, never a button by «Pagos»', async () => {
+	const id = await newOrder();
+	const body = withoutComments(await detailAt(id, ''));
+	expect(menuOf(body)).toMatch(
+		new RegExp(`<a[^>]*href="/pedidos/${id}/pago"[^>]*>[\\s\\S]*?Registrar pago`)
+	);
+	expect(body.match(new RegExp(`href="/pedidos/${id}/pago"`, 'g'))).toHaveLength(1);
+	const paid = await newOrder({ deposit_amount: 0 });
+	await fixture.payment(paid, { concept: 'INSTALLMENT', amount: '230.000' });
+	expect(withoutComments(await detailAt(paid, '', SALES))).not.toContain(`/pedidos/${paid}/pago`);
+});
+
+test('each payment links to its movement in Caja for every Caja reader, with no «Imprimir recibo»', async () => {
+	const id = await newOrder();
+	const paymentId = await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
+	for (const user of [ADMIN, MANAGER, SALES]) {
+		const body = withoutComments(await detailAt(id, '', user));
+		expect(body).toMatch(new RegExp(`<a[^>]*href="/caja/${paymentId}"[^>]*>[\\s\\S]*?Pago`));
+		expect(body).not.toContain('Imprimir recibo');
+		expect(body).not.toContain('/caja/comprobante');
+	}
+});
+
+test("a reader who doesn't open Caja reads each payment as plain text", async () => {
+	const id = await newOrder();
+	const paymentId = await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
+	state.page.url = new URL(`http://localhost/pedidos/${id}`);
+	const event = {
+		locals: { user: SALES },
+		params: { id: String(id) },
+		platform: { env: { DB: db } }
+	};
+	const data = await load(event as never);
+	expect(data).toMatchObject({ readsCashBook: true });
+	const props = { data: { ...data, readsCashBook: false }, form: null };
+	const body = withoutComments(render(Page, { props } as never).body);
+	expect(body).not.toContain(`/caja/${paymentId}`);
+	expect(body).toContain('$100.000');
 });

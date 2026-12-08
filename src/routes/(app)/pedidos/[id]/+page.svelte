@@ -10,7 +10,6 @@
 	import Button from '$lib/components/Button.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Field from '$lib/components/Field.svelte';
-	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -75,9 +74,6 @@
 		return `https://www.google.com/maps/search/?api=1&${new URLSearchParams({ query: address })}`;
 	}
 
-	// Paying is the usual next step while there's a balance.
-	const isPaymentNext = $derived(data.paymentConcepts.includes('INSTALLMENT'));
-
 	// The save's notices belong to the redirect that brought them: kept for this view, then taken
 	// off the URL, so a reload or «Atrás» back to it shows neither.
 	let keptSave = $state<string | null>(null);
@@ -93,11 +89,11 @@
 	const isJustCreated = $derived('nuevo' === savedNotice);
 	const amountsNotPayments = $derived(
 		0 === order.depositAmount
-			? 'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Registrar pago».'
-			: 'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Registrar pago» el pago del pedido y, aparte, el depósito de garantía.'
+			? 'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Registrar pago», en el menú «…».'
+			: 'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Registrar pago», en el menú «…», el pago del pedido y, aparte, el depósito de garantía.'
 	);
 
-	// Set by the payment entry's redirect: the payment just recorded, its receipt next.
+	// Set by the payment entry's redirect: the payment just recorded, its receipt in Caja.
 	const recordedPayment = $derived(
 		order.payments.find((payment) => String(payment.id) === page.url.searchParams.get('pago'))
 	);
@@ -171,6 +167,12 @@
 			label: 'Cotizar de nuevo',
 			icon: 'repeat',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?pedido=${id}`
+		},
+		// Payments are recorded in any state, a cancelled order's refunds included.
+		canRecordPayment && {
+			label: 'Registrar pago',
+			icon: 'wallet',
+			href: resolve('/(app)/pedidos/[id]/pago', { id })
 		},
 		data.canIssueReceivable && {
 			label: 'Emitir cuenta de cobro',
@@ -412,23 +414,9 @@
 		/>
 	{/if}
 
-	<!-- Payments are recorded in any state, a cancelled order's refunds included. -->
-	<div class="payments__heading">
-		<h2 class="section-title">Pagos</h2>
-		{#if canRecordPayment}
-			<Button
-				size="sm"
-				inline
-				variant={isPaymentNext ? 'primary' : 'secondary'}
-				href={resolve('/(app)/pedidos/[id]/pago', { id: String(order.id) })}
-			>
-				<Icon name="wallet" />
-				Registrar pago
-			</Button>
-		{/if}
-	</div>
+	<h2 class="section-title payments__heading">Pagos</h2>
 	<div class="payments">
-		<PaymentList payments={order.payments} />
+		<PaymentList payments={order.payments} readsCashBook={data.readsCashBook} />
 	</div>
 
 	<NoteThread
@@ -569,15 +557,8 @@
 
 	/* Room above «Pagos» and below its list, so the screen's end doesn't feel cut off. */
 	.payments__heading {
-		display: flex;
-		gap: var(--space-6);
-		align-items: center;
 		padding-top: var(--space-11);
-		margin-bottom: var(--space-5);
-	}
-
-	.payments__heading .section-title {
-		margin: 0;
+		margin: 0 0 var(--space-5);
 	}
 
 	.payments {
