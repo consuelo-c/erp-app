@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Field from '$lib/components/Field.svelte';
-	import ContactMatches from './ContactMatches.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import type { ContactMatch } from '$lib/server/services/contacts';
 	import { formatWhatsapp, normalizeWhatsapp } from '$lib/whatsapp';
+	import ContactMatches from './ContactMatches.svelte';
 
 	// «Usuario de WhatsApp» on the contact and employee forms, and «Cliente nuevo» on the order and
 	// quote forms: optional, shown with its `@`. Once typed, it warns when another contact has it,
@@ -20,6 +20,8 @@
 		note?: string;
 		/** Off when the value is a picked contact's own: only a new contact's is checked. */
 		checksOwner?: boolean;
+		/** On where a contact is being created: the warning then advises opening the owner instead. */
+		creating?: boolean;
 		/** Typing in the field, as the order and quote forms clear their note. */
 		ontype?: () => void;
 	}
@@ -31,6 +33,7 @@
 		error,
 		note,
 		checksOwner = true,
+		creating = false,
 		ontype
 	}: Props = $props();
 
@@ -74,6 +77,6 @@
 
 {#snippet warning()}
 	{#if owner}
-		<ContactMatches heading="Otro contacto ya tiene este usuario:" matches={[owner]} />
+		<ContactMatches heading="Otro contacto ya tiene este usuario:" matches={[owner]} {creating} />
 	{/if}
 {/snippet}

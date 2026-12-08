@@ -259,6 +259,7 @@
 				bind:value={draft.whatsapp}
 				exceptId={null}
 				checksOwner={'new' === draft.choice}
+				creating
 				note={draft.whatsappNote}
 				error={errorOf('client_whatsapp')}
 				ontype={() => (draft.whatsappNote = '')}

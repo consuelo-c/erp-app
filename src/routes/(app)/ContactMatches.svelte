@@ -19,9 +19,13 @@
 </script>
 
 <script lang="ts">
-	// The warning under a create form's «Nombre», «Teléfono» or «Usuario de WhatsApp»: the client
-	// may already exist. It never stops a save; each match is a link to that contact.
-	let { heading, matches }: { heading: string; matches: ContactMatch[] } = $props();
+	// The warning under «Nombre», «Teléfono» or «Usuario de WhatsApp»: the contact may already
+	// exist. It never stops a save. Only while creating one is opening the match the way out.
+	let {
+		heading,
+		matches,
+		creating = true
+	}: { heading: string; matches: ContactMatch[]; creating?: boolean } = $props();
 </script>
 
 <span class="warning">
@@ -31,7 +35,9 @@
 			>{match.fullName}</a
 		>
 	{/each}
-	<span class="after">Si es el mismo cliente, ábrelo y edítalo en vez de crear otro.</span>
+	{#if creating}
+		<span class="after">Si es el mismo cliente, ábrelo y edítalo en vez de crear otro.</span>
+	{/if}
 </span>
 
 <style>

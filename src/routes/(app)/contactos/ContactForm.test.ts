@@ -132,7 +132,7 @@ test('«Teléfono» warns of the contacts with that phone, in place of its hint'
 	expect(render(PhoneField, { props: { value: '', hint } }).body).toContain(hint);
 });
 
-test("the WhatsApp owner's warning reads as the name and phone ones: sentence, link, advice", () => {
+test('ContactMatches with a single match: «Otro contacto ya tiene este usuario:», its link, the advice', () => {
 	const body = render(ContactMatches, {
 		props: { heading: 'Otro contacto ya tiene este usuario:', matches: [matches[0]] }
 	}).body;
@@ -140,6 +140,18 @@ test("the WhatsApp owner's warning reads as the name and phone ones: sentence, l
 		/Otro contacto ya tiene este usuario:[\s\S]*<a[^>]*href="\/contactos\/7"[^>]*>Luz Marina Restrepo<\/a>[\s\S]*Si es el mismo cliente/
 	);
 	expect(body).not.toContain('target="_blank"');
+});
+
+test('ContactMatches off a create form, as on an edit screen, leaves out the advice', () => {
+	const body = render(ContactMatches, {
+		props: {
+			heading: 'Otro contacto ya tiene este usuario:',
+			matches: [matches[0]],
+			creating: false
+		}
+	}).body;
+	expect(body).toMatch(/<a[^>]*href="\/contactos\/7"[^>]*>Luz Marina Restrepo<\/a>/);
+	expect(body).not.toContain(AFTER);
 });
 
 test('a field that does not check, as on an edit screen, never warns', () => {
