@@ -9,6 +9,8 @@ import {
 	movementStatements,
 	recordMovement
 } from '$lib/server/services/cash';
+import { getTodaysDate } from '$lib/datetime';
+import { getReceivableDetail, recordReceivablePayment } from '$lib/server/services/receivables';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -192,4 +194,30 @@ test("SALES never opens a payroll movement nor writes its notas: it's a 404, as 
 	}
 	expect((await getMovement(db, 2, MANAGER))?.notes).toMatchObject([{ text: 'Pagado' }]);
 	expect(await screenOf(null, MANAGER, '2')).toContain('Pagado');
+});
+
+test('the Pedido and Cuenta de cobro rows link to the order and the cuenta, for every Caja reader', async () => {
+	const orderId = await fixture.order();
+	const paymentId = await fixture.payment(orderId, { amount: '5.000' });
+	const receivableId = await fixture.receivable([orderId]);
+	const payment = {
+		id: String(receivableId),
+		payment_method: 'CASH',
+		amount: String((await getReceivableDetail(db, receivableId, MANAGER))?.balance),
+		movement_date: getTodaysDate()
+	};
+	const paid = await recordReceivablePayment(db, payment, MANAGER);
+	const billedId = paid.ok ? String(paid.id) : '';
+	for (const user of [ADMIN, MANAGER, SALES]) {
+		const html = await screenOf(null, user, String(paymentId));
+		expect(html).toMatch(
+			new RegExp(`<span>Pedido</span>\\s*<span><a href="/pedidos/${orderId}">#${orderId}</a>`)
+		);
+		const billed = await screenOf(null, user, billedId);
+		expect(billed).toMatch(
+			new RegExp(
+				`<span>Cuenta de cobro</span>\\s*<span><a href="/cuentas-de-cobro/${receivableId}">Nº ${receivableId}</a>`
+			)
+		);
+	}
 });

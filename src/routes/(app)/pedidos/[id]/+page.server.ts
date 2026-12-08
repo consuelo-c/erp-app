@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { POLICIES } from '$lib/roles';
-import { requireRole, type Actor } from '$lib/server/actor';
+import { hasAnyRole, requireRole, type Actor } from '$lib/server/actor';
 import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
 import { getDb } from '$lib/server/platform';
 import {
@@ -41,7 +41,9 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	const publicToken = await getPublicToken(db, order.id, locals.user);
 	const quoteId = await getSourceQuoteId(db, order.id, locals.user);
 	const paymentActions = await getPaymentActions(db, order, locals.user);
-	return { order, incidents, publicToken, quoteId, ...paymentActions };
+	// Whether each payment opens its movement in Caja.
+	const readsCashBook = hasAnyRole(locals.user, POLICIES.readsCashBook);
+	return { order, incidents, publicToken, quoteId, readsCashBook, ...paymentActions };
 };
 
 export const actions: Actions = {
