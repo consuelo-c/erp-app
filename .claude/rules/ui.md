@@ -10,7 +10,7 @@ paths:
 - Every screen with an edit form mounts `UnsavedChangesGuard`; one-field forms inside a `Modal` are exempt.
 - `{@html}` only takes the output of `renderHelp` or `renderTerms` (`src/lib/server/markdown.ts`).
 - The brand (logo, colors, font, radii, voice, messages) lives in [`consuelo-c/branding`](https://github.com/consuelo-c/branding) and the code copies it: when they disagree, the brand wins and the code is fixed. A brand change is made there first, only when the developer asks.
-- Every action of a screen goes in the header's «…» menu (`ActionMenu`, in `ScreenHeader`'s `actions` slot), except its one labelled button (a form's submit, a status change, «Registrar pago» by its Pagos section); no fixed footer.
+- Every action of a screen goes in the header's «…» menu (`ActionMenu`, in `ScreenHeader`'s `actions` slot), except its one labelled button: the form's save, or the button that moves the record to its next status; no fixed footer.
 - Controls the driver or warehouse use are at least 48px tall.
 - Status-change buttons read «Marcar como {estado}» and are offered to any employee, never hidden as another role's job.
 - Meta lines join their facts with « · ».
