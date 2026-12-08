@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
+	import Field from '$lib/components/Field.svelte';
 	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import Select from '$lib/components/Select.svelte';
 	import { formatInstantTime, formatPeriod, formatShortDay } from '$lib/datetime';
 	import { formatBalance, formatPesos, formatSignedPesos } from '$lib/format';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
@@ -13,11 +15,12 @@
 
 	// An auditable record, not a day's close: no opening balance, and the net mixes cash with
 	// transfers. Rows on a phone, a wider table from 1024px; the search form always above, a GET
-	// form, so a search is a URL. A row opens its movement's page. A profit-and-loss line's
-	// `?concepto=` narrows the book until the next search, which doesn't post it.
+	// form, so a search is a URL. A row opens its movement's page. A profit-and-loss line opens it on
+	// its «Concepto», selected; «Todos» and «Buscar» drop it.
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.book.filters);
+	const conceptField = $derived(data.book.conceptField);
 	const entries = $derived(data.book.entries);
 	const totals = $derived(data.book.totals);
 
@@ -68,7 +71,17 @@
 		text={filters.text}
 		from={filters.from}
 		to={filters.to}
-	/>
+	>
+		{#snippet textRowField()}
+			<Field label="Concepto" id="search-concepto">
+				<Select id="search-concepto" name="concepto" value={conceptField.selected}>
+					{#each conceptField.options as option (option.value)}
+						<option value={option.value}>{option.label}</option>
+					{/each}
+				</Select>
+			</Field>
+		{/snippet}
+	</ListSearchForm>
 	<p class="meta count">
 		{entries.length}
 		{1 === entries.length ? 'movimiento' : 'movimientos'} · {period}
