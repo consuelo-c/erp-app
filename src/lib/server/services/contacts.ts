@@ -540,17 +540,36 @@ export async function updateContact(
 	return refusal ?? applyEdit(db, actor, { row, columns });
 }
 
+/** A contact a create form's warning links to, in a new tab. */
+export type ContactMatch = { id: number; fullName: string };
+
+/** How many matches a similar-contact warning lists. */
+const MATCHES_LIMIT = 5;
+
+const typedText = z.string().catch('');
+
+async function matchesWhere(db: D1Database, sql: string, params: (string | number)[]) {
+	const { results } = await db
+		.prepare(
+			`select id, full_name from contacts where ${sql}
+			order by full_name collate nocase, id limit ${MATCHES_LIMIT}`
+		)
+		.bind(...params)
+		.all<{ id: number; full_name: string }>();
+	return results.map((row) => ({ id: row.id, fullName: row.full_name }));
+}
+
 /**
- * The name of another contact with this username, any case, for the forms to warn under the field;
- * null when none has it or it isn't a valid one. It never stops a save: a username is no key.
+ * The other contact with this username, any case, for the forms to warn under the field; null
+ * when none has it or it isn't a valid one. It never stops a save: a username is no key.
  */
 export async function findWhatsappOwner(
 	db: D1Database,
 	input: { whatsapp: unknown; exceptId: unknown },
 	actor: Actor | null
-): Promise<string | null> {
+): Promise<ContactMatch | null> {
 	requireRole(actor, POLICIES.contacts);
-	const whatsapp = normalizeWhatsapp(z.string().catch('').parse(input.whatsapp));
+	const whatsapp = normalizeWhatsapp(typedText.parse(input.whatsapp));
 	if (null === whatsapp) {
 		return null;
 	}
@@ -560,14 +579,43 @@ export async function findWhatsappOwner(
 		.catch(0)
 		.parse(input.exceptId ?? 0);
 	// Usernames are ASCII, so nocase folds them whole.
-	const owner = await db
-		.prepare(
-			`select full_name from contacts where whatsapp = ? collate nocase and id != ?
-			order by full_name collate nocase, id limit 1`
-		)
-		.bind(whatsapp, exceptId)
-		.first<{ full_name: string }>();
-	return owner?.full_name ?? null;
+	const [owner] = await matchesWhere(db, 'whatsapp = ? collate nocase and id != ?', [
+		whatsapp,
+		exceptId
+	]);
+	return owner ?? null;
+}
+
+/**
+ * The contacts whose name holds every word typed, accents and case ignored, for a create form to
+ * warn that the client may exist: «Luz Restrepo» finds «Luz Marina Restrepo». Only words of 3+
+ * letters count, and it takes 2 of them: «Luz» alone finds nothing. Never a refusal.
+ */
+export async function findContactsByName(
+	db: D1Database,
+	input: { fullName: unknown },
+	actor: Actor | null
+): Promise<ContactMatch[]> {
+	requireRole(actor, POLICIES.contacts);
+	const words = fold(typedText.parse(input.fullName))
+		.split(/\s+/)
+		.filter((word) => 3 <= word.length);
+	if (2 > words.length) {
+		return [];
+	}
+	const sql = words.map(() => `${foldedSql('full_name')} like ? escape '\\'`).join(' and ');
+	return matchesWhere(db, sql, words.map(containing));
+}
+
+/** The contacts with this phone once normalized, for the same warning; none for an invalid one. */
+export async function findContactsByPhone(
+	db: D1Database,
+	input: { phone: unknown },
+	actor: Actor | null
+): Promise<ContactMatch[]> {
+	requireRole(actor, POLICIES.contacts);
+	const phone = normalizePhone(typedText.parse(input.phone));
+	return null === phone ? [] : matchesWhere(db, 'phone = ?', [phone]);
 }
 
 /** One page of the list; it never loads the whole table. */

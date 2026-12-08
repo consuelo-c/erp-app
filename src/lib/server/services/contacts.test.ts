@@ -10,6 +10,8 @@ import {
 	checkDigitOf,
 	createLabel,
 	deleteLabel,
+	findContactsByName,
+	findContactsByPhone,
 	findWhatsappOwner,
 	generateDocumentId,
 	getContact,
@@ -140,18 +142,56 @@ test('a username that is not valid comes back on its field', async () => {
 test('a username another contact has, in any case, is named for the warning and still saves', async () => {
 	const luz = await fixture.contact({ ...luzMarina, whatsapp: 'LuzMarinaR' });
 	const input = { whatsapp: '@luzmarinar', exceptId: null };
-	expect(await findWhatsappOwner(db, input, SALES)).toBe('Luz Marina Restrepo');
+	expect(await findWhatsappOwner(db, input, SALES)).toEqual({
+		id: luz,
+		fullName: 'Luz Marina Restrepo'
+	});
 	const other = await fixture.contact({ full_name: 'Luz Marina Arango', whatsapp: 'luzmarinar' });
 	expect(await getContact(db, other, SALES)).toMatchObject({ whatsapp: 'luzmarinar' });
 	// The contact's own username doesn't count; an invalid or missing one names no one.
-	expect(await findWhatsappOwner(db, { whatsapp: 'LuzMarinaR', exceptId: other }, SALES)).toBe(
-		'Luz Marina Restrepo'
-	);
+	expect(
+		await findWhatsappOwner(db, { whatsapp: 'LuzMarinaR', exceptId: other }, SALES)
+	).toMatchObject({ fullName: 'Luz Marina Restrepo' });
 	expect(await findWhatsappOwner(db, { whatsapp: 'nadie', exceptId: luz }, SALES)).toBeNull();
 	expect(await findWhatsappOwner(db, { whatsapp: 'may..c', exceptId: null }, SALES)).toBeNull();
 	expect(await findWhatsappOwner(db, { whatsapp: null, exceptId: null }, SALES)).toBeNull();
 	const driver = actorWith('DRIVER');
 	expect(await rejection(findWhatsappOwner(db, input, driver))).toBe(403);
+});
+
+test('a name of 2+ words of 3+ letters finds the contacts holding every one, accents and case ignored', async () => {
+	const luz = await fixture.contact({ full_name: 'Luz Marina Restrepo' });
+	const jose = await fixture.contact({ full_name: 'José Restrepo Álvarez' });
+	await fixture.contact({ full_name: 'Luz Arango' });
+	expect(await findContactsByName(db, { fullName: 'Luz Restrepo' }, SALES)).toEqual([
+		{ id: luz, fullName: 'Luz Marina Restrepo' }
+	]);
+	expect(await findContactsByName(db, { fullName: ' ALVAREZ  jose ' }, SALES)).toEqual([
+		{ id: jose, fullName: 'José Restrepo Álvarez' }
+	]);
+	// One word, or short ones that don't count, finds nothing.
+	for (const fullName of ['Luz', 'Restrepo', 'Luz de Al', '', null]) {
+		expect(await findContactsByName(db, { fullName }, SALES)).toEqual([]);
+	}
+	const driver = actorWith('DRIVER');
+	expect(await rejection(findContactsByName(db, { fullName: 'Luz Restrepo' }, driver))).toBe(403);
+});
+
+test('a phone finds the contacts with it once normalized, at most 5 of each', async () => {
+	for (const number of [1, 2, 3, 4, 5, 6]) {
+		await fixture.contact({ full_name: `Luz Restrepo ${number}`, phone: '310 442 8890' });
+	}
+	const other = await fixture.contact({ full_name: 'Carlos Ruiz', phone: '+57 311 908 5512' });
+	expect(await findContactsByPhone(db, { phone: '3119085512' }, SALES)).toEqual([
+		{ id: other, fullName: 'Carlos Ruiz' }
+	]);
+	expect(await findContactsByPhone(db, { phone: '(310) 442-8890' }, SALES)).toHaveLength(5);
+	expect(await findContactsByName(db, { fullName: 'luz restrepo' }, SALES)).toHaveLength(5);
+	for (const phone of ['442 8890', '', null]) {
+		expect(await findContactsByPhone(db, { phone }, SALES)).toEqual([]);
+	}
+	const driver = actorWith('DRIVER');
+	expect(await rejection(findContactsByPhone(db, { phone: '3104428890' }, driver))).toBe(403);
 });
 
 test("changing a contact's username logs it with before and after", async () => {

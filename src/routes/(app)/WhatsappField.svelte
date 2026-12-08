@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
+	import type { ContactMatch } from '$lib/server/services/contacts';
 	import { formatWhatsapp, normalizeWhatsapp } from '$lib/whatsapp';
 
 	// «Usuario de WhatsApp» on the contact and employee forms, and «Cliente nuevo» on the order and
@@ -32,7 +33,7 @@
 		ontype
 	}: Props = $props();
 
-	let owner = $state<string | null>(null);
+	let owner = $state<ContactMatch | null>(null);
 
 	// A valid username reads with its `@` once typed; anything not valid stays as typed.
 	async function tidyAndCheck() {
@@ -48,7 +49,7 @@
 		}
 		const query = new URLSearchParams({ usuario: username, contacto: String(exceptId ?? 0) });
 		const response = await fetch(`${resolve('/contactos/usuario')}?${query}`);
-		owner = response.ok ? ((await response.json()) as { owner: string | null }).owner : null;
+		owner = response.ok ? ((await response.json()) as { owner: ContactMatch | null }).owner : null;
 	}
 </script>
 
@@ -71,7 +72,12 @@
 </Field>
 
 {#snippet warning()}
-	<span class="warning">Otro contacto ya tiene este usuario: {owner}.</span>
+	<span class="warning"
+		>Otro contacto ya tiene este usuario: <a
+			href={resolve('/(app)/contactos/[id]', { id: String(owner?.id) })}
+			target="_blank">{owner?.fullName}</a
+		>.</span
+	>
 {/snippet}
 
 <style>
