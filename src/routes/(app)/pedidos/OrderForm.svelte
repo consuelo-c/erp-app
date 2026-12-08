@@ -536,7 +536,7 @@
 				bind:matches={draft.phoneMatches}
 				placeholder="310 442 8890"
 				autocomplete="off"
-				formats={false}
+				isFormattedOnLeave={false}
 				hint={draft.phoneNote}
 				error={errorOf('client_phone')}
 				checksSimilar={'new' === draft.choice}

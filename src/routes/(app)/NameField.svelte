@@ -1,8 +1,6 @@
 <script lang="ts">
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
 	import type { ContactMatch } from '$lib/server/services/contacts';
-	import ContactMatches, { findSimilar } from './ContactMatches.svelte';
+	import ContactField from './ContactField.svelte';
 
 	// A contact's «Nombre» on the contact form, and «Cliente nuevo»'s on the order and quote forms.
 	// Once left, it warns when other contacts have a similar name; typing again clears the warning.
@@ -34,33 +32,19 @@
 		matches = $bindable([]),
 		ontype
 	}: Props = $props();
-
-	async function check() {
-		const typed = value;
-		const found = checksSimilar ? await findSimilar('nombre', typed) : [];
-		// Typed again while asking: that answer is stale.
-		if (typed === value) {
-			matches = found;
-		}
-	}
 </script>
 
-<Field {label} {id} hint={checksSimilar && 0 < matches.length ? warning : undefined} {error}>
-	<Input
-		{id}
-		{name}
-		bind:value
-		{placeholder}
-		aria-invalid={undefined !== error}
-		{required}
-		onblur={check}
-		oninput={() => {
-			matches = [];
-			ontype?.();
-		}}
-	/>
-</Field>
-
-{#snippet warning()}
-	<ContactMatches heading="Ya hay contactos con un nombre parecido:" {matches} />
-{/snippet}
+<ContactField
+	bind:value
+	bind:matches
+	{id}
+	{name}
+	{label}
+	{placeholder}
+	{error}
+	{required}
+	{checksSimilar}
+	{ontype}
+	by="nombre"
+	heading="Ya hay contactos con un nombre parecido:"
+/>

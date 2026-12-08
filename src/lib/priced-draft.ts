@@ -205,14 +205,14 @@ export function pickClient(
 /** «Cliente nuevo» starts blank: name, phone, username, and the place when there's one. */
 export function pickNewClient(draft: PricedDraft, place: Place | null): PickedClient {
 	const blank = { clientName: '', phone: '', whatsapp: '' };
-	const notes = {
+	const warnings = {
 		phoneNote: '',
 		whatsappNote: '',
 		addressNote: '',
 		nameMatches: [],
 		phoneMatches: []
 	};
-	const blanked = { draft: { ...draft, ...blank, ...notes } };
+	const blanked = { draft: { ...draft, ...blank, ...warnings } };
 	return null === place ? blanked : { ...blanked, place: { address1: '', address2: '' } };
 }
 

@@ -291,7 +291,9 @@ test('SALES never reads a PAYROLL movement nor its offset, whatever the concept 
 		MANAGER
 	);
 	expect((await getCashBook(db, {}, SALES)).entries.map((entry) => entry.id)).toEqual([5, 1]);
-	expect((await getCashBook(db, { concepts: 'PAYROLL' }, SALES)).entries).toEqual([]);
+	const asked = await getCashBook(db, { concepts: 'PAYROLL' }, SALES);
+	expect(asked.entries.map((entry) => entry.id)).toEqual([5, 1]);
+	expect(asked.filters.concepts).toEqual([]);
 	const manager = await getCashBook(db, { concepts: 'PAYROLL' }, MANAGER);
 	expect(manager.entries.map((entry) => entry.id)).toEqual([6, 4, 3]);
 	expect(manager.totals).toEqual({ inflow: 480000, outflow: 870000, net: -390000 });

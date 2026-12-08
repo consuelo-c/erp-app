@@ -26,7 +26,7 @@ async function issueForm(orderId: number) {
 test('a client without cédula ni NIT is warned with a link to edit that contact', async () => {
 	const orderId = await fixture.order({ client_id: null });
 	const { data, body } = await issueForm(orderId);
-	const contactId = data.receivable?.client.id;
+	const contactId = data.receivable?.client.contactId;
 	expect(contactId).toEqual(expect.any(Number));
 	expect(body).toMatch(
 		new RegExp(
@@ -38,7 +38,7 @@ test('a client without cédula ni NIT is warned with a link to edit that contact
 test('a client with a documento gets no warning', async () => {
 	const orderId = await fixture.order();
 	const { data, body } = await issueForm(orderId);
-	expect(data.receivable?.client.id).toEqual(expect.any(Number));
+	expect(data.receivable?.client.contactId).toEqual(expect.any(Number));
 	expect(body).not.toContain('Este cliente no tiene cédula ni NIT');
 });
 
@@ -52,5 +52,5 @@ test('the edit form carries the client contact id', async () => {
 		platform: { env: { DB: fixture.db } }
 	};
 	const data = (await loadEdit(event as never)) as { receivable: ReceivableForm };
-	expect(data.receivable.client.id).toBe(contactId);
+	expect(data.receivable.client.contactId).toBe(contactId);
 });
