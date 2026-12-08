@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Field from '$lib/components/Field.svelte';
+	import ContactMatches from './ContactMatches.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import type { ContactMatch } from '$lib/server/services/contacts';
 	import { formatWhatsapp, normalizeWhatsapp } from '$lib/whatsapp';
@@ -72,18 +73,7 @@
 </Field>
 
 {#snippet warning()}
-	<span class="warning"
-		>Otro contacto ya tiene este usuario: <a
-			href={resolve('/(app)/contactos/[id]', { id: String(owner?.id) })}
-			target="_blank">{owner?.fullName}</a
-		>.</span
-	>
+	{#if owner}
+		<ContactMatches heading="Otro contacto ya tiene este usuario:" matches={[owner]} />
+	{/if}
 {/snippet}
-
-<style>
-	.warning {
-		font-style: normal;
-		font-weight: var(--weight-semibold);
-		color: var(--warning-fg);
-	}
-</style>
