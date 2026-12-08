@@ -1,9 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	// Mobile screen: header, body, and a footer with the one primary action, only on screens without
-	// the bottom navigation. The page scrolls as a whole, so nothing here is fixed. On a wide screen
-	// the body and the footer's action keep to one centered column, the same on every screen.
 	interface Props {
 		header?: Snippet;
 		children?: Snippet;
@@ -27,8 +24,6 @@
 		flex-direction: column;
 	}
 
-	/* The side padding grows past the column's width, so the scrollbar and the footer's border
-	   keep the full width. */
 	.screen__body,
 	.screen__footer {
 		padding-inline: max(

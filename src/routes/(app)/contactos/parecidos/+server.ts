@@ -5,9 +5,6 @@ import { getDb } from '$lib/server/platform';
 import { findContactsByName, findContactsByPhone } from '$lib/server/services/contacts';
 import type { RequestHandler } from './$types';
 
-// The create forms ask, once «Nombre» (`?nombre=`) or «Teléfono» (`?telefono=`) is left, which
-// contacts look like the one being typed, to warn under the field. Each asks by one; the other
-// answers empty.
 export const GET: RequestHandler = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.contacts);
 	const db = getDb(platform);

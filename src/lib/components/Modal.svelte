@@ -1,12 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	// Required for irreversible or session-ending actions. A native modal dialog: the scrim click
-	// does nothing, so the user picks a button; Esc closes it like Cancel.
 	interface Props {
 		open?: boolean;
 		title: string;
-		// A snippet when part of the text needs emphasis.
 		body: string | Snippet;
 		children?: Snippet;
 		actions: Snippet;
@@ -81,7 +78,6 @@
 		margin-top: var(--section-gap);
 	}
 
-	/* The buttons come from the caller's `actions` snippet. */
 	.modal__actions > :global(.btn) {
 		flex: 1;
 		min-height: var(--tap-min);

@@ -20,7 +20,6 @@ import {
 	getWeekStart
 } from './datetime';
 
-// 10:00 p.m. on 14 August in Bogotá (UTC−5) is already 15 August in UTC.
 const BOGOTA_10PM = new Date('2026-08-15T03:00:00Z');
 
 afterEach(() => {
@@ -103,7 +102,6 @@ test('formatPeriod names the month once when the period stays in it', () => {
 });
 
 test("formatInstantTime gives an instant's time in Bogotá", () => {
-	// 20:30 UTC is 3:30 p.m. in Bogotá (UTC−5).
 	expect(formatInstantTime(Date.UTC(2026, 9, 14, 20, 30) / 1000)).toBe('3:30 p.m.');
 	expect(formatInstantTime(Date.UTC(2026, 9, 15, 4, 5) / 1000)).toBe('11:05 p.m.');
 });

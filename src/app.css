@@ -1,13 +1,8 @@
-/* Design System tokens (Consuelo C Design System, tokens/*.css), plus its base and layout text roles. */
-
 :root {
-	/* Brand */
 	--brand-yellow: #ffd313;
 	--brand-yellow-tint: #fffbeb;
 	--brand-ink: #333;
 	--brand-white: #fff;
-
-	/* Neutrals */
 	--neutral-0: #fff;
 	--neutral-50: #f7f7f7;
 	--neutral-200: #e5e5e5;
@@ -16,8 +11,6 @@
 	--neutral-600: #6b6b6b;
 	--neutral-800: #333;
 	--neutral-900: #1e1e1e;
-
-	/* Semantic (text on fill) */
 	--success-fg: #1b7f4b;
 	--success-bg: #dcfce7;
 	--warning-fg: #b45309;
@@ -32,8 +25,6 @@
 	--teal-bg: #ccfbf1;
 	--violet-fg: #6d28d9;
 	--violet-bg: #ede9fe;
-
-	/* Order states */
 	--status-draft-bg: var(--neutral-50);
 	--status-draft-fg: var(--neutral-600);
 	--status-confirmed-bg: var(--brand-yellow);
@@ -50,8 +41,6 @@
 	--status-completed-fg: var(--success-fg);
 	--status-cancelled-bg: var(--error-bg);
 	--status-cancelled-fg: var(--error-fg);
-
-	/* Semantic aliases */
 	--surface-page: var(--neutral-0);
 	--surface-subtle: var(--neutral-50);
 	--surface-card: var(--neutral-0);
@@ -75,20 +64,14 @@
 	--link-hover: var(--info-fg-hover);
 	--income: var(--success-fg);
 	--expense: var(--error-fg);
-
-	/* Overlays and states */
 	--scrim: rgb(0 0 0 / 35%);
 	--opacity-dimmed: 0.55;
-
-	/* Typography */
 	--font-sans: 'Work Sans', sans-serif;
 	--font-mono: ui-monospace, monospace;
 	--weight-regular: 400;
 	--weight-medium: 500;
 	--weight-semibold: 600;
 	--weight-bold: 700;
-
-	/* Screen scale */
 	--text-xs: 11px;
 	--text-label: 12px;
 	--text-sm: 13px;
@@ -102,8 +85,6 @@
 	--text-display: 30px;
 	--text-button-xl: 18px;
 	--leading-loose: 2;
-
-	/* Print scale (half-letter sheets) */
 	--print-xs: 9.5px;
 	--print-sm: 10px;
 	--print-md: 10.5px;
@@ -111,8 +92,6 @@
 	--print-lg: 13px;
 	--print-title: 15px;
 	--print-amount: 20px;
-
-	/* Semantic type */
 	--type-screen-title: 700 19px/1.25 var(--font-sans);
 	--type-section-title: 700 16px/1.3 var(--font-sans);
 	--type-label: 600 12px/1.3 var(--font-sans);
@@ -125,8 +104,6 @@
 	--type-net: 700 30px/1.1 var(--font-sans);
 	--type-button: 700 17px/1.2 var(--font-sans);
 	--type-nav: 400 11px/1.2 var(--font-sans);
-
-	/* Spacing */
 	--space-1: 2px;
 	--space-2: 4px;
 	--space-3: 6px;
@@ -145,8 +122,6 @@
 	--control-gap: 10px;
 	--field-gap: 14px;
 	--section-gap: 20px;
-
-	/* Radii */
 	--radius-sm: 6px;
 	--radius-md: 8px;
 	--radius-input: 10px;
@@ -156,17 +131,11 @@
 	--radius-pill: 20px;
 	--radius-chip: 16px;
 	--radius-round: 50%;
-
-	/* Borders */
 	--border-w-hair: 1px;
 	--border-w: 1.5px;
 	--border-w-strong: 2px;
-
-	/* Shadows (rare: dialogs and paper only) */
 	--shadow-dialog: 0 8px 24px rgb(0 0 0 / 12%);
 	--shadow-paper: 0 4px 20px rgb(0 0 0 / 15%);
-
-	/* Sizing */
 	--tap-min: 48px;
 	--back-btn: 36px;
 	--sidebar-w: 260px;
@@ -176,29 +145,20 @@
 	--dialog-max-w: 360px;
 	--content-max-w: 1120px;
 	--button-max-w: 260px;
-
-	/* Component padding */
 	--button-pad-xl: 17px;
 	--button-pad-sm: 9px;
 	--chip-pad-md: 7px 14px;
 	--input-icon-pad: 44px;
 	--input-icon-inset: 12px;
-
-	/* Icons: every glyph in the sprite is this size */
 	--icon-size: 24px;
-
-	/* Layers */
 	--z-modal: 10;
 }
 
-/* Base. `height` lets a Screen fill the viewport; the system's frames assume no body margin. */
 html,
 body {
 	height: 100%;
 }
 
-/* The width rules ask `@container`, not `@media`: in the app body is the viewport's width, and a
-   design canvas can make each phone frame its own container. */
 body {
 	margin: 0;
 	container-type: inline-size;
@@ -215,7 +175,6 @@ a:hover {
 	color: var(--link-hover);
 }
 
-/* Text roles */
 .section-title {
 	margin: 0 0 var(--space-5);
 	font: var(--type-section-title);
@@ -234,7 +193,6 @@ a:hover {
 	color: var(--text-secondary);
 }
 
-/* Layout wrappers around components */
 .form-stack {
 	display: flex;
 	flex-direction: column;
@@ -253,7 +211,6 @@ a:hover {
 	gap: var(--space-4);
 }
 
-/* A card to pick: the whole card is the radio's or checkbox's label, the ink border marks the picked one. */
 .client {
 	box-sizing: border-box;
 	display: flex;
@@ -294,7 +251,6 @@ a:hover {
 	font-weight: var(--weight-bold);
 }
 
-/* Label and value rows: a detail's facts. */
 .detail-list {
 	padding: 0;
 	margin: 0;
@@ -331,7 +287,6 @@ a:hover {
 	margin-top: var(--space-9);
 }
 
-/* Long text rendered from Markdown (Ayuda): global, since it's `{@html}` output. */
 .prose {
 	font: var(--type-body);
 	color: var(--text-body);
@@ -424,7 +379,6 @@ a:hover {
 	border-radius: var(--radius-sm);
 }
 
-/* An image that doesn't load: its alt text in its place, on the photo slot's dashed frame. */
 .prose__img-missing {
 	box-sizing: border-box;
 	display: flex;
@@ -439,10 +393,6 @@ a:hover {
 	border-radius: var(--radius-input);
 }
 
-/* The screen's actions, last in the body (a fixed footer would cover them on screens with the
-   bottom navigation), the primary always last. On a phone the secondary ones go two to a row and
-   the rest full width; on a wide screen they share one row at the column's right edge. A wrapping
-   form or span is transparent, so its button is the row's item. */
 .screen__action {
 	display: flex;
 	flex-wrap: wrap;

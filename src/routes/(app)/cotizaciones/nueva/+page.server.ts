@@ -9,8 +9,6 @@ import { createQuote, getQuoteDuplicate, getQuoteFormOptions } from '$lib/server
 import { readPostedJson } from '$lib/server/posted-json';
 import type { Actions, PageServerLoad } from './$types';
 
-// `?desde=12` is «Duplicar», from quote #12; `?pedido=1060` is «Cotizar de nuevo», from order #1060.
-// The form opens filled, and nothing is written until saved.
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.quotes);
 	const db = getDb(platform);

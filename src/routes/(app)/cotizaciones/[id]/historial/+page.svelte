@@ -4,7 +4,6 @@
 	import EventTimeline from '../../../EventTimeline.svelte';
 	import type { PageProps } from './$types';
 
-	// Every event for every role that reaches it: only the ones who take quotes do.
 	let { data }: PageProps = $props();
 
 	const quoteId = $derived(String(data.quoteId));

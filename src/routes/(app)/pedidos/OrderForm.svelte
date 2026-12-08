@@ -64,22 +64,13 @@
 	import OrderLines from './OrderLines.svelte';
 	import OrderTotals from './OrderTotals.svelte';
 
-	// One screen, top to bottom, no wizard: the salesperson fills it in while the client talks.
-	// Everything is typed into local state and posted as one JSON field; the server validates it
-	// and works the totals out again. Availability, holidays and clashes only warn.
 	interface Props {
 		options: OrderFormOptions;
-		/** Null for a new order. */
 		order: OrderDetail | null;
-		/** The delivered order a new extension comes from. */
 		original?: OrderDetail | null;
-		/** «Convertir en pedido»: the quote a new order comes from. */
 		conversion?: QuoteConversion | null;
-		/** A billed order's cuenta de cobro: a warning above «Guardar», and «Cliente» locked when it bills others. */
 		billing?: Billing | null;
-		/** The saved order's client, or the original's, carries Vetado: «Cliente» warns. */
 		isClientBanned?: boolean;
-		/** A refused save: its message and each field's, or what's short for a new order's dates. */
 		form:
 			| { message: string; errors: Record<string, string>; shortages?: Shortage[] }
 			| null
@@ -96,16 +87,13 @@
 		form
 	}: Props = $props();
 
-	// While the save is on its way, so the button doesn't post it twice.
 	let isSaving = $state(false);
 
-	// A new order's save that found something short: it asks once, and never blocks.
 	let isShortageOpen = $state(false);
 
 	const FORM_ID = 'order-form';
 	const EMPTY_TIME = { hour: '', minute: '', period: '' as const };
 
-	// The company's warehouse: where the client picks up or brings back.
 	const warehouse = $derived({
 		address1: options.company.address,
 		address2: `Bodega ${options.company.name}`
@@ -133,7 +121,6 @@
 		return 0 === amount ? '' : formatPesos(amount);
 	}
 
-	// What only an order has, beside the shared draft.
 	type Fields = {
 		draft: PricedDraft;
 		eventDate: string;
@@ -153,13 +140,11 @@
 
 	const EMPTY_TRIP: Trip = { carrierId: '', address1: '', address2: '' };
 
-	// A new order starts empty, billed for one day.
 	const NEW_ORDER: Fields = {
 		draft: emptyDraft(),
 		eventDate: '',
 		deliveryDate: '',
 		pickupDate: '',
-		// Only a quote's new order has dates that follow the event date: the rest are typed.
 		isDeliveryDateTyped: true,
 		isPickupDateTyped: true,
 		deliveryTime: EMPTY_TIME,
@@ -172,11 +157,9 @@
 		deposit: ''
 	};
 
-	// A saved order's fields as the form holds them: numbers and pesos as text, times as typed.
 	function savedFields(saved: OrderDetail): Fields {
 		const { delivery: trip, pickup: back } = saved;
 		return {
-			// A $0 transport shows blank, as the server's default.
 			draft: {
 				...draftFrom(saved, isClientBanned),
 				transport: pesosOf(saved.transportCost)
@@ -184,7 +167,6 @@
 			eventDate: saved.eventDate,
 			deliveryDate: saved.deliveryDate,
 			pickupDate: saved.pickupDate,
-			// Saved dates count as typed: moving the event never moves them.
 			isDeliveryDateTyped: true,
 			isPickupDateTyped: true,
 			deliveryTime: dialOf(trip.time),
@@ -193,15 +175,11 @@
 			returnMethod: back.method,
 			delivery: tripOf(trip),
 			pickup: tripOf(back),
-			// The pickup address follows the delivery address until it's typed by hand.
 			isPickupTyped: trip.address_1 !== back.address_1 || trip.address_2 !== back.address_2,
 			deposit: pesosOf(saved.depositAmount)
 		};
 	}
 
-	// An extension starts as its original: the client, the trips and every rented line; an other
-	// product was sold, so it isn't extended. Its dates, from the day after the original's pickup, and
-	// its money are its own.
 	function extensionFields(from: OrderDetail): Fields {
 		const saved = savedFields({ ...from, items: rentedLines(from.items) });
 		const money = {
@@ -227,8 +205,6 @@
 		isPickupDateTyped: false
 	};
 
-	// The quote's place for both trips while the company moves the products; the client's, picking up
-	// and bringing back, start at the warehouse, as choosing those methods by hand does.
 	function quotedTrips(place: Trip, methods: OrderMethods) {
 		if ('CLIENT_PICKUP' !== methods.deliveryMethod) {
 			return { delivery: place };
@@ -237,10 +213,6 @@
 		return { delivery: atWarehouse, pickup: { ...atWarehouse }, isPickupTyped: true };
 	}
 
-	// A quote's order starts with its client as the contact is today, «Lugar del evento» as both
-	// addresses, its terms and lines as quoted, the trips' dates from the event's and their methods
-	// from «Quién transporta». The trips' times are the salesperson's, and a «por acordar» transport
-	// stays empty: «Guardar pedido» asks for it.
 	function quotedFields({ quote, client, methods, holidayDates }: QuoteConversion): Fields {
 		const address = {
 			carrierId: '',
@@ -278,7 +250,6 @@
 		return null === order ? structuredClone(NEW_ORDER) : savedFields(order);
 	}
 
-	// Read once: a refused save keeps this state, so what was typed is still there.
 	const fields = readFields();
 	let draft = $state(fields.draft);
 	let eventDate = $state(fields.eventDate);
@@ -294,7 +265,6 @@
 	let pickup = $state(fields.pickup);
 	let isPickupTyped = $state(fields.isPickupTyped);
 	let deposit = $state(fields.deposit);
-	// Only a new order, an extension included, takes «Nota»: its first nota.
 	let note = $state('');
 	let schedule = $state<OrderSchedule | null>(null);
 
@@ -312,7 +282,6 @@
 			? null
 			: new Map(schedule.availability.map((each) => [each.productId, each.available]))
 	);
-	// An extension copies its original's event date and is delivered after it by design.
 	const eventDateWarnings = $derived(
 		null === original ? findEventDateWarnings({ eventDate, deliveryDate, pickupDate }) : []
 	);
@@ -337,7 +306,6 @@
 		return '' === carrierId ? null : Number(carrierId);
 	}
 
-	// What's posted: the order as the service takes it. «Cliente nuevo» is a null client.
 	const payload = $derived(
 		JSON.stringify({
 			...orderPayloadPart(draft),
@@ -363,7 +331,6 @@
 		})
 	);
 
-	// What the trips' dates and times leave available, and what to warn about, as they change.
 	const scheduleQuery = $derived.by(() => {
 		const times = [
 			['hora_entrega', typedClockTime(deliveryTime)],
@@ -378,7 +345,6 @@
 	let scheduleTimer: ReturnType<typeof setTimeout> | undefined;
 	let checkedQuery = '';
 
-	// Anything typed in the form asks again, but only when the dates or times changed.
 	function refreshSchedule() {
 		const query = scheduleQuery;
 		if (query === checkedQuery) {
@@ -394,10 +360,8 @@
 		}, 300);
 	}
 
-	// An order being edited already has dates: its warnings show at once.
 	onMount(refreshSchedule);
 
-	// Picking a client fills the delivery address, unless it's the warehouse's: the client picks up.
 	const place = $derived(
 		'CLIENT_PICKUP' === deliveryMethod
 			? null
@@ -412,7 +376,6 @@
 		}
 	}
 
-	// A client picking up at the warehouse: the delivery address is the company's, still editable.
 	function changeDeliveryMethod() {
 		if ('CLIENT_PICKUP' === deliveryMethod) {
 			delivery.address1 = warehouse.address1;
@@ -428,7 +391,6 @@
 		}
 	}
 
-	// Typing in the pickup address keeps what it showed and stops following the delivery's.
 	function typePickup(line: 'address1' | 'address2', value: string) {
 		if (!isPickupTyped) {
 			pickup.address1 = delivery.address1;
@@ -458,7 +420,6 @@
 					{formatNameAndReach(transporter.fullName, transporter.phone, transporter.whatsapp)}
 				</option>
 			{/each}
-			<!-- A carrier no longer listed stays on the order it was picked for. -->
 			{#if current && !options.transporters.some((each) => current.id === each.id)}
 				<option value={String(current.id)}>
 					{formatNameAndReach(current.name, current.phone, current.whatsapp)}
@@ -523,7 +484,6 @@
 		/>
 
 		<div class="field-row field-row--stack">
-			<!-- Only «Cliente nuevo» warns of similar contacts: a picked one would find itself. -->
 			<NameField
 				id="client-name"
 				bind:value={draft.clientName}
@@ -579,7 +539,6 @@
 
 		<section class="section">
 			<h2 class="section-title">Despacho</h2>
-			<!-- Each trip keeps its when, how and where together: bodega and the driver read it as one. -->
 			<div class="trips">
 				<div class="trip">
 					<Field
@@ -701,7 +660,6 @@
 				</div>
 			</div>
 
-			<!-- Warnings never block: they can all show at once and the order still saves. -->
 			{#if schedule || eventDateWarnings.length}
 				<div class="warnings">
 					{#each schedule?.warnings.holidays ?? [] as holiday (holiday.trip)}
@@ -846,7 +804,6 @@
 			<Button type="button" variant="secondary" onclick={() => (isShortageOpen = false)}>
 				Volver
 			</Button>
-			<!-- The submitter's name and value post `force`: the same order, saved short. -->
 			<Button type="submit" form={FORM_ID} name="force" value="1" size="md" disabled={isSaving}>
 				Guardar de todos modos
 			</Button>
@@ -896,14 +853,11 @@
 		min-width: 0;
 	}
 
-	/* Side by side on a phone, a long name gets cut off. */
 	.field-row--stack {
 		flex-direction: column;
 		gap: var(--space-9);
 	}
 
-	/* The delivery address always shows a hint line, blank if need be, so both trips end level.
-	   A taller one (a carrier, an extension's hint) leaves the other short, not stretched. */
 	.trips {
 		display: grid;
 		gap: var(--space-8);
@@ -934,7 +888,6 @@
 		gap: var(--space-9);
 	}
 
-	/* Closer to its fields than they are to each other, so it reads as their title. */
 	.section .section-title {
 		margin: 0 0 calc(var(--space-5) - var(--space-9));
 	}
@@ -972,7 +925,6 @@
 			column-gap: calc(2 * var(--space-8));
 		}
 
-		/* The line between the trips: on the grid, so it runs the taller one's height. */
 		.trips::before {
 			position: absolute;
 			inset-block: 0;
@@ -987,7 +939,6 @@
 		}
 	}
 
-	/* A desktop: the order on the left, its money and saving in a column on the right. */
 	@container (width >= 1280px) {
 		.order {
 			display: grid;

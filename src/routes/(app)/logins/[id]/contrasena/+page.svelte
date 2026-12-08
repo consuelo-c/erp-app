@@ -32,7 +32,6 @@
 
 	<Facts rows={[['Login', data.login.username]]} />
 
-	<!-- The submit button sits after the form and reaches this form through its `form` attribute. -->
 	<form id="password" class="form-stack" method="POST" use:enhance>
 		{#if form?.message}
 			<Notice tone="error">{form.message}</Notice>

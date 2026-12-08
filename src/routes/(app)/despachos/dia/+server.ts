@@ -7,10 +7,6 @@ import { getDispatchDay } from '$lib/server/services/dispatch';
 import { getOrderDetail } from '$lib/server/services/orders';
 import type { RequestHandler } from './$types';
 
-// Despachos' day as JSON, for the list's universal load. Today's also brings each listed order's
-// operational detail: the copy the phone keeps for when there's no signal.
-// ponytail: one getOrderDetail per order, a handful of queries each; a joined query if a day ever
-// holds more than a few dozen orders.
 export const GET: RequestHandler = async ({ cookies, locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
 	const db = getDb(platform);

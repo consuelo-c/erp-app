@@ -21,7 +21,6 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors, values });
 		}
-		// Back to the list, with the saved notice.
 		redirect(303, `${resolve('/productos')}?guardado`);
 	}
 };

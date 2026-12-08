@@ -29,10 +29,8 @@ let db: D1Database;
 let database: DatabaseSync;
 let fixture: ReturnType<typeof createFixture>;
 
-// Postobón came in as «Cliente nuevo», so its document is still the automatic one.
 let POSTOBON: number;
 let LUZ_MARINA: number;
-// Three of Postobón's orders, none billed.
 let ORDER_A: number;
 let ORDER_B: number;
 let ORDER_C: number;
@@ -42,12 +40,10 @@ const ADDRESS = 'Calle 10 # 43-12';
 type OrderSeed = {
 	clientId?: number;
 	status?: OrderStatus;
-	/** The order's total: one line of a product of its own, one day. */
 	total?: number;
 	[field: string]: unknown;
 };
 
-// An order of 9 to 11 October, its event on the 10th.
 async function orderFor({
 	clientId = POSTOBON,
 	status = 'CONFIRMED',
@@ -103,7 +99,6 @@ function events(entityType: string, action?: string) {
 	}));
 }
 
-// What billing writes on an order: the rest of its events are its own life's.
 function receivableLinks() {
 	return database
 		.prepare(
@@ -119,10 +114,8 @@ async function cancel(orderId: number): Promise<void> {
 	}
 }
 
-// Postobón's NIT: a contact whose document is still automatic can't be saved without it.
 const REAL_DOCUMENT = { document_id: '8909039395' };
 
-// A «Pago» on the order before it's billed: its advance.
 async function advance(orderId: number, amount: string, fields: Record<string, string> = {}) {
 	await fixture.payment(orderId, { amount, ...fields });
 }
@@ -135,7 +128,6 @@ async function detailOf(id: number) {
 	return detail;
 }
 
-// Two orders of $860.000 and $500.000.
 async function orderPair(
 	firstFields: OrderSeed = {},
 	secondFields: OrderSeed = {}
@@ -146,13 +138,11 @@ async function orderPair(
 	];
 }
 
-// The pair, billed together.
 async function billedPair(firstFields: OrderSeed = {}, secondFields: OrderSeed = {}) {
 	const [first, second] = await orderPair(firstFields, secondFields);
 	return { id: await issued([first, second]), first, second };
 }
 
-// The clock on Sunday 1 November 2026, 10:00 a.m. in Bogotá.
 const NOVEMBER_1 = new Date('2026-11-01T15:00:00Z');
 
 beforeEach(async () => {
@@ -160,7 +150,6 @@ beforeEach(async () => {
 	vi.setSystemTime(NOVEMBER_1);
 	fixture = createFixture();
 	({ db, database } = fixture);
-	// Its client_id overrides the default one, still unknown.
 	ORDER_A = await orderFor({
 		client_id: null,
 		client_name: 'Postobón S.A.',
@@ -585,7 +574,6 @@ async function listIds(input: Record<string, string> = {}): Promise<number[]> {
 	return (await listReceivables(db, input, MANAGER)).receivables.map(({ id }) => id);
 }
 
-// Postobón's cuenta, then Luz Marina's: $500.000 each.
 async function issuedForTwoClients() {
 	const postobonOrder = await orderFor({ total: 500000 });
 	const luzMarinaOrder = await orderFor({ clientId: LUZ_MARINA, total: 500000 });
@@ -831,7 +819,6 @@ function readMovement(id: number) {
 	return database.prepare('select * from cash_movements where id = ?').get(id);
 }
 
-// The order's form saved again with one line of `total`: an edit that lowers a paid order's total.
 async function repriced(orderId: number, total: number) {
 	const trip = { time: null, address_1: ADDRESS };
 	const result = await updateOrder(
@@ -1111,7 +1098,7 @@ test("correcting any movement of a cuenta's payment offsets all of them in one b
 	const { id, first, second } = await billedPair();
 	await paid(id);
 	const [payment, share] = movementsOf(id);
-	vi.setSystemTime(new Date('2026-11-02T15:00:00Z')); // corrected the next day, dated that day
+	vi.setSystemTime(new Date('2026-11-02T15:00:00Z'));
 	const result = await recordOffset(
 		db,
 		{ reverses_id: String(share.id), payment_method: 'CASH', movement_date: '2026-11-02' },

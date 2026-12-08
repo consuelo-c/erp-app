@@ -3,7 +3,6 @@
 	import { formatInstant } from '$lib/datetime';
 	import type { Overlap } from '$lib/server/services/inventory';
 
-	// Other pending counts sharing products with this one: a warning before approving, never a block.
 	let { overlaps }: { overlaps: Overlap[] } = $props();
 
 	function overlapText(overlap: Overlap): string {

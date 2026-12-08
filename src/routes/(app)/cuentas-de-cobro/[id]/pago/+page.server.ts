@@ -21,7 +21,6 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 };
 
 export const actions: Actions = {
-	// Saved, the cuenta shows the new payment and its receipt.
 	default: async ({ locals, params, platform, request }) => {
 		requireRole(locals.user, POLICIES.receivables);
 		const db = getDb(platform);

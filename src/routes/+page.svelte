@@ -6,8 +6,6 @@
 	import WhatsAppButton from '$lib/components/WhatsAppButton.svelte';
 	import type { PageProps } from './$types';
 
-	// The public landing: the logo, the employees' way in and the company's WhatsApp. A client
-	// reaches their order only through the link the company sends.
 	let { data }: PageProps = $props();
 </script>
 
@@ -41,7 +39,6 @@
 		margin: 0 auto;
 	}
 
-	/* Wide enough for the script logo's thin strokes to stay legible, as on the login. */
 	.landing__logo {
 		display: block;
 		width: 75%;

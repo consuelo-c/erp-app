@@ -1,7 +1,3 @@
-// Hours punches: four a day per employee, typed by hand, never taken from the clock. One's own
-// punches always go to the actor's employee, never one sent by the client; only ADMIN and MANAGER
-// pick the employee, through the selector.
-
 import { z } from 'zod';
 import { addDays, dialTimeShape, getTodaysDate, getWeekStart, toClockTime } from '$lib/datetime';
 import { getExtraHoursRange, type HourConcept } from '$lib/payroll';
@@ -27,10 +23,8 @@ export type TimesheetDay = {
 	workDate: string;
 	punches: Punches;
 	workedMinutes: number;
-	// The salary period of the PAID settlement that paid the day, or null: a paid day is locked.
 	paidPeriod: PaidPeriod | null;
 	isFuture: boolean;
-	// Inside one of the employee's employment periods: outside them, no punch is taken.
 	isEmployed: boolean;
 };
 
@@ -54,11 +48,9 @@ const NO_PUNCHES: Punches = {
 };
 const DAYS_PER_WEEK = 7;
 
-// Only the periods matter here; the rest of the attributes (salary) never leaves employees.ts.
 const employmentAttributesSchema = z.object({ employment: employmentSchema });
 
 const punchKeys = Object.keys(PUNCH_COLUMNS) as [Punch, ...Punch[]];
-// Stored as `HH:MM`.
 const saveSchema = z
 	.object({
 		work_date: z.iso.date('Escoge el día'),
@@ -103,9 +95,6 @@ function isWithinEmployment(employment: Period[], date: string): boolean {
 	);
 }
 
-// The employee's PAID settlements that may cover `dates`. An extra-hours range runs from
-// period_start − 2 to period_start + 4, so a day is covered by a period_start from 4 days before
-// it to 2 days after. Only the employee's own: another's payment locks no one else's hours.
 async function findPaidPeriods(
 	db: D1Database,
 	employeeId: number,
@@ -121,7 +110,6 @@ async function findPaidPeriods(
 	return results;
 }
 
-/** The period whose settlement paid `workDate`: its extra-hours range covers the day. */
 function findPaidPeriod(periods: PaidPeriod[], workDate: string): PaidPeriod | null {
 	const covers = ({ start }: PaidPeriod) => {
 		const range = getExtraHoursRange(start);
@@ -179,13 +167,8 @@ function pickPunches(row: TimesheetRow | undefined): Partial<Punches> {
 
 type HoursInput = { date: string; week?: string | null };
 
-/** The day asked for is malformed or in the future. */
 export type MissingDay = { missing: 'day' };
 
-/**
- * The actor's own day and the week shown under it (the day's week unless `week` names another).
- * Null when the login has no employee: it can't punch.
- */
 export async function getOwnHours(
 	db: D1Database,
 	input: HoursInput,
@@ -196,7 +179,6 @@ export async function getOwnHours(
 	return null === employee ? null : buildHours(db, employee, input);
 }
 
-/** Any employee's day and week, for ADMIN and MANAGER. Null for an unknown employee. */
 export async function getEmployeeHours(
 	db: D1Database,
 	input: HoursInput & { employeeId: unknown },
@@ -228,8 +210,6 @@ async function buildHours(
 	return { employeeId: employee.id, employeeName: employee.fullName, day, week };
 }
 
-// Within a block the clock-out comes after the clock-in; between blocks, the afternoon may start
-// the minute the morning ends. `HH:MM` strings compare in time order.
 function arePunchesInOrder(punches: Punches): boolean {
 	const present = Object.values(punches).filter((time) => null !== time);
 	const isSorted = present.every((time, i) => 0 === i || time >= present[i - 1]);
@@ -308,7 +288,6 @@ async function savePunch(db: D1Database, actor: Actor, change: PunchChange): Pro
 	return { ok: true };
 }
 
-/** Records or corrects one of the actor's own punches on `work_date`. */
 export async function saveOwnPunch(
 	db: D1Database,
 	input: unknown,
@@ -327,7 +306,6 @@ export async function saveOwnPunch(
 	return savePunch(db, actor, { employee, workDate: work_date, punch, time });
 }
 
-/** Records or corrects a punch of the employee in `employee_id`, for ADMIN and MANAGER. */
 export async function saveEmployeePunch(
 	db: D1Database,
 	input: unknown,
@@ -351,8 +329,6 @@ const clearSchema = z.object({ work_date: z.iso.date('Escoge el día') });
 
 type DayChoice = { employee: HoursEmployee; workDate: string };
 
-// A punch on the wrong day is undone by clearing the day: the row stays with its four punches
-// null, and its `CLEARED` event keeps what they were. Same refusals as correcting a punch.
 async function clearDay(
 	db: D1Database,
 	actor: Actor,
@@ -381,7 +357,6 @@ async function clearDay(
 	return { ok: true };
 }
 
-/** Clears the four punches of one of the actor's own days. */
 export async function clearOwnDay(
 	db: D1Database,
 	input: unknown,
@@ -399,7 +374,6 @@ export async function clearOwnDay(
 	return clearDay(db, actor, { employee, workDate: parsed.data.work_date });
 }
 
-/** Clears the four punches of a day of the employee in `employee_id`, for ADMIN and MANAGER. */
 export async function clearEmployeeDay(
 	db: D1Database,
 	input: unknown,
@@ -426,12 +400,10 @@ export type TeamMember = {
 	hours: TeamHours[];
 };
 
-/** A week's figure for one settlement hours concept, or for the regular hours. */
 export type TeamHours = { concept: 'REGULAR' | HourConcept; minutes: number };
 
 type TeamDay = { workDate: string; punches: Punches };
 
-// What the week's totals read: the derivation's parameters and the holidays.
 const OVERTIME_SETTINGS = [
 	'PAYROLL_ORDINARY_HOURS_PER_DAY',
 	'PAYROLL_NIGHT_START',
@@ -440,10 +412,6 @@ const OVERTIME_SETTINGS = [
 ] as const;
 type OvertimeSettings = SettingValues<(typeof OVERTIME_SETTINGS)[number]>;
 
-/**
- * The week's minutes per hours row, and its regular hours: the worked ones no row pays in full.
- * The night surcharge pays only the surcharge, so its hours stay regular too.
- */
 function sumWeekHours(days: TeamDay[], settings: OvertimeSettings): TeamHours[] {
 	let workedMinutes = 0;
 	const rows = HOUR_ROW_SOURCES.map(([concept]) => ({ concept, minutes: 0 }));
@@ -460,7 +428,6 @@ function sumWeekHours(days: TeamDay[], settings: OvertimeSettings): TeamHours[] 
 	return [{ concept: 'REGULAR', minutes: workedMinutes - paidInFull }, ...rows];
 }
 
-// Position and periods only: the salary never leaves employees.ts.
 const teamAttributesSchema = z.object({ position: z.string(), employment: employmentSchema });
 
 function overlapsWeek(employment: Period[], weekDates: string[]): boolean {
@@ -516,11 +483,6 @@ function buildTeamMember(
 	};
 }
 
-/**
- * Everyone employed at some point of the week (`week` is any of its dates; this week by default),
- * each with the seven days' punches and the week's minutes per settlement hours concept. Read-only:
- * there's nothing to approve.
- */
 export async function getTeamWeek(
 	db: D1Database,
 	input: { week?: string | null },

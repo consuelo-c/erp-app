@@ -21,12 +21,9 @@ const NO_FILTERS: OrderPage['filters'] = { page: 1 };
 
 function listOf(orders: OrderSummary[], filters: OrderPage['filters']): string {
 	const data = { orders, total: orders.length, pageCount: 1, filters };
-	// Svelte's hydration markers out, so the markup reads as written.
 	return render(Page, { props: { data } as never }).body.replaceAll(/<!--[^>]*-->/g, '');
 }
 
-// The page takes no role: the load already lets only ADMIN, MANAGER and SALES in, and the slot
-// is the same for the three, on a phone and on a desktop, which share its markup.
 const ORIGIN_SLOT =
 	/<div class="screen__action"><p[^>]*>Un pedido se crea al convertir una cotización\.<\/p>\s*<a href="\/cotizaciones" class="btn btn--secondary[^"]*">Ver cotizaciones<\/a>\s*<a href="\/cotizaciones\/nueva" class="btn [^"]*">Nueva cotización<\/a><\/div>/;
 

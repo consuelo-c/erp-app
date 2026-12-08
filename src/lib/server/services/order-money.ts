@@ -1,43 +1,25 @@
-// An order's money, read in SQL: the fragments the reads that select over `orders` use. The concept
-// list of a client's installments is written here and nowhere else. And the money statement built
-// from them, the only reading of an order's money.
-
 import { formatBalance } from '$lib/format';
 import type { FeeSource, OrderPaymentConcept } from '$lib/orders';
 import type { OrderStatus } from './orders';
 
-/** A client's installments and their refunds: the cuenta de cobro's detail lists them by these too. */
 export const INSTALLMENT_CONCEPTS_SQL = `('INSTALLMENT', 'INSTALLMENT_REFUND')`;
 
-/** Over `orders` in the caller's query: its installments net of their refunds. */
 export const NET_INSTALLMENTS_SQL = `coalesce((select sum(amount) from cash_movements
 	where entity_type = 'ORDER' and entity_id = orders.id
 	and concept in ${INSTALLMENT_CONCEPTS_SQL}), 0)`;
 
-/** What the client still owes: the total less its installments and their refunds. */
 export const BALANCE_DUE_SQL = `order_total - ${NET_INSTALLMENTS_SQL}`;
 
-/** What the client left as a guarantee and hasn't been given back: held, never income. */
 const DEPOSIT_HELD_SQL = `coalesce((select sum(amount) from cash_movements
 	where entity_type = 'ORDER' and entity_id = orders.id
 	and concept in ('SECURITY_DEPOSIT', 'DEPOSIT_REFUND')), 0)`;
 
-/**
- * Every deposit the client ever left, offsets included: what's still to receive is measured against
- * it, so a deposit given back or kept by a damage charge isn't owed again.
- */
 const DEPOSIT_RECEIVED_SQL = `coalesce((select sum(amount) from cash_movements
 	where entity_type = 'ORDER' and entity_id = orders.id and concept = 'SECURITY_DEPOSIT'), 0)`;
 
-/**
- * «Cobrado por novedades»: the damage charges' net, offsets included. Apart from the rental's money:
- * never in Pagado, Saldo or what the client is owed. A charge kept from the deposit already lowered
- * the deposit held through its paired refund.
- */
 export const DAMAGE_CHARGED_SQL = `coalesce((select sum(amount) from cash_movements
 	where entity_type = 'ORDER' and entity_id = orders.id and concept = 'DAMAGE_CHARGE'), 0)`;
 
-/** What the statement is built from: one order's money, read at once. */
 export type MoneyFigures = {
 	orderTotal: number;
 	netInstallments: number;
@@ -50,7 +32,6 @@ export type MoneyFigures = {
 	hasIncident: boolean;
 };
 
-/** Over the order's id: its money figures, a row per order. */
 const MONEY_FIGURES_SQL = `select order_total as orderTotal, ${NET_INSTALLMENTS_SQL} as netInstallments,
 	deposit_amount as depositAgreed, ${DEPOSIT_HELD_SQL} as depositHeld,
 	${DEPOSIT_RECEIVED_SQL} as depositReceived,
@@ -58,7 +39,6 @@ const MONEY_FIGURES_SQL = `select order_total as orderTotal, ${NET_INSTALLMENTS_
 	has_incident as hasIncident
 	from orders where id = ?`;
 
-/** One order's money figures, null for a missing order. */
 export async function readMoneyFigures(
 	db: D1Database,
 	orderId: number
@@ -72,7 +52,6 @@ export async function readMoneyFigures(
 
 type Figure = 'netInstallments' | 'depositHeld' | 'depositReceived' | 'damageCharged';
 
-// Which figures each of the order's concepts adds to, as the sums above read them; the rest none.
 const FIGURES_OF_CONCEPT: Partial<Record<OrderPaymentConcept, readonly Figure[]>> = {
 	INSTALLMENT: ['netInstallments'],
 	INSTALLMENT_REFUND: ['netInstallments'],
@@ -81,10 +60,6 @@ const FIGURES_OF_CONCEPT: Partial<Record<OrderPaymentConcept, readonly Figure[]>
 	DAMAGE_CHARGE: ['damageCharged']
 };
 
-/**
- * The figures as if `movement`, one of the order's, had never been recorded: what an edit of its
- * amount is held to.
- */
 export function withoutMovement(
 	figures: MoneyFigures,
 	movement: { concept: OrderPaymentConcept; amount: number }
@@ -96,7 +71,6 @@ export function withoutMovement(
 	return without;
 }
 
-/** The order's money statement, the only reading of its money; null for a missing order. */
 export async function readMoneyStatement(
 	db: D1Database,
 	orderId: number
@@ -115,33 +89,24 @@ export type MoneyRowKind =
 	| 'depositAgreed'
 	| 'depositReceived';
 
-/** One line of the statement: `kind` styles it, or picks it for a one-line summary. */
 export type MoneyRow = {
 	kind: MoneyRowKind;
 	label: string;
-	/** Null is a row with no amount: the cuenta de cobro's. */
 	amount: number | null;
 	isStrong: boolean;
 };
 
-/** What a retaining concept may keep from one side, and the refusal over it. */
 export type MoneySource = { cap: number; message: string };
 
-/** What the statement says about recording one concept on the order. Roles stay out of it. */
 export type ConceptMoney = {
-	/** Valor's starting value. */
 	pending: number;
-	/** Going over it only warns, except a deposit return's, which is refused; null with no limit. */
 	limit: number | null;
 	overLimitMessage: string | null;
-	/** Why the order refuses the concept, or null. */
 	refusal: string | null;
 };
 
-/** A concept whose limit is always there: the service refuses a deposit return over it. */
 export type LimitedConceptMoney = ConceptMoney & { limit: number; overLimitMessage: string };
 
-/** A concept kept from what the order holds: each side capped, over a cap refused, not warned. */
 export type RetainingConceptMoney<Source extends Exclude<FeeSource, 'NEW'>> = ConceptMoney & {
 	sources: Record<Source, MoneySource>;
 };
@@ -157,7 +122,6 @@ type StatementConcepts = Record<
 
 export type MoneyStatement = { rows: MoneyRow[]; concepts: StatementConcepts };
 
-/** A billed order's «Pago» goes on its cuenta de cobro. */
 export function billedPaymentMessage(receivableId: number): string {
 	return `El pago va en la cuenta de cobro Nº ${receivableId}.`;
 }
@@ -172,7 +136,6 @@ function strongRow(kind: MoneyRowKind, label: string, amount: number): MoneyRow 
 	return { kind, label, amount, isStrong: true };
 }
 
-// Between Pagado and the deposit: what the order owes or is owed, its cuenta and its charges.
 function standingRows(figures: MoneyFigures, balance: number): MoneyRow[] {
 	const owedToClient = figures.netInstallments + figures.depositHeld;
 	const candidates: [boolean, MoneyRow][] = [
@@ -214,8 +177,6 @@ function limited(pending: number, limit: number, overLimitMessage: string): Limi
 	return { pending, limit, overLimitMessage, refusal: null };
 }
 
-// The money in and out that's recorded as typed: each warns over its limit, if any, but the deposit
-// return, refused over the deposit held.
 function movingConcepts(
 	figures: MoneyFigures,
 	balance: number
@@ -241,7 +202,6 @@ function movingConcepts(
 
 const NO_ACTIVE_INCIDENT_MESSAGE = 'El cobro por novedad necesita una novedad activa en el pedido.';
 
-// The fee and the damage charge, which may keep money the order holds, up to each side's cap.
 function retainingConcepts(
 	figures: MoneyFigures
 ): Pick<StatementConcepts, 'CANCELLATION_FEE' | 'DAMAGE_CHARGE'> {
@@ -269,11 +229,6 @@ function retainingConcepts(
 	};
 }
 
-/**
- * The order's money statement: its rows, and what each payment concept starts at, warns over and
- * refuses, the same for every reader.
- * A cancelled order owes nothing: it reads what the company holds for the client instead of Saldo.
- */
 export function buildMoneyStatement(figures: MoneyFigures): MoneyStatement {
 	const balance = figures.orderTotal - figures.netInstallments;
 	const concepts = {

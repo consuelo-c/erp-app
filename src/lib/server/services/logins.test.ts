@@ -27,7 +27,6 @@ beforeEach(() => {
 	({ db, database } = createFixture());
 });
 
-// An employee with no login yet, through Empleados › Nuevo: what a login is created for.
 async function hire(fullName: string, idNumber: string): Promise<number> {
 	const phone = `310${idNumber.slice(-7)}`;
 	const input = { phone, full_name: fullName, document_id: idNumber, monthly_salary: '1423500' };
@@ -48,7 +47,6 @@ function create(input: Record<string, unknown>, actor: Actor = ADMIN) {
 	return createLogin({ db, pepper }, { employee_id: '', ...input }, actor);
 }
 
-// A login through Logins › Nuevo, as the admin: its id; a refusal throws with its reason.
 async function created(input: Record<string, unknown>): Promise<number> {
 	const result = await create(input);
 	if (!result.ok) {
@@ -58,7 +56,6 @@ async function created(input: Record<string, unknown>): Promise<number> {
 }
 
 function logInAs(username: string, password: string) {
-	// With no `admin` login yet, the first attempt creates it from the secret.
 	const secrets = { pepper, adminPassword: 'clave-admin' };
 	const context = { secrets, request: { ip: null, userAgent: null } };
 	return logIn(db, { username, password }, context);
@@ -68,7 +65,6 @@ function sessionCount(): unknown {
 	return database.prepare('select count(*) as count from sessions').get()?.count;
 }
 
-// The last write's event: LOGIN, LOGIN_FAILED and LOGOUT rows are access, not writes.
 function lastEvent() {
 	return database
 		.prepare(

@@ -7,13 +7,7 @@
 	import type { OrderItem } from '$lib/server/services/priced-documents';
 	import type { CompanySettings } from '$lib/server/services/settings';
 
-	// Outside the app's shell, the landscape half-letter sheets the order and the quote print on:
-	// what prints is the sheets, as they're seen. Each repeats the header and numbers itself in its
-	// margin. `opening` writes the band's two columns under the first header, the lines follow in two
-	// columns, and `closingLeft` and `closingRight` close the last sheet at the foot of each column,
-	// taking `closingRows` of it. The rows the snippets write (`print-row`, …) take their style from here.
 	interface Props {
-		/** «Pedido #1043», «Cotización #12». */
 		title: string;
 		company: CompanySettings;
 		items: OrderItem[];
@@ -27,8 +21,6 @@
 	let { title, company, items, back, opening, closingLeft, closingRight, closingRows }: Props =
 		$props();
 
-	// Alphabetical, so whoever checks the sheet against the products finds each line at a glance;
-	// numbers by their value, «Mantel 90cm» before «Mantel 150cm».
 	const byName = new Intl.Collator('es', { numeric: true });
 	const sortedItems = $derived(
 		items.toSorted((first, second) => byName.compare(first.name, second.name))
@@ -178,7 +170,6 @@
 		color: var(--text-secondary);
 	}
 
-	/* In the sheet's margin: it never takes a row. */
 	.print-page {
 		position: absolute;
 		right: 26px;
@@ -196,13 +187,11 @@
 		max-width: 240px;
 	}
 
-	/* At the foot of its column, whatever the column's length. */
 	.print-close {
 		padding-top: var(--space-6);
 		margin-top: auto;
 	}
 
-	/* Read down the left column, then on to the right one. */
 	.print-columns {
 		display: grid;
 		flex: 1;
@@ -244,7 +233,6 @@
 		font-size: var(--print-lg);
 	}
 
-	/* Fixed columns: a long name gives way, cut on its one row; the numbers keep their width. */
 	.print-table {
 		width: 100%;
 		margin: var(--space-5) 0 var(--space-2);

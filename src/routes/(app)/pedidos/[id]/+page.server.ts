@@ -19,17 +19,12 @@ import { getSourceQuoteId } from '$lib/server/services/quotes';
 import { getReceivableIssueForm } from '$lib/server/services/receivables';
 import type { Actions, PageServerLoad } from './$types';
 
-// What the order offers for its money: the payment entry's concepts, which hide «Registrar pago»
-// when empty, and whether the order can start a cuenta de cobro. Everyone who opens an order also
-// works cuentas de cobro, so its cuenta is always a link.
 async function getPaymentActions(db: D1Database, order: OrderDetail, actor: Actor) {
 	const paymentConcepts = offeredPaymentConcepts(order, actor);
 	const form = await getReceivableIssueForm(db, order.id, actor);
 	return { paymentConcepts, canIssueReceivable: null !== form };
 }
 
-// «Novedades» for everyone who opens the order, each with what the actor may do with it.
-// The quote it was converted from, if any, for «Desde la cotización #N».
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.orders);
 	const db = getDb(platform);
@@ -41,7 +36,6 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	const publicToken = await getPublicToken(db, order.id, locals.user);
 	const quoteId = await getSourceQuoteId(db, order.id, locals.user);
 	const paymentActions = await getPaymentActions(db, order, locals.user);
-	// Whether each payment opens its movement in Caja.
 	const readsCashBook = hasAnyRole(locals.user, POLICIES.readsCashBook);
 	return { order, incidents, publicToken, quoteId, readsCashBook, ...paymentActions };
 };
@@ -58,7 +52,6 @@ export const actions: Actions = {
 		}
 		return fail(400, { cancelMessage: result.errors.reason ?? result.message });
 	},
-	// Its reporter until it's frozen, the manager on any: the service decides.
 	revertir: async ({ locals, platform, request }) => {
 		requireRole(locals.user, POLICIES.orders);
 		const db = getDb(platform);
@@ -77,7 +70,6 @@ export const actions: Actions = {
 		const result = await setResponsibleParty(db, input, locals.user);
 		return result.ok ? { assigned: true } : fail(400, { assignMessage: result.message });
 	},
-	// In any status, cancelled and completed included: only a missing order refuses a nota.
 	agregarNota: async (event) => {
 		requireRole(event.locals.user, POLICIES.orders);
 		return addNoteAction(event, { subject: 'ORDER', id: event.params.id });

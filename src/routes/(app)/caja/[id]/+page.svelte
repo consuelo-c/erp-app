@@ -21,7 +21,6 @@
 
 	let isAddNoteOpen = $state(false);
 
-	// A movement just recorded opens with `?aviso=registrado`: its receipt is what comes next.
 	const isJustRecorded = $derived('registrado' === page.url.searchParams.get('aviso'));
 	const isJustEdited = $derived('editado' === page.url.searchParams.get('aviso'));
 
@@ -43,7 +42,6 @@
 		`${resolve('/(app)/caja/editar')}?${new URLSearchParams({ movimiento: id })}`
 	);
 
-	// A PAYROLL movement says which week it paid, an order's which order, a cuenta's which cuenta.
 	const title = $derived.by(() => {
 		const concept = CASH_CONCEPT_LABELS[movement.concept];
 		if (null !== movement.receivableId) {
@@ -55,8 +53,6 @@
 		return null === movement.weekNumber ? concept : `${concept} · semana ${movement.weekNumber}`;
 	});
 
-	// Where the money came from or went to: its cuenta de cobro, else its order, else the week in
-	// Nómina a payroll payment settled.
 	const originHref = $derived.by(() => {
 		if (null !== movement.receivableId) {
 			return resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) });
@@ -76,7 +72,6 @@
 
 	const canOffset = $derived(null === movement.allows.offset);
 
-	// Why an edit only takes the text, when «Fecha», method and amount are all locked.
 	const textOnlyReason = $derived.by(() => {
 		const { lockedFields } = movement;
 		const reasons = [lockedFields.movement_date, lockedFields.payment_method, lockedFields.amount];
@@ -199,7 +194,6 @@
 		changeMessage={form?.changeNoteMessage}
 	/>
 
-	<!-- Printing is in the «…», except right after recording: then it's what comes next. -->
 	{#if isJustRecorded}
 		<div class="screen__action detail-actions">
 			<Button href={receiptHref}>{printReceiptLabel}</Button>

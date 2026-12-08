@@ -8,7 +8,6 @@ import { GET } from './detalle/+server';
 import { actions } from './+page.server';
 import Page from './+page.svelte';
 
-// The toast reads the payment just recorded from `?pago=`.
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/despachos/1') } }));
 vi.mock('$app/state', () => state);
 
@@ -43,7 +42,6 @@ function newOrder(overrides: object = {}): Promise<number> {
 	return fixture.order({ ...orderInput, ...overrides });
 }
 
-// The detail as loaded with signal: the same JSON the page's universal load fetches.
 async function detailAt(id: number, query = ''): Promise<string> {
 	state.page.url = new URL(`http://localhost/despachos/${id}${query}`);
 	const event = {
@@ -56,7 +54,6 @@ async function detailAt(id: number, query = ''): Promise<string> {
 	return render(Page, { props: { data, form: null } as never }).body;
 }
 
-/** The «Totales» rows from «Total» down, as `label amount`, `(strong)` marking a strong one. */
 function moneyRows(rendered: string): string[] {
 	const body = withoutComments(rendered);
 	const start = body.indexOf('<span>Transporte</span>');
@@ -139,7 +136,6 @@ test('the phone’s copy renders the rows without signal', async () => {
 	]);
 });
 
-// A dialog's post to the screen's own action.
 function postTo(
 	action: 'agregarNota' | 'cambiarNota' | 'avanzar',
 	actor: Actor,

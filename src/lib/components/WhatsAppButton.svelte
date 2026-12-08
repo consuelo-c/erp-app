@@ -1,8 +1,6 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
 
-	// The public pages' only contact, fixed to the bottom right, with no text beside its glyph.
-	// The caller builds `href`, the `wa.me` link with its message.
 	let { href }: { href: string } = $props();
 </script>
 

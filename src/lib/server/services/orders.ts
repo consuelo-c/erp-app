@@ -1,7 +1,3 @@
-// Pedidos: an order, its client's snapshot, its two trips and its lines. Born CONFIRMED from a
-// quote, edited from CONFIRMED through DELIVERED, never deleted. Availability and the form's warnings
-// only inform: nothing here blocks on them.
-
 import { z } from 'zod';
 import { TRANSPORTER } from '$lib/contact-labels';
 import { addDays } from '$lib/datetime';
@@ -92,7 +88,6 @@ export const ORDER_STATUSES = [
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-/** Two independent axes: the client may pick up and the company go get it back, or the reverse. */
 export const DELIVERY_METHODS = ['COMPANY_DELIVERY', 'CLIENT_PICKUP', 'EXTERNAL_CARRIER'] as const;
 export const RETURN_METHODS = ['COMPANY_PICKUP', 'CLIENT_RETURN', 'EXTERNAL_CARRIER'] as const;
 
@@ -108,7 +103,6 @@ const pesosSchema = z.number().int().min(0);
 const textSchema = z.string().min(1);
 const clockTimeSchema = z.iso.time({ precision: -1 });
 
-// SQLite validates nothing: each JSON is checked on write and on read. A new key is a code change.
 const carrierSchema = z.strictObject({
 	id: idSchema,
 	name: textSchema,
@@ -136,7 +130,6 @@ function tripSchema<Methods extends readonly [string, ...string[]]>(methods: Met
 		.refine(isCarrierOnlyExternal, 'Only an external carrier is a carrier');
 }
 
-// A trip as past edits logged it: before notas, it carried the driver's `notes`.
 function editedTripSchema<Methods extends readonly [string, ...string[]]>(methods: Methods) {
 	return z
 		.strictObject({ ...tripShape(methods), notes: textSchema.nullable().optional() })
@@ -148,7 +141,6 @@ export const pickupAttributesSchema = tripSchema(RETURN_METHODS);
 
 export const orderAttributesSchema = z.strictObject({
 	parent_order_id: idSchema.optional(),
-	/** «Observaciones para el cliente»: on its page and the printouts. */
 	observations: textSchema.optional(),
 	...discountAttributesShape
 });
@@ -158,7 +150,6 @@ export type DeliveryAttributes = z.infer<typeof deliveryAttributesSchema>;
 export type PickupAttributes = z.infer<typeof pickupAttributesSchema>;
 export type OrderAttributes = z.infer<typeof orderAttributesSchema>;
 
-// The service fills the carrier's name, phone and username, and the line's name and list price.
 function tripInputSchema<Methods extends readonly [string, ...string[]]>(
 	methods: Methods,
 	message: string
@@ -180,7 +171,6 @@ function tripInputSchema<Methods extends readonly [string, ...string[]]>(
 		});
 }
 
-// Any total sent along is ignored: the service works them out.
 const orderInputSchema = z
 	.object({
 		...clientInputShape,
@@ -195,10 +185,8 @@ const orderInputSchema = z
 		transport_cost: pesosInputSchema('Escribe el transporte en pesos'),
 		deposit_amount: pesosInputSchema('Escribe el depósito en pesos'),
 		observations: blankable,
-		// Only a new order takes «Nota»: its first nota, never part of the order's row.
 		note: z.string().optional()
 	})
-	// The event date isn't checked: the event can fall anywhere around the trips.
 	.refine((order) => order.delivery_date <= order.pickup_date, {
 		message: 'La entrega no puede ser después de la recogida',
 		path: ['delivery_date']
@@ -228,11 +216,9 @@ export type Order = DocumentDiscount & {
 	depositAmount: number;
 	observations: string | null;
 	parentOrderId: number | null;
-	/** The cuenta de cobro billing it, or null. */
 	receivableId: number | null;
 };
 
-// The order's own columns; the core works out the client, the lines and the money.
 type OwnColumns = {
 	event_date: string;
 	delivery_date: string;
@@ -245,7 +231,6 @@ type OwnColumns = {
 
 type Columns = SharedColumns<'order_items', 'order_total'> & OwnColumns;
 
-// An order's transport is never «por acordar»: 0 when nobody charges it.
 type OrderRow = Omit<Columns, 'client_id' | 'transport_cost'> & {
 	id: number;
 	client_id: number;
@@ -290,9 +275,6 @@ function toOrder(row: OrderRow): Order {
 
 const NOT_FOUND: Refusal = messageRefusal('Ese pedido no existe');
 
-// What an edit logs beyond the client and the lines, read back through each column's schema. The
-// totals the lines and the discount work out aren't changes of their own: z.object drops them.
-// `discount` is the column it was before it moved into `attributes`, so past events still read.
 const ORDER_EDITED_FIELDS = {
 	event_date: z.iso.date().optional(),
 	delivery_date: z.iso.date().optional(),
@@ -303,7 +285,6 @@ const ORDER_EDITED_FIELDS = {
 	deposit_amount: pesosSchema.optional(),
 	delivery_attributes: jsonColumn(editedTripSchema(DELIVERY_METHODS)),
 	pickup_attributes: jsonColumn(editedTripSchema(RETURN_METHODS)),
-	// Edits logged before notas carry the order's old internal `notes`: still read, as they were.
 	attributes: jsonColumn(orderAttributesSchema.extend({ notes: textSchema.optional() }))
 };
 
@@ -332,8 +313,6 @@ function findRow(db: D1Database, id: number): Promise<OrderRow | null> {
 	return orders.findRow(db, id);
 }
 
-// A JSON key has no foreign key: the carrier must be a contact carrying TRANSPORTER. One already
-// on the trip keeps its snapshot, as the client does.
 async function snapshotCarrier(
 	db: D1Database,
 	carrierId: number,
@@ -351,7 +330,6 @@ async function snapshotCarrier(
 		.first<Carrier>();
 }
 
-/** The trip to store, or null when its carrier isn't a transporter. */
 async function resolveTrip(
 	db: D1Database,
 	trip: TripInput,
@@ -372,8 +350,6 @@ type OwnResolved = {
 	discount: DiscountAttributes;
 };
 
-// Through the schemas, so the JSON always has the same keys in the same order: an edit that
-// changes nothing produces the same text and logs nothing.
 function ownColumns(order: OrderInput, resolved: OwnResolved): OwnColumns {
 	const attributes = {
 		parent_order_id: resolved.parentOrderId ?? undefined,
@@ -409,16 +385,8 @@ async function resolveTrips(
 
 type ResolvedOrder = Resolved<Columns>;
 
-/**
- * What an order is resolved against: `current`, the order being edited, whose client and trips
- * keep their snapshots, and `frozenItems`, the lines that keep their name and list price.
- */
 type OrderBasis = Omit<Basis, 'current'> & { current: Order | null };
 
-/**
- * The columns to store for `order`, or why it can't be saved. The client is refused first, then
- * the trips, then the lines.
- */
 async function resolveColumns(
 	db: D1Database,
 	order: OrderInput,
@@ -446,7 +414,6 @@ export async function getOrder(
 	return orders.read(db, id);
 }
 
-/** The order a client link names, whatever its status or date, with no actor: the client's page trims it. */
 export async function getOrderByToken(db: D1Database, token: unknown): Promise<Order | null> {
 	return orders.readByToken(db, token);
 }
@@ -454,7 +421,6 @@ export async function getOrderByToken(db: D1Database, token: unknown): Promise<O
 type NewOrder = {
 	resolved: ResolvedOrder;
 	status: OrderStatus;
-	/** Statements after the order's, in the same batch, that need its id. */
 	followUps?: (idQuery: IdQuery) => D1PreparedStatement[];
 };
 
@@ -467,8 +433,6 @@ async function insertOrder(
 	return { ok: true, id };
 }
 
-// A quote's «por acordar» transport arrives empty: the order never gets it free because nobody
-// typed it. 0 is typed.
 const quotedOrderInputSchema = orderInputSchema.safeExtend({
 	transport_cost: z
 		.number('Escribe el transporte: 0 si no se cobra')
@@ -476,7 +440,6 @@ const quotedOrderInputSchema = orderInputSchema.safeExtend({
 		.min(0, 'No puede ser negativo')
 });
 
-/** «Guardar pedido» held back once to show what's short; «Guardar de todos modos» sends `force`. */
 export type ShortageWarning = Refusal & { shortages: Shortage[] };
 
 const conversionInputSchema = z.object({
@@ -485,20 +448,11 @@ const conversionInputSchema = z.object({
 	force: z.boolean().default(false)
 });
 
-// A malformed post reads as no quote: «Esa cotización no existe».
 function readConversion(input: unknown): z.output<typeof conversionInputSchema> {
 	const parsed = conversionInputSchema.safeParse(input);
 	return parsed.success ? parsed.data : { quote: null, order: null, force: false };
 }
 
-/**
- * «Guardar pedido» on the form a quote filled: the only way an order is born, CONFIRMED, with its
- * CREATED event, and the quote linked to it with its CONVERTED event, in one batch. Only a VALID
- * quote converts. The lines quoted keep their name and list price, an inactive product's too: the
- * quote is what the company holds on paper. A line added on the form takes today's catalog.
- * Availability is checked as it's saved and never blocks: what's short comes back once, unless
- * `force` («Guardar de todos modos»).
- */
 export async function convertQuote(
 	db: D1Database,
 	input: unknown,
@@ -523,7 +477,6 @@ export async function convertQuote(
 	if (0 < shortages.length) {
 		return { ok: false, message: '', errors: {}, shortages };
 	}
-	// ponytail: two saves racing on one quote both pass the check above; a guarded link if it ever happens.
 	const followUps = (idQuery: IdQuery) => [
 		...firstNoteStatements(db, { subject: 'ORDER', text: order.data.note }, actor),
 		...quoteLinkStatements(db, actor, { quote, idQuery })
@@ -533,11 +486,6 @@ export async function convertQuote(
 
 const requoteIdSchema = z.coerce.number().int().positive();
 
-/**
- * «Cotizar de nuevo»: order `id`'s terms as a fresh quote's draft, in any status, through
- * «Duplicar»'s rule: «Lugar del evento» is its delivery address, and who transports is read from
- * its delivery method. Null: no such order.
- */
 export async function getOrderRequote(
 	db: D1Database,
 	id: unknown,
@@ -553,17 +501,13 @@ export async function getOrderRequote(
 	const { address_1: address1, address_2: address2 } = order.delivery;
 	const transportedBy = transportedByOf(order.delivery.method);
 	const money = { discount, discountPercent, transportCost };
-	// The order's observaciones were written for that order: a new quote starts without them.
 	const terms = { clientId, client, rentalDays, items, ...money, observations: null };
 	const fresh = await freshDraft(db, { ...terms, address1, address2, transportedBy });
 	return { source: { kind: 'ORDER', id: order.id }, ...fresh };
 }
 
-/** What may be done with an order: null when allowed, else the Spanish reason. */
 export type OrderAllows = { edit: string | null; extend: string | null; cancel: string | null };
 
-// Each refusal is the one rule its read's `allows` and its write share: the role, then the order's
-// state. The writes check the role first with `requireRole`, so only the state's reason reaches them.
 function editRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null {
 	return refusedFor(
 		actor,
@@ -601,7 +545,6 @@ function allowsFor(actor: Actor, order: Order): OrderAllows {
 	};
 }
 
-/** The cuenta de cobro billing an order: its number, its client, and whether it bills other orders. */
 export type Billing = { receivableId: number; clientId: number; hasOtherOrders: boolean };
 
 async function findBilling(
@@ -622,7 +565,6 @@ async function findBilling(
 	return null === row ? null : { receivableId, ...row, hasOtherOrders: 1 === row.hasOtherOrders };
 }
 
-/** The order form's «Este pedido está en la cuenta de cobro Nº …» and «Cliente»'s lock, or null. */
 export async function getOrderBilling(
 	db: D1Database,
 	order: Pick<Order, 'id' | 'receivableId'>,
@@ -632,8 +574,6 @@ export async function getOrderBilling(
 	return findBilling(db, { id: order.id, receivable_id: order.receivableId });
 }
 
-// A cuenta has one client: its only order's new client is the cuenta's, in the order's batch.
-// «Cliente nuevo»'s id comes from the same subquery as the order's, logged.
 function billingStatements(
 	db: D1Database,
 	actor: Actor,
@@ -653,7 +593,6 @@ function billingStatements(
 	return auditedUpdate(db, { ...write, changes: { client_id: edit.values.client_id ?? null } });
 }
 
-// A changed client's cuenta, to change with it; refused when the cuenta bills other orders.
 async function clientChangeBilling(
 	db: D1Database,
 	row: OrderRow,
@@ -667,8 +606,6 @@ async function clientChangeBilling(
 
 type EditedOrder = { row: OrderRow; document: Order };
 
-// A billed order's changed client takes its cuenta along, in the edit's batch. `order_items` and
-// each JSON column are logged whole when anything in them changed.
 async function prepareEdit(
 	db: D1Database,
 	actor: Actor,
@@ -691,11 +628,6 @@ async function prepareEdit(
 	return { ...resolved, followUps };
 }
 
-/**
- * The whole form, from CONFIRMED through DELIVERED. Lines already on it keep their frozen name and
- * price. A billed order too: its cuenta reads it live. Its client changes only when it's the cuenta's
- * only order, and then the cuenta's changes with it.
- */
 export async function updateOrder(
 	db: D1Database,
 	input: unknown,
@@ -709,8 +641,6 @@ export async function updateOrder(
 
 const extensionInputSchema = z.object({ parent_order_id: z.coerce.number().int().positive() });
 
-// Only the original's products, each up to the quantity the client has. An other product was sold,
-// not rented: there's nothing of it to keep longer.
 function exceedsOriginal(lines: LineInput[], original: Order): Refusal | null {
 	const held = new Map(original.items.map((item) => [item.product_id, item.qty]));
 	for (const [index, line] of lines.entries()) {
@@ -749,11 +679,6 @@ async function findExtendable(
 	return null === notExtendable ? original : messageRefusal(notExtendable);
 }
 
-/**
- * Some of a delivered order's products kept for more days: a new order, born DELIVERED, since
- * they're already at the client's. The original isn't touched. Its client, trips and lines are
- * copied, each line keeping its name and prices; the dates, rental days and transport are its own.
- */
 export async function createExtension(
 	db: D1Database,
 	input: unknown,
@@ -764,8 +689,6 @@ export async function createExtension(
 	if ('ok' in original) {
 		return original;
 	}
-	// The day after the original's pickup, whatever was sent: availability counts both ends of
-	// each range, so starting on the pickup day would count it twice.
 	const deliveryDate = addDays(original.pickupDate, 1);
 	const parsed = orderInputSchema.safeParse({ ...(input as object), delivery_date: deliveryDate });
 	if (!parsed.success) {
@@ -775,7 +698,6 @@ export async function createExtension(
 	if (null !== exceeded) {
 		return exceeded;
 	}
-	// Resolved against the original, so its snapshots and its lines' frozen names and prices carry over.
 	const resolved = await resolveColumns(db, parsed.data, {
 		current: { ...original, parentOrderId: original.id },
 		frozenItems: original.items
@@ -788,7 +710,6 @@ export async function createExtension(
 	return insertOrder(db, actor, { resolved, status: 'DELIVERED', followUps });
 }
 
-// An order is never deleted and there's no other to edit: `order_id` is the one being edited.
 const editedOrderSchema = z.coerce.number().int().positive().nullable().default(null);
 
 const tripDatesSchema = z
@@ -799,15 +720,10 @@ const tripDatesSchema = z
 	})
 	.refine((trips) => trips.delivery_date <= trips.pickup_date, 'The pickup is before the delivery');
 
-// No list is the whole catalog: the order form shows each search result's availability too.
 const availabilitySchema = tripDatesSchema.safeExtend({
 	product_ids: z.array(z.coerce.number().int().positive()).nullable().default(null)
 });
 
-/**
- * Each product's availability for the range: a live query, never a reservation or a lock. It only
- * informs: nothing blocks on it. The order being edited leaves its own lines out.
- */
 export async function getAvailability(
 	db: D1Database,
 	input: unknown,
@@ -819,10 +735,8 @@ export async function getAvailability(
 
 export type TripKind = 'DELIVERY' | 'PICKUP';
 
-/** A trip on a holiday in `PAYROLL_HOLIDAYS`: the truck goes out or comes back that day. */
 export type HolidayWarning = { trip: TripKind; date: string; label: string };
 
-/** Another order whose delivery or pickup (`theirTrip`) falls on this trip's date and time. */
 export type ScheduleClash = {
 	trip: TripKind;
 	theirTrip: TripKind;
@@ -841,7 +755,6 @@ const warningsSchema = tripDatesSchema.safeExtend({
 
 type TripSlot = { trip: TripKind; date: string; time: string | null };
 
-// Only the trips: the event date isn't checked.
 async function findHolidayWarnings(db: D1Database, slots: TripSlot[]): Promise<HolidayWarning[]> {
 	const { PAYROLL_HOLIDAYS: holidays } = await readSettings(db, ['PAYROLL_HOLIDAYS']);
 	return slots.flatMap(({ trip, date }) =>
@@ -849,8 +762,6 @@ async function findHolidayWarnings(db: D1Database, slots: TripSlot[]): Promise<H
 	);
 }
 
-// A time left empty never clashes. A cancelled order makes no trip, and an order never clashes
-// with itself.
 async function findClashes(
 	db: D1Database,
 	slot: TripSlot,
@@ -875,7 +786,6 @@ async function findClashes(
 	return results.map((clash) => ({ trip, ...clash, date, time }));
 }
 
-/** The form's banners: trips on a holiday and schedule clashes. They warn, and the order still saves. */
 export async function getOrderWarnings(
 	db: D1Database,
 	input: unknown,
@@ -896,13 +806,8 @@ async function findWarnings(db: D1Database, trips: Trips): Promise<OrderWarnings
 	return { holidays: await findHolidayWarnings(db, slots), clashes: clashes.flat() };
 }
 
-/** What the order form shows for its trips as they're typed: the whole catalog's availability and the warnings. */
 export type OrderSchedule = { availability: Availability[]; warnings: OrderWarnings };
 
-/**
- * The form's live check, as its dates and times change. Dates still half-typed, or a delivery
- * after the pickup, check nothing: null, not an error, since the form will ask again.
- */
 export async function checkOrderSchedule(
 	db: D1Database,
 	input: unknown,
@@ -928,7 +833,6 @@ const cancellationSchema = transitionSchema.extend({
 
 const advanceSchema = transitionSchema.extend({
 	status: z.enum(OPERATIONAL_STATUSES, 'Escoge el estado'),
-	// What the driver or the warehouse saw: a nota on the order, none when blank.
 	notes: z.string().trim().optional()
 });
 
@@ -940,7 +844,6 @@ type Transition = {
 	notes?: string;
 };
 
-// The dialog's note is a nota in the same batch, so the status and the nota can't drift apart.
 function transitionStatements(
 	db: D1Database,
 	actor: Actor,
@@ -954,7 +857,6 @@ function transitionStatements(
 	];
 }
 
-// Every status change goes through here: `refuse` is the one rule for it, whoever asks.
 async function applyTransition(
 	db: D1Database,
 	actor: Actor,
@@ -972,10 +874,6 @@ async function applyTransition(
 	return { ok: true, id: transition.id };
 }
 
-/**
- * Up to the delivery, with a required reason kept in the event. It releases the inventory on its
- * own: availability only counts the reserving states. Payments already made are refunded by hand.
- */
 export async function cancelOrder(
 	db: D1Database,
 	input: unknown,
@@ -994,10 +892,6 @@ export async function cancelOrder(
 	});
 }
 
-/**
- * Picked, out for delivery, delivered, out for pickup, completed: open to every role. With five
- * employees, locking them to one would stop the warehouse the day its person is out.
- */
 export async function advanceOrder(
 	db: D1Database,
 	input: unknown,
@@ -1016,12 +910,9 @@ export async function advanceOrder(
 	});
 }
 
-/** A line the order asks more of than its range has left. */
 export type Shortage = { productId: number; name: string; short: number };
 
-/** What a new order's lines ask more of than its dates have left, checked as it's saved. */
 async function findShortages(db: D1Database, columns: Columns): Promise<Shortage[]> {
-	// An other product holds no stock: it's never short.
 	const items = orderItemsSchema
 		.parse(JSON.parse(columns.order_items))
 		.filter((item) => !isOtherProduct(item));
@@ -1041,12 +932,8 @@ async function findShortages(db: D1Database, columns: Columns): Promise<Shortage
 		.filter((shortage) => shortage.short > 0);
 }
 
-/** A page of the order list: it never loads the whole table. */
 export const ORDERS_PAGE_SIZE = 20;
 
-// `page` past the last one shows the last: a typed URL is tolerated like any other filter. Unknown
-// keys (an old link's `entrega` or `estado`) are dropped. «Desde» and «Hasta» are the delivery
-// date; present but empty (or tampered), no bound.
 const listSchema = z.object({
 	text: optional(searchTextSchema),
 	from: optional(z.iso.date()),
@@ -1065,15 +952,11 @@ export type OrderSummary = {
 	hasIncident: boolean;
 	deliveryMethod: DeliveryMethod;
 	orderTotal: number;
-	/** The total less what was paid: negative is the client's credit. */
 	balanceDue: number;
-	/** The cuenta de cobro billing it, shown in place of the balance, or null. */
 	receivableId: number | null;
-	/** Whether it has any nota: the list's «Tiene notas» icon. */
 	hasNotes: boolean;
 };
 
-/** The filters come back parsed, `page` clamped: what the screen shows as chosen is what was applied. */
 export type OrderPage = {
 	orders: OrderSummary[];
 	total: number;
@@ -1085,8 +968,6 @@ type Clause = { sql: string; params: (string | number)[] };
 
 const FOLDED_NAME_SQL = foldedSql("json_extract(client_attributes, '$.name')");
 
-// Each filter in SQL, over the order's own snapshot: never the contact, whose name, phone or username may
-// have changed since.
 function listClauses(filters: OrderFilters): Clause[] {
 	const candidates: [unknown, Clause][] = [
 		[filters.from, { sql: 'delivery_date >= ?', params: [filters.from ?? ''] }],
@@ -1133,7 +1014,6 @@ function toSummary(row: SummaryRow): OrderSummary {
 	};
 }
 
-/** One page of orders, latest event first, narrowed by every filter at once. */
 export async function listOrders(
 	db: D1Database,
 	input: unknown,
@@ -1164,28 +1044,19 @@ export async function listOrders(
 	return { orders: results.map(toSummary), total, pageCount, filters };
 }
 
-/** One of the order's movements, as its detail lists it. */
 export type OrderPayment = {
 	id: number;
 	movementDate: string;
 	concept: CashConcept;
 	amount: number;
 	method: PaymentMethod;
-	/** «¿Cuál medio de pago?» for `OTHER`. */
 	otherMethod: string | null;
-	/** The client's name, or the carrier's for a carrier payment, as it was recorded. */
 	payee: string | null;
 	receiptNumber: number;
-	/** What it's for, when its order doesn't say it: a damage charge's. */
 	description: string | null;
-	/**
-	 * A damage charge kept from the deposit and its paired retention: each names the other's
-	 * receipt. Null for any other movement.
-	 */
 	pairedReceiptNumber: number | null;
 };
 
-/** Who cancelled the order, when, and why: its CANCELLED event. */
 export type Cancellation = {
 	cancelledAt: number;
 	cancelledBy: string;
@@ -1193,44 +1064,24 @@ export type Cancellation = {
 	cancelledFrom: OrderStatus;
 };
 
-/**
- * Over `orders` in the caller's query: its CANCELLED event's `before` status while it's cancelled,
- * else null. Nothing leaves CANCELLED, so it's the order's one cancellation.
- */
 export const CANCELLED_FROM_SQL = `(select json_extract(cancelled.before, '$.status') from events cancelled
 	where orders.status = 'CANCELLED' and cancelled.entity_type = 'ORDER'
 	and cancelled.entity_id = orders.id and cancelled.action = 'CANCELLED'
 	order by cancelled.id desc limit 1)`;
 
-/** The order with its money: the statement is the only reading of it. */
 export type OrderDetail = Order & {
-	/** The deposits net of their refunds, for the payment entry's state; never rendered as a row. */
 	depositHeld: number;
-	/** The money statement: the only reading of the order's money. */
 	money: MoneyStatement;
 	payments: OrderPayment[];
 	cancellation: Cancellation | null;
 	extensions: Extension[];
-	/** When it was edited after the warehouse staged it (epoch seconds), or null. */
 	modifiedAfterStagingAt: number | null;
-	/** What the actor may do with it; Despachos ignores it. */
 	allows: OrderAllows;
-	/** «Notas internas», newest first: Despachos' offline copy carries them too. */
 	notes: Note[];
 };
 
-// Staged from PICKED on.
 const STAGED = ['PICKED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP', 'COMPLETED'] as const;
 
-// ponytail: events has no (entity_type, entity_id) index, so each order scans it; add one if the
-// list slows down.
-/**
- * The only rule for «modified after staging», over `orders` in the caller's query: the time of the
- * order's latest `EDITED` event when it's later than its latest move to `PICKED`, else null. Never
- * `updated_at`: every transition moves it too, and none is an `EDITED`.
- * An extension is born `DELIVERED`, with no `PICKED`: never. Event ids order it, not `created_at`,
- * so an edit in the same second as the pick still counts.
- */
 export const MODIFIED_AFTER_STAGING_AT = `(select edit.created_at from events edit
 	where orders.status in (${STAGED.map((status) => `'${status}'`).join(', ')})
 	and edit.entity_type = 'ORDER' and edit.entity_id = orders.id and edit.action = 'EDITED'
@@ -1247,7 +1098,6 @@ async function findModifiedAfterStagingAt(db: D1Database, orderId: number): Prom
 	return row?.at ?? null;
 }
 
-/** An order made to keep some of this one's products longer. */
 export type Extension = {
 	id: number;
 	status: OrderStatus;
@@ -1255,7 +1105,6 @@ export type Extension = {
 	pickupDate: string;
 };
 
-// No index: extensions are rare.
 async function findExtensions(db: D1Database, orderId: number): Promise<Extension[]> {
 	const { results } = await db
 		.prepare(
@@ -1294,12 +1143,10 @@ export function toPayment(row: PaymentRow): OrderPayment {
 	};
 }
 
-// Both halves of a retention record no method: an ordinary refund or new money never matches.
 function isMarkedRetained(payment: OrderPayment): boolean {
 	return 'OTHER' === payment.method && RETAINED_FROM_DEPOSIT === payment.otherMethod;
 }
 
-// The halves' concepts and markers: a positive charge kept, and the deposit refund behind it.
 function isRetainedPair(charge: OrderPayment, retention: OrderPayment): boolean {
 	return (
 		'DAMAGE_CHARGE' === charge.concept &&
@@ -1310,10 +1157,6 @@ function isRetainedPair(charge: OrderPayment, retention: OrderPayment): boolean 
 	);
 }
 
-/**
- * Whether `retention` is the deposit refund written with `charge`, kept from the deposit: Caja's
- * retention pair, both marked retained.
- */
 function isDepositRetention(charge: OrderPayment, retention: OrderPayment | undefined): boolean {
 	return (
 		undefined !== retention &&
@@ -1352,7 +1195,6 @@ async function findPayments(db: D1Database, orderId: number): Promise<OrderPayme
 	return pairRetentions(results.map(toPayment));
 }
 
-// Only while it's cancelled: nothing leaves CANCELLED, so it's the order's one cancellation.
 async function findCancellation(db: D1Database, orderId: number): Promise<Cancellation | null> {
 	return db
 		.prepare(
@@ -1366,7 +1208,6 @@ async function findCancellation(db: D1Database, orderId: number): Promise<Cancel
 		.first<Cancellation>();
 }
 
-// The statement, and the deposit held the payment entry's state reads.
 async function findDetailMoney(
 	db: D1Database,
 	orderId: number
@@ -1379,10 +1220,6 @@ async function findDetailMoney(
 
 const orderIdSchema = z.coerce.number().int().positive();
 
-/**
- * The order's detail screen, and Despachos' operational detail: the order, its payments, its
- * balances, and its cancellation if any. Open to every role: prices aren't hidden from anyone.
- */
 export async function getOrderDetail(
 	db: D1Database,
 	id: unknown,
@@ -1400,7 +1237,6 @@ export async function getOrderDetail(
 	return null === detail ? null : { ...detail, notes };
 }
 
-/** The detail without its notas: everything the printout may show. */
 type PrintedDetail = Omit<OrderDetail, 'notes'>;
 
 async function readPrintedDetail(
@@ -1425,10 +1261,6 @@ async function readPrintedDetail(
 	return { ...order, ...money, ...linked, allows: allowsFor(actor, order) };
 }
 
-/**
- * The token of the client's page, for «Copiar enlace del cliente». Kept out of `getOrderDetail`, which Despachos reads too: warehouse and the driver
- * don't send links.
- */
 export async function getPublicToken(
 	db: D1Database,
 	id: number,
@@ -1438,14 +1270,12 @@ export async function getPublicToken(
 	return orders.readPublicToken(db, id);
 }
 
-/** A trip as the printout carries it: the client signs that paper and never sees the carrier. */
 type PrintedTrip<Trip extends DeliveryAttributes | PickupAttributes> = Pick<
 	Trip,
 	'method' | 'time' | 'address_1' | 'address_2'
 >;
 
 export type OrderPrintout = {
-	// Notas never print: the sheet goes to the client.
 	order: Omit<PrintedDetail, 'delivery' | 'pickup'> & {
 		delivery: PrintedTrip<DeliveryAttributes>;
 		pickup: PrintedTrip<PickupAttributes>;
@@ -1464,7 +1294,6 @@ function toPrintedTrip<Trip extends DeliveryAttributes | PickupAttributes>(
 	};
 }
 
-/** The order's half-letter sheet, the same for sales, the warehouse and the driver. */
 export async function getOrderPrintout(
 	db: D1Database,
 	id: unknown,
@@ -1490,7 +1319,6 @@ export async function getOrderPrintout(
 const paymentInputSchema = z.object({
 	order_id: orderIdSchema,
 	concept: z.enum(ORDER_PAYMENT_CONCEPTS, 'Escoge el concepto'),
-	// Checked again, with the rest of the entry, by the cash book; read here for the driver's rules.
 	payment_method: z.enum(PAYMENT_METHODS, 'Escoge el método').optional(),
 	amount: z.string().default(''),
 	trip: z.enum(['DELIVERY', 'PICKUP']).optional(),
@@ -1503,7 +1331,6 @@ type PaymentInput = z.output<typeof paymentInputSchema>;
 
 type TripCarrier = { trip: TripKind; carrier: Carrier };
 
-/** The carriers an order pays, by trip: one when both trips go with the same one. */
 function carriersOf(order: Order): TripCarrier[] {
 	const trips: [TripKind, Carrier | null][] = [
 		['DELIVERY', order.delivery.carrier],
@@ -1517,8 +1344,6 @@ function carriersOf(order: Order): TripCarrier[] {
 	);
 }
 
-// The client's name, copied; a carrier payment's is the carrier's, editable. With two carriers
-// the payment says which one.
 function payeeOf(order: Order, payment: PaymentInput): string | Refusal {
 	if ('CARRIER_PAYMENT' !== payment.concept) {
 		return order.client.name;
@@ -1537,7 +1362,6 @@ function payeeOf(order: Order, payment: PaymentInput): string | Refusal {
 
 type Retention = { concept: CashConcept; available: number; message: string };
 
-// What a side gives back when a retention keeps from it, capped by what the statement says it holds.
 const RETAINED_BY: Record<'INSTALLMENTS' | 'DEPOSIT', CashConcept> = {
 	INSTALLMENTS: 'INSTALLMENT_REFUND',
 	DEPOSIT: 'DEPOSIT_REFUND'
@@ -1547,10 +1371,6 @@ function retentionFrom(source: 'INSTALLMENTS' | 'DEPOSIT', side: MoneySource): R
 	return { concept: RETAINED_BY[source], available: side.cap, message: side.message };
 }
 
-/**
- * «Cargo por cancelación», only on a CANCELLED order. «Dinero nuevo» is the fee alone; a fee kept
- * from what the order already holds is paired with a refund from that side, up to what it holds.
- */
 function feeRetention(
 	money: MoneyStatement,
 	source: FeeSource | undefined
@@ -1565,11 +1385,6 @@ function feeRetention(
 	return 'NEW' === source ? undefined : retentionFrom(source, fee.sources[source]);
 }
 
-/**
- * «Cobro por novedad», only while the order has an active incident, whoever's fault: new money, or
- * kept from the deposit through a paired refund, up to the deposit held. Never from the payments,
- * which pay the order's Total.
- */
 function damageRetention(
 	money: MoneyStatement,
 	payment: PaymentInput
@@ -1592,7 +1407,6 @@ function isRetainedFromDeposit(payment: PaymentInput): boolean {
 	return 'DAMAGE_CHARGE' === payment.concept && 'DEPOSIT' === payment.fee_source;
 }
 
-// Kept from the deposit, no money changes hands: whatever method was posted, it records none.
 function withRetainedMethod(input: unknown, payment: PaymentInput): unknown {
 	if (!isRetainedFromDeposit(payment)) {
 		return input;
@@ -1600,12 +1414,6 @@ function withRetainedMethod(input: unknown, payment: PaymentInput): unknown {
 	return { ...(input as object), payment_method: 'OTHER', other_method: RETAINED_FROM_DEPOSIT };
 }
 
-/**
- * Records one of the order's movements, in any state, cancelled included. «Pago» needs a balance
- * to pay, but never blocks on going over it; a deposit return never goes over the deposit held.
- * Valor is typed positive; the concept gives the sign.
- * It never changes the order's status.
- */
 export async function recordOrderPayment(
 	db: D1Database,
 	input: unknown,
@@ -1642,7 +1450,6 @@ async function findPaidOrder(
 	return null === row || null === money ? null : { order: toOrder(row), money };
 }
 
-// Sales records the money in and gives the deposit back; the manager the rest of the money out and the fee.
 function officeRolesFor(concept: OrderPaymentConcept): readonly Role[] {
 	if ('DEPOSIT_REFUND' === concept) {
 		return POLICIES.refundsDeposits;
@@ -1651,7 +1458,6 @@ function officeRolesFor(concept: OrderPaymentConcept): readonly Role[] {
 	return isSalesConcept ? POLICIES.orders : POLICIES.paysOut;
 }
 
-// Off the office's rights, only the driver records, and only what's collected on the road.
 function roadRolesFor(concept: OrderPaymentConcept): readonly Role[] {
 	return DRIVER_CONCEPTS.includes(concept) ? POLICIES.driverPayments : officeRolesFor(concept);
 }
@@ -1663,15 +1469,12 @@ const DRIVER_CONCEPTS: readonly OrderPaymentConcept[] = [
 	'DAMAGE_CHARGE'
 ];
 
-// The driver collects only on the road, and gives the deposit back only at pickup.
 const ON_THE_ROAD: readonly OrderStatus[] = ['OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP'];
 
 const DRIVER_METHODS: readonly PaymentMethod[] = ['CASH', 'TRANSFER'];
 
-/** What the driver's rules read of the order besides its money: its status and billing. */
 type PaymentState = Pick<Order, 'status' | 'receivableId'>;
 
-// A billed order's payments are the cuenta's: the driver only hands the cuenta over.
 function onTheRoadConcepts(
 	order: PaymentState,
 	{ concepts }: MoneyStatement
@@ -1686,7 +1489,6 @@ function onTheRoadConcepts(
 	};
 }
 
-// Why the driver can't record this entry, or null: the service's own check, not just the screen's.
 function driverRefusal(
 	order: PaymentState,
 	money: MoneyStatement,
@@ -1716,7 +1518,6 @@ function isDriverMethod(method: PaymentMethod | undefined): boolean {
 	return undefined !== method && DRIVER_METHODS.includes(method);
 }
 
-// Only at pickup, and only while a deposit is held: what a damage charge kept is no longer held.
 function driverRefundRefusal(order: PaymentState, depositHeld: number): Refusal | null {
 	if ('OUT_FOR_PICKUP' !== order.status) {
 		return messageRefusal('El depósito se devuelve en la recogida.');
@@ -1727,7 +1528,6 @@ function driverRefundRefusal(order: PaymentState, depositHeld: number): Refusal 
 	return null;
 }
 
-// What the movement links to and who it's with, or why the order refuses it.
 function linkOf(
 	order: Order,
 	money: MoneyStatement,
@@ -1758,9 +1558,6 @@ function linkOf(
 	};
 }
 
-// What the money statement refuses: a «Pago» the order doesn't take, or a deposit return over the
-// deposit held, the one limit Pago refuses over instead of warning, for every role, so the deposit
-// held never goes below 0.
 function statementRefusal(money: MoneyStatement, payment: PaymentInput): Refusal | null {
 	const installmentRefusal = money.concepts.INSTALLMENT.refusal;
 	if ('INSTALLMENT' === payment.concept && null !== installmentRefusal) {
@@ -1789,12 +1586,6 @@ function retentionOf(
 	return 'DAMAGE_CHARGE' === payment.concept ? damageRetention(money, payment) : undefined;
 }
 
-/**
- * What the office's payment entry offers: «Pago» while there's a balance and no cuenta de cobro, the
- * deposit while it isn't complete, its return while one is held, a damage charge while there's an active incident,
- * and the rest of the money out to the manager only, as a cancelled order's fee.
- * Whoever doesn't take orders, nothing: Despachos has its own entry. Empty, the entry isn't offered.
- */
 export function offeredPaymentConcepts(order: OrderDetail, actor: Actor): OrderPaymentConcept[] {
 	const isOffice = hasAnyRole(actor, POLICIES.orders);
 	const canPayOut = hasAnyRole(actor, POLICIES.paysOut);
@@ -1812,27 +1603,19 @@ export function offeredPaymentConcepts(order: OrderDetail, actor: Actor): OrderP
 	return ORDER_PAYMENT_CONCEPTS.filter((concept) => offered[concept]);
 }
 
-/** Despachos' «Registrar pago»: what it offers this login now, and what the screen says about it. */
 export type DespachosPaymentEntry = {
 	concepts: OrderPaymentConcept[];
 	methods: readonly PaymentMethod[];
-	/** What a method's choice means for this login: cash stays on their tab until handed in. */
 	methodHints: Partial<Record<PaymentMethod, string>>;
 };
 
 const CASH_TAB_HINT =
 	'El efectivo queda en tu cuenta de «Efectivo por entregar» hasta que lo entregues en la oficina.';
 
-// The office's rights hold on the road, and a driver adds the driver's.
 function canRecordOnTheRoad(actor: Actor, concept: OrderPaymentConcept): boolean {
 	return hasAnyRole(actor, officeRolesFor(concept)) || hasAnyRole(actor, POLICIES.driverPayments);
 }
 
-/**
- * Despachos' payment entry, the same for every role: what's collected on the road, a damage
- * charge while there's an active incident, and the deposit held back at pickup, under what
- * the service lets the login record, in cash or by transfer. Empty, «Registrar pago» isn't shown.
- */
 export function getDespachosPaymentEntry(order: OrderDetail, actor: Actor): DespachosPaymentEntry {
 	const onTheRoad = onTheRoadConcepts(order, order.money);
 	const concepts = DRIVER_CONCEPTS.filter(
@@ -1845,10 +1628,8 @@ export function getDespachosPaymentEntry(order: OrderDetail, actor: Actor): Desp
 	};
 }
 
-/** A carrier the order can pay, with the account its contact keeps. */
 export type PayableCarrier = { trip: TripKind; name: string; bankAccount: string | null };
 
-/** What the payment entry pre-fills Cuenta de destino and «Pagado a» from: the contacts' accounts. */
 export type PaymentOptions = { clientBankAccount: string | null; carriers: PayableCarrier[] };
 
 export async function getPaymentOptions(
@@ -1873,7 +1654,6 @@ export async function getPaymentOptions(
 	};
 }
 
-// Only the order's own client and carriers: the driver reads their accounts and nothing else of them.
 async function findBankAccount(db: D1Database, contactId: number): Promise<string | null> {
 	const row = await db
 		.prepare('select attributes from contacts where id = ?')
@@ -1882,11 +1662,9 @@ async function findBankAccount(db: D1Database, contactId: number): Promise<strin
 	return null === row ? null : readBankAccount(row.attributes);
 }
 
-/** Everything the order form picks from, read once when it opens. */
 export type OrderFormOptions = {
 	products: CatalogProduct[];
 	transporters: Transporter[];
-	/** Where a client picks up or brings back: the warehouse, its address and the company's name. */
 	company: { name: string; address: string };
 };
 
@@ -1904,7 +1682,6 @@ export async function getOrderFormOptions(
 	return { products, transporters, company };
 }
 
-/** One row of the order's timeline. The edit's fields stay in `events` until it's expanded. */
 export type TimelineEntry = {
 	id: number;
 	action:
@@ -1915,22 +1692,14 @@ export type TimelineEntry = {
 		| 'RECEIVABLE_LINKED'
 		| 'RECEIVABLE_UNLINKED'
 		| 'DEPOSIT_RECEIVED';
-	/** The status a `STATUS_CHANGED` moved to. */
 	status: OrderStatus | null;
-	/** The cuenta de cobro the order joined or left: an unlink's is in `before`. */
 	receivableId: number | null;
-	/** A cancellation's. */
 	reason: string | null;
-	/** Who received the order's deposit in an entrega de efectivo. */
 	depositReceiver: string | null;
 	actorUsername: string;
 	createdAt: number;
 };
 
-/**
- * The order's events, newest first, as `actor` may see them: `WAREHOUSE` and `DRIVER` get only its
- * status changes, which Phase 10's operational detail shows them. Null when there's no such order.
- */
 export async function getOrderTimeline(
 	db: D1Database,
 	id: unknown,
@@ -1943,15 +1712,10 @@ export async function getOrderTimeline(
 
 const changeInputSchema = z.object({ order: orderIdSchema, event: orderIdSchema });
 
-// Whoever doesn't see edits on the timeline doesn't open one either.
 function canSeeEdits(actor: Actor): boolean {
 	return 0 < filterTimelineForActor([{ action: 'EDITED' }], actor).length;
 }
 
-/**
- * One edit's diff, fetched when its timeline row opens. Null for an event that isn't an edit of
- * that order, or one `actor` doesn't see on its timeline.
- */
 export async function getOrderChange(
 	db: D1Database,
 	input: unknown,

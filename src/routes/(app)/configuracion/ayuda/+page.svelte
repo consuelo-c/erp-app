@@ -7,7 +7,6 @@
 	import MarkdownEditor from '../MarkdownEditor.svelte';
 	import type { PageProps } from './$types';
 
-	// The read view at /ayuda is the preview.
 	let { data, form }: PageProps = $props();
 </script>
 

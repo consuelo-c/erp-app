@@ -1,4 +1,3 @@
-// Tests only: just enough of D1 over node:sqlite, with the migrations applied, to run services.
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
@@ -11,7 +10,6 @@ function statement(database: DatabaseSync, sql: string, params: SQLInputValue[] 
 	};
 }
 
-/** `before`: only the migrations before that file's prefix (`0006_`), for a migration's own test. */
 export function createMemoryD1({ before }: { before?: string } = {}): {
 	db: D1Database;
 	database: DatabaseSync;

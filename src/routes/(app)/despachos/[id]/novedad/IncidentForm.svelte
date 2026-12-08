@@ -23,11 +23,6 @@
 	import type { OrderDetail } from '$lib/server/services/orders';
 	import type { OrderItem } from '$lib/server/services/priced-documents';
 
-	// Filled standing in the warehouse, counting what came back: quantities with − and +, the
-	// outcome with chips. Only the order's lines, and the same product again with another outcome.
-	// The service checks it all again; the confirmation says what leaves inventory. Given an
-	// `incident`, it's that incident's correction: pre-filled, and saying what each product's
-	// change gives back or takes.
 	interface Props {
 		order: OrderDetail;
 		incident?: Incident;
@@ -42,12 +37,10 @@
 	const OUTCOMES = Object.keys(INCIDENT_OUTCOME_LABELS) as IncidentOutcome[];
 	const SUBTRACTING: readonly IncidentOutcome[] = ['LOST', 'UNRECOVERABLE'];
 
-	// An other product is sold, not rented: nothing of it comes back to report on.
 	const reportableLines = $derived(rentedLines(order.items));
 
 	type Row = { key: number; line: OrderItem; qty: number | null; outcome: IncidentOutcome | null };
 
-	// A line removed from the order since leaves its rows out: there's nothing left to report on.
 	function prefilledRows(): Row[] {
 		return (incident?.items ?? []).flatMap((item, key) => {
 			const line = order.items.find((each) => each.product_id === item.product_id);
@@ -60,7 +53,6 @@
 	}
 
 	let rows = $state<Row[]>(prefilledRows());
-	// Past every pre-filled key, even those left out.
 	let nextKey = prefilledKeyCount();
 	let isSheetOpen = $state(false);
 	let isConfirmOpen = $state(false);
@@ -70,7 +62,6 @@
 		isSheetOpen = false;
 	}
 
-	// What's left of the line for this row: the line's quantity minus the product's other rows.
 	function room(row: Row): number {
 		const others = rows.filter(
 			(each) => each !== row && each.line.product_id === row.line.product_id
@@ -98,7 +89,6 @@
 	);
 	const subtracting = $derived(rows.filter(isSubtracting));
 
-	// Each product's LOST + UNRECOVERABLE total, the inventory it takes.
 	function takenByProduct(
 		items: { product_id: number; qty: number; outcome: IncidentOutcome | null }[]
 	): Record<number, number> {
@@ -129,7 +119,6 @@
 			: 'el inventario no cambia';
 	}
 
-	// Once per product, on its first row, for a product the incident took or now takes.
 	function correctionHint(row: Row): string | undefined {
 		const productId = row.line.product_id;
 		const isFirst = rows.find((each) => each.line.product_id === productId) === row;
@@ -141,13 +130,10 @@
 		return `Antes ${before} · ${stockChange(before, now)}`;
 	}
 
-	// The confirmation's line: «Silla Tiffany dorada: vuelven 2».
 	function stockChangeLine({ name, before, now }: { name: string; before: number; now: number }) {
 		return before > now ? `${name}: vuelven ${before - now}` : `${name}: salen ${now - before} más`;
 	}
 
-	// The hint under Resultado: a correction says what the product's change does, a report what
-	// the outcome does.
 	function resultHint(row: Row): string | undefined {
 		return correctionHint(row) ?? outcomeHint(row);
 	}
@@ -162,7 +148,6 @@
 			: `Pedido #${order.id} · ${order.client.name} · reportada ${formatShortDay(getInstantDate(incident.reportedAt))} · ${formatInstantTime(incident.reportedAt)}`
 	);
 
-	// What the correction does to the inventory, product by product, the removed ones included.
 	const stockChanges = $derived(
 		[...new Set([...Object.keys(takenBefore), ...Object.keys(takenNow)].map(Number))]
 			.map((productId) => ({
@@ -175,8 +160,6 @@
 	);
 	const recoverable = $derived(rows.filter((row) => 'RECOVERABLE' === row.outcome));
 
-	// The fields are checked before asking, since the dialog covers them. With no product there's
-	// nothing to confirm: the service says what's missing.
 	function askToConfirm(event: MouseEvent) {
 		const incidentForm = (event.currentTarget as HTMLButtonElement).form;
 		if (0 === rows.length) {
@@ -186,7 +169,6 @@
 		}
 	}
 
-	// A refusal keeps what was typed; the dialog closes once the server answers.
 	const keepValues: SubmitFunction = () => {
 		return async ({ update }) => {
 			await update({ reset: false });
@@ -442,7 +424,6 @@
 		color: var(--error-fg);
 	}
 
-	/* − and + as 48px squares around the count, for a thumb in the warehouse. */
 	.stepper {
 		display: flex;
 		gap: var(--space-4);

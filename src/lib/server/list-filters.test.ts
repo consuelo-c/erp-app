@@ -34,7 +34,6 @@ test('a bare list goes back to its last filters, a notice kept, until ?limpiar',
 	expect(redirectOf(() => rememberFilters('pedidos', at('/pedidos'), cookies))).toBe(
 		'/pedidos?texto=luz&pagina=2'
 	);
-	// Each list its own.
 	expect(redirectOf(() => rememberFilters('contactos', at('/contactos'), cookies))).toBeNull();
 	rememberFilters('contactos', at('/contactos?texto=&etiqueta=EMPLOYEE'), cookies);
 	expect(redirectOf(() => rememberFilters('contactos', at('/contactos?guardado'), cookies))).toBe(

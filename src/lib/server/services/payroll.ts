@@ -1,8 +1,3 @@
-// Weekly settlements, one employee at a time, for ADMIN and MANAGER. While it's a draft, opening
-// and saving recalculate it: the seven hours rows from the hours log, every amount from the current
-// settings and salary. Opening only shows it; saving writes it with the snapshots of that moment,
-// final once the payment is recorded (PAID).
-
 import { z } from 'zod';
 import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import { SETTINGS } from '$lib/settings';
@@ -44,7 +39,6 @@ import {
 	type SettingValues
 } from './settings';
 
-// Everything the calculation and the derivation read: `settings_snapshot` keeps exactly these.
 const PAYROLL_SETTINGS = [
 	'PAYROLL_DAYS_PER_MONTH',
 	'PAYROLL_HOURS_PER_MONTH',
@@ -65,7 +59,6 @@ const PAYROLL_SETTINGS = [
 ] as const;
 type PayrollSettings = SettingValues<(typeof PAYROLL_SETTINGS)[number]>;
 
-// Each hours row and the derivation's row it comes from.
 const DERIVED_ROWS = Object.fromEntries(HOUR_ROW_SOURCES) as Record<
 	HourConcept,
 	keyof OvertimeMinutes
@@ -94,10 +87,8 @@ const DEDUCTION_CONCEPTS = [
 	'OTHER'
 ] as const satisfies readonly DeductionConcept[];
 
-// Hours rows are whole minutes, kept as hours: shown with two decimals, which map back to the
-// exact minute, so an untouched row never reads as corrected.
 const MINUTES_PER_HOUR = 60;
-const DAYS_PER_PERIOD = 6; // Monday to Saturday
+const DAYS_PER_PERIOD = 6;
 
 const earningsSchema = z.array(
 	z.object({
@@ -115,7 +106,6 @@ const deductionsSchema = z.array(
 	})
 );
 
-// A settlement's lines as stored, and its totals.
 type Computed = {
 	earnings: z.infer<typeof earningsSchema>;
 	deductions: z.infer<typeof deductionsSchema>;
@@ -125,7 +115,6 @@ type Computed = {
 };
 type StoredEarning = Computed['earnings'][number];
 
-// Each setting as `settings` stores it, TEXT, so its own key's schema reads it back.
 const snapshotSchema = z.object(
 	Object.fromEntries(PAYROLL_SETTINGS.map((key) => [key, SETTINGS[key].schema]))
 );
@@ -133,7 +122,6 @@ const snapshotSchema = z.object(
 export type EarningRow = {
 	concept: EarningConcept;
 	qty: number | null;
-	// Hours rows only: the hours log's value, shown next to a corrected `qty`.
 	derivedQty: number | null;
 	amount: number;
 };
@@ -148,7 +136,6 @@ export type Draft = {
 	status: 'DRAFT' | 'PAID';
 	isSaved: boolean;
 	weekNumber: number;
-	// The number the proposal added one to; null when it's 1: the first of the year.
 	previousWeekNumber: number | null;
 	paymentDate: string;
 	earnings: EarningRow[];
@@ -156,16 +143,11 @@ export type Draft = {
 	totalEarnings: number;
 	totalDeductions: number;
 	netPay: number;
-	// What the screen recalculates with as it's typed, the same way saving does.
 	monthlySalary: number;
 	parameters: PayrollParameters;
-	// Pre-fills «Cuenta» for a transfer.
 	employeeBankAccount: string | null;
-	// Paid only: the movement recorded, and who the settlement was for when it was paid.
 	payment: Payment | null;
-	// The saved settlement's run, null until the first save: notas are written on it.
 	runId: number | null;
-	// «Notas internas» newest first; none until the run exists. The slip never prints them.
 	notes: Note[];
 };
 
@@ -174,10 +156,8 @@ export type Payment = {
 	amount: number;
 	movementDate: string;
 	bankAccount: string | null;
-	// «¿Cuál medio de pago?», when the method is OTHER.
 	otherMethod: string | null;
 	recordedBy: string;
-	// The snapshot the receipt prints, as it was when the settlement was created.
 	employeeName: string;
 	employeeIdNumber: string;
 	employeePosition: string | null;
@@ -190,7 +170,6 @@ type Period = {
 	extraHours: { start: string; end: string };
 };
 
-/** A settlement without its notas: everything the receipt may print. */
 type PrintedDraft = Omit<Draft, 'notes'>;
 
 type OpenedWeek<Settlement> = Period & {
@@ -200,7 +179,6 @@ type OpenedWeek<Settlement> = Period & {
 
 export type PayrollWeek = OpenedWeek<Draft>;
 
-// What a draft keeps between saves: the quantities, the three typed amounts and their descriptions.
 type Entries = {
 	quantities: Record<QuantityConcept, number>;
 	nonSalaryBonus: number;
@@ -239,14 +217,12 @@ function toPeriod(periodStart: string): Period {
 	};
 }
 
-/** `week` is any date of the week; this week by default, and never a later one. */
 function findPeriod(week: unknown): Period {
 	const today = getTodaysDate();
 	const date = dateSchema.catch(today).parse(week ?? today);
 	return toPeriod(getWeekStart(date > today ? today : date));
 }
 
-// Employed at some point between the Saturday whose hours it pays and the period's end.
 function worksDuring(employee: Employee, { extraHours, periodEnd }: Period): boolean {
 	return employee.employment.some(
 		(period) => period.start <= periodEnd && (null === period.end || extraHours.start <= period.end)
@@ -269,7 +245,6 @@ async function findPunches(
 	return results;
 }
 
-/** The seven hours rows of the extra-hours range's punches, in hours. */
 function deriveHours(days: DayPunches[], settings: PayrollSettings): Record<HourConcept, number> {
 	const minutes = Object.fromEntries(HOUR_CONCEPTS.map((concept) => [concept, 0]));
 	for (const day of days) {
@@ -284,7 +259,6 @@ function deriveHours(days: DayPunches[], settings: PayrollSettings): Record<Hour
 	) as Record<HourConcept, number>;
 }
 
-// What a calculation reads besides the entries.
 type Context = {
 	employee: Employee;
 	derived: Record<HourConcept, number>;
@@ -327,8 +301,6 @@ function readStored(row: RunRow): Computed {
 	};
 }
 
-// Recargo festivo took over the jornada a festivo's overtime used to pay: a draft saved without
-// its rows recalculates those too, or a corrected figure would pay the jornada twice.
 const REDERIVED_WITHOUT_RECARGO: readonly QuantityConcept[] = [
 	'HOLIDAY_SURCHARGE',
 	'HOLIDAY_NIGHT_SURCHARGE',
@@ -340,8 +312,6 @@ function isSavedBeforeRecargo(earnings: StoredEarning[]): boolean {
 	return !earnings.some(({ concept }) => 'HOLIDAY_SURCHARGE' === concept);
 }
 
-// A corrected row keeps what the manager typed; an untouched one takes the hours log's value, as
-// does a festivo's row in a draft saved before recargo festivo existed.
 function readQuantity(
 	concept: QuantityConcept,
 	line: StoredEarning | undefined,
@@ -380,7 +350,6 @@ function readEntries(row: RunRow, derived: Record<HourConcept, number>): Entries
 	};
 }
 
-// The period's days inside an employment period: six unless hired or gone mid-week.
 function countDaysEmployed(employee: Employee, { periodStart }: Period): number {
 	const dates = Array.from({ length: DAYS_PER_PERIOD }, (_, index) => addDays(periodStart, index));
 	return dates.filter((date) =>
@@ -390,7 +359,6 @@ function countDaysEmployed(employee: Employee, { periodStart }: Period): number 
 	).length;
 }
 
-// A new draft's typed-in days: the days employed, Sunday's rest, and the allowance for those days.
 function newEntries({ employee, derived }: Context, period: Period): Entries {
 	const daysEmployed = countDaysEmployed(employee, period);
 	const days = { DAYS_WORKED: daysEmployed, SUNDAY_REST: 1, TRANSPORT_ALLOWANCE: daysEmployed };
@@ -413,7 +381,6 @@ async function findRun(db: D1Database, employeeId: number, periodStart: string) 
 		.first<RunRow>();
 }
 
-/** The company's own count: the latest earlier settlement's + 1, back to 1 in January. */
 async function proposeWeekNumber(db: D1Database, { periodStart, periodEnd }: Period) {
 	const previous = await db
 		.prepare(
@@ -432,8 +399,6 @@ function findById(employees: Employee[], employeeId: unknown): Employee | undefi
 	return employees.find((candidate) => id.success && id.data === candidate.id);
 }
 
-// The employee asked for must have worked the period, or none is: showing someone else instead is
-// how the wrong person gets paid. The one preferred, picked earlier, is only kept if they did.
 function pickEmployee(employees: Employee[], input: EmployeeChoice): Employee | undefined {
 	if (null === input.employeeId || undefined === input.employeeId) {
 		return findById(employees, input.preferredEmployeeId) ?? employees[0];
@@ -468,11 +433,6 @@ function toDraft(
 
 type EmployeeChoice = { employeeId: unknown; preferredEmployeeId?: unknown };
 
-/**
- * The week's employees and one of them's settlement (`employeeId`; otherwise `preferredEmployeeId`
- * if they worked the period, or the first one): the saved draft recalculated, or a new one proposed
- * from the hours log. Null when `employeeId` didn't work the period. Opening writes nothing.
- */
 export async function openWeek(
 	db: D1Database,
 	input: EmployeeChoice & { week: unknown },
@@ -484,7 +444,6 @@ export async function openWeek(
 		return null === opened ? null : { ...opened, draft: null };
 	}
 	const { runId } = opened.draft;
-	// Notas are written on the run: none until its first save.
 	const notes =
 		null === runId ? [] : await readNotes(db, { subject: 'PAYROLL_RUN', id: runId }, actor);
 	return { ...opened, draft: { ...opened.draft, notes } };
@@ -519,13 +478,8 @@ export type Receipt = Period & {
 	company: CompanySettings;
 };
 
-/** Why there's no receipt: the employee didn't work the period, or the settlement isn't paid. */
 export type MissingReceipt = { missing: 'employee' | 'payment' };
 
-/**
- * The printed receipt of one employee's settlement for one week (`week` is any date of it): only
- * once it's paid, since the worker signs it when the money is handed over.
- */
 export async function getReceipt(
 	db: D1Database,
 	input: { employeeId: unknown; week: unknown },
@@ -539,7 +493,6 @@ export async function getReceipt(
 		return { missing: 'employee' };
 	}
 	const { draft, ...week } = opened;
-	// openWeek falls back to another employee: the receipt is only ever the one asked for.
 	const isAsked = String(draft?.employeeId) === String(input.employeeId);
 	if (null === draft || null === draft.payment || !isAsked) {
 		return { missing: 'payment' };
@@ -570,7 +523,6 @@ async function buildDraft(
 		const proposed = { weekNumber: proposal.weekNumber, paymentDate: period.periodEnd };
 		return toDraft(run, { ...details, ...proposed, ...UNSAVED }, settings);
 	}
-	// A paid settlement is frozen: it shows what was stored, never a recalculation.
 	const run =
 		'PAID' === row.status ? readStored(row) : calculate(readEntries(row, context.derived), context);
 	const saved = { weekNumber: Number(row.week_number), paymentDate: String(row.payment_date) };
@@ -587,7 +539,6 @@ const UNSAVED: RunState = {
 	runId: null
 };
 
-// A saved run's state: its payment, once paid.
 async function readRunState(db: D1Database, row: RunRow): Promise<RunState> {
 	const payment = await findPayment(db, row);
 	return { status: row.status, isSaved: true, payment, runId: row.id };
@@ -631,13 +582,11 @@ async function findPayment(db: D1Database, row: RunRow): Promise<Payment | null>
 	};
 }
 
-// Who the settlement is for, as they were when it was saved: what the receipt prints. SQLite
-// validates nothing: checked on write and on read.
 const employeeSnapshotSchema = z.object({
 	full_name: z.string(),
 	id_number: z.string(),
 	position: z.string(),
-	hire_date: z.iso.date().nullable() // the current employment period's start
+	hire_date: z.iso.date().nullable()
 });
 
 function toEmployeeSnapshot(employee: Employee, period: Period): string {
@@ -680,7 +629,6 @@ const draftShape = {
 	'LOANS.description': descriptionSchema,
 	'OTHER.description': descriptionSchema
 };
-// The worker signs for every deduction: one they can't identify isn't saved.
 const OTHER_DESCRIBED = {
 	check: (form: { OTHER: number; 'OTHER.description': string | null }) =>
 		0 === form.OTHER || null !== form['OTHER.description'],
@@ -692,7 +640,6 @@ const OTHER_DESCRIBED = {
 const saveSchema = z.object(draftShape).refine(OTHER_DESCRIBED.check, OTHER_DESCRIBED.params);
 type SaveForm = z.infer<typeof saveSchema> & Record<QuantityConcept, number>;
 
-// The draft as typed plus how it's paid: a transfer names the account, «Otro» says which method.
 const paymentSchema = z
 	.object({
 		...draftShape,
@@ -712,7 +659,6 @@ const paymentSchema = z
 type PaymentForm = z.infer<typeof paymentSchema> & SaveForm;
 
 function readForm(form: SaveForm): Entries {
-	// Typed hours land on the minute, like the derived ones.
 	const quantity = (concept: QuantityConcept) =>
 		concept in DERIVED_ROWS ? roundToMinute(form[concept]) : form[concept];
 	return {
@@ -738,10 +684,6 @@ function toSnapshot(settings: PayrollSettings): string {
 	return JSON.stringify(texts);
 }
 
-/**
- * Creates or updates the employee's draft for the week: recalculated from the form, the hours log
- * and the current settings, with the snapshots of this moment. A paid settlement is never written.
- */
 export async function saveDraft(
 	db: D1Database,
 	input: unknown,
@@ -752,10 +694,6 @@ export async function saveDraft(
 	return parsed.success ? writeDraft(db, parsed.data as SaveForm, actor) : invalid(parsed.error);
 }
 
-/**
- * Saves the form as the draft and records its payment, in that order: what's paid is what's on
- * screen. One batch marks it PAID, frozen from then on, and writes its `PAYROLL` movement.
- */
 export async function recordPayment(
 	db: D1Database,
 	input: unknown,
@@ -771,13 +709,11 @@ export async function recordPayment(
 	if (!saved.ok) {
 		return saved;
 	}
-	// ponytail: two payments racing past the DRAFT check both write a movement; one manager pays.
 	const row = (await findRun(db, form.employee_id, form.period_start))!;
 	await db.batch(payStatements(db, actor, { form, row }));
 	return { ok: true };
 }
 
-// The three things recording a payment does, in one batch: PAID, frozen, and its movement.
 function payStatements(
 	db: D1Database,
 	actor: Actor,
@@ -795,7 +731,6 @@ function payStatements(
 	return [...paid, ...movementStatements(db, actor, toMovement(form, row))];
 }
 
-// The outflow: the net pay leaves on the payment date, to the account a transfer names.
 function toMovement(form: PaymentForm, row: RunRow): Movement {
 	return {
 		concept: 'PAYROLL',
@@ -808,7 +743,6 @@ function toMovement(form: PaymentForm, row: RunRow): Movement {
 	};
 }
 
-// Only the key the method uses: a transfer's account, or which method «Otro» was.
 function toMovementAttributes(form: PaymentForm): Movement['attributes'] {
 	const attributes = {
 		bank_account: 'TRANSFER' === form.payment_method ? form.bank_account : null,
@@ -852,7 +786,6 @@ async function settle(db: D1Database, { employee, period, form, settings }: Save
 	return calculate(readForm(form), { employee, settings, derived: deriveHours(days, settings) });
 }
 
-/** The draft a save writes to, or why it can't. */
 async function findTarget(db: D1Database, form: SaveForm, actor: Actor): Promise<Target | string> {
 	const period = toPeriod(form.period_start);
 	if (period.periodStart > getTodaysDate()) {
@@ -869,7 +802,6 @@ async function findTarget(db: D1Database, form: SaveForm, actor: Actor): Promise
 	return { employee, period, row };
 }
 
-// Every column a save writes but the two that identify the row.
 function toColumns({ employee, period, form, settings, actor }: Save, run: Computed): Row {
 	return {
 		week_number: form.week_number,

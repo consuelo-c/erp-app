@@ -24,7 +24,6 @@
 		<ScreenHeader title="Personal" />
 	{/snippet}
 
-	<!-- Set by Nuevo empleado's redirect after a save. -->
 	{#if page.url.searchParams.has('guardado')}
 		<div class="saved"><Notice tone="success">Empleado guardado con éxito</Notice></div>
 	{/if}
@@ -46,7 +45,6 @@
 			{/if}
 		</Card>
 	{:else}
-		<!-- Empty state: the action sits centered under the message. -->
 		<div class="empty">
 			<p><strong>Aún no hay empleados</strong></p>
 			<p class="meta">Crea el primero con Nuevo empleado.</p>

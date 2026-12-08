@@ -2,8 +2,6 @@
 	import type { Snippet } from 'svelte';
 	import Notice from './Notice.svelte';
 
-	// With `href` the whole card is a link. `head` is the title row, e.g. a name and its Badge.
-	// `modified`: an order edited after the warehouse staged it, which has to jump out.
 	interface Props {
 		href?: string;
 		dimmed?: boolean;
@@ -52,7 +50,6 @@
 		color: inherit;
 	}
 
-	/* Not the ink border: ink marks the selected or current item. */
 	@media (hover: hover) {
 		a.card:hover {
 			border-color: var(--neutral-400);

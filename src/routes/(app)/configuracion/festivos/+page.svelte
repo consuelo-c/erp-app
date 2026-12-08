@@ -17,19 +17,16 @@
 
 	let { data, form }: PageProps = $props();
 
-	// The dates on or before the freeze line were paid in a settlement: read-only here.
 	const isClosed = (holiday: Holiday) =>
 		null !== data.freezeLine && holiday.date <= data.freezeLine;
 	const closed = $derived(data.holidays.filter(isClosed));
 	const savedOpen = $derived(data.holidays.filter((holiday) => !isClosed(holiday)));
-	// The list being edited: what's saved, again after every save.
 	let open = $derived(savedOpen);
 	const hasUnsavedList = $derived(JSON.stringify(open) !== JSON.stringify(savedOpen));
 	const firstOpenDate = $derived(
 		null === data.freezeLine ? undefined : addDays(data.freezeLine, 1)
 	);
 
-	// One year on screen at a time, this one by default.
 	const yearOf = (date: string) => date.slice(0, 4);
 	let year = $state(yearOf(getTodaysDate()));
 	const years = $derived(
@@ -43,7 +40,6 @@
 	let newLabel = $state('');
 	let addErrors = $state<HolidayErrors>({});
 
-	// Correcting and removing an open date change the list, saved with «Guardar festivos».
 	let correcting = $state<Holiday | null>(null);
 	let isCorrectionOpen = $state(false);
 	let correctedDate = $state('');
@@ -62,12 +58,10 @@
 	const formatDay = (date: string) => formatLongDay(date).toLowerCase();
 	const byDate = (first: Holiday, second: Holiday) => first.date.localeCompare(second.date);
 
-	// Adding or removing a row types nothing: the guard has to be told the list changed.
 	function markUnsaved() {
 		listInput.dispatchEvent(new Event('input', { bubbles: true }));
 	}
 
-	// `replacing` is the row being corrected: its own date isn't a repeat.
 	function findDateError(date: string, replacing?: Holiday): string | undefined {
 		if ('' === date) {
 			return 'Escoge la fecha del festivo.';
@@ -95,7 +89,6 @@
 		return undefined !== errors.date || undefined !== errors.label;
 	}
 
-	// The list jumps to the year of the date just placed, so it doesn't vanish from view.
 	function replaceList(holidays: Holiday[], shownDate: string) {
 		open = holidays.sort(byDate);
 		year = yearOf(shownDate);
@@ -152,12 +145,10 @@
 		isOverrideOpen = true;
 	}
 
-	// Saving stays on the screen; the reloaded list replaces the edited one.
 	const keepValues: SubmitFunction = () => {
 		return ({ update }) => update({ reset: false });
 	};
 
-	// The popup saves on its own and closes once saved; a refusal keeps it open with its message.
 	const submitOverride: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			if ('success' === result.type) {

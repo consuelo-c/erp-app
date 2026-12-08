@@ -1,7 +1,3 @@
-// Incidents: damage or loss found on an order's return, logged by whoever receives it. Each
-// product carries its own outcome, and only what's gone (LOST, UNRECOVERABLE) leaves inventory:
-// what's fixable stays rentable, and a partial count catches it if the repair fails.
-
 import { z } from 'zod';
 import { isIncidentReportable } from '$lib/orders';
 import { POLICIES } from '$lib/roles';
@@ -26,14 +22,12 @@ export type IncidentOutcome = (typeof INCIDENT_OUTCOMES)[number];
 export type ResponsibleParty = (typeof RESPONSIBLE_PARTIES)[number];
 export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
 
-/** The outcomes that take the product out of inventory. */
 const SUBTRACTING: readonly IncidentOutcome[] = ['LOST', 'UNRECOVERABLE'];
 
 const idSchema = z.number().int().positive();
 const qtySchema = z.number('Escribe la cantidad').int().min(1, 'La cantidad es al menos 1');
 const outcomeSchema = z.enum(INCIDENT_OUTCOMES, 'Escoge qué pasó con el producto');
 
-// 4 chairs lost and 3 recoverable fit in one incident; the same product and outcome twice don't.
 function hasDistinctOutcomes(items: { product_id: number; outcome: IncidentOutcome }[]): boolean {
 	const keys = items.map((item) => `${item.product_id}:${item.outcome}`);
 	return new Set(keys).size === keys.length;
@@ -41,7 +35,6 @@ function hasDistinctOutcomes(items: { product_id: number; outcome: IncidentOutco
 
 const ONE_ROW_PER_OUTCOME = 'Ese producto ya tiene ese resultado: cambia su cantidad';
 
-// SQLite validates nothing: checked on write and on read. Each `name` is the order line's.
 export const incidentItemsSchema = z
 	.array(
 		z.strictObject({
@@ -56,7 +49,6 @@ export const incidentItemsSchema = z
 
 export type IncidentItem = z.infer<typeof incidentItemsSchema>[number];
 
-// What the report sends: the name comes from the order's line, never from the form.
 const reportSchema = z.object({
 	order_id: z.coerce.number().int().positive(),
 	incident_description: z.string('Describe qué pasó').trim().min(1, 'Describe qué pasó'),
@@ -67,8 +59,6 @@ const reportSchema = z.object({
 
 type ReportInput = z.infer<typeof reportSchema>;
 
-// Each product from the order's own lines, its name the line's, and per product the outcomes
-// adding up to at most the line's quantity. A product deactivated since is still on the line.
 function resolveItems(
 	items: ReportInput['items'],
 	lines: z.infer<typeof orderItemsSchema>
@@ -91,8 +81,6 @@ function resolveItems(
 	return 0 < Object.keys(errors).length ? fieldsRefusal(errors) : resolved;
 }
 
-// How much each product's inventory moves: its LOST and UNRECOVERABLE quantities together, taken
-// out on a report (`sign` -1) and given back on a reversal (1).
 function adjustments(items: IncidentItem[], sign: -1 | 1): Map<number, number> {
 	const totals = new Map<number, number>();
 	for (const item of items.filter((each) => SUBTRACTING.includes(each.outcome))) {
@@ -101,8 +89,6 @@ function adjustments(items: IncidentItem[], sign: -1 | 1): Map<number, number> {
 	return totals;
 }
 
-// ponytail: read-then-write, so two incidents on one product in the same instant could lose one
-// adjustment; `total_quantity - ?` in SQL if that ever happens. Nothing clamps it: it may go negative.
 async function inventoryStatements(
 	db: D1Database,
 	actor: Actor,
@@ -125,8 +111,6 @@ async function inventoryStatements(
 	);
 }
 
-// Worked out, never set: whether an ACTIVE incident exists. No ORDER event on purpose: it isn't an
-// edit, and logging one would mark a staged order «modified after staging».
 function hasIncidentStatement(db: D1Database, orderId: number): D1PreparedStatement {
 	return db
 		.prepare(
@@ -141,7 +125,6 @@ type ReportedOrder = {
 	cancelled_from: OrderStatus | null;
 };
 
-// The order must be with the client or back, or cancelled on its way; the items, its own lines.
 async function checkReport(db: D1Database, report: ReportInput): Promise<IncidentItem[] | Refusal> {
 	const order = await db
 		.prepare(
@@ -166,12 +149,6 @@ async function checkReport(db: D1Database, report: ReportInput): Promise<Inciden
 	return items.success ? items.data : refusal('items', items.error.issues[0].message);
 }
 
-/**
- * Logs an incident on a delivered, out-for-pickup or completed order, or one cancelled on its way,
- * open to every role. It's
- * born `UNDETERMINED`: whose fault it was is investigated later. The incident, the inventory it
- * takes, the order's flag and their events go in one batch.
- */
 export async function reportIncident(
 	db: D1Database,
 	input: unknown,
@@ -202,7 +179,6 @@ export async function reportIncident(
 	return { ok: true, id: results[0].meta.last_row_id };
 }
 
-/** Who reversed an incident, when and why: once set, it never changes. */
 export type Reversal = { reason: string; reversedBy: string; reversedAt: number };
 
 export type Incident = {
@@ -214,14 +190,11 @@ export type Incident = {
 	reportedAt: number;
 	reportedBy: string;
 	reversal: Reversal | null;
-	/** Why an `ACTIVE` incident can't be reversed, or null when it can (and once reversed). */
 	reversalBlock: string | null;
-	/** Set once the manager names a responsible party: its reporter can no longer touch it. */
 	isFrozen: boolean;
 	isReportedByActor: boolean;
 } & IncidentRights;
 
-/** What the actor may do with one incident; `reversalBlock` may still stop a reversal. */
 export type IncidentRights = {
 	canCorrect: boolean;
 	canReverse: boolean;
@@ -242,7 +215,6 @@ type IncidentRow = {
 	created_by: string;
 };
 
-// No status or column of its own: naming whose fault it was is what freezes it.
 function isFrozen(row: IncidentRow): boolean {
 	return 'UNDETERMINED' !== row.responsible_party;
 }
@@ -251,13 +223,11 @@ function isReporter(row: IncidentRow, actor: Actor): boolean {
 	return row.created_by === actor.username;
 }
 
-// Whoever reported it, until frozen; the manager on any. A reversed incident is read-only.
 function mayCorrect(row: IncidentRow, actor: Actor): boolean {
 	const mayTouch = hasAnyRole(actor, POLICIES.incidents) || isReporter(row, actor);
 	return 'ACTIVE' === row.status && !isFrozen(row) && mayTouch;
 }
 
-// Like correcting, except the manager keeps reversing a frozen one.
 function mayReverse(row: IncidentRow, actor: Actor): boolean {
 	const isOwnUnfrozen = isReporter(row, actor) && !isFrozen(row);
 	return 'ACTIVE' === row.status && (hasAnyRole(actor, POLICIES.incidents) || isOwnUnfrozen);
@@ -296,10 +266,8 @@ function toIncident(row: IncidentRow): IncidentFacts {
 	};
 }
 
-/** What a «Cobro por novedad» charges for: an active incident's products and whose fault. */
 export type ActiveIncident = Pick<Incident, 'id' | 'items' | 'responsibleParty'>;
 
-/** An order's `ACTIVE` incidents, oldest first, for the payment entry's notice. */
 export async function listActiveIncidents(
 	db: D1Database,
 	orderId: number,
@@ -316,10 +284,6 @@ export async function listActiveIncidents(
 	});
 }
 
-/**
- * An order's incidents, newest first, read by every role: the order detail's and Despachos'
- * «Novedades». Each carries what the actor may do with it.
- */
 export async function listIncidents(
 	db: D1Database,
 	orderId: number,
@@ -341,11 +305,6 @@ export async function listIncidents(
 	);
 }
 
-/**
- * The only rule for reversing an incident: why not, or null when it can. One with a `LOST` or
- * `UNRECOVERABLE` item can't once a count that applied any of those products was approved after
- * it, unless that count was reversed since; an all-`RECOVERABLE` one never touched inventory.
- */
 async function reversalBlock(db: D1Database, row: IncidentRow): Promise<string | null> {
 	const subtracted = toIncident(row).items.filter((item) => SUBTRACTING.includes(item.outcome));
 	const fixed = await firstFixedProduct(
@@ -357,8 +316,6 @@ async function reversalBlock(db: D1Database, row: IncidentRow): Promise<string |
 	return undefined === name ? null : `Un conteo aprobado después ya fijó ${name}`;
 }
 
-// Of `productIds`, one an approved, unreversed count applied after the incident was reported, or
-// null. Ordered by the `events` ids, like the count's `reversalBlock`.
 async function firstFixedProduct(
 	db: D1Database,
 	incidentId: number,
@@ -393,7 +350,6 @@ const responsibleSchema = z.object({
 	responsible_party: z.enum(RESPONSIBLE_PARTIES, 'Escoge el responsable')
 });
 
-// Only an ACTIVE incident changes: a reversed one is read-only.
 async function findActive(db: D1Database, id: number): Promise<IncidentRow | Refusal> {
 	const row = await db
 		.prepare('select * from incidents where id = ?')
@@ -405,8 +361,6 @@ async function findActive(db: D1Database, id: number): Promise<IncidentRow | Ref
 	return 'ACTIVE' === row.status ? row : messageRefusal('Esa novedad ya fue revertida.');
 }
 
-// Run on an ACTIVE incident only. `reversed_by` apart from `updated_by`: a later write would
-// overwrite who reversed it.
 function reversalStatements(
 	db: D1Database,
 	actor: Actor,
@@ -436,7 +390,6 @@ function reversalStatements(
 	});
 }
 
-// Why the actor may not reverse an ACTIVE incident, or null when they may.
 function reversalRefusal(row: IncidentRow, actor: Actor): Refusal | null {
 	if (mayReverse(row, actor)) {
 		return null;
@@ -446,13 +399,6 @@ function reversalRefusal(row: IncidentRow, actor: Actor): Refusal | null {
 		: messageRefusal('Solo quien la reportó o el Gerente puede revertirla.');
 }
 
-/**
- * Voids an incident, with a required reason kept in the event: its reporter until it's frozen,
- * `ADMIN` and `MANAGER` on any. The
- * lost and unusable go back onto each product's current `total_quantity`, and the order's flag is
- * worked out again, in one batch, while `reversalBlock` allows it. Incidents reverse in any order
- * among themselves: their adjustments are subtractions.
- */
 export async function reverseIncident(
 	db: D1Database,
 	input: unknown,
@@ -484,10 +430,6 @@ export async function reverseIncident(
 	return { ok: true, id };
 }
 
-/**
- * Whose fault an ACTIVE incident was, once investigated, `ADMIN` and `MANAGER` only. It only
- * records it: whether the deposit is withheld is decided by whoever handles the return.
- */
 export async function setResponsibleParty(
 	db: D1Database,
 	input: unknown,
@@ -515,8 +457,6 @@ export async function setResponsibleParty(
 
 const correctionSchema = reportSchema.omit({ order_id: true }).extend({ id: incidentIdSchema });
 
-// How much each product's inventory moves when an incident's items change: the change in its
-// LOST + UNRECOVERABLE total, given back what it no longer takes. Unchanged products are left out.
 function stockDifference(before: IncidentItem[], after: IncidentItem[]): Map<number, number> {
 	const totals = adjustments(before, 1);
 	for (const [productId, qty] of adjustments(after, -1)) {
@@ -525,7 +465,6 @@ function stockDifference(before: IncidentItem[], after: IncidentItem[]): Map<num
 	return new Map([...totals].filter(([, qty]) => 0 !== qty));
 }
 
-// Why the actor may not correct an ACTIVE incident, or null when they may.
 function correctionRefusal(row: IncidentRow, actor: Actor): Refusal | null {
 	if (mayCorrect(row, actor)) {
 		return null;
@@ -535,8 +474,6 @@ function correctionRefusal(row: IncidentRow, actor: Actor): Refusal | null {
 		: messageRefusal('Solo quien la reportó o el Gerente puede corregirla.');
 }
 
-// A correction never undoes a count: a product whose lost and unusable total moves is refused
-// once an approved count fixed it after the incident.
 async function countBlock(
 	db: D1Database,
 	row: IncidentRow,
@@ -554,7 +491,6 @@ async function countBlock(
 	);
 }
 
-// The corrected items, or why the actor may not correct this ACTIVE incident so.
 async function checkCorrection(
 	db: D1Database,
 	row: IncidentRow,
@@ -571,8 +507,6 @@ async function checkCorrection(
 	return (await countBlock(db, row, items)) ?? items;
 }
 
-// The edit, logged with its before and after, keeping `created_by`; the inventory moved by each
-// product's difference; and the order's flag worked out again.
 async function correctionStatements(
 	db: D1Database,
 	row: IncidentRow,
@@ -591,11 +525,6 @@ async function correctionStatements(
 	];
 }
 
-/**
- * Fixes a mistake in an ACTIVE incident in place, under a report's rules: its reporter until it's
- * frozen, `ADMIN` and `MANAGER` on any unfrozen one. The reporter stays. The edit, the inventory
- * moved by each product's difference and the order's flag go in one batch.
- */
 export async function correctIncident(
 	db: D1Database,
 	input: unknown,

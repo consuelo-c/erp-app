@@ -2,7 +2,6 @@ import type { Cookies } from '@sveltejs/kit';
 import { expect, test } from 'vitest';
 import { rememberEmployee } from './chosen-employee';
 
-// Just enough of SvelteKit's cookies: what's set is what's read back.
 function fakeCookies(): Cookies {
 	const jar = new Map<string, string>();
 	return {

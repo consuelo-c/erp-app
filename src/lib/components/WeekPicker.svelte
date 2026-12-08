@@ -1,6 +1,4 @@
 <script lang="ts">
-	// The week lists' header: the title on the left, ‹ range › on the right. Each arrow is a link to
-	// that week; `nextHref` is null on the current week, so it shows but doesn't go anywhere.
 	interface Props {
 		title: string;
 		range: string;
@@ -50,7 +48,6 @@
 		white-space: nowrap;
 	}
 
-	/* The icon-btn's 44px hit area around a text glyph. */
 	.week-picker__arrow {
 		display: inline-flex;
 		align-items: center;

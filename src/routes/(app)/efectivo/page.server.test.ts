@@ -14,7 +14,6 @@ import { actions, load as loadForm } from './entrega/+page.server';
 import FormPage from './entrega/+page.svelte';
 import { withoutComments } from '$lib/test-html';
 
-// A Monday, noon in Bogotá.
 const TODAY = '2026-12-07';
 
 let fixture: ReturnType<typeof createFixture>;
@@ -24,7 +23,7 @@ let receiver: Actor;
 
 beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
-	vi.setSystemTime(new Date(`${TODAY}T17:00:00Z`)); // noon in Bogotá
+	vi.setSystemTime(new Date(`${TODAY}T17:00:00Z`));
 	fixture = createFixture();
 	({ db } = fixture);
 	driver = await fixture.employee({ roles: ['DRIVER'], full_name: 'Carlos Ospina' });
@@ -35,7 +34,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-// `actor` collects `amount` in cash today on a new order on its way: a «Pago», or a deposit.
 async function collect(actor: Actor, amount: string, concept = 'INSTALLMENT'): Promise<void> {
 	const line = { product_id: await fixture.product(), qty: 1, unit_price: 5_000_000 };
 	const orderId = await fixture.order({
@@ -67,7 +65,6 @@ async function statementBody(user: Actor, persona: number): Promise<string> {
 	return render(StatementPage, { props: { data } as never }).body;
 }
 
-// «Registrar entrega» as `user` opens it at `search`.
 async function form(user: Actor, search = ''): Promise<string> {
 	const event = {
 		locals: { user },
@@ -78,7 +75,6 @@ async function form(user: Actor, search = ''): Promise<string> {
 	return render(FormPage, { props: { data, form: null } as never }).body;
 }
 
-// The status `persona`'s statement answers `user` with.
 async function statementStatus(user: Actor, persona: number | null): Promise<number> {
 	const event = {
 		locals: { user },
@@ -103,8 +99,6 @@ async function screen(user: Actor = MANAGER): Promise<string> {
 	return render(Page, { props: { data } as never }).body;
 }
 
-// Where saving an entrega of the driver's `amount` sends `user`; `back` is the hidden field the form
-// posts when opened from a statement.
 async function locationAfterSaving(
 	amount: string,
 	back?: string,
@@ -367,7 +361,6 @@ test("«Ver entregas anteriores» and «Cuadrar» are the drawer's", async () =>
 	expect(drivers).not.toContain('/cuadre');
 });
 
-// Saves a cuadre of the driver's cash as `user`.
 async function saveCount(counted: string, user: Actor = MANAGER) {
 	const formData = new FormData();
 	formData.set('counted', counted);

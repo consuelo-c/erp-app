@@ -16,14 +16,10 @@
 	import { formatPesos } from '$lib/format';
 	import type { PageProps } from './$types';
 
-	// Every cuenta de cobro, newest first. Cards on a phone, a table from 1024px; the filters in a
-	// sheet on a phone and under a toggle on a desktop, as in Pedidos, both a GET form, so a filtered
-	// list is a URL. No primary action: a cuenta is issued from an order.
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
 
-	// What narrows the list, as the screen reads it.
 	const applied = $derived(
 		[
 			filters.text && `Búsqueda: ${filters.text}`,
@@ -35,13 +31,11 @@
 		const count = `${data.total} ${1 === data.total ? 'cuenta de cobro' : 'cuentas de cobro'}`;
 		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
 	});
-	// No cuenta at all, as opposed to none matching.
 	const isEmpty = $derived(!isFiltered && 0 === data.receivables.length);
 
 	let isSheetOpen = $state(false);
 	let areFiltersShown = $state(false);
 
-	// Another page of the same filters.
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
@@ -108,7 +102,6 @@
 				/>
 			</div>
 			{#if areFiltersShown}
-				<!-- No apply button: a changed field reloads the list from its first page. -->
 				<form
 					class="filters-form"
 					method="GET"
@@ -337,7 +330,6 @@
 		white-space: nowrap;
 	}
 
-	/* The cuenta's number is the row's link, and its hit area covers the whole row. */
 	.table tbody tr {
 		position: relative;
 	}
@@ -353,7 +345,6 @@
 		content: '';
 	}
 
-	/* The edit button sits over the row's link, so it gets its own click. */
 	.edit :global(.icon-btn) {
 		position: relative;
 		z-index: 1;

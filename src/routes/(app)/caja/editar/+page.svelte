@@ -14,15 +14,11 @@
 	import { bankAccountField } from '$lib/orders';
 	import type { PageProps } from './$types';
 
-	// A typo fixed in place: the movement as recorded, its locked fields disabled with their reason
-	// (a disabled field isn't posted, so it keeps its value). Concept, direction and link aren't the
-	// form's: those are fixed with the offsetting movement.
 	let { data, form }: PageProps = $props();
 
 	const movement = $derived(data.movement);
 	const locked = $derived(movement.lockedFields);
 	const isInflow = $derived(0 < movement.amount);
-	// A deposit going back may leave its account blank, as when it was recorded.
 	const accountField = $derived(bankAccountField(isInflow, movement.concept));
 
 	let typedMethod = $state<string | null>(null);

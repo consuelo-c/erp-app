@@ -1,7 +1,3 @@
-// An order or a quote edit as its timeline reads it: each changed field by its Spanish label, the
-// old and new value formatted, the lines per product. Pure: the caller reads the event back through
-// its schemas.
-
 import { formatCivilDate, formatClockTime } from '$lib/datetime';
 import { formatInteger, formatPesos } from '$lib/format';
 import { DELIVERY_METHOD_LABELS, RETURN_METHOD_LABELS, TRANSPORTED_BY_LABELS } from '$lib/labels';
@@ -17,10 +13,8 @@ import type { ClientAttributes, DiscountAttributes, OrderItem } from './services
 import type { TransportedBy } from '$lib/quotes';
 import type { QuoteAttributes, QuoteEditedFields } from './services/quotes';
 
-/** One row of an edit's diff: «Transporte», «$150.000 → $180.000». */
 export type OrderChange = { label: string; change: string };
 
-// Every key gets a label: a new one is a type error here, never a raw key on the screen.
 type Fields<T> = { [K in keyof T]-?: { label: string; format: (value: T[K]) => string } };
 
 function orBlank<T>(format: (value: T) => string) {
@@ -49,7 +43,6 @@ const SCHEDULE_FIELDS: Fields<Schedule> = {
 	rental_days: { label: 'Días cobrados', format: orBlank(formatInteger) }
 };
 
-// Past edits' trips may carry the old driver's notes: they read as they did.
 type EditedTrip<Trip> = Trip & { notes?: string | null };
 
 const DELIVERY_FIELDS: Fields<EditedTrip<DeliveryAttributes>> = {
@@ -80,15 +73,12 @@ const MONEY_FIELDS: Fields<Money> = {
 
 type EditedAttributes = NonNullable<EditedFields['attributes']>;
 
-// The discount is read by `discountChanges`.
 const ATTRIBUTE_FIELDS: Fields<Omit<EditedAttributes, 'discount' | 'discount_percent'>> = {
 	parent_order_id: { label: 'Pedido original', format: orBlank((id: number) => `#${id}`) },
 	observations: { label: 'Observaciones para el cliente', format: text },
-	// Only in edits logged before notas: the order's old internal text.
 	notes: { label: 'Notas', format: text }
 };
 
-// A discount reads as its percentage; a legacy one, saved before percentages, as its pesos.
 function discountTerm(attributes: DiscountAttributes): string {
 	if (undefined !== attributes.discount_percent) {
 		return `${attributes.discount_percent} %`;
@@ -96,7 +86,6 @@ function discountTerm(attributes: DiscountAttributes): string {
 	return pesos(attributes.discount);
 }
 
-// The pesos follow the lines: only the percentage, or a legacy discount given one, is a change.
 function discountChanges(before?: DiscountAttributes, after?: DiscountAttributes): OrderChange[] {
 	if (undefined === before || undefined === after) {
 		return [];
@@ -114,7 +103,6 @@ function changesOf<T extends object>(fields: Fields<T>, before: T, after: T): Or
 		});
 }
 
-// A JSON column is in the event only when one of its keys changed, and then on both sides.
 function columnChanges<T extends object>(fields: Fields<T>, before?: T, after?: T): OrderChange[] {
 	return undefined === before || undefined === after ? [] : changesOf(fields, before, after);
 }
@@ -140,7 +128,6 @@ function lineChange(old: OrderItem | undefined, line: OrderItem): OrderChange[] 
 	return 0 === parts.length ? [] : [{ label: line.name, change: parts.join(' · ') }];
 }
 
-// Per product, by its id: the lines kept or added in the new order, then the ones removed.
 function lineChanges(before: OrderItem[] = [], after: OrderItem[] = []): OrderChange[] {
 	const old = new Map(before.map((line) => [line.product_id, line]));
 	const kept = new Set(after.map((line) => line.product_id));
@@ -150,7 +137,6 @@ function lineChanges(before: OrderItem[] = [], after: OrderItem[] = []): OrderCh
 	return [...after.flatMap((line) => lineChange(old.get(line.product_id), line)), ...removed];
 }
 
-/** An `EDITED` event's diff, in the form's order: client, dates, trips, lines, money, observaciones. */
 export function describeOrderEdit(before: EditedFields, after: EditedFields): OrderChange[] {
 	return [
 		...columnChanges(CLIENT_FIELDS, before.client_attributes, after.client_attributes),
@@ -166,7 +152,6 @@ export function describeOrderEdit(before: EditedFields, after: EditedFields): Or
 
 type QuoteSchedule = Pick<QuoteEditedFields, 'event_date' | 'valid_until' | 'rental_days'>;
 
-// A quote's empty event date and transport say what they mean, not «—».
 const QUOTE_SCHEDULE_FIELDS: Fields<QuoteSchedule> = {
 	event_date: {
 		label: 'Fecha del evento',
@@ -187,7 +172,6 @@ const QUOTE_MONEY_FIELDS: Fields<QuoteMoney> = {
 	}
 };
 
-// The place goes with the dates, the observaciones last, as on the form.
 const QUOTE_PLACE_FIELDS: Fields<Pick<QuoteAttributes, 'address_1' | 'address_2'>> = {
 	address_1: { label: 'Lugar del evento', format: text },
 	address_2: { label: 'Lugar del evento, segunda línea', format: text }
@@ -204,10 +188,6 @@ const QUOTE_OBSERVATIONS_FIELDS: Fields<Pick<QuoteAttributes, 'observations'>> =
 	observations: { label: 'Observaciones para el cliente', format: text }
 };
 
-/**
- * A quote's `EDITED` event's diff, in its form's order: client, dates, place, who transports, lines,
- * money, observaciones.
- */
 export function describeQuoteEdit(
 	before: QuoteEditedFields,
 	after: QuoteEditedFields

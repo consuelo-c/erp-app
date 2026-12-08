@@ -18,7 +18,6 @@
 	const receivable = $derived(data.receivable);
 	const id = $derived(String(receivable.id));
 	const client = $derived(receivable.client);
-	// «Anulada» reads in place of the balance: every order is cancelled, so it takes no payment.
 	const isPaid = $derived(receivable.isVoid || receivable.balance <= 0);
 	const hasCredit = $derived(!receivable.isVoid && receivable.balance < 0);
 
@@ -39,7 +38,6 @@
 		}
 	]);
 
-	// Set by the payment entry's redirect: the payment just recorded, its receipt in Caja.
 	const recordedPayment = $derived(
 		receivable.payments.find(({ id }) => String(id) === page.url.searchParams.get('pago'))
 	);
@@ -166,7 +164,6 @@
 		color: var(--text-secondary);
 	}
 
-	/* Room above «Pagos» and below its list, so the screen's end doesn't feel cut off. */
 	.payments__heading {
 		padding-top: var(--space-11);
 		margin: 0 0 var(--space-5);

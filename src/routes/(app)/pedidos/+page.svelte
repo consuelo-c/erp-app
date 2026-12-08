@@ -16,8 +16,6 @@
 	import type { OrderSummary } from '$lib/server/services/orders';
 	import type { PageProps } from './$types';
 
-	// Every order delivered in «Desde»–«Hasta» (this week's by default), latest event first. Cards on
-	// a phone, a table from 1024px; the search form always above, a GET form, so a search is a URL.
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
@@ -31,10 +29,8 @@
 		const count = `${data.total} ${1 === data.total ? 'pedido' : 'pedidos'}`;
 		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
 	});
-	// No order at all, as opposed to none matching.
 	const isEmpty = $derived(!isFiltered && 0 === data.orders.length);
 
-	// Another page of the same filters.
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
@@ -73,7 +69,6 @@
 			from={filters.from}
 			to={filters.to}
 		>
-			<!-- Not a status: an order completed with damage is still completed. -->
 			<div>
 				<Chip
 					name="novedad"
@@ -157,7 +152,6 @@
 		{/if}
 	{/if}
 
-	<!-- No «Nuevo pedido»: every order is born from a quote, so the list points there. -->
 	<div class="screen__action">
 		<p class="meta origin">Un pedido se crea al convertir una cotización.</p>
 		<Button variant="secondary" href={resolve('/cotizaciones')}>Ver cotizaciones</Button>
@@ -244,7 +238,6 @@
 		white-space: nowrap;
 	}
 
-	/* The order number is the row's link, and its hit area covers the whole row. */
 	.table tbody tr {
 		position: relative;
 	}
@@ -273,7 +266,6 @@
 			display: table;
 		}
 
-		/* The sentence on the left, the buttons on the right. */
 		.origin {
 			margin-right: auto;
 		}

@@ -19,9 +19,6 @@
 	import OverlapNotice from '../../OverlapNotice.svelte';
 	import type { PageProps } from './$types';
 
-	// A pending count is reviewed against the system as it is now: a product that moved since it
-	// was counted is stale, and approving skips it. The reviewer corrects or deletes rows, never adds
-	// one, and nothing is saved until they approve. A reviewed count is read-only.
 	let { data, form }: PageProps = $props();
 
 	const count = $derived(data.count);
@@ -30,7 +27,6 @@
 
 	let corrected = $state<Record<number, number | null | undefined>>({});
 	let removed = $state<Record<number, boolean>>({});
-	// What approving would do with the edits, asked of the server when «Aprobar» is pressed.
 	let approval = $state<ApprovalPreview | null>(null);
 	let approvalMessage = $state('');
 
@@ -51,7 +47,6 @@
 		})
 	);
 
-	// A reviewed count's items: what was applied, what was skipped as stale, and what was deleted.
 	const applied = $derived(count.items.filter((item) => item.applied));
 	const changed = $derived(applied.filter((item) => appliedQuantity(item) !== item.system_qty));
 	const skipped = $derived(count.items.filter((item) => false === item.applied && !item.removed));
@@ -67,13 +62,11 @@
 		return item.corrected_qty ?? item.counted_qty;
 	}
 
-	// The figure approving would apply to a pending row: what the reviewer typed, else the count.
 	function reviewedQuantity(item: InventoryItem): number {
 		const quantity = corrected[item.product_id];
 		return 'number' === typeof quantity ? quantity : item.counted_qty;
 	}
 
-	// Deleting has no typing in it, so it tells the unsaved-changes guard itself.
 	function toggleRemoved(event: MouseEvent, item: InventoryItem) {
 		removed[item.product_id] = !removed[item.product_id];
 		event.currentTarget?.dispatchEvent(new Event('input', { bubbles: true }));
@@ -98,7 +91,6 @@
 		return `${formatInteger(item.system_qty)} → ${formatInteger(appliedQuantity(item))}`;
 	}
 
-	// What the counter sent beside the correction, only on a corrected row.
 	function correctionText(item: InventoryItem): string | null {
 		return undefined === item.corrected_qty
 			? null

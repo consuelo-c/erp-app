@@ -21,7 +21,6 @@
 		<ScreenHeader backHref={resolve('/')} />
 	{/snippet}
 
-	<!-- Exactly two fields and a button: no signup, no password recovery. -->
 	<form class="login form-stack" method="POST" use:enhance>
 		<img class="login__logo" src="/banquetes-consuelo-c-logo.svg" alt="Banquetes Consuelo C" />
 		<Field label="Usuario" id="username">
@@ -60,12 +59,10 @@
 		margin: 0 auto;
 	}
 
-	/* The form is already narrow: its button keeps the fields' width, as on a phone. */
 	.login :global(.btn) {
 		max-width: none;
 	}
 
-	/* Wide enough for the script logo's thin strokes to stay legible. */
 	.login__logo {
 		width: 75%;
 		margin: calc(3 * var(--space-14)) auto var(--space-12);

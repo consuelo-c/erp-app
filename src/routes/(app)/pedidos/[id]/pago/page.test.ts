@@ -47,7 +47,6 @@ function valorOf(body: string): string | undefined {
 	return /<input[^>]*id="amount"[^>]*>/.exec(body)?.[0].match(/value="([^"]*)"/)?.[1] ?? '';
 }
 
-// «Fecha» as rendered: empty, date only, and never after today in Bogotá.
 function fechaOf(body: string): string {
 	return /<input[^>]*id="movement_date"[^>]*>/.exec(body)?.[0] ?? '';
 }
@@ -83,7 +82,7 @@ test('«Fecha» starts empty, a required date no later than today in Bogotá', a
 	onTestFinished(() => {
 		vi.useRealTimers();
 	});
-	vi.setSystemTime(new Date('2026-11-21T03:00:00Z')); // 10 p.m. on 20 November in Bogotá
+	vi.setSystemTime(new Date('2026-11-21T03:00:00Z'));
 	const fecha = fechaOf(await entryOf(await newOrder()));
 	expect(fecha).toContain('type="date"');
 	expect(fecha).toContain('required');

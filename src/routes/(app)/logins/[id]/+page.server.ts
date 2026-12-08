@@ -6,7 +6,6 @@ import { getDb } from '$lib/server/platform';
 import { deactivateLogin, reactivateLogin, updateRoles } from '$lib/server/services/logins';
 import type { Actions } from './$types';
 
-// The login itself is loaded by +layout.server.ts. `?aviso=` picks the list's success notice.
 export const actions: Actions = {
 	roles: async ({ locals, platform, request, params }) => {
 		requireRole(locals.user, POLICIES.logins);

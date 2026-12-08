@@ -1,8 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	// The rail and each event's dot. The `<li>`s are the caller's: a `.timeline__title` and a
-	// `.timeline__meta`, and whatever the event opens into.
 	let { children }: { children: Snippet } = $props();
 </script>
 
@@ -26,7 +24,6 @@
 		margin-top: var(--space-9);
 	}
 
-	/* left = -(padding 16 + rule 2 - rule centre 1 + dot half-width 8) = -25px; recompute if the padding changes */
 	.timeline > :global(li)::before {
 		position: absolute;
 		top: 3px;

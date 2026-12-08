@@ -1,9 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	// `id` ties the label to the control rendered in `children`, which must carry the same id and,
-	// with an `error`, `aria-invalid`. The error takes the hint's place. Either is text, or a snippet
-	// when it carries a link or an icon.
 	interface Props {
 		label: string;
 		id: string;

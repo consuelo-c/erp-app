@@ -10,19 +10,11 @@
 	import type { Punch, TimesheetDay } from '$lib/server/services/timesheets';
 	import type { SubmitFunction } from '@sveltejs/kit';
 
-	// A day's four tiles and the time dialog they open. The hour is always typed, never taken from the
-	// clock: hour and minutes on the number pad, then a.m. or p.m. A new punch starts on the usual
-	// schedule's time, also the fields' placeholder; a correction starts with the punch. A short
-	// form inside a Modal: like the one-field ones, it doesn't mount UnsavedChangesGuard. A day
-	// punched by mistake is cleared whole, after asking.
 	interface Props {
 		day: TimesheetDay;
 		isToday: boolean;
-		// Above the date on one's own hours; left out where the employee is already on screen.
 		employeeName?: string;
-		// The selector's employee, posted with the punch; left out on one's own hours.
 		employeeId?: number;
-		// The last save's refusal, shown in the dialog.
 		message?: string;
 	}
 
@@ -87,7 +79,6 @@
 <h2 class="day-punches__date">{formatLongDay(day.workDate)}</h2>
 
 {#if !day.isEmployed}
-	<!-- No tiles: the service refuses any punch outside the employment, or on a paid day. -->
 	<p class="note">Ese día no hace parte de ningún período laboral.</p>
 {:else if day.paidPeriod}
 	<p class="note">
@@ -150,7 +141,6 @@
 		{/snippet}
 	</Modal>
 
-	<!-- Esc closes the dialog from inside Modal: the setter clears the tile's ink border too. -->
 	<Modal bind:open={() => null !== selected, closeUnless} {title} {body}>
 		{#if message}
 			<Notice tone="error">{message}</Notice>

@@ -23,7 +23,6 @@
 	let deactivateOpen = $state(false);
 	let reactivateForm = $state<HTMLFormElement>();
 
-	// The header's «…» menu. Deactivating asks first; reactivating loses nothing, so it doesn't.
 	const menuActions: MenuAction[] = $derived([
 		{
 			label: 'Cambiar contraseña',
@@ -40,7 +39,6 @@
 			: { label: 'Reactivar', icon: 'user-check', onclick: () => reactivateForm?.requestSubmit() }
 	]);
 
-	// The dialog closes once the server answers; an error shows above the roles.
 	const closeDialog: SubmitFunction = () => {
 		return async ({ update }) => {
 			await update();
@@ -71,8 +69,6 @@
 		]}
 	/>
 
-	<!-- After a failed save the chips come back as they were chosen. Every submit button sits
-	     outside its form (end of the body, the dialog, the menu) and reaches it by id. -->
 	<form id="roles" class="form-stack" method="POST" action="?/roles" use:enhance>
 		{#if form?.message}
 			<Notice tone="error">{form.message}</Notice>

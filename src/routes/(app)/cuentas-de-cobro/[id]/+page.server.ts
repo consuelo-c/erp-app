@@ -12,6 +12,5 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	if (null === receivable) {
 		error(404, 'Esa cuenta de cobro no existe');
 	}
-	// Whether each payment opens its movement in Caja.
 	return { receivable, readsCashBook: hasAnyRole(locals.user, POLICIES.readsCashBook) };
 };

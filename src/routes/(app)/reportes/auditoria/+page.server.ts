@@ -6,9 +6,6 @@ import { getDb } from '$lib/server/platform';
 import { getAuditLog } from '$lib/server/services/reports';
 import type { PageServerLoad } from './$types';
 
-// The filters live in the URL, so a filtered log can be shared and reloaded: `?desde=`, `?hasta=`
-// (Bogotá dates, both inclusive; none is every Event), `?usuario=`, `?registro=`, `?accion=`, and
-// `?pagina=`, the page shown.
 export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.reports);
 	rememberFilters('auditoria', url, cookies);

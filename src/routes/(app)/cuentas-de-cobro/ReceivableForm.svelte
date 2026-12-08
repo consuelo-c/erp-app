@@ -14,9 +14,6 @@
 	import type { ReceivableForm } from '$lib/server/services/receivables';
 	import { singleReach } from '$lib/whatsapp';
 
-	// Issuing and editing a cuenta de cobro: the client is read-only, and the total follows what's
-	// checked. A cuenta always keeps an order: the last one checked can't be unchecked. An order
-	// cancelled once in the cuenta is listed, checked, and adds nothing to the total.
 	interface Props {
 		receivable: ReceivableForm;
 		hint: string;
@@ -27,7 +24,6 @@
 	let { receivable, hint, submitLabel, failure }: Props = $props();
 
 	const client = $derived(receivable.client);
-	// The phone, or the username when there's no phone.
 	const reach = $derived(singleReach(client.phone, client.whatsapp));
 	const paymentTermsError = $derived(failure?.errors.payment_terms);
 	const message = $derived(failure?.errors.orders ?? failure?.message);
@@ -39,7 +35,6 @@
 			.reduce((sum, order) => sum + order.orderTotal, 0)
 	);
 
-	// A failed save keeps what was typed and checked.
 	const keepValues: SubmitFunction = () => {
 		return async ({ update }) => {
 			await update({ reset: false });
@@ -62,7 +57,6 @@
 	</div>
 
 	{#if null === client.documentId}
-		<!-- Leads to the client's contact, so it's fixed there instead of created again. -->
 		<Notice tone="warning">
 			⚠ <a href={resolve('/(app)/contactos/[id]', { id: String(client.contactId) })}
 				>Este cliente no tiene cédula ni NIT</a
@@ -94,7 +88,6 @@
 						</span>
 					</span>
 				</label>
-				<!-- A disabled checkbox isn't posted. -->
 				{#if isLastChecked}
 					<input type="hidden" name="orders" value={order.id} />
 				{/if}

@@ -7,7 +7,6 @@ import { openWeek, type Draft } from '$lib/server/services/payroll';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
-// Saturday the 17th: the week settled is Monday 12 to Saturday 17.
 const WEEK = '2026-10-12';
 
 let db: D1Database;
@@ -15,7 +14,7 @@ let employeeId: number;
 
 beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
-	vi.setSystemTime(new Date('2026-10-17T17:00:00Z')); // noon in Bogotá
+	vi.setSystemTime(new Date('2026-10-17T17:00:00Z'));
 	const fixture = createFixture();
 	({ db } = fixture);
 	const ana = await fixture.employee({
@@ -54,7 +53,6 @@ async function draft(): Promise<Draft> {
 	return week!.draft!;
 }
 
-// The settlement's form as the screen posts it, untouched.
 async function settlementForm(): Promise<Record<string, string>> {
 	const saved = await draft();
 	const values: Record<string, string> = {

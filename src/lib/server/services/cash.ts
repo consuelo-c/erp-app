@@ -1,8 +1,3 @@
-// Caja: every peso in or out. Movements are never deleted. A typo in «Fecha», method, amount,
-// description or payee is fixed in place by `editMovement`, the only edit, within its limits; any
-// other mistake is offset by another movement with the same concept and link, the opposite sign and
-// `reverses_id`.
-
 import { z } from 'zod';
 import { getMonthRange, getTodaysDate } from '$lib/datetime';
 import { ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS, requiresAccount } from '$lib/orders';
@@ -41,14 +36,12 @@ export const CASH_CONCEPTS = [
 
 export type CashConcept = (typeof CASH_CONCEPTS)[number];
 
-/** The concepts whose money comes in: every other one goes out. An offset flips the sign. */
 const INFLOW_CONCEPTS: readonly CashConcept[] = [...ORDER_INFLOWS, 'OTHER_INCOME'];
 
 export const PAYMENT_METHODS = ['CASH', 'TRANSFER', 'OTHER'] as const;
 
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-/** What a «Salida» recorded in Caja is for: each one its own line in the profit and loss. */
 export const EXPENSE_CONCEPTS = [
 	'TRANSPORT_EXPENSE',
 	'SUPPLIES_EXPENSE',
@@ -56,29 +49,18 @@ export const EXPENSE_CONCEPTS = [
 	'OTHER_EXPENSE'
 ] as const satisfies readonly CashConcept[];
 
-// A standalone movement has no order or settlement to say what it was: its description does,
-// printed as the receipt's «Concepto».
 const STANDALONE_CONCEPTS: readonly CashConcept[] = ['OTHER_INCOME', ...EXPENSE_CONCEPTS];
 
-// SQLite validates nothing: a movement's JSON is checked on write and on read.
 export const movementAttributesSchema = z.object({
 	description: z.string().min(1).optional(),
 	bank_account: z.string().min(1).optional(),
 	other_method: z.string().min(1).optional(),
-	/** The employee whose Efectivo por entregar paid a cash expense: it comes off their tab. */
 	paid_by_employee_id: z.number().int().positive().optional(),
-	/**
-	 * Whose tab the movement is on, fixed when it's recorded (`movementStatements`): absent, it's on
-	 * no tab, the drawer's.
-	 */
 	holder_employee_id: z.number().int().positive().optional(),
-	/** The cuenta de cobro whose payment an order's INSTALLMENT is part of. */
 	receivable_id: z.number().int().positive().optional(),
-	/** The key the movements of one cuenta payment share. */
 	receivable_payment: z.string().min(1).optional()
 });
 
-/** A movement's `attributes` column, checked. */
 export function readMovementAttributes(json: string): z.infer<typeof movementAttributesSchema> {
 	return movementAttributesSchema.parse(JSON.parse(json));
 }
@@ -109,10 +91,6 @@ export type Movement = z.input<typeof movementSchema>;
 const NEXT_RECEIPT_NUMBER =
 	'select coalesce(max(receipt_number), 0) + 1 from cash_movements where (amount > 0) = ?';
 
-/**
- * The only way into `cash_movements`, for every module: the numbered insert and its `CREATED`
- * event, for the caller's `db.batch()`. The event must run right after the insert.
- */
 export function movementStatements(
 	db: D1Database,
 	actor: Actor,
@@ -130,12 +108,6 @@ export function movementStatements(
 	});
 }
 
-/**
- * Whose tab a movement is on, the rule every reader of Efectivo por entregar shares: the employee
- * «Pagado por» names, else the recorder's employee; a login with no employee holds no tab. An offset
- * (only the manager records one) keeps its original's, so correcting a mistake corrects the same tab.
- * A person, not a login: a login reassigned to a new hire leaves the money with whoever took it.
- */
 function holderOf(
 	actor: Actor,
 	movement: Pick<z.output<typeof movementSchema>, 'reverses_id' | 'attributes'>
@@ -162,7 +134,6 @@ const optionalText = z
 	.optional()
 	.transform((value) => value || undefined);
 
-// Typed positive, the sign comes from Tipo. The receipt writes it in words up to 999.999.999.
 const AMOUNT_MESSAGE = 'Escribe un valor mayor que cero';
 const amountSchema = z
 	.string(AMOUNT_MESSAGE)
@@ -175,7 +146,6 @@ const amountSchema = z
 			.max(999_999_999, 'Escribe un valor de hasta $999.999.999')
 	);
 
-// What a standalone movement says about itself: no order or settlement says it for it.
 function partyShape(isInflow: boolean) {
 	return {
 		description: requiredText('Escribe la descripción'),
@@ -183,28 +153,22 @@ function partyShape(isInflow: boolean) {
 	};
 }
 
-// «Fecha» starts empty on every entry form, so whoever records the money types the day it moved;
-// the server holds a forged or stale post to the same rule. Compared as text: ISO dates sort.
 const DATE_MESSAGE = 'Escribe la fecha';
 const typedDateSchema = z
 	.string(DATE_MESSAGE)
 	.pipe(z.iso.date(DATE_MESSAGE))
 	.refine((date) => date <= getTodaysDate(), 'La fecha no puede ser futura');
 
-// The movement entry tab, every field as text; each form extends it.
 const entryBase = z.object({
 	payment_method: z.enum(PAYMENT_METHODS, 'Escoge el método'),
 	other_method: optionalText,
 	bank_account: optionalText,
 	movement_date: typedDateSchema,
-	// The «Nota»: the movement's first nota, never part of its attributes; a cuenta de cobro's
-	// payment writes it on each of its movements.
 	notes: optionalText
 });
 
 type EntryForm = z.infer<typeof entryBase>;
 
-// «Otro» says which method; a transfer that requires it names the account it was paid to.
 function checkMethod<T extends z.ZodType<EntryForm>>(isAccountRequired: boolean, schema: T): T {
 	return schema
 		.refine((form) => 'OTHER' !== form.payment_method || undefined !== form.other_method, {
@@ -221,7 +185,6 @@ function isTransfer(form: { payment_method: PaymentMethod }): boolean {
 	return 'TRANSFER' === form.payment_method;
 }
 
-// Only the keys the method uses: which one «Otro» was, and a transfer's bank or account.
 function toAttributes(
 	form: EntryForm & { description?: string; paid_by_employee_id?: number }
 ): Movement['attributes'] {
@@ -232,7 +195,6 @@ function toAttributes(
 	};
 }
 
-// The movement and its «Nota», one batch: the nota right after the movement's statements.
 function withFirstNote(
 	db: D1Database,
 	actor: Actor,
@@ -257,14 +219,11 @@ const CONCEPT_MESSAGE = 'Escoge el concepto';
 const PAID_BY_MESSAGE = 'Solo un gasto en efectivo sale del efectivo por entregar de un empleado';
 const NO_TAB_MESSAGE = 'Esa persona no tiene efectivo por entregar';
 
-// «Pagado por» posts the employee's id; '' is «La caja».
 const paidBySchema = z.preprocess(
 	(value) => ('' === value ? undefined : value),
 	z.coerce.number().int().positive().optional()
 );
 
-// «Entrada» is always an `OTHER_INCOME`, and cash coming in comes out of nobody's pocket: it
-// takes no «Pagado por».
 const inflowSchema = checkMethod(
 	false,
 	entryBase.extend({
@@ -278,8 +237,6 @@ const inflowSchema = checkMethod(
 	message: PAID_BY_MESSAGE
 });
 
-// «Salida» picks its expense concept, «Otro egreso» unless told otherwise. «Pagado por»: only
-// cash going out can come out of what an employee holds; empty is «La caja».
 const outflowSchema = checkMethod(
 	true,
 	entryBase.extend({
@@ -293,10 +250,6 @@ const outflowSchema = checkMethod(
 	message: PAID_BY_MESSAGE
 });
 
-/**
- * Whether the employee has an Efectivo por entregar: their login takes cash and isn't the drawer.
- * One whose login went to a new hire keeps theirs, to hand in what they still hold.
- */
 export async function employeeHasTab(db: D1Database, employeeId: number): Promise<boolean> {
 	const row = await db
 		.prepare(
@@ -308,20 +261,14 @@ export async function employeeHasTab(db: D1Database, employeeId: number): Promis
 	return null !== row && (null === row.roles || hasCashTab(parseRoles(row.roles)));
 }
 
-/** A login's `roles` column, checked. */
 export function parseRoles(json: string): Role[] {
 	return rolesSchema.parse(JSON.parse(json));
 }
 
-/** Whether «Pagado por» names someone who holds cash for the company: the drawer doesn't. */
 async function isPaidByValid(db: D1Database, paidBy: number | undefined): Promise<boolean> {
 	return undefined === paidBy || (await employeeHasTab(db, paidBy));
 }
 
-/**
- * Records a movement no other module does: «Entrada» is an `OTHER_INCOME`, «Salida» one of the
- * expense concepts. Returns the new movement's id, for its detail.
- */
 export async function recordMovement(
 	db: D1Database,
 	input: unknown,
@@ -353,28 +300,18 @@ export async function recordMovement(
 	});
 }
 
-/** A movement another module links: its concept, its link and who it's with come from the caller. */
 export type LinkedMovement = {
-	/** Method, amount, date and notes, as the entry form posts them. */
 	form: unknown;
 	concept: CashConcept;
 	entityType: string;
 	entityId: number;
 	payee: string;
-	/** What the movement is for, when its link doesn't say it: a damage charge's. */
 	description?: string;
-	/**
-	 * Money already in the cash book, relabelled: a refund of the same amount from `concept`,
-	 * written first in the same batch and on the same date, so the pair nets to 0. Refused above
-	 * `available`, what that side holds.
-	 */
 	retention?: { concept: CashConcept; available: number; message: string };
 };
 
 type LinkedForm = EntryForm & { amount: number };
 
-// The movement's statements, its retention's refund first: `[refund, movement]`, the movement
-// followed by its «Nota».
 function linkedStatements(
 	db: D1Database,
 	actor: Actor,
@@ -401,7 +338,6 @@ function linkedStatements(
 	];
 }
 
-/** Records a linked movement as typed: Valor positive, the sign from the concept. */
 export async function recordLinkedMovement(
 	db: D1Database,
 	movement: LinkedMovement,
@@ -425,16 +361,13 @@ export async function recordLinkedMovement(
 	return { ok: true, id: results[refund.length].meta.last_row_id };
 }
 
-/** A cuenta de cobro's payment: what each of its orders takes, and what the cuenta is. */
 export type ReceivableInstallments = {
-	/** Method, date and notes, as the entry form posts them; the amount was checked by the caller. */
 	form: unknown;
 	receivableId: number;
 	payee: string;
 	shares: { orderId: number; amount: number }[];
 };
 
-// Each order's INSTALLMENT followed by its «Nota»: the cuenta, the shared key and the nota on each.
 function installmentStatements(
 	db: D1Database,
 	actor: Actor,
@@ -461,10 +394,6 @@ function installmentStatements(
 	);
 }
 
-/**
- * Records a cuenta de cobro's payment as one INSTALLMENT per order, in one batch: each carries the
- * cuenta and a key the payment's movements share. Returns the first movement's id.
- */
 export async function recordReceivableInstallments(
 	db: D1Database,
 	payment: ReceivableInstallments,
@@ -478,7 +407,6 @@ export async function recordReceivableInstallments(
 	return { ok: true, id: results[0].meta.last_row_id };
 }
 
-/** Why a movement can't be offset, or null when it can: once, and never a correction itself. */
 function offsetRefusal(movement: { isOffset: boolean; isCorrected: boolean }): string | null {
 	if (movement.isOffset) {
 		return 'Un movimiento contrario no se corrige: si el error fue la corrección, registra de nuevo el original.';
@@ -489,11 +417,6 @@ function offsetRefusal(movement: { isOffset: boolean; isCorrected: boolean }): s
 	return null;
 }
 
-/**
- * The movement `?corrige=` names, to pre-fill its offsetting movement, with the total its correction
- * offsets: a cuenta de cobro's whole payment. Null when there's none, a refusal when it can't be
- * offset.
- */
 export async function getOffsetOriginal(
 	db: D1Database,
 	input: unknown,
@@ -528,11 +451,6 @@ type OriginalRow = {
 const ORIGINAL_COLUMNS = `id, concept, amount, entity_type, entity_id, payee, reverses_id, attributes, receipt_number,
 	(select correction.id from cash_movements as correction where correction.reverses_id = cash_movements.id) as corrected_by`;
 
-/**
- * The movements of the payment `id` is part of, by id: a cuenta de cobro's payment is one movement
- * per order, sharing `receivable_payment`, and so are its offsets; any other movement stands alone.
- * Empty when there's no such movement.
- */
 async function findPaymentMovements(db: D1Database, id: number): Promise<OriginalRow[]> {
 	const movement = await db
 		.prepare(`select ${ORIGINAL_COLUMNS} from cash_movements where id = ?`)
@@ -545,7 +463,6 @@ async function findPaymentMovements(db: D1Database, id: number): Promise<Origina
 	if (undefined === key) {
 		return [movement];
 	}
-	// The payment and its offsets share the key: the side `id` is on is the payment.
 	const { results } = await db
 		.prepare(
 			`select ${ORIGINAL_COLUMNS} from cash_movements
@@ -557,7 +474,6 @@ async function findPaymentMovements(db: D1Database, id: number): Promise<Origina
 	return results;
 }
 
-/** Why a payment can't be offset, or null when it can: as a whole, once, and never a correction. */
 function paymentOffsetRefusal(payment: OriginalRow[]): string | null {
 	return offsetRefusal({
 		isOffset: payment.some((movement) => null !== movement.reverses_id),
@@ -569,8 +485,6 @@ function sumAmounts(movements: { amount: number }[]): number {
 	return movements.reduce((total, movement) => total + movement.amount, 0);
 }
 
-// A standalone movement's correction says again what it was and who it was with; a linked one
-// keeps its order's or settlement's.
 function offsetSchema(isInflow: boolean, original: OriginalRow) {
 	const isStandalone = null === original.entity_type;
 	return checkMethod(
@@ -579,12 +493,6 @@ function offsetSchema(isInflow: boolean, original: OriginalRow) {
 	);
 }
 
-/**
- * Records the offsetting movement of `reverses_id`: its concept and link, the opposite amount, and
- * `reverses_id` pointing to it. The rest is the manager's, as in the entry tab. A movement is offset
- * once, a correction never; a PAYROLL one's settlement stays PAID, as it was. A cuenta de cobro's
- * payment is offset whole, one batch, so the cuenta never ends half-paid: the first offset's id.
- */
 export async function recordOffset(
 	db: D1Database,
 	input: unknown,
@@ -612,12 +520,10 @@ export async function recordOffset(
 	const statements = payment.map((original) =>
 		withFirstNote(db, actor, { movement: toOffset(original, form.data), note: form.data.notes })
 	);
-	// ponytail: two corrections racing past the check: the UNIQUE on reverses_id rejects the second as a 500.
 	const results = await db.batch(statements.flat());
 	return { ok: true, id: results[0].meta.last_row_id };
 }
 
-// The offset keeps the cuenta de cobro's link, so it lands in the cuenta's groups as its original.
 function toOffset(
 	original: OriginalRow,
 	form: EntryForm & { description?: string; payee?: string }
@@ -638,13 +544,10 @@ function toOffset(
 	};
 }
 
-/** The fields an edit may lock on a movement, each with why: its text (description, payee) never is. */
 export type LockedFields = Partial<Record<'movement_date' | 'payment_method' | 'amount', string>>;
 
 type LockableField = keyof LockedFields;
 
-// A method is its kind plus which «Otro» or which bank: one locked field, three posted ones. A
-// refusal marks the first changed field in this order.
 const LOCKED_INPUTS: Record<LockableField, readonly (keyof TypedValues)[]> = {
 	payment_method: ['payment_method', 'other_method', 'bank_account'],
 	movement_date: ['movement_date'],
@@ -666,22 +569,12 @@ const HANDED_OVER_LOCK =
 const RECEIVABLE_LOCK =
 	'Un pago de cuenta de cobro conserva sus valores, repartidos entre sus pedidos: para cambiarlos, registra el movimiento contrario.';
 
-/** What an edit of a movement is held to, read once for `editMovement` and `getMovement`. */
 type EditLimits = {
 	locked: LockedFields;
-	/** On an order's movement, its concept in the statement with the movement taken out. */
 	conceptMoney: ConceptMoney | null;
-	/** The day of its holder's latest entrega given or cuadre: their envelope's start. */
 	closedOn: string | null;
 };
 
-/**
- * The one rule for what an edit can't change on a movement: `editMovement` refuses with it and
- * `getMovement` hands it to the screen and the form. An offset pair and a retention pair stay on
- * the same footing; a payroll payment matches its settlement and a cuenta de cobro's payment its
- * one total. An order's movement's new amount is held to its concept's limit (`overLimitMessage`), not to the statement's
- * refusals: those are for new entries.
- */
 async function readEditLimits(db: D1Database, movement: MovementDetail): Promise<EditLimits> {
 	const [conceptMoney, closedOn, retentionReason] = await Promise.all([
 		readConceptMoney(db, movement),
@@ -698,11 +591,6 @@ async function readEditLimits(db: D1Database, movement: MovementDetail): Promise
 	return { locked: null === amountReason ? {} : { amount: amountReason }, ...limits };
 }
 
-/**
- * A movement on its holder's tab dated on or before their latest entrega or cuadre: their envelope
- * counts by date after it, so its amount, method or date would change «Tiene» after the cash was
- * handed over or counted.
- */
 function handedOverLock(
 	movement: Pick<MovementDetail, 'method' | 'movementDate'>,
 	closedOn: string | null
@@ -710,12 +598,10 @@ function handedOverLock(
 	return isHandedOver(movement.method, movement.movementDate, closedOn) ? HANDED_OVER_LOCK : null;
 }
 
-// The one rule: cash dated on or before the holder's latest entrega or cuadre.
 function isHandedOver(method: PaymentMethod, date: string, closedOn: string | null): boolean {
 	return null !== closedOn && 'CASH' === method && date <= closedOn;
 }
 
-// The order's statement as if the movement had never been recorded: what its new amount is held to.
 async function readConceptMoney(
 	db: D1Database,
 	movement: Pick<MovementDetail, 'orderId' | 'concept' | 'amount'>
@@ -752,7 +638,6 @@ function offsetPairLock(movement: Pick<MovementDetail, 'reverses' | 'reversedBy'
 	return null === movement.reversedBy ? null : CORRECTED_LOCK;
 }
 
-/** One half of a pair `linkedStatements` may write: what tells a retention pair apart. */
 export type PairHalf = {
 	id: number;
 	concept: CashConcept;
@@ -762,17 +647,11 @@ export type PairHalf = {
 	otherMethod: string | null;
 };
 
-// The charges kept from what an order holds, each with the refunds it's paired with.
 const RETAINED_REFUNDS: Partial<Record<CashConcept, readonly CashConcept[]>> = {
 	DAMAGE_CHARGE: ['DEPOSIT_REFUND'],
 	CANCELLATION_FEE: ['INSTALLMENT_REFUND', 'DEPOSIT_REFUND']
 };
 
-/**
- * Whether `refund` is the one `linkedStatements` wrote with `charge`, kept from what the order
- * holds: the same batch writes it right before, on its date and method, for the opposite amount.
- * Both halves must be the same order's.
- */
 export function isRetentionPair(charge: PairHalf, refund: PairHalf | undefined): boolean {
 	return (
 		undefined !== refund &&
@@ -782,7 +661,6 @@ export function isRetentionPair(charge: PairHalf, refund: PairHalf | undefined):
 	);
 }
 
-// Adjacent, on one date and method, cancelling to zero.
 function isWrittenTogether(charge: PairHalf, refund: PairHalf): boolean {
 	return (
 		charge.id - 1 === refund.id &&
@@ -793,10 +671,6 @@ function isWrittenTogether(charge: PairHalf, refund: PairHalf): boolean {
 	);
 }
 
-/**
- * A charge kept from what the order holds and its refund: editing one half's amount, date or method
- * would book money that never moved, or put it on someone's tab.
- */
 async function retentionPairLock(db: D1Database, movement: MovementDetail): Promise<string | null> {
 	if (null === movement.orderId) {
 		return null;
@@ -816,7 +690,6 @@ async function retentionPairLock(db: D1Database, movement: MovementDetail): Prom
 	return isPaired ? RETENTION_LOCK : null;
 }
 
-// The method, date and amount as the form types them: what a locked field must still read.
 type TypedValues = {
 	payment_method: PaymentMethod;
 	other_method: string | undefined;
@@ -835,7 +708,6 @@ function typedValuesOf(movement: MovementDetail): TypedValues {
 	};
 }
 
-// An amount as typed, always positive; stored, it takes the movement's sign.
 function typedAmount(movement: Pick<MovementDetail, 'amount'>): number {
 	return Math.abs(movement.amount);
 }
@@ -844,7 +716,6 @@ function withSignOf(movement: Pick<MovementDetail, 'amount'>, typed: number): nu
 	return Math.sign(movement.amount) * typed;
 }
 
-// The form posts no disabled field: a locked one reads as it is.
 function withLockedValues(
 	input: Record<string, unknown>,
 	{ movement, locked }: { movement: MovementDetail; locked: LockedFields }
@@ -858,8 +729,6 @@ function withLockedValues(
 	return filled;
 }
 
-// Every field as entry types it, the amount positive; a standalone movement keeps its description
-// and payee, a linked one may leave them blank.
 function editSchema(movement: MovementDetail) {
 	const isInflow = 0 < movement.amount;
 	const isStandalone = STANDALONE_CONCEPTS.includes(movement.concept);
@@ -875,7 +744,6 @@ function editSchema(movement: MovementDetail) {
 
 type EditForm = z.infer<ReturnType<typeof editSchema>> & { description?: string; payee?: string };
 
-// The lockable fields the form changes, in `LOCKED_INPUTS`' order.
 function changedFields(form: EditForm, movement: MovementDetail): LockableField[] {
 	const current = typedValuesOf(movement);
 	const typed = { ...form, ...methodDetails(form) };
@@ -884,7 +752,6 @@ function changedFields(form: EditForm, movement: MovementDetail): LockableField[
 	);
 }
 
-// The first locked field the form changes, with its reason; null when it changes none.
 function lockedChange(
 	changed: LockableField[],
 	locked: LockedFields
@@ -898,8 +765,6 @@ function lockedChange(
 	return null;
 }
 
-// The new date or method that would put the movement behind its holder's entrega or cuadre: on the
-// tab before or after the edit, with either date on or before it. Its text never counts.
 function handedOverChange(
 	form: EditForm,
 	{
@@ -916,7 +781,6 @@ function handedOverChange(
 	return isBehind ? (changed[0] ?? null) : null;
 }
 
-// Only the detail the method uses: which «Otro» it was, a transfer's bank or account.
 function methodDetails(form: EntryForm) {
 	return {
 		other_method: 'OTHER' === form.payment_method ? form.other_method : undefined,
@@ -924,8 +788,6 @@ function methodDetails(form: EntryForm) {
 	};
 }
 
-// The columns an edit writes. Concept, direction, link, `reverses_id`, the receipt number and the
-// attributes' links are never among them: the amount takes the original's sign.
 function editedColumns(
 	form: EditForm,
 	{ movement, stored }: { movement: MovementDetail; stored: string }
@@ -944,7 +806,6 @@ function editedColumns(
 	};
 }
 
-// The posted form, its locked fields filled in, refused when it breaks a lock or a limit.
 function checkedEdit(
 	posted: Record<string, unknown>,
 	{ movement, limits }: { movement: MovementDetail; limits: EditLimits }
@@ -967,8 +828,6 @@ function checkedEdit(
 	return null === overLimit ? { ok: true, form: form.data } : refusal('amount', overLimit);
 }
 
-// Pago only warns over most limits; an edit refuses over every one, so that it never overpays or
-// over-refunds. An amount left as it was is never held to it.
 function overLimitMessage(
 	form: EditForm,
 	{ movement, limits }: { movement: MovementDetail; limits: EditLimits }
@@ -989,8 +848,6 @@ type EditableColumns = {
 	attributes: string;
 };
 
-// The row and its `EDITED` event, only the changed columns: none when nothing changed, null when
-// the row is gone.
 async function editStatements(
 	db: D1Database,
 	actor: Actor,
@@ -1018,11 +875,6 @@ async function editStatements(
 
 const MISSING_MOVEMENT = 'Ese movimiento no existe.';
 
-/**
- * Fixes a typo on a recorded movement in place: «Fecha», method, amount, description and payee,
- * within its locks. The «Motivo» is a nota on the movement, in the same batch as the row and its
- * `EDITED` event; an edit that changes nothing is refused.
- */
 export async function editMovement(
 	db: D1Database,
 	input: unknown,
@@ -1051,12 +903,9 @@ export async function editMovement(
 	return { ok: true, id: movement.id };
 }
 
-// A key the book no longer filters by, remembered or bookmarked, is dropped, not refused.
 const cashBookFiltersSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
-	// «Concepto»: one `?concepto=`, comma-separated, as a profit-and-loss line sums more than one;
-	// the old repeated form still read.
 	concepts: z
 		.preprocess(
 			(value) =>
@@ -1067,7 +916,6 @@ const cashBookFiltersSchema = z.object({
 	text: optional(z.string().trim().min(1))
 });
 
-/** What the cash book is narrowed by; the period always has both ends, this month by default. */
 export type CashBookFilters = z.infer<typeof cashBookFiltersSchema> & { from: string; to: string };
 
 export type CashBookEntry = {
@@ -1076,32 +924,23 @@ export type CashBookEntry = {
 	concept: CashConcept;
 	amount: number;
 	method: PaymentMethod;
-	/** The link: the order it belongs to, the payroll week a PAYROLL movement pays and to whom, or
-	 * a standalone one's payee. */
 	orderId: number | null;
-	/** The cuenta de cobro whose payment it's part of: Caja names the cuenta over the order. */
 	receivableId: number | null;
 	weekNumber: number | null;
 	employeeName: string | null;
 	payee: string | null;
 	description: string | null;
 	recordedBy: string;
-	/** When it was recorded, epoch seconds: the book shows its time under the date. */
 	recordedAt: number;
 	receiptNumber: number;
 };
 
-/** Caja's row: the entry and whether it has any nota, for its «Tiene notas» icon. */
 export type CashBookRow = CashBookEntry & { hasNotes: boolean };
 
-/** One option of Caja's «Concepto» select: a concept, «Todos» (empty) or a joined combination. */
 export type ConceptOption = { value: string; label: string };
 
-/** What the «Concepto» select shows: its options, «Todos» first, and the one selected. */
 export type ConceptField = { options: ConceptOption[]; selected: string };
 
-// The reader's concepts by Spanish label, after «Todos»; a filter of several concepts, as a
-// profit-and-loss line opens, adds its own option right after «Todos», only while it's the filter.
 function conceptField(concepts: CashConcept[], actor: Actor): ConceptField {
 	const selected = concepts.join(',');
 	const joined =
@@ -1114,12 +953,10 @@ function conceptField(concepts: CashConcept[], actor: Actor): ConceptField {
 	return { options: [{ value: '', label: 'Todos' }, ...joined, ...single], selected };
 }
 
-/** The filtered period's money in and out, as positive pesos, and their difference. */
 export type CashBookTotals = { inflow: number; outflow: number; net: number };
 
 type Clause = { sql: string; params: (string | number)[] };
 
-// Free text over who was paid or paid us and the description; never the notas.
 function textClause(pattern: string): Clause {
 	const columns = [
 		'cash_movements.payee',
@@ -1131,7 +968,6 @@ function textClause(pattern: string): Clause {
 	};
 }
 
-// One clause per filter, each narrowing on its own. No joins: the totals stay one SUM over the table.
 const CLAUSES: ((filters: CashBookFilters, actor: Actor) => Clause | null)[] = [
 	({ from, to }) => ({ sql: 'cash_movements.movement_date between ? and ?', params: [from, to] }),
 	({ concepts }) =>
@@ -1153,8 +989,6 @@ const CLAUSES: ((filters: CashBookFilters, actor: Actor) => Clause | null)[] = [
 	}
 ];
 
-// A reader without the `payroll` policy never reads a PAYROLL movement, its offsets included: they
-// keep their original's concept. Nor is it offered or kept as a filter.
 function readsConcept(actor: Actor, concept: CashConcept): boolean {
 	return 'PAYROLL' !== concept || hasAnyRole(actor, POLICIES.payroll);
 }
@@ -1227,7 +1061,6 @@ async function listEntries(db: D1Database, where: Clause): Promise<CashBookRow[]
 	return results.map((row) => ({ ...toEntry(row), hasNotes: 1 === row.has_notes }));
 }
 
-// The period's net, not a cash balance: it mixes cash with transfers. One SUM, no join.
 async function sumTotals(db: D1Database, where: Clause): Promise<CashBookTotals> {
 	const totals = await db
 		.prepare(
@@ -1240,22 +1073,14 @@ async function sumTotals(db: D1Database, where: Clause): Promise<CashBookTotals>
 	return totals!;
 }
 
-/** A movement's receipt, as another movement's detail names it: its sign picks the title. */
 export type ReceiptReference = { amount: number; receiptNumber: number };
 
-/**
- * What the movement's receipt prints, plus who recorded it and when, and its correction. Its
- * `employeeName` is the one the settlement's snapshot keeps, as the receipt prints it.
- */
 export type MovementDetail = CashBookEntry & {
 	otherMethod: string | null;
 	bankAccount: string | null;
-	/** The movement this one offsets, and the one that offsets it: at most one of the two is set. */
 	reverses: ReceiptReference | null;
 	reversedBy: ReceiptReference | null;
-	/** The settlement a PAYROLL movement pays, as Nómina opens it: its employee and week. */
 	settlement: { employeeId: number; periodStart: string } | null;
-	/** Whose tab it's on when paid in cash: null, the drawer's. */
 	holderEmployeeId: number | null;
 };
 
@@ -1269,7 +1094,6 @@ type DetailRow = Omit<EntryRow, 'full_name'> & {
 	correction_receipt_number: number | null;
 };
 
-// Only the name is read off payroll's `employee_snapshot`; payroll validates the rest.
 const snapshotNameSchema = z.object({ full_name: z.string() });
 
 function toReference(amount: number | null, receiptNumber: number | null): ReceiptReference | null {
@@ -1294,14 +1118,8 @@ function toDetail(row: DetailRow): MovementDetail {
 	};
 }
 
-/** Who edited a movement last, and when: epoch seconds. */
 type LastEdit = { by: string; at: number };
 
-/**
- * A movement as Caja's detail shows it: whether the actor may edit it, offset it and print its
- * receipt, what an edit can't change, who edited it last and when (epoch seconds), and «Notas
- * internas» newest first.
- */
 export type MovementScreen = MovementDetail & {
 	allows: { edit: string | null; offset: string | null; print: string | null };
 	lockedFields: LockedFields;
@@ -1309,10 +1127,6 @@ export type MovementScreen = MovementDetail & {
 	notes: Note[];
 };
 
-/**
- * One movement's detail, or null when there's no such movement: a tampered id included, and a
- * PAYROLL one (or its offset) for a reader without the `payroll` policy.
- */
 export async function getMovement(
 	db: D1Database,
 	input: unknown,
@@ -1337,7 +1151,6 @@ export async function getMovement(
 	};
 }
 
-// What the actor may do with the movement: each by the rule its write refuses with.
 function movementAllows(movement: MovementDetail, actor: Actor): MovementScreen['allows'] {
 	const offset = offsetRefusal({
 		isOffset: null !== movement.reverses,
@@ -1350,7 +1163,6 @@ function movementAllows(movement: MovementDetail, actor: Actor): MovementScreen[
 	};
 }
 
-// From the events, not the row's `updated_*`: the event says the change was an edit.
 async function findLastEdit(db: D1Database, id: number): Promise<LastEdit | null> {
 	const event = await db
 		.prepare(
@@ -1385,14 +1197,8 @@ async function findDetail(db: D1Database, input: unknown): Promise<MovementDetai
 	return null === row ? null : toDetail(row);
 }
 
-/** One movement of a cuenta de cobro's payment, as its receipt prints it. */
 export type ReceiptLine = { id: number; orderId: number; receiptNumber: number; amount: number };
 
-/**
- * A movement's printed receipt: its detail, the company's header and, on a cuenta de cobro's
- * payment, every movement of that payment and their total. Sales prints an order movement's from
- * the order and a cuenta payment's from the cuenta; the rest of Caja stays the manager's.
- */
 export async function getReceipt(
 	db: D1Database,
 	input: unknown,
@@ -1415,14 +1221,12 @@ export async function getReceipt(
 	return { movement, company, payment };
 }
 
-// Sales prints the receipts of an order's money; a standalone movement's stays the manager's.
 function receiptPolicy(movement: MovementDetail): readonly Role[] {
 	return null === movement.orderId && null === movement.receivableId
 		? POLICIES.managesCash
 		: POLICIES.paymentReceipts;
 }
 
-// A cuenta de cobro's payment is only ever on orders: every line has one.
 async function findReceiptLines(
 	db: D1Database,
 	id: number
@@ -1436,10 +1240,6 @@ async function findReceiptLines(
 	return { lines, total: sumAmounts(lines) };
 }
 
-/**
- * Every movement the filters let through, newest first, and the period's three totals: null for a
- * role that reads the book but not what the company made.
- */
 export async function getCashBook(
 	db: D1Database,
 	input: unknown,

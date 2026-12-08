@@ -9,10 +9,7 @@ const sw = self as unknown as ServiceWorkerGlobalScope;
 
 const CACHE_NAME = `shell-${version}`;
 const SHELL_PAGE = '/';
-// Despachos and Alistar render in the browser (`ssr = false`), so their HTML is an empty shell with
-// no data: each opens with no network and reads the phone's own copy, never this cache.
 const BROWSER_SHELLS = ['/despachos', '/reportes/alistar'];
-// Cache-first is safe: every deploy has a new `version`, so a new cache replaces these copies.
 const STATIC_ASSETS = new Set([...build, ...files]);
 
 async function cacheShell() {
@@ -38,8 +35,6 @@ function findShellOf(pathname: string): string {
 	return shell ?? SHELL_PAGE;
 }
 
-// Offline, a navigation falls back to a cached shell instead of the browser's error page: under
-// Despachos or Alistar their own, which the client routes to the right page; elsewhere the landing.
 async function fromNetworkOrShell(request: Request) {
 	try {
 		return await fetch(request);
@@ -61,7 +56,6 @@ sw.addEventListener('activate', (event) => {
 	event.waitUntil(deleteOldCaches());
 });
 
-// Only the shells and build files are served from the cache: data requests always go to the network.
 sw.addEventListener('fetch', (event) => {
 	if ('GET' !== event.request.method) {
 		return;

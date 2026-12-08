@@ -1,14 +1,4 @@
--- The real catalog, curated by hand once from the WooCommerce export of 13 November 2026 and the
--- tablecloth inventory («Inventarios 2024 - MANTELES 2024»); from now on it is kept in Productos, so
--- nothing generates this file. Production runs it once by hand on the empty `products` table
--- (README, «Cargar el catálogo»); `npm run db:seed` runs it between settings-defaults.sql and
--- sample-data.sql; deploy.yml never applies it, or a product renamed in Productos would come back.
--- Idempotent: a product whose name exists, ignoring case, is skipped. Writes no events row.
--- Descriptions write a line break as `\n`, turned into a real one on insert, and land in
--- `attributes` as its `description` key; a product without one gets `{}`.
 
--- Simple WooCommerce products with a price and a rental category, as named there but for «Sillas
--- Tiffany»; an unpublished one comes in inactive. No inventory row, so 0 units but the two in spandex.
 INSERT INTO products (name, category, attributes, rental_price, total_quantity, active, created_at, created_by, updated_at, updated_by)
 SELECT column1, column2, iif(column3 IS NULL, '{}', json_object('description', replace(column3, '\n', char(10)))), column4, column5, column6, unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES
@@ -110,9 +100,6 @@ FROM (VALUES
 ) AS plain
 WHERE NOT EXISTS (SELECT 1 FROM products WHERE products.name = plain.column1 COLLATE NOCASE);
 
--- The inventory's colors: one variant group per section, named and priced as its WooCommerce product,
--- which itself gets no row. Each variant takes its group's price and description; its units are the
--- inventory's ACTUAL column («-» as 0, MOÑOS «Dorados» at its INVENTA, 143).
 WITH variant_groups (variant_group, description, rental_price) AS (VALUES
 	('Manteles para Mesas Cuadradas', 'Medida: 150cm x 150cm', 7000),
 	('Manteles para Tablones', 'Medida: 250cm x 150cm\nSencillo / Mitad de altura', 9000),
@@ -129,7 +116,6 @@ WITH variant_groups (variant_group, description, rental_price) AS (VALUES
 	('Forros para sillas', 'Los forros para silla hacen una gran diferencia en cada ocasión.\n\nLos vestidos para silla cambian por completo el look del lugar.\n\nTenemos vestidos de silla blancos, negros y beige con fajones en todos los colores\n\nDomicilio en todo Medellín.', 3800)
 ),
 variants (variant_group, variant_name, total_quantity) AS (VALUES
-	-- CUADRADOS
 	('Manteles para Mesas Cuadradas', 'Amarillo bandera', 17),
 	('Manteles para Mesas Cuadradas', 'Amarillo cuadritos', 8),
 	('Manteles para Mesas Cuadradas', 'Amarillo neón', 5),
@@ -180,7 +166,6 @@ variants (variant_group, variant_name, total_quantity) AS (VALUES
 	('Manteles para Mesas Cuadradas', 'Verde neón', 10),
 	('Manteles para Mesas Cuadradas', 'Verde pistacho', 36),
 	('Manteles para Mesas Cuadradas', 'Vino tinto', 25),
-	-- T A B L O N
 	('Manteles para Tablones', 'Blanco', 72),
 	('Manteles para Tablones', 'Blanco de cuadritos', 6),
 	('Manteles para Tablones', 'Amarillo', 19),
@@ -201,7 +186,6 @@ variants (variant_group, variant_name, total_quantity) AS (VALUES
 	('Manteles para Tablones', 'Verde esmeralda', 2),
 	('Manteles para Tablones', 'Verde menta', 8),
 	('Manteles para Tablones', 'Verde pistacho', 15),
-	-- TABLON DOBLE
 	('Manteles para Tablones Doble', 'Blanco', 34),
 	('Manteles para Tablones Doble', 'Azul rey', 7),
 	('Manteles para Tablones Doble', 'Beige gavardinita', 11),
@@ -210,7 +194,6 @@ variants (variant_group, variant_name, total_quantity) AS (VALUES
 	('Manteles para Tablones Doble', 'Negro', 20),
 	('Manteles para Tablones Doble', 'Verde Antioquia', 1),
 	('Manteles para Tablones Doble', 'Verde pistacho', 2),
-	-- REDONDOS (the row with no color name, 16, is dropped)
 	('Manteles para Mesas Redondas de 1.20 diámetro', 'Beige sesgo', 34),
 	('Manteles para Mesas Redondas de 1.20 diámetro', 'Beige Jacquard', 2),
 	('Manteles para Mesas Redondas de 1.20 diámetro', 'Blanco cuadritos', 6),
@@ -231,11 +214,9 @@ variants (variant_group, variant_name, total_quantity) AS (VALUES
 	('Manteles para Mesas Redondas de 1.20 diámetro', 'Verde antioquia', 10),
 	('Manteles para Mesas Redondas de 1.20 diámetro', 'Verde menta', 7),
 	('Manteles para Mesas Redondas de 1.20 diámetro', 'Verde pistacho', 13),
-	-- REDONDOS 1 METRO
 	('Manteles para Mesas Redondas de 1 metro', 'Blanco', 16),
 	('Manteles para Mesas Redondas de 1 metro', 'Fucsia', 1),
 	('Manteles para Mesas Redondas de 1 metro', 'Verde pistacho', 6),
-	-- RUCHES
 	('Ruches', 'Amarillo', 4),
 	('Ruches', 'Azul rey', 4),
 	('Ruches', 'Azul turquesa', 1),
@@ -247,7 +228,6 @@ variants (variant_group, variant_name, total_quantity) AS (VALUES
 	('Ruches', 'Rojo', 4),
 	('Ruches', 'Verde Antioquia', 2),
 	('Ruches', 'Verde pistacho', 2),
-	-- MOÑOS
 	('Fajones para vestidos de silla', 'Amarillo', 238),
 	('Fajones para vestidos de silla', 'Amarillo neón', 28),
 	('Fajones para vestidos de silla', 'Azul claro', 148),
@@ -278,10 +258,8 @@ variants (variant_group, variant_name, total_quantity) AS (VALUES
 	('Fajones para vestidos de silla', 'Verde neón', 43),
 	('Fajones para vestidos de silla', 'Verde pistacho', 175),
 	('Fajones para vestidos de silla', 'Vino tinto', 145),
-	-- PAÑOLETAS
 	('Pañoletas', 'Beige', 240),
 	('Pañoletas', 'Blanca', 170),
-	-- SERVILLETAS
 	('Servilletas de Tela', 'Blanca Arabescos', 40),
 	('Servilletas de Tela', 'Blanca Jacquard', 51),
 	('Servilletas de Tela', 'Blanca Fabricato', 96),
@@ -290,20 +268,17 @@ variants (variant_group, variant_name, total_quantity) AS (VALUES
 	('Servilletas de Tela', 'Beige de cuadritos', 175),
 	('Servilletas de Tela', 'Beige de fabricato', 25),
 	('Servilletas de Tela', 'Negra', 153),
-	-- SOBRE MANTELES REDONDOS («Sobremanteles Redondos Importados» stays out: these are its kinds)
 	('Sobremanteles Redondos', 'Beige velo', 28),
 	('Sobremanteles Redondos', 'Crochet blanco', 12),
 	('Sobremanteles Redondos', 'Crochet beige', 15),
 	('Sobremanteles Redondos', 'Bordado', 20),
 	('Sobremanteles Redondos', 'Organza', 22),
-	-- CAMINOS
 	('Caminos de mesa', 'Blanco Jacquard', 1),
 	('Caminos de mesa', 'Azul rey', 7),
 	('Caminos de mesa', 'Café', 35),
 	('Caminos de mesa', 'Chinos', 14),
 	('Caminos de mesa', 'Dorado', 32),
 	('Caminos de mesa', 'Yute', 20),
-	-- SOBRE MANTELES 75 X 75
 	('Sobremanteles 75cm X 75cm para mesa cuadrada', 'Amarillo', 27),
 	('Sobremanteles 75cm X 75cm para mesa cuadrada', 'Azul bebé', 6),
 	('Sobremanteles 75cm X 75cm para mesa cuadrada', 'Azul rey', 20),
@@ -329,7 +304,6 @@ variants (variant_group, variant_name, total_quantity) AS (VALUES
 	('Sobremanteles 75cm X 75cm para mesa cuadrada', 'Verde menta', 10),
 	('Sobremanteles 75cm X 75cm para mesa cuadrada', 'Verde pistacho', 13),
 	('Sobremanteles 75cm X 75cm para mesa cuadrada', 'Vino tinto', 42),
-	-- FORROS PARA SILLAS (the two in spandex are plain products, above)
 	('Forros para sillas', 'Beige', 250),
 	('Forros para sillas', 'Blanco lino', 395),
 	('Forros para sillas', 'Negro', 149)

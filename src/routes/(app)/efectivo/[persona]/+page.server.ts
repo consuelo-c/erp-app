@@ -5,8 +5,6 @@ import { getDb } from '$lib/server/platform';
 import { getCashStatement, getPersonWithTab } from '$lib/server/services/cash-handovers';
 import type { PageServerLoad } from './$types';
 
-// One person's envelope, the same for every role: a non-manager reads only their own. It opens on
-// their latest entrega given or cuadre; earlier ones are the report's.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.readsCashTab);
 	const db = getDb(platform);

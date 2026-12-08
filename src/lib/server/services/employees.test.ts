@@ -54,7 +54,6 @@ function count(table: string) {
 
 const jorge = { phone: '300 771 2043', full_name: 'Jorge Iván Betancur', document_id: '71234567' };
 
-// Jorge as «Cliente nuevo» on the order form leaves him: an automatic document.
 async function newClient(): Promise<void> {
 	const client = {
 		phone: '573007712043',
@@ -406,7 +405,6 @@ test("the create form's «Nota» is the employee's first nota; a blank one adds 
 		note: ' '
 	});
 	expect((await getEmployee(db, blank, MANAGER))?.notes).toEqual([]);
-	// The nota is the employee's, not its contact's, and never part of its attributes.
 	const [stored] = database.prepare('select attributes from employees where id = ?').all(id);
 	expect(String(stored.attributes)).not.toContain('note');
 	expect(database.prepare('select entity_type, entity_id from notes').all()).toEqual([

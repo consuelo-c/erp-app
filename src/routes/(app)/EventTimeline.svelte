@@ -10,16 +10,12 @@
 	import { formatInstant } from '$lib/datetime';
 	import type { OrderChange } from '$lib/server/order-changes';
 
-	// A record's events, newest first: an order's or a quote's. An edit's changes stay on the server
-	// until its row opens, then load once from `changesHref`; the caller names each event.
 	interface Props {
 		title: string;
 		pageTitle: string;
 		backHref: string;
 		entries: Entry[];
-		/** What a record with no events says: the development seed writes none. */
 		empty: string;
-		/** The event's title: an action, a status, a link. */
 		heading: Snippet<[Entry]>;
 		changesHref: (eventId: number) => string;
 	}
@@ -28,7 +24,6 @@
 
 	let changes = $state<Record<number, OrderChange[] | 'loading' | 'error'>>({});
 
-	// Opened again after a failure, it asks again.
 	async function loadChanges(eventId: number) {
 		if (undefined !== changes[eventId] && 'error' !== changes[eventId]) {
 			return;

@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import { deriveOvertime, type DayPunches, type OvertimeParameters } from './overtime';
 
-// The defaults from scripts/settings-defaults.sql.
 const parameters: OvertimeParameters = {
 	PAYROLL_ORDINARY_HOURS_PER_DAY: 7,
 	PAYROLL_NIGHT_START: '19:00',

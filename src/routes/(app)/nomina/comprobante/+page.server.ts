@@ -10,7 +10,6 @@ const MISSING = {
 	payment: 'Esa liquidación todavía no está pagada'
 };
 
-// The printed receipt of a paid settlement: `?empleado=` and `?semana=`, any date of the week.
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.payroll);
 	const db = getDb(platform);

@@ -8,17 +8,12 @@
 	import { formatInstant } from '$lib/datetime';
 	import type { Note } from '$lib/server/services/notes';
 
-	// «Notas internas», the last section of a record's screen, and its two dialogs. «Agregar nota»
-	// lives in the screen's «…» menu, which opens it through `isAddOpen`; both dialogs post to the
-	// screen's own `?/agregarNota` and `?/cambiarNota`, which answer with the service's refusal.
 	interface Props {
 		notes: Note[];
 		isAddOpen: boolean;
 		addMessage?: string;
 		changeMessage?: string;
-		// Despachos offline: «Cambiar» stays in sight, greyed, as its other writes do.
 		isOffline?: boolean;
-		// Posted as `id` when the screen's URL doesn't name the record: Nómina's run.
 		recordId?: number;
 	}
 
@@ -31,7 +26,6 @@
 		recordId
 	}: Props = $props();
 
-	// Each thread posts its own forms, so a screen may draw more than one.
 	const uid = $props.id();
 	const addFormId = `${uid}-add-note`;
 	const changeFormId = `${uid}-change-note`;
@@ -40,7 +34,6 @@
 	let changing = $state<Note | null>(null);
 	let isChangeOpen = $state(false);
 
-	// Each opening starts from a blank nota; the dialog keeps its text while a refusal shows.
 	$effect.pre(() => {
 		if (isAddOpen) {
 			text = '';

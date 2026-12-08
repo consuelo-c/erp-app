@@ -44,7 +44,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/** A Bogotá wall-clock time. */
 function bogota(dateTime: string): Date {
 	return new Date(`${dateTime}-05:00`);
 }
@@ -63,7 +62,6 @@ function countEvents(): number {
 
 let products = 0;
 
-// Productos › Nuevo by `actor` at a Bogotá wall-clock time: one PRODUCT CREATED Event, its id.
 async function productCreated(at = '2026-11-22T10:00:00', actor: Actor = MANAGER) {
 	vi.setSystemTime(bogota(at));
 	const form = {
@@ -82,7 +80,6 @@ async function productCreated(at = '2026-11-22T10:00:00', actor: Actor = MANAGER
 
 const SECRETS = { pepper: 'test-pepper', adminPassword: 'clave-admin' };
 
-// A login attempt with a password that isn't theirs: its LOGIN_FAILED Event.
 async function failedLogin(username: string): Promise<void> {
 	const request = { ip: '181.59.204.17', userAgent: 'Mozilla/5.0' };
 	await logIn(db, { username, password: 'equivocada' }, { secrets: SECRETS, request });
@@ -157,7 +154,6 @@ describe('getAuditLog', () => {
 
 	test('filters by the exact username', async () => {
 		const byManager = await productCreated(undefined, MANAGER);
-		// 'manager-admin' starts with 'manager': only the exact one is kept.
 		await productCreated(undefined, actorWith('MANAGER', 'ADMIN'));
 		await productCreated(undefined, ADMIN);
 
@@ -167,7 +163,6 @@ describe('getAuditLog', () => {
 	});
 
 	test('filters by Registro and by Acción, alone and combined with every other filter', async () => {
-		// The real catalog writes no Events: its products are edited here with nothing before.
 		useFixture({ catalog: true });
 		const catalog = database.prepare('select id from products order by id limit 2').all();
 		const [first, second] = catalog.map((row) => Number(row.id));
@@ -256,7 +251,6 @@ describe('getAuditLog', () => {
 			{ column: 'rental_price', before: 2500, after: 2800 },
 			{ column: 'attributes.replacement_cost', before: null, after: 95000 }
 		]);
-		// A creation has no before: every column it wrote is a change from null.
 		expect(creation.changes).toEqual(
 			expect.arrayContaining([
 				{ column: 'concept', before: null, after: 'INSTALLMENT' },
@@ -399,7 +393,6 @@ describe('getSubLending', () => {
 		client?: string;
 	};
 
-	// An order holding `lines` from delivery to pickup, for a client of its own named `client`.
 	async function book({ lines, delivery, pickup, status = 'CONFIRMED', client }: Booking) {
 		const fullName = client ?? 'Luz Marina Restrepo';
 		return fixture.order({
@@ -632,7 +625,7 @@ describe('getSubLending', () => {
 	});
 
 	test('opens on today only', async () => {
-		vi.setSystemTime(new Date('2026-11-28T17:00:00Z')); // noon in Bogotá
+		vi.setSystemTime(new Date('2026-11-28T17:00:00Z'));
 		const chairs = await stocked('Silla Tiffany dorada', 10);
 		await book({ lines: [[chairs, 12]], delivery: '2026-11-28', pickup: '2026-11-28' });
 		await book({ lines: [[chairs, 50]], delivery: '2026-11-29', pickup: '2026-11-29' });
@@ -711,7 +704,6 @@ describe('getProductsToReady', () => {
 		client?: string;
 	};
 
-	// An order delivered on `date` at `time`, for a client of its own named `client`.
 	async function deliver({ lines, date, time = null, status = 'CONFIRMED', client }: Delivery) {
 		return fixture.order({
 			client_id: await fixture.contact({ full_name: client ?? 'Luz Marina Restrepo' }),
@@ -943,7 +935,6 @@ describe('getProfitAndLoss', () => {
 		return result.id;
 	}
 
-	// An order worth $5.000.000, its event on 8 November: room for every payment a test records.
 	async function sale(fields: Fields = {}): Promise<number> {
 		const line = { product_id: await fixture.product(), qty: 100, unit_price: 50_000 };
 		return fixture.order({
@@ -957,12 +948,10 @@ describe('getProfitAndLoss', () => {
 
 	type Entry = { concept: string; amount: number; date: string; [field: string]: unknown };
 
-	// One of the order's entries, typed positive: the concept gives the sign.
 	function pay(orderId: number, { amount, date, ...fields }: Entry) {
 		return fixture.payment(orderId, { ...fields, amount: String(amount), movement_date: date });
 	}
 
-	// «Salida» (or «Entrada») of Caja's own, in cash.
 	async function standalone(concept: string, amount: number, date: string): Promise<number> {
 		const input = {
 			direction: 'OTHER_INCOME' === concept ? 'IN' : 'OUT',
@@ -976,7 +965,6 @@ describe('getProfitAndLoss', () => {
 		return savedId(await recordMovement(db, input, MANAGER));
 	}
 
-	// The offsetting movement of `movementId`, from Caja.
 	async function offset(movementId: number, date: string): Promise<number> {
 		const input = {
 			reverses_id: String(movementId),
@@ -992,7 +980,6 @@ describe('getProfitAndLoss', () => {
 		savedId(await cancelOrder(db, { id: orderId, reason: 'El cliente canceló' }, MANAGER));
 	}
 
-	// A delivered order of 10 units of its own product with one unit lost: an active incident.
 	async function withIncident(fields: Fields = {}): Promise<number> {
 		const productId = await fixture.product();
 		const orderId = await sale({
@@ -1029,7 +1016,6 @@ describe('getProfitAndLoss', () => {
 	});
 
 	test('Recaudado nets payments, payment refunds and cancellation fees by movement date, offsets included', async () => {
-		// After the period, so a movement dated past it can be recorded.
 		vi.setSystemTime(bogota('2026-12-05T10:00:00'));
 		const order = await sale();
 		const cancelled = await sale({ status: 'CANCELLED' });
@@ -1145,7 +1131,6 @@ describe('getProfitAndLoss', () => {
 		});
 	});
 
-	// Week `periodStart` paid in cash on `paymentDate`: a non-salary bonus alone, so exactly `netPay`.
 	async function paidWeek(
 		employeeId: number | null,
 		{
@@ -1188,7 +1173,6 @@ describe('getProfitAndLoss', () => {
 	}
 
 	test('each expense line sums its concepts by movement date, offsets included, and Resultado subtracts them', async () => {
-		// After the period, so a movement dated past it can be recorded.
 		vi.setSystemTime(bogota('2026-12-05T10:00:00'));
 		const order = await sale();
 		await pay(order, { concept: 'INSTALLMENT', amount: 5_000_000, date: '2026-11-02' });
@@ -1258,8 +1242,6 @@ describe('getProfitAndLoss', () => {
 
 	type Sold = { deliveryDate: string; status: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' };
 
-	// An order of one line worth `items`, with its discount's percentage and transport, delivered on
-	// `deliveryDate` for an event two days later, so a period on the event would count other orders.
 	async function soldOn(
 		{ deliveryDate, status }: Sold,
 		[items, discountPercent, transport]: number[]
@@ -1294,13 +1276,11 @@ describe('getProfitAndLoss', () => {
 		expect(report.result).toBe(0);
 	});
 
-	// A product of 100 units; `null` is one with no Costo de reposición.
 	function insured(name: string, replacementCost: number | null): Promise<number> {
 		const cost = null === replacementCost ? {} : { replacement_cost: String(replacementCost) };
 		return fixture.product({ name, ...cost });
 	}
 
-	// A completed order of 100 of each product, for a client of its own named `clientName`.
 	async function completedOrder(productIds: number[], clientName = 'Diana Zuluaga') {
 		return fixture.order({
 			client_id: await fixture.contact({ full_name: clientName }),
@@ -1321,11 +1301,9 @@ describe('getProfitAndLoss', () => {
 		items: [productId: number, qty: number, outcome: string][];
 		party?: 'CLIENT' | 'COMPANY' | 'CARRIER' | 'UNDETERMINED';
 		isReversed?: boolean;
-		/** When it was reported, Bogotá wall clock. */
 		at?: string;
 	};
 
-	// Reported by the driver at `at`; the manager then names whose fault it was, or reverses it.
 	async function incident({
 		orderId,
 		items,
@@ -1477,11 +1455,11 @@ describe('getProfitAndLoss', () => {
 	});
 
 	test('opens on the current Bogotá month, first to last day', async () => {
-		vi.setSystemTime(new Date('2026-12-01T15:00:00Z')); // recorded on 1 December
+		vi.setSystemTime(new Date('2026-12-01T15:00:00Z'));
 		await standalone('OTHER_INCOME', 10_000, '2026-11-01');
 		await standalone('OTHER_INCOME', 20_000, '2026-11-30');
 		await standalone('OTHER_INCOME', 40_000, '2026-12-01');
-		vi.setSystemTime(new Date('2026-12-01T03:00:00Z')); // 10 p.m. on 30 November in Bogotá
+		vi.setSystemTime(new Date('2026-12-01T03:00:00Z'));
 
 		const report = await getProfitAndLoss(db, { from: '', to: null }, MANAGER);
 

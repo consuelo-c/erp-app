@@ -3,10 +3,6 @@
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 	import Icon from './Icon.svelte';
 
-	// A bare glyph has no visible text, so `label` is its accessible name and its tooltip. With `href`
-	// it's a link; a link that can't be followed drops its `href` and takes `disabled`, as `Button` does.
-	// `lg` is the 48px hit area of the driver's and the warehouse's screens, and of every call,
-	// WhatsApp and Maps link.
 	type Props = HTMLButtonAttributes &
 		HTMLAnchorAttributes & {
 			icon: ComponentProps<typeof Icon>['name'];
@@ -31,7 +27,6 @@
 {/if}
 
 <style>
-	/* 44px hit area around the glyph; the negative margin keeps it from pushing the layout. */
 	.icon-btn {
 		display: inline-flex;
 		flex: none;

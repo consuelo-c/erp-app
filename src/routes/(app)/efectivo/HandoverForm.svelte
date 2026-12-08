@@ -12,12 +12,6 @@
 	import { parsePesos } from '$lib/payroll';
 	import type { PersonWithTab, Receiver } from '$lib/server/services/cash-handovers';
 
-	// An entrega de efectivo out of the giver's envelope. «De» is a GET form, so the giver is a URL:
-	// changing it reloads the figures and «Monto» starts over. Once «A» is chosen, «Monto» starts at
-	// all of the giver's «Tiene»: the refund method is agreed with each client, so «Depósitos por
-	// devolver» is only shown as guidance. It stays editable, up to «Tiene». The drawer picks «A» (`receivers`); a Sales rep receives her own, so it isn't
-	// asked (null). `back` is the statement the form was opened from, following «De», posted as
-	// `volver` so the save goes back to it.
 	interface Props {
 		givers: PersonWithTab[];
 		giver: PersonWithTab | null;
@@ -44,7 +38,6 @@
 
 	let receiverId = $derived(String(defaultReceiver ?? ''));
 	const receiver = $derived(receivers?.find(({ employeeId }) => String(employeeId) === receiverId));
-	// A Sales rep receiving her own isn't the drawer; the drawer's form waits for «A».
 	const isReceiverChosen = $derived(null === receivers || undefined !== receiver);
 
 	let amountText = $derived(isReceiverChosen ? formatPesos(giver?.balance ?? 0) : '');
@@ -54,14 +47,12 @@
 
 	let isConfirmOpen = $state(false);
 
-	// The fields are checked before asking, since the dialog covers them.
 	function askToConfirm(event: MouseEvent) {
 		if ((event.currentTarget as HTMLButtonElement).form?.reportValidity()) {
 			isConfirmOpen = true;
 		}
 	}
 
-	// A failed save keeps what was typed; the dialog closes once the server answers.
 	const keepValues: SubmitFunction = () => {
 		return async ({ update }) => {
 			await update({ reset: false });

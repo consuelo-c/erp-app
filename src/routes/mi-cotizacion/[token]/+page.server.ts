@@ -13,10 +13,6 @@ import {
 } from '$lib/server/services/public-orders';
 import type { PageServerLoad } from './$types';
 
-// Public: no `requireRole`, and it writes nothing. Whoever sees quotes, opening a client's link,
-// goes to the quote's detail in any state; anyone else, WAREHOUSE and DRIVER included, follows a
-// converted quote's link to its order's page, and gets the client's page otherwise. The session is
-// only read.
 export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
 	const db = getDb(platform);
 	if (null !== locals.user && hasAnyRole(locals.user, POLICIES.quotes)) {
@@ -33,7 +29,6 @@ export const load: PageServerLoad = async ({ locals, params, platform, url }) =>
 	if (null === quote) {
 		error(404, 'Esta cotización ya no está disponible');
 	}
-	// Both buttons are only WhatsApp links: tapping one writes nothing.
 	const link = `${url.origin}${url.pathname}`;
 	const [confirmHref, changesHref] = await Promise.all([
 		getWhatsAppHref(db, `Hola. Quiero confirmar la cotización #${quote.id} ${link}`),

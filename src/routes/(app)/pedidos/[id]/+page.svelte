@@ -35,15 +35,12 @@
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
 
-	// The order as everyone at the office reads it: who, where, when, what, and its money. The
-	// actions follow its state; an outstanding balance is shown, never treated as an error.
 	let { data, form }: PageProps = $props();
 
 	const order = $derived(data.order);
 	const id = $derived(String(order.id));
 	const delivery = $derived(order.delivery);
 	const pickup = $derived(order.pickup);
-	// «Depósito recibido» and what the order owes, or is owed when cancelled, for the incidents' line.
 	const incidentMoney = $derived(
 		(['depositReceived', 'balance', 'owedToClient'] as const).flatMap((kind) =>
 			order.money.rows.filter((row) => kind === row.kind)
@@ -51,11 +48,9 @@
 	);
 
 	const canRecordPayment = $derived(0 < data.paymentConcepts.length);
-	// What may be done is the service's answer, the same rule its save refuses with.
 	const canEdit = $derived(null === order.allows.edit);
 	const canExtend = $derived(null === order.allows.extend);
 	const canCancel = $derived(null === order.allows.cancel);
-	// The pickup address only when the products come back from somewhere else.
 	const isPickupElsewhere = $derived(
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
 	);
@@ -74,8 +69,6 @@
 		return `https://www.google.com/maps/search/?api=1&${new URLSearchParams({ query: address })}`;
 	}
 
-	// The save's notices belong to the redirect that brought them: kept for this view, then taken
-	// off the URL, so a reload or «Atrás» back to it shows neither.
 	let keptSave = $state<string | null>(null);
 	afterNavigate(({ to }) => {
 		keptSave = to?.url.searchParams.get('guardado') ?? null;
@@ -85,7 +78,6 @@
 	});
 	const savedNotice = $derived(page.url.searchParams.get('guardado') ?? keptSave);
 
-	// A salesperson who typed the transport and the deposit may think they were recorded as paid.
 	const isJustCreated = $derived('nuevo' === savedNotice);
 	const amountsNotPayments = $derived(
 		0 === order.depositAmount
@@ -93,12 +85,10 @@
 			: 'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Registrar pago», en el menú «…», el pago del pedido y, aparte, el depósito de garantía.'
 	);
 
-	// Set by the payment entry's redirect: the payment just recorded, its receipt in Caja.
 	const recordedPayment = $derived(
 		order.payments.find((payment) => String(payment.id) === page.url.searchParams.get('pago'))
 	);
 
-	// «Novedades»: whose fault one incident was, in its own dialog; reversing is the cards'.
 	let selected = $state<Incident | null>(null);
 	let isAssignOpen = $state(false);
 	let party = $state<ResponsibleParty>('UNDETERMINED');
@@ -110,7 +100,6 @@
 		isAssignOpen = true;
 	}
 
-	// «Copiar enlace del cliente»: the link is copied, never shown; the notice clears itself.
 	let copyNotice = $state<string | null>(null);
 	let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -131,7 +120,6 @@
 		isCancelOpen = true;
 	}
 
-	// The header's «…» menu: what the role and the order's state allow, as before.
 	const menuActions: (MenuAction | false)[] = $derived([
 		{
 			label: 'Imprimir',
@@ -144,8 +132,6 @@
 			icon: 'copy',
 			onclick: () => data.publicToken && copyClientLink(data.publicToken)
 		},
-		// A cancelled order is never delivered: Despachos has nothing to do with it, unless it was
-		// cancelled on its way and came back, maybe damaged.
 		('CANCELLED' !== order.status || isCancelledOnItsWay(order.cancellation)) && {
 			label: 'Ver en Despachos',
 			icon: 'truck',
@@ -156,19 +142,16 @@
 			icon: 'edit',
 			href: resolve('/(app)/pedidos/[id]/editar', { id })
 		},
-		// Products already at the client's, kept for more days: a new order.
 		canExtend && {
 			label: 'Crear extensión',
 			icon: 'calendar-plus',
 			href: resolve('/(app)/pedidos/[id]/extension', { id })
 		},
-		// In any state: a cancelled order booked again, or a past event repeated, is a new quote.
 		{
 			label: 'Cotizar de nuevo',
 			icon: 'repeat',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?pedido=${id}`
 		},
-		// Payments are recorded in any state, a cancelled order's refunds included.
 		canRecordPayment && {
 			label: 'Registrar pago',
 			icon: 'wallet',
@@ -179,12 +162,10 @@
 			icon: 'receipt',
 			href: `${resolve('/(app)/cuentas-de-cobro/nueva')}?pedido=${id}`
 		},
-		// In any status: a discrepancy found after the order closed is still recorded.
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
 		canCancel && { label: 'Cancelar pedido', icon: 'ban', onclick: startCancel }
 	]);
 
-	// Each dialog saves on its own and closes once saved; a refusal keeps it open with its message.
 	function closeOnSuccess(close: () => void): SubmitFunction {
 		return () =>
 			async ({ result, update }) => {
@@ -249,7 +230,6 @@
 		</ScreenHeader>
 	{/snippet}
 
-	<!-- Set by the order form's redirect after a save; `nuevo` when it created the order. -->
 	{#if null !== savedNotice}
 		<div class="lead-notice saved">
 			<Notice tone="success">Pedido guardado con éxito</Notice>
@@ -555,7 +535,6 @@
 		margin: var(--space-3) 0 var(--space-11);
 	}
 
-	/* Room above «Pagos» and below its list, so the screen's end doesn't feel cut off. */
 	.payments__heading {
 		padding-top: var(--space-11);
 		margin: 0 0 var(--space-5);
@@ -565,7 +544,6 @@
 		padding-bottom: var(--space-11);
 	}
 
-	/* Sticks to the bottom of the scrolling body, above the bottom bar, wherever it's scrolled. */
 	.copy-notice {
 		position: sticky;
 		bottom: 0;

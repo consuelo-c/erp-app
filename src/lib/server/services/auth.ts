@@ -1,6 +1,3 @@
-// Logins and sessions, following the design Lucia recommends: a random token in the cookie, its
-// SHA-256 as the `sessions` id, so a leaked table hands over no session.
-
 import { z } from 'zod';
 import { rolesSchema, type Actor } from '../actor';
 import { nowInSeconds } from '../audit';
@@ -10,10 +7,8 @@ const DAY_SECONDS = 24 * 60 * 60;
 export const SESSION_SECONDS = 30 * DAY_SECONDS;
 const TOKEN_BYTES = 32;
 
-/** The Worker's secrets: `ADMIN_PASSWORD` is only read while no `admin` login exists. */
 export type AuthSecrets = { pepper: string; adminPassword?: string };
 
-/** Who's knocking, for the LOGIN / LOGIN_FAILED / LOGOUT rows in `events`. */
 export type RequestInfo = { ip: string | null; userAgent: string | null };
 
 export type NewSession = { token: string; expiresAt: number };
@@ -50,7 +45,6 @@ function storedHash(user: UserRow): PasswordHash {
 	};
 }
 
-// A failed login has no single row to point at, so its entity_id is null.
 function accessEvent(
 	db: D1Database,
 	action: 'LOGIN' | 'LOGIN_FAILED' | 'LOGOUT',
@@ -63,10 +57,6 @@ function accessEvent(
 		.bind(attempt.userId, action, attempt.username, attempt.ip, attempt.userAgent, nowInSeconds());
 }
 
-// Created by the Worker, not the seed, so the production pepper never leaves Cloudflare. Keyed on
-// `admin` itself, not on an empty `users`, so the development seed's logins don't keep it from
-// being created; a deactivated `admin` still exists, and a username never changes. Like the seed it
-// writes no events row; `username` being UNIQUE makes a concurrent second attempt a no-op.
 async function ensureFirstAdmin(db: D1Database, secrets: AuthSecrets): Promise<void> {
 	if (null !== (await db.prepare("select 1 from users where username = 'admin'").first())) {
 		return;
@@ -85,7 +75,6 @@ async function ensureFirstAdmin(db: D1Database, secrets: AuthSecrets): Promise<v
 		.run();
 }
 
-// Not an audited edit: the password stays the same, and a hash must never reach `events`.
 async function rehashStatement(
 	db: D1Database,
 	user: UserRow,
@@ -122,10 +111,6 @@ async function startSession(
 	return { token, expiresAt };
 }
 
-/**
- * Checks the credentials and opens a session. Returns null on any failure, without saying which:
- * an unknown username and a wrong password look the same.
- */
 export async function logIn(
 	db: D1Database,
 	input: unknown,
@@ -153,7 +138,6 @@ export async function logIn(
 	return startSession(db, user, { ...context.request, password, pepper });
 }
 
-// Sliding expiration: once less than half the session's life remains, it gets a full 30 days again.
 async function renewIfHalfGone(
 	db: D1Database,
 	sessionId: string,
@@ -171,7 +155,6 @@ async function renewIfHalfGone(
 	return expiresAt;
 }
 
-/** The session behind a cookie's token, renewed if due; null if it's unknown, expired or inactive. */
 export async function validateSession(db: D1Database, token: string): Promise<Session | null> {
 	const sessionId = await sessionIdFor(token);
 	const row = await db
@@ -193,7 +176,6 @@ export async function validateSession(db: D1Database, token: string): Promise<Se
 	return { actor, expiresAt: await renewIfHalfGone(db, sessionId, session) };
 }
 
-/** Deletes the session behind a cookie's token and logs the LOGOUT; an unknown token does nothing. */
 export async function logOut(db: D1Database, token: string, request: RequestInfo): Promise<void> {
 	const sessionId = await sessionIdFor(token);
 	const user = await db

@@ -24,13 +24,8 @@
 	import type { CashConcept, MovementDetail } from '$lib/server/services/cash';
 	import type { PageProps } from './$types';
 
-	// A tab, not a sheet or a dialog: the confirmation never sits on top of another window. What's
-	// typed is read off the form as it changes; Tipo and Método decide the label and which fields show.
-	// With `?corrige=` it's that movement's offsetting movement: pre-filled from it, Tipo flipped and
-	// locked, and the amount the original's.
 	let { data, form }: PageProps = $props();
 
-	// Cash's `EXPENSE_CONCEPTS`, in the order the select lists them.
 	const EXPENSE_CONCEPTS: CashConcept[] = [
 		'TRANSPORT_EXPENSE',
 		'SUPPLIES_EXPENSE',
@@ -48,21 +43,17 @@
 	const lockedDirection = $derived(original ? oppositeDirection(original.amount) : null);
 	const isInflow = $derived('IN' === (lockedDirection ?? typed('direction', 'OUT')));
 	const method = $derived(typed('payment_method', original?.method ?? 'CASH'));
-	// A «Salida» picks its concept; an «Entrada» and an offset are told theirs.
 	const isConceptPicked = $derived(null === original && !isInflow);
 	const conceptKey = $derived<CashConcept>(
 		original?.concept ??
 			(isInflow ? 'OTHER_INCOME' : (typed('concept', 'OTHER_EXPENSE') as CashConcept))
 	);
 	const concept = $derived(CASH_CONCEPT_LABELS[conceptKey]);
-	// An order's or a settlement's movement takes who and what from its link, not from the form.
 	const isStandalone = $derived(STANDALONE_CONCEPTS.includes(conceptKey));
 	const party = $derived(original?.employeeName ?? original?.payee ?? '');
-	// A cuenta de cobro's payment is offset whole: every order's movement of it.
 	const amount = $derived(
 		original ? Math.abs(original.paymentTotal) : parsePesos(typed('amount', ''))
 	);
-	// «Pagado por»: a cash «Salida» may come out of what an employee holds; '' is «La caja».
 	const isPaidByShown = $derived(isConceptPicked && 'CASH' === method);
 	const payer = $derived(
 		isPaidByShown
@@ -90,7 +81,6 @@
 		return `${title} # ${formatReceiptNumber(receiptNumber)}`;
 	}
 
-	// What's being corrected, as the cash book shows it.
 	function correctionNote(detail: MovementDetail): string {
 		const week = null === detail.weekNumber ? '' : ` · semana ${detail.weekNumber}`;
 		return [
@@ -109,14 +99,12 @@
 
 	let isConfirmOpen = $state(false);
 
-	// The fields are checked before asking, since the dialog covers them.
 	function askToConfirm(event: MouseEvent) {
 		if ((event.currentTarget as HTMLButtonElement).form?.reportValidity()) {
 			isConfirmOpen = true;
 		}
 	}
 
-	// A failed save keeps what was typed; the dialog closes once the server answers.
 	const keepValues: SubmitFunction = () => {
 		return async ({ update }) => {
 			await update({ reset: false });
@@ -250,7 +238,6 @@
 			{/if}
 
 			{#if 'TRANSFER' === method}
-				<!-- The bank an inflow came into, optional; the account an outflow was paid to. -->
 				<Field
 					label={isInflow ? 'Información bancaria (opcional)' : 'Cuenta de destino'}
 					id="bank_account"
@@ -269,7 +256,6 @@
 
 			<div class="field-row">
 				{#if original}
-					<!-- The original's amount, not the form's: it isn't posted. -->
 					<Field
 						label="Valor"
 						id="amount"

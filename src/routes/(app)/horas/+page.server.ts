@@ -7,9 +7,6 @@ import { getDb } from '$lib/server/platform';
 import { clearOwnDay, getOwnHours, saveOwnPunch } from '$lib/server/services/timesheets';
 import type { Actions, PageServerLoad } from './$types';
 
-// One screen: the punches of the day tapped in the week (`?dia=`, today by default) above that
-// day's week, or the week `?semana=` names. A future or malformed day is a 404. ADMIN and MANAGER
-// open Horas on Empleado, where they pick anyone, themselves included.
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
 	if (hasAnyRole(locals.user, POLICIES.everyonesHours)) {
@@ -29,7 +26,6 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 };
 
 export const actions: Actions = {
-	// The time dialog: one punch of the actor's own day.
 	marcar: async ({ locals, platform, request }) => {
 		requireRole(locals.user, POLICIES.anyLogin);
 		const db = getDb(platform);
@@ -40,7 +36,6 @@ export const actions: Actions = {
 		}
 		return { saved: true };
 	},
-	// «Borrar marcas del día»: the four punches of that day back to empty.
 	borrar: async ({ locals, platform, request }) => {
 		requireRole(locals.user, POLICIES.anyLogin);
 		const db = getDb(platform);

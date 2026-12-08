@@ -26,7 +26,6 @@ let MESA: number;
 let COPA: number;
 
 beforeEach(async () => {
-	// Saturday 17 October 2026, 9 a.m. in Bogotá: #1043's event day.
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date('2026-10-17T14:00:00Z'));
 	onTestFinished(() => {
@@ -56,7 +55,6 @@ beforeEach(async () => {
 
 const address = { address_1: 'Cra 43A #18-95, El Poblado', address_2: 'Salón Social Torre Verde' };
 
-// The Design Brief's order #1043.
 function order1043() {
 	return {
 		client_id: LUZ_MARINA,
@@ -77,7 +75,6 @@ function order1043() {
 	};
 }
 
-/** #1043 (with `fields` over it) in `status`, and its client link's token. */
 async function create(
 	status: OrderStatus = 'CONFIRMED',
 	fields: object = {}
@@ -86,7 +83,6 @@ async function create(
 	return { id, token: String(await getPublicToken(db, id, SALES)) };
 }
 
-// Configuración › Empresa as the manager saves it, with the WhatsApp typed over it.
 async function setCompanyWhatsApp(whatsapp: string): Promise<void> {
 	const values = await getSystemSettings(db, ['COMPANY'], MANAGER);
 	const form = { ...values, COMPANY_WHATSAPP: whatsapp };
@@ -163,7 +159,6 @@ test('a billed order reads its own Saldo, and $0 once its cuenta is paid', async
 		(await getPublicOrder(db, token))?.money.rows.find((row) => kind === row.kind)?.amount;
 	expect(await getPublicOrder(db, token)).toMatchObject({ receivableId: issued.id });
 	expect(await amountOf('balance')).toBe(1173600);
-	// A cuenta is paid once and in full: its payment lands on the order.
 	const payment = {
 		id: String(issued.id),
 		payment_method: 'CASH',
@@ -189,7 +184,6 @@ test('the observaciones, never the carrier, trip dates, times, notas, list price
 		note: 'Cliente difícil'
 	});
 	await addNote(db, { subject: 'ORDER', id, text: 'Pidió descuento' }, SALES);
-	// The driver's note on the carrier's pickup, then a chair lost: an active incident.
 	const pickup = { id, status: 'OUT_FOR_PICKUP', notes: 'Portería cerrada' };
 	expect(await advanceOrder(db, pickup, DRIVER)).toMatchObject({ ok: true });
 	const items = [{ product_id: TIFFANY, qty: 1, outcome: 'LOST' }];
@@ -256,7 +250,6 @@ test("the staff's link finds any order by its token, old included, never by its 
 	expect(await findOrderIdByToken(db, String(old.id))).toBeNull();
 });
 
-/** #1043 as a quote valid until `validUntil`, and its client link's token. */
 async function quote(validUntil = '2026-10-31'): Promise<{ id: number; token: string }> {
 	const id = await fixture.quote({
 		client_id: LUZ_MARINA,
@@ -367,7 +360,6 @@ test('the client sees «Cobrado por novedades», kept from the deposit, apart fr
 	const items = [{ product_id: COPA, qty: 10, outcome: 'LOST' }];
 	const incident = { order_id: id, incident_description: 'Copas rotas', items };
 	expect(await reportIncident(db, incident, DRIVER)).toMatchObject({ ok: true });
-	// Kept from the deposit: the charge and its paired «Devolución de depósito».
 	await fixture.payment(id, {
 		concept: 'DAMAGE_CHARGE',
 		amount: '150.000',

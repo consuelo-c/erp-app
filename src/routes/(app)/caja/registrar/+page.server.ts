@@ -13,7 +13,6 @@ import {
 import { listPeopleWithTab } from '$lib/server/services/cash-handovers';
 import type { Actions, PageServerLoad } from './$types';
 
-// The movement `?corrige=` names, if it can be offset; otherwise the error page.
 async function findOriginal(
 	db: D1Database,
 	correctedId: string,
@@ -29,7 +28,6 @@ async function findOriginal(
 	return original;
 }
 
-// «Pagado por» lists who holds cash, with how much. `?corrige=` opens the tab as that movement's offsetting movement, pre-filled from it.
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.managesCash);
 	const db = getDb(platform);
@@ -42,7 +40,6 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 };
 
 export const actions: Actions = {
-	// Saved, the new movement's detail opens, its receipt the primary action.
 	default: async ({ locals, platform, request, url }) => {
 		requireRole(locals.user, POLICIES.managesCash);
 		const db = getDb(platform);

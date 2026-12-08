@@ -21,7 +21,6 @@ import {
 	type SystemSettings
 } from './settings';
 
-// Both screens' modules: Configuración's and Nómina's.
 const modules: SettingModule[] = ['COMPANY', 'QUOTES', 'PAYROLL'];
 
 let fixture: ReturnType<typeof createFixture>;
@@ -33,7 +32,6 @@ beforeEach(() => {
 	({ db, database } = fixture);
 });
 
-// The form as the screen posts it: a clock time as hour, minutes and a.m. or p.m.
 function toForm(values: Partial<SystemSettings>): Record<string, string> {
 	return Object.fromEntries(
 		Object.entries(values).flatMap(([key, value = '']) => {
@@ -49,7 +47,6 @@ function readValue(key: string) {
 	return database.prepare('select value, updated_by from settings where key = ?').get(key);
 }
 
-// The settings' own events: a settlement a test pays leaves its own, which aren't these.
 function readEvents() {
 	return database
 		.prepare(
@@ -71,7 +68,6 @@ test('only ADMIN and MANAGER read or edit the settings', async () => {
 test('the settings come in the screen order, without the holidays, left to their own editor', async () => {
 	const values = await getSystemSettings(db, modules, MANAGER);
 	expect(values).not.toHaveProperty('PAYROLL_HOLIDAYS');
-	// The screen's order, not the query's: the night shift starts before it ends.
 	const keys = Object.keys(values);
 	expect(keys.indexOf('PAYROLL_NIGHT_START')).toBeLessThan(keys.indexOf('PAYROLL_NIGHT_END'));
 	expect(values.PAYROLL_MINIMUM_WAGE).toBe('1750905');
@@ -165,8 +161,6 @@ test("changing a quote's validity moves no existing quote's «Válida hasta»", 
 	expect(readValidity()).toEqual(before);
 });
 
-// A week settled for an employee of its own (a week holds one settlement per employee) through
-// Nómina, as the screen proposes it: saved as a draft, or paid.
 async function settle(periodStart: string, status: 'DRAFT' | 'PAID') {
 	const { employeeId } = await fixture.employee({ roles: ['WAREHOUSE'] });
 	const draft = (await openWeek(db, { employeeId, week: periodStart }, MANAGER))?.draft ?? null;
@@ -199,7 +193,6 @@ function readHolidays(): Holiday[] {
 	return JSON.parse(String(readValue('PAYROLL_HOLIDAYS')?.value));
 }
 
-// What the editor posts: only the dates after the freeze line.
 function postOpen(holidays: Holiday[], freezeLine: string) {
 	return { holidays: JSON.stringify(holidays.filter(({ date }) => date > freezeLine)) };
 }
@@ -322,7 +315,6 @@ test('every login reads the help; with no session it is a 401', async () => {
 	for (const actor of [WAREHOUSE, DRIVER, SALES]) {
 		const help = await getHelp(db, actor);
 		expect(help.text).toMatch(/^Bienvenido/);
-		// The default isn't a save in the app: no «Actualizado» line yet.
 		expect(help.updatedAt).toBeNull();
 	}
 	expect(isHttpError(await getHelp(db, null).catch((caught) => caught), 401)).toBe(true);
@@ -363,7 +355,6 @@ test('saving the help writes the text and its EDITED event, which dates «Actual
 test('saving the help unchanged writes nothing', async () => {
 	const { text } = await getHelp(db, ADMIN);
 	expect(await updateHelp(db, { text }, ADMIN)).toEqual({ ok: true });
-	// As the textarea posts it.
 	expect(await updateHelp(db, { text: text.replaceAll('\n', '\r\n') }, ADMIN)).toEqual({
 		ok: true
 	});

@@ -10,7 +10,6 @@
 	const order = $derived(data.order);
 	const carriers = $derived(data.options.carriers);
 
-	// The cuenta de cobro that bills the order, else what it owes or, cancelled, is owed.
 	const summaryKinds: readonly MoneyRowKind[] = $derived(
 		null === order.receivableId ? ['balance', 'owedToClient'] : ['receivable']
 	);

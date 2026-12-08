@@ -37,19 +37,11 @@
 	import OrderLines from '../pedidos/OrderLines.svelte';
 	import OrderTotals from '../pedidos/OrderTotals.svelte';
 
-	// The order form's single screen without what a quote doesn't have: no trips, no methods (only
-	// who transports), no carrier, no deposit, no payments, and no holiday or schedule warnings: its
-	// availability is counted around the event date, and only informs. Posted as one JSON field; the
-	// server validates it and works the totals out again.
 	interface Props {
 		options: QuoteFormOptions;
-		/** The quote being edited; null for a new one. */
 		quote: QuoteDetail | null;
-		/** «Duplicar» or «Cotizar de nuevo»: a new quote filled from a quote's or an order's terms, at today's prices. */
 		copy?: QuoteDuplicate | null;
-		/** The saved or copied quote's client carries Vetado: «Cliente» warns. */
 		isClientBanned?: boolean;
-		/** A refused save: its message and each field's. */
 		form: { message: string; errors: Record<string, string> } | null | undefined;
 	}
 
@@ -59,7 +51,6 @@
 
 	let isSaving = $state(false);
 
-	// What only a quote has, beside the shared draft.
 	type Fields = {
 		draft: PricedDraft;
 		eventDate: string;
@@ -69,8 +60,6 @@
 		transportedBy: TransportedBy;
 	};
 
-	// A new quote starts empty, valid for the configured days; a copy, with the other's terms and no
-	// event date.
 	function readFields(): Fields {
 		if (null !== quote) {
 			return {
@@ -106,7 +95,6 @@
 		};
 	}
 
-	// Read once: a refused save keeps this state, so what was typed is still there.
 	const fields = readFields();
 	let draft = $state(fields.draft);
 	let eventDate = $state(fields.eventDate);
@@ -114,7 +102,6 @@
 	let address1 = $state(fields.address1);
 	let address2 = $state(fields.address2);
 	let transportedBy = $state(fields.transportedBy);
-	// Only a new quote, «Duplicar» included, takes «Nota»: its first nota.
 	let note = $state('');
 
 	const errorOf = (path: string): string | undefined => form?.errors[path];
@@ -123,8 +110,6 @@
 	const rentalDayCount = $derived(parseQuantity(draft.rentalDays) || 0);
 	const totals = $derived(draftTotals(draft));
 
-	// Around the event, as an order delivered the day before and picked up the day after would see
-	// it; nothing until the event date is typed.
 	let counted = $state<{ eventDate: string; availability: Availability[] } | null>(null);
 	const availability = $derived(
 		null === counted || counted.eventDate !== eventDate
@@ -138,7 +123,6 @@
 	let availabilityTimer: ReturnType<typeof setTimeout> | undefined;
 	let checkedEventDate = '';
 
-	// Anything typed in the form asks again, but only when the event date changed.
 	function refreshAvailability() {
 		const typed = eventDate;
 		if (typed === checkedEventDate) {
@@ -160,10 +144,8 @@
 		}, 300);
 	}
 
-	// A quote being edited already has its event date: its availability shows at once.
 	onMount(refreshAvailability);
 
-	// What's posted: the quote as the service takes it.
 	const payload = $derived(
 		JSON.stringify({
 			...quotePayloadPart(draft),
@@ -176,7 +158,6 @@
 		})
 	);
 
-	// Picking a client fills «Lugar del evento».
 	function apply({ draft: changed, place }: PickedClient) {
 		draft = changed;
 		if (place) {
@@ -231,7 +212,6 @@
 			error={errorOf('client_id')}
 		/>
 
-		<!-- Only «Cliente nuevo» warns of similar contacts: a picked one would find itself. -->
 		<NameField
 			id="client-name"
 			bind:value={draft.clientName}
@@ -241,7 +221,6 @@
 			checksSimilar={'new' === draft.choice}
 		/>
 
-		<!-- Two side by side even on a phone; with the name a third, they'd be cut off. -->
 		<div class="field-row">
 			<PhoneField
 				bind:value={draft.phone}
@@ -315,7 +294,6 @@
 			</div>
 		</Field>
 
-		<!-- Who moves the products, apart from what «Transporte» charges for it. -->
 		<Choice
 			legend="Quién transporta"
 			hint="La empresa entrega y recoge en el evento. El cliente recoge y devuelve en la bodega."
@@ -468,7 +446,6 @@
 		border-color: var(--border-strong);
 	}
 
-	/* A desktop: as the order's, the quote on the left, its money and saving on the right. */
 	@container (width >= 1280px) {
 		.quote {
 			display: grid;

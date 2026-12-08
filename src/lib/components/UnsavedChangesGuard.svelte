@@ -5,7 +5,6 @@
 	import Button from './Button.svelte';
 	import Modal from './Modal.svelte';
 
-	// Watches the form with this id: once something is typed in it, leaving the screen asks first.
 	// Reloading or closing the tab can only get the browser's own dialog.
 	let { form }: { form: string } = $props();
 
@@ -19,7 +18,6 @@
 				dirty = true;
 			}
 		});
-		// Saving clears it, so the save's own redirect leaves without asking.
 		const offSubmit = on(document, 'submit', (event) => {
 			if (form === (event.target as HTMLFormElement).id) {
 				dirty = false;
@@ -31,7 +29,6 @@
 		};
 	});
 
-	// A failed save comes back with what was typed: still unsaved. A successful one stays clean.
 	$effect(() => {
 		if (page.form && 400 <= page.status) {
 			dirty = true;

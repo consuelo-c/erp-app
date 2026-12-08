@@ -8,7 +8,6 @@ import { recordReceivablePayment } from '$lib/server/services/receivables';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 
-// The detail reads the payment just recorded from the URL.
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/cuentas-de-cobro/1') } }));
 vi.mock('$app/state', () => state);
 

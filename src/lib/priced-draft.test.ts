@@ -253,7 +253,6 @@ test('the totals are worked out from the typed text, a blank transport counting 
 });
 
 test("a legacy discount's draft starts at its rounded percentage, noting that saving recalculates it", () => {
-	// $50.000 off $430.000 is 11,6 %.
 	const line = { ...SILLA, qty: 1, unit_price: 215000, line_total: 430000 };
 	const legacy = { ...SAVED, items: [line], discount: 50000, transportCost: 0 };
 	expect(draftFrom(legacy, false)).toMatchObject({

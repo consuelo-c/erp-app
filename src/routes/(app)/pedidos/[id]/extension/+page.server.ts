@@ -8,7 +8,6 @@ import { createExtension, getOrderDetail, getOrderFormOptions } from '$lib/serve
 import { readPostedJson } from '$lib/server/posted-json';
 import type { Actions, PageServerLoad } from './$types';
 
-// Only a delivered order is extended: any other goes back to its detail.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.orders);
 	const db = getDb(platform);
@@ -36,7 +35,6 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, result);
 		}
-		// An extension is a new order: its detail reminds that its amounts aren't payments.
 		redirect(303, `${resolve('/(app)/pedidos/[id]', { id: String(result.id) })}?guardado=nuevo`);
 	}
 };

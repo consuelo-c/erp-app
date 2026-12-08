@@ -48,7 +48,6 @@ type Data = {
 };
 
 function pageOf(data: Data): string {
-	// Svelte's hydration markers out, so the markup reads as written.
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 

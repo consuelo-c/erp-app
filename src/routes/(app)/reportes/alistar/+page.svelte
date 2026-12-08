@@ -9,13 +9,10 @@
 	import type { ProductToReadyOrder } from '$lib/server/services/reports';
 	import type { PageProps } from './$types';
 
-	// What the warehouse must have clean and ready: the range's totals, then each delivery day's
-	// products with the orders needing them. Plain on purpose: no categories, pills or colors.
 	let { data }: PageProps = $props();
 
 	const report = $derived(data.report);
 
-	// A day left without products would be a heading over nothing.
 	const isTyped = (product: { name: string }): boolean => matchesEveryWord(product.name, data.text);
 	const totals = $derived(report.totals.filter(isTyped));
 	const days = $derived(
@@ -24,12 +21,10 @@
 			.filter((day) => 0 < day.products.length)
 	);
 
-	// Offline, an order opens only if Despachos' copy holds it: anything else would be an error page.
 	function canOpen(orderId: number): boolean {
 		return null === data.openOrderIds || data.openOrderIds.includes(orderId);
 	}
 
-	// Apart from the number, so only the number is the link.
 	function clientAndTime(order: ProductToReadyOrder): string {
 		const time = null === order.time ? [] : [formatClockTime(order.time)];
 		return [order.clientName, ...time].map((part) => ` · ${part}`).join('');
@@ -45,7 +40,6 @@
 		<ScreenHeader title="Alistar productos" />
 	{/snippet}
 
-	<!-- No signal: the last copy loaded, whatever its range or day. -->
 	{#if null !== data.capturedAt}
 		<div class="offline">
 			<Notice tone="warning">Sin conexión · Datos del {formatInstant(data.capturedAt)}</Notice>
@@ -176,8 +170,6 @@
 		font-size: var(--text-sm);
 	}
 
-	/* A product's orders read as one tight list, so 48px (--tap-min) won't fit: the link takes
-	   the whole row's height instead, leaving no dead strip between two orders. */
 	.orders a {
 		display: inline-block;
 		padding-block: var(--space-1);

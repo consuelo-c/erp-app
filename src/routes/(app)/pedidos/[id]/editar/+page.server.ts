@@ -13,7 +13,6 @@ import {
 import { readPostedJson } from '$lib/server/posted-json';
 import type { Actions, PageServerLoad } from './$types';
 
-// Once the products are on their way back the order is read-only: its detail, not the form.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.orders);
 	const db = getDb(platform);

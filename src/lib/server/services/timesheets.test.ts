@@ -16,14 +16,13 @@ import {
 	type MissingDay
 } from './timesheets';
 
-const TODAY = '2026-07-31'; // a Friday
+const TODAY = '2026-07-31';
 
 let fixture: ReturnType<typeof createFixture>;
 let db: D1Database;
 let database: DatabaseSync;
 let ana: Actor;
 
-// The hours of an employee and a day that exist.
 function shown(hours: Hours | MissingDay | null): Hours {
 	if (null === hours || 'missing' in hours) {
 		throw new Error('No hours to show');
@@ -31,7 +30,6 @@ function shown(hours: Hours | MissingDay | null): Hours {
 	return hours;
 }
 
-// Another employee, on payroll from `start`.
 async function hire(start: string, fields: Record<string, string> = {}): Promise<number> {
 	const { employeeId } = await fixture.employee({ roles: ['WAREHOUSE'], start, ...fields });
 	return Number(employeeId);
@@ -39,7 +37,7 @@ async function hire(start: string, fields: Record<string, string> = {}): Promise
 
 beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
-	vi.setSystemTime(new Date(`${TODAY}T17:00:00Z`)); // noon in Bogotá
+	vi.setSystemTime(new Date(`${TODAY}T17:00:00Z`));
 	fixture = createFixture();
 	({ db, database } = fixture);
 	ana = await fixture.employee({
@@ -54,7 +52,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-// A punch as the dialog posts it: '07:02' is 7, 2, a.m.
 function at(time: string) {
 	const [hour, minute] = time.split(':').map(Number);
 	return { hour: String(hour % 12 || 12), minute: String(minute), period: hour < 12 ? 'am' : 'pm' };
@@ -288,14 +285,12 @@ test('clearing a day empties its four punches, keeps the row, and logs what they
 		before: JSON.stringify({ morning_in: '07:02', morning_out: '12:01' }),
 		after: JSON.stringify({ morning_in: null, morning_out: null })
 	});
-	// A day with nothing to clear writes nothing.
 	expect(await clearOwnDay(db, { work_date: '2026-07-30' }, ana)).toEqual({ ok: true });
 	expect(timesheetEvents()).toHaveLength(3);
 });
 
 test('clearing follows the punch rules: own day only, and no day outside the employment', async () => {
 	await saveOwnPunch(db, { work_date: TODAY, punch: 'morningIn', ...at('07:00') }, ana);
-	// Another employee's id in the input is ignored: it's always the actor's own day.
 	await clearOwnDay(db, { work_date: TODAY, employee_id: '999' }, ana);
 	expect(shown(await getOwnHours(db, { date: TODAY }, ana)).day.punches.morningIn).toBeNull();
 	expect(await clearOwnDay(db, { work_date: '2026-06-30' }, ana)).toEqual({
@@ -327,7 +322,6 @@ test('a MANAGER clears a day of the employee chosen in the selector; no one else
 	expect(isHttpError(forbidden, 403)).toBe(true);
 });
 
-// The employee's week settled through Nómina as the screen proposes it: saved as a draft, or paid.
 async function settle(employeeId: number | null, periodStart: string, status: 'DRAFT' | 'PAID') {
 	const draft = (await openWeek(db, { employeeId, week: periodStart }, MANAGER))?.draft ?? null;
 	if (null === draft) {
@@ -356,7 +350,6 @@ async function settle(employeeId: number | null, periodStart: string, status: 'D
 }
 
 test("a PAID settlement locks the employee's punches in its extra-hours range, for every role", async () => {
-	// Monday 27 July: its extra hours run from Saturday 25 to Friday 31, today.
 	await saveOwnPunch(db, { work_date: TODAY, punch: 'morningIn', ...at('07:00') }, ana);
 	await settle(ana.employeeId, '2026-07-27', 'PAID');
 	const locked = {
@@ -370,7 +363,6 @@ test("a PAID settlement locks the employee's punches in its extra-hours range, f
 	const forAna = { employee_id: String(ana.employeeId) };
 	expect(await saveEmployeePunch(db, { ...punch, ...forAna }, MANAGER)).toEqual(locked);
 	expect(await clearEmployeeDay(db, { work_date: TODAY, ...forAna }, MANAGER)).toEqual(locked);
-	// The day before the range is still the previous settlement's, which isn't paid.
 	const friday24 = { work_date: '2026-07-24', punch: 'morningIn', ...at('07:00') };
 	expect(await saveOwnPunch(db, friday24, ana)).toEqual({ ok: true });
 	const hours = shown(await getOwnHours(db, { date: TODAY }, ana));
@@ -396,7 +388,7 @@ test("a draft locks nothing, and another employee's payment doesn't lock anyone 
 });
 
 test('the team week has everyone employed that week, by name, with seven days of punches', async () => {
-	await hire('2026-08-03'); // starts the week after
+	await hire('2026-08-03');
 	const carlos = await hire('2026-07-29', { full_name: 'Carlos Vélez' });
 	await saveEmployeePunch(
 		db,
@@ -413,21 +405,19 @@ test('the team week has everyone employed that week, by name, with seven days of
 	});
 });
 
-// The week of Monday 2026-07-20, Independence Day: one figure per settlement hours concept. Regular
-// hours are the worked ones no hours row pays in full, the night surcharge's included.
 test("the team week sums each employee's hours per settlement concept, in its order", async () => {
 	const punches = [
-		['2026-07-20', 'morningIn', '08:00'], // holiday 9h: 7 recargo festivo, 2 holiday overtime
+		['2026-07-20', 'morningIn', '08:00'],
 		['2026-07-20', 'morningOut', '12:00'],
 		['2026-07-20', 'afternoonIn', '13:00'],
 		['2026-07-20', 'afternoonOut', '18:00'],
-		['2026-07-21', 'morningIn', '08:00'], // 8h: 7 regular, 1 overtime
+		['2026-07-21', 'morningIn', '08:00'],
 		['2026-07-21', 'morningOut', '12:00'],
 		['2026-07-21', 'afternoonIn', '13:00'],
 		['2026-07-21', 'afternoonOut', '17:00'],
-		['2026-07-25', 'afternoonIn', '14:00'], // 8h: 7 regular (2 of them night), 1 night overtime
+		['2026-07-25', 'afternoonIn', '14:00'],
 		['2026-07-25', 'afternoonOut', '22:00'],
-		['2026-07-26', 'morningIn', '09:00'] // no clock-out yet: nothing counts
+		['2026-07-26', 'morningIn', '09:00']
 	];
 	for (const [workDate, punch, time] of punches) {
 		await saveOwnPunch(db, { work_date: workDate, punch, ...at(time) }, ana);

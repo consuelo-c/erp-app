@@ -1,6 +1,3 @@
-// Logins: who can log in as whom. `ADMIN` only: the risk isn't just who changed what, it's
-// impersonation. A login isn't a person, so its employee is optional.
-
 import { z } from 'zod';
 import { POLICIES, ROLES, type Role } from '$lib/roles';
 import { requireRole, rolesSchema, type Actor } from '../actor';
@@ -9,7 +6,6 @@ import { hashPassword } from '../password';
 import { invalid, messageRefusal, type SaveResult } from '../result';
 import { listEmployees } from './employees';
 
-/** Hashing a password needs the pepper, which lives only in the Worker's secrets. */
 type Environment = { db: D1Database; pepper: string };
 
 const NOT_FOUND = 'Ese login no existe';
@@ -31,7 +27,6 @@ export type LoginRow = {
 	full_name: string | null;
 };
 
-// A select posts '' for "no employee".
 const employeeIdSchema = z.preprocess(
 	(value) => ('' === value ? null : value),
 	z.coerce.number().int().positive().nullable()
@@ -41,7 +36,6 @@ const idSchema = z.coerce.number().int().positive();
 
 const passwordSchema = z.string().min(8, 'La contraseña debe tener al menos 8 caracteres');
 
-// Checkboxes post the chosen roles; kept in ROLES order, so re-saving the same set logs nothing.
 const formRolesSchema = z
 	.array(z.string())
 	.min(1, 'Escoge al menos un rol')
@@ -54,7 +48,6 @@ const createSchema = z.object({
 		.trim()
 		.toLowerCase()
 		.min(1, 'Escribe el usuario')
-		// The audit sentinel for writes no login made.
 		.refine((username) => 'system' !== username, 'Ese usuario está reservado'),
 	roles: formRolesSchema,
 	employee_id: employeeIdSchema,
@@ -70,12 +63,10 @@ const reassignSchema = z.object({
 });
 const loginIdSchema = z.object({ id: idSchema });
 
-// Read here and by Entregas de efectivo, whose tabs are logins.
 export const SELECT_LOGIN = `select users.id, users.username, users.roles, users.active, users.employee_id, contacts.full_name
 	from users left join employees on employees.id = users.employee_id
 	left join contacts on contacts.id = employees.contact_id`;
 
-// The foreign key guarantees `full_name` whenever `employee_id` is set.
 export function toLogin(row: LoginRow): Login {
 	return {
 		id: row.id,
@@ -87,7 +78,6 @@ export function toLogin(row: LoginRow): Login {
 	};
 }
 
-/** Every login, the active ones first, by username. Never the hash or the salt. */
 export async function listLogins(db: D1Database, actor: Actor | null): Promise<Login[]> {
 	requireRole(actor, POLICIES.logins);
 	const { results } = await db
@@ -96,7 +86,6 @@ export async function listLogins(db: D1Database, actor: Actor | null): Promise<L
 	return results.map(toLogin);
 }
 
-/** The currently employed without a login: the only ones a login can be given to. */
 export async function listEmployeesWithoutLogin(
 	db: D1Database,
 	actor: Actor | null
@@ -114,7 +103,6 @@ export async function listEmployeesWithoutLogin(
 		.map(({ id, fullName }) => ({ id, fullName }));
 }
 
-// The UNIQUE columns still guard a race; these turn the common case into a message, not a 500.
 async function findConflict(
 	db: D1Database,
 	{ username, employeeId }: { username: string; employeeId: number | null },
@@ -140,7 +128,6 @@ async function findEmployeeProblem(
 	return null;
 }
 
-// Only the hash is secret, but the three columns travel together and stay out of `events`.
 async function passwordColumns(password: string, pepper: string): Promise<Row> {
 	const stored = await hashPassword(password, pepper);
 	return {
@@ -150,7 +137,6 @@ async function passwordColumns(password: string, pepper: string): Promise<Row> {
 	};
 }
 
-/** Creates a login with one or more roles and, optionally, the employee it belongs to. */
 export async function createLogin(
 	{ db, pepper }: Environment,
 	input: unknown,
@@ -187,7 +173,6 @@ export async function getLogin(
 	return null === row ? null : toLogin(row);
 }
 
-// Logins are only managed by ADMIN: dropping it from your own login could leave nobody able to.
 function findRolesProblem(login: Login | null, roles: Role[], actor: Actor): string | null {
 	if (null === login) {
 		return NOT_FOUND;
@@ -198,7 +183,6 @@ function findRolesProblem(login: Login | null, roles: Role[], actor: Actor): str
 	return null;
 }
 
-/** Replaces the login's roles; they take effect on its next request, sessions included. */
 export async function updateRoles(
 	db: D1Database,
 	input: unknown,
@@ -237,8 +221,6 @@ type SessionEndingWrite = {
 	action?: string;
 };
 
-// Who can log in as this login changed: every session it has ends, so the previous person's phone
-// is logged out. Sessions aren't audited rows: deleting them is the one exception to "never delete".
 async function applySessionEndingWrite(
 	db: D1Database,
 	actor: Actor,
@@ -256,7 +238,6 @@ async function applySessionEndingWrite(
 	return { ok: true, id: login.id };
 }
 
-/** Sets a new password directly: no token, no email. The hash never reaches `events`. */
 export async function setPassword(
 	{ db, pepper }: Environment,
 	input: unknown,
@@ -294,10 +275,6 @@ async function findReassignProblem(
 	return findEmployeeProblem(db, employeeId, actor);
 }
 
-/**
- * Points the login at another employee (or none) with a new password. The previous employee's
- * rows stay as they are; the event holds the old and new `employee_id`.
- */
 export async function reassignLogin(
 	{ db, pepper }: Environment,
 	input: unknown,
@@ -322,7 +299,6 @@ export async function reassignLogin(
 	});
 }
 
-// Deactivating your own login would end your session and could leave nobody to manage logins.
 function findDeactivateProblem(login: Login | null, actor: Actor): string | null {
 	if (null === login) {
 		return NOT_FOUND;
@@ -336,7 +312,6 @@ function findDeactivateProblem(login: Login | null, actor: Actor): string | null
 	return null;
 }
 
-/** Blocks the login: `active = 0`, never deleted, since logins sign orders and records. */
 export async function deactivateLogin(
 	db: D1Database,
 	input: unknown,
@@ -359,7 +334,6 @@ export async function deactivateLogin(
 	});
 }
 
-/** Lets a deactivated login in again, with the password it had. */
 export async function reactivateLogin(
 	db: D1Database,
 	input: unknown,

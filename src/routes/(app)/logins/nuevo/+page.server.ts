@@ -17,7 +17,6 @@ export const actions: Actions = {
 		requireRole(locals.user, POLICIES.logins);
 		const { DB, PASSWORD_PEPPER } = getEnv(platform);
 		const formData = await request.formData();
-		// The password never comes back to the form.
 		const values = {
 			username: String(formData.get('username') ?? ''),
 			roles: formData.getAll('roles').map(String),

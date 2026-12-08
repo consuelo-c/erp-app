@@ -7,15 +7,10 @@
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import type { PageProps } from './$types';
 
-	// Outside the app's shell: the landscape half-letter sheet, the order's, one template whose title
-	// follows the sign.
-	// An offsetting movement prints by its own sign: correcting an egreso prints a recibo.
 	let { data }: PageProps = $props();
 
 	const { movement, company, payment } = $derived(data.receipt);
-	// A cuenta de cobro's payment prints all its movements, one per order, and their total.
 	const amount = $derived(payment?.total ?? movement.amount);
-	// A cuenta's payment is numbered by the cuenta; its lines keep their own receipt numbers.
 	const number = $derived(
 		null === payment
 			? `# ${formatReceiptNumber(movement.receiptNumber)}`
@@ -23,7 +18,6 @@
 	);
 	const isInflow = $derived(0 < amount);
 	const title = $derived(isInflow ? 'RECIBO DE CAJA' : 'COMPROBANTE DE EGRESO');
-	// Sales came from the order or the cuenta de cobro: Caja isn't theirs.
 	const back = $derived.by(() => {
 		if (!data.opensCashBook && null !== movement.orderId) {
 			return {
@@ -42,7 +36,6 @@
 			label: 'Volver al movimiento'
 		};
 	});
-	// A PAYROLL movement names its week; a standalone one, its description.
 	const concept = $derived(
 		null === movement.weekNumber
 			? (movement.description ?? CASH_CONCEPT_LABELS[movement.concept])
@@ -195,7 +188,6 @@
 		font-size: 12px;
 	}
 
-	/* The data left, the amount right. */
 	.print-band {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -256,7 +248,6 @@
 		min-height: 28px;
 	}
 
-	/* The signature line is never sacrificed for space. */
 	.signature {
 		flex: none;
 		width: 55%;

@@ -1,8 +1,3 @@
-// Cuentas de cobro: a charge for one or more orders of one client, any that isn't CANCELLED. It stores its number,
-// client, issue date and «Forma de pago»; its lines and totals are read live from its orders. Never
-// deleted: one issued with the wrong orders is fixed by editing them. An order cancelled once billed
-// stays in it, adding nothing; when every order is, it reads «Anulada», derived and never stored.
-
 import { z } from 'zod';
 import { getTodaysDate } from '$lib/datetime';
 import { formatPesos } from '$lib/format';
@@ -53,10 +48,6 @@ const NOT_ELIGIBLE: Refusal = messageRefusal(
 	'orders'
 );
 
-/**
- * The client's orders a cuenta de cobro can bill: the ones `canJoin` lets in, and those already in
- * `receivableId`, which is null when issuing a new one, cancelled ones included.
- */
 async function findEligibleOrders(
 	db: D1Database,
 	{ clientId, receivableId }: { clientId: number; receivableId: number | null }
@@ -73,10 +64,6 @@ async function findEligibleOrders(
 	return results;
 }
 
-/**
- * An order joins a cuenta when it isn't CANCELLED and has no `receivable_id`, from CONFIRMED on and
- * whatever was paid on it; one already in `receivableId` stays.
- */
 function canJoin(order: EligibleOrder, receivableId: number | null): boolean {
 	const isInThisCuenta = null !== receivableId && receivableId === order.receivable_id;
 	return isInThisCuenta || ('CANCELLED' !== order.status && null === order.receivable_id);
@@ -104,7 +91,6 @@ function toAttributes(paymentTerms: string): string {
 	return JSON.stringify(receivableAttributesSchema.parse({ payment_terms: paymentTerms }));
 }
 
-// An array can't go in `events`: it's logged as JSON text, as the JSON columns are.
 function toLoggedIds(orderIds: number[]): string {
 	return JSON.stringify(orderIds.toSorted((first, second) => first - second));
 }
@@ -146,10 +132,6 @@ function issueStatements(db: D1Database, actor: Actor, issued: IssuedReceivable)
 	return [...insert, ...links];
 }
 
-/**
- * «Emitir cuenta de cobro»: the row, each checked order linked to it, and their events, in one batch.
- * Its client is the orders': the first one's, which the others must share.
- */
 export async function issueReceivable(
 	db: D1Database,
 	input: unknown,
@@ -170,7 +152,6 @@ export async function issueReceivable(
 		return NOT_ELIGIBLE;
 	}
 	const orders = eligible.filter(({ id }) => orderIds.includes(id));
-	// ponytail: two saves racing on one order both pass the check above; a guarded link if it ever happens.
 	const results = await db.batch(issueStatements(db, actor, { clientId, paymentTerms, orders }));
 	return { ok: true, id: results[0].meta.last_row_id };
 }
@@ -246,10 +227,6 @@ function planEdit(
 	return { row, paymentTerms, joining, leaving, loggedOrders };
 }
 
-/**
- * «Editar»: its orders and «Forma de pago», in one batch. The number, the client and the issue date
- * never change. A save that changes nothing writes nothing.
- */
 export async function updateReceivable(
 	db: D1Database,
 	input: unknown,
@@ -281,7 +258,6 @@ const paymentInputSchema = z.object({ id: idSchema, amount: z.string().default('
 
 type Share = { orderId: number; amount: number };
 
-// What each of the cuenta's orders still owes, its Saldo; a CANCELLED one owes nothing.
 async function findShares(db: D1Database, receivableId: number): Promise<Share[]> {
 	const { results } = await db
 		.prepare(
@@ -293,8 +269,6 @@ async function findShares(db: D1Database, receivableId: number): Promise<Share[]
 	return results;
 }
 
-// A cuenta is paid once and in full: only its whole balance, and nothing once it's paid. An order
-// paid over its total would need the split to place a credit, so it's corrected first.
 function paymentRefusal(shares: Share[], typedAmount: string): Refusal | null {
 	if (0 === shares.length) {
 		return messageRefusal('Esta cuenta de cobro está anulada.');
@@ -315,11 +289,6 @@ function paymentRefusal(shares: Share[], typedAmount: string): Refusal | null {
 	return messageRefusal(`La cuenta de cobro se paga completa: ${formatPesos(balance)}.`);
 }
 
-/**
- * «Registrar pago»: the cuenta takes no payment of its own. The whole balance, typed once, lands as
- * one INSTALLMENT on each order with a Saldo, for that Saldo, whatever the form posts as its concept.
- * `payee` copies the client's current name. Returns the first movement's id.
- */
 export async function recordReceivablePayment(
 	db: D1Database,
 	input: unknown,
@@ -350,7 +319,6 @@ export async function recordReceivablePayment(
 }
 
 export type ReceivablePayment = OrderPayment & {
-	/** The order it was recorded on: a cuenta takes no payment of its own. */
 	orderId: number;
 };
 
@@ -358,22 +326,18 @@ export type ReceivableOrder = {
 	id: number;
 	eventDate: string;
 	orderTotal: number;
-	/** Cancelled once billed: it stays, adding nothing to the total. */ isCancelled: boolean;
+	isCancelled: boolean;
 };
 
-/** Over `receivables` in the caller's query: 1 when every one of its orders is CANCELLED, «Anulada». */
 const RECEIVABLE_VOID_SQL = `not exists (select 1 from orders
 	where receivable_id = receivables.id and status <> 'CANCELLED')`;
 
-// The cuenta's figures are its orders': a CANCELLED order stays in it but adds nothing to its total
-// or balance, and its payments still count as paid.
 const RECEIVABLE_TOTAL_SQL = `coalesce((select sum(order_total) from orders
 	where receivable_id = receivables.id and status <> 'CANCELLED'), 0)`;
 
 const RECEIVABLE_PAID_SQL = `coalesce((select sum(${NET_INSTALLMENTS_SQL}) from orders
 	where receivable_id = receivables.id), 0)`;
 
-/** The non-cancelled orders' Saldo: negative is the client's credit. */
 const RECEIVABLE_BALANCE_SQL = `coalesce((select sum(${BALANCE_DUE_SQL}) from orders
 	where receivable_id = receivables.id and status <> 'CANCELLED'), 0)`;
 
@@ -382,7 +346,7 @@ export type ReceivableClient = {
 	name: string;
 	phone: string | null;
 	whatsapp: string | null;
-	/** Null when it's automatic. */ documentId: string | null;
+	documentId: string | null;
 };
 
 export type ReceivableDetail = {
@@ -395,7 +359,7 @@ export type ReceivableDetail = {
 	total: number;
 	paid: number;
 	balance: number;
-	/** «Anulada»: every order is CANCELLED. */ isVoid: boolean;
+	isVoid: boolean;
 };
 
 type ClientRow = {
@@ -481,7 +445,6 @@ function toDetail(row: DetailRow): Omit<ReceivableDetail, 'orders' | 'payments'>
 	};
 }
 
-/** The detail screen: its fields, orders, payments, oldest first, and balance. Null if there's none. */
 export async function getReceivableDetail(
 	db: D1Database,
 	id: unknown,
@@ -518,13 +481,11 @@ export type ReceivablePrintout = {
 	issueDate: string;
 	paymentTerms: string;
 	client: ReceivableClient & { address: string };
-	/** The orders that aren't CANCELLED: a cancelled one prints no block and leaves «Concepto». */
 	orders: PrintedOrder[];
 	total: number;
-	/** What was paid on the cuenta: when it isn't 0, «ABONOS» and «SALDO A PAGAR» print. */
 	paid: number;
 	balance: number;
-	/** «Anulada»: every order is CANCELLED, so none prints. */ isVoid: boolean;
+	isVoid: boolean;
 	company: CompanySettings;
 };
 
@@ -554,7 +515,6 @@ function toAddress(contactAttributes: string): string {
 	return [address_1, address_2].filter(Boolean).join(', ');
 }
 
-/** The letter sheets: the client is read live from the contact. Null if there's no such cuenta. */
 export async function getReceivablePrintout(
 	db: D1Database,
 	id: unknown,
@@ -580,7 +540,7 @@ export async function getReceivablePrintout(
 
 export type ReceivableForm = {
 	client: ReceivableClient;
-	/** The checklist, by event date. */ orders: ReceivableOrder[];
+	orders: ReceivableOrder[];
 	checkedOrderIds: number[];
 	paymentTerms: string;
 };
@@ -609,10 +569,6 @@ function toFormOrder(order: OrderLine): ReceivableOrder {
 	};
 }
 
-/**
- * The form to issue a cuenta from an order, which comes checked. Null when that order can't start
- * one: it doesn't exist, is CANCELLED or is already billed.
- */
 export async function getReceivableIssueForm(
 	db: D1Database,
 	orderId: unknown,
@@ -639,10 +595,6 @@ export async function getReceivableIssueForm(
 	};
 }
 
-/**
- * The form to edit a cuenta: its orders checked, a cancelled one included, and the client's other
- * eligible ones not.
- */
 export async function getReceivableEditForm(
 	db: D1Database,
 	id: unknown,
@@ -671,10 +623,8 @@ export async function getReceivableEditForm(
 	};
 }
 
-/** A page of the list: it never loads the whole table. */
 export const RECEIVABLES_PAGE_SIZE = 20;
 
-// `page` past the last one shows the last: a typed URL is tolerated like any other filter.
 const listSchema = z.object({
 	text: optional(searchTextSchema),
 	hasBalance: optional(z.literal('1').transform(() => true)),
@@ -688,12 +638,10 @@ export type ReceivableSummary = {
 	clientName: string;
 	issueDate: string;
 	total: number;
-	/** Negative is the client's credit. */
 	balance: number;
-	/** «Anulada», read in place of the balance. */ isVoid: boolean;
+	isVoid: boolean;
 };
 
-/** The filters come back parsed, `page` clamped: what the screen shows is what was applied. */
 export type ReceivablePage = {
 	receivables: ReceivableSummary[];
 	total: number;
@@ -701,7 +649,6 @@ export type ReceivablePage = {
 	filters: ReceivableFilters;
 };
 
-// The order list's search, over the contact: a cuenta freezes no client, and prints the current one.
 function listClauses(filters: ReceivableFilters) {
 	const search = undefined === filters.text ? null : searchClause(filters.text);
 	const pending = filters.hasBalance
@@ -714,7 +661,6 @@ function toSummary(row: Omit<ReceivableSummary, 'isVoid'> & { isVoid: number }):
 	return { ...row, isVoid: 1 === row.isVoid };
 }
 
-/** One page of cuentas de cobro, newest first, narrowed by every filter at once. */
 export async function listReceivables(
 	db: D1Database,
 	input: unknown,

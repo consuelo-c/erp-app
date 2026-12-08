@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import { buildMoneyStatement, type MoneyFigures } from './order-money';
 
-// An order of $1.180.000 with a $200.000 deposit, half paid, its deposit received in full.
 const figures: MoneyFigures = {
 	orderTotal: 1180000,
 	netInstallments: 590000,
@@ -204,7 +203,6 @@ test('a damage charge kept from the deposit reads the charge and the deposit it 
 	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(0);
 });
 
-// The returned deposit (#882): what's pending is the agreed deposit less every deposit received.
 test('a deposit received and then returned in full is not pending again', () => {
 	const money = buildMoneyStatement({ ...figures, depositHeld: 0 });
 	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(0);
@@ -236,7 +234,6 @@ test('the agreed deposit raised after a return asks only for the difference', ()
 });
 
 test('an offset of a received deposit makes that part pending again', () => {
-	// $200.000 received, then $50.000 of it reversed as a mistaken entry.
 	const money = buildMoneyStatement({ ...figures, depositHeld: 150000, depositReceived: 150000 });
 	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(50000);
 	expect(money.rows.at(-1)).toMatchObject({ kind: 'depositReceived', amount: 150000 });

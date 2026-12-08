@@ -9,7 +9,7 @@ let fixture: ReturnType<typeof createFixture>;
 
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
-	vi.setSystemTime(new Date('2026-11-21T03:00:00Z')); // 10 p.m. on 20 November in Bogotá
+	vi.setSystemTime(new Date('2026-11-21T03:00:00Z'));
 	fixture = createFixture();
 });
 

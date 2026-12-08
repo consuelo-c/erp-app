@@ -1,9 +1,6 @@
 <script lang="ts">
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
-	// A label around a native checkbox or radio, so a form posts the selection without JS. A radio's
-	// `checked` isn't bound (a group binds across inputs): the caller sets it and listens to `onchange`.
-	// `error` is the danger tone, Vetado's: red text and border, a red fill when on.
 	type Props = HTMLInputAttributes & {
 		label: string;
 		type?: 'checkbox' | 'radio';
@@ -40,7 +37,6 @@
 		border-radius: var(--radius-chip);
 	}
 
-	/* Selected is ink with white text, never yellow. */
 	.chip:has(input:checked) {
 		font-weight: var(--weight-semibold);
 		color: var(--neutral-0);

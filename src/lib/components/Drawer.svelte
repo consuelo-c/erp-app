@@ -7,13 +7,9 @@
 	import Icon from './Icon.svelte';
 	import LogoutButton from './LogoutButton.svelte';
 
-	// Phone navigation: the sidebar's look in a drawer sliding from the right over a scrim, under the
-	// bottom bar, whose «Cerrar» is its only close control besides the scrim and Esc. The session
-	// sits at the top, away from the thumb; the menu at the bottom, by it.
 	interface Props {
 		open: boolean;
 		menu: MenuEntry[];
-		/** The open page's href; none on a section outside the menu. */
 		currentHref?: string;
 		username: string;
 	}
@@ -24,7 +20,6 @@
 	// eslint-disable-next-line id-length -- `x` is fly's own option
 	const slideIn = $derived({ x: '100%', duration, opacity: 1 });
 
-	// Esc inside a dialog (the logout confirmation) is the dialog's own, not the drawer's.
 	function closeOnEscape(event: KeyboardEvent) {
 		const isInDialog = event.target instanceof Element && null !== event.target.closest('dialog');
 		if (open && 'Escape' === event.key && !isInDialog) {
@@ -47,7 +42,6 @@
 			<img class="drawer__logo" src="/banquetes-consuelo-c-logo.svg" alt="Banquetes Consuelo C" />
 		</div>
 		<div class="drawer__session">
-			<!-- Offline the shell draws with no session to name. -->
 			{#if username}<p class="drawer__username">Sesión: <b>{username}</b></p>{/if}
 			<LogoutButton>
 				{#snippet trigger(openLogout)}
@@ -69,7 +63,6 @@
 		background: var(--scrim);
 	}
 
-	/* Under the bottom bar (z 30), which stays on top: the bottom padding clears it. */
 	.drawer {
 		position: fixed;
 		inset: 0 0 0 auto;
@@ -88,7 +81,6 @@
 		padding: 0 var(--space-4) var(--space-6);
 	}
 
-	/* The logo file draws in currentColor, which an <img> renders black: the drawer needs it white. */
 	.drawer__logo {
 		display: block;
 		width: 90px;
@@ -111,7 +103,6 @@
 		color: var(--neutral-400);
 	}
 
-	/* The empty space between the session and the menu pushes the menu to the bottom. */
 	.drawer__menu {
 		padding-top: var(--space-6);
 		margin-top: auto;

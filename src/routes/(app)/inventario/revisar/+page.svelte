@@ -9,7 +9,6 @@
 	import type { CountSummary } from '$lib/server/services/inventory';
 	import type { PageProps } from './$types';
 
-	// Several counts can wait at once, so the review is a list; a count's detail is its own page.
 	let { data }: PageProps = $props();
 
 	const pending = $derived(data.counts.filter(({ status }) => 'PENDING_APPROVAL' === status));

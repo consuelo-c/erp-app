@@ -19,7 +19,6 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 
 type LabelWrite = typeof createLabel;
 
-// Each action posts its form to its service; a refusal comes back under the field it was typed in.
 function labelAction(action: string, write: LabelWrite) {
 	return async ({ locals, platform, request }: RequestEvent) => {
 		requireRole(locals.user, POLICIES.contactLabels);

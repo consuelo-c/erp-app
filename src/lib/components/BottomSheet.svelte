@@ -2,8 +2,6 @@
 	import type { Snippet } from 'svelte';
 	import IconButton from './IconButton.svelte';
 
-	// A native modal dialog anchored to the bottom. Unlike Modal, it holds no decision: tapping the
-	// scrim closes it, as do the close button and Esc.
 	interface Props {
 		open?: boolean;
 		title: string;
@@ -23,7 +21,6 @@
 		}
 	}
 
-	// A click on the dialog element itself, not its content, is a click on the scrim.
 	function closeOnScrim(event: MouseEvent) {
 		if (event.target === event.currentTarget) {
 			open = false;

@@ -12,10 +12,8 @@
 
 	let { data }: PageProps = $props();
 
-	// The admin's own login is always there: the empty state is "no other logins yet".
 	const isOnlyOwnLogin = $derived(data.logins.length <= 1);
 
-	// Each action that saves a login comes back here with `?aviso=` naming what it did.
 	const NOTICES: Record<string, string | undefined> = {
 		creado: 'Login creado con éxito',
 		actualizado: 'Login actualizado con éxito',
@@ -41,7 +39,6 @@
 	{/if}
 
 	{#if isOnlyOwnLogin}
-		<!-- Empty state: the action sits centered under the message. -->
 		<div class="empty">
 			<p><strong>Aún no hay más logins</strong></p>
 			<p class="meta">Crea uno con Nuevo login.</p>

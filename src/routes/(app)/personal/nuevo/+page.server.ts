@@ -21,7 +21,6 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors, values });
 		}
-		// The list shows the saved notice for this flag.
 		redirect(303, `${resolve('/personal')}?guardado`);
 	}
 };

@@ -13,7 +13,6 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 		search: url.searchParams.get('texto') ?? undefined,
 		category: url.searchParams.get('categoria') ?? undefined
 	};
-	// Sales quotes from the list; it doesn't open the form.
 	return {
 		...(await listProducts(db, input, locals.user)),
 		canEdit: hasAnyRole(locals.user, POLICIES.manageProducts)

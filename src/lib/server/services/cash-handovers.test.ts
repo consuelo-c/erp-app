@@ -30,7 +30,7 @@ let driver: Actor;
 
 beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
-	vi.setSystemTime(new Date('2026-11-20T17:00:00Z')); // noon in Bogotá
+	vi.setSystemTime(new Date('2026-11-20T17:00:00Z'));
 	fixture = createFixture();
 	({ db, database } = fixture);
 	driver = await fixture.employee({ roles: ['DRIVER'], full_name: 'Carlos Ospina' });
@@ -40,19 +40,16 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-// An order on its way to the client, worth enough for every payment a test collects on it.
 async function onTheRoad(fields: Record<string, unknown> = {}): Promise<number> {
 	const line = { product_id: await fixture.product(), qty: 1, unit_price: 5_000_000 };
 	return fixture.order({ status: 'OUT_FOR_DELIVERY', order_items: [line], ...fields });
 }
 
-// An order on its way to Diana Zuluaga, so its rows name her.
 async function dianasOrder(fields: Record<string, unknown> = {}): Promise<number> {
 	const client = await fixture.contact({ full_name: 'Diana Zuluaga' });
 	return onTheRoad({ client_id: client, ...fields });
 }
 
-// A payment recorded from Despachos by `actor`: a «Pago» of $680.000 in cash today, unless told.
 async function collect(actor: Actor, orderId: number, fields: Record<string, string> = {}) {
 	const payment = {
 		order_id: String(orderId),
@@ -69,19 +66,16 @@ async function collect(actor: Actor, orderId: number, fields: Record<string, str
 	return result.id;
 }
 
-// The collector takes a $300.000 cash deposit on an order on its way.
 async function depositCollected(actor: Actor, fields: Record<string, string> = {}) {
 	const orderId = await onTheRoad({ deposit_amount: 300000 });
 	await collect(actor, orderId, { concept: 'SECURITY_DEPOSIT', amount: '300.000', ...fields });
 	return orderId;
 }
 
-// The manager, on payroll: what they receive goes into the drawer.
 const theManager = () => fixture.employee({ roles: ['MANAGER'], full_name: 'Gloria Cárdenas' });
 
 type HandoverRow = { person: Actor; amount: number; date: string; note?: string };
 
-// An entrega the manager receives and records.
 async function addHandover({ person, amount, date, note }: HandoverRow): Promise<void> {
 	const input = {
 		employee_id: String(person.employeeId),
@@ -188,11 +182,9 @@ test("on the anchor's day, rows go by the order they were recorded in: a back-da
 	expect(statement?.lines[0].rows.map(({ amount }) => amount)).toEqual([30000]);
 });
 
-// The lines' totals, by kind.
 const totalsOf = (statement: CashStatement | null) =>
 	Object.fromEntries(statement?.lines.map(({ kind, total }) => [kind, total]) ?? []);
 
-// A «Salida» in cash the manager records, paid out of the driver's tab.
 async function standalone(fields: Record<string, string>) {
 	const movement = {
 		direction: 'OUT',
@@ -333,7 +325,6 @@ test('managers and admins have no tab, nor does the warehouse, which takes no ca
 	expect(await getCashStatement(db, { employee_id: 'carlos' }, manager)).toBeNull();
 });
 
-// A login of nobody on payroll: it holds no tab.
 async function loginWithoutEmployee(username: string, roles: Role[]): Promise<void> {
 	const login = { username, roles, employee_id: '', password: TEST_PASSWORD };
 	const result = await createLogin({ db, pepper: TEST_PEPPER }, login, ADMIN);
@@ -691,7 +682,6 @@ test("the entregas list's «Persona» names every giver and receiver once", asyn
 	]);
 });
 
-// The entregas list: every person's, mixed. Today, Friday 20 Nov 2026, is in the week of 16–22 Nov.
 const entregasOf = async (input: Record<string, unknown> = {}) => listHandovers(db, input, MANAGER);
 
 test('the entregas list starts on the current Monday–Sunday week, newest first, with who gave and who received', async () => {
@@ -758,7 +748,6 @@ test('the list is paged; its totals add up every match, not just the page', asyn
 	expect(last.totals).toEqual(first.totals);
 });
 
-// The manager's edit of a movement collected on the road, as the edit form posts it.
 const editOf = (id: number, fields: Record<string, string>) =>
 	editMovement(
 		db,
@@ -821,7 +810,6 @@ test('a method change moving a movement onto or off the tab is checked on both s
 	const banked = await collect(driver, await onTheRoad(), transfer);
 	const cash = await collect(driver, await onTheRoad(), { movement_date: '2026-11-18' });
 	await addHandover({ person: driver, amount: 680000, date: '2026-11-18' });
-	// Off the tab, a transfer's amount is no one's envelope; onto it, behind the entrega, it is.
 	expect(await editOf(banked, { ...transfer, amount: '68.000' })).toMatchObject({ ok: true });
 	expect(await editOf(banked, { amount: '68.000', movement_date: '2026-11-18' })).toMatchObject({
 		ok: false,

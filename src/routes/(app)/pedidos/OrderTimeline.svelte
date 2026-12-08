@@ -4,8 +4,6 @@
 	import type { TimelineEntry } from '$lib/server/services/orders';
 	import EventTimeline from '../EventTimeline.svelte';
 
-	// The order's events. An edit's changes load from Pedidos: only the roles that open Pedidos see
-	// edits. Despachos shows it too, going back to its own detail.
 	let {
 		orderId: id,
 		entries,
@@ -24,7 +22,6 @@
 		DEPOSIT_RECEIVED: 'Depósito recibido por'
 	};
 
-	// A status change reads as the status it moved to: «Confirmado».
 	function titleOf(entry: TimelineEntry): string {
 		if ('STATUS_CHANGED' === entry.action && null !== entry.status) {
 			return ORDER_STATUS_LABELS[entry.status];

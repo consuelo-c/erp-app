@@ -7,7 +7,6 @@ export const PASSWORD_ITERATIONS = 10_000;
 const SALT_BYTES = 16;
 const HASH_BITS = 512;
 
-/** The three `users` columns a password is stored in; hash and salt in base64. */
 export interface PasswordHash {
 	hash: string;
 	salt: string;
@@ -24,7 +23,6 @@ function fromBase64(text: string): Uint8Array<ArrayBuffer> {
 	return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 }
 
-// The pepper lives only in the Worker's secrets: a leaked database alone isn't enough to start guessing.
 async function pepperPassword(password: string, pepper: string): Promise<ArrayBuffer> {
 	const key = await crypto.subtle.importKey(
 		'raw',
@@ -59,7 +57,6 @@ export async function hashPassword(
 	return { hash: toBase64(new Uint8Array(hash)), salt: toBase64(salt), iterations };
 }
 
-// Never ===: an early-exit comparison leaks through its timing how much matched.
 function timingSafeEqual(computed: Uint8Array, stored: Uint8Array): boolean {
 	if (undefined !== crypto.subtle.timingSafeEqual) {
 		return computed.length === stored.length && crypto.subtle.timingSafeEqual(computed, stored);
@@ -82,7 +79,6 @@ export async function verifyPassword(
 	return timingSafeEqual(new Uint8Array(hash), fromBase64(stored.hash));
 }
 
-/** A hash made with another count is re-hashed with the current one on the next successful login. */
 export function needsRehash(stored: PasswordHash): boolean {
 	return PASSWORD_ITERATIONS !== stored.iterations;
 }

@@ -1,6 +1,3 @@
-// Physical counts: a partial count of what the company owns, sent by whoever counts and applied
-// only when `ADMIN` or `MANAGER` approves it. Sending touches no product.
-
 import { z } from 'zod';
 import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
@@ -30,10 +27,6 @@ function hasDistinctProducts(items: { product_id: number }[]): boolean {
 
 const ONCE_PER_COUNT = 'Ese producto ya está en el conteo';
 
-// SQLite validates nothing: checked on write and on read. `system_qty` is `total_quantity` when
-// counted, negative included; `applied` stays unset until a review decides it. The reviewer's
-// edits sit beside what was counted, never over it: `corrected_qty` only on a row they changed,
-// `removed` on a row they deleted.
 export const inventoryItemsSchema = z
 	.array(
 		z.strictObject({
@@ -51,13 +44,10 @@ export const inventoryItemsSchema = z
 
 export type InventoryItem = z.infer<typeof inventoryItemsSchema>[number];
 
-/** What approving sets an applied item's product to: the reviewer's correction, else the count. */
 function appliedQuantity(item: InventoryItem): number {
 	return item.corrected_qty ?? item.counted_qty;
 }
 
-// The reviewer's edits to a pending count, per product: a corrected quantity or its removal.
-// Rejecting reads none of them.
 const editsSchema = z
 	.array(
 		z.union([
@@ -70,8 +60,6 @@ const editsSchema = z
 
 type Edits = z.infer<typeof editsSchema>;
 
-// What the count screen sends, its blank rows already left out: the name and the system's
-// quantity come from the catalog, never from the form.
 const countSchema = z.object({
 	items: z
 		.array(z.strictObject({ product_id: idSchema, counted_qty: countedSchema }))
@@ -81,7 +69,6 @@ const countSchema = z.object({
 
 type ProductNow = { id: number; name: string; total_quantity: number };
 
-// Each item's product as it is now, by id.
 async function readProducts(
 	db: D1Database,
 	items: { product_id: number }[]
@@ -95,8 +82,6 @@ async function readProducts(
 	return new Map(results.map((product) => [product.id, product]));
 }
 
-// Each item's name frozen and `system_qty` snapshotted from the catalog now. An inactive product
-// counts: the suggested list still shows one with a recoverable incident.
 async function resolveItems(
 	db: D1Database,
 	items: z.infer<typeof countSchema>['items']
@@ -121,10 +106,6 @@ async function resolveItems(
 	return inventoryItemsSchema.parse(resolved);
 }
 
-/**
- * Sends a count `PENDING_APPROVAL`, open to everyone who counts. It changes no product: approving
- * applies it. Once sent it's never edited nor withdrawn.
- */
 export async function submitCount(
 	db: D1Database,
 	input: unknown,
@@ -145,31 +126,21 @@ export async function submitCount(
 	return { ok: true, id: results[0].meta.last_row_id };
 }
 
-/**
- * The only rule for a stale item: its product's `total_quantity` changed since it was counted, so
- * applying the counted total now would undo that change.
- */
 export function isStale(item: InventoryItem, currentTotal: number): boolean {
 	return item.system_qty !== currentTotal;
 }
 
-/** Another pending count sharing products with this one: a warning, never a block. */
 export type Overlap = { id: number; createdAt: number; createdBy: string; products: string[] };
 
 export type ApprovalPreview = {
-	/** Each applied item that changes its product: `from` → `to`, and whether the reviewer set `to`. */
 	changes: { product_id: number; name: string; from: number; to: number; isCorrected: boolean }[];
-	/** Each item approval skips: what the system said when counted, and what it says now. */
 	stale: { product_id: number; name: string; system_qty: number; current: number }[];
-	/** Each item the reviewer deleted: never applied. */
 	removed: { product_id: number; name: string }[];
 	overlaps: Overlap[];
 };
 
 type Plan = ApprovalPreview & { items: InventoryItem[]; products: Map<number, ProductNow> };
 
-// The other pending counts (every one when `countId` is null) sharing products with `items`, each
-// naming those products.
 async function findOverlaps(
 	db: D1Database,
 	items: InventoryItem[],
@@ -190,8 +161,6 @@ async function findOverlaps(
 	}));
 }
 
-// The count's items with the reviewer's edits on them. A correction equal to what was counted
-// changes nothing, so it isn't kept.
 function editItems(items: InventoryItem[], edits: Edits): InventoryItem[] | Refusal {
 	const byProduct = new Map(edits.map((edit) => [edit.product_id, edit]));
 	if (edits.some((edit) => items.every((item) => item.product_id !== edit.product_id))) {
@@ -213,7 +182,6 @@ function editItems(items: InventoryItem[], edits: Edits): InventoryItem[] | Refu
 
 const pick = (item: InventoryItem) => ({ product_id: item.product_id, name: item.name });
 
-// Each applied item that moves its product off `current`.
 function changesOf(
 	items: InventoryItem[],
 	current: (item: InventoryItem) => number
@@ -228,8 +196,6 @@ function changesOf(
 		}));
 }
 
-// What approving would do to `items` now: each one applied, or skipped as removed or stale against
-// the current totals. A removed item doesn't overlap.
 async function planApproval(
 	db: D1Database,
 	items: InventoryItem[],
@@ -258,8 +224,6 @@ async function planApproval(
 	};
 }
 
-// A stale item is only removable: its figure was counted before a later change, so a correction
-// to it would apply a quantity nobody counted against the current stock.
 function staleCorrection({ items, stale }: Plan): Refusal | null {
 	const corrected = items.find(
 		(item) =>
@@ -291,7 +255,6 @@ function parseItems(row: CountRow): InventoryItem[] {
 
 const countIdSchema = z.coerce.number().int().positive();
 
-// «Nota» is optional on both approving and rejecting: a blank one is none.
 const noteSchema = z
 	.string()
 	.trim()
@@ -302,7 +265,6 @@ const reviewSchema = z.object({ id: countIdSchema, note: noteSchema });
 
 const approvalSchema = reviewSchema.extend({ edits: editsSchema });
 
-// Only a pending count is reviewed: an approved, rejected or reversed one is read-only.
 async function findPending(db: D1Database, id: number): Promise<CountRow | Refusal> {
 	const row = await db
 		.prepare('select * from inventory_counts where id = ?')
@@ -314,7 +276,6 @@ async function findPending(db: D1Database, id: number): Promise<CountRow | Refus
 	return 'PENDING_APPROVAL' === row.status ? row : messageRefusal('Ese conteo ya fue revisado');
 }
 
-// A pending count's plan with the reviewer's edits on it, or why it can't be approved as edited.
 async function planReview(db: D1Database, row: CountRow, edits: Edits): Promise<Plan | Refusal> {
 	const items = editItems(parseItems(row), edits);
 	if ('ok' in items) {
@@ -324,11 +285,6 @@ async function planReview(db: D1Database, row: CountRow, edits: Edits): Promise<
 	return staleCorrection(plan) ?? plan;
 }
 
-/**
- * What approving would apply, skip and overlap, for its confirmation: a pending count by `id`,
- * with the reviewer's `edits`, or, for «Guardar y aprobar», the `items` about to be sent. A missing
- * or reviewed count, or a correction to a stale item, is refused.
- */
 export async function previewApproval(
 	db: D1Database,
 	input: unknown,
@@ -363,8 +319,6 @@ type Review = {
 	items?: InventoryItem[];
 };
 
-// The review's own columns, logged as APPROVED or REJECTED with the note as the event's reason.
-// Rejecting leaves the items as sent: no `applied` on them.
 function reviewStatements(db: D1Database, actor: Actor, review: Review): D1PreparedStatement[] {
 	const { row, status, note, items } = review;
 	const current = {
@@ -394,8 +348,6 @@ function reviewStatements(db: D1Database, actor: Actor, review: Review): D1Prepa
 	});
 }
 
-// Each applied item's product set to `quantity(item)`: auditedUpdate writes nothing for one that
-// already says so.
 function adjustmentStatements(
 	db: D1Database,
 	actor: Actor,
@@ -423,11 +375,6 @@ function adjustmentStatements(
 const NOTHING_APPLIED =
 	'Ningún producto se aplica: todos están desactualizados o eliminados. Este conteo solo se puede rechazar';
 
-// ponytail: read-then-write, so whatever moves a product between the read and the batch is lost:
-// two counts sharing a product, approved at once, both pass the stale check and the second one
-// overwrites the first instead of being skipped; an incident reported meanwhile is overwritten too
-// (`reportIncident` also writes an absolute total). The same count approved twice only repeats its
-// events. One manager reviews at a time; a conditional `update` per product if that ever changes.
 async function approve(
 	db: D1Database,
 	{ row, note, edits }: { row: CountRow; note: string | null; edits: Edits },
@@ -447,13 +394,6 @@ async function approve(
 	return { ok: true, id: row.id };
 }
 
-/**
- * Approves a pending count, `ADMIN` and `MANAGER` only, with the reviewer's `edits`: its removed
- * and stale items are skipped (`applied: false`) and every other one sets its product's
- * `total_quantity` to its corrected quantity, else what was counted. A stale item only takes a
- * removal. A count whose items are all stale or removed can only be rejected. The count, its
- * adjustments and their events go in one batch.
- */
 export async function approveCount(
 	db: D1Database,
 	input: unknown,
@@ -469,7 +409,6 @@ export async function approveCount(
 	return 'ok' in row ? row : approve(db, { row, note, edits }, actor);
 }
 
-/** Rejects a pending count as it was sent, `ADMIN` and `MANAGER` only: no product changes. */
 export async function rejectCount(
 	db: D1Database,
 	input: unknown,
@@ -488,11 +427,6 @@ export async function rejectCount(
 	return { ok: true, id: row.id };
 }
 
-/**
- * «Guardar y aprobar»: `ADMIN` or `MANAGER` counting sends the count and approves it, with them as
- * reviewer. Two writes, each its own batch, like a payroll draft and its payment: should approval
- * be refused, the count stays pending for review.
- */
 export async function submitAndApproveCount(
 	db: D1Database,
 	input: unknown,
@@ -513,8 +447,6 @@ export async function submitAndApproveCount(
 
 type ReversibleRow = CountRow & { approval: number | null };
 
-// The count with its APPROVED event's id: the events log orders approvals and incidents exactly,
-// where `reviewed_at` and `created_at` tie within a second.
 function findReversible(db: D1Database, id: number): Promise<ReversibleRow | null> {
 	return db
 		.prepare(
@@ -524,12 +456,6 @@ function findReversible(db: D1Database, id: number): Promise<ReversibleRow | nul
 		.first<ReversibleRow>();
 }
 
-/**
- * The only rule for reversing a count's approval: why not, or null when it can. Only an approved
- * count, and only while its approval is still the last inventory movement of every product it
- * applied: no incident with that product `LOST` or `UNRECOVERABLE` reported or reversed after it,
- * no other count applying it approved after it, reversed since or not. Ordered by approval.
- */
 async function reversalBlock(db: D1Database, row: ReversibleRow): Promise<string | null> {
 	if ('APPROVED' !== row.status || null === row.approval) {
 		return 'Solo se revierte un conteo aprobado';
@@ -560,8 +486,6 @@ const reversalSchema = z.object({
 	reason: z.string('Escribe el motivo').trim().min(1, 'Escribe el motivo')
 });
 
-// The reversal's own columns, apart from the review's so the count keeps who approved it, and each
-// applied item's product back to its `system_qty`.
 async function reversalStatements(
 	db: D1Database,
 	actor: Actor,
@@ -591,11 +515,6 @@ async function reversalStatements(
 	];
 }
 
-/**
- * Reverses an approved count, `ADMIN` and `MANAGER` only, with a required reason kept in the
- * event, while `reversalBlock` allows it: each applied item's product back to its `system_qty`,
- * the skipped ones untouched. The count, its adjustments and their events go in one batch.
- */
 export async function reverseCount(
 	db: D1Database,
 	input: unknown,
@@ -619,7 +538,6 @@ export async function reverseCount(
 	return { ok: true, id };
 }
 
-/** A row of «Revisar conteo». The stale items and overlapping counts only for a pending one. */
 export type CountSummary = {
 	id: number;
 	status: InventoryCountStatus;
@@ -632,8 +550,6 @@ export type CountSummary = {
 
 type ParsedCount = { row: CountRow; items: InventoryItem[] };
 
-// The pending counts' stale items, against the products now, and each one's other pending counts
-// sharing a product.
 async function pendingFlags(
 	db: D1Database,
 	pending: ParsedCount[]
@@ -658,7 +574,6 @@ async function pendingFlags(
 	);
 }
 
-/** «Revisar conteo», `ADMIN` and `MANAGER` only: the pending counts first, then the reviewed ones, each newest first. */
 export async function listCounts(db: D1Database, actor: Actor | null): Promise<CountSummary[]> {
 	requireRole(actor, POLICIES.inventoryReview);
 	const { results } = await db
@@ -691,13 +606,10 @@ export type CountDetail = {
 	reversalReason: string | null;
 	reversedBy: string | null;
 	reversedAt: number | null;
-	/** A pending count: what approving it now would apply, skip and overlap. */
 	preview: ApprovalPreview | null;
-	/** An approved count: why it can't be reversed, or null when it can. */
 	reversalBlock: string | null;
 };
 
-/** One count, `ADMIN` and `MANAGER` only, or null when there's none. */
 export async function getCount(
 	db: D1Database,
 	input: unknown,
@@ -728,19 +640,14 @@ export async function getCount(
 	};
 }
 
-/** A product to count: a recoverable incident no count has verified yet. */
 export type SuggestedProduct = {
 	product_id: number;
 	name: string;
 	total_quantity: number;
-	/** The recoverable units across those incidents. */
 	recoverable: number;
-	/** Their orders, ascending. */
 	order_ids: number[];
 };
 
-// Each product's latest approval that applied it, not reversed, and the recoverable units reported
-// after it.
 const SUGGESTED_SQL = `with verified as (
 		select json_extract(item.value, '$.product_id') as product_id, max(events.id) as approval
 		from inventory_counts join events on events.entity_type = 'INVENTORY_COUNT' and events.entity_id = inventory_counts.id and events.action = 'APPROVED', json_each(inventory_counts.inventory_items) as item
@@ -756,12 +663,6 @@ const SUGGESTED_SQL = `with verified as (
 	from pending join products on products.id = pending.product_id
 	group by products.id order by products.name`;
 
-/**
- * The only rule for the suggested list: each product with an `ACTIVE` incident holding a
- * `RECOVERABLE` item for it, reported after the last approved, not-reversed count that applied
- * that product (or any time, if none did), inactive products included. Per product: a count that
- * skipped it as stale verified nothing. Ordered by the `events` ids, like `reversalBlock`.
- */
 export async function getSuggestedProducts(
 	db: D1Database,
 	actor: Actor | null
@@ -779,12 +680,6 @@ export async function getSuggestedProducts(
 	}));
 }
 
-/**
- * «En alquiler», by product id: the lines of the orders out at events (`OUT_FOR_DELIVERY` through
- * `OUT_FOR_PICKUP`; a `PICKED` one is still on the shelf). An extension adds its lines only once
- * its original has left `DELIVERED` and `OUT_FOR_PICKUP`: until then the original's count them.
- * An other product, sold rather than rented, is never on rent.
- */
 export async function getUnitsOnRent(
 	db: D1Database,
 	actor: Actor | null
@@ -804,10 +699,8 @@ export async function getUnitsOnRent(
 	return Object.fromEntries(results.map((row) => [row.product_id, row.qty]));
 }
 
-/** A product «Buscar otro producto» offers: an active one, each variant its own. */
 export type CountableProduct = { product_id: number; name: string; total_quantity: number };
 
-/** The active catalog by name, for the count screen's search: everyone who counts. */
 export async function listCountableProducts(
 	db: D1Database,
 	actor: Actor | null
@@ -821,11 +714,6 @@ export async function listCountableProducts(
 	return results;
 }
 
-// Availability: what the orders holding stock leave of each product. It only informs: nothing
-// reserves or blocks on it. The callers guard it with their own keys.
-
-// The orders whose products are out of the warehouse, or promised: a cancelled or completed order
-// no longer holds them, so cancelling releases them on its own.
 const RESERVING_STATUSES = [
 	'CONFIRMED',
 	'PICKED',
@@ -834,12 +722,6 @@ const RESERVING_STATUSES = [
 	'OUT_FOR_PICKUP'
 ] as const;
 
-/**
- * The reserving rule, availability's and Subalquiler's alike: each line of each order holding stock
- * (`RESERVING_STATUSES`) on each day from `?1` to `?2`, as `held(order_id, product_id, day, qty)`. An
- * order holds its lines from its delivery day to its pickup day, both included. `?3` is an order
- * left out, the one being edited, or null. A query appends its own `select` after it.
- */
 export const HELD_LINES_SQL = `with recursive days(day) as (
 		select ?1 union all select date(day, '+1 day') from days where day < ?2
 	),
@@ -853,7 +735,6 @@ export const HELD_LINES_SQL = `with recursive days(day) as (
 			and orders.id is not ?3
 	)`;
 
-// Each day subtracts what's held that day; a line's availability is its range's lowest day.
 const AVAILABILITY_SQL = `${HELD_LINES_SQL},
 	reserved(product_id, day, qty) as (
 		select product_id, day, sum(qty) from held group by 1, 2
@@ -866,10 +747,8 @@ const AVAILABILITY_SQL = `${HELD_LINES_SQL},
 	where ?4 is null or products.id in (select value from json_each(?4))
 	group by products.id`;
 
-/** What's left of a product on the range's tightest day. Negative when it's overbooked: never clamped. */
 export type Availability = { productId: number; available: number };
 
-/** The days counted, both included; the order being edited, left out; the products, or null for all. */
 export type AvailabilityRange = {
 	delivery_date: string;
 	pickup_date: string;
@@ -877,7 +756,6 @@ export type AvailabilityRange = {
 	product_ids: number[] | null;
 };
 
-/** Each product's availability for the range: a live query, never a reservation or a lock. */
 export async function queryAvailability(
 	db: D1Database,
 	range: AvailabilityRange

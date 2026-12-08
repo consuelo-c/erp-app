@@ -18,14 +18,11 @@
 	import type { Punch, TeamMember } from '$lib/server/services/timesheets';
 	import type { PageProps } from './$types';
 
-	// Read-only: no status, no approve button. One card per employee on a phone, one table from
-	// 1024px; the phone's times are short, since its columns already say mañana or tarde.
 	let { data }: PageProps = $props();
 
 	const punches = Object.keys(PUNCH_LABELS) as Punch[];
 	const currentWeek = $derived(getWeekStart(data.today));
 
-	// The current week is the plain URL; there's no week after it.
 	function weekHref(weekStart: string): string {
 		const team = resolve('/(app)/horas/equipo');
 		return weekStart === currentWeek ? team : `${team}?semana=${weekStart}`;
@@ -36,7 +33,6 @@
 	}
 </script>
 
-<!-- Five cells, like a day's row in either table: the label spans the day and three punches. -->
 {#snippet totals(member: TeamMember)}
 	{#each member.hours as row (row.concept)}
 		<tr>
@@ -165,7 +161,6 @@
 		text-align: right;
 	}
 
-	/* One <tbody> per employee: an ink rule between them. */
 	.table tbody + tbody {
 		border-top: var(--border-w-strong) solid var(--border-strong);
 	}

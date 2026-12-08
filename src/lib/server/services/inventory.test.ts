@@ -154,7 +154,6 @@ test('no rows, a repeated product or one that does not exist save nothing', asyn
 	expect(countRows()).toBe(0);
 });
 
-// Sends a count as warehouse: `[product, counted]` pairs.
 async function send(...counted: [number, number][]): Promise<number> {
 	const items = counted.map(([product, qty]) => ({ product_id: product, counted_qty: qty }));
 	const result = await submitCount(db, { items }, WAREHOUSE);
@@ -166,7 +165,6 @@ async function send(...counted: [number, number][]): Promise<number> {
 
 const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };
 
-// Luz Marina's order of `qty` chairs, as typed: also what an extension of it types.
 function chairsOrder(qty: number) {
 	return {
 		client_id: LUZ_MARINA,
@@ -182,17 +180,14 @@ function chairsOrder(qty: number) {
 	};
 }
 
-// An order renting `qty` chairs, in `status`.
 function rentChairs(qty = 120, status: OrderStatus = 'DELIVERED'): Promise<number> {
 	return fixture.order({ ...chairsOrder(qty), status });
 }
 
-// A delivered order with 120 chairs and an incident losing `lost` of them, or finding them damaged.
 async function loseChairs(lost: number, outcome = 'LOST'): Promise<number> {
 	return reportOn(await rentChairs(), lost, outcome);
 }
 
-// An incident on `order` losing `lost` chairs, or finding them damaged.
 async function reportOn(order: number, lost: number, outcome = 'LOST'): Promise<number> {
 	const incident = await reportIncident(
 		db,
@@ -304,7 +299,6 @@ test('overlapping counts warn; approving one makes the other stale only where it
 	});
 	expect(await approveCount(db, { id: second }, MANAGER)).toMatchObject({ ok: true });
 	expect([stock(CHAIR), stock(TABLECLOTH)]).toEqual([800, 110]);
-	// The chairs landed on the first count's system_qty: still applicable.
 	expect(await previewApproval(db, { id: first }, MANAGER)).toEqual({
 		changes: [
 			{ product_id: CHAIR, name: 'Silla Tiffany dorada', from: 800, to: 790, isCorrected: false }
@@ -344,7 +338,6 @@ test('a count whose items are all stale is not approved and writes nothing; it c
 test('a count is reviewed once: approving twice or rejecting after changes nothing more', async () => {
 	const id = await send([CHAIR, 792]);
 	expect(await approveCount(db, { id }, MANAGER)).toMatchObject({ ok: true });
-	// The chairs move on: a second approval would land them back on 792.
 	await loseChairs(8);
 	expect(await approveCount(db, { id }, MANAGER)).toMatchObject({ ok: false });
 	expect(await rejectCount(db, { id }, MANAGER)).toMatchObject({ ok: false });
@@ -452,7 +445,6 @@ test('a removed row is never applied and overlaps no other count', async () => {
 		removed: true,
 		applied: false
 	});
-	// Nothing verified it: the other count's tablecloths still apply.
 	expect(await approveCount(db, { id: other }, MANAGER)).toMatchObject({ ok: true });
 	expect(stock(TABLECLOTH)).toBe(115);
 });
@@ -493,7 +485,6 @@ test("edits name the count's products once, each corrected or removed", async ()
 		expect(await approveCount(db, { id, edits }, MANAGER)).toMatchObject({ ok: false });
 	}
 	expect(count(id).status).toBe('PENDING_APPROVAL');
-	// A correction equal to what was counted changes nothing.
 	const edits = [{ product_id: CHAIR, corrected_qty: 790 }];
 	expect(await approveCount(db, { id, edits }, MANAGER)).toMatchObject({ ok: true });
 	expect(count(id).inventory_items[0]).not.toHaveProperty('corrected_qty');

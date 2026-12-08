@@ -456,7 +456,6 @@ test('loads two pending counts sharing a product, one stale, and a rejected one'
 	expect(readAll('payroll_runs')).toEqual([]);
 });
 
-/** An order's money statement, each row's amount by its kind. */
 async function moneyOf(db: D1Database, id: number) {
 	const order = await getOrderDetail(db, id, MANAGER);
 	return Object.fromEntries((order?.money.rows ?? []).map((row) => [row.kind, row.amount]));

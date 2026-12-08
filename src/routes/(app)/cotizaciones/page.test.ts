@@ -20,7 +20,6 @@ const NO_FILTERS: QuotePage['filters'] = { page: 1 };
 
 function listOf(quotes: QuoteSummary[], filters: QuotePage['filters']): string {
 	const data = { quotes, total: quotes.length, pageCount: 1, filters, hasQuotes: true };
-	// Svelte's hydration markers out, so the markup reads as written.
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 

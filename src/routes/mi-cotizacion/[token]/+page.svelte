@@ -5,9 +5,6 @@
 	import { CLIENT_TRANSPORTED_BY_LABELS } from '$lib/labels';
 	import type { PageProps } from './$types';
 
-	// «Su cotización»: the quote as the client holds it on paper, read-only, with the printout's
-	// figures. The client answers with one of two WhatsApp links, which write nothing; the terms and
-	// conditions last, read before confirming.
 	let { data }: PageProps = $props();
 
 	const quote = $derived(data.quote);
@@ -90,7 +87,6 @@
 	<p class="observations">{quote.observations}</p>
 {/if}
 
-<!-- Plain links to WhatsApp: no form, no endpoint, nothing written. -->
 <div class="answers">
 	<Button href={data.confirmHref} target="_blank" rel="noopener">Confirmar cotización</Button>
 	<Button variant="secondary" href={data.changesHref} target="_blank" rel="noopener">
@@ -143,7 +139,6 @@
 		margin-top: var(--space-11);
 	}
 
-	/* As on «Su pedido»: the rule under the section title, the fine print a step smaller. */
 	.terms {
 		padding-top: var(--space-6);
 		font-size: var(--text-sm);

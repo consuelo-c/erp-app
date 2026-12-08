@@ -10,15 +10,11 @@
 	} from '../../../pedidos/PrintedObservations.svelte';
 	import type { PageProps } from './$types';
 
-	// The paper a company's purchasing department asks for: the client and the event open the first
-	// sheet, the observaciones and the totals close the last. Nobody receives anything against it: no
-	// signature, deposit, payments or terms.
 	let { data }: PageProps = $props();
 
 	const { quote, document, company } = $derived(data.printout);
 	const isTransportPending = $derived(null === quote.transportCost);
 	const contact = $derived(printedContact(quote.client.phone, quote.client.whatsapp));
-	// The observaciones at the foot of the left column, and its padding.
 	const closingRows = $derived({ left: 1 + observationsRows(quote.observations), right: 6 });
 </script>
 

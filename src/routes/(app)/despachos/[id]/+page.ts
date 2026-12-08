@@ -7,10 +7,8 @@ import type { Incident } from '$lib/server/services/incidents';
 import type { OrderDetail } from '$lib/server/services/orders';
 import type { PageLoad } from './$types';
 
-// Like the list: rendered in the browser only, and with no network it opens from today's copy.
 export const ssr = false;
 
-// The incidents and the payment entry's concepts come only with signal: `null` from the phone's copy.
 type Detail = {
 	order: OrderDetail;
 	incidents: Incident[] | null;

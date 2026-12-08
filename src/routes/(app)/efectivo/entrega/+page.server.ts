@@ -11,8 +11,6 @@ import {
 } from '$lib/server/services/cash-handovers';
 import type { Actions, PageServerLoad } from './$types';
 
-// «Registrar entrega»: a manager or admin picks De and A; a Sales rep receives her own, so A isn't
-// asked. `?de=` is the giver, the first when missing; `?volver=` is the statement the form was opened from, following «De».
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.receivesHandovers);
 	const input = {
@@ -26,8 +24,6 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 };
 
 export const actions: Actions = {
-	// Saved, back where the form was opened: the statement it posts in `volver` while it still opens
-	// (a gone login handed in everything, and it doesn't), else the table.
 	default: async ({ locals, platform, request }) => {
 		requireRole(locals.user, POLICIES.receivesHandovers);
 		const db = getDb(platform);

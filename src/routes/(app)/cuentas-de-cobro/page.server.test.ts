@@ -22,7 +22,6 @@ const HANDLERS = [
 	paymentActions.default
 ];
 
-// No database: a role that passes the check reaches the missing platform's 500.
 function eventFor(role: Role) {
 	const user: Actor = { username: 'ventas', employeeId: null, roles: [role], kind: 'user' };
 	return {

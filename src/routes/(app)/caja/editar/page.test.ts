@@ -11,7 +11,7 @@ let db: D1Database;
 
 beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
-	vi.setSystemTime(new Date('2026-11-21T03:00:00Z')); // 10 p.m. on 20 November in Bogotá
+	vi.setSystemTime(new Date('2026-11-21T03:00:00Z'));
 	({ db } = createFixture());
 	const expense = {
 		direction: 'OUT',

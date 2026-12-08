@@ -15,9 +15,6 @@
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
 
-	// The order detail's order without its trips or its money: client, event, validity, notes,
-	// products, totals. «Editar» and «Convertir en pedido» show while it can be edited: an expired
-	// quote is converted by renewing it first, and the conversion page says why.
 	let { data, form }: PageProps = $props();
 
 	const quote = $derived(data.quote);
@@ -26,8 +23,6 @@
 
 	let isAddNoteOpen = $state(false);
 
-	// «Copiar enlace del cliente», in every state: the link is copied, never shown; the notice clears
-	// itself. An expired quote's link opens «ya no está disponible»; a converted one's, its order.
 	let copyNotice = $state<string | null>(null);
 	let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -43,7 +38,6 @@
 		copyTimer = setTimeout(() => (copyNotice = null), 3000);
 	}
 
-	// The header's «…» menu: Editar and «Convertir en pedido» only while the quote is open.
 	const menuActions: (MenuAction | false)[] = $derived([
 		{
 			label: 'Imprimir',
@@ -75,7 +69,6 @@
 			icon: 'file-check',
 			href: `${resolve('/pedidos/nuevo')}?cotizacion=${id}`
 		},
-		// In any state: an expired or converted quote still takes a nota.
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
 	]);
 </script>
@@ -94,7 +87,6 @@
 		</ScreenHeader>
 	{/snippet}
 
-	<!-- Set by the quote form's redirect after a save. -->
 	{#if page.url.searchParams.has('guardado')}
 		<div class="lead-notice"><Notice tone="success">Cotización guardada con éxito</Notice></div>
 	{/if}
@@ -161,7 +153,6 @@
 					<span class="meta"
 						>Lista {formatPesos(item.list_price)} · Cobrado {formatPesos(item.unit_price)}</span
 					>
-					<!-- It stays on the quote and on the order converting it makes; only «Duplicar» drops it. -->
 					{#if quote.inactiveProductIds.includes(item.product_id)}
 						<span class="meta">Producto inactivo</span>
 					{/if}
@@ -227,7 +218,6 @@
 		display: block;
 	}
 
-	/* As on the order detail: sticks to the bottom of the scrolling body, above the bottom bar. */
 	.copy-notice {
 		position: sticky;
 		bottom: 0;

@@ -3,7 +3,6 @@ import { expect, test, vi } from 'vitest';
 import type { ListedProduct } from '$lib/server/services/products';
 import Page from './+page.svelte';
 
-// The list reads «guardado» from the URL the form's redirect leaves.
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/productos') } }));
 vi.mock('$app/state', () => state);
 
@@ -25,7 +24,6 @@ const product: ListedProduct = {
 
 function listOf(products: ListedProduct[], canEdit: boolean): string {
 	const data = { products, filters: { search: '' }, canEdit };
-	// Svelte's hydration markers out, so the markup reads as written.
 	return render(Page, { props: { data } as never }).body.replaceAll(/<!--[^>]*-->/g, '');
 }
 
@@ -37,7 +35,6 @@ test('a product with a page gets the external-link icon after its name, for ever
 		const body = listOf([product], canEdit);
 		expect(body).toMatch(PAGE_LINK);
 		expect(body).toContain('/icons.svg#external-link');
-		// After the name, before the ℹ and the «Inactivo» badge.
 		const [name, link, info, badge] = [
 			body.indexOf('Silla Tiffany dorada<'),
 			body.search(PAGE_LINK),

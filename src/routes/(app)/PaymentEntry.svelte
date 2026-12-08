@@ -35,42 +35,24 @@
 	import type { MoneySource, MoneyStatement } from '$lib/server/services/order-money';
 	import type { PayableCarrier } from '$lib/server/services/orders';
 
-	// The payment entry of an order, of a cuenta de cobro and of Despachos: a sheet over it, its own
-	// screen, closed by ✕ back to it. What's typed is read off the form; Concepto and Método decide which fields
-	// show. Only a deposit return over the deposit held, or a retention over its side, blocks; other
-	// amounts the confirmation warns over, and it says the payment can't be corrected afterward.
 	type Props = {
 		lead: string;
-		/** Why a concept isn't offered, under Concepto. */
 		conceptNote?: string;
 		closeHref: string;
-		/** The first one starts picked. */
 		concepts: readonly OrderPaymentConcept[];
-		/** Despachos' entry takes only cash and transfers. */
 		methods?: readonly PaymentMethod[];
 		initialMethod?: PaymentMethod;
-		/** What a method means for whoever records it, under Método. */
 		methodHintOf?: (method: PaymentMethod) => string | undefined;
-		/** Why the concepts on offer are fewer, under Concepto. */
 		notice?: string;
-		/** Saving needs signal: nothing is kept on the phone to send later. */
 		isOffline?: boolean;
 		notesPlaceholder?: string;
 		clientName: string;
 		clientBankAccount?: string | null;
 		carriers?: PayableCarrier[];
-		/** «Fecha»'s latest day. It starts empty: whoever records the money types the day it moved. */
 		today: string;
 		form: { message?: string; errors?: Record<string, string> } | null | undefined;
-		/**
-		 * The statement's word on each offered concept: what Valor starts at (picking another fills it
-		 * again), the limit the confirmation warns over (a deposit return's refuses), and what a
-		 * retaining concept's sides can keep.
-		 */
 		money: Partial<MoneyStatement['concepts']>;
-		/** Why Valor can't be changed from what it starts at under a concept. */
 		amountLockNoteOf?: (concept: OrderPaymentConcept) => string | undefined;
-		/** The order's active incidents, which a «Cobro por novedad» charges for. */
 		activeIncidents?: ActiveIncident[];
 	};
 
@@ -105,7 +87,6 @@
 	const isFee = $derived('CANCELLATION_FEE' === concept);
 	const isDamageCharge = $derived('DAMAGE_CHARGE' === concept);
 	const feeSource = $derived(typed('fee_source', 'NEW') as FeeSource);
-	// Kept from the deposit, no money changes hands: no method.
 	const isRetained = $derived(isDamageCharge && 'DEPOSIT' === feeSource);
 	const sources: readonly FeeSource[] = $derived(
 		isDamageCharge ? DAMAGE_CHARGE_SOURCES : FEE_SOURCES
@@ -122,13 +103,10 @@
 	const overLimitMessage = $derived(
 		null !== limit && amount > limit ? (conceptMoney?.overLimitMessage ?? null) : null
 	);
-	// Giving back more than the deposit held is refused, as the service does; over any other limit
-	// only warns: the confirmation says so, and saving goes on.
 	const isDepositReturn = $derived('DEPOSIT_REFUND' === concept);
 	const overHeldMessage = $derived(isDepositReturn ? overLimitMessage : null);
 	const warning = $derived(isDepositReturn ? null : overLimitMessage);
 	const depositKept = $derived(money.DAMAGE_CHARGE?.sources.DEPOSIT.cap ?? 0);
-	// What the side a fee or a damage charge is kept from holds: over it, the service refuses.
 	const source = $derived.by((): MoneySource | undefined => {
 		if (isFee) {
 			return 'NEW' === feeSource ? undefined : money.CANCELLATION_FEE?.sources[feeSource];
@@ -137,7 +115,6 @@
 	});
 	const overSource = $derived(undefined !== source && amount > source.cap ? source.message : null);
 
-	// «6 × Silla Tiffany dorada · Perdido · Responsable: Cliente», each active incident in turn.
 	function describeIncident(incident: ActiveIncident): string {
 		const items = incident.items.map(
 			(item) => `${item.qty} × ${item.name} · ${INCIDENT_OUTCOME_LABELS[item.outcome]}`
@@ -149,8 +126,6 @@
 		`${1 < activeIncidents.length ? 'Novedades activas' : 'Novedad activa'}: ${activeIncidents.map(describeIncident).join('; ')}.`
 	);
 
-	// A refund goes to the client's account, a carrier payment to the carrier's. A deposit going back
-	// may leave it blank: the client may not have given one.
 	const savedAccount = $derived(isCarrierPayment ? carrier.bankAccount : clientBankAccount);
 	const accountField = $derived(bankAccountField(isInflow, concept));
 	const accountHint = $derived.by(() => {
@@ -180,8 +155,6 @@
 
 	let isConfirmOpen = $state(false);
 
-	// The fields are checked before asking, since the dialog covers them; the dialog reads them as
-	// they are now, a pre-filled field included.
 	function askToConfirm(event: MouseEvent) {
 		const paymentForm = (event.currentTarget as HTMLButtonElement).form;
 		if (paymentForm?.reportValidity()) {
@@ -190,7 +163,6 @@
 		}
 	}
 
-	// A failed save keeps what was typed; the dialog closes once the server answers.
 	const keepValues: SubmitFunction = () => {
 		return async ({ update }) => {
 			await update({ reset: false });
@@ -235,7 +207,6 @@
 				<Notice tone="info">{incidentsNotice}</Notice>
 			{/if}
 
-			<!-- New money, or kept from what the order holds: then a refund from that side goes with it. -->
 			{#if isFee || isDamageCharge}
 				<Choice
 					legend="¿De dónde sale?"
@@ -257,7 +228,6 @@
 			{/if}
 
 			{#if isCarrierPayment && 1 < carriers.length}
-				<!-- Each carrier on its own line: its trip and its name. -->
 				<Choice legend="¿A cuál transportador?" layout="stack">
 					{#each carriers as option (option.trip)}
 						<Chip
@@ -291,14 +261,12 @@
 				</Field>
 			{/if}
 
-			<!-- Picking another carrier, or another concept, fills these again from its contact. -->
 			{#if isCarrierPayment}
 				<Field label="Pagado a" id="payee" error={errorOf('payee')}>
 					<Input id="payee" name="payee" value={carrier.name} required />
 				</Field>
 			{/if}
 
-			<!-- The bank an inflow came into, optional; the account an outflow was paid to, pre-filled. -->
 			{#if 'TRANSFER' === method && !isRetained}
 				<Field
 					label={accountField.label}

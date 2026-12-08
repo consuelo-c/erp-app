@@ -1,9 +1,3 @@
--- Default settings, 2026 and 2027 Colombian holidays, the contacts' etiquetas and the help's first
--- draft included. Not sample data: production needs them too. deploy.yml applies this file on
--- every deploy, and `npm run db:seed` loads it into the local D1. Idempotent: an existing key is
--- left as is, so an edit made in the app survives every deploy. Writes no events row and creates
--- no logins (phase 3's Worker creates admin).
--- Every value must pass its Zod schema in src/lib/settings.ts; settings-defaults.test.ts checks it.
 INSERT INTO settings (key, value, created_at, created_by, updated_at, updated_by)
 SELECT column1, column2, unixepoch(), 'system', unixepoch(), 'system'
 FROM (VALUES

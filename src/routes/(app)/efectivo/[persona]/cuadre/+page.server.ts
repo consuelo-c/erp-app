@@ -6,7 +6,6 @@ import { getDb } from '$lib/server/platform';
 import { getPersonWithTab, recordCount } from '$lib/server/services/cash-handovers';
 import type { Actions, PageServerLoad } from './$types';
 
-// «Cuadrar»: the drawer counts the person's cash; their envelope then starts again from it.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.countsCash);
 	const person = await getPersonWithTab(getDb(platform), params.persona, locals.user);
@@ -17,7 +16,6 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 };
 
 export const actions: Actions = {
-	// Saved, back on the person's page, which now opens on the cuadre.
 	default: async ({ locals, params, platform, request }) => {
 		requireRole(locals.user, POLICIES.countsCash);
 		const formData = await request.formData();

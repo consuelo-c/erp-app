@@ -7,8 +7,6 @@
 	import { DEDUCTION_LABELS, EARNING_LABELS } from '$lib/labels';
 	import type { PageProps } from './$types';
 
-	// Outside the app's shell: the landscape half-letter sheet the worker signs, and what prints is
-	// the sheet, as it's seen.
 	let { data }: PageProps = $props();
 
 	const { draft, payment, company, periodStart, periodEnd } = $derived(data.receipt);
@@ -19,7 +17,6 @@
 		})}`
 	);
 
-	// Hours rows carry the hours log's value; the rest count days. The bonus is only an amount.
 	function formatQuantity(qty: number | null, derivedQty: number | null): string {
 		if (null === qty) {
 			return '';
@@ -84,8 +81,6 @@
 			</div>
 		</div>
 
-		<!-- Each column ends on its spacer and its closing part, so the signature rises into the room
-		the short deductions column leaves instead of being pushed past the half sheet. -->
 		<div class="print-band print-body">
 			<div class="print-column">
 				<table class="print-table">
@@ -210,7 +205,6 @@
 		color: var(--text-secondary);
 	}
 
-	/* In the sheet's margin: it never takes a row. */
 	.print-page {
 		position: absolute;
 		right: 26px;
@@ -228,7 +222,6 @@
 		max-width: 240px;
 	}
 
-	/* The tables' band takes the sheet's remaining height; its columns stretch to it. */
 	.print-body {
 		flex: 1;
 		align-items: stretch;
@@ -308,7 +301,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* Only the room left over: it shrinks to nothing before the closing part moves. */
 	.print-spacer {
 		flex: 1 1 0;
 		min-height: 0;
@@ -319,7 +311,6 @@
 		font-size: var(--print-md);
 	}
 
-	/* The signature line is never sacrificed for space. */
 	.signature {
 		width: 100%;
 		padding-top: var(--space-2);

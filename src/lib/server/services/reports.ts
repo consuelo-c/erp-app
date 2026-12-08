@@ -1,6 +1,3 @@
-// Reportes: read-only views over what the other modules recorded. Nothing here writes a row or an
-// Event; each reader checks its roles and parses its filters like any other list.
-
 import { z } from 'zod';
 import { resolve } from '$app/paths';
 import { addDays, getDayStartInstant, getMonthRange, getTodaysDate } from '$lib/datetime';
@@ -15,7 +12,6 @@ import { HELD_LINES_SQL } from './inventory';
 import { DAMAGE_CHARGED_SQL } from './order-money';
 import type { OrderStatus } from './orders';
 
-/** Every `events.entity_type` the app writes: Auditoría's «Registro». */
 export const EVENT_ENTITY_TYPES = [
 	'ORDER',
 	'QUOTE',
@@ -36,7 +32,6 @@ export const EVENT_ENTITY_TYPES = [
 
 export type EventEntityType = (typeof EVENT_ENTITY_TYPES)[number];
 
-/** The `events.action` values Auditoría's «Acción» offers, each with a Spanish label. */
 export const EVENT_ACTIONS = [
 	'CREATED',
 	'EDITED',
@@ -57,10 +52,8 @@ export const EVENT_ACTIONS = [
 
 export type EventAction = (typeof EVENT_ACTIONS)[number];
 
-/** A page of Auditoría: it never loads the whole log. */
 export const AUDIT_LOG_PAGE_SIZE = 20;
 
-// Every filter optional and exact; an unreadable value is «all», a page past the last the last.
 const auditLogSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
@@ -74,7 +67,6 @@ export type AuditLogFilters = z.output<typeof auditLogSchema>;
 
 type FieldValue = string | number | null;
 
-/** One changed field, with its raw column name and stored values; null where it had none. */
 export type FieldChange = { column: string; before: FieldValue; after: FieldValue };
 
 export type RecordLink = { href: string; label: string };
@@ -83,7 +75,6 @@ export type AuditEvent = {
 	id: number;
 	createdAt: number;
 	username: string;
-	/** Raw: one of `EVENT_ENTITY_TYPES` in practice, shown raw when it has no label. */
 	entityType: string;
 	entityId: number | null;
 	entityKey: string | null;
@@ -92,23 +83,19 @@ export type AuditEvent = {
 	reason: string | null;
 	ip: string | null;
 	userAgent: string | null;
-	/** The record's page, or null when its type has none: «sin página». */
 	link: RecordLink | null;
 };
 
-/** The filters come back parsed, `page` clamped: what the screen shows as chosen is what was applied. */
 export type AuditLog = {
 	events: AuditEvent[];
 	total: number;
 	pageCount: number;
 	filters: AuditLogFilters;
-	/** Every username in the log, sorted: deleted, renamed and mistyped ones too. */
 	usernames: string[];
 };
 
 type Clause = { sql: string; params: (string | number)[] };
 
-// Each Bogotá day runs from its midnight to the next one's, so `to` is inclusive.
 function auditLogClauses({ from, to, username, entityType, action }: AuditLogFilters): Clause[] {
 	const candidates: (Clause | null)[] = [
 		from ? { sql: 'created_at >= ?', params: [getDayStartInstant(from)] } : null,
@@ -120,7 +107,6 @@ function auditLogClauses({ from, to, username, entityType, action }: AuditLogFil
 	return candidates.filter((clause) => null !== clause);
 }
 
-// The record's readable name, read in the same query where it costs one lookup by primary key.
 const RECORD_NAME_SQL = `case entity_type
 	when 'CONTACT' then (select full_name from contacts where id = events.entity_id)
 	when 'PRODUCT' then (select name from products where id = events.entity_id)
@@ -129,8 +115,6 @@ const RECORD_NAME_SQL = `case entity_type
 		join contacts on contacts.id = employees.contact_id where employees.id = events.entity_id)
 	end`;
 
-// Only the types with a page of their own, each with what its label puts before the id; null
-// labels it by the name read with it. A cash movement opens over the book, not on a page of its own.
 const RECORD_PAGES = {
 	ORDER: ['/(app)/pedidos/[id]', '#'],
 	QUOTE: ['/(app)/cotizaciones/[id]', 'Cotización #'],
@@ -146,7 +130,6 @@ function hasRecordPage(type: string): type is keyof typeof RECORD_PAGES {
 	return type in RECORD_PAGES;
 }
 
-// A record whose row is gone, or whose name can't be read, still links under its plain id.
 function linkOf(row: EventRow): RecordLink | null {
 	if (!hasRecordPage(row.entity_type) || null === row.entity_id) {
 		return null;
@@ -161,7 +144,6 @@ function parseFields(json: string | null): Record<string, FieldValue> {
 	return null === json ? {} : eventFieldsSchema.parse(JSON.parse(json));
 }
 
-/** Each field either side names, in the order it was written; a side without it held null. */
 function diffEvent(beforeJson: string | null, afterJson: string | null): FieldChange[] {
 	const before = parseFields(beforeJson);
 	const after = parseFields(afterJson);
@@ -214,7 +196,6 @@ async function countEvents(db: D1Database, where: string, params: Clause['params
 	return count?.total ?? 0;
 }
 
-// Off the `actor_username` index alone, whatever the filters.
 async function listUsernames(db: D1Database): Promise<string[]> {
 	const { results } = await db
 		.prepare('select distinct actor_username as username from events order by actor_username')
@@ -222,7 +203,6 @@ async function listUsernames(db: D1Database): Promise<string[]> {
 	return results.map(({ username }) => username);
 }
 
-/** Auditoría: one page of the Event log, newest first, narrowed by every filter at once. */
 export async function getAuditLog(
 	db: D1Database,
 	input: unknown,
@@ -253,13 +233,11 @@ export async function getAuditLog(
 	};
 }
 
-// Missing or unreadable, an end is the report's default: Subalquiler's today, Alistar's week.
 const dateRangeSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date())
 });
 
-/** An order holding the product on its worst day, and how many it holds. */
 export type SubLendingOrder = {
 	id: number;
 	clientName: string;
@@ -268,14 +246,12 @@ export type SubLendingOrder = {
 	quantity: number;
 };
 
-/** A product the orders need more of than the company owns: `missing` = `held` − `owned`, on `worstDay`. */
 export type SubLendingProduct = {
 	productId: number;
 	name: string;
 	owned: number;
 	held: number;
 	missing: number;
-	/** The earliest day with the peak. */
 	worstDay: string;
 	orders: SubLendingOrder[];
 };
@@ -294,7 +270,6 @@ type HeldRow = {
 	quantity: number;
 };
 
-// One row per product, day and order holding it: the reserving rule is availability's own.
 const SUB_LENDING_SQL = `${HELD_LINES_SQL}
 	select held.day, held.product_id as productId, products.name, products.total_quantity as owned,
 		held.order_id as orderId, json_extract(orders.client_attributes, '$.name') as clientName,
@@ -307,7 +282,6 @@ const SUB_LENDING_SQL = `${HELD_LINES_SQL}
 
 type Day = { day: string; held: number; rows: HeldRow[] };
 
-// Rows come ordered by day, so a later day only wins with more held: the earliest peak stays.
 function findWorstDay(rows: HeldRow[]): Day {
 	const days = new Map<string, Day>();
 	for (const row of rows) {
@@ -345,10 +319,6 @@ function toShortProduct(rows: HeldRow[]): SubLendingProduct | null {
 	};
 }
 
-/**
- * Subalquiler: each product the reserving orders need more of than the company owns, on the
- * period's worst day for it, never a sum over days. Most missing first, then by name.
- */
 export async function getSubLending(
 	db: D1Database,
 	input: unknown,
@@ -357,7 +327,6 @@ export async function getSubLending(
 	requireRole(actor, POLICIES.orders);
 	const parsed = dateRangeSchema.parse(input ?? {});
 	const today = getTodaysDate();
-	// Hasta typed before Desde still means the days between them.
 	const [from, to] = [parsed.from ?? today, parsed.to ?? today].sort();
 	const { results } = await db.prepare(SUB_LENDING_SQL).bind(from, to, null).all<HeldRow>();
 	const byProduct = Map.groupBy(results, (row) => row.productId);
@@ -371,7 +340,6 @@ export async function getSubLending(
 	return { from, to, products };
 }
 
-/** An order needing a product on its delivery day, and how many. */
 export type ProductToReadyOrder = {
 	orderId: number;
 	clientName: string;
@@ -379,29 +347,24 @@ export type ProductToReadyOrder = {
 	qty: number;
 };
 
-/** A product and how many: a catalog one keyed by its id, an «Otro producto» by its typed name. */
 export type ProductToReady = { key: string; name: string; qty: number };
 
 export type ProductsToReady = {
 	from: string;
 	to: string;
-	/** The whole range's, by name. */
 	totals: ProductToReady[];
-	/** Each delivery day with something to ready, oldest first. */
 	days: {
 		date: string;
 		products: (ProductToReady & { orders: ProductToReadyOrder[] })[];
 	}[];
 };
 
-// Not yet delivered: what's still to be made ready. Later ones are out, and quotes hold nothing.
 const TO_READY_STATUSES = [
 	'CONFIRMED',
 	'PICKED',
 	'OUT_FOR_DELIVERY'
 ] as const satisfies OrderStatus[];
 
-// One row per line, by day, then by time (none last), then by order.
 const TO_READY_SQL = `select orders.delivery_date as date, orders.id as orderId,
 		json_extract(orders.client_attributes, '$.name') as clientName,
 		json_extract(orders.delivery_attributes, '$.time') as time,
@@ -424,7 +387,6 @@ function byFoldedName(first: { name: string }, second: { name: string }): number
 	return fold(first.name).localeCompare(fold(second.name), 'es');
 }
 
-// Each product's rows summed, its name its first line's; an order's two lines of it, one order.
 function groupProducts(rows: ToReadyRow[]) {
 	return [...Map.groupBy(rows, productKey)]
 		.map(([key, productRows]) => {
@@ -442,10 +404,6 @@ function groupProducts(rows: ToReadyRow[]) {
 		.sort(byFoldedName);
 }
 
-/**
- * Alistar: how many of each product the orders not yet delivered need, by delivery day, in a
- * range of Bogotá dates, both included; this week by default. Quantities only, never stock.
- */
 export async function getProductsToReady(
 	db: D1Database,
 	input: unknown,
@@ -453,9 +411,7 @@ export async function getProductsToReady(
 ): Promise<ProductsToReady> {
 	requireRole(actor, POLICIES.productsToReady);
 	const parsed = dateRangeSchema.parse(input ?? {});
-	// An empty end still opens the week: the report has no unbounded range, unlike the lists.
 	const week = getThisWeek();
-	// Hasta typed before Desde still means the days between them.
 	const [from, to] = [parsed.from ?? week.from, parsed.to ?? week.to].sort();
 	const { results } = await db.prepare(TO_READY_SQL).bind(from, to).all<ToReadyRow>();
 	const totals = groupProducts(results).map(({ key, name, qty }) => ({ key, name, qty }));
@@ -466,14 +422,11 @@ export async function getProductsToReady(
 	return { from, to, totals, days };
 }
 
-// Missing or unreadable, the period is the current Bogotá month.
 const profitAndLossSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date())
 });
 
-// Each line of the P&L and the concepts it sums: the page links each line to Caja
-// filtered by these, so the report and the book can't disagree on what a line holds.
 const PROFIT_AND_LOSS_CONCEPTS = {
 	collected: ['INSTALLMENT', 'INSTALLMENT_REFUND', 'CANCELLATION_FEE'],
 	otherIncome: ['OTHER_INCOME'],
@@ -485,40 +438,28 @@ const PROFIT_AND_LOSS_CONCEPTS = {
 	other: ['OTHER_EXPENSE']
 } as const satisfies Record<string, readonly CashConcept[]>;
 
-/** A line's net by movement date, offsets included, and the concepts it sums. */
 export type ProfitAndLossLine = { amount: number; concepts: CashConcept[] };
 
 export type ProfitAndLoss = {
 	from: string;
 	to: string;
 	income: {
-		/** Recaudado: deposits never in it. */
 		collected: ProfitAndLossLine;
 		otherIncome: ProfitAndLossLine;
-		/** Cobrado por novedades, and how many orders it came from. */
 		damageCharges: ProfitAndLossLine & { orderCount: number };
 		total: number;
 	};
-	/** Every amount negative, or zero. */
 	expenses: {
 		transport: ProfitAndLossLine & { transportExpenses: number; carrierPayments: number };
 		supplies: ProfitAndLossLine;
-		/** Nómina, and how many payroll weeks it pays. */
 		salaries: ProfitAndLossLine & { weekCount: number };
 		rent: ProfitAndLossLine;
 		other: ProfitAndLossLine;
 		total: number;
 	};
-	/** Income plus expenses: only money that came in or went out, so it matches Caja. */
 	result: number;
-	/** Vendido: orders delivered in the period, cancelled ones left out, paid or not. */
 	sold: { count: number; rental: number; transport: number; total: number };
-	/**
-	 * Pérdidas: what incidents reported in the period cost, at today's Costo de reposición, whoever
-	 * is responsible. Never in the result: replacing a product is a Gasto when it's paid.
-	 */
 	losses: {
-		/** Most costly first; a product with no cost («sin costo») has `cost: null` and adds nothing. */
 		products: {
 			productId: number;
 			name: string;
@@ -527,27 +468,21 @@ export type ProfitAndLoss = {
 			total: number;
 		}[];
 		total: number;
-		/** How many of the products have no replacement cost. */
 		withoutCost: number;
 	};
-	/** Sin cobrar: per order, its client-responsible losses less its damage charges of all time. */
 	uncollected: {
 		orders: {
 			orderId: number;
 			clientName: string;
 			loss: number;
 			charged: number;
-			/** Never below zero: charging more than the loss leaves nothing to collect. */
 			uncollected: number;
 		}[];
 		total: number;
-		/** How many orders still have something to collect. */
 		orderCount: number;
 	};
 };
 
-// Deposits and their refunds are never read: a retention paired with a fee or a damage charge
-// already nets inside that concept's own movements.
 const READ_CONCEPTS = Object.values(PROFIT_AND_LOSS_CONCEPTS).flat();
 
 async function sumByConcept(db: D1Database, from: string, to: string) {
@@ -563,8 +498,6 @@ async function sumByConcept(db: D1Database, from: string, to: string) {
 	return (concept: CashConcept) => sums.get(concept) ?? 0;
 }
 
-// The links whose movements of `concept` in the period don't cancel out: a charge or a payroll
-// run offset in full paid nothing.
 const NET_LINKS_SQL = `select entity_id from cash_movements
 	where concept = ? and movement_date between ? and ?
 	group by entity_id having sum(amount) <> 0`;
@@ -577,7 +510,6 @@ async function countDamagedOrders(db: D1Database, from: string, to: string): Pro
 	return row?.total ?? 0;
 }
 
-// A week's runs are one per employee: the sub-line counts weeks, not people.
 async function countPayrollWeeks(db: D1Database, from: string, to: string): Promise<number> {
 	const row = await db
 		.prepare(
@@ -601,8 +533,6 @@ async function sumSold(db: D1Database, from: string, to: string): Promise<Profit
 	return row ?? { count: 0, rental: 0, transport: 0, total: 0 };
 }
 
-// Each unit gone (lost or unrecoverable) in an active incident reported in the period, bound to
-// ?1 and ?2, the period's first instant and the next day's. Recoverable units never count.
 const LOST_UNITS_SQL = `select incidents.order_id, incidents.responsible_party,
 		json_extract(item.value, '$.product_id') as product_id, json_extract(item.value, '$.qty') as qty
 	from incidents, json_each(incidents.incident_items) as item
@@ -698,11 +628,6 @@ function expensesOf(sumOf: SumOf, payrollWeeks: number): ProfitAndLoss['expenses
 	return { ...lines, total: totalOf(lines) };
 }
 
-/**
- * Pérdidas y ganancias: what came in and went out in the period, on cash and by movement date so
- * it matches Caja, and apart from the result, what was sold for events in it and what
- * incidents cost.
- */
 export async function getProfitAndLoss(
 	db: D1Database,
 	input: unknown,

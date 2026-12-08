@@ -28,8 +28,6 @@
 
 	<UnsavedChangesGuard form="login" />
 
-	<!-- After a failed submit the form comes back with what was chosen, the password excepted.
-	     The submit button sits after the form and reaches this form through its `form` attribute. -->
 	<form id="login" class="form-stack" method="POST" use:enhance>
 		{#if form?.message}
 			<Notice tone="error">{form.message}</Notice>

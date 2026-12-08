@@ -8,9 +8,6 @@ import { getQuoteConversion } from '$lib/server/services/quotes';
 import { readPostedJson } from '$lib/server/posted-json';
 import type { Actions, PageServerLoad } from './$types';
 
-// An order is born only from a quote: `?cotizacion=12` is «Convertir en pedido», the form filled
-// from quote #12, and nothing is written until «Guardar pedido». No quote, an unknown one, or one
-// that's expired or converted shows why, and no form.
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.orders);
 	const db = getDb(platform);
@@ -41,8 +38,6 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, result);
 		}
-		// To the new order's detail, with the saved notice and the new order's reminder that its
-		// amounts aren't payments: they're recorded from there.
 		redirect(303, `${resolve('/(app)/pedidos/[id]', { id: String(result.id) })}?guardado=nuevo`);
 	}
 };

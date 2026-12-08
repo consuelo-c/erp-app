@@ -11,7 +11,6 @@
 	let { data, form }: PageProps = $props();
 
 	let isAddNoteOpen = $state(false);
-	// Only a refused save fills the product form back in; a nota's dialog answers on its own.
 	const saveResult = $derived(form && 'values' in form && form.values ? form : null);
 </script>
 
@@ -21,7 +20,6 @@
 
 <Screen>
 	{#snippet header()}
-		<!-- Back where it's listed: its group's variants, or the list. -->
 		<ScreenHeader title="Editar producto" backHref={resolve('/productos')}>
 			{#snippet actions()}
 				<ActionMenu

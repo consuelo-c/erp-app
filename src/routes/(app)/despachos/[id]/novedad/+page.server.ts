@@ -8,7 +8,6 @@ import { reportIncident } from '$lib/server/services/incidents';
 import { getOrderDetail } from '$lib/server/services/orders';
 import type { Actions, PageServerLoad } from './$types';
 
-// The incident report: the order's lines to pick from, open to every role.
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
 	const db = getDb(platform);
@@ -20,7 +19,6 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 };
 
 export const actions: Actions = {
-	// Saved, it goes back to the operational detail, on the day it was opened from.
 	default: async ({ locals, params, platform, request, url }) => {
 		requireRole(locals.user, POLICIES.anyLogin);
 		const db = getDb(platform);
