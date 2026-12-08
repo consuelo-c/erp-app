@@ -21,16 +21,16 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         run: npm ci
       - run: npm run verify
-      - id: lockfile
+      - id: lockfile-diff
         run: |
           if git diff --quiet origin/main...HEAD -- package-lock.json; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "has-changes=false" >> "$GITHUB_OUTPUT"
           else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "has-changes=true" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.lockfile.outputs.changed == 'true'
-        run: npx vitest run
-      - if: steps.lockfile.outputs.changed == 'true'
+      - if: steps.lockfile-diff.outputs.has-changes == 'true'
+        run: npm run test
+      - if: steps.lockfile-diff.outputs.has-changes == 'true'
         run: npm run lint
-      - if: steps.lockfile.outputs.changed == 'true'
+      - if: steps.lockfile-diff.outputs.has-changes == 'true'
         run: npm run typecheck
