@@ -1,5 +1,6 @@
 import { formatBalance } from '$lib/format';
 import type { FeeSource, OrderPaymentConcept } from '$lib/orders';
+import { IN_IDS_SQL } from '../query';
 import type { OrderStatus } from './orders';
 
 export const INSTALLMENT_CONCEPTS_SQL = `('INSTALLMENT', 'INSTALLMENT_REFUND')`;
@@ -37,7 +38,7 @@ const MONEY_FIGURES_SQL = `select order_total as orderTotal, ${NET_INSTALLMENTS_
 	${DEPOSIT_RECEIVED_SQL} as depositReceived,
 	${DAMAGE_CHARGED_SQL} as damageCharged, status, receivable_id as receivableId,
 	has_incident as hasIncident, id as orderId
-	from orders where id in (select value from json_each(?))`;
+	from orders where id ${IN_IDS_SQL}`;
 
 type FiguresRow = Omit<MoneyFigures, 'hasIncident'> & { hasIncident: number; orderId: number };
 

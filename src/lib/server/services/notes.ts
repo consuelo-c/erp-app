@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { POLICIES, type Policy } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
+import { IN_IDS_SQL } from '../query';
 import { invalid, messageRefusal, type SaveResult } from '../result';
 
 export const NOTE_SUBJECTS = {
@@ -161,7 +162,7 @@ export async function readNotesOf(
 ): Promise<Map<number, Note[]>> {
 	const { results } = await db
 		.prepare(
-			`${NOTE_SELECT} where entity_type = ? and entity_id in (select value from json_each(?))
+			`${NOTE_SELECT} where entity_type = ? and entity_id ${IN_IDS_SQL}
 			order by created_at desc, id desc`
 		)
 		.bind(subject, JSON.stringify(ids))

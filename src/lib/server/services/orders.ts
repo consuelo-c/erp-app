@@ -22,7 +22,14 @@ import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
 import { describeOrderEdit, type OrderChange } from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { foldedSql, optional, paginate, searchTextSchema, withThisWeek } from '../query';
+import {
+	foldedSql,
+	IN_IDS_SQL,
+	optional,
+	paginate,
+	searchTextSchema,
+	withThisWeek
+} from '../query';
 import { filterTimelineForActor } from '../timeline';
 import {
 	isRetentionPair,
@@ -1090,14 +1097,12 @@ export const MODIFIED_AFTER_STAGING_AT = `(select edit.created_at from events ed
 		and picked.action = 'STATUS_CHANGED' and json_extract(picked.after, '$.status') = 'PICKED')
 	order by edit.id desc limit 1)`;
 
-const IN_ORDER_IDS = 'in (select value from json_each(?))';
-
 async function findModifiedAfterStagingAt(
 	db: D1Database,
 	orderIds: number[]
 ): Promise<Map<number, number | null>> {
 	const { results } = await db
-		.prepare(`select id, ${MODIFIED_AFTER_STAGING_AT} as at from orders where id ${IN_ORDER_IDS}`)
+		.prepare(`select id, ${MODIFIED_AFTER_STAGING_AT} as at from orders where id ${IN_IDS_SQL}`)
 		.bind(JSON.stringify(orderIds))
 		.all<{ id: number; at: number | null }>();
 	return new Map(results.map((row) => [row.id, row.at]));
@@ -1118,7 +1123,7 @@ async function findExtensions(
 		.prepare(
 			`select id, status, delivery_date as deliveryDate, pickup_date as pickupDate,
 			json_extract(attributes, '$.parent_order_id') as parentId from orders
-			where json_extract(attributes, '$.parent_order_id') ${IN_ORDER_IDS} order by id`
+			where json_extract(attributes, '$.parent_order_id') ${IN_IDS_SQL} order by id`
 		)
 		.bind(JSON.stringify(orderIds))
 		.all<Extension & { parentId: number }>();
@@ -1210,7 +1215,7 @@ async function findPayments(
 			`select id, movement_date, concept, amount, payment_method,
 			json_extract(attributes, '$.other_method') as other_method, payee, receipt_number,
 			json_extract(attributes, '$.description') as description, entity_id as order_id
-			from cash_movements where entity_type = 'ORDER' and entity_id ${IN_ORDER_IDS}
+			from cash_movements where entity_type = 'ORDER' and entity_id ${IN_IDS_SQL}
 			order by movement_date, id`
 		)
 		.bind(JSON.stringify(orderIds))
@@ -1232,7 +1237,7 @@ async function findCancellations(
 			orders.id as orderId
 			from orders join events cancelled on cancelled.id = (select max(id) from events
 				where entity_type = 'ORDER' and entity_id = orders.id and action = 'CANCELLED')
-			where orders.id ${IN_ORDER_IDS} and 'CANCELLED' = orders.status`
+			where orders.id ${IN_IDS_SQL} and 'CANCELLED' = orders.status`
 		)
 		.bind(JSON.stringify(orderIds))
 		.all<Cancellation & { orderId: number }>();
@@ -1271,10 +1276,15 @@ export async function getOrderDetail(
 
 export async function getOrderDetails(
 	db: D1Database,
-	ids: number[],
+	orderIds: unknown,
 	actor: Actor | null
 ): Promise<Map<number, OrderDetail>> {
 	requireRole(actor, POLICIES.anyLogin);
+	const parsedIds = z.array(orderIdSchema).safeParse(orderIds);
+	if (!parsedIds.success) {
+		return new Map();
+	}
+	const ids = parsedIds.data;
 	const [details, notes] = await Promise.all([
 		readPrintedDetails(db, ids, actor),
 		readNotesOf(db, { subject: 'ORDER', ids }, actor)
@@ -1296,7 +1306,7 @@ async function readPrintedDetail(
 
 async function findRows(db: D1Database, orderIds: number[]): Promise<OrderRow[]> {
 	const { results } = await db
-		.prepare(`${SELECT_ORDER} where id ${IN_ORDER_IDS}`)
+		.prepare(`${SELECT_ORDER} where id ${IN_IDS_SQL}`)
 		.bind(JSON.stringify(orderIds))
 		.all<OrderRow>();
 	return results;
