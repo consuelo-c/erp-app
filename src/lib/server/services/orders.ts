@@ -25,6 +25,7 @@ import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from 
 import {
 	foldedSql,
 	IN_IDS_SQL,
+	listWhere,
 	optional,
 	paginate,
 	searchTextSchema,
@@ -51,7 +52,13 @@ import {
 import { queryAvailability, type Availability } from './inventory';
 import { firstNoteStatements, hasNotesSql, noteStatements, readNotesOf, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
-import { listTransporters, readBankAccount, searchClause, type Transporter } from './contacts';
+import {
+	documentNumberClause,
+	listTransporters,
+	readBankAccount,
+	searchClause,
+	type Transporter
+} from './contacts';
 import {
 	blankable,
 	clientAttributesSchema,
@@ -988,7 +995,8 @@ function listClauses(filters: OrderFilters): Clause[] {
 			: searchClause(filters.text, {
 					textSql: FOLDED_NAME_SQL,
 					phoneSql: "json_extract(client_attributes, '$.phone')",
-					whatsappSql: "json_extract(client_attributes, '$.whatsapp')"
+					whatsappSql: "json_extract(client_attributes, '$.whatsapp')",
+					idSql: 'id'
 				});
 	return [...set, search].filter((clause) => null !== clause);
 }
@@ -1028,9 +1036,10 @@ export async function listOrders(
 ): Promise<OrderPage> {
 	requireRole(actor, POLICIES.orders);
 	const parsed = listSchema.parse(withThisWeek(input));
-	const clauses = listClauses(parsed);
-	const where = clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1';
-	const params = clauses.flatMap((clause) => clause.params);
+	const { where, params } = listWhere(
+		listClauses(parsed),
+		undefined === parsed.text ? null : documentNumberClause(parsed.text, 'id')
+	);
 	const count = await db
 		.prepare(`select count(*) as total from orders where ${where}`)
 		.bind(...params)

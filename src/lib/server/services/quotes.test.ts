@@ -518,6 +518,23 @@ test("the text filter is the order list's: a name in another word order, or thre
 	expect(await listIds({ text: 'betancur', page: '1' })).toEqual([converted]);
 });
 
+test('a typed number finds its quote, OR-ed with the phones holding it, whatever the dates', async () => {
+	fixture.database.exec("delete from sqlite_sequence where name = 'quotes'");
+	fixture.database.exec("insert into sqlite_sequence (name, seq) values ('quotes', 603)");
+	const atNumber = await fixture.quote(quote1043);
+	expect(atNumber).toBe(604);
+	const postobon = await fixture.quote({
+		...quote1043,
+		client_id: POSTOBON,
+		client_name: 'Postobón S.A.'
+	});
+	expect(await listIds({ text: '604' })).toEqual([postobon, atNumber]);
+	expect(await listIds({ text: '#604' })).toEqual([atNumber]);
+	expect(await listIds({ text: '#604', from: '2027-01-01' })).toEqual([atNumber]);
+	expect(await listIds({ text: '605', from: '2027-01-01' })).toEqual([postobon]);
+	expect(await listIds({ text: '604', from: '2027-01-01' })).toEqual([atNumber]);
+});
+
 test("letters also find the snapshot's username, without the @ and ignoring case", async () => {
 	const { converted } = await createThreeStates({ whatsapp: 'LuzMarinaR' });
 	expect(await listIds({ text: 'luzma' })).toEqual([converted]);

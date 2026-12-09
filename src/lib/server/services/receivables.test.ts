@@ -608,6 +608,25 @@ test('?texto= finds the contact by a name in another word order, or digits of th
 	expect(await listIds({ text: 'Betancur' })).toEqual([]);
 });
 
+function startIdsAfter(table: string, seq: number): void {
+	database.exec(`delete from sqlite_sequence where name = '${table}'`);
+	database.exec(`insert into sqlite_sequence (name, seq) values ('${table}', ${seq})`);
+}
+
+test('?texto= with a number finds the cuenta with that Nº, whatever the chips; never by a billed order', async () => {
+	startIdsAfter('receivables', 776);
+	startIdsAfter('orders', 899);
+	const { postobon, luzMarina } = await issuedForTwoClients();
+	expect([postobon, luzMarina]).toEqual([777, 778]);
+	expect(await listIds({ text: '777' })).toEqual([luzMarina, postobon]);
+	expect(await listIds({ text: '#777' })).toEqual([postobon]);
+	await paid(postobon, { amount: '$500.000' });
+	expect(await listIds({ text: '#777', hasBalance: '1' })).toEqual([postobon]);
+	expect(await listIds({ text: '777', hasBalance: '1' })).toEqual([luzMarina, postobon]);
+	expect(await listIds({ text: '901' })).toEqual([]);
+	expect(await listIds({ text: '#900' })).toEqual([]);
+});
+
 test("?texto= with letters also finds the contact's username, without the @, ignoring case", async () => {
 	const { postobon } = await issuedForTwoClients();
 	await fixture.editContact(POSTOBON, { ...REAL_DOCUMENT, whatsapp: 'LuzMarinaR' });

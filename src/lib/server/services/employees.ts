@@ -3,7 +3,7 @@ import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
-import { containing } from '../query';
+import { containing, type Clause } from '../query';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import {
 	capitalizeName,
@@ -203,8 +203,6 @@ export type ContactCandidate = {
 };
 
 const CANDIDATES_SHOWN = 5;
-
-type Clause = { sql: string; params: string[] };
 
 function candidateClauses(search: string): Clause[] {
 	const text = containing(search);

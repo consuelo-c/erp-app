@@ -62,8 +62,8 @@
 		</div>
 	{:else}
 		<ListSearchForm
-			textLabel="Nombre, teléfono o usuario (WA)"
-			placeholder="Ej. Postobón o 576 5100"
+			textLabel="Nombre, teléfono, usuario (WA) o número"
+			placeholder="Ej. Postobón, 576 5100 o 604"
 			text={filters.text}
 			from={filters.from}
 			to={filters.to}
@@ -73,9 +73,9 @@
 		{#if 0 === data.quotes.length}
 			<div class="none">
 				<p>Ninguna cotización coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/cotizaciones')}?desde=&hasta="
-					>Ver todas</Button
-				>
+				<Button variant="secondary" inline href="{resolve('/cotizaciones')}?desde=&hasta=">
+					Ver todas
+				</Button>
 			</div>
 		{:else}
 			<div class="phone-only">
@@ -116,13 +116,14 @@
 				<tbody>
 					{#each data.quotes as quote (quote.id)}
 						<tr>
-							<td class="num"
-								><a
+							<td class="num">
+								<a
 									class="row-link"
 									href={resolve('/(app)/cotizaciones/[id]', { id: String(quote.id) })}
-									><b>{quote.id}</b></a
-								></td
-							>
+								>
+									<b>{quote.id}</b>
+								</a>
+							</td>
 							<td>{quote.clientName}</td>
 							{#if null === quote.eventDate}
 								<td class="nowrap secondary">Sin fecha</td>

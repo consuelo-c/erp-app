@@ -53,12 +53,12 @@
 
 {#snippet fields(prefix: string)}
 	<div class="filters">
-		<Field label="Nombre, teléfono o usuario (WA)" id="{prefix}texto">
+		<Field label="Nombre, teléfono, usuario (WA) o número" id="{prefix}texto">
 			<Input
 				id="{prefix}texto"
 				name="texto"
 				type="search"
-				placeholder="Ej. Postobón o 604 576"
+				placeholder="Ej. Postobón, 604 576 o 1250"
 				value={filters.text ?? ''}
 			/>
 		</Field>
@@ -117,9 +117,9 @@
 		{#if 0 === data.receivables.length}
 			<div class="none">
 				<p>Ninguna cuenta de cobro coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/cuentas-de-cobro')}?limpiar"
-					>Ver todas</Button
-				>
+				<Button variant="secondary" inline href="{resolve('/cuentas-de-cobro')}?limpiar">
+					Ver todas
+				</Button>
 			</div>
 		{:else}
 			<div class="phone-only">
@@ -159,13 +159,14 @@
 				<tbody>
 					{#each data.receivables as receivable (receivable.id)}
 						<tr>
-							<td class="num"
-								><a
+							<td class="num">
+								<a
 									class="row-link"
 									href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(receivable.id) })}
-									><b>{receivable.id}</b></a
-								></td
-							>
+								>
+									<b>{receivable.id}</b>
+								</a>
+							</td>
 							<td>{receivable.clientName}</td>
 							<td class="nowrap">{formatLongDay(receivable.issueDate)}</td>
 							<td class="num nowrap"><b>{formatPesos(receivable.total)}</b></td>

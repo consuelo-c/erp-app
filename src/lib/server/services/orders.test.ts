@@ -1011,7 +1011,7 @@ test('the filters combine, each over the order snapshot', async () => {
 	const [luzMarina, jorge, september] = await createThree();
 	await fixture.editContact(LUZ_MARINA, { full_name: 'Otro nombre', phone: '300 000 0000' });
 	expect(await listIds({ text: '442 88' })).toEqual([september, luzMarina]);
-	expect(await listIds({ text: '44' })).toHaveLength(3);
+	expect(await listIds({ text: '44' })).toEqual([]);
 	expect(await listIds({ text: 'BETANCUR' })).toEqual([jorge]);
 	expect(await listIds({ from: '2026-08-21', to: '2026-08-21' })).toEqual([jorge]);
 	expect(await listIds({ from: '2026-08-16' })).toEqual([september, jorge]);
@@ -1025,6 +1025,20 @@ test("letters also find the snapshot's username, without the @ and ignoring case
 	expect(await listIds({ text: 'luzma' })).toEqual([jorge]);
 	expect(await listIds({ text: '@LUZMA' })).toEqual([jorge]);
 	expect(await listIds({ text: '@luzmarinar betancur' })).toEqual([]);
+});
+
+test('a typed number finds its order, OR-ed with the phones holding it, whatever the other filters', async () => {
+	fixture.database.exec("insert into sqlite_sequence (name, seq) values ('orders', 441)");
+	const [atNumber, jorge, september] = await createThree();
+	expect(atNumber).toBe(442);
+	expect(await listIds({ text: '442' })).toEqual([september, atNumber]);
+	expect(await listIds({ text: '#442' })).toEqual([atNumber]);
+	expect(await listIds({ text: '#443' })).toEqual([jorge]);
+	expect(await listIds({ text: '443' })).toEqual([jorge]);
+	expect(await listIds({ text: '#443', from: '2026-09-01', hasIncident: '1' })).toEqual([jorge]);
+	expect(await listIds({ text: '443', from: '2026-09-01' })).toEqual([jorge]);
+	expect(await listIds({ text: '442', from: '2026-09-01' })).toEqual([september, atNumber]);
+	expect(await listIds({ text: '#9' })).toEqual([]);
 });
 
 test('incidents only is its own filter, in SQL', async () => {

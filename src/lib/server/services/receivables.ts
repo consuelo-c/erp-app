@@ -6,9 +6,14 @@ import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, type Diff } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
-import { optional, paginate, searchTextSchema } from '../query';
+import { listWhere, optional, paginate, searchTextSchema } from '../query';
 import { recordReceivableInstallments } from './cash';
-import { contactAttributesSchema, isAutoDocument, searchClause } from './contacts';
+import {
+	contactAttributesSchema,
+	documentNumberClause,
+	isAutoDocument,
+	searchClause
+} from './contacts';
 import { BALANCE_DUE_SQL, INSTALLMENT_CONCEPTS_SQL, NET_INSTALLMENTS_SQL } from './order-money';
 import { orderAttributesSchema, toPayment, type OrderPayment, type PaymentRow } from './orders';
 import { orderItemsSchema, readDiscount, type OrderItem } from './priced-documents';
@@ -647,12 +652,18 @@ export type ReceivablePage = {
 	filters: ReceivableFilters;
 };
 
-function listClauses(filters: ReceivableFilters) {
-	const search = undefined === filters.text ? null : searchClause(filters.text);
+const RECEIVABLE_ID_SQL = 'receivables.id';
+
+function whereOf(filters: ReceivableFilters) {
+	const search =
+		undefined === filters.text ? null : searchClause(filters.text, { idSql: RECEIVABLE_ID_SQL });
 	const pending = filters.hasBalance
 		? { sql: `(${RECEIVABLE_BALANCE_SQL}) > 0`, params: [] }
 		: null;
-	return [search, pending].filter((clause) => null !== clause);
+	return listWhere(
+		[search, pending].filter((clause) => null !== clause),
+		undefined === filters.text ? null : documentNumberClause(filters.text, RECEIVABLE_ID_SQL)
+	);
 }
 
 function toSummary(row: Omit<ReceivableSummary, 'isVoid'> & { isVoid: number }): ReceivableSummary {
@@ -666,9 +677,7 @@ export async function listReceivables(
 ): Promise<ReceivablePage> {
 	requireRole(actor, POLICIES.receivables);
 	const parsed = listSchema.parse(input ?? {});
-	const clauses = listClauses(parsed);
-	const where = clauses.map(({ sql }) => `(${sql})`).join(' and ') || '1';
-	const params = clauses.flatMap((clause) => clause.params);
+	const { where, params } = whereOf(parsed);
 	const source = `from receivables join contacts on contacts.id = receivables.client_id
 		where ${where}`;
 	const count = await db

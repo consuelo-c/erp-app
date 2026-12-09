@@ -63,8 +63,8 @@
 		</div>
 	{:else}
 		<ListSearchForm
-			textLabel="Nombre, teléfono o usuario (WA)"
-			placeholder="Ej. Restrepo o 310 442"
+			textLabel="Nombre, teléfono, usuario (WA) o número"
+			placeholder="Ej. Restrepo, 310 442 o 604"
 			text={filters.text}
 			from={filters.from}
 			to={filters.to}
@@ -83,9 +83,9 @@
 		{#if 0 === data.orders.length}
 			<div class="none">
 				<p>Ningún pedido coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/pedidos')}?desde=&hasta="
-					>Ver todos</Button
-				>
+				<Button variant="secondary" inline href="{resolve('/pedidos')}?desde=&hasta=">
+					Ver todos
+				</Button>
 			</div>
 		{:else}
 			<div class="phone-only">
@@ -124,11 +124,11 @@
 				<tbody>
 					{#each data.orders as order (order.id)}
 						<tr>
-							<td
-								><a class="row-link" href={resolve('/(app)/pedidos/[id]', { id: String(order.id) })}
-									><b>{order.id}</b></a
-								></td
-							>
+							<td>
+								<a class="row-link" href={resolve('/(app)/pedidos/[id]', { id: String(order.id) })}>
+									<b>{order.id}</b>
+								</a>
+							</td>
 							<td>{order.clientName}</td>
 							<td class="nowrap">{formatLongDay(order.eventDate)}</td>
 							<td>{@render badges(order)}</td>
