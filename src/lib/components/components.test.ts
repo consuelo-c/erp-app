@@ -170,3 +170,16 @@ test("ListSearchForm's text field is the clearable search input", () => {
 	);
 	expect(last).toMatch(/<button[^>]*type="button"[^>]*aria-label="Limpiar"/);
 });
+
+test('ListSearchForm marks the row with the text field so that field grows, and renders «Buscar» unhighlighted', () => {
+	const body = withoutComments(
+		render(ListSearchForm, { props: { dates: RANGE, text: { label: 'Nombre' } } }).body
+	);
+	expect(body).toMatch(
+		/<div class="search-form__row search-form__row--fields search-form__row--text[ "]/
+	);
+	expect(
+		searchFormOf({ dates: RANGE, fields: text('<select name="concepto"></select>') }).join('')
+	).not.toContain('search-form__row--text');
+	expect(body).not.toContain('search-form__submit--changed');
+});
