@@ -377,7 +377,7 @@
 				: 'Si lo borras, queda por acordar.'}
 		/>
 
-		<div class="quote__save">
+		<div class="screen__action">
 			<Button type="submit" disabled={isSaving}>Guardar cotización</Button>
 		</div>
 	</div>
@@ -402,10 +402,6 @@
 
 	.quote__notice {
 		margin-bottom: calc(-1 * var(--space-4));
-	}
-
-	.quote__save {
-		margin-top: var(--space-4);
 	}
 
 	.field-row {

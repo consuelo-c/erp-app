@@ -782,7 +782,7 @@
 			</div>
 		{/if}
 
-		<div class="order__save">
+		<div class="screen__action">
 			<Button type="submit" disabled={isSaving}>
 				{original ? 'Guardar extensión' : 'Guardar pedido'}
 			</Button>
@@ -835,10 +835,6 @@
 	}
 
 	.order__billed,
-	.order__save {
-		margin-top: var(--space-4);
-	}
-
 	.section-title {
 		margin: var(--space-4) 0 0;
 	}

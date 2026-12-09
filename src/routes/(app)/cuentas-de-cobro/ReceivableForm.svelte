@@ -58,9 +58,9 @@
 
 	{#if null === client.documentId}
 		<Notice tone="warning">
-			⚠ <a href={resolve('/(app)/contactos/[id]', { id: String(client.contactId) })}
-				>Este cliente no tiene cédula ni NIT</a
-			>: la cuenta de cobro sale sin documento.
+			⚠ <a href={resolve('/(app)/contactos/[id]', { id: String(client.contactId) })}>
+				Este cliente no tiene cédula ni NIT
+			</a>: la cuenta de cobro sale sin documento.
 		</Notice>
 	{/if}
 
@@ -113,7 +113,9 @@
 		<Notice tone="error">{message}</Notice>
 	{/if}
 
-	<Button type="submit">{submitLabel}</Button>
+	<div class="screen__action">
+		<Button type="submit">{submitLabel}</Button>
+	</div>
 </form>
 
 <style>
