@@ -8,7 +8,6 @@ import Field from './Field.svelte';
 import ListSearchForm from './ListSearchForm.svelte';
 import { withoutComments } from '$lib/test-html';
 import Modal from './Modal.svelte';
-import SearchButton from './SearchButton.svelte';
 import SearchInput from './SearchInput.svelte';
 
 const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
@@ -63,23 +62,6 @@ test('SearchInput shows a «Limpiar» ✕ button inside the field only while it 
 	expect(typed).toContain('href="/icons.svg#close"');
 	expect(empty).toMatch(/<input[^>]*type="search"/);
 	expect(empty).not.toContain('Limpiar');
-});
-
-test('SearchButton reads «Buscar» with a magnifying glass, marked applied with its count', () => {
-	const bodyOf = (props: { appliedCount: number; isExpanded?: boolean }) =>
-		withoutComments(render(SearchButton, { props }).body);
-	const plain = bodyOf({ appliedCount: 0 });
-	const applied = bodyOf({ appliedCount: 2 });
-	const shown = bodyOf({ appliedCount: 0, isExpanded: true });
-	expect(plain).toMatch(/<button[^>]*type="button"/);
-	expect(plain).toContain('href="/icons.svg#search"');
-	expect(plain).toMatch(/>\s*Buscar\s*<\/button>/);
-	expect(plain).not.toContain('search-button--applied');
-	expect(plain).not.toContain('aria-expanded');
-	expect(applied).toContain('search-button--applied');
-	expect(applied).toMatch(/Buscar \(2\)\s*<\/button>/);
-	expect(shown).toContain('aria-expanded="true"');
-	expect(shown).toMatch(/Ocultar búsqueda\s*<\/button>/);
 });
 
 test('ActionMenu: a «…» button, each action a row with its icon and full name, a disabled one disabled', () => {

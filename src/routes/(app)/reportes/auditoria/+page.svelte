@@ -3,11 +3,10 @@
 	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
+	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import SearchButton from '$lib/components/SearchButton.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import { formatInstantTime, formatLongDay, formatPeriod, getInstantDate } from '$lib/datetime';
 	import { EVENT_ACTION_LABELS, EVENT_ENTITY_TYPE_LABELS } from '$lib/labels';
@@ -20,18 +19,11 @@
 
 	const ACCESS_ACTIONS = new Set(['LOGIN', 'LOGIN_FAILED', 'LOGOUT']);
 
-	const appliedCount = $derived(
-		[filters.from || filters.to, filters.username, filters.entityType, filters.action].filter(
-			Boolean
-		).length
-	);
 	const countLabel = $derived(
 		`${data.total} ${1 === data.total ? 'registro' : 'registros'} · página ${filters.page} de ${data.pageCount}`
 	);
 	const period = $derived(describePeriod(filters.from, filters.to));
 	const clearHref = `${resolve('/reportes/auditoria')}?limpiar`;
-
-	let isFoldOpen = $state(false);
 
 	function describePeriod(from: string | undefined, to: string | undefined): string | undefined {
 		if (from && to) {
@@ -67,43 +59,31 @@
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
 		return `?${new URLSearchParams([...kept, ...turned])}`;
 	}
-
-	function submitOnChange(event: Event & { currentTarget: HTMLFormElement }) {
-		event.currentTarget.requestSubmit();
-	}
 </script>
 
 <svelte:head>
 	<title>Auditoría · Banquetes Consuelo C</title>
 </svelte:head>
 
-{#snippet fields(prefix: string)}
-	<div class="field-row">
-		<Field label="Desde" id="{prefix}desde">
-			<Input id="{prefix}desde" name="desde" type="date" value={filters.from ?? ''} />
-		</Field>
-		<Field label="Hasta" id="{prefix}hasta">
-			<Input id="{prefix}hasta" name="hasta" type="date" value={filters.to ?? ''} />
-		</Field>
-	</div>
-	<Field label="Usuario" id="{prefix}usuario">
-		<Select id="{prefix}usuario" name="usuario" value={filters.username ?? ''}>
+{#snippet fields()}
+	<Field label="Usuario" id="search-usuario">
+		<Select id="search-usuario" name="usuario" value={filters.username ?? ''}>
 			<option value="">Todos</option>
 			{#each data.usernames as username (username)}
 				<option value={username}>{username}</option>
 			{/each}
 		</Select>
 	</Field>
-	<Field label="Registro" id="{prefix}registro">
-		<Select id="{prefix}registro" name="registro" value={filters.entityType ?? ''}>
+	<Field label="Registro" id="search-registro">
+		<Select id="search-registro" name="registro" value={filters.entityType ?? ''}>
 			<option value="">Todos</option>
 			{#each Object.entries(EVENT_ENTITY_TYPE_LABELS) as [type, label] (type)}
 				<option value={type}>{label}</option>
 			{/each}
 		</Select>
 	</Field>
-	<Field label="Acción" id="{prefix}accion">
-		<Select id="{prefix}accion" name="accion" value={filters.action ?? ''}>
+	<Field label="Acción" id="search-accion">
+		<Select id="search-accion" name="accion" value={filters.action ?? ''}>
 			<option value="">Todas</option>
 			{#each Object.entries(EVENT_ACTION_LABELS) as [action, label] (action)}
 				<option value={action}>{label}</option>
@@ -117,9 +97,9 @@
 		<summary class="event__summary">
 			<span class="event__when">{formatWhen(event.createdAt)}</span>
 			<span class="event__user">{event.username}</span>
-			<span class="event__what"
-				><b>{entityLabel(event.entityType)}</b> · {actionLabel(event.action)}</span
-			>
+			<span class="event__what">
+				<b>{entityLabel(event.entityType)}</b> · {actionLabel(event.action)}
+			</span>
 			<span class="event__link">
 				{#if event.link}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the service builds it with resolve() -->
@@ -154,9 +134,9 @@
 							<span>IP</span><span><code>{event.ip ?? '—'}</code></span>
 						</li>
 						<li class="detail-list__row--plain">
-							<span>Navegador</span><span class="event__agent"
-								><code>{event.userAgent ?? '—'}</code></span
-							>
+							<span>Navegador</span><span class="event__agent">
+								<code>{event.userAgent ?? '—'}</code>
+							</span>
 						</li>
 					{/if}
 				</ul>
@@ -170,34 +150,7 @@
 		<ScreenHeader title="Auditoría" />
 	{/snippet}
 
-	<form
-		class="filters desktop-only"
-		method="GET"
-		data-sveltekit-keepfocus
-		data-sveltekit-noscroll
-		onchange={submitOnChange}
-	>
-		{@render fields('desktop-')}
-	</form>
-
-	<div class="phone-only">
-		<SearchButton
-			{appliedCount}
-			isExpanded={isFoldOpen}
-			onclick={() => (isFoldOpen = !isFoldOpen)}
-		/>
-		{#if isFoldOpen}
-			<form
-				class="form-stack filters-fold__form"
-				method="GET"
-				data-sveltekit-noscroll
-				onchange={submitOnChange}
-			>
-				{@render fields('phone-')}
-				<Button variant="secondary" size="sm" inline href={clearHref}>Limpiar filtros</Button>
-			</form>
-		{/if}
-	</div>
+	<ListSearchForm dates={{ from: filters.from, to: filters.to }} {fields} />
 
 	{#if 0 === data.events.length}
 		<div class="none">
@@ -208,9 +161,7 @@
 		<div class="count">
 			<p class="meta phone-only">{[period, countLabel].filter(Boolean).join(' · ')}</p>
 			<p class="meta desktop-only">{countLabel}</p>
-			<span class="desktop-only">
-				<Button variant="secondary" size="sm" inline href={clearHref}>Limpiar filtros</Button>
-			</span>
+			<Button variant="secondary" size="sm" inline href={clearHref}>Limpiar filtros</Button>
 		</div>
 
 		<div class="events">
@@ -234,20 +185,11 @@
 		display: none;
 	}
 
-	.filters-fold__form {
-		margin-top: var(--space-6);
-	}
-
-	.field-row {
-		display: flex;
-		gap: var(--control-gap);
-	}
-
 	.count {
 		display: flex;
 		gap: var(--space-7);
 		align-items: center;
-		margin: var(--space-7) 0 var(--space-4);
+		margin: 0 0 var(--space-4);
 	}
 
 	.none {
@@ -336,21 +278,6 @@
 
 		.desktop-only {
 			display: block;
-		}
-
-		.filters {
-			display: grid;
-			grid-template-columns: repeat(5, minmax(0, 1fr));
-			gap: var(--space-7);
-			align-items: end;
-		}
-
-		.field-row {
-			display: contents;
-		}
-
-		.count {
-			margin-top: var(--space-9);
 		}
 
 		.event__summary {
