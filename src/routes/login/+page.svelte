@@ -49,7 +49,9 @@
 		{#if form?.invalid}
 			<Notice tone="error">Usuario o contraseña incorrectos</Notice>
 		{/if}
-		<Button type="submit">Entrar</Button>
+		<div class="screen__action">
+			<Button type="submit">Entrar</Button>
+		</div>
 	</form>
 </Screen>
 
@@ -57,10 +59,6 @@
 	.login {
 		max-width: 400px;
 		margin: 0 auto;
-	}
-
-	.login :global(.btn) {
-		max-width: none;
 	}
 
 	.login__logo {

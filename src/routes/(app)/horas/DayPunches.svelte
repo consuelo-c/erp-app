@@ -102,9 +102,11 @@
 	</p>
 
 	{#if hasPunches}
-		<Button type="button" variant="secondary" size="sm" inline onclick={() => (isClearing = true)}>
-			Borrar marcas del día
-		</Button>
+		<div class="screen__action">
+			<Button type="button" variant="secondary" onclick={() => (isClearing = true)}>
+				Borrar marcas del día
+			</Button>
+		</div>
 	{/if}
 
 	<form id={formId} method="POST" action="?/marcar" use:enhance={closeOnSave} hidden>
@@ -131,9 +133,9 @@
 			<Notice tone="error">{message}</Notice>
 		{/if}
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isClearing = false)}
-				>Cancelar</Button
-			>
+			<Button type="button" variant="secondary" onclick={() => (isClearing = false)}>
+				Cancelar
+			</Button>
 			<Button type="submit" form={clearFormId} size="md">Borrar</Button>
 		{/snippet}
 	</Modal>
