@@ -644,6 +644,25 @@ test('?pendiente=1 keeps a balance above 0, leaving out the paid and the credit'
 	expect(await listIds()).toEqual([credit, pending, isPaid]);
 });
 
+async function issuedOn(date: string): Promise<number> {
+	vi.setSystemTime(new Date(`${date}T17:00:00Z`));
+	return issued([await orderFor()]);
+}
+
+test('?desde= and ?hasta= keep the cuentas issued in the range, both days included', async () => {
+	const october = await issuedOn('2026-10-31');
+	const first = await issuedOn('2026-11-01');
+	const middle = await issuedOn('2026-11-15');
+	const last = await issuedOn('2026-11-30');
+	const december = await issuedOn('2026-12-01');
+	expect(await listIds({ from: '2026-11-01', to: '2026-11-30' })).toEqual([last, middle, first]);
+	expect(await listIds({ from: '2026-11-15', to: '2026-11-15' })).toEqual([middle]);
+	expect(await listIds({ from: '2026-11-30' })).toEqual([december, last]);
+	expect(await listIds({ to: '2026-11-01' })).toEqual([first, october]);
+	expect(await listIds()).toEqual([december, last, middle, first, october]);
+	expect(await listIds({ from: '', to: 'ayer' })).toHaveLength(5);
+});
+
 test('the filters combine', async () => {
 	const { postobon, luzMarina } = await issuedForTwoClients();
 	await paid(postobon, { amount: '$500.000' });

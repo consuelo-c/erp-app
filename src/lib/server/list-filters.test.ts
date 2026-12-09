@@ -49,6 +49,17 @@ test('a bare list goes back to its last filters, a notice kept, until ?limpiar',
 	expect(redirectOf(() => rememberFilters('contactos', at('/contactos'), cookies))).toBeNull();
 });
 
+test("Cuentas de cobro's issue-date range survives a trip to a cuenta, and ?limpiar clears it", () => {
+	const cookies = jar();
+	const list = (path: string) => () => rememberFilters('cuentas-de-cobro', at(path), cookies);
+	list('/cuentas-de-cobro?desde=2026-11-01&hasta=2026-11-30&pendiente=1')();
+	expect(redirectOf(list('/cuentas-de-cobro'))).toBe(
+		'/cuentas-de-cobro?desde=2026-11-01&hasta=2026-11-30&pendiente=1'
+	);
+	expect(redirectOf(list('/cuentas-de-cobro?limpiar'))).toBe('/cuentas-de-cobro');
+	expect(redirectOf(list('/cuentas-de-cobro'))).toBeNull();
+});
+
 test("Despachos' day is remembered only on the day it was picked", () => {
 	const cookies = jar();
 	expect(rememberDispatchDay(at('/despachos/dia'), cookies)).toBeNull();

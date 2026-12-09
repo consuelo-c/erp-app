@@ -13,6 +13,8 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 	const input = {
 		text: params.get('texto'),
 		hasBalance: params.get('pendiente'),
+		from: params.get('desde'),
+		to: params.get('hasta'),
 		page: params.get('pagina') ?? undefined
 	};
 	return listReceivables(db, input, locals.user);

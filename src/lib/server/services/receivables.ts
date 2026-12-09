@@ -631,6 +631,8 @@ export const RECEIVABLES_PAGE_SIZE = 20;
 const listSchema = z.object({
 	text: optional(searchTextSchema),
 	hasBalance: optional(z.literal('1').transform(() => true)),
+	from: optional(z.iso.date()),
+	to: optional(z.iso.date()),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -660,8 +662,11 @@ function whereOf(filters: ReceivableFilters) {
 	const pending = filters.hasBalance
 		? { sql: `(${RECEIVABLE_BALANCE_SQL}) > 0`, params: [] }
 		: null;
+	const from =
+		undefined === filters.from ? null : { sql: 'issue_date >= ?', params: [filters.from] };
+	const to = undefined === filters.to ? null : { sql: 'issue_date <= ?', params: [filters.to] };
 	return listWhere(
-		[search, pending].filter((clause) => null !== clause),
+		[search, pending, from, to].filter((clause) => null !== clause),
 		undefined === filters.text ? null : documentNumberClause(filters.text, RECEIVABLE_ID_SQL)
 	);
 }
