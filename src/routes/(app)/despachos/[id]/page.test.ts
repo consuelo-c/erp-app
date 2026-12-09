@@ -212,3 +212,27 @@ test('the phone’s copy shows the observaciones after «Evento», read-only', a
 	);
 	expect(body).toMatch(/Incluye montaje[^]*Las ve el cliente en su enlace y en la impresión/);
 });
+
+test('«Productos» lists the lines by name, each «Nombre × cantidad» over its «c/u · días»', async () => {
+	const mantel = await fixture.product({ name: 'mantel blanco', rental_price: '8000' });
+	const arbol = await fixture.product({ name: 'Árbol de luces', rental_price: '30000' });
+	const [chairs] = orderInput.order_items as object[];
+	const lines = [
+		chairs,
+		{ product_id: mantel, qty: 4, unit_price: 8000 },
+		{ product_id: arbol, qty: 1, unit_price: 25000 }
+	];
+	const body = withoutComments(await detailAt(await newOrder({ order_items: lines })));
+	const shown = body.matchAll(/([^<>]+?) <b>× (\d+)<\/b>/g);
+	expect([...shown].map(([, name, qty]) => `${name.trim()} × ${qty}`)).toEqual([
+		'Árbol de luces × 1',
+		'mantel blanco × 4',
+		'Silla Tiffany dorada × 10'
+	]);
+	expect(body).toMatch(
+		/Árbol de luces <b>× 1<\/b>\s*<span class="meta[^"]*">\$25\.000 c\/u · 2 días<\/span>/
+	);
+	expect(body).toMatch(
+		/<li class="detail-list__row--plain[^"]*"><label[^>]*><input[^>]*\/> <span[^>]*>Árbol/
+	);
+});

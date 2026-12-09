@@ -16,7 +16,8 @@ import {
 	splitIntoColumnPages,
 	splitOrdersIntoPages,
 	roundedDiscountPercent,
-	discountLabel
+	discountLabel,
+	sortLinesByName
 } from './orders';
 
 const order1043 = {
@@ -427,4 +428,25 @@ test.each(EDITABLE_BY)('%s may edit an order only in its editable statuses', (ro
 test('a Ventas rep who is also Gerente edits late; nobody edits a cancelled order', () => {
 	expect(isEditableStatus('COMPLETED', ['SALES', 'MANAGER'])).toBe(true);
 	expect(isEditableStatus('CANCELLED', ['ADMIN', 'MANAGER', 'SALES'])).toBe(false);
+});
+
+test('sortLinesByName orders lines by product name in Spanish, ignoring accents and case', () => {
+	const lines = [
+		{ product_id: 1, name: 'Sillas Adultos' },
+		{ product_id: 2, name: 'ánfora' },
+		{ product_id: 3, name: 'Mantel Ñandú' },
+		{ product_id: 4, name: 'mantel negro' },
+		{ product_id: 5, name: 'Árbol' },
+		{ product_id: 6, name: 'Copa' }
+	];
+
+	expect(sortLinesByName(lines).map((line) => line.name)).toEqual([
+		'ánfora',
+		'Árbol',
+		'Copa',
+		'mantel negro',
+		'Mantel Ñandú',
+		'Sillas Adultos'
+	]);
+	expect(lines[0].name).toBe('Sillas Adultos');
 });

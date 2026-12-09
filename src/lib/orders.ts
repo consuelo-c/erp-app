@@ -15,6 +15,12 @@ export function rentedLines<Line extends { product_id: number }>(lines: Line[]):
 	return lines.filter((line) => !isOtherProduct(line));
 }
 
+const byProductName = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+
+export function sortLinesByName<Line extends { name: string }>(lines: readonly Line[]): Line[] {
+	return lines.toSorted((first, second) => byProductName.compare(first.name, second.name));
+}
+
 function chargedDays(line: PricedLine, rentalDays: number): number {
 	return isOtherProduct(line) ? 1 : rentalDays;
 }

@@ -29,7 +29,8 @@
 		discountLabel,
 		isIncidentReportable,
 		isOtherProduct,
-		nextOperationalStatus
+		nextOperationalStatus,
+		sortLinesByName
 	} from '$lib/orders';
 	import type { Carrier, OrderDetail, OrderPayment } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
@@ -178,21 +179,21 @@
 	{@const reach = singleReach(carrier.phone, carrier.whatsapp)}
 	<li class="detail-list__row--plain">
 		<span>Transportador</span>
-		<span
-			>{carrier.name}{#if reach}
+		<span>
+			{carrier.name}{#if reach}
 				·
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an external wa.me link -->
-				<a href={reach.href}>{reach.text}</a>{/if}</span
-		>
+				<a href={reach.href}>{reach.text}</a>{/if}
+		</span>
 	</li>
 {/snippet}
 
 {#snippet lineName(item: Item)}
 	<span>
-		{item.qty} × {item.name}
-		<span class="meta"
-			>{formatPesos(item.unit_price)} c/u · {isOtherProduct(item) ? 'una vez' : days}</span
-		>
+		{item.name} <b>× {item.qty}</b>
+		<span class="meta">
+			{formatPesos(item.unit_price)} c/u · {isOtherProduct(item) ? 'una vez' : days}
+		</span>
 	</span>
 {/snippet}
 
@@ -319,8 +320,8 @@
 
 	<h2 class="section-title">Productos ({productsCount})</h2>
 	<ul class="detail-list">
-		{#each order.items as item (item.product_id)}
-			<li class={{ 'line--ticked': isTicked(item) }}>
+		{#each sortLinesByName(order.items) as item (item.product_id)}
+			<li class={['detail-list__row--plain', { 'line--ticked': isTicked(item) }]}>
 				{#if hasChecklist}
 					<label class="line__check">
 						<input type="checkbox" checked={isTicked(item)} onchange={() => toggleLine(item)} />

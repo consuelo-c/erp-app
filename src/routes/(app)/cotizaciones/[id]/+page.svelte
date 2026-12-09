@@ -8,7 +8,7 @@
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatLongDay, getInstantDate } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
-	import { discountLabel } from '$lib/orders';
+	import { discountLabel, sortLinesByName } from '$lib/orders';
 	import { QUOTE_STATE_LABELS, TRANSPORTED_BY_LABELS } from '$lib/labels';
 	import ClientObservations from '../../ClientObservations.svelte';
 	import NoteThread from '../../NoteThread.svelte';
@@ -120,8 +120,10 @@
 							quote.address1
 						)}"
 						target="_blank"
-						rel="noopener">{quote.address1}</a
+						rel="noopener"
 					>
+						{quote.address1}
+					</a>
 					{#if quote.address2}<span class="meta">{quote.address2}</span>{/if}
 				</span>
 			</li>
@@ -146,13 +148,13 @@
 
 	<h2 class="section-title">Productos ({quote.items.length})</h2>
 	<ul class="detail-list">
-		{#each quote.items as item (item.product_id)}
-			<li>
+		{#each sortLinesByName(quote.items) as item (item.product_id)}
+			<li class="detail-list__row--plain">
 				<span>
-					{item.qty} × {item.name}
-					<span class="meta"
-						>Lista {formatPesos(item.list_price)} · Cobrado {formatPesos(item.unit_price)}</span
-					>
+					{item.name} <b>× {item.qty}</b>
+					<span class="meta">
+						Lista {formatPesos(item.list_price)} · Cobrado {formatPesos(item.unit_price)}
+					</span>
 					{#if quote.inactiveProductIds.includes(item.product_id)}
 						<span class="meta">Producto inactivo</span>
 					{/if}

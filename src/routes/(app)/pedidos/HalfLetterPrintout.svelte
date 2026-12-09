@@ -3,7 +3,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import { formatPesos } from '$lib/format';
 	import { formatPhone } from '$lib/phone';
-	import { splitIntoColumnPages, type ClosingRows } from '$lib/orders';
+	import { sortLinesByName, splitIntoColumnPages, type ClosingRows } from '$lib/orders';
 	import type { OrderItem } from '$lib/server/services/priced-documents';
 	import type { CompanySettings } from '$lib/server/services/settings';
 
@@ -21,11 +21,7 @@
 	let { title, company, items, back, opening, closingLeft, closingRight, closingRows }: Props =
 		$props();
 
-	const byName = new Intl.Collator('es', { numeric: true });
-	const sortedItems = $derived(
-		items.toSorted((first, second) => byName.compare(first.name, second.name))
-	);
-	const pages = $derived(splitIntoColumnPages(sortedItems, closingRows));
+	const pages = $derived(splitIntoColumnPages(sortLinesByName(items), closingRows));
 </script>
 
 <svelte:head>

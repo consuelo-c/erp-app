@@ -2,6 +2,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import { formatLongDay } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
+	import { sortLinesByName } from '$lib/orders';
 	import { CLIENT_TRANSPORTED_BY_LABELS } from '$lib/labels';
 	import type { PageProps } from './$types';
 
@@ -47,10 +48,10 @@
 <h2 class="section-title">Productos ({quote.items.length})</h2>
 <p class="meta rental-days">Días cobrados: {quote.rentalDays}</p>
 <ul class="detail-list">
-	{#each quote.items as item, index (index)}
-		<li>
+	{#each sortLinesByName(quote.items) as item, index (index)}
+		<li class="detail-list__row--plain">
 			<span>
-				{item.qty} × {item.name}
+				{item.name} <b>× {item.qty}</b>
 				<span class="meta">
 					{formatPesos(item.unit_price)} c/u ·
 					{#if item.isChargedOnce}una vez{:else}{quote.rentalDays}
