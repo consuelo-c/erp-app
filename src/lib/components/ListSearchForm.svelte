@@ -26,6 +26,8 @@
 
 	let { dates, text, fields }: Props = $props();
 
+	let form: HTMLFormElement | undefined = $state();
+
 	const hasLastRow = $derived(undefined !== text || undefined !== fields);
 </script>
 
@@ -35,7 +37,13 @@
 	</button>
 {/snippet}
 
-<form class="search-form" method="GET" data-sveltekit-keepfocus data-sveltekit-noscroll>
+<form
+	class="search-form"
+	method="GET"
+	bind:this={form}
+	data-sveltekit-keepfocus
+	data-sveltekit-noscroll
+>
 	{#if dates}
 		<div class="search-form__row search-form__row--dates">
 			<Field label={dates.fromLabel ?? 'Desde'} id="search-desde">
@@ -56,7 +64,7 @@
 						name="texto"
 						placeholder={text.placeholder}
 						value={text.value ?? ''}
-						afterClear="submit"
+						onclear={() => form?.requestSubmit()}
 					/>
 				</Field>
 			{/if}

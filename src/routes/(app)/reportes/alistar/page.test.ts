@@ -69,8 +69,7 @@ test('the range and the product are the lists’ search form, kept in the URL', 
 	expect(body).toMatch(/<form[^>]*method="GET"/);
 	expect(searchFormLayout(body)).toEqual({
 		rows: [['Desde', 'Hasta'], ['Producto']],
-		endsWithSubmit: true,
-		hasAutoSubmit: false
+		endsWithSubmit: true
 	});
 	expect(body).toMatch(/name="desde"[^>]*value="2026-11-30"/);
 	expect(body).toMatch(/name="hasta"[^>]*value="2026-12-06"/);

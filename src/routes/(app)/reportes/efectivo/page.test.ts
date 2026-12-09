@@ -24,8 +24,7 @@ test('one GET form, always visible: the dates first, then Persona, «Buscar» la
 	expect(html.match(/<form/g)).toHaveLength(1);
 	expect(searchFormLayout(html)).toEqual({
 		rows: [['Desde', 'Hasta'], ['Persona']],
-		endsWithSubmit: true,
-		hasAutoSubmit: false
+		endsWithSubmit: true
 	});
 	expect(html).toMatch(/name="desde"[^>]*value="2026-10-01"/);
 	expect(html).toMatch(/<option value="7"[^>]*selected/);

@@ -6,7 +6,7 @@ import { isOtherProduct } from '$lib/orders';
 import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { eventFieldsSchema } from '../audit';
-import { getThisWeek, optional, paginate } from '../query';
+import { getThisWeek, optional, paginate, type Clause } from '../query';
 import { type CashConcept } from './cash';
 import { HELD_LINES_SQL } from './inventory';
 import { DAMAGE_CHARGED_SQL } from './order-money';
@@ -93,8 +93,6 @@ export type AuditLog = {
 	filters: AuditLogFilters;
 	usernames: string[];
 };
-
-type Clause = { sql: string; params: (string | number)[] };
 
 function auditLogClauses({ from, to, username, entityType, action }: AuditLogFilters): Clause[] {
 	const candidates: (Clause | null)[] = [

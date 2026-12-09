@@ -1053,18 +1053,26 @@ test("letters also find the snapshot's username, without the @ and ignoring case
 	expect(await listIds({ text: '@luzmarinar betancur' })).toEqual([]);
 });
 
+async function createOrdersThrough(lastId: number): Promise<void> {
+	for (let id = 0; id < lastId;) {
+		id = await create();
+	}
+}
+
 test('a typed number finds its order, OR-ed with the phones holding it, whatever the other filters', async () => {
-	fixture.database.exec("insert into sqlite_sequence (name, seq) values ('orders', 441)");
-	const [atNumber, jorge, september] = await createThree();
-	expect(atNumber).toBe(442);
-	expect(await listIds({ text: '442' })).toEqual([september, atNumber]);
-	expect(await listIds({ text: '#442' })).toEqual([atNumber]);
-	expect(await listIds({ text: '#443' })).toEqual([jorge]);
-	expect(await listIds({ text: '443' })).toEqual([jorge]);
-	expect(await listIds({ text: '#443', from: '2026-09-01', hasIncident: '1' })).toEqual([jorge]);
-	expect(await listIds({ text: '443', from: '2026-09-01' })).toEqual([jorge]);
-	expect(await listIds({ text: '442', from: '2026-09-01' })).toEqual([september, atNumber]);
-	expect(await listIds({ text: '#9' })).toEqual([]);
+	await createOrdersThrough(99);
+	await fixture.editContact(JORGE, { phone: '300 100 2043' });
+	const [atNumber, jorge] = await createThree();
+	expect([atNumber, jorge]).toEqual([100, 101]);
+	expect(await listIds({ text: '100' })).toEqual([jorge, atNumber]);
+	expect(await listIds({ text: '#100' })).toEqual([atNumber]);
+	expect(await listIds({ text: '#101' })).toEqual([jorge]);
+	expect(await listIds({ text: '101' })).toEqual([jorge]);
+	expect(await listIds({ text: '#101', from: '2026-09-01', hasIncident: '1' })).toEqual([jorge]);
+	expect(await listIds({ text: '101', from: '2026-09-01' })).toEqual([jorge]);
+	expect(await listIds({ text: '100', from: '2026-08-20' })).toEqual([jorge, atNumber]);
+	expect(await listIds({ text: '100', from: '2026-09-01' })).toEqual([atNumber]);
+	expect(await listIds({ text: '#999' })).toEqual([]);
 });
 
 test('incidents only is its own filter, in SQL', async () => {

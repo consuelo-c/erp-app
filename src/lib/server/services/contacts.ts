@@ -574,41 +574,9 @@ export function whatsappClause(search: string, whatsappSql = 'whatsapp'): Clause
 	};
 }
 
-function readTypedNumber(search: string): { id: number; hasHash: boolean } | null {
-	const [, hash, digits] = search.match(/^(#?)(\d+)$/) ?? [];
-	const id = Number(digits);
-	return undefined === digits || !Number.isSafeInteger(id) ? null : { id, hasHash: '#' === hash };
-}
-
-export function documentNumberClause(search: string, idSql: string): Clause | null {
-	const typed = readTypedNumber(search);
-	return null === typed ? null : { sql: `${idSql} = ?`, params: [typed.id] };
-}
-
-type PersonColumns = { textSql?: string; phoneSql?: string; whatsappSql?: string };
-
-function eitherClause(candidates: (Clause | null)[]): Clause | null {
-	const clauses = candidates.filter((clause) => null !== clause);
-	return 0 === clauses.length
-		? null
-		: {
-				sql: clauses.map((clause) => `(${clause.sql})`).join(' or '),
-				params: clauses.flatMap((clause) => clause.params)
-			};
-}
-
 export function searchClause(
 	search: string,
-	{ idSql, ...columns }: PersonColumns & { idSql?: string } = {}
-): Clause | null {
-	const byNumber = undefined === idSql ? null : documentNumberClause(search, idSql);
-	const isNumberOnly = null !== byNumber && true === readTypedNumber(search)?.hasHash;
-	return eitherClause([byNumber, isNumberOnly ? null : personSearchClause(search, columns)]);
-}
-
-function personSearchClause(
-	search: string,
-	{ textSql = foldedSql('full_name'), phoneSql = 'phone', whatsappSql = 'whatsapp' }: PersonColumns
+	{ textSql = foldedSql('full_name'), phoneSql = 'phone', whatsappSql = 'whatsapp' } = {}
 ): Clause | null {
 	if (/\p{L}/u.test(search)) {
 		const words = fold(search).split(/\s+/).filter(Boolean);
@@ -633,7 +601,15 @@ export function documentSearchClause(search: string, documentSql = 'document_id'
 }
 
 function listSearchClause(search: string): Clause | null {
-	return eitherClause([searchClause(search), documentSearchClause(search)]);
+	const clauses = [searchClause(search), documentSearchClause(search)].filter(
+		(clause) => null !== clause
+	);
+	return 0 === clauses.length
+		? null
+		: {
+				sql: clauses.map((clause) => `(${clause.sql})`).join(' or '),
+				params: clauses.flatMap((clause) => clause.params)
+			};
 }
 
 function labelClause(label: string | undefined): Clause | null {

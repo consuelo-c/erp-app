@@ -14,7 +14,15 @@ import { refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
 import { describeQuoteEdit, type OrderChange } from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { foldedSql, listWhere, optional, paginate, searchTextSchema, withThisWeek } from '../query';
+import {
+	foldedSql,
+	listWhere,
+	optional,
+	paginate,
+	searchTextSchema,
+	withThisWeek,
+	type Clause
+} from '../query';
 import {
 	blankable,
 	clientAttributesSchema,
@@ -38,7 +46,6 @@ import { queryAvailability, type Availability } from './inventory';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import {
-	documentNumberClause,
 	getContact,
 	isAutoDocument,
 	searchClause,
@@ -368,20 +375,20 @@ export type QuotePage = {
 	hasQuotes: boolean;
 };
 
-type Clause = { sql: string; params: (string | number)[] };
-
-function listClauses(filters: QuoteFilters): Clause[] {
+function listSearch({ text }: QuoteFilters) {
 	const columns = {
 		textSql: foldedSql("json_extract(client_attributes, '$.name')"),
 		phoneSql: "json_extract(client_attributes, '$.phone')",
-		whatsappSql: "json_extract(client_attributes, '$.whatsapp')",
-		idSql: 'id'
+		whatsappSql: "json_extract(client_attributes, '$.whatsapp')"
 	};
-	const search = undefined === filters.text ? null : searchClause(filters.text, columns);
+	return { text, clause: undefined === text ? null : searchClause(text, columns), idSql: 'id' };
+}
+
+function listClauses(filters: QuoteFilters): Clause[] {
 	const from =
 		undefined === filters.from ? null : { sql: 'event_date >= ?', params: [filters.from] };
 	const to = undefined === filters.to ? null : { sql: 'event_date <= ?', params: [filters.to] };
-	return [search, from, to].filter((clause) => null !== clause);
+	return [from, to].filter((clause) => null !== clause);
 }
 
 type SummaryRow = {
@@ -429,10 +436,7 @@ export async function listQuotes(
 	requireRole(actor, POLICIES.quotes);
 	const today = getTodaysDate();
 	const parsed = listSchema.parse(withThisWeek(input));
-	const { where, params } = listWhere(
-		listClauses(parsed),
-		undefined === parsed.text ? null : documentNumberClause(parsed.text, 'id')
-	);
+	const { where, params } = listWhere(listClauses(parsed), listSearch(parsed));
 	const { total, hasQuotes } = await countQuotes(db, { where, params });
 	const { page, pageCount, offset } = paginate(total, parsed.page, QUOTES_PAGE_SIZE);
 	const filters = { ...parsed, page };

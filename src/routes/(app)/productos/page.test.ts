@@ -70,8 +70,7 @@ test('one GET form: the labelled text and Categoría, «Buscar» last, no search
 	expect(html.match(/<form/g)).toHaveLength(1);
 	expect(searchFormLayout(html)).toEqual({
 		rows: [['Nombre o variante', 'Categoría']],
-		endsWithSubmit: true,
-		hasAutoSubmit: false
+		endsWithSubmit: true
 	});
 	expect(html).toMatch(/name="texto"[^>]*value="silla"/);
 	expect(html).not.toMatch(/class="search"/);

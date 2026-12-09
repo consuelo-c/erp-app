@@ -27,8 +27,7 @@ test('one GET form, always visible: the dates first, then Usuario, Registro and 
 			['Desde', 'Hasta'],
 			['Usuario', 'Registro', 'Acción']
 		],
-		endsWithSubmit: true,
-		hasAutoSubmit: false
+		endsWithSubmit: true
 	});
 	expect(html).toMatch(/name="desde"[^>]*value="2026-10-01"/);
 	expect(html).toMatch(/<option value="ana"[^>]*selected/);

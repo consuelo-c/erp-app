@@ -55,8 +55,7 @@ test('one GET form, always visible: the dates first, the text and «Solo con nov
 			['Desde', 'Hasta'],
 			['Nombre, teléfono, usuario (WA) o número', 'Novedad']
 		],
-		endsWithSubmit: true,
-		hasAutoSubmit: false
+		endsWithSubmit: true
 	});
 	expect(body).toMatch(/name="texto"[^>]*value="luz"/);
 	expect(body).toMatch(/name="desde"[^>]*value="2026-10-12"/);

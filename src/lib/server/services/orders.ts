@@ -29,7 +29,8 @@ import {
 	optional,
 	paginate,
 	searchTextSchema,
-	withThisWeek
+	withThisWeek,
+	type Clause
 } from '../query';
 import { filterTimelineForActor } from '../timeline';
 import {
@@ -52,13 +53,7 @@ import {
 import { queryAvailability, type Availability } from './inventory';
 import { firstNoteStatements, hasNotesSql, noteStatements, readNotesOf, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
-import {
-	documentNumberClause,
-	listTransporters,
-	readBankAccount,
-	searchClause,
-	type Transporter
-} from './contacts';
+import { listTransporters, readBankAccount, searchClause, type Transporter } from './contacts';
 import {
 	blankable,
 	clientAttributesSchema,
@@ -981,8 +976,6 @@ export type OrderPage = {
 	filters: OrderFilters;
 };
 
-type Clause = { sql: string; params: (string | number)[] };
-
 const FOLDED_NAME_SQL = foldedSql("json_extract(client_attributes, '$.name')");
 
 function listClauses(filters: OrderFilters): Clause[] {
@@ -991,17 +984,16 @@ function listClauses(filters: OrderFilters): Clause[] {
 		[filters.to, { sql: 'delivery_date <= ?', params: [filters.to ?? ''] }],
 		[filters.hasIncident, { sql: 'has_incident = 1', params: [] }]
 	];
-	const set = candidates.filter(([value]) => undefined !== value).map(([, clause]) => clause);
-	const search =
-		undefined === filters.text
-			? null
-			: searchClause(filters.text, {
-					textSql: FOLDED_NAME_SQL,
-					phoneSql: "json_extract(client_attributes, '$.phone')",
-					whatsappSql: "json_extract(client_attributes, '$.whatsapp')",
-					idSql: 'id'
-				});
-	return [...set, search].filter((clause) => null !== clause);
+	return candidates.filter(([value]) => undefined !== value).map(([, clause]) => clause);
+}
+
+function listSearch({ text }: OrderFilters) {
+	const columns = {
+		textSql: FOLDED_NAME_SQL,
+		phoneSql: "json_extract(client_attributes, '$.phone')",
+		whatsappSql: "json_extract(client_attributes, '$.whatsapp')"
+	};
+	return { text, clause: undefined === text ? null : searchClause(text, columns), idSql: 'id' };
 }
 
 type SummaryRow = {
@@ -1039,10 +1031,7 @@ export async function listOrders(
 ): Promise<OrderPage> {
 	requireRole(actor, POLICIES.orders);
 	const parsed = listSchema.parse(withThisWeek(input));
-	const { where, params } = listWhere(
-		listClauses(parsed),
-		undefined === parsed.text ? null : documentNumberClause(parsed.text, 'id')
-	);
+	const { where, params } = listWhere(listClauses(parsed), listSearch(parsed));
 	const count = await db
 		.prepare(`select count(*) as total from orders where ${where}`)
 		.bind(...params)
