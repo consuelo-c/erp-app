@@ -6,6 +6,7 @@
 	import Field from '$lib/components/Field.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Input from '$lib/components/Input.svelte';
+	import SearchInput from '$lib/components/SearchInput.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
@@ -97,12 +98,7 @@
 		>
 			<label class="search">
 				<Icon name="search" />
-				<Input
-					id="contact_search"
-					type="search"
-					placeholder="Ej. Carlos o 310 442"
-					oninput={searchSoon}
-				/>
+				<SearchInput id="contact_search" placeholder="Ej. Carlos o 310 442" oninput={searchSoon} />
 			</label>
 		</Field>
 		{#if picked}
@@ -252,7 +248,7 @@
 		display: block;
 	}
 
-	.search :global(.icon) {
+	.search > :global(.icon) {
 		position: absolute;
 		top: 50%;
 		left: var(--input-icon-inset);

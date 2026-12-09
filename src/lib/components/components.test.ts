@@ -9,6 +9,7 @@ import ListSearchForm from './ListSearchForm.svelte';
 import { withoutComments } from '$lib/test-html';
 import Modal from './Modal.svelte';
 import SearchButton from './SearchButton.svelte';
+import SearchInput from './SearchInput.svelte';
 
 const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
 
@@ -50,6 +51,18 @@ test('Choice wraps its options by layout, except none', () => {
 	expect(free.body).toMatch(/<fieldset[^>]*aria-label="Cliente"/);
 	expect(free.body).not.toContain('<legend');
 	expect(free.body).not.toContain('choice__options');
+});
+
+test('SearchInput shows a «Limpiar» ✕ button inside the field only while it has text', () => {
+	const bodyOf = (value: string) =>
+		withoutComments(render(SearchInput, { props: { id: 'buscar', value } }).body);
+	const typed = bodyOf('Restrepo');
+	const empty = bodyOf('');
+	expect(typed).toMatch(/<input[^>]*type="search"/);
+	expect(typed).toMatch(/<button[^>]*type="button"[^>]*aria-label="Limpiar"/);
+	expect(typed).toContain('href="/icons.svg#close"');
+	expect(empty).toMatch(/<input[^>]*type="search"/);
+	expect(empty).not.toContain('Limpiar');
 });
 
 test('SearchButton reads «Buscar» with a magnifying glass, marked applied with its count', () => {

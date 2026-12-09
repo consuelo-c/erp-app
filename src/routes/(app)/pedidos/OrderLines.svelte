@@ -3,6 +3,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
+	import SearchInput from '$lib/components/SearchInput.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import { formatPesos, matchesEveryWord } from '$lib/format';
 	import { parseQuantity } from '$lib/payroll';
@@ -465,9 +466,8 @@
 	<div class="search-area phone-only">
 		<label class="search">
 			<Icon name="search" />
-			<Input
+			<SearchInput
 				id={SEARCH_ID}
-				type="search"
 				placeholder="Buscar producto para agregar…"
 				aria-label="Buscar producto"
 				bind:value={query}
@@ -508,9 +508,8 @@
 		<div class="picker__head">
 			<label class="search picker__search">
 				<Icon name="search" />
-				<Input
+				<SearchInput
 					id={DIALOG_SEARCH_ID}
-					type="search"
 					placeholder="Buscar producto…"
 					aria-label="Buscar producto"
 					bind:value={query}
@@ -569,7 +568,7 @@
 		margin-bottom: var(--space-5);
 	}
 
-	.search :global(.icon) {
+	.search > :global(.icon) {
 		position: absolute;
 		top: 50%;
 		left: var(--input-icon-inset);
