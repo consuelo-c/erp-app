@@ -53,6 +53,22 @@ export function foldedSql(column: string): string {
 	)})`;
 }
 
+export type Clause = { sql: string; params: (string | number)[] };
+
+export function listWhere(
+	clauses: Clause[],
+	documentNumber: Clause | null
+): { where: string; params: Clause['params'] } {
+	const conjunction = clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1';
+	const params = clauses.flatMap((clause) => clause.params);
+	return null === documentNumber
+		? { where: conjunction, params }
+		: {
+				where: `(${documentNumber.sql}) or (${conjunction})`,
+				params: [...documentNumber.params, ...params]
+			};
+}
+
 export function paginate(
 	total: number,
 	page: number,

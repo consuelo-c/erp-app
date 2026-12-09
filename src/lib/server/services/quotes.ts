@@ -14,7 +14,7 @@ import { refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
 import { describeQuoteEdit, type OrderChange } from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { foldedSql, optional, paginate, searchTextSchema, withThisWeek } from '../query';
+import { foldedSql, listWhere, optional, paginate, searchTextSchema, withThisWeek } from '../query';
 import {
 	blankable,
 	clientAttributesSchema,
@@ -38,6 +38,7 @@ import { queryAvailability, type Availability } from './inventory';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
 import {
+	documentNumberClause,
 	getContact,
 	isAutoDocument,
 	searchClause,
@@ -373,7 +374,8 @@ function listClauses(filters: QuoteFilters): Clause[] {
 	const columns = {
 		textSql: foldedSql("json_extract(client_attributes, '$.name')"),
 		phoneSql: "json_extract(client_attributes, '$.phone')",
-		whatsappSql: "json_extract(client_attributes, '$.whatsapp')"
+		whatsappSql: "json_extract(client_attributes, '$.whatsapp')",
+		idSql: 'id'
 	};
 	const search = undefined === filters.text ? null : searchClause(filters.text, columns);
 	const from =
@@ -427,9 +429,10 @@ export async function listQuotes(
 	requireRole(actor, POLICIES.quotes);
 	const today = getTodaysDate();
 	const parsed = listSchema.parse(withThisWeek(input));
-	const clauses = listClauses(parsed);
-	const where = clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1';
-	const params = clauses.flatMap((clause) => clause.params);
+	const { where, params } = listWhere(
+		listClauses(parsed),
+		undefined === parsed.text ? null : documentNumberClause(parsed.text, 'id')
+	);
 	const { total, hasQuotes } = await countQuotes(db, { where, params });
 	const { page, pageCount, offset } = paginate(total, parsed.page, QUOTES_PAGE_SIZE);
 	const filters = { ...parsed, page };

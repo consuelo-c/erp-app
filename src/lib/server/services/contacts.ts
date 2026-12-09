@@ -16,7 +16,7 @@ import { POLICIES } from '$lib/roles';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { containing, foldedSql, paginate } from '../query';
+import { containing, foldedSql, paginate, type Clause } from '../query';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { readSettings } from './settings';
 
@@ -567,8 +567,6 @@ export type ContactPage = {
 	labels: ContactLabel[];
 };
 
-type Clause = { sql: string; params: string[] };
-
 export function whatsappClause(search: string, whatsappSql = 'whatsapp'): Clause {
 	return {
 		sql: `lower(${whatsappSql}) like ? escape '\\'`,
@@ -576,9 +574,41 @@ export function whatsappClause(search: string, whatsappSql = 'whatsapp'): Clause
 	};
 }
 
+function readTypedNumber(search: string): { id: number; hasHash: boolean } | null {
+	const [, hash, digits] = search.match(/^(#?)(\d+)$/) ?? [];
+	const id = Number(digits);
+	return undefined === digits || !Number.isSafeInteger(id) ? null : { id, hasHash: '#' === hash };
+}
+
+export function documentNumberClause(search: string, idSql: string): Clause | null {
+	const typed = readTypedNumber(search);
+	return null === typed ? null : { sql: `${idSql} = ?`, params: [typed.id] };
+}
+
+type PersonColumns = { textSql?: string; phoneSql?: string; whatsappSql?: string };
+
+function eitherClause(candidates: (Clause | null)[]): Clause | null {
+	const clauses = candidates.filter((clause) => null !== clause);
+	return 0 === clauses.length
+		? null
+		: {
+				sql: clauses.map((clause) => `(${clause.sql})`).join(' or '),
+				params: clauses.flatMap((clause) => clause.params)
+			};
+}
+
 export function searchClause(
 	search: string,
-	{ textSql = foldedSql('full_name'), phoneSql = 'phone', whatsappSql = 'whatsapp' } = {}
+	{ idSql, ...columns }: PersonColumns & { idSql?: string } = {}
+): Clause | null {
+	const byNumber = undefined === idSql ? null : documentNumberClause(search, idSql);
+	const isNumberOnly = null !== byNumber && true === readTypedNumber(search)?.hasHash;
+	return eitherClause([byNumber, isNumberOnly ? null : personSearchClause(search, columns)]);
+}
+
+function personSearchClause(
+	search: string,
+	{ textSql = foldedSql('full_name'), phoneSql = 'phone', whatsappSql = 'whatsapp' }: PersonColumns
 ): Clause | null {
 	if (/\p{L}/u.test(search)) {
 		const words = fold(search).split(/\s+/).filter(Boolean);
@@ -603,15 +633,7 @@ export function documentSearchClause(search: string, documentSql = 'document_id'
 }
 
 function listSearchClause(search: string): Clause | null {
-	const clauses = [searchClause(search), documentSearchClause(search)].filter(
-		(clause) => null !== clause
-	);
-	return 0 === clauses.length
-		? null
-		: {
-				sql: clauses.map((clause) => `(${clause.sql})`).join(' or '),
-				params: clauses.flatMap((clause) => clause.params)
-			};
+	return eitherClause([searchClause(search), documentSearchClause(search)]);
 }
 
 function labelClause(label: string | undefined): Clause | null {
@@ -656,7 +678,7 @@ function toSummary(row: SummaryRow): ContactSummary {
 	};
 }
 
-function whereOf({ search, label }: ContactFilters): { where: string; params: string[] } {
+function whereOf({ search, label }: ContactFilters): { where: string; params: Clause['params'] } {
 	const clauses = [listSearchClause(search), labelClause(label)].filter(
 		(clause) => null !== clause
 	);
