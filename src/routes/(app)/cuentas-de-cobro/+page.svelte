@@ -1,17 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
-	import Input from '$lib/components/Input.svelte';
+	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import SearchButton from '$lib/components/SearchButton.svelte';
 	import { formatLongDay } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
 	import type { PageProps } from './$types';
@@ -33,45 +31,16 @@
 	});
 	const isEmpty = $derived(!isFiltered && 0 === data.receivables.length);
 
-	let isSheetOpen = $state(false);
-	let areFiltersShown = $state(false);
-
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
 		return `?${new URLSearchParams([...kept, ...turned])}`;
-	}
-
-	function submitOnChange(event: Event & { currentTarget: HTMLFormElement }) {
-		event.currentTarget.requestSubmit();
 	}
 </script>
 
 <svelte:head>
 	<title>Cuentas de cobro · Banquetes Consuelo C</title>
 </svelte:head>
-
-{#snippet fields(prefix: string)}
-	<div class="filters">
-		<Field label="Nombre, teléfono, usuario (WA) o número" id="{prefix}texto">
-			<Input
-				id="{prefix}texto"
-				name="texto"
-				type="search"
-				placeholder="Ej. Postobón, 604 576 o 1250"
-				value={filters.text ?? ''}
-			/>
-		</Field>
-		<div class="filters__chip">
-			<Chip
-				name="pendiente"
-				value="1"
-				label="Con saldo pendiente"
-				checked={true === filters.hasBalance}
-			/>
-		</div>
-	</div>
-{/snippet}
 
 <Screen>
 	{#snippet header()}
@@ -84,35 +53,26 @@
 			<p class="meta">Se emiten desde el detalle de un pedido.</p>
 		</div>
 	{:else}
-		<div class="toolbar phone-only">
-			<SearchButton appliedCount={applied.length} onclick={() => (isSheetOpen = true)} />
-			<span class="meta">{countLabel}</span>
-		</div>
-		{#if isFiltered}
-			<p class="meta summary phone-only">{applied.join(' · ')}</p>
-		{/if}
-
-		<div class="desktop-only">
-			<div class="toolbar">
-				<p class="meta">{[countLabel, ...applied].join(' · ')}</p>
-				<SearchButton
-					appliedCount={applied.length}
-					isExpanded={areFiltersShown}
-					onclick={() => (areFiltersShown = !areFiltersShown)}
-				/>
-			</div>
-			{#if areFiltersShown}
-				<form
-					class="filters-form"
-					method="GET"
-					data-sveltekit-keepfocus
-					data-sveltekit-noscroll
-					onchange={submitOnChange}
-				>
-					{@render fields('desktop-')}
-				</form>
-			{/if}
-		</div>
+		<ListSearchForm
+			text={{
+				label: 'Nombre, teléfono, usuario (WA) o número',
+				placeholder: 'Ej. Postobón, 604 576 o 1250',
+				value: filters.text
+			}}
+		>
+			{#snippet fields()}
+				<Field label="Saldo" id="search-pendiente">
+					<Chip
+						id="search-pendiente"
+						name="pendiente"
+						value="1"
+						label="Con saldo pendiente"
+						checked={true === filters.hasBalance}
+					/>
+				</Field>
+			{/snippet}
+		</ListSearchForm>
+		<p class="meta count">{[countLabel, ...applied].join(' · ')}</p>
 
 		{#if 0 === data.receivables.length}
 			<div class="none">
@@ -201,41 +161,17 @@
 	{/if}
 </Screen>
 
-<BottomSheet bind:open={isSheetOpen} title="Buscar">
-	<form method="GET" data-sveltekit-noscroll onsubmit={() => (isSheetOpen = false)}>
-		{@render fields('phone-')}
-		<div class="sheet__actions">
-			<Button
-				variant="secondary"
-				href="{resolve('/cuentas-de-cobro')}?limpiar"
-				onclick={() => (isSheetOpen = false)}
-			>
-				Limpiar
-			</Button>
-			<Button type="submit">Ver cuentas de cobro</Button>
-		</div>
-	</form>
-</BottomSheet>
-
 <style>
 	p {
 		margin: 0;
 	}
 
+	.count {
+		margin-bottom: var(--space-7);
+	}
+
 	.desktop-only {
 		display: none;
-	}
-
-	.toolbar {
-		display: flex;
-		gap: var(--space-5);
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: var(--space-4);
-	}
-
-	.summary {
-		margin-bottom: var(--space-7);
 	}
 
 	.card__amounts {
@@ -265,26 +201,6 @@
 
 	.pages {
 		margin-top: var(--space-8);
-	}
-
-	.filters {
-		display: flex;
-		flex-direction: column;
-		gap: var(--field-gap);
-	}
-
-	.sheet__actions {
-		display: flex;
-		gap: var(--control-gap);
-		margin-top: var(--space-9);
-	}
-
-	.sheet__actions > :global(:first-child) {
-		flex: 1;
-	}
-
-	.sheet__actions > :global(:last-child) {
-		flex: 2;
 	}
 
 	.table {
@@ -362,25 +278,6 @@
 
 		.table.desktop-only {
 			display: table;
-		}
-
-		.toolbar {
-			margin-bottom: var(--space-7);
-		}
-
-		.filters-form {
-			margin-bottom: var(--space-9);
-		}
-
-		.filters {
-			display: grid;
-			grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-			gap: var(--space-7);
-			align-items: end;
-		}
-
-		.filters__chip {
-			padding-bottom: var(--space-2);
 		}
 	}
 </style>

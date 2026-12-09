@@ -1,15 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
+	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import SearchButton from '$lib/components/SearchButton.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import { addDays, formatLongDay, formatPeriod, getTodaysDate, getWeekStart } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
@@ -37,17 +35,10 @@
 		return `${period} · ${count}${pages}`;
 	});
 
-	let isSheetOpen = $state(false);
-	let areFiltersShown = $state(false);
-
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
 		return `?${new URLSearchParams([...kept, ...turned])}`;
-	}
-
-	function submitOnChange(event: Event & { currentTarget: HTMLFormElement }) {
-		event.currentTarget.requestSubmit();
 	}
 
 	function receiverName(handover: HandoverListRow): string {
@@ -63,23 +54,15 @@
 	<title>Entregas de efectivo · Banquetes Consuelo C</title>
 </svelte:head>
 
-{#snippet fields(prefix: string)}
-	<div class="filters">
-		<Field label="Desde" id="{prefix}desde">
-			<Input id="{prefix}desde" name="desde" type="date" value={filters.from} />
-		</Field>
-		<Field label="Hasta" id="{prefix}hasta">
-			<Input id="{prefix}hasta" name="hasta" type="date" value={filters.to} />
-		</Field>
-		<Field label="Persona" id="{prefix}persona">
-			<Select id="{prefix}persona" name="persona" value={String(filters.person ?? '')}>
-				<option value="">Todas</option>
-				{#each data.people as person (person.employeeId)}
-					<option value={String(person.employeeId)}>{person.name}</option>
-				{/each}
-			</Select>
-		</Field>
-	</div>
+{#snippet fields()}
+	<Field label="Persona" id="search-persona">
+		<Select id="search-persona" name="persona" value={String(filters.person ?? '')}>
+			<option value="">Todas</option>
+			{#each data.people as person (person.employeeId)}
+				<option value={String(person.employeeId)}>{person.name}</option>
+			{/each}
+		</Select>
+	</Field>
 {/snippet}
 
 {#snippet detail(handover: HandoverListRow)}
@@ -100,40 +83,16 @@
 		<ScreenHeader title="Entregas de efectivo" />
 	{/snippet}
 
-	<div class="toolbar phone-only">
-		<SearchButton appliedCount={applied.length} onclick={() => (isSheetOpen = true)} />
-		<span class="meta">{countLabel}</span>
-	</div>
-
-	<div class="desktop-only">
-		<div class="toolbar">
-			<p class="meta">{countLabel}</p>
-			<SearchButton
-				appliedCount={applied.length}
-				isExpanded={areFiltersShown}
-				onclick={() => (areFiltersShown = !areFiltersShown)}
-			/>
-		</div>
-		{#if areFiltersShown}
-			<form
-				class="filters-form"
-				method="GET"
-				data-sveltekit-keepfocus
-				data-sveltekit-noscroll
-				onchange={submitOnChange}
-			>
-				{@render fields('desktop-')}
-			</form>
-		{/if}
-	</div>
+	<ListSearchForm dates={{ from: filters.from, to: filters.to }} {fields} />
+	<p class="meta count">{countLabel}</p>
 
 	{#if 0 === data.handovers.length}
 		<div class="none">
 			<p>Ninguna entrega en estas fechas.</p>
 			{#if 0 < applied.length}
-				<Button variant="secondary" inline href="{resolve('/(app)/reportes/efectivo')}?limpiar"
-					>Ver esta semana</Button
-				>
+				<Button variant="secondary" inline href="{resolve('/(app)/reportes/efectivo')}?limpiar">
+					Ver esta semana
+				</Button>
 			{/if}
 		</div>
 	{:else}
@@ -212,22 +171,6 @@
 	{/if}
 </Screen>
 
-<BottomSheet bind:open={isSheetOpen} title="Buscar">
-	<form method="GET" data-sveltekit-noscroll onsubmit={() => (isSheetOpen = false)}>
-		{@render fields('phone-')}
-		<div class="sheet__actions">
-			<Button
-				variant="secondary"
-				href="{resolve('/(app)/reportes/efectivo')}?limpiar"
-				onclick={() => (isSheetOpen = false)}
-			>
-				Limpiar
-			</Button>
-			<Button type="submit">Ver entregas</Button>
-		</div>
-	</form>
-</BottomSheet>
-
 <style>
 	p {
 		margin: 0;
@@ -237,12 +180,8 @@
 		display: none;
 	}
 
-	.toolbar {
-		display: flex;
-		gap: var(--space-5);
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: var(--space-4);
+	.count {
+		margin-bottom: var(--space-7);
 	}
 
 	.card__parts {
@@ -274,26 +213,6 @@
 
 	.pages {
 		margin-top: var(--space-8);
-	}
-
-	.filters {
-		display: flex;
-		flex-direction: column;
-		gap: var(--field-gap);
-	}
-
-	.sheet__actions {
-		display: flex;
-		gap: var(--control-gap);
-		margin-top: var(--space-9);
-	}
-
-	.sheet__actions > :global(:first-child) {
-		flex: 1;
-	}
-
-	.sheet__actions > :global(:last-child) {
-		flex: 2;
 	}
 
 	.table {
@@ -353,21 +272,6 @@
 
 		.table.desktop-only {
 			display: table;
-		}
-
-		.toolbar {
-			margin-bottom: var(--space-7);
-		}
-
-		.filters-form {
-			margin-bottom: var(--space-9);
-		}
-
-		.filters {
-			display: grid;
-			grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-			gap: var(--space-7);
-			align-items: end;
 		}
 	}
 </style>
