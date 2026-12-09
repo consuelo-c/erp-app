@@ -3,18 +3,30 @@
 	import Field from './Field.svelte';
 	import Icon from './Icon.svelte';
 	import Input from './Input.svelte';
+	import SearchInput from './SearchInput.svelte';
 
-	interface Props {
-		textLabel?: string;
-		placeholder?: string;
-		text?: string;
+	interface DateRange {
 		from: string | undefined;
 		to: string | undefined;
-		textRowField?: Snippet;
-		children?: Snippet;
+		fromLabel?: string;
+		toLabel?: string;
 	}
 
-	let { textLabel, placeholder, text, from, to, textRowField, children }: Props = $props();
+	interface TextField {
+		label: string;
+		placeholder?: string;
+		value?: string;
+	}
+
+	interface Props {
+		dates?: DateRange;
+		text?: TextField;
+		fields?: Snippet;
+	}
+
+	let { dates, text, fields }: Props = $props();
+
+	const hasLastRow = $derived(undefined !== text || undefined !== fields);
 </script>
 
 {#snippet submit()}
@@ -24,26 +36,34 @@
 {/snippet}
 
 <form class="search-form" method="GET" data-sveltekit-keepfocus data-sveltekit-noscroll>
-	{#if undefined !== textLabel}
-		<div class={['search-form__row', textRowField && 'search-form__row--with-field']}>
-			<Field label={textLabel} id="search-texto">
-				<Input id="search-texto" name="texto" type="search" {placeholder} value={text ?? ''} />
-			</Field>{#if textRowField}
-				<div class="search-form__extra">{@render textRowField()}</div>
+	{#if dates}
+		<div class="search-form__row search-form__row--dates">
+			<Field label={dates.fromLabel ?? 'Desde'} id="search-desde">
+				<Input id="search-desde" name="desde" type="date" value={dates.from ?? ''} />
+			</Field>
+			<Field label={dates.toLabel ?? 'Hasta'} id="search-hasta">
+				<Input id="search-hasta" name="hasta" type="date" value={dates.to ?? ''} />
+			</Field>
+			{#if !hasLastRow}{@render submit()}{/if}
+		</div>
+	{/if}
+	{#if hasLastRow || !dates}
+		<div class="search-form__row search-form__row--fields">
+			{#if text}
+				<Field label={text.label} id="search-texto">
+					<SearchInput
+						id="search-texto"
+						name="texto"
+						placeholder={text.placeholder}
+						value={text.value ?? ''}
+						afterClear="submit"
+					/>
+				</Field>
 			{/if}
+			{@render fields?.()}
 			{@render submit()}
 		</div>
 	{/if}
-	<div class="search-form__row">
-		<Field label="Desde" id="search-desde">
-			<Input id="search-desde" name="desde" type="date" value={from ?? ''} />
-		</Field>
-		<Field label="Hasta" id="search-hasta">
-			<Input id="search-hasta" name="hasta" type="date" value={to ?? ''} />
-		</Field>
-		{#if undefined === textLabel}{@render submit()}{/if}
-	</div>
-	{@render children?.()}
 </form>
 
 <style>
@@ -54,17 +74,27 @@
 		margin-bottom: var(--space-7);
 	}
 
-	.search-form__row {
+	.search-form > .search-form__row {
 		display: flex;
 		gap: var(--control-gap);
 		align-items: flex-end;
 	}
 
-	.search-form__row > :global(*) {
-		flex: 1;
+	.search-form > .search-form__row--fields {
+		flex-wrap: wrap;
+		row-gap: var(--field-gap);
 	}
 
-	.search-form__row > .search-form__submit {
+	.search-form > .search-form__row > :global(*) {
+		flex: 1 1 12rem;
+		min-width: 0;
+	}
+
+	.search-form > .search-form__row--dates > :global(*) {
+		flex-basis: 0;
+	}
+
+	.search-form > .search-form__row > .search-form__submit {
 		box-sizing: border-box;
 		display: inline-flex;
 		flex: none;
@@ -81,24 +111,16 @@
 		border-radius: var(--radius-input);
 	}
 
-	.search-form__row--with-field {
-		flex-wrap: wrap;
-		row-gap: var(--field-gap);
+	@media (hover: hover) {
+		.search-form > .search-form__row > .search-form__submit:hover {
+			background: var(--surface-subtle);
+			border-color: var(--border-strong);
+		}
 	}
 
-	.search-form__row > .search-form__extra {
-		flex-basis: 100%;
-		order: 1;
-	}
-
-	@container (width >= 1024px) {
-		.search-form__row--with-field {
-			flex-wrap: nowrap;
-		}
-
-		.search-form__row > .search-form__extra {
-			flex-basis: 0;
-			order: 0;
-		}
+	.search-form > .search-form__row > .search-form__submit:focus-visible {
+		outline: var(--border-w-strong) solid var(--border-strong);
+		outline-offset: var(--space-1);
+		border-color: var(--border-strong);
 	}
 </style>

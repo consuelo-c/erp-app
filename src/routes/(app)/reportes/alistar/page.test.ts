@@ -1,5 +1,5 @@
 import { render } from 'svelte/server';
-import { withoutComments } from '$lib/test-html';
+import { searchFormLayout, withoutComments } from '$lib/test-html';
 import { expect, test } from 'vitest';
 import type { ProductsToReady } from '$lib/server/services/reports';
 import Page from './+page.svelte';
@@ -67,6 +67,11 @@ test('«Totales» first, then one section per delivery day, oldest first', () =>
 test('the range and the product are the lists’ search form, kept in the URL', () => {
 	const body = pageOf(ONLINE);
 	expect(body).toMatch(/<form[^>]*method="GET"/);
+	expect(searchFormLayout(body)).toEqual({
+		rows: [['Desde', 'Hasta'], ['Producto']],
+		endsWithSubmit: true,
+		hasAutoSubmit: false
+	});
 	expect(body).toMatch(/name="desde"[^>]*value="2026-11-30"/);
 	expect(body).toMatch(/name="hasta"[^>]*value="2026-12-06"/);
 	expect(body).toMatch(/name="texto"[^>]*value=""/);

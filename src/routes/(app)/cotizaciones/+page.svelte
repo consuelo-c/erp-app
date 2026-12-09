@@ -62,11 +62,12 @@
 		</div>
 	{:else}
 		<ListSearchForm
-			textLabel="Nombre, teléfono, usuario (WA) o número"
-			placeholder="Ej. Postobón, 576 5100 o 604"
-			text={filters.text}
-			from={filters.from}
-			to={filters.to}
+			dates={{ from: filters.from, to: filters.to }}
+			text={{
+				label: 'Nombre, teléfono, usuario (WA) o número',
+				placeholder: 'Ej. Postobón, 576 5100 o 604',
+				value: filters.text
+			}}
 		/>
 		<p class="meta count">{countLabel}</p>
 

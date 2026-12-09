@@ -1,5 +1,6 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
+import { searchFormLayout } from '$lib/test-html';
 import type { OrderPage, OrderSummary } from '$lib/server/services/orders';
 import Page from './+page.svelte';
 
@@ -46,12 +47,18 @@ test('no «Nuevo pedido»', () => {
 	expect(listOf([order], NO_FILTERS)).not.toContain('Nuevo pedido');
 });
 
-test('one GET form, always visible: the text and «Buscar» on one row, the dates and «Solo con novedad» below', () => {
+test('one GET form, always visible: the dates first, the text and «Solo con novedad», «Buscar» last', () => {
 	const body = listOf([order], { ...THIS_WEEK, text: 'luz', hasIncident: true });
 	expect(body).toMatch(/<form[^>]*method="GET"/);
-	expect(body).toMatch(
-		/class="search-form__row[^"]*">[^]*?name="texto"[^>]*value="luz"[^]*?<\/div> <button[^>]*type="submit"[^>]*aria-label="Buscar"/s
-	);
+	expect(searchFormLayout(body)).toEqual({
+		rows: [
+			['Desde', 'Hasta'],
+			['Nombre, teléfono, usuario (WA) o número', 'Novedad']
+		],
+		endsWithSubmit: true,
+		hasAutoSubmit: false
+	});
+	expect(body).toMatch(/name="texto"[^>]*value="luz"/);
 	expect(body).toMatch(/name="desde"[^>]*value="2026-10-12"/);
 	expect(body).toMatch(/name="hasta"[^>]*value="2026-10-18"/);
 	expect(body).toMatch(/name="novedad"[^>]*value="1"[^>]*checked/);

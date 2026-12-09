@@ -6,6 +6,7 @@
 	import Card from '$lib/components/Card.svelte';
 	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Chip from '$lib/components/Chip.svelte';
+	import Field from '$lib/components/Field.svelte';
 	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
@@ -63,20 +64,24 @@
 		</div>
 	{:else}
 		<ListSearchForm
-			textLabel="Nombre, teléfono, usuario (WA) o número"
-			placeholder="Ej. Restrepo, 310 442 o 604"
-			text={filters.text}
-			from={filters.from}
-			to={filters.to}
+			dates={{ from: filters.from, to: filters.to }}
+			text={{
+				label: 'Nombre, teléfono, usuario (WA) o número',
+				placeholder: 'Ej. Restrepo, 310 442 o 604',
+				value: filters.text
+			}}
 		>
-			<div>
-				<Chip
-					name="novedad"
-					value="1"
-					label="Solo con novedad"
-					checked={true === filters.hasIncident}
-				/>
-			</div>
+			{#snippet fields()}
+				<Field label="Novedad" id="search-novedad">
+					<Chip
+						id="search-novedad"
+						name="novedad"
+						value="1"
+						label="Solo con novedad"
+						checked={true === filters.hasIncident}
+					/>
+				</Field>
+			{/snippet}
 		</ListSearchForm>
 		<p class="meta count">{countLabel}</p>
 
