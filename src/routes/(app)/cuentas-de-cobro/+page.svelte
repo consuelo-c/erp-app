@@ -10,7 +10,7 @@
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatLongDay } from '$lib/datetime';
+	import { formatLongDay, formatPeriod } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
 	import type { PageProps } from './$types';
 
@@ -18,8 +18,10 @@
 
 	const filters = $derived(data.filters);
 
+	const period = $derived(describePeriod(filters.from, filters.to));
 	const applied = $derived(
 		[
+			period,
 			filters.text && `Búsqueda: ${filters.text}`,
 			filters.hasBalance && 'Con saldo pendiente'
 		].filter((piece) => 'string' === typeof piece)
@@ -30,6 +32,16 @@
 		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
 	});
 	const isEmpty = $derived(!isFiltered && 0 === data.receivables.length);
+
+	function describePeriod(from: string | undefined, to: string | undefined): string | undefined {
+		if (from && to) {
+			return from === to ? formatLongDay(from) : formatPeriod(from, to);
+		}
+		if (from) {
+			return `Desde ${formatLongDay(from)}`;
+		}
+		return to && `Hasta ${formatLongDay(to)}`;
+	}
 
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
@@ -54,6 +66,7 @@
 		</div>
 	{:else}
 		<ListSearchForm
+			dates={{ from: filters.from, to: filters.to }}
 			text={{
 				label: 'Nombre, teléfono, usuario (WA) o número',
 				placeholder: 'Ej. Postobón, 604 576 o 1250',
