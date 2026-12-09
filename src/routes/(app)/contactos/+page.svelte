@@ -1,13 +1,10 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
-	import Icon from '$lib/components/Icon.svelte';
-	import Input from '$lib/components/Input.svelte';
+	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
@@ -41,25 +38,6 @@
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
 		return `?${new URLSearchParams([...kept, ...turned])}`;
 	}
-
-	let search = $state(untrack(() => data.filters.search));
-	afterNavigate(({ type }) => {
-		if ('form' !== type) {
-			search = data.filters.search;
-		}
-	});
-
-	let typing: ReturnType<typeof setTimeout> | undefined;
-
-	function searchSoon(event: Event & { currentTarget: HTMLInputElement }) {
-		const { form } = event.currentTarget;
-		clearTimeout(typing);
-		typing = setTimeout(() => form?.requestSubmit(), 300);
-	}
-
-	function apply(event: Event & { currentTarget: HTMLSelectElement }) {
-		event.currentTarget.form?.requestSubmit();
-	}
 </script>
 
 <svelte:head>
@@ -82,35 +60,24 @@
 			<div class="empty__action">{@render newContact()}</div>
 		</div>
 	{:else}
-		<form
-			class="tools"
-			method="GET"
-			data-sveltekit-keepfocus
-			data-sveltekit-noscroll
-			data-sveltekit-replacestate
+		<ListSearchForm
+			text={{
+				label: 'Nombre, teléfono, usuario (WA) o NIT',
+				placeholder: 'Ej. Restrepo, 310 442 o 900 123',
+				value: filters.search
+			}}
 		>
-			<label class="search">
-				<Icon name="search" />
-				<Input
-					type="search"
-					name="texto"
-					aria-label="Buscar por nombre, teléfono, usuario de WhatsApp, cédula o NIT"
-					placeholder="Nombre, teléfono, usuario (WA) o NIT"
-					bind:value={search}
-					oninput={searchSoon}
-				/>
-			</label>
-			<div class="filter">
-				<Field label="Etiqueta" id="etiqueta">
-					<Select id="etiqueta" name="etiqueta" value={filters.label ?? ''} onchange={apply}>
+			{#snippet fields()}
+				<Field label="Etiqueta" id="search-etiqueta">
+					<Select id="search-etiqueta" name="etiqueta" value={filters.label ?? ''}>
 						<option value="">Todas</option>
 						{#each filterOptions as { key, name } (key)}
 							<option value={key} class:banned={BANNED === key}>{name}</option>
 						{/each}
 					</Select>
 				</Field>
-			</div>
-		</form>
+			{/snippet}
+		</ListSearchForm>
 
 		{#if 0 === data.contacts.length}
 			<div class="none">
@@ -126,10 +93,10 @@
 							class="contact__open"
 							href={resolve('/(app)/contactos/[id]', { id: String(contact.id) })}
 						>
-							<span class="contact__name"
-								>{contact.fullName}
-								{#if contact.hasNotes}<NotesMark />{/if}</span
-							>
+							<span class="contact__name">
+								{contact.fullName}
+								{#if contact.hasNotes}<NotesMark />{/if}
+							</span>
 							{#if 0 < badges.length}
 								<span class="contact__badges">
 									{#each badges as { text, tone }, i (i)}
@@ -185,45 +152,6 @@
 
 	.empty__action {
 		margin-top: var(--space-8);
-	}
-
-	.search {
-		position: relative;
-		display: block;
-	}
-
-	.search :global(.icon) {
-		position: absolute;
-		top: 50%;
-		left: var(--input-icon-inset);
-		color: var(--text-disabled);
-		pointer-events: none;
-		translate: 0 -50%;
-	}
-
-	.search :global(.input) {
-		padding-left: var(--input-icon-pad);
-	}
-
-	.filter {
-		margin: var(--space-6) 0 var(--space-4);
-	}
-
-	@container (width >= 1024px) {
-		.tools {
-			display: flex;
-			gap: var(--space-4);
-			align-items: flex-end;
-		}
-
-		.search {
-			flex: 1 1 auto;
-		}
-
-		.filter {
-			flex: 0 0 16rem;
-			margin: 0;
-		}
 	}
 
 	.none {

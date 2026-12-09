@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
+	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
@@ -15,10 +14,6 @@
 	const summary = $derived(
 		`${formatPeriod(report.from, report.to)} · ${count} ${1 === count ? 'producto' : 'productos'} por subalquilar`
 	);
-
-	function submitOnChange(event: Event & { currentTarget: HTMLFormElement }) {
-		event.currentTarget.requestSubmit();
-	}
 </script>
 
 <svelte:head>
@@ -30,20 +25,7 @@
 		<ScreenHeader title="Subalquiler" />
 	{/snippet}
 
-	<form
-		class="dates"
-		method="GET"
-		data-sveltekit-keepfocus
-		data-sveltekit-noscroll
-		onchange={submitOnChange}
-	>
-		<Field label="Desde" id="desde">
-			<Input id="desde" name="desde" type="date" value={report.from} />
-		</Field>
-		<Field label="Hasta" id="hasta">
-			<Input id="hasta" name="hasta" type="date" value={report.to} />
-		</Field>
-	</form>
+	<ListSearchForm dates={{ from: report.from, to: report.to }} />
 
 	<Notice tone="info">
 		Solo cuentan los pedidos que apartan productos, de Confirmado a En ruta de recogida. Las
@@ -61,8 +43,10 @@
 		<div class="products">
 			<div class="product__head desktop-only" aria-hidden="true">
 				<span>Producto</span><span class="num">Tenemos</span><span class="num">Apartados</span><span
-					class="num">Faltan</span
-				><span>Peor día</span>
+					class="num"
+				>
+					Faltan
+				</span><span>Peor día</span>
 			</div>
 			{#each report.products as product (product.productId)}
 				<details class="product">
@@ -70,15 +54,15 @@
 						<span class="product__name">{product.name}</span>
 						<span class="num desktop-only">{product.owned}</span>
 						<span class="num desktop-only">{product.held}</span>
-						<span class="num product__missing"
-							><span class="phone-only">Faltan </span>{product.missing}</span
-						>
+						<span class="num product__missing">
+							<span class="phone-only">Faltan </span>{product.missing}
+						</span>
 						<span class="desktop-only">{formatShortDay(product.worstDay)}</span>
-						<span class="meta product__facts phone-only"
-							>Tenemos {product.owned} · Apartados {product.held} · {formatShortDay(
+						<span class="meta product__facts phone-only">
+							Tenemos {product.owned} · Apartados {product.held} · {formatShortDay(
 								product.worstDay
-							)}</span
-						>
+							)}
+						</span>
 					</summary>
 					<div class="product__body">
 						<p class="meta desktop-only">
@@ -87,14 +71,14 @@
 						<ul class="orders">
 							{#each product.orders as order (order.id)}
 								<li>
-									<span
-										><a href={resolve('/(app)/pedidos/[id]', { id: String(order.id) })}
-											>#{order.id}</a
-										>
+									<span>
+										<a href={resolve('/(app)/pedidos/[id]', { id: String(order.id) })}>
+											#{order.id}
+										</a>
 										· {order.clientName}<span class="desktop-only-inline">
-											· {formatDayRange(order.deliveryDate, order.pickupDate)}</span
-										></span
-									>
+											· {formatDayRange(order.deliveryDate, order.pickupDate)}
+										</span>
+									</span>
 									<b>{order.quantity}</b>
 								</li>
 							{/each}
@@ -114,17 +98,6 @@
 	.desktop-only,
 	.desktop-only-inline {
 		display: none;
-	}
-
-	.dates {
-		display: flex;
-		gap: var(--control-gap);
-		margin-bottom: var(--space-7);
-	}
-
-	.dates > :global(*) {
-		flex: 1;
-		min-width: 0;
 	}
 
 	.summary {
@@ -212,11 +185,6 @@
 
 		.desktop-only-inline {
 			display: inline;
-		}
-
-		.dates {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 220px));
 		}
 
 		.products {

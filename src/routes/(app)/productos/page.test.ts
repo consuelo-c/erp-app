@@ -1,6 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
 import type { ListedProduct } from '$lib/server/services/products';
+import { searchFormLayout, withoutComments } from '$lib/test-html';
 import Page from './+page.svelte';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/productos') } }));
@@ -60,4 +61,18 @@ test('«Tiene notas» marks only a product with a nota', () => {
 		/role="img" aria-label="Tiene notas"/
 	);
 	expect(listOf([product], false)).not.toContain('Tiene notas');
+});
+
+test('one GET form: the labelled text and Categoría, «Buscar» last, no search as you type', () => {
+	const data = { products: [product], filters: { search: 'silla' }, canEdit: false };
+	const html = withoutComments(render(Page, { props: { data } as never }).body);
+	expect(html).toMatch(/<form class="search-form[^"]*" method="GET"/);
+	expect(html.match(/<form/g)).toHaveLength(1);
+	expect(searchFormLayout(html)).toEqual({
+		rows: [['Nombre o variante', 'Categoría']],
+		endsWithSubmit: true,
+		hasAutoSubmit: false
+	});
+	expect(html).toMatch(/name="texto"[^>]*value="silla"/);
+	expect(html).not.toMatch(/class="search"/);
 });

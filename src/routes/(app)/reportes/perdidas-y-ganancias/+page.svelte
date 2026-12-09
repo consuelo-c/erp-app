@@ -2,8 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
+	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatPeriod } from '$lib/datetime';
@@ -72,10 +71,6 @@
 	const ordersHref = $derived(
 		`${resolve('/pedidos')}?${new URLSearchParams({ desde: report.from, hasta: report.to })}`
 	);
-
-	function submitOnChange(event: Event & { currentTarget: HTMLFormElement }) {
-		event.currentTarget.requestSubmit();
-	}
 </script>
 
 <svelte:head>
@@ -102,20 +97,7 @@
 		<ScreenHeader title="Pérdidas y ganancias" />
 	{/snippet}
 
-	<form
-		class="dates"
-		method="GET"
-		data-sveltekit-keepfocus
-		data-sveltekit-noscroll
-		onchange={submitOnChange}
-	>
-		<Field label="Desde" id="desde">
-			<Input id="desde" name="desde" type="date" value={report.from} />
-		</Field>
-		<Field label="Hasta" id="hasta">
-			<Input id="hasta" name="hasta" type="date" value={report.to} />
-		</Field>
-	</form>
+	<ListSearchForm dates={{ from: report.from, to: report.to }} />
 	<p class="meta period desktop-only">
 		{formatPeriod(report.from, report.to)} · por fecha del movimiento, como Caja
 	</p>
@@ -291,9 +273,9 @@
 								{#each uncollected.orders as order (order.orderId)}
 									<tr>
 										<td>
-											<a href={resolve('/(app)/pedidos/[id]', { id: String(order.orderId) })}
-												>#{order.orderId}</a
-											>
+											<a href={resolve('/(app)/pedidos/[id]', { id: String(order.orderId) })}>
+												#{order.orderId}
+											</a>
 											<div class="meta">{order.clientName}</div>
 										</td>
 										<td class="num">{formatPesos(order.loss)}</td>
@@ -318,17 +300,6 @@
 	.desktop-only,
 	.desktop-only-row {
 		display: none;
-	}
-
-	.dates {
-		display: flex;
-		gap: var(--control-gap);
-		margin-bottom: var(--space-4);
-	}
-
-	.dates > :global(*) {
-		flex: 1;
-		min-width: 0;
 	}
 
 	.result-card {
@@ -448,11 +419,6 @@
 
 		.stat-grid {
 			display: grid;
-		}
-
-		.dates {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 220px));
 		}
 
 		.period {
