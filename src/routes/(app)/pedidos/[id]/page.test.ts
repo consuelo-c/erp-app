@@ -223,6 +223,24 @@ test('saving an edit lands on the order with `guardado` alone', async () => {
 	expect(location).toBe(`/pedidos/${id}?guardado`);
 });
 
+test('a completed pedido offers «Editar» to Gerente, whose edit opens and saves, and not to Ventas', async () => {
+	const id = await newOrder({ status: 'COMPLETED' });
+	const editHref = `href="/pedidos/${id}/editar"`;
+	expect(menuOf(withoutComments(await detailAt(id, '', MANAGER)))).toContain(editHref);
+	expect(withoutComments(await detailAt(id, '', SALES))).not.toContain(editHref);
+	const editEvent = (user: Actor) => ({
+		locals: { user },
+		params: { id: String(id) },
+		platform: { env: { DB: db } }
+	});
+	expect(await locationAfter(() => loadEdit(editEvent(SALES) as never))).toBe(`/pedidos/${id}`);
+	expect(await loadEdit(editEvent(MANAGER) as never)).toMatchObject({ order: { id } });
+	const post = { ...postOf(orderInput), params: { id: String(id) }, locals: { user: MANAGER } };
+	expect(await locationAfter(() => editActions.default(post as never))).toBe(
+		`/pedidos/${id}?guardado`
+	);
+});
+
 const BANNED_WARNING = '⚠ Cliente vetado. Puedes continuar igual.';
 
 async function banClient() {

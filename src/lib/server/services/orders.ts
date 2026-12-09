@@ -522,14 +522,17 @@ export async function getOrderRequote(
 
 export type OrderAllows = { edit: string | null; extend: string | null; cancel: string | null };
 
+function statusEditRefusal(actor: Actor, status: OrderStatus): string | null {
+	if (isEditableStatus(status, actor.roles)) {
+		return null;
+	}
+	return 'CANCELLED' === status
+		? 'Un pedido cancelado no se puede editar'
+		: 'Un pedido en recogida o completado solo lo editan Gerente o Admin';
+}
+
 function editRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null {
-	return refusedFor(
-		actor,
-		POLICIES.orders,
-		isEditableStatus(order.status)
-			? null
-			: 'Este pedido ya no se puede editar: está en recogida, completado o cancelado'
-	);
+	return refusedFor(actor, POLICIES.orders, statusEditRefusal(actor, order.status));
 }
 
 function extendRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null {

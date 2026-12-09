@@ -503,10 +503,36 @@ test.each(['CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY', 'DELIVERED'] satisfies Ord
 	}
 );
 
-test('a billed COMPLETED order stays read-only', async () => {
-	const [id] = await billed('COMPLETED');
-	const result = await updateOrder(db, { ...order1043, id, rental_days: 3 }, SALES);
-	expect(result).toMatchObject({ ok: false });
+test("Gerente's late edit of a billed COMPLETED order's lines updates its total, balance and cuenta", async () => {
+	const [id, receivableId] = await billed('COMPLETED');
+	const lines = [{ product_id: CHAIRS, qty: 100, unit_price: 2500 }];
+	const result = await updateOrder(db, { ...order1043, id, order_items: lines }, MANAGER);
+	expect(result).toEqual({ ok: true, id });
+	const lateTotal = 500000 - 50000 + 180000;
+	expect((await read(id)).orderTotal).toBe(lateTotal);
+	expect((await money(id)).balance).toBe(lateTotal);
+	expect((await getReceivableDetail(db, receivableId, SALES))?.total).toBe(lateTotal);
+	expect(orderEvents().at(-1)).toMatchObject({
+		action: 'EDITED',
+		before: { order_total: 1173600 },
+		after: { order_total: lateTotal }
+	});
+	expect(await modifiedAfterStagingAt(id)).toEqual(expect.any(Number));
+});
+
+test("Admin's late edit of an OUT_FOR_PICKUP order on a cuenta with others keeps its client", async () => {
+	const other = await create();
+	const [id, receivableId] = await billed('OUT_FOR_PICKUP', [other]);
+	const changed = { ...order1043, id, ...jorgeAsClient() };
+	expect(await updateOrder(db, changed, ADMIN)).toMatchObject({
+		ok: false,
+		errors: { client_id: expect.stringContaining(`Nº ${receivableId}`) }
+	});
+	expect(await updateOrder(db, { ...order1043, id, rental_days: 3 }, ADMIN)).toEqual({
+		ok: true,
+		id
+	});
+	expect(await read(id)).toMatchObject({ clientId: LUZ_MARINA, rentalDays: 3 });
 });
 
 test("the cuenta's only order changes the cuenta's client in the same save, logged", async () => {
@@ -2761,7 +2787,8 @@ test("cash from a damage charge counts on the driver's Efectivo por entregar; on
 	expect((await getCashStatement(db, tab, MANAGER))?.closing).toBe(40000);
 });
 
-const EDIT_REFUSED = 'Este pedido ya no se puede editar: está en recogida, completado o cancelado';
+const LATE_EDIT_REFUSED = 'Un pedido en recogida o completado solo lo editan Gerente o Admin';
+const CANCELLED_EDIT_REFUSED = 'Un pedido cancelado no se puede editar';
 const EXTEND_REFUSED = 'Solo un pedido entregado se puede extender';
 const CANCEL_REFUSED = 'El pedido no puede pasar a ese estado desde el que tiene';
 
@@ -2773,9 +2800,9 @@ const ALLOWS_BY_STATUS: [
 	['PICKED', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
 	['OUT_FOR_DELIVERY', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
 	['DELIVERED', { edit: null, extend: null, cancel: CANCEL_REFUSED }],
-	['OUT_FOR_PICKUP', { edit: EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
-	['COMPLETED', { edit: EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
-	['CANCELLED', { edit: EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }]
+	['OUT_FOR_PICKUP', { edit: LATE_EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
+	['COMPLETED', { edit: LATE_EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
+	['CANCELLED', { edit: CANCELLED_EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }]
 ];
 
 test.each(ALLOWS_BY_STATUS)(
@@ -2801,6 +2828,31 @@ test('DRIVER and WAREHOUSE read the detail with every action refused by role', a
 function refusedWith(result: SaveResult, reason: string | null) {
 	expect(result).toMatchObject(null === reason ? { ok: true } : { ok: false, message: reason });
 }
+
+const EDITORS = { SALES, MANAGER, ADMIN };
+
+const EDIT_BY_ROLE: [keyof typeof EDITORS, OrderStatus, string | null][] = [
+	['SALES', 'DELIVERED', null],
+	['SALES', 'OUT_FOR_PICKUP', LATE_EDIT_REFUSED],
+	['SALES', 'COMPLETED', LATE_EDIT_REFUSED],
+	['SALES', 'CANCELLED', CANCELLED_EDIT_REFUSED],
+	['MANAGER', 'OUT_FOR_PICKUP', null],
+	['MANAGER', 'COMPLETED', null],
+	['MANAGER', 'CANCELLED', CANCELLED_EDIT_REFUSED],
+	['ADMIN', 'OUT_FOR_PICKUP', null],
+	['ADMIN', 'COMPLETED', null],
+	['ADMIN', 'CANCELLED', CANCELLED_EDIT_REFUSED]
+];
+
+test.each(EDIT_BY_ROLE)(
+	'%s editing a %s order: allows and the save agree',
+	async (role, status, reason) => {
+		const actor = EDITORS[role];
+		const id = await create({ status });
+		expect((await getOrderDetail(db, id, actor))?.allows.edit).toBe(reason);
+		refusedWith(await updateOrder(db, { ...order1043, id, rental_days: 3 }, actor), reason);
+	}
+);
 
 test.each(ALLOWS_BY_STATUS)(
 	'on a %s order each write agrees with its allows entry',

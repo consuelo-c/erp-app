@@ -1,5 +1,6 @@
 import { addDays, getDayOfWeek } from '$lib/datetime';
 import { formatBalance } from '$lib/format';
+import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import type { CashConcept } from '$lib/server/services/cash';
 import type { MoneyRow, MoneyRowKind } from '$lib/server/services/order-money';
 import type { DeliveryMethod, OrderStatus, ReturnMethod } from '$lib/server/services/orders';
@@ -183,7 +184,12 @@ export function isPickupStatus(status: OrderStatus): boolean {
 
 const EDITABLE: readonly OrderStatus[] = ['CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY', 'DELIVERED'];
 
-export function isEditableStatus(status: OrderStatus): boolean {
+const LATE_EDITABLE: readonly OrderStatus[] = ['OUT_FOR_PICKUP', 'COMPLETED'];
+
+export function isEditableStatus(status: OrderStatus, roles: readonly Role[]): boolean {
+	if (LATE_EDITABLE.includes(status)) {
+		return holdsAnyRole(roles, POLICIES.lateOrderEdits);
+	}
 	return EDITABLE.includes(status);
 }
 
