@@ -82,3 +82,26 @@ test('the observaciones show after «Evento», in their box, apart from the nota
 	);
 	expect(await detailOf(await fixture.quote())).not.toContain('Observaciones para el cliente');
 });
+
+test('«Productos» lists the lines by name, each «Nombre × cantidad» with the prices not bold', async () => {
+	const sillas = await fixture.product({ name: 'Sillas Adultos', rental_price: '2500' });
+	const mantel = await fixture.product({ name: 'mantel blanco', rental_price: '8000' });
+	const arbol = await fixture.product({ name: 'Árbol de luces', rental_price: '30000' });
+	const lines = [
+		{ product_id: sillas, qty: 24, unit_price: 2500 },
+		{ product_id: mantel, qty: 4, unit_price: 8000 },
+		{ product_id: arbol, qty: 1, unit_price: 25000 }
+	];
+	const body = await detailOf(await fixture.quote({ quote_items: lines }));
+	const shown = body.matchAll(
+		/<li class="detail-list__row--plain"><span>\s*([^<]+?) <b>× (\d+)<\/b>/g
+	);
+	expect([...shown].map(([, name, qty]) => `${name} × ${qty}`)).toEqual([
+		'Árbol de luces × 1',
+		'mantel blanco × 4',
+		'Sillas Adultos × 24'
+	]);
+	expect(body).toMatch(
+		/Árbol de luces <b>× 1<\/b>\s*<span class="meta[^"]*">Lista \$30\.000 · Cobrado \$25\.000<\/span>/
+	);
+});

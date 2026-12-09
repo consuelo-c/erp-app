@@ -138,6 +138,26 @@ test("«Totales» names the discount's percentage beside its pesos", async () =>
 	expect(body).toContain('<span>Descuento (10 %)</span> <span>−$5.000</span>');
 });
 
+test('«Productos» lists the lines by name, each «Nombre × cantidad» with the prices not bold', async () => {
+	const mantel = await fixture.product({ name: 'mantel blanco', rental_price: '8000' });
+	const arbol = await fixture.product({ name: 'Árbol de luces', rental_price: '30000' });
+	const [chairs] = orderInput.order_items as object[];
+	const lines = [
+		chairs,
+		{ product_id: mantel, qty: 4, unit_price: 8000 },
+		{ product_id: arbol, qty: 1, unit_price: 25000 }
+	];
+	const body = withoutComments(await detailAt(await newOrder({ order_items: lines }), ''));
+	expect(
+		[
+			...body.matchAll(/<li class="detail-list__row--plain"><span>\s*([^<]+?) <b>× (\d+)<\/b>/g)
+		].map(([, name, qty]) => `${name} × ${qty}`)
+	).toEqual(['Árbol de luces × 1', 'mantel blanco × 4', 'Silla Tiffany dorada × 10']);
+	expect(body).toMatch(
+		/Árbol de luces <b>× 1<\/b>\s*<span class="meta[^"]*">Lista \$30\.000 · Cobrado \$25\.000<\/span>/
+	);
+});
+
 test('«Totales» lists the statement’s rows under «Transporte», in its order', async () => {
 	const id = await newOrder();
 	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });

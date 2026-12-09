@@ -3,6 +3,7 @@
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import { formatLongDay } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
+	import { sortLinesByName } from '$lib/orders';
 	import {
 		CLIENT_DELIVERY_METHOD_LABELS,
 		CLIENT_RETURN_METHOD_LABELS,
@@ -61,10 +62,10 @@
 <h2 class="section-title">Productos ({order.items.length})</h2>
 <p class="meta rental-days">Días cobrados: {order.rentalDays}</p>
 <ul class="detail-list">
-	{#each order.items as item, index (index)}
-		<li>
+	{#each sortLinesByName(order.items) as item, index (index)}
+		<li class="detail-list__row--plain">
 			<span>
-				{item.qty} × {item.name}
+				{item.name} <b>× {item.qty}</b>
 				<span class="meta">
 					{formatPesos(item.unit_price)} c/u ·
 					{#if item.isChargedOnce}una vez{:else}{order.rentalDays}

@@ -3,7 +3,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import { formatSpelledDate } from '$lib/datetime';
 	import { formatBalance, formatIdNumber, formatPesos } from '$lib/format';
-	import { formatRemisiones, splitOrdersIntoPages } from '$lib/orders';
+	import { formatRemisiones, sortLinesByName, splitOrdersIntoPages } from '$lib/orders';
 	import { formatPhone } from '$lib/phone';
 	import type { PrintedOrder } from '$lib/server/services/receivables';
 	import { printedContact } from '$lib/whatsapp';
@@ -168,7 +168,7 @@
 							</tr>
 						</thead>
 						<tbody>
-							{#each block.items as item (item.product_id)}
+							{#each sortLinesByName(block.items) as item (item.product_id)}
 								<tr>
 									<td>{item.name}</td>
 									<td class="num">{item.qty}</td>

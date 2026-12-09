@@ -24,7 +24,7 @@
 		RESPONSIBLE_PARTY_LABELS,
 		RETURN_METHOD_LABELS
 	} from '$lib/labels';
-	import { discountLabel, isCancelledOnItsWay } from '$lib/orders';
+	import { discountLabel, isCancelledOnItsWay, sortLinesByName } from '$lib/orders';
 	import type { Incident, ResponsibleParty } from '$lib/server/services/incidents';
 	import type { Carrier } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
@@ -185,12 +185,12 @@
 	{@const reach = singleReach(carrier.phone, carrier.whatsapp)}
 	<li class="detail-list__row--plain">
 		<span>Transportador</span>
-		<span
-			>{carrier.name}{#if reach}
+		<span>
+			{carrier.name}{#if reach}
 				·
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an external wa.me link -->
-				<a href={reach.href}>{reach.text}</a>{/if}</span
-		>
+				<a href={reach.href}>{reach.text}</a>{/if}
+		</span>
 	</li>
 {/snippet}
 
@@ -253,9 +253,9 @@
 		<div class="lead-notice">
 			<Notice tone="info">
 				Extensión del pedido
-				<a href={resolve('/(app)/pedidos/[id]', { id: String(order.parentOrderId) })}
-					>#{order.parentOrderId}</a
-				>
+				<a href={resolve('/(app)/pedidos/[id]', { id: String(order.parentOrderId) })}>
+					#{order.parentOrderId}
+				</a>
 			</Notice>
 		</div>
 	{/if}
@@ -264,9 +264,9 @@
 		<div class="lead-notice">
 			<Notice tone="info">
 				Desde la cotización
-				<a href={resolve('/(app)/cotizaciones/[id]', { id: String(data.quoteId) })}
-					>#{data.quoteId}</a
-				>
+				<a href={resolve('/(app)/cotizaciones/[id]', { id: String(data.quoteId) })}>
+					#{data.quoteId}
+				</a>
 			</Notice>
 		</div>
 	{/if}
@@ -348,13 +348,13 @@
 
 	<h2 class="section-title">Productos ({order.items.length})</h2>
 	<ul class="detail-list">
-		{#each order.items as item (item.product_id)}
-			<li>
+		{#each sortLinesByName(order.items) as item (item.product_id)}
+			<li class="detail-list__row--plain">
 				<span>
-					{item.qty} × {item.name}
-					<span class="meta"
-						>Lista {formatPesos(item.list_price)} · Cobrado {formatPesos(item.unit_price)}</span
-					>
+					{item.name} <b>× {item.qty}</b>
+					<span class="meta">
+						Lista {formatPesos(item.list_price)} · Cobrado {formatPesos(item.unit_price)}
+					</span>
 				</span>
 				<span>{formatPesos(item.line_total)}</span>
 			</li>
