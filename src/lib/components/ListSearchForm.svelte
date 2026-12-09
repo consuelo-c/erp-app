@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import Field from './Field.svelte';
 	import Icon from './Icon.svelte';
 	import Input from './Input.svelte';
@@ -29,10 +30,36 @@
 	let form: HTMLFormElement | undefined = $state();
 
 	const hasLastRow = $derived(undefined !== text || undefined !== fields);
+
+	let appliedSearch = '';
+	let isSearchChanged = $state(false);
+
+	function readSearch(searchForm: HTMLFormElement): string {
+		const values = Array.from(new FormData(searchForm), ([name, value]) => [name, String(value)]);
+		return new URLSearchParams(values).toString();
+	}
+
+	function compareWithApplied() {
+		if (form) {
+			isSearchChanged = readSearch(form) !== appliedSearch;
+		}
+	}
+
+	afterNavigate(() => {
+		if (form) {
+			appliedSearch = readSearch(form);
+		}
+		isSearchChanged = false;
+	});
 </script>
 
 {#snippet submit()}
-	<button class="search-form__submit" type="submit" aria-label="Buscar" title="Buscar">
+	<button
+		class={['search-form__submit', isSearchChanged && 'search-form__submit--changed']}
+		type="submit"
+		aria-label="Buscar"
+		title="Buscar"
+	>
 		<Icon name="search" />
 	</button>
 {/snippet}
@@ -43,6 +70,8 @@
 	bind:this={form}
 	data-sveltekit-keepfocus
 	data-sveltekit-noscroll
+	oninput={compareWithApplied}
+	onchange={compareWithApplied}
 >
 	{#if dates}
 		<div class="search-form__row search-form__row--dates">
@@ -56,7 +85,7 @@
 		</div>
 	{/if}
 	{#if hasLastRow || !dates}
-		<div class="search-form__row search-form__row--fields">
+		<div class={['search-form__row', 'search-form__row--fields', text && 'search-form__row--text']}>
 			{#if text}
 				<Field label={text.label} id="search-texto">
 					<SearchInput
@@ -102,6 +131,14 @@
 		flex-basis: 0;
 	}
 
+	.search-form > .search-form__row--text > :global(*) {
+		flex: 1 1 auto;
+	}
+
+	.search-form > .search-form__row--text > :global(:first-child) {
+		flex: 1000 1 12rem;
+	}
+
 	.search-form > .search-form__row > .search-form__submit {
 		box-sizing: border-box;
 		display: inline-flex;
@@ -119,10 +156,21 @@
 		border-radius: var(--radius-input);
 	}
 
+	.search-form > .search-form__row > .search-form__submit--changed {
+		color: var(--action-primary-fg);
+		background: var(--action-primary-bg);
+		border-color: var(--action-primary-bg);
+	}
+
 	@media (hover: hover) {
 		.search-form > .search-form__row > .search-form__submit:hover {
 			background: var(--surface-subtle);
 			border-color: var(--border-strong);
+		}
+
+		.search-form > .search-form__row > .search-form__submit--changed:hover {
+			background: var(--action-primary-bg-hover);
+			border-color: var(--action-primary-bg-hover);
 		}
 	}
 
