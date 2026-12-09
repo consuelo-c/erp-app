@@ -1,11 +1,14 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
 import { movementStatements, recordMovement } from '$lib/server/services/cash';
 import { withoutComments } from '$lib/test-html';
 import * as route from './+page.server';
 import Page from './+page.svelte';
+
+const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/caja') } }));
+vi.mock('$app/state', () => state);
 
 let db: D1Database;
 
@@ -43,6 +46,7 @@ async function bookOf(
 	user = MANAGER
 ): Promise<string> {
 	const data = await route.load(eventFor(search, user) as never);
+	state.page.url = new URL(`http://localhost/caja${search}`);
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
@@ -195,4 +199,28 @@ test('SALES never reads a payroll movement; asking for its concept reads as the 
 	expect(await bookOf(`${period}&concepto=PAYROLL`)).toContain('href="/caja/3"');
 	expect(optionsOf(await bookOf(period, SALES))).not.toContain('Pago de nómina');
 	expect(optionsOf(await bookOf(period))).toContain('Pago de nómina');
+});
+
+test('a range of more than 20 movements is paged, its count reading the page', async () => {
+	const expense = {
+		direction: 'OUT',
+		description: 'Compra de bolsas',
+		payee: 'Almacén Éxito Laureles',
+		payment_method: 'CASH',
+		amount: '$1.000',
+		movement_date: '2026-10-21'
+	};
+	for (let count = 0; count < 20; count++) {
+		await recordMovement(db, expense, MANAGER);
+	}
+	const first = await bookOf();
+	expect(first).toMatch(/22 movimientos · página 1 de 2\b/);
+	expect(first).toContain('aria-label="Páginas"');
+	expect(first).toMatch(/href="\?desde=2026-10-01&amp;hasta=2026-10-31&amp;pagina=2"/);
+	const second = await bookOf('?desde=2026-10-01&hasta=2026-10-31&pagina=2');
+	expect(second).toMatch(/22 movimientos · página 2 de 2\b/);
+	expect(second).toContain('href="/caja/1"');
+	expect(second).toMatch(/Salidas<\/div>\s*<div class="stat__value[^"]*">\$\s*68\.500/);
+	expect(await bookOf('?desde=2026-10-20&hasta=2026-10-20')).toMatch(/2 movimientos · /);
+	expect(await bookOf('?desde=2026-10-20&hasta=2026-10-20')).not.toContain('página');
 });

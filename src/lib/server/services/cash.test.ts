@@ -207,7 +207,8 @@ test('a remembered filter the book no longer has narrows nothing', async () => {
 	expect((await getCashBook(db, stale, MANAGER)).filters).toEqual({
 		from: '2026-10-01',
 		to: '2026-10-31',
-		concepts: []
+		concepts: [],
+		page: 1
 	});
 });
 
@@ -263,6 +264,30 @@ test('the three totals follow the filters, and net is in minus out', async () =>
 		outflow: 0,
 		net: 0
 	});
+});
+
+test('the book shows 20 movements a page, its count and totals covering the whole range', async () => {
+	for (let day = 1; day <= 25; day++) {
+		const movementDate = `2026-10-${String(day).padStart(2, '0')}`;
+		await record({ ...(0 === day % 5 ? expense : income), movement_date: movementDate });
+	}
+	const first = await getCashBook(db, {}, MANAGER);
+	const second = await getCashBook(db, { page: '2' }, MANAGER);
+	expect(first.entries).toHaveLength(20);
+	expect(first.entries[0]?.movementDate).toBe('2026-10-25');
+	expect(second.entries.map((entry) => entry.movementDate)).toEqual([
+		'2026-10-05',
+		'2026-10-04',
+		'2026-10-03',
+		'2026-10-02',
+		'2026-10-01'
+	]);
+	expect(first).toMatchObject({ total: 25, pageCount: 2, filters: { page: 1 } });
+	expect(second).toMatchObject({ total: 25, pageCount: 2, filters: { page: 2 } });
+	const whole = { inflow: 2400000, outflow: 225000, net: 2175000 };
+	expect(first.totals).toEqual(whole);
+	expect(second.totals).toEqual(whole);
+	expect((await getCashBook(db, { page: '9' }, MANAGER)).filters.page).toBe(2);
 });
 
 test('SALES opens the cash book without its totals; the warehouse and the driver never open it', async () => {
