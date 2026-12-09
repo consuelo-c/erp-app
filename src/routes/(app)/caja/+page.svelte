@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import NotesMark from '$lib/components/NotesMark.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import Select from '$lib/components/Select.svelte';
@@ -21,6 +23,17 @@
 	const totals = $derived(data.book.totals);
 
 	const period = $derived(formatPeriod(filters.from, filters.to));
+	const countLabel = $derived.by(() => {
+		const count = `${data.book.total} ${1 === data.book.total ? 'movimiento' : 'movimientos'}`;
+		const pages = data.book.pageCount;
+		return 1 < pages ? `${count} · página ${filters.page} de ${pages}` : count;
+	});
+
+	function pageHref(pageNumber: number): string {
+		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
+		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
+		return `?${new URLSearchParams([...kept, ...turned])}`;
+	}
 
 	function link(entry: CashBookEntry): string {
 		if (null !== entry.receivableId) {
@@ -74,10 +87,7 @@
 			</Field>
 		{/snippet}
 	</ListSearchForm>
-	<p class="meta count">
-		{entries.length}
-		{1 === entries.length ? 'movimiento' : 'movimientos'} · {period}
-	</p>
+	<p class="meta count">{countLabel} · {period}</p>
 
 	{#if totals}
 		<div class="stat-grid">
@@ -117,9 +127,9 @@
 							<div class="meta">{formatInstantTime(entry.recordedAt)}</div>
 						</td>
 						<td>
-							<a class="row-link" href={resolve('/(app)/caja/[id]', { id: String(entry.id) })}
-								>{CASH_CONCEPT_LABELS[entry.concept]}</a
-							>
+							<a class="row-link" href={resolve('/(app)/caja/[id]', { id: String(entry.id) })}>
+								{CASH_CONCEPT_LABELS[entry.concept]}
+							</a>
 							{#if entry.hasNotes}<NotesMark />{/if}
 							<div class="meta">{summary(entry)}</div>
 							<div class="meta">
@@ -155,9 +165,9 @@
 							<div class="meta">{formatInstantTime(entry.recordedAt)}</div>
 						</td>
 						<td>
-							<a class="row-link" href={resolve('/(app)/caja/[id]', { id: String(entry.id) })}
-								>{CASH_CONCEPT_LABELS[entry.concept]}</a
-							>
+							<a class="row-link" href={resolve('/(app)/caja/[id]', { id: String(entry.id) })}>
+								{CASH_CONCEPT_LABELS[entry.concept]}
+							</a>
 							{#if entry.hasNotes}<NotesMark />{/if}
 							<div class="meta">{entry.description ?? party(entry)}</div>
 						</td>
@@ -172,12 +182,14 @@
 								<a
 									href={resolve('/(app)/cuentas-de-cobro/[id]', {
 										id: String(entry.receivableId)
-									})}>{link(entry)}</a
+									})}
 								>
+									{link(entry)}
+								</a>
 							{:else if null !== entry.orderId}
-								<a href={resolve('/(app)/pedidos/[id]', { id: String(entry.orderId) })}
-									>{link(entry)}</a
-								>
+								<a href={resolve('/(app)/pedidos/[id]', { id: String(entry.orderId) })}>
+									{link(entry)}
+								</a>
 							{:else}
 								{link(entry)}
 							{/if}
@@ -187,6 +199,10 @@
 				{/each}
 			</tbody>
 		</table>
+
+		<div class="pages">
+			<Pagination current={filters.page} count={data.book.pageCount} href={pageHref} />
+		</div>
 	{/if}
 
 	{#if data.canRecord}
@@ -227,6 +243,10 @@
 
 	.count {
 		margin-bottom: var(--space-7);
+	}
+
+	.pages {
+		margin-top: var(--space-8);
 	}
 
 	.nowrap {

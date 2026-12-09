@@ -19,7 +19,8 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 		from: params.get('desde'),
 		to: params.get('hasta'),
 		concepts: params.getAll('concepto'),
-		text: params.get('texto')
+		text: params.get('texto'),
+		page: params.get('pagina') ?? undefined
 	};
 	return {
 		book: await getCashBook(getDb(platform), input, locals.user),

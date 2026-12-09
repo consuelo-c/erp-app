@@ -6,7 +6,7 @@ import { parsePesos } from '$lib/payroll';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
-import { containing, optional } from '../query';
+import { containing, optional, paginate } from '../query';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import {
 	buildMoneyStatement,
@@ -910,10 +910,13 @@ const cashBookFiltersSchema = z.object({
 			z.array(z.string())
 		)
 		.transform((values) => CASH_CONCEPTS.filter((concept) => values.includes(concept))),
-	text: optional(z.string().trim().min(1))
+	text: optional(z.string().trim().min(1)),
+	page: z.coerce.number().int().min(1).catch(1)
 });
 
 export type CashBookFilters = z.infer<typeof cashBookFiltersSchema> & { from: string; to: string };
+
+export const CASH_BOOK_PAGE_SIZE = 20;
 
 export type CashBookEntry = {
 	id: number;
@@ -1037,7 +1040,7 @@ function toEntry(row: EntryRow): CashBookEntry {
 	};
 }
 
-async function listEntries(db: D1Database, where: Clause): Promise<CashBookRow[]> {
+async function listEntries(db: D1Database, where: Clause, offset: number): Promise<CashBookRow[]> {
 	const { results } = await db
 		.prepare(
 			`select cash_movements.id, cash_movements.movement_date, cash_movements.concept, cash_movements.amount,
@@ -1051,22 +1054,26 @@ async function listEntries(db: D1Database, where: Clause): Promise<CashBookRow[]
 			left join employees on employees.id = payroll_runs.employee_id
 			left join contacts on contacts.id = employees.contact_id
 			where ${where.sql}
-			order by cash_movements.movement_date desc, cash_movements.id desc`
+			order by cash_movements.movement_date desc, cash_movements.id desc
+			limit ? offset ?`
 		)
-		.bind(...where.params)
+		.bind(...where.params, CASH_BOOK_PAGE_SIZE, offset)
 		.all<EntryRow & { has_notes: number }>();
 	return results.map((row) => ({ ...toEntry(row), hasNotes: 1 === row.has_notes }));
 }
 
-async function sumTotals(db: D1Database, where: Clause): Promise<CashBookTotals> {
+async function sumTotals(
+	db: D1Database,
+	where: Clause
+): Promise<CashBookTotals & { total: number }> {
 	const totals = await db
 		.prepare(
-			`select coalesce(sum(max(amount, 0)), 0) as inflow, coalesce(-sum(min(amount, 0)), 0) as outflow,
-				coalesce(sum(amount), 0) as net
+			`select count(*) as total, coalesce(sum(max(amount, 0)), 0) as inflow,
+				coalesce(-sum(min(amount, 0)), 0) as outflow, coalesce(sum(amount), 0) as net
 			from cash_movements where ${where.sql}`
 		)
 		.bind(...where.params)
-		.first<CashBookTotals>();
+		.first<CashBookTotals & { total: number }>();
 	return totals!;
 }
 
@@ -1237,16 +1244,20 @@ async function findReceiptLines(
 	return { lines, total: sumAmounts(lines) };
 }
 
+export type CashBook = {
+	filters: CashBookFilters;
+	entries: CashBookRow[];
+	total: number;
+	pageCount: number;
+	totals: CashBookTotals | null;
+	conceptField: ConceptField;
+};
+
 export async function getCashBook(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
-): Promise<{
-	filters: CashBookFilters;
-	entries: CashBookRow[];
-	totals: CashBookTotals | null;
-	conceptField: ConceptField;
-}> {
+): Promise<CashBook> {
 	requireRole(actor, POLICIES.readsCashBook);
 	const month = getMonthRange(getTodaysDate());
 	const parsed = cashBookFiltersSchema.parse(input ?? {});
@@ -1257,9 +1268,14 @@ export async function getCashBook(
 		to: parsed.to ?? month.end
 	};
 	const where = whereClause(filters, actor);
-	const [entries, totals] = await Promise.all([
-		listEntries(db, where),
-		hasAnyRole(actor, POLICIES.cashBookTotals) ? sumTotals(db, where) : null
-	]);
-	return { filters, entries, totals, conceptField: conceptField(filters.concepts, actor) };
+	const { total, ...totals } = await sumTotals(db, where);
+	const { page, pageCount, offset } = paginate(total, filters.page, CASH_BOOK_PAGE_SIZE);
+	return {
+		filters: { ...filters, page },
+		entries: await listEntries(db, where, offset),
+		total,
+		pageCount,
+		totals: hasAnyRole(actor, POLICIES.cashBookTotals) ? totals : null,
+		conceptField: conceptField(filters.concepts, actor)
+	};
 }
