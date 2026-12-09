@@ -1,0 +1,41 @@
+import { render } from 'svelte/server';
+import { expect, test, vi } from 'vitest';
+import type { ContactPage } from '$lib/server/services/contacts';
+import { searchFormLayout, withoutComments } from '$lib/test-html';
+import Page from './+page.svelte';
+
+vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/contactos') } }));
+
+function listOf(filters: ContactPage['filters']): string {
+	const data: ContactPage = {
+		contacts: [
+			{
+				id: 3,
+				fullName: 'Ana Restrepo',
+				phone: '3104420000',
+				whatsapp: null,
+				labels: [],
+				isEmployee: false,
+				hasNotes: false
+			}
+		],
+		total: 1,
+		pageCount: 1,
+		filters,
+		labels: []
+	};
+	return withoutComments(render(Page, { props: { data } as never }).body);
+}
+
+test('one GET form: the labelled text and Etiqueta, «Buscar» last, no search as you type', () => {
+	const html = listOf({ search: 'restrepo', page: 1 });
+	expect(html).toMatch(/<form class="search-form[^"]*" method="GET"/);
+	expect(html.match(/<form/g)).toHaveLength(1);
+	expect(searchFormLayout(html)).toEqual({
+		rows: [['Nombre, teléfono, usuario (WA) o NIT', 'Etiqueta']],
+		endsWithSubmit: true,
+		hasAutoSubmit: false
+	});
+	expect(html).toMatch(/name="texto"[^>]*value="restrepo"/);
+	expect(html).not.toMatch(/class="search"/);
+});

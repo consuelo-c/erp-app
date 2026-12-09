@@ -1,13 +1,12 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
+	import Field from '$lib/components/Field.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
-	import Input from '$lib/components/Input.svelte';
+	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
@@ -34,25 +33,6 @@
 			? `Aún no hay productos${among}.`
 			: `Nada coincide con «${search}»${among}.`;
 	});
-
-	let search = $state(untrack(() => data.filters.search));
-	afterNavigate(({ type }) => {
-		if ('form' !== type) {
-			search = data.filters.search;
-		}
-	});
-
-	let typing: ReturnType<typeof setTimeout> | undefined;
-
-	function searchSoon(event: Event & { currentTarget: HTMLInputElement }) {
-		const { form } = event.currentTarget;
-		clearTimeout(typing);
-		typing = setTimeout(() => form?.requestSubmit(), 300);
-	}
-
-	function apply(event: Event & { currentTarget: HTMLSelectElement }) {
-		event.currentTarget.form?.requestSubmit();
-	}
 </script>
 
 <svelte:head>
@@ -77,36 +57,24 @@
 			{/if}
 		</div>
 	{:else}
-		<form
-			class="tools"
-			method="GET"
-			data-sveltekit-keepfocus
-			data-sveltekit-noscroll
-			data-sveltekit-replacestate
+		<ListSearchForm
+			text={{
+				label: 'Nombre o variante',
+				placeholder: 'Ej. Silla Tiffany',
+				value: filters.search
+			}}
 		>
-			<label class="search">
-				<Icon name="search" />
-				<Input
-					type="search"
-					name="texto"
-					aria-label="Buscar por nombre o variante"
-					placeholder="Nombre o variante"
-					bind:value={search}
-					oninput={searchSoon}
-				/>
-			</label>
-			<Select
-				name="categoria"
-				aria-label="Categoría"
-				value={filters.category ?? ''}
-				onchange={apply}
-			>
-				<option value="">Todas las categorías</option>
-				{#each Object.entries(CATEGORY_LABELS) as [category, label] (category)}
-					<option value={category}>{label}</option>
-				{/each}
-			</Select>
-		</form>
+			{#snippet fields()}
+				<Field label="Categoría" id="search-categoria">
+					<Select id="search-categoria" name="categoria" value={filters.category ?? ''}>
+						<option value="">Todas</option>
+						{#each Object.entries(CATEGORY_LABELS) as [category, label] (category)}
+							<option value={category}>{label}</option>
+						{/each}
+					</Select>
+				</Field>
+			{/snippet}
+		</ListSearchForm>
 
 		{#if 0 === products.length}
 			<div class="none">
@@ -147,8 +115,9 @@
 											<a
 												class="table__link"
 												href={resolve('/(app)/productos/[id]', { id: String(product.id) })}
-												>{catalogName(product)}</a
 											>
+												{catalogName(product)}
+											</a>
 										{:else}
 											{catalogName(product)}
 										{/if}
@@ -213,36 +182,6 @@
 
 	.empty__action {
 		margin-top: var(--space-8);
-	}
-
-	.search {
-		position: relative;
-		display: block;
-	}
-
-	.search :global(.icon) {
-		position: absolute;
-		top: 50%;
-		left: var(--input-icon-inset);
-		color: var(--text-disabled);
-		pointer-events: none;
-		translate: 0 -50%;
-	}
-
-	.search :global(.input) {
-		padding-left: var(--input-icon-pad);
-	}
-
-	.tools {
-		display: grid;
-		gap: var(--space-4);
-		margin-bottom: var(--space-10);
-	}
-
-	@container (width >= 1024px) {
-		.tools {
-			grid-template-columns: 3fr 2fr;
-		}
 	}
 
 	.none {
