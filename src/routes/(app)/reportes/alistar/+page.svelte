@@ -46,7 +46,10 @@
 		</div>
 	{/if}
 
-	<ListSearchForm textLabel="Producto" text={data.text} from={report.from} to={report.to} />
+	<ListSearchForm
+		dates={{ from: report.from, to: report.to }}
+		text={{ label: 'Producto', value: data.text }}
+	/>
 
 	{#if 0 === report.totals.length}
 		<p class="meta none">No hay productos por alistar en estas fechas.</p>
@@ -80,9 +83,9 @@
 								<li>
 									<span>
 										{#if canOpen(order.orderId)}
-											<a href={resolve('/(app)/despachos/[id]', { id: String(order.orderId) })}
-												>{label}</a
-											>{:else}{label}{/if}{clientAndTime(order)}
+											<a href={resolve('/(app)/despachos/[id]', { id: String(order.orderId) })}>
+												{label}
+											</a>{:else}{label}{/if}{clientAndTime(order)}
 									</span>
 									<span class="orders__qty">{order.qty}</span>
 								</li>

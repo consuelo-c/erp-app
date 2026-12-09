@@ -3,7 +3,7 @@ import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
 import { movementStatements, recordMovement } from '$lib/server/services/cash';
-import { withoutComments } from '$lib/test-html';
+import { searchFormLayout, withoutComments } from '$lib/test-html';
 import * as route from './+page.server';
 import Page from './+page.svelte';
 
@@ -136,7 +136,14 @@ test('the concept is remembered with the other filters and shown selected on reo
 test('the search is always there, sent with its «Buscar» icon, with no «Limpiar filtros»', async () => {
 	const html = await bookOf();
 	expect(html).toMatch(/<form class="search-form[^"]*" method="GET"/);
-	expect(html).toMatch(/<button[^>]*type="submit"[^>]*aria-label="Buscar"/);
+	expect(searchFormLayout(html)).toEqual({
+		rows: [
+			['Desde', 'Hasta'],
+			['Nombre o descripción', 'Concepto']
+		],
+		endsWithSubmit: true,
+		hasAutoSubmit: false
+	});
 	expect(html).not.toContain('Limpiar');
 	expect(html).not.toContain('búsqueda (');
 });

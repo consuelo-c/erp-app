@@ -1,5 +1,5 @@
 import { render } from 'svelte/server';
-import { withoutComments } from '$lib/test-html';
+import { searchFormLayout, withoutComments } from '$lib/test-html';
 import { expect, test } from 'vitest';
 import type { QuotePage, QuoteSummary } from '$lib/server/services/quotes';
 import Page from './+page.svelte';
@@ -26,8 +26,12 @@ function listOf(quotes: QuoteSummary[], filters: QuotePage['filters']): string {
 test('the shared GET form, always visible, with the dates and no state filter', () => {
 	const body = listOf([quote], { ...THIS_WEEK, text: 'luz' });
 	expect(body).toMatch(/<form[^>]*method="GET"/);
+	expect(searchFormLayout(body)).toEqual({
+		rows: [['Desde', 'Hasta'], ['Nombre, teléfono, usuario (WA) o número']],
+		endsWithSubmit: true,
+		hasAutoSubmit: false
+	});
 	expect(body).toMatch(/name="texto"[^>]*value="luz"/);
-	expect(body).toMatch(/<button[^>]*type="submit"[^>]*aria-label="Buscar"/);
 	expect(body).toMatch(/name="desde"[^>]*value="2026-10-12"/);
 	expect(body).toMatch(/name="hasta"[^>]*value="2026-10-18"/);
 	expect(body).not.toContain('bottom-sheet');

@@ -71,13 +71,10 @@
 	{/snippet}
 
 	<ListSearchForm
-		textLabel="Nombre o descripción"
-		placeholder="Ej. Almacén Éxito"
-		text={filters.text}
-		from={filters.from}
-		to={filters.to}
+		dates={{ from: filters.from, to: filters.to }}
+		text={{ label: 'Nombre o descripción', placeholder: 'Ej. Almacén Éxito', value: filters.text }}
 	>
-		{#snippet textRowField()}
+		{#snippet fields()}
 			<Field label="Concepto" id="search-concepto">
 				<Select id="search-concepto" name="concepto" value={conceptField.selected}>
 					{#each conceptField.options as option (option.value)}
