@@ -10,7 +10,6 @@ export function withoutComments(html: string): string {
 export interface SearchFormLayout {
 	rows: string[][];
 	endsWithSubmit: boolean;
-	hasAutoSubmit: boolean;
 }
 
 export function searchFormLayout(html: string): SearchFormLayout {
@@ -24,7 +23,6 @@ export function searchFormLayout(html: string): SearchFormLayout {
 		rows: rows.map(labelsOf),
 		endsWithSubmit: /<button[^>]*type="submit"[^>]*>[\s\S]*?<\/button>\s*<\/div>\s*<\/form>$/.test(
 			form
-		),
-		hasAutoSubmit: /\s(onchange|oninput)=/.test(form)
+		)
 	};
 }

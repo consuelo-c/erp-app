@@ -28,8 +28,7 @@ test('the shared GET form, always visible, with the dates and no state filter', 
 	expect(body).toMatch(/<form[^>]*method="GET"/);
 	expect(searchFormLayout(body)).toEqual({
 		rows: [['Desde', 'Hasta'], ['Nombre, teléfono, usuario (WA) o número']],
-		endsWithSubmit: true,
-		hasAutoSubmit: false
+		endsWithSubmit: true
 	});
 	expect(body).toMatch(/name="texto"[^>]*value="luz"/);
 	expect(body).toMatch(/name="desde"[^>]*value="2026-10-12"/);

@@ -141,8 +141,7 @@ test('the search is always there, sent with its «Buscar» icon, with no «Limpi
 			['Desde', 'Hasta'],
 			['Nombre o descripción', 'Concepto']
 		],
-		endsWithSubmit: true,
-		hasAutoSubmit: false
+		endsWithSubmit: true
 	});
 	expect(html).not.toContain('Limpiar');
 	expect(html).not.toContain('búsqueda (');

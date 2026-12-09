@@ -6,7 +6,7 @@ import { parsePesos } from '$lib/payroll';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
-import { containing, optional, paginate } from '../query';
+import { containing, optional, paginate, type Clause } from '../query';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import {
 	buildMoneyStatement,
@@ -954,8 +954,6 @@ function conceptField(concepts: CashConcept[], actor: Actor): ConceptField {
 }
 
 export type CashBookTotals = { inflow: number; outflow: number; net: number };
-
-type Clause = { sql: string; params: (string | number)[] };
 
 function textClause(pattern: string): Clause {
 	const columns = [

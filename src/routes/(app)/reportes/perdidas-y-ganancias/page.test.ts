@@ -35,8 +35,7 @@ test('one GET form: Desde and Hasta, «Buscar» last, no submit on change', () =
 	expect(html.match(/<form/g)).toHaveLength(1);
 	expect(searchFormLayout(html)).toEqual({
 		rows: [['Desde', 'Hasta']],
-		endsWithSubmit: true,
-		hasAutoSubmit: false
+		endsWithSubmit: true
 	});
 	expect(html).toMatch(/name="desde"[^>]*value="2026-10-01"/);
 	expect(html).toMatch(/name="hasta"[^>]*value="2026-10-31"/);

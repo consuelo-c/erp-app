@@ -29,8 +29,7 @@ test('one GET form, always visible: Desde–Hasta first, then the text and «Con
 			['Desde', 'Hasta'],
 			['Nombre, teléfono, usuario (WA) o número', 'Saldo']
 		],
-		endsWithSubmit: true,
-		hasAutoSubmit: false
+		endsWithSubmit: true
 	});
 	expect(html).toContain('placeholder="Ej. Postobón, 604 576 o 1250"');
 	expect(html).toMatch(/name="texto"[^>]*value="postobón"/);

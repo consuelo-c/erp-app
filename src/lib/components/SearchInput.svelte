@@ -4,10 +4,10 @@
 	import Input from './Input.svelte';
 
 	type Props = Omit<HTMLInputAttributes, 'type'> & {
-		afterClear?: 'submit';
+		onclear?: () => void;
 	};
 
-	let { value = $bindable(), afterClear, ...rest }: Props = $props();
+	let { value = $bindable(), onclear, ...rest }: Props = $props();
 
 	let wrapper: HTMLSpanElement | undefined = $state();
 
@@ -19,9 +19,7 @@
 		input.value = '';
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		input.focus();
-		if ('submit' === afterClear) {
-			input.form?.requestSubmit();
-		}
+		onclear?.();
 	}
 </script>
 

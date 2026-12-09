@@ -55,18 +55,28 @@ export function foldedSql(column: string): string {
 
 export type Clause = { sql: string; params: (string | number)[] };
 
+function readTypedNumber(search: string): { id: number; hasHash: boolean } | null {
+	const [, hash, digits] = search.match(/^(#?)(\d+)$/) ?? [];
+	const id = Number(digits);
+	return undefined === digits || !Number.isSafeInteger(id) ? null : { id, hasHash: '#' === hash };
+}
+
 export function listWhere(
 	clauses: Clause[],
-	documentNumber: Clause | null
+	search: { text: string | undefined; clause: Clause | null; idSql: string }
 ): { where: string; params: Clause['params'] } {
-	const conjunction = clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1';
-	const params = clauses.flatMap((clause) => clause.params);
-	return null === documentNumber
-		? { where: conjunction, params }
-		: {
-				where: `(${documentNumber.sql}) or (${conjunction})`,
-				params: [...documentNumber.params, ...params]
-			};
+	const all = null === search.clause ? clauses : [...clauses, search.clause];
+	const conjunction = all.map((clause) => `(${clause.sql})`).join(' and ') || '1';
+	const params = all.flatMap((clause) => clause.params);
+	const typed = undefined === search.text ? null : readTypedNumber(search.text);
+	if (null === typed) {
+		return { where: conjunction, params };
+	}
+	const byNumber = `${search.idSql} = ?`;
+	const isNumberOnly = typed.hasHash || null === search.clause;
+	return isNumberOnly
+		? { where: byNumber, params: [typed.id] }
+		: { where: `(${byNumber}) or (${conjunction})`, params: [typed.id, ...params] };
 }
 
 export function paginate(
