@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import type { Role } from '$lib/roles';
 import { ORDER_STATUSES, type OrderStatus } from '$lib/server/services/orders';
 import {
 	calculateOrderTotals,
@@ -9,6 +10,7 @@ import {
 	rentedLines,
 	isIncidentReportable,
 	isLegalTransition,
+	isEditableStatus,
 	nextOperationalStatus,
 	formatRemisiones,
 	splitIntoColumnPages,
@@ -406,4 +408,23 @@ test('an other product is a line with a negative product id', () => {
 test('the rented lines leave other products out', () => {
 	const lines = [{ product_id: 3 }, { product_id: -1 }, { product_id: 5 }];
 	expect(rentedLines(lines)).toEqual([{ product_id: 3 }, { product_id: 5 }]);
+});
+
+const EDITABLE_BY: [Role, OrderStatus[]][] = [
+	['SALES', ['CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY', 'DELIVERED']],
+	[
+		'MANAGER',
+		['CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP', 'COMPLETED']
+	],
+	['ADMIN', ['CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP', 'COMPLETED']]
+];
+
+test.each(EDITABLE_BY)('%s may edit an order only in its editable statuses', (role, editable) => {
+	const editableStatuses = ORDER_STATUSES.filter((status) => isEditableStatus(status, [role]));
+	expect(editableStatuses).toEqual(editable);
+});
+
+test('a Ventas rep who is also Gerente edits late; nobody edits a cancelled order', () => {
+	expect(isEditableStatus('COMPLETED', ['SALES', 'MANAGER'])).toBe(true);
+	expect(isEditableStatus('CANCELLED', ['ADMIN', 'MANAGER', 'SALES'])).toBe(false);
 });
