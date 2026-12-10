@@ -14,43 +14,40 @@ type MenuPage = {
 type MenuParent = {
 	label: string;
 	icon: IconName;
-	page?: Omit<MenuPage, 'label'> & { label?: string };
 	children: MenuPage[];
-};
-
-export type MenuEntry = {
-	label: string;
-	icon: IconName;
-	href: string;
-	ownHref?: string;
-	ownLabel?: string;
-	children: MenuPageLink[];
 };
 
 type MenuPageLink = { label: string; href: string };
 
+export type MenuEntry = {
+	label: string;
+	icon: IconName;
+	children: MenuPageLink[];
+};
+
 const MENU: MenuParent[] = [
-	{ label: 'Despachos', icon: 'truck', page: { href: resolve('/despachos') }, children: [] },
 	{
-		label: 'Pedidos',
-		icon: 'file',
-		page: { href: resolve('/pedidos'), policy: 'orders' },
-		children: [{ label: 'Cotizaciones', href: resolve('/cotizaciones'), policy: 'quotes' }]
+		label: 'Operación',
+		icon: 'truck',
+		children: [
+			{ label: 'Despachos', href: resolve('/despachos') },
+			{ label: 'Pedidos', href: resolve('/pedidos'), policy: 'orders' },
+			{ label: 'Cotizaciones', href: resolve('/cotizaciones'), policy: 'quotes' },
+			{
+				label: 'Alistar (Prod por fecha)',
+				href: resolve('/reportes/alistar'),
+				policy: 'productsToReady'
+			}
+		]
 	},
 	{
 		label: 'Productos/Inventario',
 		icon: 'package',
-		page: { label: 'Productos', href: resolve('/productos'), policy: 'products' },
 		children: [
+			{ label: 'Productos', href: resolve('/productos'), policy: 'products' },
 			{ label: 'Nuevo conteo', href: resolve('/inventario'), policy: 'inventoryCount' },
 			{ label: 'Confirmar conteo', href: resolve('/inventario/revisar'), policy: 'inventoryReview' }
 		]
-	},
-	{
-		label: 'Contactos',
-		icon: 'contact',
-		page: { href: resolve('/contactos'), policy: 'contacts' },
-		children: []
 	},
 	{
 		label: 'Pagos/Efectivo',
@@ -62,13 +59,13 @@ const MENU: MenuParent[] = [
 		]
 	},
 	{
-		label: 'Nómina',
+		label: 'Nómina y Contactos',
 		icon: 'users',
-		page: { label: 'Personal', href: resolve('/personal'), policy: 'employees' },
 		children: [
+			{ label: 'Personal', href: resolve('/personal'), policy: 'employees' },
 			{ label: 'Nómina', href: resolve('/nomina'), policy: 'payroll' },
 			{ label: 'Horas', href: resolve('/horas') },
-			{ label: 'Logins', href: resolve('/logins'), policy: 'logins' }
+			{ label: 'Contactos', href: resolve('/contactos'), policy: 'contacts' }
 		]
 	},
 	{
@@ -91,56 +88,36 @@ const MENU: MenuParent[] = [
 				href: resolve('/reportes/subalquiler'),
 				policy: 'subrental'
 			},
-			{
-				label: 'Alistar (Prod por fecha)',
-				href: resolve('/reportes/alistar'),
-				policy: 'productsToReady'
-			},
 			{ label: 'Auditoría', href: resolve('/reportes/auditoria'), policy: 'reports' }
 		]
 	},
 	{
-		label: 'Configuración',
+		label: 'Admin',
 		icon: 'settings',
-		page: { href: resolve('/configuracion'), policy: 'settings' },
 		children: [
+			{ label: 'Configuración', href: resolve('/configuracion'), policy: 'settings' },
 			{ label: 'Nómina', href: resolve('/configuracion/nomina'), policy: 'settings' },
 			{ label: 'Festivos', href: resolve('/configuracion/festivos'), policy: 'settings' },
-			{ label: 'Ayuda', href: resolve('/configuracion/ayuda'), policy: 'settings' },
+			{ label: 'Editar ayuda', href: resolve('/configuracion/ayuda'), policy: 'settings' },
 			{ label: 'Términos', href: resolve('/configuracion/terminos'), policy: 'settings' },
-			{ label: 'Etiquetas', href: resolve('/configuracion/etiquetas'), policy: 'contactLabels' }
+			{ label: 'Etiquetas', href: resolve('/configuracion/etiquetas'), policy: 'contactLabels' },
+			{ label: 'Logins', href: resolve('/logins'), policy: 'logins' }
 		]
 	},
-	{ label: 'Ayuda', icon: 'help', page: { href: resolve('/ayuda') }, children: [] }
+	{ label: 'Ayuda', icon: 'help', children: [{ label: 'Ayuda', href: resolve('/ayuda') }] }
 ];
 
-function canOpen(page: Pick<MenuPage, 'policy'>, roles: readonly Role[]): boolean {
+function canOpen(page: MenuPage, roles: readonly Role[]): boolean {
 	return undefined === page.policy || holdsAnyRole(roles, POLICIES[page.policy]);
 }
 
-function getOwnPage(page: MenuParent['page'], roles: readonly Role[]) {
-	const isOpen = undefined !== page && canOpen(page, roles);
-	return { ownHref: isOpen ? page.href : undefined, ownLabel: isOpen ? page.label : undefined };
-}
-
 export function getMenu(roles: readonly Role[]): MenuEntry[] {
-	return MENU.flatMap(({ label, icon, page, children }) => {
-		const own = getOwnPage(page, roles);
+	return MENU.flatMap(({ label, icon, children }) => {
 		const openChildren = children
 			.filter((child) => canOpen(child, roles))
 			.map((child) => ({ label: child.label, href: child.href }));
-		const href = own.ownHref ?? openChildren[0]?.href;
-		if (undefined === href) {
-			return [];
-		}
-		return [{ label, icon, href, ...own, children: openChildren }];
+		return 0 === openChildren.length ? [] : [{ label, icon, children: openChildren }];
 	});
-}
-
-export function getParentPages({ label, ownHref, ownLabel, children }: MenuEntry): MenuPageLink[] {
-	return undefined === ownHref
-		? children
-		: [{ label: ownLabel ?? label, href: ownHref }, ...children];
 }
 
 function findPageOf<Page extends { href: string }>(pages: Page[], pathname: string) {
@@ -149,25 +126,22 @@ function findPageOf<Page extends { href: string }>(pages: Page[], pathname: stri
 		.sort((first, second) => second.href.length - first.href.length)[0];
 }
 
+function getPages(menu: { children: MenuPageLink[] }[]): MenuPageLink[] {
+	return menu.flatMap(({ children }) => children);
+}
+
 export function findCurrentHref(menu: MenuEntry[], pathname: string): string | undefined {
-	return findPageOf(menu.flatMap(getParentPages), pathname)?.href;
+	return findPageOf(getPages(menu), pathname)?.href;
 }
 
 export function findPageLabel(pathname: string): string | undefined {
-	const pages = MENU.flatMap(({ label, page, children }) =>
-		page ? [{ label: page.label ?? label, href: page.href }, ...children] : children
-	);
-	return findPageOf(pages, pathname)?.label;
-}
-
-export function isAccordionParent(parent: MenuEntry): boolean {
-	return 1 < getParentPages(parent).length;
+	return findPageOf(getPages(MENU), pathname)?.label;
 }
 
 export function findCurrentParent(menu: MenuEntry[], currentHref: string | undefined) {
 	return undefined === currentHref
 		? undefined
-		: menu.find((parent) => getParentPages(parent).some(({ href }) => href === currentHref));
+		: menu.find(({ children }) => children.some(({ href }) => href === currentHref));
 }
 
 export type BarSlot = { label: string; icon: IconName; href: string };
@@ -180,7 +154,7 @@ const BAR: BarSlot[][] = [
 ];
 
 export function getBarSlots(menu: MenuEntry[]): BarSlot[] {
-	const hrefs = new Set(menu.flatMap(getParentPages).map(({ href }) => href));
+	const hrefs = new Set(getPages(menu).map(({ href }) => href));
 	return BAR.flatMap((choices) => choices.filter(({ href }) => hrefs.has(href)).slice(0, 1));
 }
 
