@@ -2,12 +2,7 @@
 	import { untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { slide } from 'svelte/transition';
-	import {
-		findCurrentParent,
-		getParentPages,
-		isAccordionParent,
-		type MenuEntry
-	} from '$lib/navigation';
+	import { findCurrentParent, holdsPage, type MenuEntry } from '$lib/navigation';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -18,8 +13,7 @@
 	let { menu, currentHref }: Props = $props();
 
 	function findCurrentSection(): string | undefined {
-		const parent = findCurrentParent(menu, currentHref);
-		return parent && isAccordionParent(parent) ? parent.label : undefined;
+		return findCurrentParent(menu, currentHref)?.label;
 	}
 
 	let openLabel = $state(findCurrentSection());
@@ -42,42 +36,38 @@
 
 <div class="accordion">
 	{#each menu as parent (parent.label)}
-		{#if isAccordionParent(parent)}
-			{@const isOpen = openLabel === parent.label}
-			{@const pages = getParentPages(parent)}
-			{@const holdsCurrent = pages.some(({ href }) => href === currentHref)}
-			<button
-				class={['accordion__item', holdsCurrent && !isOpen && 'accordion__item--holds']}
-				type="button"
-				aria-expanded={isOpen}
-				onclick={() => toggle(parent.label)}
+		{@const isOpen = openLabel === parent.label}
+		<button
+			class={[
+				'accordion__item',
+				holdsPage(parent, currentHref) && !isOpen && 'accordion__item--holds'
+			]}
+			type="button"
+			aria-expanded={isOpen}
+			onclick={() => toggle(parent.label)}
+		>
+			<Icon name={parent.icon} />{parent.label}
+			<span class={['accordion__caret', isOpen && 'accordion__caret--open']} aria-hidden="true">
+				›
+			</span>
+		</button>
+		{#if isOpen}
+			<div
+				class="accordion__pages"
+				transition:slide={{ duration: prefersReducedMotion.current ? 0 : 200 }}
 			>
-				<Icon name={parent.icon} />{parent.label}
-				<span class={['accordion__caret', isOpen && 'accordion__caret--open']} aria-hidden="true"
-					>›</span
-				>
-			</button>
-			{#if isOpen}
-				<div
-					class="accordion__pages"
-					transition:slide={{ duration: prefersReducedMotion.current ? 0 : 200 }}
-				>
-					{#each pages as page (page.href)}
-						<!-- eslint-disable svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
-						<a
-							class="accordion__item accordion__item--child"
-							href={page.href}
-							aria-current={ariaCurrent(page.href)}>{page.label}</a
-						>
-						<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					{/each}
-				</div>
-			{/if}
-		{:else}
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
-			<a class="accordion__item" href={parent.href} aria-current={ariaCurrent(parent.href)}>
-				<Icon name={parent.icon} />{parent.label}
-			</a>
+				{#each parent.children as page (page.href)}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
+					<a
+						class="accordion__item accordion__item--child"
+						href={page.href}
+						aria-current={ariaCurrent(page.href)}
+					>
+						{page.label}
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{/each}
+			</div>
 		{/if}
 	{/each}
 </div>

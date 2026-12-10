@@ -5,89 +5,117 @@ import {
 	findCurrentParent,
 	getBarSlots,
 	getMenu,
-	getParentPages,
 	getPageNumbers,
-	isAccordionParent,
 	type MenuEntry
 } from './navigation';
 
 function outline(menu: MenuEntry[]): string[] {
-	return menu.map(({ label, children }) =>
-		[label, children.map((child) => child.label).join(', ')].filter(Boolean).join(': ')
+	return menu.map(
+		({ label, children }) => `${label}: ${children.map((child) => child.label).join(', ')}`
 	);
 }
 
-test('ADMIN sees the whole tree, in its order', () => {
-	expect(outline(getMenu(['ADMIN']))).toEqual([
-		'Despachos',
-		'Pedidos: Cotizaciones',
-		'Productos/Inventario: Nuevo conteo, Confirmar conteo',
-		'Contactos',
+test('ADMIN sees the whole tree, in its order, each parent with its icon', () => {
+	const menu = getMenu(['ADMIN']);
+	expect(outline(menu)).toEqual([
+		'Operación: Despachos, Pedidos, Cotizaciones, Alistar (Prod por fecha)',
+		'Productos/Inventario: Productos, Nuevo conteo, Confirmar conteo',
 		'Pagos/Efectivo: Cuentas de cobro, Caja, Efectivo por entregar',
-		'Nómina: Nómina, Horas, Logins',
-		'Reportes: Planilla horas, Entregas de efectivo, Pérdidas y ganancias, Subalquiler, Alistar (Prod por fecha), Auditoría',
-		'Configuración: Nómina, Festivos, Ayuda, Términos, Etiquetas',
-		'Ayuda'
+		'Nómina y Contactos: Personal, Nómina, Horas, Contactos',
+		'Reportes: Planilla horas, Entregas de efectivo, Pérdidas y ganancias, Subalquiler, Auditoría',
+		'Admin: Configuración, Nómina, Festivos, Editar ayuda, Términos, Etiquetas, Logins',
+		'Ayuda: Ayuda'
+	]);
+	expect(menu.map(({ label, icon }) => `${label} ${icon}`)).toEqual([
+		'Operación truck',
+		'Productos/Inventario package',
+		'Pagos/Efectivo wallet',
+		'Nómina y Contactos users',
+		'Reportes chart',
+		'Admin settings',
+		'Ayuda help'
 	]);
 });
 
-test('each role sees only what it opens; two roles see the union', () => {
-	expect(outline(getMenu(['MANAGER']))).toContain('Nómina: Nómina, Horas');
+test('every page sits under a parent, at the route it opens', () => {
+	const pages = getMenu(['ADMIN']).flatMap(({ children }) =>
+		children.map(({ label, href }) => `${label} ${href}`)
+	);
+	expect(pages).toEqual([
+		'Despachos /despachos',
+		'Pedidos /pedidos',
+		'Cotizaciones /cotizaciones',
+		'Alistar (Prod por fecha) /reportes/alistar',
+		'Productos /productos',
+		'Nuevo conteo /inventario',
+		'Confirmar conteo /inventario/revisar',
+		'Cuentas de cobro /cuentas-de-cobro',
+		'Caja /caja',
+		'Efectivo por entregar /efectivo',
+		'Personal /personal',
+		'Nómina /nomina',
+		'Horas /horas',
+		'Contactos /contactos',
+		'Planilla horas /horas/equipo',
+		'Entregas de efectivo /reportes/efectivo',
+		'Pérdidas y ganancias /reportes/perdidas-y-ganancias',
+		'Subalquiler /reportes/subalquiler',
+		'Auditoría /reportes/auditoria',
+		'Configuración /configuracion',
+		'Nómina /configuracion/nomina',
+		'Festivos /configuracion/festivos',
+		'Editar ayuda /configuracion/ayuda',
+		'Términos /configuracion/terminos',
+		'Etiquetas /configuracion/etiquetas',
+		'Logins /logins',
+		'Ayuda /ayuda'
+	]);
+});
+
+test('each role sees only what it opens; a parent with nothing to open is hidden', () => {
+	expect(outline(getMenu(['MANAGER']))).toContain(
+		'Nómina y Contactos: Personal, Nómina, Horas, Contactos'
+	);
+	expect(outline(getMenu(['MANAGER']))).toContain(
+		'Admin: Configuración, Nómina, Festivos, Editar ayuda, Términos, Etiquetas'
+	);
 	expect(outline(getMenu(['SALES']))).toEqual([
-		'Despachos',
-		'Pedidos: Cotizaciones',
-		'Productos/Inventario',
-		'Contactos',
+		'Operación: Despachos, Pedidos, Cotizaciones, Alistar (Prod por fecha)',
+		'Productos/Inventario: Productos',
 		'Pagos/Efectivo: Cuentas de cobro, Caja, Efectivo por entregar',
-		'Nómina: Horas',
-		'Reportes: Subalquiler, Alistar (Prod por fecha)',
-		'Ayuda'
+		'Nómina y Contactos: Horas, Contactos',
+		'Reportes: Subalquiler',
+		'Ayuda: Ayuda'
 	]);
 	expect(outline(getMenu(['WAREHOUSE']))).toEqual([
-		'Despachos',
+		'Operación: Despachos, Alistar (Prod por fecha)',
 		'Productos/Inventario: Nuevo conteo',
-		'Nómina: Horas',
-		'Reportes: Alistar (Prod por fecha)',
-		'Ayuda'
+		'Nómina y Contactos: Horas',
+		'Ayuda: Ayuda'
 	]);
 	expect(outline(getMenu(['DRIVER']))).toEqual([
-		'Despachos',
+		'Operación: Despachos, Alistar (Prod por fecha)',
 		'Productos/Inventario: Nuevo conteo',
 		'Pagos/Efectivo: Efectivo por entregar',
-		'Nómina: Horas',
-		'Reportes: Alistar (Prod por fecha)',
-		'Ayuda'
+		'Nómina y Contactos: Horas',
+		'Ayuda: Ayuda'
 	]);
-	expect(outline(getMenu(['SALES', 'WAREHOUSE']))).toContain('Productos/Inventario: Nuevo conteo');
+	expect(outline(getMenu([]))).toEqual([
+		'Operación: Despachos',
+		'Nómina y Contactos: Horas',
+		'Ayuda: Ayuda'
+	]);
+	expect(outline(getMenu(['SALES', 'WAREHOUSE']))).toContain(
+		'Productos/Inventario: Productos, Nuevo conteo'
+	);
 });
 
-test('a parent without its own page, or one the login cannot open, opens its first child', () => {
-	const admin = getMenu(['ADMIN']);
-	expect(admin.find(({ label }) => 'Pagos/Efectivo' === label)?.href).toBe('/cuentas-de-cobro');
-	expect(admin.find(({ label }) => 'Reportes' === label)?.href).toBe('/horas/equipo');
-	const sales = getMenu(['SALES']);
-	expect(sales.find(({ label }) => 'Reportes' === label)?.href).toBe('/reportes/subalquiler');
-	expect(admin.find(({ label }) => 'Configuración' === label)?.href).toBe('/configuracion');
-	const noRole = getMenu([]);
-	expect(outline(noRole)).toEqual(['Despachos', 'Nómina: Horas', 'Ayuda']);
-	expect(noRole.find(({ label }) => 'Nómina' === label)).toMatchObject({
-		href: '/horas',
-		ownHref: undefined
-	});
-	expect(getMenu(['WAREHOUSE']).find(({ label }) => 'Productos/Inventario' === label)?.href).toBe(
-		'/inventario'
-	);
-	expect(getMenu(['DRIVER']).find(({ label }) => 'Productos/Inventario' === label)?.href).toBe(
-		'/inventario'
-	);
-	expect(getMenu(['DRIVER']).find(({ label }) => 'Nómina' === label)?.href).toBe('/horas');
-});
-
-test('Reportes opens on Alistar for the warehouse and the driver, its only page for them', () => {
-	for (const role of ['WAREHOUSE', 'DRIVER'] as const) {
-		expect(getMenu([role]).find(({ label }) => 'Reportes' === label)?.href).toBe(
-			'/reportes/alistar'
-		);
+test('every parent only opens and closes, even with a single page: none is a link', () => {
+	for (const roles of [['ADMIN'], ['SALES'], ['WAREHOUSE'], ['DRIVER'], []] as const) {
+		for (const parent of getMenu(roles)) {
+			expect(Object.keys(parent).sort()).toEqual(['children', 'icon', 'label']);
+			expect(parent.children.length).toBeGreaterThan(0);
+		}
 	}
 });
 
@@ -149,61 +177,18 @@ test('the parent holding the current page is the one whose pages list it', () =>
 		findCurrentParent(menu, findCurrentHref(menu, pathname))?.label;
 	expect(parentOf('/caja/registrar')).toBe('Pagos/Efectivo');
 	expect(parentOf('/productos/12')).toBe('Productos/Inventario');
-	expect(parentOf('/pedidos')).toBe('Pedidos');
-	expect(parentOf('/personal/7')).toBe('Nómina');
-	expect(parentOf('/configuracion/nomina')).toBe('Configuración');
+	expect(parentOf('/pedidos')).toBe('Operación');
+	expect(parentOf('/reportes/alistar')).toBe('Operación');
+	expect(parentOf('/personal/7')).toBe('Nómina y Contactos');
+	expect(parentOf('/configuracion/nomina')).toBe('Admin');
+	expect(parentOf('/logins/3')).toBe('Admin');
 	expect(parentOf('/caja')).toBe('Pagos/Efectivo');
 	expect(parentOf('/horas/equipo')).toBe('Reportes');
-	expect(parentOf('/contactos')).toBe('Contactos');
-	expect(parentOf('/despachos/4')).toBe('Despachos');
+	expect(parentOf('/contactos')).toBe('Nómina y Contactos');
+	expect(parentOf('/despachos/4')).toBe('Operación');
+	expect(parentOf('/ayuda')).toBe('Ayuda');
 	expect(parentOf('/')).toBeUndefined();
 	expect(findCurrentParent(menu, undefined)).toBeUndefined();
-});
-
-test('a parent with more than one page opens and closes; one with a single page is a direct link', () => {
-	const kinds = (roles: Parameters<typeof getMenu>[0]) =>
-		getMenu(roles).map(
-			(parent) => `${parent.label} ${isAccordionParent(parent) ? 'opens' : parent.href}`
-		);
-	expect(kinds(['ADMIN'])).toEqual([
-		'Despachos /despachos',
-		'Pedidos opens',
-		'Productos/Inventario opens',
-		'Contactos /contactos',
-		'Pagos/Efectivo opens',
-		'Nómina opens',
-		'Reportes opens',
-		'Configuración opens',
-		'Ayuda /ayuda'
-	]);
-	expect(kinds(['DRIVER'])).toEqual([
-		'Despachos /despachos',
-		'Productos/Inventario /inventario',
-		'Pagos/Efectivo /efectivo',
-		'Nómina /horas',
-		'Reportes /reportes/alistar',
-		'Ayuda /ayuda'
-	]);
-});
-
-test("a parent's own page lists under its own label, or else under the parent's", () => {
-	const pages = (roles: Parameters<typeof getMenu>[0], parent: string) =>
-		getParentPages(getMenu(roles).find(({ label }) => parent === label) as MenuEntry).map(
-			({ label, href }) => `${label} ${href}`
-		);
-	expect(pages(['ADMIN'], 'Pedidos')).toEqual(['Pedidos /pedidos', 'Cotizaciones /cotizaciones']);
-	expect(pages(['ADMIN'], 'Productos/Inventario')).toEqual([
-		'Productos /productos',
-		'Nuevo conteo /inventario',
-		'Confirmar conteo /inventario/revisar'
-	]);
-	expect(pages(['ADMIN'], 'Nómina')).toEqual([
-		'Personal /personal',
-		'Nómina /nomina',
-		'Horas /horas',
-		'Logins /logins'
-	]);
-	expect(pages(['DRIVER'], 'Productos/Inventario')).toEqual(['Nuevo conteo /inventario']);
 });
 
 test('the no-permission screen is titled by the menu page that holds the path', () => {
@@ -215,6 +200,11 @@ test('the no-permission screen is titled by the menu page that holds the path', 
 	expect(findPageLabel('/caja/registrar')).toBe('Caja');
 	expect(findPageLabel('/horas/equipo')).toBe('Planilla horas');
 	expect(findPageLabel('/configuracion/nomina')).toBe('Nómina');
+	expect(findPageLabel('/configuracion/ayuda')).toBe('Editar ayuda');
+	expect(findPageLabel('/configuracion')).toBe('Configuración');
+	expect(findPageLabel('/contactos')).toBe('Contactos');
+	expect(findPageLabel('/logins/2')).toBe('Logins');
+	expect(findPageLabel('/despachos')).toBe('Despachos');
 	expect(findPageLabel('/')).toBeUndefined();
 });
 
@@ -227,7 +217,7 @@ test('the pagination shows the first, the last and the neighbors of the current 
 	expect(getPageNumbers(8, 8)).toEqual([1, null, 7, 8]);
 });
 
-test('Pagos/Efectivo › «Efectivo por entregar» is for every role but the warehouse, with no top-level entry of its own', () => {
+test('Pagos/Efectivo › «Efectivo por entregar» is for every role but the warehouse', () => {
 	const hasTable = (roles: Parameters<typeof getMenu>[0]) =>
 		getMenu(roles)
 			.filter(({ label }) => 'Pagos/Efectivo' === label)
@@ -239,11 +229,6 @@ test('Pagos/Efectivo › «Efectivo por entregar» is for every role but the war
 	expect(hasTable(['DRIVER'])).toBe(true);
 	expect(hasTable(['WAREHOUSE', 'DRIVER'])).toBe(true);
 	expect(hasTable(['WAREHOUSE'])).toBe(false);
-	for (const roles of [['ADMIN'], ['MANAGER'], ['SALES'], ['DRIVER'], ['WAREHOUSE']] as const) {
-		expect(getMenu(roles).map(({ label }) => label)).not.toContain('Efectivo por entregar');
-	}
-	const driver = getMenu(['DRIVER']);
-	expect(driver.find(({ label }) => 'Pagos/Efectivo' === label)?.href).toBe('/efectivo');
 	expect(findPageLabel('/efectivo')).toBe('Efectivo por entregar');
 	expect(findPageLabel('/efectivo/7')).toBe('Efectivo por entregar');
 	expect(findPageLabel('/caja')).toBe('Caja');
