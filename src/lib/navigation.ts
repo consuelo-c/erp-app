@@ -138,10 +138,14 @@ export function findPageLabel(pathname: string): string | undefined {
 	return findPageOf(getPages(MENU), pathname)?.label;
 }
 
+export function holdsPage(parent: MenuEntry, pageHref: string | undefined): boolean {
+	return parent.children.some(({ href }) => href === pageHref);
+}
+
 export function findCurrentParent(menu: MenuEntry[], currentHref: string | undefined) {
 	return undefined === currentHref
 		? undefined
-		: menu.find(({ children }) => children.some(({ href }) => href === currentHref));
+		: menu.find((parent) => holdsPage(parent, currentHref));
 }
 
 export type BarSlot = { label: string; icon: IconName; href: string };

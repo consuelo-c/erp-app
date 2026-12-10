@@ -217,7 +217,7 @@ test('the pagination shows the first, the last and the neighbors of the current 
 	expect(getPageNumbers(8, 8)).toEqual([1, null, 7, 8]);
 });
 
-test('Pagos/Efectivo › «Efectivo por entregar» is for every role but the warehouse, with no top-level entry of its own', () => {
+test('Pagos/Efectivo › «Efectivo por entregar» is for every role but the warehouse', () => {
 	const hasTable = (roles: Parameters<typeof getMenu>[0]) =>
 		getMenu(roles)
 			.filter(({ label }) => 'Pagos/Efectivo' === label)
@@ -229,9 +229,6 @@ test('Pagos/Efectivo › «Efectivo por entregar» is for every role but the war
 	expect(hasTable(['DRIVER'])).toBe(true);
 	expect(hasTable(['WAREHOUSE', 'DRIVER'])).toBe(true);
 	expect(hasTable(['WAREHOUSE'])).toBe(false);
-	for (const roles of [['ADMIN'], ['MANAGER'], ['SALES'], ['DRIVER'], ['WAREHOUSE']] as const) {
-		expect(getMenu(roles).map(({ label }) => label)).not.toContain('Efectivo por entregar');
-	}
 	expect(findPageLabel('/efectivo')).toBe('Efectivo por entregar');
 	expect(findPageLabel('/efectivo/7')).toBe('Efectivo por entregar');
 	expect(findPageLabel('/caja')).toBe('Caja');

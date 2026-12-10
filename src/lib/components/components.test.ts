@@ -1,11 +1,13 @@
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
+import AccordionMenu from './AccordionMenu.svelte';
 import ActionMenu from './ActionMenu.svelte';
 import Button from './Button.svelte';
 import Choice from './Choice.svelte';
 import Field from './Field.svelte';
 import ListSearchForm from './ListSearchForm.svelte';
+import { getMenu } from '$lib/navigation';
 import { withoutComments } from '$lib/test-html';
 import Modal from './Modal.svelte';
 import SearchInput from './SearchInput.svelte';
@@ -182,4 +184,43 @@ test('ListSearchForm marks the row with the text field so that field grows, and 
 		searchFormOf({ dates: RANGE, fields: text('<select name="concepto"></select>') }).join('')
 	).not.toContain('search-form__row--text');
 	expect(body).not.toContain('search-form__submit--changed');
+});
+
+function getButtons(html: string): string[] {
+	return [...html.matchAll(/<button[^>]*>/g)].map(([tag]) => tag);
+}
+
+function getLinkHrefs(html: string): string[] {
+	return [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, href]) => href);
+}
+
+test('AccordionMenu: every parent is a button, never a link, a single-page parent included', () => {
+	const menu = getMenu(['DRIVER']);
+	const { body } = render(AccordionMenu, { props: { menu, currentHref: '/horas' } });
+	expect(menu.some(({ children }) => 1 === children.length)).toBe(true);
+	expect(getButtons(body)).toHaveLength(menu.length);
+	for (const parent of menu) {
+		expect(body).toMatch(new RegExp(`<button[^>]*>(?:(?!</button>)[\\s\\S])*${parent.label}`));
+	}
+	expect(getLinkHrefs(body)).toEqual(['/horas']);
+});
+
+test('AccordionMenu opens only the parent holding the current page, its pages the only links, the current one marked', () => {
+	const menu = getMenu(['ADMIN']);
+	const { body } = render(AccordionMenu, { props: { menu, currentHref: '/caja' } });
+	const expandedStates = getButtons(body).map((tag) => tag.match(/aria-expanded="(\w+)"/)?.[1]);
+	expect(expandedStates).toEqual(
+		menu.map(({ label }) => ('Pagos/Efectivo' === label ? 'true' : 'false'))
+	);
+	expect(getLinkHrefs(body)).toEqual(['/cuentas-de-cobro', '/caja', '/efectivo']);
+	expect(body.match(/aria-current="page"/g)).toHaveLength(1);
+	expect(body).toMatch(/<a [^>]*href="\/caja"[^>]*aria-current="page"/);
+});
+
+test('AccordionMenu with no current page opens no parent and renders no link', () => {
+	const menu = getMenu(['ADMIN']);
+	const { body } = render(AccordionMenu, { props: { menu } });
+	expect(getButtons(body)).toHaveLength(menu.length);
+	expect(body).not.toContain('aria-expanded="true"');
+	expect(getLinkHrefs(body)).toEqual([]);
 });

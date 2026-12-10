@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { slide } from 'svelte/transition';
-	import { findCurrentParent, type MenuEntry } from '$lib/navigation';
+	import { findCurrentParent, holdsPage, type MenuEntry } from '$lib/navigation';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -37,9 +37,11 @@
 <div class="accordion">
 	{#each menu as parent (parent.label)}
 		{@const isOpen = openLabel === parent.label}
-		{@const holdsCurrent = parent.children.some(({ href }) => href === currentHref)}
 		<button
-			class={['accordion__item', holdsCurrent && !isOpen && 'accordion__item--holds']}
+			class={[
+				'accordion__item',
+				holdsPage(parent, currentHref) && !isOpen && 'accordion__item--holds'
+			]}
 			type="button"
 			aria-expanded={isOpen}
 			onclick={() => toggle(parent.label)}
