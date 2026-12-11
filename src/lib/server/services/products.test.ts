@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { CHECK_FIELDS } from '../result';
-import { submitAndApproveCount } from './inventory';
+import { approveCount, submitCount } from './inventory';
 import {
 	createProduct,
 	getProduct,
@@ -277,7 +277,10 @@ test('the list dates each product by the last event that changed its total_quant
 	const id = await product(chair);
 	vi.setSystemTime(2_000_000_000_000);
 	const count = { items: [{ product_id: id, counted_qty: 100 }] };
-	expect(await submitAndApproveCount(db, count, MANAGER)).toMatchObject({ ok: true });
+	const sent = await submitCount(db, count, MANAGER);
+	expect(await approveCount(db, { id: sent.ok ? sent.id : 0 }, MANAGER)).toMatchObject({
+		ok: true
+	});
 	vi.setSystemTime(2_100_000_000_000);
 	await updateProduct(db, { ...chair, id, rental_price: '9.000' }, MANAGER);
 	const seeded = database

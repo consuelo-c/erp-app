@@ -1,7 +1,10 @@
 import { z } from 'zod';
+import { addDays, getDayStartInstant } from '$lib/datetime';
+import { fold } from '$lib/format';
 import { POLICIES } from '$lib/roles';
-import { requireRole, type Actor } from '../actor';
+import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
+import { containing, foldedSql, optional, paginate, searchTextSchema, type Clause } from '../query';
 import { fieldsRefusal, invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 
 export const INVENTORY_COUNT_STATUSES = [
@@ -427,24 +430,6 @@ export async function rejectCount(
 	return { ok: true, id: row.id };
 }
 
-export async function submitAndApproveCount(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<SaveResult<{ id: number }>> {
-	requireRole(actor, POLICIES.inventoryReview);
-	const parsed = z.object({ note: noteSchema }).safeParse(input);
-	if (!parsed.success) {
-		return invalid(parsed.error);
-	}
-	const sent = await submitCount(db, input, actor);
-	if (!sent.ok) {
-		return sent;
-	}
-	const row = await findPending(db, sent.id);
-	return 'ok' in row ? row : approve(db, { row, note: parsed.data.note, edits: [] }, actor);
-}
-
 type ReversibleRow = CountRow & { approval: number | null };
 
 function findReversible(db: D1Database, id: number): Promise<ReversibleRow | null> {
@@ -574,12 +559,43 @@ async function pendingFlags(
 	);
 }
 
-export async function listCounts(db: D1Database, actor: Actor | null): Promise<CountSummary[]> {
-	requireRole(actor, POLICIES.inventoryReview);
-	const { results } = await db
-		.prepare("select * from inventory_counts order by status = 'PENDING_APPROVAL' desc, id desc")
-		.all<CountRow>();
-	const counts = results.map((row) => ({ row, items: parseItems(row) }));
+export const COUNTS_PAGE_SIZE = 20;
+
+const countsFiltersSchema = z.object({
+	from: optional(z.iso.date()),
+	to: optional(z.iso.date()),
+	text: optional(searchTextSchema),
+	status: optional(z.enum(INVENTORY_COUNT_STATUSES)),
+	page: z.coerce.number().int().min(1).catch(1)
+});
+
+export type CountsFilters = z.output<typeof countsFiltersSchema>;
+
+export type CountsPage = {
+	filters: CountsFilters;
+	counts: CountSummary[];
+	total: number;
+	pageCount: number;
+};
+
+function countsClauses({ from, to, text, status }: CountsFilters): Clause[] {
+	const words = undefined === text ? [] : fold(text).split(/\s+/).filter(Boolean);
+	const candidates: (Clause | null)[] = [
+		from ? { sql: 'created_at >= ?', params: [getDayStartInstant(from)] } : null,
+		to ? { sql: 'created_at < ?', params: [getDayStartInstant(addDays(to, 1))] } : null,
+		status ? { sql: 'status = ?', params: [status] } : null,
+		...words.map((word) => ({
+			sql: `${foldedSql('created_by')} like ? escape '\\' or exists (
+				select 1 from json_each(inventory_counts.inventory_items)
+				where ${foldedSql("json_extract(value, '$.name')")} like ? escape '\\')`,
+			params: [containing(word), containing(word)]
+		}))
+	];
+	return candidates.filter((clause) => null !== clause);
+}
+
+async function summarize(db: D1Database, rows: CountRow[]): Promise<CountSummary[]> {
+	const counts = rows.map((row) => ({ row, items: parseItems(row) }));
 	const flags = await pendingFlags(
 		db,
 		counts.filter(({ row }) => 'PENDING_APPROVAL' === row.status)
@@ -592,6 +608,32 @@ export async function listCounts(db: D1Database, actor: Actor | null): Promise<C
 		productCount: items.length,
 		...(flags.get(row.id) ?? { staleCount: 0, overlapIds: [] })
 	}));
+}
+
+export async function listCounts(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<CountsPage> {
+	requireRole(actor, POLICIES.inventoryCount);
+	const filters = countsFiltersSchema.parse(input ?? {});
+	const clauses = countsClauses(filters);
+	const where = clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1';
+	const params = clauses.flatMap((clause) => clause.params);
+	const counted = await db
+		.prepare(`select count(*) as total from inventory_counts where ${where}`)
+		.bind(...params)
+		.first<{ total: number }>();
+	const total = counted!.total;
+	const { page, pageCount, offset } = paginate(total, filters.page, COUNTS_PAGE_SIZE);
+	const { results } = await db
+		.prepare(
+			`select * from inventory_counts where ${where}
+			order by status = 'PENDING_APPROVAL' desc, id desc limit ? offset ?`
+		)
+		.bind(...params, COUNTS_PAGE_SIZE, offset)
+		.all<CountRow>();
+	return { filters: { ...filters, page }, counts: await summarize(db, results), total, pageCount };
 }
 
 export type CountDetail = {
@@ -608,6 +650,7 @@ export type CountDetail = {
 	reversedAt: number | null;
 	preview: ApprovalPreview | null;
 	reversalBlock: string | null;
+	allows: { review: boolean };
 };
 
 export async function getCount(
@@ -615,14 +658,14 @@ export async function getCount(
 	input: unknown,
 	actor: Actor | null
 ): Promise<CountDetail | null> {
-	requireRole(actor, POLICIES.inventoryReview);
+	requireRole(actor, POLICIES.inventoryCount);
+	const review = hasAnyRole(actor, POLICIES.inventoryReview);
 	const parsed = countIdSchema.safeParse(input);
 	const row = parsed.success ? await findReversible(db, parsed.data) : null;
 	if (null === row) {
 		return null;
 	}
 	const items = parseItems(row);
-	const isPending = 'PENDING_APPROVAL' === row.status;
 	return {
 		id: row.id,
 		status: row.status,
@@ -635,7 +678,24 @@ export async function getCount(
 		reversalReason: row.reversal_reason,
 		reversedBy: row.reversed_by,
 		reversedAt: row.reversed_at,
-		preview: isPending ? toPreview(await planApproval(db, items, row.id)) : null,
+		...(await reviewOnly(db, row, review)),
+		allows: { review }
+	};
+}
+
+async function reviewOnly(
+	db: D1Database,
+	row: ReversibleRow,
+	review: boolean
+): Promise<Pick<CountDetail, 'preview' | 'reversalBlock'>> {
+	if (!review) {
+		return { preview: null, reversalBlock: null };
+	}
+	return {
+		preview:
+			'PENDING_APPROVAL' === row.status
+				? toPreview(await planApproval(db, parseItems(row), row.id))
+				: null,
 		reversalBlock: 'APPROVED' === row.status ? await reversalBlock(db, row) : null
 	};
 }

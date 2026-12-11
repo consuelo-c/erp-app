@@ -19,7 +19,7 @@ test('ADMIN sees the whole tree, in its order, each parent with its icon', () =>
 	const menu = getMenu(['ADMIN']);
 	expect(outline(menu)).toEqual([
 		'Operación: Despachos, Pedidos, Cotizaciones, Alistar (Prod por fecha)',
-		'Productos/Inventario: Productos, Nuevo conteo, Confirmar conteo',
+		'Productos/Inventario: Productos, Conteos',
 		'Pagos/Efectivo: Cuentas de cobro, Caja, Efectivo por entregar',
 		'Nómina y Contactos: Personal, Nómina, Horas, Contactos',
 		'Reportes: Planilla horas, Entregas de efectivo, Pérdidas y ganancias, Subalquiler, Auditoría',
@@ -47,8 +47,7 @@ test('every page sits under a parent, at the route it opens', () => {
 		'Cotizaciones /cotizaciones',
 		'Alistar (Prod por fecha) /reportes/alistar',
 		'Productos /productos',
-		'Nuevo conteo /inventario',
-		'Confirmar conteo /inventario/revisar',
+		'Conteos /inventario',
 		'Cuentas de cobro /cuentas-de-cobro',
 		'Caja /caja',
 		'Efectivo por entregar /efectivo',
@@ -89,13 +88,13 @@ test('each role sees only what it opens; a parent with nothing to open is hidden
 	]);
 	expect(outline(getMenu(['WAREHOUSE']))).toEqual([
 		'Operación: Despachos, Alistar (Prod por fecha)',
-		'Productos/Inventario: Nuevo conteo',
+		'Productos/Inventario: Conteos',
 		'Nómina y Contactos: Horas',
 		'Ayuda: Ayuda'
 	]);
 	expect(outline(getMenu(['DRIVER']))).toEqual([
 		'Operación: Despachos, Alistar (Prod por fecha)',
-		'Productos/Inventario: Nuevo conteo',
+		'Productos/Inventario: Conteos',
 		'Pagos/Efectivo: Efectivo por entregar',
 		'Nómina y Contactos: Horas',
 		'Ayuda: Ayuda'
@@ -106,7 +105,7 @@ test('each role sees only what it opens; a parent with nothing to open is hidden
 		'Ayuda: Ayuda'
 	]);
 	expect(outline(getMenu(['SALES', 'WAREHOUSE']))).toContain(
-		'Productos/Inventario: Productos, Nuevo conteo'
+		'Productos/Inventario: Productos, Conteos'
 	);
 });
 
@@ -126,7 +125,7 @@ test('the most specific path is the current page', () => {
 	expect(findCurrentHref(menu, '/caja/registrar')).toBe('/caja');
 	expect(findCurrentHref(menu, '/caja/7')).toBe('/caja');
 	expect(findCurrentHref(menu, '/caja')).toBe('/caja');
-	expect(findCurrentHref(menu, '/inventario/revisar/3')).toBe('/inventario/revisar');
+	expect(findCurrentHref(menu, '/inventario/3')).toBe('/inventario');
 	expect(findCurrentHref(menu, '/configuracion/nomina')).toBe('/configuracion/nomina');
 	expect(findCurrentHref(menu, '/nomina/comprobante')).toBe('/nomina');
 	expect(findCurrentHref(menu, '/pedidos')).toBe('/pedidos');
@@ -160,13 +159,12 @@ test('the bar is Despachos · Horas · Alistar · Efectivo; a slot the login can
 	expect(slots([])).toEqual(['Despachos /despachos', 'Horas /horas']);
 });
 
-test('a bar slot is current only on its own page: Confirmar conteo and Planilla horas mark «Más»', () => {
+test('a bar slot is current only on its own page: Conteos and Planilla horas mark «Más»', () => {
 	const menu = getMenu(['ADMIN']);
 	const currentSlot = (pathname: string) =>
 		getBarSlots(menu).find(({ href }) => href === findCurrentHref(menu, pathname))?.label;
 	expect(currentSlot('/inventario')).toBeUndefined();
 	expect(currentSlot('/horas/empleado')).toBe('Horas');
-	expect(currentSlot('/inventario/revisar')).toBeUndefined();
 	expect(currentSlot('/horas/equipo')).toBeUndefined();
 	expect(currentSlot('/contactos')).toBeUndefined();
 });
