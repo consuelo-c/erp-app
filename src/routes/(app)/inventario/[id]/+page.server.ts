@@ -7,7 +7,7 @@ import { approveCount, getCount, rejectCount, reverseCount } from '$lib/server/s
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
-	requireRole(locals.user, POLICIES.inventoryReview);
+	requireRole(locals.user, POLICIES.inventoryCount);
 	const db = getDb(platform);
 	const count = await getCount(db, params.id, locals.user);
 	if (null === count) {

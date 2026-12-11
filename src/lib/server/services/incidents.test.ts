@@ -13,7 +13,7 @@ import {
 	reverseIncident,
 	setResponsibleParty
 } from './incidents';
-import { approveCount, reverseCount, submitAndApproveCount, submitCount } from './inventory';
+import { approveCount, reverseCount, submitCount } from './inventory';
 import { advanceOrder, getOrderDetail, type OrderStatus } from './orders';
 import { getProduct, updateProduct } from './products';
 
@@ -235,7 +235,8 @@ test('a mixed incident subtracts only the lost and unusable, each product once, 
 
 test('a deactivated product is still reported, and inventory may go negative', async () => {
 	const id = await createOrderIn('DELIVERED');
-	await submitAndApproveCount(db, { items: [{ product_id: CHAIR, counted_qty: 2 }] }, MANAGER);
+	const sent = await submitCount(db, { items: [{ product_id: CHAIR, counted_qty: 2 }] }, MANAGER);
+	await approveCount(db, { id: sent.ok ? sent.id : 0 }, MANAGER);
 	await deactivate(CHAIR);
 	expect(await getProduct(db, CHAIR, MANAGER)).toMatchObject({ isActive: false });
 	expect(await report(id, [{ product_id: CHAIR, qty: 5, outcome: 'LOST' }])).toMatchObject({

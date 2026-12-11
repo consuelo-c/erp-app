@@ -303,7 +303,7 @@
 {/snippet}
 
 {#snippet countHint()}
-	<a href={resolve('/inventario')}>Nuevo conteo para actualizar</a>
+	<a href={resolve('/inventario/nuevo')}>Nuevo conteo para actualizar</a>
 {/snippet}
 
 <style>

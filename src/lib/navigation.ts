@@ -45,8 +45,7 @@ const MENU: MenuParent[] = [
 		icon: 'package',
 		children: [
 			{ label: 'Productos', href: resolve('/productos'), policy: 'products' },
-			{ label: 'Nuevo conteo', href: resolve('/inventario'), policy: 'inventoryCount' },
-			{ label: 'Confirmar conteo', href: resolve('/inventario/revisar'), policy: 'inventoryReview' }
+			{ label: 'Conteos', href: resolve('/inventario'), policy: 'inventoryCount' }
 		]
 	},
 	{

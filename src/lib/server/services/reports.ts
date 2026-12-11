@@ -121,7 +121,7 @@ const RECORD_PAGES = {
 	PRODUCT: ['/(app)/productos/[id]', null],
 	USER: ['/(app)/logins/[id]', null],
 	EMPLOYEE: ['/(app)/personal/[id]', null],
-	INVENTORY_COUNT: ['/(app)/inventario/revisar/[id]', '']
+	INVENTORY_COUNT: ['/(app)/inventario/[id]', '']
 } as const;
 
 function hasRecordPage(type: string): type is keyof typeof RECORD_PAGES {

@@ -16,7 +16,7 @@
 	import { formatInteger } from '$lib/format';
 	import { INVENTORY_COUNT_STATUS_LABELS } from '$lib/labels';
 	import type { ApprovalPreview, InventoryItem } from '$lib/server/services/inventory';
-	import OverlapNotice from '../../OverlapNotice.svelte';
+	import OverlapNotice from '../OverlapNotice.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -139,9 +139,9 @@
 			{#each items as item (item.product_id)}
 				{@const itemMeta = meta?.(item)}
 				<li>
-					<span
-						>{item.name}{#if itemMeta}<span class="meta item-meta">{itemMeta}</span>{/if}</span
-					><span>{value(item)}</span>
+					<span>
+						{item.name}{#if itemMeta}<span class="meta item-meta">{itemMeta}</span>{/if}
+					</span><span>{value(item)}</span>
 				</li>
 			{/each}
 		</ul>
@@ -150,7 +150,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader backHref={resolve('/(app)/inventario/revisar')} {title}>
+		<ScreenHeader backHref={resolve('/(app)/inventario')} {title}>
 			<Badge tone={INVENTORY_COUNT_STATUS_TONES[count.status]}>
 				{INVENTORY_COUNT_STATUS_LABELS[count.status]}
 			</Badge>
@@ -165,9 +165,9 @@
 		</div>
 	{:else if form?.reversed}
 		<div class="lead">
-			<Notice tone="success"
-				>Conteo revertido: los productos volvieron a su cantidad anterior.</Notice
-			>
+			<Notice tone="success">
+				Conteo revertido: los productos volvieron a su cantidad anterior.
+			</Notice>
 		</div>
 	{/if}
 
@@ -309,7 +309,7 @@
 			<p class="text">{count.reversalReason}</p>
 		{/if}
 
-		{#if 'REJECTED' === count.status}
+		{#if 'REJECTED' === count.status || 'PENDING_APPROVAL' === count.status}
 			{@render itemGroup(
 				'Productos',
 				count.items,
@@ -327,7 +327,7 @@
 			{@render itemGroup('Eliminados del conteo', deleted, countedText)}
 		{/if}
 
-		{#if 'APPROVED' === count.status}
+		{#if 'APPROVED' === count.status && count.allows.review}
 			{#if null === count.reversalBlock}
 				<div class="screen__action actions">
 					<Button type="button" variant="secondary" onclick={() => (isReverseOpen = true)}>

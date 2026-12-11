@@ -1,47 +1,20 @@
-import { fail } from '@sveltejs/kit';
 import { POLICIES } from '$lib/roles';
-import { hasAnyRole, requireRole } from '$lib/server/actor';
+import { requireRole } from '$lib/server/actor';
+import { rememberFilters } from '$lib/server/list-filters';
 import { getDb } from '$lib/server/platform';
-import { readPostedJson } from '$lib/server/posted-json';
-import {
-	getSuggestedProducts,
-	getUnitsOnRent,
-	listCountableProducts,
-	submitAndApproveCount,
-	submitCount
-} from '$lib/server/services/inventory';
-import type { Actions, PageServerLoad } from './$types';
+import { listCounts } from '$lib/server/services/inventory';
+import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
 	requireRole(locals.user, POLICIES.inventoryCount);
-	const db = getDb(platform);
-	const [suggested, products, onRent] = await Promise.all([
-		getSuggestedProducts(db, locals.user),
-		listCountableProducts(db, locals.user),
-		getUnitsOnRent(db, locals.user)
-	]);
-	return {
-		suggested,
-		products,
-		onRent,
-		canReview: hasAnyRole(locals.user, POLICIES.inventoryReview)
+	rememberFilters('inventario', url, cookies);
+	const params = url.searchParams;
+	const input = {
+		from: params.get('desde'),
+		to: params.get('hasta'),
+		text: params.get('texto'),
+		status: params.get('estado'),
+		page: params.get('pagina') ?? undefined
 	};
-};
-
-export const actions: Actions = {
-	enviar: async ({ locals, platform, request }) => {
-		requireRole(locals.user, POLICIES.inventoryCount);
-		const db = getDb(platform);
-		const items = readPostedJson(await request.formData(), 'items');
-		const result = await submitCount(db, { items }, locals.user);
-		return result.ok ? { sentId: result.id, approved: false } : fail(400, result);
-	},
-	aprobar: async ({ locals, platform, request }) => {
-		requireRole(locals.user, POLICIES.inventoryReview);
-		const db = getDb(platform);
-		const formData = await request.formData();
-		const input = { items: readPostedJson(formData, 'items'), note: formData.get('note') };
-		const result = await submitAndApproveCount(db, input, locals.user);
-		return result.ok ? { sentId: result.id, approved: true } : fail(400, result);
-	}
+	return { counts: await listCounts(getDb(platform), input, locals.user) };
 };
