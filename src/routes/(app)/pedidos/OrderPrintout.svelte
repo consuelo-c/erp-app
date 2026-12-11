@@ -1,6 +1,7 @@
 <script lang="ts">
 	import MoneyRows from '$lib/components/MoneyRows.svelte';
-	import { formatClockTime, formatLongDay, formatShortDay } from '$lib/datetime';
+	import { readTripTime, type TripTime } from '$lib/franja';
+	import { formatLongDay, formatShortDay } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
 	import type { OrderPrintout } from '$lib/server/services/orders';
 	import { printedContact } from '$lib/whatsapp';
@@ -18,10 +19,8 @@
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
 	);
 
-	function tripWhen(date: string, time: string | null): string {
-		return null === time
-			? formatShortDay(date)
-			: `${formatShortDay(date)}, ${formatClockTime(time)}`;
+	function tripWhen(date: string, trip: TripTime): string {
+		return `${formatShortDay(date)}, ${readTripTime(trip).text}`;
 	}
 </script>
 
@@ -63,10 +62,10 @@
 			<span>Evento</span><span>{formatLongDay(order.eventDate)}</span>
 		</div>
 		<div class="print-row">
-			<span>Entrega aproximada</span><span>{tripWhen(order.deliveryDate, delivery.time)}</span>
+			<span>Entrega aproximada</span><span>{tripWhen(order.deliveryDate, delivery)}</span>
 		</div>
 		<div class="print-row">
-			<span>Recogida tentativa</span><span>{tripWhen(order.pickupDate, pickup.time)}</span>
+			<span>Recogida tentativa</span><span>{tripWhen(order.pickupDate, pickup)}</span>
 		</div>
 		<div class="print-row"><span>Días cobrados</span><span>{order.rentalDays}</span></div>
 	</div>

@@ -228,8 +228,12 @@ test("a converted quote's link goes to its order's page, whatever the order's st
 		delivery_date: '2026-12-11',
 		pickup_date: '2026-12-13',
 		rental_days: 1,
-		delivery_attributes: { method: 'COMPANY_DELIVERY', time: null, address_1: 'Hacienda Fizebad' },
-		pickup_attributes: { method: 'COMPANY_PICKUP', time: null, address_1: 'Hacienda Fizebad' },
+		delivery_attributes: {
+			method: 'COMPANY_DELIVERY',
+			time: '08:00',
+			address_1: 'Hacienda Fizebad'
+		},
+		pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', address_1: 'Hacienda Fizebad' },
 		order_items: [{ product_id: TIFFANY, qty: 200, unit_price: 2200 }],
 		transport_cost: 0
 	};

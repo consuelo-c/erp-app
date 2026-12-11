@@ -911,7 +911,7 @@ test("a peso discount's first percentage reads from its pesos, on an order and a
 		deposit_amount: 0,
 		notes: 'Portería 3'
 	};
-	expect(await updateOrder(db, order, SALES)).toMatchObject({ ok: true });
+	expect(await updateOrder(db, order, MANAGER)).toMatchObject({ ok: true });
 	const orderEdit = { order: 1, event: await editedEventId(db, 'ORDER') };
 	const percentFromPesos = [{ label: 'Descuento', change: '$50.000 → 12 %' }];
 	expect(await getOrderChange(db, orderEdit, SALES)).toEqual(percentFromPesos);

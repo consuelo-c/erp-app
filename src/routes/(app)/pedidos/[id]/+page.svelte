@@ -16,7 +16,8 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatClockTime, formatInstant, formatLongDay, formatShortDay } from '$lib/datetime';
+	import { readTripTime, type TripTime } from '$lib/franja';
+	import { formatInstant, formatLongDay, formatShortDay } from '$lib/datetime';
 	import { formatBalance, formatPesos } from '$lib/format';
 	import {
 		CASH_CONCEPT_LABELS,
@@ -57,10 +58,8 @@
 	let isAddNoteOpen = $state(false);
 	let reason = $state('');
 
-	function tripWhen(date: string, time: string | null): string {
-		return null === time
-			? formatShortDay(date)
-			: `${formatShortDay(date)} · ${formatClockTime(time)}`;
+	function tripWhen(date: string, trip: TripTime): string {
+		return `${formatShortDay(date)} · ${readTripTime(trip).text}`;
 	}
 
 	function mapsHref(address: string): string {
@@ -327,14 +326,14 @@
 
 	<h2 class="section-title">Entrega y recogida</h2>
 	<ul class="detail-list">
-		<li><span>↑ Entrega</span><span>{tripWhen(order.deliveryDate, delivery.time)}</span></li>
+		<li><span>↑ Entrega</span><span>{tripWhen(order.deliveryDate, delivery)}</span></li>
 		<li class="detail-list__row--plain">
 			<span>Método de entrega</span><span>{DELIVERY_METHOD_LABELS[delivery.method]}</span>
 		</li>
 		{#if delivery.carrier}
 			{@render carrierRow(delivery.carrier)}
 		{/if}
-		<li><span>↓ Recogida</span><span>{tripWhen(order.pickupDate, pickup.time)}</span></li>
+		<li><span>↓ Recogida</span><span>{tripWhen(order.pickupDate, pickup)}</span></li>
 		<li class="detail-list__row--plain">
 			<span>Método de retorno</span><span>{RETURN_METHOD_LABELS[pickup.method]}</span>
 		</li>

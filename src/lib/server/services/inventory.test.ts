@@ -174,7 +174,7 @@ function chairsOrder(qty: number) {
 		pickup_date: '2026-08-16',
 		rental_days: 2,
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
-		pickup_attributes: { method: 'COMPANY_PICKUP', time: '09:00', ...address },
+		pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
 		order_items: [{ product_id: CHAIR, qty, unit_price: 2500 }],
 		transport_cost: 0
 	};

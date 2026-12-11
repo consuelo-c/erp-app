@@ -10,6 +10,7 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { FRANJA_LABELS, FRANJAS, franjaOfTime, franjaTime, type Franja } from '$lib/franja';
 	import {
 		addDays,
 		formatClockTime,
@@ -130,6 +131,8 @@
 		isPickupDateTyped: boolean;
 		deliveryTime: DialTime;
 		pickupTime: DialTime;
+		deliveryFranja: Franja | '';
+		pickupFranja: Franja | '';
 		deliveryMethod: DeliveryMethod;
 		returnMethod: ReturnMethod;
 		delivery: Trip;
@@ -149,6 +152,8 @@
 		isPickupDateTyped: true,
 		deliveryTime: EMPTY_TIME,
 		pickupTime: EMPTY_TIME,
+		deliveryFranja: '',
+		pickupFranja: '',
 		deliveryMethod: 'COMPANY_DELIVERY',
 		returnMethod: 'COMPANY_PICKUP',
 		delivery: EMPTY_TRIP,
@@ -171,6 +176,8 @@
 			isPickupDateTyped: true,
 			deliveryTime: dialOf(trip.time),
 			pickupTime: dialOf(back.time),
+			deliveryFranja: franjaOfTime(trip.time) ?? '',
+			pickupFranja: franjaOfTime(back.time) ?? '',
 			deliveryMethod: trip.method,
 			returnMethod: back.method,
 			delivery: tripOf(trip),
@@ -259,6 +266,30 @@
 	let isPickupDateTyped = $state(fields.isPickupDateTyped);
 	let deliveryTime = $state(fields.deliveryTime);
 	let pickupTime = $state(fields.pickupTime);
+	let deliveryFranja = $state(fields.deliveryFranja);
+	let pickupFranja = $state(fields.pickupFranja);
+
+	const isDeliveryMarked = $derived(
+		true === order?.delivery.driver_set && deliveryDate === order.deliveryDate
+	);
+	const isPickupMarked = $derived(
+		true === order?.pickup.driver_set && pickupDate === order.pickupDate
+	);
+
+	function timeOf(trip: {
+		dial: DialTime;
+		franja: Franja | '';
+		marked: boolean;
+		saved: string | null;
+	}): string | null {
+		if (options.hasFullClock) {
+			return typedClockTime(trip.dial);
+		}
+		if (trip.marked) {
+			return trip.saved;
+		}
+		return '' === trip.franja ? null : franjaTime(trip.franja);
+	}
 	let deliveryMethod = $state(fields.deliveryMethod);
 	let returnMethod = $state(fields.returnMethod);
 	let delivery = $state(fields.delivery);
@@ -314,14 +345,24 @@
 			pickup_date: pickupDate,
 			delivery_attributes: {
 				method: deliveryMethod,
-				time: typedClockTime(deliveryTime),
+				time: timeOf({
+					dial: deliveryTime,
+					franja: deliveryFranja,
+					marked: isDeliveryMarked,
+					saved: order?.delivery.time ?? null
+				}),
 				address_1: delivery.address1,
 				address_2: delivery.address2,
 				carrier_id: carrierIdOf(delivery.carrierId)
 			},
 			pickup_attributes: {
 				method: returnMethod,
-				time: typedClockTime(pickupTime),
+				time: timeOf({
+					dial: pickupTime,
+					franja: pickupFranja,
+					marked: isPickupMarked,
+					saved: order?.pickup.time ?? null
+				}),
 				address_1: pickupAddress.address1,
 				address_2: pickupAddress.address2,
 				carrier_id: carrierIdOf(pickup.carrierId)
@@ -332,13 +373,8 @@
 	);
 
 	const scheduleQuery = $derived.by(() => {
-		const times = [
-			['hora_entrega', typedClockTime(deliveryTime)],
-			['hora_recogida', typedClockTime(pickupTime)]
-		];
-		const typedTimes = times.filter(([, time]) => null !== time && /^\d{2}:\d{2}$/.test(time));
 		const edited = order ? [['pedido', String(order.id)]] : [];
-		const entries = [['entrega', deliveryDate], ['recogida', pickupDate], ...typedTimes, ...edited];
+		const entries = [['entrega', deliveryDate], ['recogida', pickupDate], ...edited];
 		return String(new URLSearchParams(entries as [string, string][]));
 	});
 
@@ -556,16 +592,39 @@
 							oninput={() => (isDeliveryDateTyped = true)}
 						/>
 					</Field>
-					<ClockField
-						legend="Hora (opcional)"
-						prefix="delivery-"
-						optional
-						placeholder={null}
-						error={errorOf('delivery_attributes.time')}
-						bind:hour={deliveryTime.hour}
-						bind:minute={deliveryTime.minute}
-						bind:period={deliveryTime.period}
-					/>
+					{#if options.hasFullClock}
+						<ClockField
+							legend="Hora (opcional)"
+							prefix="delivery-"
+							optional
+							placeholder={null}
+							error={errorOf('delivery_attributes.time')}
+							bind:hour={deliveryTime.hour}
+							bind:minute={deliveryTime.minute}
+							bind:period={deliveryTime.period}
+						/>
+					{:else if isDeliveryMarked}
+						<Field
+							label="Hora del conductor"
+							id="delivery-driver-time"
+							hint="Cambia si cambias la fecha."
+						>
+							<Input
+								id="delivery-driver-time"
+								value={formatClockTime(order!.delivery.time ?? '')}
+								readonly
+							/>
+						</Field>
+					{:else}
+						<Field label="Franja" id="delivery-franja" error={errorOf('delivery_attributes.time')}>
+							<Select id="delivery-franja" bind:value={deliveryFranja}>
+								<option value="">Escoge la franja</option>
+								{#each FRANJAS as franja (franja)}
+									<option value={franja}>{FRANJA_LABELS[franja]}</option>
+								{/each}
+							</Select>
+						</Field>
+					{/if}
 					<Field label="Método de entrega" id="delivery-method">
 						<Select
 							id="delivery-method"
@@ -613,16 +672,39 @@
 							oninput={() => (isPickupDateTyped = true)}
 						/>
 					</Field>
-					<ClockField
-						legend="Hora (opcional)"
-						prefix="pickup-"
-						optional
-						placeholder={null}
-						error={errorOf('pickup_attributes.time')}
-						bind:hour={pickupTime.hour}
-						bind:minute={pickupTime.minute}
-						bind:period={pickupTime.period}
-					/>
+					{#if options.hasFullClock}
+						<ClockField
+							legend="Hora (opcional)"
+							prefix="pickup-"
+							optional
+							placeholder={null}
+							error={errorOf('pickup_attributes.time')}
+							bind:hour={pickupTime.hour}
+							bind:minute={pickupTime.minute}
+							bind:period={pickupTime.period}
+						/>
+					{:else if isPickupMarked}
+						<Field
+							label="Hora del conductor"
+							id="pickup-driver-time"
+							hint="Cambia si cambias la fecha."
+						>
+							<Input
+								id="pickup-driver-time"
+								value={formatClockTime(order!.pickup.time ?? '')}
+								readonly
+							/>
+						</Field>
+					{:else}
+						<Field label="Franja" id="pickup-franja" error={errorOf('pickup_attributes.time')}>
+							<Select id="pickup-franja" bind:value={pickupFranja}>
+								<option value="">Escoge la franja</option>
+								{#each FRANJAS as franja (franja)}
+									<option value={franja}>{FRANJA_LABELS[franja]}</option>
+								{/each}
+							</Select>
+						</Field>
+					{/if}
 					<Field label="Método de retorno" id="return-method">
 						<Select id="return-method" bind:value={returnMethod} onchange={changeReturnMethod}>
 							{#each Object.entries(RETURN_METHOD_LABELS) as [method, label] (method)}
@@ -666,13 +748,6 @@
 						<Notice tone="warning">
 							⚠ La {tripLabel(holiday.trip)}, {formatShortDay(holiday.date)}, es festivo ({holiday.label}).
 							Puedes continuar igual.
-						</Notice>
-					{/each}
-					{#each schedule?.warnings.clashes ?? [] as clash (`${clash.trip}-${clash.orderId}`)}
-						<Notice tone="warning">
-							⚠ El pedido #{clash.orderId} también tiene {tripLabel(clash.theirTrip)} el
-							{formatShortDay(clash.date)} a las {formatClockTime(clash.time)}. Puedes continuar
-							igual.
 						</Notice>
 					{/each}
 					{#each eventDateWarnings as warning (warning)}
