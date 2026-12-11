@@ -78,6 +78,22 @@
 		),
 		item(
 			{
+				label: 'Registrar lo cobrado',
+				icon: 'wallet',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/cobrado', { id }))
+			},
+			allows ? allows.collect : ROLE_REFUSED
+		),
+		item(
+			{
+				label: 'Registrar devolución',
+				icon: 'wallet',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/devolucion', { id }))
+			},
+			allows ? allows.refund : ROLE_REFUSED
+		),
+		item(
+			{
 				label: 'Registrar pago',
 				icon: 'wallet',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/pago', { id }))

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { TRANSPORTER } from '$lib/contact-labels';
-import { addDays } from '$lib/datetime';
+import { splitCollected } from '$lib/collected';
+import { addDays, getTodaysDate } from '$lib/datetime';
+import { formatBalance } from '$lib/format';
 import { parsePesos } from '$lib/payroll';
 import {
 	clientLockedMessage,
@@ -40,6 +42,7 @@ import {
 import { filterTimelineForActor } from '../timeline';
 import {
 	isRetentionPair,
+	movementStatements,
 	PAYMENT_METHODS,
 	recordLinkedMovement,
 	type CashConcept,
@@ -599,6 +602,8 @@ export type OrderAllows = {
 	extend: string | null;
 	cancel: string | null;
 	payment: string | null;
+	collect: string | null;
+	refund: string | null;
 	receivable: string | null;
 	despachos: string | null;
 	clientLink: string | null;
@@ -666,6 +671,8 @@ function allowsFor(actor: Actor, order: OrderDetailParts): OrderAllows {
 		extend: extendRefusal(actor, order),
 		cancel: cancelRefusal(actor, order),
 		payment: paymentRefusal(actor, order),
+		collect: collectRefusal(order, actor),
+		refund: refundRefusal(order, actor),
 		receivable: refusedFor(actor, POLICIES.receivables, issueRefusal(order)),
 		despachos: despachosRefusal(order),
 		clientLink: refusedFor(actor, POLICIES.orders, null)
@@ -1917,10 +1924,179 @@ export function getDespachosPaymentEntry(order: OrderDetail, actor: Actor): Desp
 	};
 }
 
+const COLLECTORS: readonly Role[] = [...POLICIES.orders, ...POLICIES.driverPayments];
+const REFUNDERS: readonly Role[] = [...POLICIES.refundsDeposits, ...POLICIES.driverPayments];
+
+function collectStateRefusal(order: PaymentState & { money: MoneyStatement }): string | null {
+	if (null !== order.receivableId) {
+		return billedPaymentMessage(order.receivableId);
+	}
+	if (!ON_THE_ROAD.includes(order.status)) {
+		return OFF_THE_ROAD_REFUSAL;
+	}
+	return 0 < order.money.toCollect ? null : 'No hay nada por cobrar.';
+}
+
+function refundStateRefusal(order: PaymentState & { money: MoneyStatement }): string | null {
+	if (null !== order.receivableId) {
+		return billedPaymentMessage(order.receivableId);
+	}
+	if ('OUT_FOR_PICKUP' !== order.status) {
+		return 'Se registra solo con el pedido en ruta de recogida.';
+	}
+	return 0 < order.money.depositToReturn ? null : 'No hay depósito por devolver.';
+}
+
+/** «Registrar lo cobrado»: the same refusal for the menus and for the write. */
+function collectRefusal(
+	order: PaymentState & { money: MoneyStatement },
+	actor: Actor
+): string | null {
+	return refusedFor(actor, COLLECTORS, collectStateRefusal(order));
+}
+
+function refundRefusal(
+	order: PaymentState & { money: MoneyStatement },
+	actor: Actor
+): string | null {
+	return refusedFor(actor, REFUNDERS, refundStateRefusal(order));
+}
+
+const collectedInputSchema = z.object({
+	order_id: orderIdSchema,
+	amount: z.string().default(''),
+	payment_method: z.enum(DRIVER_METHODS, 'Escoge «Efectivo» o «Transferencia»'),
+	notes: blankable
+});
+
+type CollectedMovement = {
+	concept: 'INSTALLMENT' | 'SECURITY_DEPOSIT' | 'DEPOSIT_REFUND';
+	amount: number;
+};
+
+async function writeCollected(
+	db: D1Database,
+	{ order, method, note }: { order: Order; method: PaymentMethod; note: string | null },
+	{ movements, actor }: { movements: CollectedMovement[]; actor: Actor }
+): Promise<SaveResult<{ id: number }>> {
+	const written = movements.filter(({ amount }) => 0 !== amount);
+	const statements = written.flatMap((movement, index) => [
+		...movementStatements(db, actor, {
+			...movement,
+			payment_method: method,
+			movement_date: getTodaysDate(),
+			entity_type: 'ORDER',
+			entity_id: order.id,
+			payee: order.client.name,
+			attributes: {}
+		}),
+		...(0 === index ? firstNoteStatements(db, { subject: 'CASH_MOVEMENT', text: note }, actor) : [])
+	]);
+	const results = await db.batch(statements);
+	return { ok: true, id: results[0].meta.last_row_id };
+}
+
+type CollectedRead =
+	| {
+			ok: true;
+			order: Order;
+			money: MoneyStatement;
+			amount: number;
+			method: PaymentMethod;
+			note: string | null;
+	  }
+	| Refusal;
+
+type CollectedGuard = {
+	actor: Actor;
+	roles: readonly Role[];
+	refusalOf: (order: Order & { money: MoneyStatement }) => string | null;
+};
+
+async function readCollected(
+	db: D1Database,
+	input: unknown,
+	{ actor, roles, refusalOf }: CollectedGuard
+): Promise<CollectedRead> {
+	requireRole(actor, roles);
+	const parsed = collectedInputSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	const { amount: typed, payment_method: method, notes: note } = parsed.data;
+	const found = await findPaidOrder(db, parsed.data.order_id);
+	if (null === found) {
+		return messageRefusal('Ese pedido no existe.');
+	}
+	const refused = refusalOf({ ...found.order, money: found.money });
+	if (null !== refused) {
+		return messageRefusal(refused);
+	}
+	const amount = parsePesos(typed);
+	return 0 < amount
+		? { ok: true, ...found, amount, method, note }
+		: refusal('amount', 'Escribe un valor mayor que cero');
+}
+
+/** «Registrar lo cobrado»: one amount, the Saldo first (Abono), the rest as Depósito. */
+export async function recordCollected(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.recordsPayments);
+	const read = await readCollected(db, input, {
+		actor,
+		roles: COLLECTORS,
+		refusalOf: (order) => collectStateRefusal(order)
+	});
+	if (!read.ok) {
+		return read;
+	}
+	const { order, money, amount } = read;
+	if (amount > money.toCollect) {
+		return refusal('amount', `Supera lo que hay por cobrar (${formatBalance(money.toCollect)}).`);
+	}
+	const split = splitCollected(amount, {
+		installment: money.concepts.INSTALLMENT.pending,
+		deposit: money.toCollect - money.concepts.INSTALLMENT.pending
+	});
+	const movements: CollectedMovement[] = [
+		{ concept: 'INSTALLMENT', amount: split.installment },
+		{ concept: 'SECURITY_DEPOSIT', amount: split.deposit }
+	];
+	return writeCollected(db, { order, method: read.method, note: read.note }, { movements, actor });
+}
+
+/** «Registrar devolución»: one DEPOSIT_REFUND movement, up to the deposit still held. */
+export async function recordDepositRefund(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.recordsPayments);
+	const read = await readCollected(db, input, {
+		actor,
+		roles: REFUNDERS,
+		refusalOf: (order) => refundStateRefusal(order)
+	});
+	if (!read.ok) {
+		return read;
+	}
+	const { order, money, amount } = read;
+	if (amount > money.depositToReturn) {
+		return refusal('amount', money.concepts.DEPOSIT_REFUND.overLimitMessage);
+	}
+	const movements: CollectedMovement[] = [{ concept: 'DEPOSIT_REFUND', amount: -amount }];
+	return writeCollected(db, { order, method: read.method, note: read.note }, { movements, actor });
+}
+
 export type DespachosAllows = {
 	status: string | null;
 	reschedule: string | null;
 	payment: string | null;
+	collect: string | null;
+	refund: string | null;
 	incident: string | null;
 };
 
@@ -1944,6 +2120,8 @@ export function getDespachosAllows(order: OrderDetail, actor: Actor): DespachosA
 		status: finishedRefusal(order.status),
 		reschedule: refusedFor(actor, POLICIES.reschedulesTrips, rescheduleStateRefusal(order.status)),
 		payment: despachosPaymentRefusal(order, actor),
+		collect: collectRefusal(order, actor),
+		refund: refundRefusal(order, actor),
 		incident: incidentRefusal(order)
 	};
 }
