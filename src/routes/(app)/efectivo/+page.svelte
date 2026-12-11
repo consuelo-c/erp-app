@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
 	import Screen from '$lib/components/Screen.svelte';
+	import ListAction from '$lib/components/ListAction.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatShortDay } from '$lib/datetime';
 	import { formatBalance, formatPesos } from '$lib/format';
@@ -22,7 +22,13 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Efectivo por entregar" />
+		<ScreenHeader title="Efectivo por entregar">
+			{#snippet actions()}
+				{#if null === allows.record}
+					<ListAction label="Registrar entrega" href={resolve('/(app)/efectivo/entrega')} />
+				{/if}
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	<p class="deposits">
@@ -63,26 +69,22 @@
 			<tbody>
 				{#each people as person (person.employeeId)}
 					<tr>
-						<td
-							><a
+						<td>
+							<a
 								class="row-link"
 								href={resolve('/(app)/efectivo/[persona]', {
 									persona: String(person.employeeId)
-								})}><b>{person.name}</b></a
-							></td
-						>
+								})}
+							>
+								<b>{person.name}</b>
+							</a>
+						</td>
 						<td class="num nowrap"><b>{formatBalance(person.balance)}</b></td>
 						<td class="nowrap">{lastHandoverText(person.lastHandoverDate)}</td>
 					</tr>
 				{/each}
 			</tbody>
 		</table>
-	{/if}
-
-	{#if null === allows.record}
-		<div class="screen__action">
-			<Button href={resolve('/(app)/efectivo/entrega')}>Registrar entrega</Button>
-		</div>
 	{/if}
 </Screen>
 

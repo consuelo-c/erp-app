@@ -2,10 +2,10 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
+	import ListAction from '$lib/components/ListAction.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { ROLE_LABELS } from '$lib/labels';
 	import type { PageProps } from './$types';
@@ -31,7 +31,11 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Logins" />
+		<ScreenHeader title="Logins">
+			{#snippet actions()}
+				<ListAction label="Nuevo login" href={resolve('/logins/nuevo')} />
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	{#if notice}
@@ -42,7 +46,6 @@
 		<div class="empty">
 			<p><strong>Aún no hay más logins</strong></p>
 			<p class="meta">Crea uno con Nuevo login.</p>
-			<div class="empty__action">{@render newLogin()}</div>
 		</div>
 	{:else}
 		{#each data.logins as login (login.id)}
@@ -59,13 +62,8 @@
 				<p>{login.employee?.fullName ?? 'Sin empleado'}</p>
 			</Card>
 		{/each}
-		<div class="screen__action">{@render newLogin()}</div>
 	{/if}
 </Screen>
-
-{#snippet newLogin()}
-	<Button href={resolve('/logins/nuevo')}>Nuevo login</Button>
-{/snippet}
 
 <style>
 	p {
@@ -81,9 +79,5 @@
 		place-content: center;
 		height: 100%;
 		text-align: center;
-	}
-
-	.empty__action {
-		margin-top: var(--space-8);
 	}
 </style>

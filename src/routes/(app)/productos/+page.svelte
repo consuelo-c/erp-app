@@ -10,6 +10,7 @@
 	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
+	import ListAction from '$lib/components/ListAction.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import { formatCivilDate, getInstantDate } from '$lib/datetime';
@@ -41,7 +42,13 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Productos" />
+		<ScreenHeader title="Productos">
+			{#snippet actions()}
+				{#if data.canEdit}
+					<ListAction label="Nuevo producto" href={resolve('/productos/nuevo')} />
+				{/if}
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	{#if page.url.searchParams.has('guardado')}
@@ -53,7 +60,6 @@
 			<p><strong>Aún no hay productos</strong></p>
 			{#if data.canEdit}
 				<p class="meta">Crea el primero con Nuevo producto.</p>
-				<div class="empty__action">{@render newProduct()}</div>
 			{/if}
 		</div>
 	{:else}
@@ -153,16 +159,8 @@
 				{1 === products.length ? 'producto' : 'productos'}
 			</p>
 		{/if}
-
-		{#if data.canEdit}
-			<div class="screen__action">{@render newProduct()}</div>
-		{/if}
 	{/if}
 </Screen>
-
-{#snippet newProduct()}
-	<Button href={resolve('/productos/nuevo')}>Nuevo producto</Button>
-{/snippet}
 
 <style>
 	p {
@@ -178,10 +176,6 @@
 		place-content: center;
 		height: 100%;
 		text-align: center;
-	}
-
-	.empty__action {
-		margin-top: var(--space-8);
 	}
 
 	.none {

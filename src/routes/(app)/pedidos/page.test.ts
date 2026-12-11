@@ -25,22 +25,31 @@ function listOf(orders: OrderSummary[], filters: OrderPage['filters']): string {
 	return render(Page, { props: { data } as never }).body.replaceAll(/<!--[^>]*-->/g, '');
 }
 
-const ORIGIN_SLOT =
-	/<div class="screen__action"><p[^>]*>Un pedido se crea al convertir una cotización\.<\/p>\s*<a href="\/cotizaciones" class="btn btn--secondary[^"]*">Ver cotizaciones<\/a>\s*<a href="\/cotizaciones\/nueva" class="btn [^"]*">Nueva cotización<\/a><\/div>/;
+const ACTION =
+	/<a class="list-action[^"]*" href="\/cotizaciones\/nueva"[^>]*>[\s\S]*?Nueva cotización<\/span><\/a>/;
+const ORIGIN = 'Un pedido se crea al convertir una cotización.';
 
-test('with orders, the action slot says where an order comes from and links to the quotes', () => {
-	expect(listOf([order], THIS_WEEK)).toMatch(ORIGIN_SLOT);
+function expectHeaderAction(body: string) {
+	expect(body).toMatch(ACTION);
+	expect(body).not.toContain('screen__action');
+	expect(body).not.toContain('Ver cotizaciones');
+	expect(body.indexOf('Nueva cotización')).toBeLessThan(body.indexOf('<main'));
+	expect(body.match(/Un pedido se crea al convertir una cotización\./g)).toHaveLength(1);
+	expect(body.indexOf(ORIGIN)).toBeLessThan(body.indexOf('<main'));
+}
+
+test('with orders, «Nueva cotización» sits in the header and the origin line under the title', () => {
+	expectHeaderAction(listOf([order], THIS_WEEK));
 });
 
-test('with none matching the filters, the slot is still there', () => {
-	expect(listOf([], THIS_WEEK)).toMatch(ORIGIN_SLOT);
+test('with none matching the filters, the header action is still there', () => {
+	expectHeaderAction(listOf([], THIS_WEEK));
 });
 
-test('the empty list shows only «Aún no hay pedidos.» above the slot', () => {
+test('the empty list shows only «Aún no hay pedidos.» with the header action', () => {
 	const body = listOf([], NO_FILTERS);
 	expect(body).toMatch(/Aún no hay pedidos\.<\/p>\s*<\/div>/);
-	expect(body.match(/Un pedido se crea al convertir una cotización\./g)).toHaveLength(1);
-	expect(body).toMatch(ORIGIN_SLOT);
+	expectHeaderAction(body);
 });
 
 test('no «Nuevo pedido»', () => {

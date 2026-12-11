@@ -158,6 +158,7 @@
 
 	.search-form > .search-form__row > .search-form__submit--changed {
 		color: var(--action-primary-fg);
+		outline: var(--border-w-strong) solid var(--success-fg);
 		background: var(--action-primary-bg);
 		border-color: var(--action-primary-bg);
 	}

@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
+	import ListAction from '$lib/components/ListAction.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import { formatInstantTime, formatPeriod, formatShortDay } from '$lib/datetime';
@@ -67,7 +67,13 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Caja" />
+		<ScreenHeader title="Caja">
+			{#snippet actions()}
+				{#if data.canRecord}
+					<ListAction label="Registrar" href={resolve('/(app)/caja/registrar')} />
+				{/if}
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	<ListSearchForm
@@ -199,12 +205,6 @@
 
 		<div class="pages">
 			<Pagination current={filters.page} count={data.book.pageCount} href={pageHref} />
-		</div>
-	{/if}
-
-	{#if data.canRecord}
-		<div class="screen__action">
-			<Button href={resolve('/(app)/caja/registrar')}>Registrar</Button>
 		</div>
 	{/if}
 </Screen>
