@@ -223,3 +223,17 @@ test('a row says whether its order was modified after staging, both of its rows 
 		[`pickup ${edited}`, true]
 	]);
 });
+
+test('each row carries what the driver collects and the deposit to return', async () => {
+	const id = await fixture.order({ ...orderInput(), status: 'CONFIRMED', deposit_amount: 200000 });
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '5.000' });
+	const [row] = await rows();
+	expect(row).toMatchObject({ id, receivableId: null, toCollect: 220000, depositToReturn: 0 });
+});
+
+test("a billed order's row has nothing to collect and names its cuenta", async () => {
+	const id = await fixture.order({ ...orderInput(), status: 'CONFIRMED', deposit_amount: 200000 });
+	const receivableId = await fixture.receivable([id]);
+	const [row] = await rows();
+	expect(row).toMatchObject({ receivableId, toCollect: 0 });
+});

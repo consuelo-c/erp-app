@@ -244,3 +244,28 @@ test('a cancelled order with its deposit returned reads «A favor del cliente» 
 	expect(money.rows[2]).toMatchObject({ kind: 'owedToClient', amount: 590000 });
 	expect(money.concepts.SECURITY_DEPOSIT.pending).toBe(0);
 });
+
+test('Por cobrar is the Saldo plus the deposit agreed and not received; the deposit to return is what is held', () => {
+	const money = buildMoneyStatement({ ...figures, depositReceived: 50000, depositHeld: 50000 });
+	expect(money.toCollect).toBe(590000 + 150000);
+	expect(money.depositToReturn).toBe(50000);
+});
+
+test('a paid order with its deposit in has nothing to collect', () => {
+	const money = buildMoneyStatement({ ...figures, netInstallments: 1180000 });
+	expect(money.toCollect).toBe(0);
+	expect(money.depositToReturn).toBe(200000);
+});
+
+test('a refunded deposit leaves the received less the refunded to return', () => {
+	expect(buildMoneyStatement({ ...figures, depositHeld: 80000 }).depositToReturn).toBe(80000);
+});
+
+test('an order on a cuenta de cobro has nothing to collect', () => {
+	const money = buildMoneyStatement({ ...figures, receivableId: 4794, depositReceived: 0 });
+	expect(money.toCollect).toBe(0);
+});
+
+test('a cancelled order has nothing to collect', () => {
+	expect(buildMoneyStatement({ ...figures, status: 'CANCELLED' }).toCollect).toBe(0);
+});

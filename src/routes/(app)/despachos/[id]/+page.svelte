@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MoneyLines from '$lib/components/MoneyLines.svelte';
 	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
@@ -17,7 +18,6 @@
 	import { readTripTime, type TripTime } from '$lib/franja';
 	import { formatInstant, formatInstantTime, formatLongDay, formatShortDay } from '$lib/datetime';
 	import { allowedAction, OFFLINE_REASON, ROLE_REFUSED } from '$lib/allows';
-	import { receivableLine } from '$lib/dispatch';
 	import { formatBalance, formatPesos, formatReceiptNumber } from '$lib/format';
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, RETURN_METHOD_LABELS } from '$lib/labels';
 	import { lineMark, loadChecklist, saveChecklist } from '$lib/offline';
@@ -182,7 +182,6 @@
 	const isPickupElsewhere = $derived(
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
 	);
-	const deliveryInstruction = $derived(receivableLine(order));
 	const days = $derived(`${order.rentalDays} ${1 === order.rentalDays ? 'día' : 'días'}`);
 
 	function tripWhen(date: string, trip: TripTime): string {
@@ -380,12 +379,14 @@
 		</li>
 		<MoneyRows rows={order.money.rows} />
 	</ul>
-	{#if deliveryInstruction}
-		<p class="note balance-note">{deliveryInstruction}</p>
-	{/if}
-	{#if null === order.money.concepts.INSTALLMENT.refusal}
-		<p class="note balance-note">Saldo pendiente. No impide entregar.</p>
-	{/if}
+	<MoneyLines
+		order={{
+			status: order.status,
+			receivableId: order.receivableId,
+			toCollect: order.money.toCollect,
+			depositToReturn: order.money.depositToReturn
+		}}
+	/>
 
 	{#if !isOffline && data.incidents?.length}
 		<h2 class="section-title" id="novedades">Novedades ({data.incidents.length})</h2>
@@ -445,10 +446,6 @@
 		color: var(--info-fg);
 		background: var(--info-bg);
 		border-radius: var(--radius-sm);
-	}
-
-	p {
-		margin: 0;
 	}
 
 	.badges {
@@ -520,10 +517,6 @@
 
 	.line--ticked {
 		color: var(--text-secondary);
-	}
-
-	.balance-note {
-		margin-top: var(--space-4);
 	}
 
 	.note-input {
