@@ -62,11 +62,7 @@
 			return resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) });
 		}
 		if (movement.settlement && data.canOpenPayroll) {
-			const query = new URLSearchParams({
-				empleado: String(movement.settlement.employeeId),
-				semana: movement.settlement.periodStart
-			});
-			return `${resolve('/(app)/nomina')}?${query}`;
+			return resolve('/(app)/nomina/[id]', { id: String(movement.settlement.runId) });
 		}
 		return undefined;
 	});

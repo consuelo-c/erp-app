@@ -1,0 +1,28 @@
+import { error } from '@sveltejs/kit';
+import { getTodaysDate } from '$lib/datetime';
+import { POLICIES } from '$lib/roles';
+import { requireRole } from '$lib/server/actor';
+import { getDb } from '$lib/server/platform';
+import { getPayrollRun, openWeek } from '$lib/server/services/payroll';
+import { settlementActions } from '../actions';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, params, platform }) => {
+	requireRole(locals.user, POLICIES.payroll);
+	const db = getDb(platform);
+	const run = await getPayrollRun(db, params.id, locals.user);
+	if (null === run) {
+		error(404, 'Esa liquidación no existe');
+	}
+	const week = await openWeek(
+		db,
+		{ employeeId: run.employeeId, week: run.periodStart },
+		locals.user
+	);
+	if (null === week) {
+		error(404, 'Esa liquidación no existe');
+	}
+	return { today: getTodaysDate(), week };
+};
+
+export const actions: Actions = settlementActions;

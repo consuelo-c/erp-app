@@ -10,12 +10,7 @@
 	let { data }: PageProps = $props();
 
 	const { draft, payment, company, periodStart, periodEnd } = $derived(data.receipt);
-	const backHref = $derived(
-		`${resolve('/(app)/nomina')}?${new URLSearchParams({
-			empleado: String(draft.employeeId),
-			semana: periodStart
-		})}`
-	);
+	const backHref = $derived(resolve('/(app)/nomina/[id]', { id: String(draft.runId) }));
 
 	function formatQuantity(qty: number | null, derivedQty: number | null): string {
 		if (null === qty) {
@@ -99,8 +94,9 @@
 				</div>
 				<div class="print-spacer"></div>
 				<div class="print-net print-close">
-					<span>Neto a pagar</span><span class="print-net__amount">{formatPesos(draft.netPay)}</span
-					>
+					<span>Neto a pagar</span><span class="print-net__amount">
+						{formatPesos(draft.netPay)}
+					</span>
 				</div>
 			</div>
 			<div class="print-column">

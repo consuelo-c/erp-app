@@ -8,6 +8,7 @@ const LISTS = [
 	'contactos',
 	'productos',
 	'caja',
+	'nomina',
 	'entregas',
 	'auditoria'
 ] as const;
