@@ -6,6 +6,7 @@ import Page from './+page@.svelte';
 const receipt = {
 	draft: {
 		employeeId: 3,
+		runId: 7,
 		weekNumber: 41,
 		paymentDate: '2026-10-10',
 		earnings: [],
@@ -33,6 +34,7 @@ const receipt = {
 test('the toolbar offers «Volver» and «Imprimir», and the sheet prints unturned', () => {
 	const { head, body } = render(Page, { props: { data: { receipt } } as never });
 	expect(body).toMatch(/Volver a la liquidación[\s\S]*Imprimir/);
+	expect(body).toContain('href="/nomina/7"');
 	expect(body).not.toContain('Vertical');
 	expect(head).not.toContain('page-orientation');
 });

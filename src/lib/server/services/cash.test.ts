@@ -393,7 +393,7 @@ test("a PAYROLL movement's detail names the week and the employee the settlement
 		weekNumber: 42,
 		employeeName: 'Ana Pérez',
 		payee: null,
-		settlement: { employeeId, periodStart: '2026-10-12' }
+		settlement: { runId: 1, employeeId, periodStart: '2026-10-12' }
 	});
 });
 
