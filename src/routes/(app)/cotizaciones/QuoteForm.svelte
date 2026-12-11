@@ -6,11 +6,13 @@
 	import Chip from '$lib/components/Chip.svelte';
 	import Choice from '$lib/components/Choice.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { addDays, formatDayRange } from '$lib/datetime';
 	import { TRANSPORTED_BY_LABELS } from '$lib/labels';
+	import { mapsHref } from '$lib/maps';
 	import { parseQuantity } from '$lib/payroll';
 	import {
 		draftFrom,
@@ -280,12 +282,24 @@
 			hint={draft.addressNote}
 		>
 			<div class="address" oninput={() => (draft.addressNote = '')}>
-				<Input
-					id="address"
-					placeholder="Ej. Hacienda Fizebad, km 38 vía Las Palmas"
-					aria-invalid={undefined !== errorOf('address_1')}
-					bind:value={address1}
-				/>
+				<div class="address__line">
+					<Input
+						id="address"
+						placeholder="Ej. Hacienda Fizebad, km 38 vía Las Palmas"
+						aria-invalid={undefined !== errorOf('address_1')}
+						bind:value={address1}
+					/>
+					{#if address1.trim()}
+						<IconButton
+							icon="pin"
+							size="lg"
+							label="Abrir en Google Maps"
+							href={mapsHref(address1)}
+							target="_blank"
+							rel="noopener"
+						/>
+					{/if}
+				</div>
 				<Input
 					aria-label="Lugar del evento, segunda línea"
 					placeholder="Ej. Salón principal (opcional)"
@@ -416,6 +430,16 @@
 
 	.field--narrow {
 		width: 110px;
+	}
+
+	.address__line {
+		display: flex;
+		gap: var(--space-4);
+		align-items: center;
+	}
+
+	.address__line :global(.input) {
+		flex: 1;
 	}
 
 	.address {

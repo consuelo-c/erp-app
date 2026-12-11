@@ -214,6 +214,23 @@ export function isIncidentReportable(order: {
 	return REPORTABLE.includes(order.status) || isCancelledOnItsWay(order.cancellation);
 }
 
+export const INCIDENT_REFUSAL =
+	'Se reporta solo con el pedido entregado, en ruta de recogida o completado.';
+
+export function incidentRefusal(order: {
+	status: OrderStatus;
+	cancellation: CancelledFrom;
+}): string | null {
+	return isIncidentReportable(order) ? null : INCIDENT_REFUSAL;
+}
+
+export function finishedRefusal(status: OrderStatus): string | null {
+	if ('COMPLETED' === status) {
+		return 'El pedido ya está completado.';
+	}
+	return 'CANCELLED' === status ? 'El pedido está cancelado.' : null;
+}
+
 export const ORDER_INFLOWS = [
 	'INSTALLMENT',
 	'SECURITY_DEPOSIT',

@@ -5,7 +5,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { hashPassword, PASSWORD_ITERATIONS } from '../password';
 import { logIn } from '../services/auth';
 import { correctIncident, reportIncident, reverseIncident } from '../services/incidents';
-import { reverseCount, submitAndApproveCount } from '../services/inventory';
+import { approveCount, reverseCount, submitCount } from '../services/inventory';
 import { getReceipt, openWeek, recordPayment, saveDraft, type Draft } from '../services/payroll';
 import { getContact } from '../services/contacts';
 import { getProduct } from '../services/products';
@@ -911,7 +911,7 @@ test("a peso discount's first percentage reads from its pesos, on an order and a
 		deposit_amount: 0,
 		notes: 'Portería 3'
 	};
-	expect(await updateOrder(db, order, SALES)).toMatchObject({ ok: true });
+	expect(await updateOrder(db, order, MANAGER)).toMatchObject({ ok: true });
 	const orderEdit = { order: 1, event: await editedEventId(db, 'ORDER') };
 	const percentFromPesos = [{ label: 'Descuento', change: '$50.000 → 12 %' }];
 	expect(await getOrderChange(db, orderEdit, SALES)).toEqual(percentFromPesos);
@@ -1025,8 +1025,9 @@ test("an incident's reversal that lands after a count's approval blocks reversin
 	const reported = await reportIncident(fixture.db, input, DRIVER);
 	const incident = reported.ok ? reported.id : 0;
 	const counted = { items: [{ product_id: chairs, counted_qty: 790 }] };
-	const approved = await submitAndApproveCount(fixture.db, counted, MANAGER);
-	const id = approved.ok ? approved.id : 0;
+	const sent = await submitCount(fixture.db, counted, MANAGER);
+	const id = sent.ok ? sent.id : 0;
+	await approveCount(fixture.db, { id }, MANAGER);
 	const reversal = { id: incident, reason: 'Aparecieron' };
 	expect(await reverseIncident(fixture.db, reversal, MANAGER)).toMatchObject({ ok: false });
 	fixture.database

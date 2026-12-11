@@ -1,0 +1,113 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { online } from 'svelte/reactivity/window';
+	import Button from '$lib/components/Button.svelte';
+	import ClockField from '$lib/components/ClockField.svelte';
+	import Field from '$lib/components/Field.svelte';
+	import Input from '$lib/components/Input.svelte';
+	import Notice from '$lib/components/Notice.svelte';
+	import Screen from '$lib/components/Screen.svelte';
+	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { toDialTime } from '$lib/datetime';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	const order = $derived(data.order);
+	const isOffline = $derived(false === online.current);
+	const backHref = $derived(
+		`${resolve('/(app)/despachos/[id]', { id: String(order.id) })}${page.url.search}`
+	);
+
+	const empty = { hour: '', minute: '', period: '' as 'am' | 'pm' | '' };
+
+	function dialOf(time: string | null) {
+		return null === time ? empty : toDialTime(time);
+	}
+
+	/* svelte-ignore state_referenced_locally */
+	let deliveryDate = $state(order.deliveryDate);
+	/* svelte-ignore state_referenced_locally */
+	let deliveryTime = $state(dialOf(order.delivery.time));
+	/* svelte-ignore state_referenced_locally */
+	let pickupDate = $state(order.pickupDate);
+	/* svelte-ignore state_referenced_locally */
+	let pickupTime = $state(dialOf(order.pickup.time));
+
+	function errorOf(field: string): string | undefined {
+		return form?.errors?.[field];
+	}
+</script>
+
+<svelte:head>
+	<title>Cambiar fechas y horas · Pedido #{order.id} · Despachos · Banquetes Consuelo C</title>
+</svelte:head>
+
+<Screen>
+	{#snippet header()}
+		<ScreenHeader title="Cambiar fechas y horas" {backHref} />
+	{/snippet}
+
+	<UnsavedChangesGuard form="reschedule" />
+
+	<form id="reschedule" class="form-stack" method="POST" use:enhance>
+		<p class="meta">Pedido #{order.id} · {order.client.name}</p>
+		{#if isOffline}
+			<Notice tone="info">Sin conexión. Guardar necesita señal.</Notice>
+		{/if}
+
+		{#if data.trips.delivery}
+			<Field label="↑ Entrega" id="delivery_date" error={errorOf('delivery_date')}>
+				<Input
+					id="delivery_date"
+					name="delivery_date"
+					type="date"
+					required
+					aria-invalid={undefined !== errorOf('delivery_date')}
+					bind:value={deliveryDate}
+				/>
+			</Field>
+			<ClockField
+				legend="Hora de entrega"
+				prefix="delivery_"
+				placeholder={null}
+				error={errorOf('delivery_time')}
+				bind:hour={deliveryTime.hour}
+				bind:minute={deliveryTime.minute}
+				bind:period={deliveryTime.period}
+			/>
+		{/if}
+		{#if data.trips.pickup}
+			<Field label="↓ Recogida" id="pickup_date" error={errorOf('pickup_date')}>
+				<Input
+					id="pickup_date"
+					name="pickup_date"
+					type="date"
+					required
+					aria-invalid={undefined !== errorOf('pickup_date')}
+					bind:value={pickupDate}
+				/>
+			</Field>
+			<ClockField
+				legend="Hora de recogida"
+				prefix="pickup_"
+				placeholder={null}
+				error={errorOf('pickup_time')}
+				bind:hour={pickupTime.hour}
+				bind:minute={pickupTime.minute}
+				bind:period={pickupTime.period}
+			/>
+		{/if}
+
+		{#if form?.message}
+			<Notice tone="error">{form.message}</Notice>
+		{/if}
+
+		<div class="screen__action">
+			<Button type="submit" disabled={isOffline}>Guardar</Button>
+		</div>
+	</form>
+</Screen>

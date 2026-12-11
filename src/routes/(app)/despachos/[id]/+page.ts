@@ -4,7 +4,7 @@ import { getTodaysDate } from '$lib/datetime';
 import { fetchJson, loadDispatchCache, NO_CACHE_MESSAGE } from '$lib/offline';
 import type { OrderPaymentConcept } from '$lib/orders';
 import type { Incident } from '$lib/server/services/incidents';
-import type { OrderDetail } from '$lib/server/services/orders';
+import type { DespachosAllows, OrderDetail } from '$lib/server/services/orders';
 import type { PageLoad } from './$types';
 
 export const ssr = false;
@@ -13,6 +13,7 @@ type Detail = {
 	order: OrderDetail;
 	incidents: Incident[] | null;
 	paymentConcepts: OrderPaymentConcept[] | null;
+	allows: DespachosAllows;
 };
 
 export const load: PageLoad = async ({ fetch, params }) => {
@@ -26,5 +27,11 @@ export const load: PageLoad = async ({ fetch, params }) => {
 	if (null === cache || undefined === order) {
 		error(503, NO_CACHE_MESSAGE);
 	}
-	return { order, incidents: null, paymentConcepts: null, capturedAt: cache.capturedAt };
+	return {
+		order,
+		incidents: null,
+		paymentConcepts: null,
+		allows: cache.allows?.[params.id] ?? null,
+		capturedAt: cache.capturedAt
+	};
 };

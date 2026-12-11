@@ -1,10 +1,12 @@
 <script lang="ts">
+	import MoneyLines from '$lib/components/MoneyLines.svelte';
 	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { allowedAction } from '$lib/allows';
 	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -13,9 +15,11 @@
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
+	import { mapsHref } from '$lib/maps';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatClockTime, formatInstant, formatLongDay, formatShortDay } from '$lib/datetime';
+	import { readTripTime, type TripTime } from '$lib/franja';
+	import { formatInstant, formatLongDay, formatShortDay } from '$lib/datetime';
 	import { formatBalance, formatPesos } from '$lib/format';
 	import {
 		CASH_CONCEPT_LABELS,
@@ -24,7 +28,7 @@
 		RESPONSIBLE_PARTY_LABELS,
 		RETURN_METHOD_LABELS
 	} from '$lib/labels';
-	import { discountLabel, isCancelledOnItsWay, sortLinesByName } from '$lib/orders';
+	import { discountLabel, sortLinesByName } from '$lib/orders';
 	import type { Incident, ResponsibleParty } from '$lib/server/services/incidents';
 	import type { Carrier } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
@@ -47,10 +51,7 @@
 		)
 	);
 
-	const canRecordPayment = $derived(0 < data.paymentConcepts.length);
-	const canEdit = $derived(null === order.allows.edit);
-	const canExtend = $derived(null === order.allows.extend);
-	const canCancel = $derived(null === order.allows.cancel);
+	const allows = $derived(order.allows);
 	const isPickupElsewhere = $derived(
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
 	);
@@ -59,14 +60,8 @@
 	let isAddNoteOpen = $state(false);
 	let reason = $state('');
 
-	function tripWhen(date: string, time: string | null): string {
-		return null === time
-			? formatShortDay(date)
-			: `${formatShortDay(date)} · ${formatClockTime(time)}`;
-	}
-
-	function mapsHref(address: string): string {
-		return `https://www.google.com/maps/search/?api=1&${new URLSearchParams({ query: address })}`;
+	function tripWhen(date: string, trip: TripTime): string {
+		return `${formatShortDay(date)} · ${readTripTime(trip).text}`;
 	}
 
 	let keptSave = $state<string | null>(null);
@@ -127,43 +122,74 @@
 			href: resolve('/(app)/pedidos/[id]/impresion', { id })
 		},
 		{ label: 'Historial', icon: 'file', href: resolve('/(app)/pedidos/[id]/historial', { id }) },
-		!!data.publicToken && {
-			label: 'Copiar enlace del cliente',
-			icon: 'copy',
-			onclick: () => data.publicToken && copyClientLink(data.publicToken)
-		},
-		('CANCELLED' !== order.status || isCancelledOnItsWay(order.cancellation)) && {
-			label: 'Ver en Despachos',
-			icon: 'truck',
-			href: resolve('/(app)/despachos/[id]', { id })
-		},
-		canEdit && {
-			label: 'Editar',
-			icon: 'edit',
-			href: resolve('/(app)/pedidos/[id]/editar', { id })
-		},
-		canExtend && {
-			label: 'Crear extensión',
-			icon: 'calendar-plus',
-			href: resolve('/(app)/pedidos/[id]/extension', { id })
-		},
+		!!data.publicToken &&
+			allowedAction(
+				{
+					label: 'Copiar enlace del cliente',
+					icon: 'copy',
+					onclick: () => data.publicToken && copyClientLink(data.publicToken)
+				},
+				allows.clientLink
+			),
+		allowedAction(
+			{
+				label: 'Ver en Despachos',
+				icon: 'truck',
+				href: resolve('/(app)/despachos/[id]', { id })
+			},
+			allows.despachos
+		),
+		allowedAction(
+			{ label: 'Editar', icon: 'edit', href: resolve('/(app)/pedidos/[id]/editar', { id }) },
+			allows.edit
+		),
+		allowedAction(
+			{
+				label: 'Crear extensión',
+				icon: 'calendar-plus',
+				href: resolve('/(app)/pedidos/[id]/extension', { id })
+			},
+			allows.extend
+		),
 		{
 			label: 'Cotizar de nuevo',
 			icon: 'repeat',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?pedido=${id}`
 		},
-		canRecordPayment && {
-			label: 'Registrar pago',
-			icon: 'wallet',
-			href: resolve('/(app)/pedidos/[id]/pago', { id })
-		},
-		data.canIssueReceivable && {
-			label: 'Emitir cuenta de cobro',
-			icon: 'receipt',
-			href: `${resolve('/(app)/cuentas-de-cobro/nueva')}?pedido=${id}`
-		},
+		allowedAction(
+			{
+				label: 'Registrar lo cobrado',
+				icon: 'wallet',
+				href: resolve('/(app)/pedidos/[id]/cobrado', { id })
+			},
+			allows.collect
+		),
+		allowedAction(
+			{
+				label: 'Registrar devolución',
+				icon: 'wallet',
+				href: resolve('/(app)/pedidos/[id]/devolucion', { id })
+			},
+			allows.refund
+		),
+		allowedAction(
+			{
+				label: 'Registrar pago',
+				icon: 'wallet',
+				href: resolve('/(app)/pedidos/[id]/pago', { id })
+			},
+			allows.payment
+		),
+		allowedAction(
+			{
+				label: 'Emitir cuenta de cobro',
+				icon: 'receipt',
+				href: `${resolve('/(app)/cuentas-de-cobro/nueva')}?pedido=${id}`
+			},
+			allows.receivable
+		),
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
-		canCancel && { label: 'Cancelar pedido', icon: 'ban', onclick: startCancel }
+		allowedAction({ label: 'Cancelar pedido', icon: 'ban', onclick: startCancel }, allows.cancel)
 	]);
 
 	function closeOnSuccess(close: () => void): SubmitFunction {
@@ -314,14 +340,14 @@
 
 	<h2 class="section-title">Entrega y recogida</h2>
 	<ul class="detail-list">
-		<li><span>↑ Entrega</span><span>{tripWhen(order.deliveryDate, delivery.time)}</span></li>
+		<li><span>↑ Entrega</span><span>{tripWhen(order.deliveryDate, delivery)}</span></li>
 		<li class="detail-list__row--plain">
 			<span>Método de entrega</span><span>{DELIVERY_METHOD_LABELS[delivery.method]}</span>
 		</li>
 		{#if delivery.carrier}
 			{@render carrierRow(delivery.carrier)}
 		{/if}
-		<li><span>↓ Recogida</span><span>{tripWhen(order.pickupDate, pickup.time)}</span></li>
+		<li><span>↓ Recogida</span><span>{tripWhen(order.pickupDate, pickup)}</span></li>
 		<li class="detail-list__row--plain">
 			<span>Método de retorno</span><span>{RETURN_METHOD_LABELS[pickup.method]}</span>
 		</li>
@@ -375,6 +401,14 @@
 		</li>
 		<MoneyRows rows={order.money.rows} linkedReceivableId={order.receivableId} />
 	</ul>
+	<MoneyLines
+		order={{
+			status: order.status,
+			receivableId: order.receivableId,
+			toCollect: order.money.toCollect,
+			depositToReturn: order.money.depositToReturn
+		}}
+	/>
 
 	{#if data.incidents.length}
 		<h2 class="section-title" id="novedades">Novedades ({data.incidents.length})</h2>
@@ -411,7 +445,7 @@
 	{/if}
 </Screen>
 
-{#if canCancel}
+{#if null === allows.cancel}
 	<Modal
 		bind:open={isCancelOpen}
 		title="Cancelar pedido #{order.id}"

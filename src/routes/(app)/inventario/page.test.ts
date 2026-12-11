@@ -1,0 +1,144 @@
+import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { render } from 'svelte/server';
+import { beforeEach, expect, test, vi } from 'vitest';
+import type { Actor } from '$lib/server/actor';
+import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
+import { submitCount } from '$lib/server/services/inventory';
+import { withoutComments } from '$lib/test-html';
+import { load } from './+page.server';
+import Page from './+page.svelte';
+import { actions as newActions } from './nuevo/+page.server';
+import { load as loadNew } from './nuevo/+page.server';
+import NewPage from './nuevo/+page.svelte';
+import { load as loadCount } from './[id]/+page.server';
+import CountPage from './[id]/+page.svelte';
+
+const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/inventario') } }));
+vi.mock('$app/state', () => state);
+
+let db: D1Database;
+let chair: number;
+let countId: number;
+
+beforeEach(async () => {
+	const fixture = createFixture();
+	({ db } = fixture);
+	chair = await fixture.product({
+		name: 'Silla Tiffany dorada',
+		rental_price: '1.000',
+		total_quantity: '800'
+	});
+	const sent = await submitCount(
+		db,
+		{ items: [{ product_id: chair, counted_qty: 790 }] },
+		WAREHOUSE
+	);
+	countId = sent.ok ? sent.id : 0;
+});
+
+const cookies = { get: () => undefined, set: () => {}, delete: () => {} };
+
+function eventFor(path: string, user: Actor | null, extra: object = {}) {
+	return {
+		cookies,
+		locals: { user },
+		platform: { env: { DB: db } },
+		url: new URL(`http://localhost/inventario${path}`),
+		params: { id: String(countId) },
+		...extra
+	};
+}
+
+async function listOf(search = '', user: Actor = MANAGER): Promise<string> {
+	const data = await load(eventFor(search, user) as never);
+	return withoutComments(render(Page, { props: { data } as never }).body);
+}
+
+test('every counting role sees the list: Conteo #N, Contado por, Productos and Estado', async () => {
+	for (const actor of [MANAGER, WAREHOUSE, DRIVER]) {
+		const html = await listOf('', actor);
+		expect(html).toMatch(/Conteo[\s\S]*Fecha[\s\S]*Contado por[\s\S]*Productos[\s\S]*Estado/);
+		expect(html).toMatch(new RegExp(`href="/inventario/${countId}"[^>]*>\\s*Conteo #${countId}`));
+		expect(html).toContain('warehouse');
+		expect(html).toContain('Pendiente');
+	}
+});
+
+test('«Nuevo conteo» sits by the title and opens /inventario/nuevo', async () => {
+	const html = await listOf();
+	expect(html).toMatch(
+		/<h1[\s\S]*Conteos[\s\S]*href="\/inventario\/nuevo"[^>]*>[\s\S]*Nuevo conteo/
+	);
+	expect(html).not.toContain('screen__action');
+});
+
+test('the filters are Desde, Hasta, text and Estado, and they narrow the list', async () => {
+	const html = await listOf();
+	for (const label of ['Desde', 'Hasta', 'Estado', 'Todos', 'Pendiente', 'Aprobado', 'Rechazado']) {
+		expect(html).toContain(label);
+	}
+	expect(html).toContain('Revertido');
+	expect(await listOf('?texto=zzz')).toContain('Ningún conteo coincide');
+	expect(await listOf('?estado=APPROVED')).toContain('Ningún conteo coincide');
+	expect(await listOf('?texto=tiffany')).toContain(`Conteo #${countId}`);
+});
+
+test('sales does not open the list', async () => {
+	const thrown = await Promise.resolve(load(eventFor('', SALES) as never)).catch(
+		(error: unknown) => error
+	);
+	expect(isHttpError(thrown, 403)).toBe(true);
+});
+
+test('/inventario/nuevo has no «Guardar y aprobar», and sending redirects to the count', async () => {
+	for (const actor of [MANAGER, WAREHOUSE]) {
+		const data = await loadNew(eventFor('/nuevo', actor) as never);
+		const html = withoutComments(render(NewPage, { props: { data, form: null } as never }).body);
+		expect(html).toContain('Enviar para aprobación');
+		expect(html).not.toContain('Guardar y aprobar');
+	}
+	const body = new FormData();
+	body.set('items', JSON.stringify([{ product_id: chair, counted_qty: 700 }]));
+	const request = new Request('http://localhost/inventario/nuevo?/enviar', {
+		method: 'POST',
+		body
+	});
+	const thrown = await Promise.resolve(
+		newActions.enviar!(eventFor('/nuevo', MANAGER, { request }) as never)
+	).catch((error: unknown) => error);
+	expect(isRedirect(thrown)).toBe(true);
+	expect(thrown).toMatchObject({ status: 303, location: `/inventario/${countId + 1}` });
+});
+
+async function detailOf(user: Actor): Promise<string> {
+	const data = await loadCount(eventFor('/' + countId, user) as never);
+	return withoutComments(render(CountPage, { props: { data, form: null } as never }).body);
+}
+
+test('a reviewer opens the count with its actions', async () => {
+	const html = await detailOf(MANAGER);
+	expect(html).toContain('Aprobar');
+	expect(html).toContain('Rechazar');
+	expect(html).toContain('Corregido');
+});
+
+test('Bodega and Conductor open the count read-only', async () => {
+	for (const actor of [WAREHOUSE, DRIVER]) {
+		const html = await detailOf(actor);
+		expect(html).toContain('Silla Tiffany dorada');
+		expect(html).not.toContain('Aprobar');
+		expect(html).not.toContain('Rechazar');
+		expect(html).not.toContain('Revertir');
+	}
+});
+
+test('a missing count is a 404 and sales gets a 403', async () => {
+	const missing = await Promise.resolve(
+		loadCount(eventFor('/99', MANAGER, { params: { id: '99' } }) as never)
+	).catch((error: unknown) => error);
+	expect(isHttpError(missing, 404)).toBe(true);
+	const refused = await Promise.resolve(loadCount(eventFor('/1', SALES) as never)).catch(
+		(error: unknown) => error
+	);
+	expect(isHttpError(refused, 403)).toBe(true);
+});

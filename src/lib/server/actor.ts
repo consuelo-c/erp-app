@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
+import { ROLE_REFUSED } from '$lib/allows';
 import { holdsAnyRole, ROLES, type Role } from '$lib/roles';
 
 export type Actor = {
@@ -31,7 +32,7 @@ export function requireRole(actor: Actor | null, roles: readonly Role[]): assert
 	}
 }
 
-export const ROLE_REFUSED = 'Tu rol no permite hacerlo';
+export { ROLE_REFUSED };
 
 export function refusedFor(
 	actor: Actor,

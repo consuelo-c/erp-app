@@ -1082,7 +1082,7 @@ export type MovementDetail = CashBookEntry & {
 	bankAccount: string | null;
 	reverses: ReceiptReference | null;
 	reversedBy: ReceiptReference | null;
-	settlement: { employeeId: number; periodStart: string } | null;
+	settlement: { runId: number; employeeId: number; periodStart: string } | null;
 	holderEmployeeId: number | null;
 };
 
@@ -1090,6 +1090,7 @@ type DetailRow = Omit<EntryRow, 'full_name'> & {
 	employee_snapshot: string | null;
 	employee_id: number | null;
 	period_start: string | null;
+	run_id: number | null;
 	original_amount: number | null;
 	original_receipt_number: number | null;
 	correction_amount: number | null;
@@ -1100,6 +1101,12 @@ const snapshotNameSchema = z.object({ full_name: z.string() });
 
 function toReference(amount: number | null, receiptNumber: number | null): ReceiptReference | null {
 	return null === amount || null === receiptNumber ? null : { amount, receiptNumber };
+}
+
+function toSettlement(row: DetailRow): MovementDetail['settlement'] {
+	return null === row.employee_id || null === row.period_start || null === row.run_id
+		? null
+		: { runId: row.run_id, employeeId: row.employee_id, periodStart: row.period_start };
 }
 
 function toDetail(row: DetailRow): MovementDetail {
@@ -1113,10 +1120,7 @@ function toDetail(row: DetailRow): MovementDetail {
 		reverses: toReference(row.original_amount, row.original_receipt_number),
 		reversedBy: toReference(row.correction_amount, row.correction_receipt_number),
 		holderEmployeeId: attributes.holder_employee_id ?? null,
-		settlement:
-			null === row.employee_id || null === row.period_start
-				? null
-				: { employeeId: row.employee_id, periodStart: row.period_start }
+		settlement: toSettlement(row)
 	};
 }
 
@@ -1185,7 +1189,7 @@ async function findDetail(db: D1Database, input: unknown): Promise<MovementDetai
 	const row = await db
 		.prepare(
 			`select cash_movements.*, payroll_runs.week_number, payroll_runs.employee_snapshot,
-				payroll_runs.employee_id, payroll_runs.period_start,
+				payroll_runs.employee_id, payroll_runs.period_start, payroll_runs.id as run_id,
 				original.amount as original_amount, original.receipt_number as original_receipt_number,
 				correction.amount as correction_amount, correction.receipt_number as correction_receipt_number
 			from cash_movements

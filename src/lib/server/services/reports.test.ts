@@ -347,7 +347,7 @@ describe('getAuditLog', () => {
 			label: `CC Nº ${billed.id}`
 		});
 		expect(await linkOf('INVENTORY_COUNT', count.id)).toEqual({
-			href: `/inventario/revisar/${count.id}`,
+			href: `/inventario/${count.id}`,
 			label: String(count.id)
 		});
 		expect(await linkOf('EMPLOYEE', jhon.employeeId)).toEqual({

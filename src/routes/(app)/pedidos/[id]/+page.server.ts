@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { POLICIES } from '$lib/roles';
-import { hasAnyRole, requireRole, type Actor } from '$lib/server/actor';
+import { hasAnyRole, requireRole } from '$lib/server/actor';
 import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
 import { getDb } from '$lib/server/platform';
 import {
@@ -8,22 +8,9 @@ import {
 	reverseIncident,
 	setResponsibleParty
 } from '$lib/server/services/incidents';
-import {
-	cancelOrder,
-	getOrderDetail,
-	getPublicToken,
-	offeredPaymentConcepts,
-	type OrderDetail
-} from '$lib/server/services/orders';
+import { cancelOrder, getOrderDetail, getPublicToken } from '$lib/server/services/orders';
 import { getSourceQuoteId } from '$lib/server/services/quotes';
-import { getReceivableIssueForm } from '$lib/server/services/receivables';
 import type { Actions, PageServerLoad } from './$types';
-
-async function getPaymentActions(db: D1Database, order: OrderDetail, actor: Actor) {
-	const paymentConcepts = offeredPaymentConcepts(order, actor);
-	const form = await getReceivableIssueForm(db, order.id, actor);
-	return { paymentConcepts, canIssueReceivable: null !== form };
-}
 
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.orders);
@@ -35,9 +22,8 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	const incidents = await listIncidents(db, order.id, locals.user);
 	const publicToken = await getPublicToken(db, order.id, locals.user);
 	const quoteId = await getSourceQuoteId(db, order.id, locals.user);
-	const paymentActions = await getPaymentActions(db, order, locals.user);
 	const readsCashBook = hasAnyRole(locals.user, POLICIES.readsCashBook);
-	return { order, incidents, publicToken, quoteId, readsCashBook, ...paymentActions };
+	return { order, incidents, publicToken, quoteId, readsCashBook };
 };
 
 export const actions: Actions = {

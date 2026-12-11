@@ -896,7 +896,7 @@ test('WAREHOUSE and DRIVER get a 403 duplicating', async () => {
 });
 
 function orderInput(overrides: object = {}) {
-	const trip = { address_1: quote1043.address_1, address_2: quote1043.address_2 };
+	const trip = { time: '08:00', address_1: quote1043.address_1, address_2: quote1043.address_2 };
 	return {
 		client_id: LUZ_MARINA,
 		client_name: 'Luz Marina Restrepo',
@@ -1070,7 +1070,7 @@ test("WAREHOUSE and DRIVER get a 403 asking for the quote form's availability", 
 	}
 });
 
-const NOT_EDITABLE = 'Esta cotización ya se convirtió en pedido: no se puede editar';
+const NOT_EDITABLE = 'Esta cotización ya se convirtió en pedido: no se puede editar.';
 const converted = (id: number) => `La cotización #${id} ya se convirtió en pedido.`;
 const expired = (id: number) =>
 	`La cotización #${id} está vencida: edítala con una nueva fecha de vigencia para convertirla.`;
@@ -1104,9 +1104,9 @@ test('the convertible read returns the quote, or why it can’t be converted', a
 });
 
 const QUOTE_ALLOWS: ['VALID' | 'EXPIRED' | 'CONVERTED', (id: number) => QuoteAllows][] = [
-	['VALID', () => ({ edit: null, convert: null })],
-	['EXPIRED', (id) => ({ edit: null, convert: expired(id) })],
-	['CONVERTED', (id) => ({ edit: NOT_EDITABLE, convert: converted(id) })]
+	['VALID', () => ({ edit: null, convert: null, clientLink: null })],
+	['EXPIRED', (id) => ({ edit: null, convert: expired(id), clientLink: null })],
+	['CONVERTED', (id) => ({ edit: NOT_EDITABLE, convert: converted(id), clientLink: null })]
 ];
 
 test.each(QUOTE_ALLOWS)(
@@ -1142,6 +1142,7 @@ test("a role a key doesn't hold reads that action refused", async () => {
 	onTestFinished(() => void Object.assign(POLICIES, { orders }));
 	expect((await getQuoteDetail(db, id, SALES))?.allows).toEqual({
 		edit: null,
-		convert: 'Tu rol no permite hacerlo'
+		convert: 'Tu rol no permite hacerlo',
+		clientLink: null
 	});
 });

@@ -3,6 +3,15 @@ import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import { SETTINGS } from '$lib/settings';
 import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
+import {
+	foldedSql,
+	optional,
+	paginate,
+	searchTextSchema,
+	withThisWeek,
+	type Clause
+} from '../query';
+import { documentSearchClause, searchClause } from './contacts';
 import { auditedInsert, auditedUpdate, type Row } from '../audit';
 import { invalid, messageRefusal, type SaveResult } from '../result';
 import {
@@ -816,4 +825,148 @@ function toColumns({ employee, period, form, settings, actor }: Save, run: Compu
 		total_deductions: run.totalDeductions,
 		net_pay: run.netPay
 	};
+}
+
+export const PAYROLL_RUNS_PAGE_SIZE = 20;
+
+const runsFiltersSchema = z.object({
+	from: optional(z.iso.date()),
+	to: optional(z.iso.date()),
+	text: optional(searchTextSchema),
+	status: optional(z.enum(['DRAFT', 'PAID'])),
+	page: z.coerce.number().int().min(1).catch(1)
+});
+
+export type PayrollRunsFilters = z.output<typeof runsFiltersSchema> & { from: string; to: string };
+
+export type PayrollRunSummary = {
+	id: number;
+	weekNumber: number;
+	year: number;
+	paymentDate: string | null;
+	employeeName: string;
+	status: 'DRAFT' | 'PAID';
+};
+
+export type PayrollRunsPage = {
+	filters: PayrollRunsFilters;
+	runs: PayrollRunSummary[];
+	total: number;
+	pageCount: number;
+};
+
+type RunSummaryRow = {
+	id: number;
+	week_number: number;
+	period_end: string;
+	payment_date: string;
+	status: 'DRAFT' | 'PAID';
+	full_name: string;
+};
+
+function employeeTextClause(text: string): Clause | null {
+	const clauses = [
+		searchClause(text, {
+			textSql: foldedSql('contacts.full_name'),
+			phoneSql: 'contacts.phone',
+			whatsappSql: 'contacts.whatsapp'
+		}),
+		documentSearchClause(text, 'contacts.document_id')
+	].filter((clause) => null !== clause);
+	return 0 === clauses.length
+		? null
+		: {
+				sql: clauses.map((clause) => `(${clause.sql})`).join(' or '),
+				params: clauses.flatMap((clause) => clause.params)
+			};
+}
+
+function runsClauses({ from, to, text, status }: PayrollRunsFilters): Clause[] {
+	const textClause = undefined === text ? null : employeeTextClause(text);
+	return [
+		{ sql: 'payroll_runs.payment_date between ? and ?', params: [from, to] },
+		...(undefined === status ? [] : [{ sql: 'payroll_runs.status = ?', params: [status] }]),
+		...(null === textClause ? [] : [textClause])
+	];
+}
+
+function toRunSummary(row: RunSummaryRow): PayrollRunSummary {
+	return {
+		id: row.id,
+		weekNumber: row.week_number,
+		year: Number(row.period_end.slice(0, 4)),
+		paymentDate: 'PAID' === row.status ? row.payment_date : null,
+		employeeName: row.full_name,
+		status: row.status
+	};
+}
+
+const RUNS_FROM_SQL = `from payroll_runs
+	join employees on employees.id = payroll_runs.employee_id
+	join contacts on contacts.id = employees.contact_id`;
+
+export async function listPayrollRuns(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<PayrollRunsPage> {
+	requireRole(actor, POLICIES.payroll);
+	const filters = runsFiltersSchema.parse(withThisWeek(input)) as PayrollRunsFilters;
+	const clauses = runsClauses(filters);
+	const where = clauses.map((clause) => `(${clause.sql})`).join(' and ');
+	const params = clauses.flatMap((clause) => clause.params);
+	const counted = await db
+		.prepare(`select count(*) as total ${RUNS_FROM_SQL} where ${where}`)
+		.bind(...params)
+		.first<{ total: number }>();
+	const total = counted!.total;
+	const { page, pageCount, offset } = paginate(total, filters.page, PAYROLL_RUNS_PAGE_SIZE);
+	const { results } = await db
+		.prepare(
+			`select payroll_runs.id, payroll_runs.week_number, payroll_runs.period_end,
+				payroll_runs.payment_date, payroll_runs.status, contacts.full_name
+			${RUNS_FROM_SQL} where ${where}
+			order by payroll_runs.payment_date desc, contacts.full_name collate nocase, payroll_runs.id
+			limit ? offset ?`
+		)
+		.bind(...params, PAYROLL_RUNS_PAGE_SIZE, offset)
+		.all<RunSummaryRow>();
+	const runs = results.map(toRunSummary);
+	return { filters: { ...filters, page }, runs, total, pageCount };
+}
+
+export type PayrollRun = {
+	id: number;
+	employeeId: number;
+	periodStart: string;
+	status: 'DRAFT' | 'PAID';
+};
+
+export async function getPayrollRun(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<PayrollRun | null> {
+	requireRole(actor, POLICIES.payroll);
+	const id = idSchema.safeParse(input);
+	if (!id.success) {
+		return null;
+	}
+	const row = await db
+		.prepare('select id, employee_id, period_start, status from payroll_runs where id = ?')
+		.bind(id.data)
+		.first<{
+			id: number;
+			employee_id: number;
+			period_start: string;
+			status: PayrollRun['status'];
+		}>();
+	return null === row
+		? null
+		: {
+				id: row.id,
+				employeeId: row.employee_id,
+				periodStart: row.period_start,
+				status: row.status
+			};
 }

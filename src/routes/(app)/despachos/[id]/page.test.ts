@@ -2,17 +2,27 @@ import { render } from 'svelte/server';
 import { withoutComments } from '$lib/test-html';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
-import { createFixture, DRIVER, MANAGER, WAREHOUSE } from '$lib/server/db/fixture';
-import { getOrderDetail } from '$lib/server/services/orders';
+import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
+import { getTodaysDate } from '$lib/datetime';
+import { ROLE_REFUSED } from '$lib/allows';
+import { getDespachosAllows, getOrderDetail } from '$lib/server/services/orders';
 import { GET } from './detalle/+server';
 import { actions } from './+page.server';
+import { load } from './+page';
 import Page from './+page.svelte';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/despachos/1') } }));
 vi.mock('$app/state', () => state);
+vi.mock('svelte/reactivity/window', () => ({ online: { current: true } }));
 
 const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };
 const BALANCE_NOTE = 'Saldo pendiente. No impide entregar.';
+
+function lines(body: string): string[] {
+	return [...body.matchAll(/money-line--(\w+)[^>]*>([^<]*)<b>([^<]*)<\/b>/g)].map(
+		([, kind, label, amount]) => `${kind}: ${label}${amount}`
+	);
+}
 
 let db: D1Database;
 let fixture: ReturnType<typeof createFixture>;
@@ -77,7 +87,8 @@ test('«Totales» lists the statement’s rows under «Transporte», as the staf
 		'Depósito acordado $200.000',
 		'Depósito recibido $50.000'
 	]);
-	expect(body).toContain(BALANCE_NOTE);
+	expect(lines(body)).toEqual(['collect: Cobrar $280.000', 'return: Devolver depósito $50.000']);
+	expect(body).not.toContain(BALANCE_NOTE);
 });
 
 test('a billed order before delivery: «Entregar cuenta de cobro Nº N» apart, and no «Saldo pendiente»', async () => {
@@ -93,7 +104,7 @@ test('a billed order before delivery: «Entregar cuenta de cobro Nº N» apart, 
 		'Depósito acordado $200.000',
 		'Depósito recibido $0'
 	]);
-	expect(body).toContain(`Entregar cuenta de cobro Nº ${receivableId}`);
+	expect(lines(body)).toEqual([`receivable: Entregar cuenta de cobro Nº ${receivableId}`]);
 	expect(body).not.toContain(BALANCE_NOTE);
 });
 
@@ -101,7 +112,7 @@ test('a delivered billed order only names its cuenta among the rows', async () =
 	const id = await newOrder({ status: 'DELIVERED' });
 	await fixture.receivable([id]);
 	const body = await detailAt(id);
-	expect(body).not.toContain('Entregar cuenta de cobro');
+	expect(lines(body)).toEqual([]);
 	expect(body).not.toContain(BALANCE_NOTE);
 });
 
@@ -152,7 +163,7 @@ function postTo(
 }
 
 test.each([WAREHOUSE, DRIVER])(
-	'«Notas internas» is the last section above «Marcar como …», and «Agregar nota» adds to it',
+	'«Notas internas» is the last section, and «Agregar nota» adds to it',
 	async (actor) => {
 		const id = await newOrder();
 		expect(await postTo('agregarNota', actor, { id, text: 'Faltan copas' })).toEqual({
@@ -164,7 +175,7 @@ test.each([WAREHOUSE, DRIVER])(
 		expect(html).toContain('Faltan copas');
 		const thread = html.indexOf('Notas internas');
 		expect(html.lastIndexOf('section-title')).toBe(thread - 'section-title">'.length);
-		expect(html.indexOf('Marcar como')).toBeGreaterThan(thread);
+		expect(html).not.toContain('screen__action');
 	}
 );
 
@@ -197,7 +208,9 @@ test('the phone’s copy shows the thread, with «Agregar nota» and «Cambiar»
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
 	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
 	expect(body).toContain('Faltan copas');
-	expect(body).toMatch(/<button[^>]*disabled[^>]*>\s*<svg[^]*?<\/svg>\s*Agregar nota/);
+	expect(body).toMatch(
+		/<button[^>]*disabled[^>]*>\s*<svg[^]*?<\/svg>\s*(<span[^>]*>)?\s*Agregar nota/
+	);
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>\s*Cambiar/);
 });
 
@@ -235,4 +248,197 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» over it
 	expect(body).toMatch(
 		/<li class="detail-list__row--plain[^"]*"><label[^>]*><input[^>]*\/> <span[^>]*>Árbol/
 	);
+});
+
+const MENU = [
+	'Marcar como',
+	'Cambiar fechas y horas',
+	'Registrar lo cobrado',
+	'Registrar devolución',
+	'Registrar pago',
+	'Reportar novedad',
+	'Agregar nota',
+	'Imprimir pedido',
+	'Historial'
+];
+
+function positions(html: string, labels: string[]): number[] {
+	return labels.map((label) => html.indexOf(label));
+}
+
+test('«Marcar como …» is the first «…» item, with no big button, and the menu keeps its order', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const html = withoutComments(await detailAt(id));
+	expect(html).toContain('Marcar como En ruta de recogida');
+	expect(html).not.toContain('screen__action');
+	const at = positions(html, MENU);
+	expect(at.every((position) => 0 <= position)).toBe(true);
+	expect(at).toEqual([...at].sort((first, second) => first - second));
+});
+
+test.each([
+	['COMPLETED', 'El pedido ya está completado.'],
+	['CANCELLED', 'El pedido está cancelado.']
+])('a %s order reads «Cambiar estado», greyed with its reason', async (status, reason) => {
+	const html = withoutComments(await detailAt(await newOrder({ status })));
+	expect(html).not.toContain('Marcar como');
+	expect(html).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cambiar estado[^]*?<\/button>/);
+	expect(html).toContain(reason);
+});
+
+test('state reasons grey «Registrar pago» and «Reportar novedad» in place', async () => {
+	const html = withoutComments(await detailAt(await newOrder({ status: 'CONFIRMED' })));
+	expect(html).toContain(
+		'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.'
+	);
+	expect(html).toContain(
+		'Se reporta solo con el pedido entregado, en ruta de recogida o completado.'
+	);
+});
+
+test('without signal every «…» item is greyed with «Sin conexión.», and the banner names the menu', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const order = await getOrderDetail(db, id, DRIVER);
+	const data = {
+		order,
+		incidents: null,
+		paymentConcepts: null,
+		allows: null,
+		capturedAt: 1793020440
+	};
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	expect(body).toContain('Las acciones del menú «…» necesitan señal.');
+	expect(body.match(/Sin conexión\./g)?.length).toBeGreaterThanOrEqual(5);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Marcar como En ruta de recogida/);
+});
+
+test('«Cambiar fechas y horas» sits after the status item, greyed with its reason when no trip is left', async () => {
+	const open = withoutComments(await detailAt(await newOrder({ status: 'DELIVERED' })));
+	expect(open).toMatch(/<a[^>]*href="[^"]*\/fechas[^"]*"[^>]*>[^]*?Cambiar fechas y horas/);
+	const done = withoutComments(await detailAt(await newOrder({ status: 'COMPLETED' })));
+	expect(done).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cambiar fechas y horas/);
+	expect(done).toContain('Ya no hay viajes por programar.');
+});
+
+test('Ventas does not see «Cambiar fechas y horas»', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const event = {
+		locals: { user: SALES },
+		params: { id: String(id) },
+		platform: { env: { DB: db } }
+	};
+	const fetched: object = await (await GET(event as never)).json();
+	const body = render(Page, {
+		props: { data: { ...fetched, capturedAt: null }, form: null } as never
+	}).body;
+	expect(body).not.toContain('Cambiar fechas y horas');
+});
+
+test('without signal «Cambiar fechas y horas» is greyed with «Sin conexión.»', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const fetched: object = await (
+		await GET({
+			locals: { user: DRIVER },
+			params: { id: String(id) },
+			platform: { env: { DB: db } }
+		} as never)
+	).json();
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(
+		render(Page, { props: { data: { ...fetched, capturedAt: 1793020440 }, form: null } as never })
+			.body
+	);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cambiar fechas y horas[^]*?Sin conexión\./);
+});
+
+test('a paid order with its deposit in shows no money line', async () => {
+	const id = await newOrder();
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '230.000' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	await fixture.payment(id, { concept: 'DEPOSIT_REFUND', amount: '200.000' });
+	expect(lines(await detailAt(id))).toEqual([]);
+});
+
+test('«Registrar lo cobrado» and «Registrar devolución» grey in place with the write’s reasons', async () => {
+	const early = withoutComments(await detailAt(await newOrder({ status: 'CONFIRMED' })));
+	expect(early).toMatch(
+		/<button[^>]*disabled[^>]*>[^]*?Registrar lo cobrado[^]*?Se registra solo con el pedido en ruta de entrega/
+	);
+	expect(early).toMatch(
+		/<button[^>]*disabled[^>]*>[^]*?Registrar devolución[^]*?Se registra solo con el pedido en ruta de recogida\./
+	);
+	const road = withoutComments(await detailAt(await newOrder({ status: 'DELIVERED' })));
+	expect(road).toMatch(/<a[^>]*href="[^"]*\/cobrado[^"]*"[^>]*>[^]*?Registrar lo cobrado/);
+});
+
+test('without signal «Registrar lo cobrado» and «Registrar devolución» read «Sin conexión.»', async () => {
+	const id = await newOrder({ status: 'OUT_FOR_PICKUP' });
+	const fetched: object = await (
+		await GET({
+			locals: { user: DRIVER },
+			params: { id: String(id) },
+			platform: { env: { DB: db } }
+		} as never)
+	).json();
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(
+		render(Page, { props: { data: { ...fetched, capturedAt: 1793020440 }, form: null } as never })
+			.body
+	);
+	for (const label of ['Registrar lo cobrado', 'Registrar devolución']) {
+		expect(body).toMatch(new RegExp(`<button[^>]*disabled[^>]*>[^]*?${label}[^]*?Sin conexión\\.`));
+	}
+});
+
+const OFFLINE_ITEMS = [
+	'Cambiar fechas y horas',
+	'Registrar lo cobrado',
+	'Registrar devolución',
+	'Registrar pago'
+];
+
+test('the phone’s copy keeps what the role was allowed, and the load hands it to the page', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const order = await getOrderDetail(db, id, DRIVER);
+	const allows = getDespachosAllows(order!, DRIVER);
+	const day = { today: getTodaysDate(), date: getTodaysDate(), rows: [] };
+	const stored = {
+		date: getTodaysDate(),
+		capturedAt: 1793020440,
+		day,
+		details: { [id]: order },
+		allows: { [id]: allows }
+	};
+	vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(stored) });
+	const offline = async () => {
+		throw new Error('offline');
+	};
+	const data = await load({ fetch: offline, params: { id: String(id) } } as never);
+	vi.unstubAllGlobals();
+	expect(data).toMatchObject({ allows, capturedAt: 1793020440 });
+});
+
+test('without signal the items the role gets are greyed with «Sin conexión.» and the others stay hidden', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const order = await getOrderDetail(db, id, DRIVER);
+	const allows = { ...getDespachosAllows(order!, DRIVER), payment: ROLE_REFUSED };
+	const data = { order, incidents: null, paymentConcepts: null, allows, capturedAt: 1793020440 };
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	for (const label of OFFLINE_ITEMS.slice(0, 3)) {
+		expect(body).toMatch(new RegExp(`<button[^>]*disabled[^>]*>[^]*?${label}[^]*?Sin conexión\\.`));
+	}
+	expect(body).not.toContain('Registrar pago');
+});
+
+test('a phone copy without the allows greys the payment items instead of hiding them', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const order = await getOrderDetail(db, id, DRIVER);
+	const data = { order, incidents: null, paymentConcepts: null, allows: null, capturedAt: 1 };
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	for (const label of OFFLINE_ITEMS) {
+		expect(body).toMatch(new RegExp(`<button[^>]*disabled[^>]*>[^]*?${label}[^]*?Sin conexión\\.`));
+	}
 });

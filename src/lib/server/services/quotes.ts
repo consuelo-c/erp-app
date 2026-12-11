@@ -314,7 +314,7 @@ function editRefusal(actor: Actor, quote: Pick<Quote, 'orderId'>): string | null
 	return refusedFor(
 		actor,
 		POLICIES.quotes,
-		null === quote.orderId ? null : 'Esta cotización ya se convirtió en pedido: no se puede editar'
+		null === quote.orderId ? null : 'Esta cotización ya se convirtió en pedido: no se puede editar.'
 	);
 }
 
@@ -453,10 +453,18 @@ export async function listQuotes(
 	return { quotes, total, pageCount, filters, hasQuotes };
 }
 
-export type QuoteAllows = { edit: string | null; convert: string | null };
+export type QuoteAllows = {
+	edit: string | null;
+	convert: string | null;
+	clientLink: string | null;
+};
 
 function allowsFor(actor: Actor, quote: Quote): QuoteAllows {
-	return { edit: editRefusal(actor, quote), convert: convertRefusal(actor, quote) };
+	return {
+		edit: editRefusal(actor, quote),
+		convert: convertRefusal(actor, quote),
+		clientLink: refusedFor(actor, POLICIES.quotes, null)
+	};
 }
 
 export type QuoteDetail = Quote & {

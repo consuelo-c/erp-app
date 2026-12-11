@@ -7,7 +7,9 @@ import { movementStatements } from './cash';
 import { addNote } from './notes';
 import { endEmployment, updateEmployee } from './employees';
 import {
+	getPayrollRun,
 	getReceipt,
+	listPayrollRuns,
 	openWeek,
 	recordPayment,
 	saveDraft,
@@ -523,4 +525,123 @@ test('the receipt prints a paid settlement: its snapshot, who prepared it, and t
 	expect(await getReceipt(db, { employeeId: otherId, week: WEEK }, MANAGER)).toEqual({
 		missing: 'payment'
 	});
+});
+
+async function runFor(employeeId: number, week: string, overrides: Record<string, string> = {}) {
+	const { draft } = await open(week, employeeId);
+	const form = formOf(draft!, week, overrides);
+	const result = overrides.payment_method
+		? await recordPayment(db, form, MANAGER)
+		: await saveDraft(db, form, MANAGER);
+	if (!result.ok) {
+		throw new Error('The run was not saved');
+	}
+}
+
+function summary(page: Awaited<ReturnType<typeof listPayrollRuns>>) {
+	return page.runs.map(({ employeeName, status, paymentDate, weekNumber, year }) => ({
+		employeeName,
+		status,
+		paymentDate,
+		weekNumber,
+		year
+	}));
+}
+
+test('the runs list opens on this week, paid ones show their payment date and drafts none', async () => {
+	const luisId = await hire('Luis Gómez', '2026-07-01');
+	await runFor(anaId, WEEK, { ...CASH });
+	await runFor(luisId, WEEK);
+	await runFor(anaId, PREVIOUS_WEEK);
+	const page = await listPayrollRuns(db, {}, MANAGER);
+	expect(page.filters).toMatchObject({ from: WEEK, to: '2026-10-18' });
+	expect(summary(page)).toEqual([
+		{ employeeName: 'Ana Pérez', status: 'PAID', paymentDate: TODAY, weekNumber: 1, year: 2026 },
+		{ employeeName: 'Luis Gómez', status: 'DRAFT', paymentDate: null, weekNumber: 1, year: 2026 }
+	]);
+	expect(page.total).toBe(2);
+});
+
+test('the runs list filters by dates over the planned payment date, employee text and status', async () => {
+	const luisId = await hire('Luis Gómez', '2026-07-01');
+	await runFor(anaId, PREVIOUS_WEEK, { ...CASH });
+	await runFor(anaId, WEEK, { ...CASH });
+	await runFor(luisId, WEEK);
+	const names = async (input: object) =>
+		summary(await listPayrollRuns(db, input, MANAGER)).map((run) => run.employeeName);
+	expect(await names({ from: '2026-10-01', to: '2026-10-11' })).toEqual(['Ana Pérez']);
+	expect(await names({ from: '2026-10-01', to: '2026-10-31' })).toEqual([
+		'Ana Pérez',
+		'Luis Gómez',
+		'Ana Pérez'
+	]);
+	expect(await names({ text: 'gomez' })).toEqual(['Luis Gómez']);
+	expect(await names({ text: 'ANA pe' })).toEqual(['Ana Pérez']);
+	expect(await names({ text: '1036452118' })).toEqual(['Ana Pérez']);
+	expect(await names({ status: 'DRAFT' })).toEqual(['Luis Gómez']);
+	expect(await names({ status: 'PAID', from: '2026-10-01', to: '2026-10-31' })).toEqual([
+		'Ana Pérez',
+		'Ana Pérez'
+	]);
+	expect(await names({ status: 'nope' })).toEqual(['Ana Pérez', 'Luis Gómez']);
+});
+
+test('the runs list sorts newest payment first, then employee A to Z, and finds retired employees', async () => {
+	const luisId = await hire('Luis Gómez', '2026-07-01');
+	await runFor(luisId, WEEK, { payment_date: '2026-10-16' });
+	await runFor(anaId, WEEK, { payment_date: '2026-10-16' });
+	await runFor(anaId, PREVIOUS_WEEK, { payment_date: '2026-10-17' });
+	await endEmployment(db, { id: String(luisId), end: '2026-10-31' }, MANAGER);
+	const page = await listPayrollRuns(db, { from: '2026-10-01', to: '2026-10-31' }, MANAGER);
+	expect(summary(page).map(({ employeeName, status }) => [employeeName, status])).toEqual([
+		['Ana Pérez', 'DRAFT'],
+		['Ana Pérez', 'DRAFT'],
+		['Luis Gómez', 'DRAFT']
+	]);
+	await endEmployment(db, { id: String(anaId), end: '2026-10-31' }, MANAGER);
+	const retired = await listPayrollRuns(
+		db,
+		{ text: 'ana', from: '2026-10-01', to: '2026-10-31' },
+		MANAGER
+	);
+	expect(retired.total).toBe(2);
+});
+
+test("Semana's year is the year of the period's last day", async () => {
+	vi.setSystemTime(new Date('2027-01-05T17:00:00Z'));
+	await runFor(anaId, '2026-12-28', { payment_date: '2027-01-02' });
+	const page = await listPayrollRuns(db, { from: '2026-12-01', to: '2027-01-31' }, MANAGER);
+	expect(summary(page)[0]).toMatchObject({ weekNumber: 1, year: 2027 });
+});
+
+test('the runs list paginates by 20 and clamps the page', async () => {
+	vi.setSystemTime(new Date('2027-03-20T17:00:00Z'));
+	for (let index = 0; index < 21; index += 1) {
+		const week = new Date(Date.UTC(2026, 9, 12 + 7 * index)).toISOString().slice(0, 10);
+		await runFor(anaId, week);
+	}
+	const input = { from: '2026-01-01', to: '2027-12-31' };
+	const first = await listPayrollRuns(db, input, MANAGER);
+	expect([first.runs.length, first.total, first.pageCount]).toEqual([20, 21, 2]);
+	const last = await listPayrollRuns(db, { ...input, page: '9' }, MANAGER);
+	expect([last.runs.length, last.filters.page]).toEqual([1, 2]);
+});
+
+test('only ADMIN and MANAGER read the runs list', async () => {
+	await expect(listPayrollRuns(db, {}, ana)).rejects.toSatisfy(
+		(thrown) => isHttpError(thrown) && 403 === thrown.status
+	);
+});
+
+test('a run is read by its id with its employee, week and status; a missing one is null', async () => {
+	await runFor(anaId, WEEK);
+	const [{ id }] = (await listPayrollRuns(db, {}, MANAGER)).runs;
+	expect(await getPayrollRun(db, String(id), MANAGER)).toEqual({
+		id,
+		employeeId: anaId,
+		periodStart: WEEK,
+		status: 'DRAFT'
+	});
+	expect(await getPayrollRun(db, '9999', MANAGER)).toBeNull();
+	expect(await getPayrollRun(db, 'abc', MANAGER)).toBeNull();
 });

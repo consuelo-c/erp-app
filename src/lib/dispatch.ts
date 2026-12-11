@@ -1,3 +1,4 @@
+import { formatBalance } from '$lib/format';
 import type { DeliveryMethod, OrderStatus, ReturnMethod } from '$lib/server/services/orders';
 
 const BEFORE_DELIVERY: readonly OrderStatus[] = ['CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY'];
@@ -10,6 +11,45 @@ export function receivableLine(order: {
 		return null;
 	}
 	return `Entregar cuenta de cobro Nº ${order.receivableId}`;
+}
+
+export type MoneyLine = {
+	kind: 'collect' | 'return' | 'receivable';
+	label: string;
+	amount: string;
+};
+
+export type MoneyLinesOrder = {
+	status: OrderStatus;
+	receivableId: number | null;
+	toCollect: number;
+	depositToReturn: number;
+};
+
+export function moneyLines(order: MoneyLinesOrder, direction?: 'delivery' | 'pickup'): MoneyLine[] {
+	if (null !== order.receivableId) {
+		return null === receivableLine(order)
+			? []
+			: [
+					{
+						kind: 'receivable',
+						label: 'Entregar cuenta de cobro',
+						amount: `Nº ${order.receivableId}`
+					}
+				];
+	}
+	const lines: MoneyLine[] = [];
+	if (0 < order.toCollect) {
+		lines.push({ kind: 'collect', label: 'Cobrar', amount: formatBalance(order.toCollect) });
+	}
+	if (0 < order.depositToReturn && 'delivery' !== direction) {
+		lines.push({
+			kind: 'return',
+			label: 'Devolver depósito',
+			amount: formatBalance(order.depositToReturn)
+		});
+	}
+	return lines;
 }
 
 export const DIRECTION_FILTERS = ['DELIVERIES', 'PICKUPS'] as const;

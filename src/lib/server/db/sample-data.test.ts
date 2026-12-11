@@ -441,7 +441,7 @@ test('loads two pending counts sharing a product, one stale, and a rejected one'
 			true
 		);
 	}
-	const counts = await listCounts(openSeededD1(), MANAGER);
+	const { counts } = await listCounts(openSeededD1(), {}, MANAGER);
 	expect(
 		counts.map(({ id, status, staleCount, overlapIds }) => [id, status, staleCount, overlapIds])
 	).toEqual([

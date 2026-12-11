@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MoneyLines from '$lib/components/MoneyLines.svelte';
 	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
@@ -12,22 +13,17 @@
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
+	import { mapsHref } from '$lib/maps';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import {
-		formatClockTime,
-		formatInstant,
-		formatInstantTime,
-		formatLongDay,
-		formatShortDay
-	} from '$lib/datetime';
-	import { receivableLine } from '$lib/dispatch';
+	import { readTripTime, type TripTime } from '$lib/franja';
+	import { formatInstant, formatInstantTime, formatLongDay, formatShortDay } from '$lib/datetime';
+	import { allowedAction, OFFLINE_REASON } from '$lib/allows';
 	import { formatBalance, formatPesos, formatReceiptNumber } from '$lib/format';
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, RETURN_METHOD_LABELS } from '$lib/labels';
 	import { lineMark, loadChecklist, saveChecklist } from '$lib/offline';
 	import {
 		discountLabel,
-		isIncidentReportable,
 		isOtherProduct,
 		nextOperationalStatus,
 		sortLinesByName
@@ -56,37 +52,82 @@
 	);
 	const isOffline = $derived(null !== data.capturedAt || !online.current);
 
+	const allows = $derived(data.allows);
+
+	function item(action: MenuAction, refusal: string | null): MenuAction | false {
+		const allowed = allowedAction(action, refusal);
+		return allowed && isOffline ? { ...allowed, disabled: true, reason: OFFLINE_REASON } : allowed;
+	}
+
 	const menuActions: (MenuAction | false)[] = $derived([
-		{
-			label: 'Imprimir pedido',
-			icon: 'printer',
-			href: keepOrigin(resolve('/(app)/despachos/[id]/impresion', { id })),
-			disabled: isOffline
-		},
-		{
-			label: 'Historial',
-			icon: 'file',
-			href: keepOrigin(resolve('/(app)/despachos/[id]/historial', { id })),
-			disabled: isOffline
-		},
-		!!data.paymentConcepts?.length && {
-			label: 'Registrar pago',
-			icon: 'wallet',
-			href: keepOrigin(resolve('/(app)/despachos/[id]/pago', { id })),
-			disabled: isOffline
-		},
-		isIncidentReportable(order) && {
-			label: 'Reportar novedad',
-			icon: 'alert',
-			href: keepOrigin(resolve('/(app)/despachos/[id]/novedad', { id })),
-			disabled: isOffline
-		},
-		{
-			label: 'Agregar nota',
-			icon: 'sticky-note',
-			onclick: () => (isAddNoteOpen = true),
-			disabled: isOffline
-		}
+		item(
+			{
+				label: nextStatus ? `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}` : 'Cambiar estado',
+				icon: 'check',
+				onclick: startAdvance
+			},
+			allows?.status ?? null
+		),
+		item(
+			{
+				label: 'Cambiar fechas y horas',
+				icon: 'clock',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/fechas', { id }))
+			},
+			allows?.reschedule ?? null
+		),
+		item(
+			{
+				label: 'Registrar lo cobrado',
+				icon: 'wallet',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/cobrado', { id }))
+			},
+			allows?.collect ?? null
+		),
+		item(
+			{
+				label: 'Registrar devolución',
+				icon: 'wallet',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/devolucion', { id }))
+			},
+			allows?.refund ?? null
+		),
+		item(
+			{
+				label: 'Registrar pago',
+				icon: 'wallet',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/pago', { id }))
+			},
+			allows?.payment ?? null
+		),
+		item(
+			{
+				label: 'Reportar novedad',
+				icon: 'alert',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/novedad', { id }))
+			},
+			allows ? allows.incident : null
+		),
+		item(
+			{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
+			null
+		),
+		item(
+			{
+				label: 'Imprimir pedido',
+				icon: 'printer',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/impresion', { id }))
+			},
+			null
+		),
+		item(
+			{
+				label: 'Historial',
+				icon: 'file',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/historial', { id }))
+			},
+			null
+		)
 	]);
 
 	type Item = OrderDetail['items'][number];
@@ -157,17 +198,10 @@
 	const isPickupElsewhere = $derived(
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
 	);
-	const deliveryInstruction = $derived(receivableLine(order));
 	const days = $derived(`${order.rentalDays} ${1 === order.rentalDays ? 'día' : 'días'}`);
 
-	function tripWhen(date: string, time: string | null): string {
-		return null === time
-			? formatShortDay(date)
-			: `${formatShortDay(date)} · ${formatClockTime(time)}`;
-	}
-
-	function mapsHref(address: string): string {
-		return `https://www.google.com/maps/search/?api=1&${new URLSearchParams({ query: address })}`;
+	function tripWhen(date: string, trip: TripTime): string {
+		return `${formatShortDay(date)} · ${readTripTime(trip).text}`;
 	}
 </script>
 
@@ -237,7 +271,7 @@
 						? ''
 						: ` · Datos de las ${formatInstantTime(data.capturedAt)}`}
 				</strong>
-				Marcar, registrar un pago, reportar una novedad, imprimir y ver el historial necesitan señal.
+				Las acciones del menú «…» necesitan señal.
 			</Notice>
 		</div>
 	{/if}
@@ -293,14 +327,22 @@
 
 	<h2 class="section-title">Entrega y recogida</h2>
 	<ul class="detail-list">
-		<li><span>↑ Entrega</span><span>{tripWhen(order.deliveryDate, delivery.time)}</span></li>
+		<li>
+			<span>↑ Entrega</span><span class={{ franja: readTripTime(delivery).isFranja }}>
+				{tripWhen(order.deliveryDate, delivery)}
+			</span>
+		</li>
 		<li class="detail-list__row--plain">
 			<span>Método de entrega</span><span>{DELIVERY_METHOD_LABELS[delivery.method]}</span>
 		</li>
 		{#if delivery.carrier}
 			{@render carrierRow(delivery.carrier)}
 		{/if}
-		<li><span>↓ Recogida</span><span>{tripWhen(order.pickupDate, pickup.time)}</span></li>
+		<li>
+			<span>↓ Recogida</span><span class={{ franja: readTripTime(pickup).isFranja }}>
+				{tripWhen(order.pickupDate, pickup)}
+			</span>
+		</li>
 		<li class="detail-list__row--plain">
 			<span>Método de retorno</span><span>{RETURN_METHOD_LABELS[pickup.method]}</span>
 		</li>
@@ -349,12 +391,14 @@
 		</li>
 		<MoneyRows rows={order.money.rows} />
 	</ul>
-	{#if deliveryInstruction}
-		<p class="note balance-note">{deliveryInstruction}</p>
-	{/if}
-	{#if null === order.money.concepts.INSTALLMENT.refusal}
-		<p class="note balance-note">Saldo pendiente. No impide entregar.</p>
-	{/if}
+	<MoneyLines
+		order={{
+			status: order.status,
+			receivableId: order.receivableId,
+			toCollect: order.money.toCollect,
+			depositToReturn: order.money.depositToReturn
+		}}
+	/>
 
 	{#if !isOffline && data.incidents?.length}
 		<h2 class="section-title" id="novedades">Novedades ({data.incidents.length})</h2>
@@ -378,14 +422,6 @@
 		changeMessage={form?.changeNoteMessage}
 		{isOffline}
 	/>
-
-	{#if nextStatus}
-		<div class="screen__action">
-			<Button size="xl" type="button" disabled={isOffline} onclick={startAdvance}>
-				Marcar como {ORDER_STATUS_LABELS[nextStatus]}
-			</Button>
-		</div>
-	{/if}
 </Screen>
 
 {#if nextStatus}
@@ -417,8 +453,11 @@
 {/if}
 
 <style>
-	p {
-		margin: 0;
+	.franja {
+		padding-inline: var(--space-2);
+		color: var(--info-fg);
+		background: var(--info-bg);
+		border-radius: var(--radius-sm);
 	}
 
 	.badges {
@@ -490,10 +529,6 @@
 
 	.line--ticked {
 		color: var(--text-secondary);
-	}
-
-	.balance-note {
-		margin-top: var(--space-4);
 	}
 
 	.note-input {

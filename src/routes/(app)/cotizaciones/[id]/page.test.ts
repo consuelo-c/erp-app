@@ -105,3 +105,16 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» with th
 		/Árbol de luces <b>× 1<\/b>\s*<span class="meta[^"]*">Lista \$30\.000 · Cobrado \$25\.000<\/span>/
 	);
 });
+
+test('a converted cotización greys «Editar» and «Convertir en pedido» with their reasons', async () => {
+	await fixture.order();
+	const html = await detailOf(1);
+	const menu = /<ul class="action-menu__list[^"]*"[\s\S]*?<\/ul>/.exec(html)?.[0] ?? '';
+	const reasonOf = (label: string) =>
+		new RegExp(
+			`<button[^>]*disabled[^>]*>[\\s\\S]*?${label}[\\s\\S]*?<small[^>]*>([^<]*)</small>`
+		).exec(menu)?.[1];
+	expect(reasonOf('Editar')).toBe('Esta cotización ya se convirtió en pedido: no se puede editar.');
+	expect(reasonOf('Convertir en pedido')).toBe('La cotización #1 ya se convirtió en pedido.');
+	expect(menu).toMatch(/<a[^>]*href="\/cotizaciones\/1\/impresion"/);
+});

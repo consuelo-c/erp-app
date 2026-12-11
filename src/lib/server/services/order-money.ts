@@ -144,10 +144,25 @@ type StatementConcepts = Record<
 	DAMAGE_CHARGE: RetainingConceptMoney<'DEPOSIT'>;
 };
 
-export type MoneyStatement = { rows: MoneyRow[]; concepts: StatementConcepts };
+export type MoneyStatement = {
+	rows: MoneyRow[];
+	concepts: StatementConcepts;
+	toCollect: number;
+	depositToReturn: number;
+};
 
 export function billedPaymentMessage(receivableId: number): string {
 	return `El pago va en la cuenta de cobro Nº ${receivableId}.`;
+}
+
+export function issueRefusal(order: {
+	status: OrderStatus;
+	receivableId: number | null;
+}): string | null {
+	if (null !== order.receivableId) {
+		return `Este pedido ya está en la cuenta de cobro Nº ${order.receivableId}.`;
+	}
+	return 'CANCELLED' === order.status ? 'Un pedido cancelado no va en una cuenta de cobro.' : null;
 }
 
 const NO_LIMIT = { limit: null, overLimitMessage: null } as const;
@@ -259,5 +274,17 @@ export function buildMoneyStatement(figures: MoneyFigures): MoneyStatement {
 		...movingConcepts(figures, balance),
 		...retainingConcepts(figures)
 	};
-	return { rows: rowsOf(figures, balance), concepts };
+	return {
+		rows: rowsOf(figures, balance),
+		concepts,
+		toCollect: toCollectOf(figures, balance),
+		depositToReturn: Math.max(0, figures.depositHeld)
+	};
+}
+
+function toCollectOf(figures: MoneyFigures, balance: number): number {
+	if (null !== figures.receivableId || 'CANCELLED' === figures.status) {
+		return 0;
+	}
+	return Math.max(0, balance) + Math.max(0, figures.depositAgreed - figures.depositReceived);
 }

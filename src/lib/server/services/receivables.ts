@@ -9,8 +9,19 @@ import { invalid, messageRefusal, type Refusal, type SaveResult } from '../resul
 import { listWhere, optional, paginate, searchTextSchema } from '../query';
 import { recordReceivableInstallments } from './cash';
 import { contactAttributesSchema, isAutoDocument, searchClause } from './contacts';
-import { BALANCE_DUE_SQL, INSTALLMENT_CONCEPTS_SQL, NET_INSTALLMENTS_SQL } from './order-money';
-import { orderAttributesSchema, toPayment, type OrderPayment, type PaymentRow } from './orders';
+import {
+	BALANCE_DUE_SQL,
+	INSTALLMENT_CONCEPTS_SQL,
+	issueRefusal,
+	NET_INSTALLMENTS_SQL
+} from './order-money';
+import {
+	orderAttributesSchema,
+	toPayment,
+	type OrderPayment,
+	type OrderStatus,
+	type PaymentRow
+} from './orders';
 import { orderItemsSchema, readDiscount, type OrderItem } from './priced-documents';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
@@ -41,10 +52,10 @@ type EligibleOrder = {
 
 type ReceivableRow = { id: number; client_id: number; attributes: string };
 
-const NOT_FOUND: Refusal = messageRefusal('Esa cuenta de cobro no existe');
+const NOT_FOUND: Refusal = messageRefusal('Esa cuenta de cobro no existe.');
 
 const NOT_ELIGIBLE: Refusal = messageRefusal(
-	'Solo se incluyen pedidos de este cliente que no estén cancelados ni en otra cuenta de cobro',
+	'Solo se incluyen pedidos de este cliente que no estén cancelados ni en otra cuenta de cobro.',
 	'orders'
 );
 
@@ -77,6 +88,18 @@ function isEveryOrderEligible(
 	return orderIds.every((id) =>
 		eligible.some((order) => order.id === id && canJoin(order, receivableId))
 	);
+}
+
+async function singleOrderRefusal(db: D1Database, orderIds: number[]): Promise<Refusal> {
+	if (1 !== orderIds.length) {
+		return NOT_ELIGIBLE;
+	}
+	const row = await db
+		.prepare('select status, receivable_id as receivableId from orders where id = ?')
+		.bind(orderIds[0])
+		.first<{ status: OrderStatus; receivableId: number | null }>();
+	const reason = null === row ? null : issueRefusal(row);
+	return null === reason ? NOT_ELIGIBLE : messageRefusal(reason, 'orders');
 }
 
 async function findClientOf(db: D1Database, orderId: number): Promise<number | null> {
@@ -147,7 +170,7 @@ export async function issueReceivable(
 	}
 	const eligible = await findEligibleOrders(db, { clientId, receivableId: null });
 	if (!isEveryOrderEligible(orderIds, eligible, null)) {
-		return NOT_ELIGIBLE;
+		return await singleOrderRefusal(db, orderIds);
 	}
 	const orders = eligible.filter(({ id }) => orderIds.includes(id));
 	const results = await db.batch(issueStatements(db, actor, { clientId, paymentTerms, orders }));
@@ -267,20 +290,25 @@ async function findShares(db: D1Database, receivableId: number): Promise<Share[]
 	return results;
 }
 
-function paymentRefusal(shares: Share[], typedAmount: string): Refusal | null {
+function settlementRefusal(shares: Share[]): string | null {
 	if (0 === shares.length) {
-		return messageRefusal('Esta cuenta de cobro está anulada.');
+		return 'Esta cuenta de cobro está anulada.';
 	}
 	const overpaid = shares.find(({ amount }) => amount < 0);
 	if (undefined !== overpaid) {
-		return messageRefusal(
-			`El pedido #${overpaid.orderId} quedó pagado de más: corrígelo antes de pagar la cuenta.`
-		);
+		return `El pedido #${overpaid.orderId} quedó pagado de más: corrígelo antes de pagar la cuenta.`;
+	}
+	return 0 === shares.reduce((sum, { amount }) => sum + amount, 0)
+		? 'Esta cuenta de cobro ya está pagada.'
+		: null;
+}
+
+function paymentRefusal(shares: Share[], typedAmount: string): Refusal | null {
+	const settled = settlementRefusal(shares);
+	if (null !== settled) {
+		return messageRefusal(settled);
 	}
 	const balance = shares.reduce((sum, { amount }) => sum + amount, 0);
-	if (0 === balance) {
-		return messageRefusal('Esta cuenta de cobro ya está pagada.');
-	}
 	if (parsePesos(typedAmount) === balance) {
 		return null;
 	}
@@ -358,6 +386,7 @@ export type ReceivableDetail = {
 	paid: number;
 	balance: number;
 	isVoid: boolean;
+	allows: { payment: string | null };
 };
 
 type ClientRow = {
@@ -429,7 +458,7 @@ function toClient(row: ClientRow): ReceivableClient {
 	};
 }
 
-function toDetail(row: DetailRow): Omit<ReceivableDetail, 'orders' | 'payments'> {
+function toDetail(row: DetailRow): Omit<ReceivableDetail, 'orders' | 'payments' | 'allows'> {
 	const attributes = receivableAttributesSchema.parse(JSON.parse(row.attributes));
 	return {
 		id: row.id,
@@ -453,15 +482,17 @@ export async function getReceivableDetail(
 	if (!parsedId.success) {
 		return null;
 	}
-	const [row, orders, payments] = await Promise.all([
+	const [row, orders, payments, shares] = await Promise.all([
 		findDetailRow(db, parsedId.data),
 		findOrders(db, parsedId.data),
-		findPayments(db, parsedId.data)
+		findPayments(db, parsedId.data),
+		findShares(db, parsedId.data)
 	]);
 	if (null === row) {
 		return null;
 	}
-	return { ...toDetail(row), orders, payments };
+	const allows = { payment: settlementRefusal(shares) };
+	return { ...toDetail(row), orders, payments, allows };
 }
 
 export type PrintedOrder = {

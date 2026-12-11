@@ -16,6 +16,7 @@ import {
 	createExtension,
 	deliveryAttributesSchema,
 	getAvailability,
+	getDespachosAllows,
 	getDespachosPaymentEntry,
 	getOrder,
 	getOrderBilling,
@@ -31,8 +32,12 @@ import {
 	listOrders,
 	ORDERS_PAGE_SIZE,
 	offeredPaymentConcepts,
+	recordCollected,
+	recordDepositRefund,
 	recordOrderPayment,
+	rescheduleTrips,
 	updateOrder,
+	type OrderAllows,
 	type OrderStatus
 } from './orders';
 import { clientAttributesSchema, orderItemsSchema } from './priced-documents';
@@ -42,6 +47,7 @@ import { getQuote, getSourceQuoteId } from './quotes';
 import { reportIncident, reverseIncident } from './incidents';
 import { getReceivableDetail, issueReceivable, recordReceivablePayment } from './receivables';
 import { getCashStatement } from './cash-handovers';
+import { getTodaysDate } from '$lib/datetime';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -70,7 +76,7 @@ function designBrief() {
 		pickup_date: '2026-08-16',
 		rental_days: 2,
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
-		pickup_attributes: { method: 'COMPANY_PICKUP', time: '09:00', ...address },
+		pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
 		order_items: [
 			{ product_id: CHAIRS, qty: 120, unit_price: 2500 },
 			{ product_id: TABLES, qty: 12, unit_price: 12000 },
@@ -92,7 +98,7 @@ function editedBrief() {
 		pickup_attributes: {
 			...address,
 			method: 'EXTERNAL_CARRIER',
-			time: '09:00',
+			time: '08:00',
 			carrier_id: WILSON
 		},
 		order_items: [
@@ -720,51 +726,103 @@ test('a delivery or a pickup on a holiday warns; an event on one shows nothing',
 	expect((await warnings({ event_date: '2026-08-17' })).holidays).toEqual([]);
 });
 
-test("a trip at another order's delivery or pickup date and time clashes; a cancelled one doesn't", async () => {
-	const id = await create();
+test('warnings carry the holidays only; a same-time trip no longer clashes', async () => {
+	await create();
 	const atItsDelivery = {
 		pickup_date: '2026-08-14',
 		pickup_time: '14:00',
 		delivery_date: '2026-08-13'
 	};
-	expect((await getOrderWarnings(db, { ...trips, ...atItsDelivery }, SALES)).clashes).toEqual([
-		{
-			trip: 'PICKUP',
-			theirTrip: 'DELIVERY',
-			orderId: id,
-			clientName: 'Luz Marina Restrepo',
-			date: '2026-08-14',
-			time: '14:00'
-		}
-	]);
-	const atItsPickup = {
-		delivery_date: '2026-08-16',
-		delivery_time: '09:00',
-		pickup_date: '2026-08-18'
-	};
-	expect((await getOrderWarnings(db, { ...trips, ...atItsPickup }, SALES)).clashes).toEqual([
-		{
-			trip: 'DELIVERY',
-			theirTrip: 'PICKUP',
-			orderId: id,
-			clientName: 'Luz Marina Restrepo',
-			date: '2026-08-16',
-			time: '09:00'
-		}
-	]);
-	await cancelOrder(db, { id, reason: 'El cliente aplazó el evento' }, SALES);
-	expect((await getOrderWarnings(db, trips, SALES)).clashes).toEqual([]);
+	const warnings = await getOrderWarnings(db, { ...trips, ...atItsDelivery }, SALES);
+	expect(warnings).toEqual({ holidays: [] });
 });
 
-test('an order never clashes with itself, and a time left empty never clashes', async () => {
+const FRANJA_MESSAGE = 'Escoge la franja: mañana o tarde';
+
+async function saveAs(actor: Actor, id: number | null, fields: Record<string, unknown>) {
+	const brief = { ...order1043, ...fields };
+	if (null === id) {
+		return convert(brief, actor);
+	}
+	return updateOrder(db, { ...brief, id }, actor);
+}
+
+function markPickup(id: number, time: string) {
+	database
+		.prepare(
+			"update orders set pickup_attributes = json_set(pickup_attributes, '$.time', ?, '$.driver_set', json('true')) where id = ?"
+		)
+		.run(time, id);
+}
+
+function pickupOf(id: number) {
+	const row = database.prepare('select pickup_attributes as a from orders where id = ?').get(id);
+	return JSON.parse(String(row?.a));
+}
+
+test('Ventas needs a Franja on each trip: a field refusal on new, edited and converted orders', async () => {
+	const noFranja = { pickup_attributes: { ...order1043.pickup_attributes, time: '09:00' } };
+	expect(await saveAs(SALES, null, noFranja)).toMatchObject({
+		ok: false,
+		errors: { 'pickup_attributes.time': FRANJA_MESSAGE }
+	});
+	const empty = { delivery_attributes: { ...order1043.delivery_attributes, time: null } };
+	expect(await saveAs(SALES, null, empty)).toMatchObject({
+		ok: false,
+		errors: { 'delivery_attributes.time': FRANJA_MESSAGE }
+	});
 	const id = await create();
-	expect((await getOrderWarnings(db, { ...trips, order_id: id }, SALES)).clashes).toEqual([]);
-	const noTimes = { ...trips, delivery_time: null, pickup_time: null };
-	expect((await getOrderWarnings(db, noTimes, SALES)).clashes).toEqual([]);
-	expect((await getOrderWarnings(db, trips, SALES)).clashes).toHaveLength(2);
+	expect(await saveAs(SALES, id, noFranja)).toMatchObject({
+		ok: false,
+		errors: { 'pickup_attributes.time': FRANJA_MESSAGE }
+	});
+	const franjas = {
+		delivery_attributes: { ...order1043.delivery_attributes, time: '08:00' },
+		pickup_attributes: { ...order1043.pickup_attributes, time: '14:00' }
+	};
+	expect(await saveAs(SALES, null, franjas)).toMatchObject({ ok: true });
+	expect(await saveAs(SALES, id, franjas)).toMatchObject({ ok: true });
 });
 
-test('an order saves overbooked, on a holiday and clashing, all at once', async () => {
+test('a marked trip is read-only for Ventas; changing its date clears the mark and asks for a Franja', async () => {
+	const id = await create();
+	markPickup(id, '10:30');
+	const pickup = (fields: object) => ({
+		pickup_attributes: { ...order1043.pickup_attributes, ...fields }
+	});
+	expect(await saveAs(SALES, id, pickup({ time: '10:30' }))).toMatchObject({ ok: true });
+	expect(pickupOf(id)).toMatchObject({ time: '10:30', driver_set: true });
+	expect(await saveAs(SALES, id, pickup({ time: '14:00' }))).toMatchObject({
+		ok: false,
+		errors: { 'pickup_attributes.time': expect.any(String) }
+	});
+	const moved = { pickup_date: '2026-08-17' };
+	expect(await saveAs(SALES, id, { ...moved, ...pickup({ time: '10:30' }) })).toMatchObject({
+		ok: false,
+		errors: { 'pickup_attributes.time': FRANJA_MESSAGE }
+	});
+	expect(await saveAs(SALES, id, { ...moved, ...pickup({ time: '14:00' }) })).toMatchObject({
+		ok: true
+	});
+	expect(pickupOf(id)).toMatchObject({ time: '14:00' });
+	expect(pickupOf(id)).not.toHaveProperty('driver_set');
+});
+
+test('Gerente and Admin save any clock time and leave the mark as it was', async () => {
+	const id = await create();
+	markPickup(id, '10:30');
+	const pickup = { pickup_attributes: { ...order1043.pickup_attributes, time: '11:15' } };
+	for (const actor of [MANAGER, ADMIN]) {
+		expect(await saveAs(actor, id, pickup)).toMatchObject({ ok: true });
+		expect(pickupOf(id)).toMatchObject({ time: '11:15', driver_set: true });
+	}
+	const delivered = { delivery_attributes: { ...order1043.delivery_attributes, time: '07:20' } };
+	expect(await saveAs(MANAGER, id, { ...delivered, ...pickup })).toMatchObject({ ok: true });
+	const row = database.prepare('select delivery_attributes as a from orders where id = ?').get(id);
+	expect(JSON.parse(String(row?.a))).not.toHaveProperty('driver_set');
+});
+
+test('an order saves overbooked and on a holiday, all at once', async () => {
 	await book({ status: 'CONFIRMED', delivery: '2026-08-17', pickup: '2026-08-18', qty: 450 });
 	const lines = [{ product_id: CHAIRS, qty: 100, unit_price: 2500 }];
 	const dates = {
@@ -781,7 +839,6 @@ test('an order saves overbooked, on a holiday and clashing, all at once', async 
 		SALES
 	);
 	expect(warnings.holidays).toHaveLength(1);
-	expect(warnings.clashes).toHaveLength(2);
 	expect((await read(id)).items[0].qty).toBe(100);
 });
 
@@ -1546,11 +1603,10 @@ test('with no product list, availability covers the whole catalog', async () => 
 });
 
 test("the form's live check brings the catalog's availability and the warnings, or nothing for half-typed dates", async () => {
-	const id = await create();
+	await create();
 	const schedule = await checkOrderSchedule(db, { ...trips, pickup_date: '2026-08-17' }, SALES);
 	expect(schedule?.availability).toHaveLength(4);
 	expect(schedule?.warnings.holidays).toEqual([{ trip: 'PICKUP', ...ASSUMPTION }]);
-	expect(schedule?.warnings.clashes.map(({ orderId }) => orderId)).toEqual([id]);
 	expect(await checkOrderSchedule(db, { ...trips, pickup_date: '2026-08' }, SALES)).toBeNull();
 	expect(await checkOrderSchedule(db, { ...trips, pickup_date: '2026-08-01' }, SALES)).toBeNull();
 });
@@ -2487,7 +2543,7 @@ test('only an order that exists and is DELIVERED gets an extension', async () =>
 	] satisfies OrderStatus[]) {
 		expect(await extend(await create({ status }))).toMatchObject({
 			ok: false,
-			message: 'Solo un pedido entregado se puede extender'
+			message: 'Solo un pedido entregado se puede extender.'
 		});
 	}
 	expect(await extend(99)).toMatchObject({ ok: false, message: 'Ese pedido no existe' });
@@ -2795,22 +2851,57 @@ test("cash from a damage charge counts on the driver's Efectivo por entregar; on
 	expect((await getCashStatement(db, tab, MANAGER))?.closing).toBe(40000);
 });
 
-const LATE_EDIT_REFUSED = 'Un pedido en recogida o completado solo lo editan Gerente o Admin';
-const CANCELLED_EDIT_REFUSED = 'Un pedido cancelado no se puede editar';
-const EXTEND_REFUSED = 'Solo un pedido entregado se puede extender';
-const CANCEL_REFUSED = 'El pedido no puede pasar a ese estado desde el que tiene';
+const LATE_EDIT_REFUSED = 'Un pedido en recogida o completado solo lo editan Gerente o Admin.';
+const CANCELLED_EDIT_REFUSED = 'Un pedido cancelado no se puede editar.';
+const EXTEND_REFUSED = 'Solo un pedido entregado se puede extender.';
+const NOT_CANCELLABLE = (state: string) => `Un pedido ${state} no se puede cancelar.`;
+const ALREADY_CANCELLED = 'El pedido ya está cancelado.';
+const NO_DESPACHOS = 'El pedido se canceló antes de salir.';
+const NO_RECEIVABLE = 'Un pedido cancelado no va en una cuenta de cobro.';
 
-const ALLOWS_BY_STATUS: [
-	OrderStatus,
-	{ edit: string | null; extend: string | null; cancel: string | null }
-][] = [
-	['CONFIRMED', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
-	['PICKED', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
-	['OUT_FOR_DELIVERY', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
-	['DELIVERED', { edit: null, extend: null, cancel: CANCEL_REFUSED }],
-	['OUT_FOR_PICKUP', { edit: LATE_EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
-	['COMPLETED', { edit: LATE_EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
-	['CANCELLED', { edit: CANCELLED_EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }]
+const NOT_ON_THE_ROAD =
+	'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.';
+const REFUND_AT_PICKUP = 'Se registra solo con el pedido en ruta de recogida.';
+
+const OPEN: OrderAllows = {
+	edit: null,
+	extend: EXTEND_REFUSED,
+	cancel: null,
+	payment: null,
+	collect: NOT_ON_THE_ROAD,
+	refund: REFUND_AT_PICKUP,
+	receivable: null,
+	despachos: null,
+	clientLink: null
+};
+
+const ON_THE_ROAD_ALLOWS = { ...OPEN, collect: null };
+
+const ALLOWS_BY_STATUS: [OrderStatus, OrderAllows][] = [
+	['CONFIRMED', OPEN],
+	['PICKED', OPEN],
+	['OUT_FOR_DELIVERY', ON_THE_ROAD_ALLOWS],
+	['DELIVERED', { ...ON_THE_ROAD_ALLOWS, extend: null, cancel: NOT_CANCELLABLE('entregado') }],
+	[
+		'OUT_FOR_PICKUP',
+		{
+			...ON_THE_ROAD_ALLOWS,
+			edit: LATE_EDIT_REFUSED,
+			cancel: NOT_CANCELLABLE('en ruta de recogida'),
+			refund: 'No hay depósito por devolver.'
+		}
+	],
+	['COMPLETED', { ...OPEN, edit: LATE_EDIT_REFUSED, cancel: NOT_CANCELLABLE('completado') }],
+	[
+		'CANCELLED',
+		{
+			...OPEN,
+			edit: CANCELLED_EDIT_REFUSED,
+			cancel: ALREADY_CANCELLED,
+			receivable: NO_RECEIVABLE,
+			despachos: NO_DESPACHOS
+		}
+	]
 ];
 
 test.each(ALLOWS_BY_STATUS)(
@@ -2825,12 +2916,56 @@ test('DRIVER and WAREHOUSE read the detail with every action refused by role', a
 	const id = await create({ status: 'DELIVERED' });
 	const refused = 'Tu rol no permite hacerlo';
 	for (const actor of [DRIVER, WAREHOUSE]) {
-		expect((await getOrderDetail(db, id, actor))?.allows).toEqual({
+		expect((await getOrderDetail(db, id, actor))?.allows).toMatchObject({
 			edit: refused,
 			extend: refused,
-			cancel: refused
+			cancel: refused,
+			payment: refused,
+			receivable: refused,
+			clientLink: refused
 		});
 	}
+});
+
+test('a cancelled order that was already on its way still opens in Despachos', async () => {
+	const id = await create({ status: 'OUT_FOR_DELIVERY' });
+	await cancelOrder(db, { id, reason: 'El cliente aplazó el evento' }, SALES);
+	expect((await getOrderDetail(db, id, SALES))?.allows.despachos).toBeNull();
+});
+
+test('a paid order greys «Registrar pago» with the refusal its write returns, until a refund reopens it', async () => {
+	const id = await create({ deposit_amount: 0 });
+	await recordPayment(id, { amount: '1.173.600' }, SALES);
+	const reason = 'Este pedido ya está pagado.';
+	expect((await getOrderDetail(db, id, SALES))?.allows.payment).toBe(reason);
+	expect(await recordOrderPayment(db, typedPayment(id), SALES)).toMatchObject({
+		ok: false,
+		message: reason
+	});
+	await recordPayment(id, { concept: 'INSTALLMENT_REFUND', amount: '10.000' });
+	expect((await getOrderDetail(db, id, SALES))?.allows.payment).toBeNull();
+});
+
+test('a billed order greys «Registrar pago» and «Emitir cuenta de cobro» with their writes’ refusals', async () => {
+	const id = await create({ deposit_amount: 0 });
+	const issued = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
+	const receivableId = issued.ok ? issued.id : 0;
+	const allows = (await getOrderDetail(db, id, SALES))?.allows;
+	const payment = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
+	const receivable = `Este pedido ya está en la cuenta de cobro Nº ${receivableId}.`;
+	expect(allows).toMatchObject({ payment, receivable });
+	expect(await recordOrderPayment(db, typedPayment(id), SALES)).toMatchObject({
+		ok: false,
+		message: payment
+	});
+	const again = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
+	expect(again).toMatchObject({ ok: false, message: receivable });
+});
+
+test('a cancelled order is refused a cuenta de cobro with the reason its menu reads', async () => {
+	const id = await create({ status: 'CANCELLED' });
+	const issued = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
+	expect(issued).toMatchObject({ ok: false, message: NO_RECEIVABLE });
 });
 
 function refusedWith(result: SaveResult, reason: string | null) {
@@ -3236,4 +3371,359 @@ test('the details of several orders read in as many statements as one, each as i
 	expect(details.get(parent)?.payments).toHaveLength(2);
 	expect(details.get(cancelled)?.cancellation).not.toBeNull();
 	expect(details.get(cancelled)?.notes).toHaveLength(1);
+});
+
+test.each([
+	['COMPLETED', 'El pedido ya está completado.'],
+	['CANCELLED', 'El pedido está cancelado.']
+] satisfies [OrderStatus, string][])(
+	'a %s order greys «Cambiar estado» with the refusal advancing returns',
+	async (status, reason) => {
+		const id = await create({ status });
+		expect(getDespachosAllows(await detail(id), DRIVER).status).toBe(reason);
+		expect(await advanceOrder(db, { id, status: 'DELIVERED' }, DRIVER)).toMatchObject({
+			ok: false,
+			message: reason
+		});
+	}
+);
+
+test('an order with a next status allows «Marcar como …»', async () => {
+	const id = await create({ status: 'PICKED' });
+	expect(getDespachosAllows(await detail(id), DRIVER).status).toBeNull();
+});
+
+test('Despachos greys «Registrar pago» with the refusal the write returns, and hides it from a role that never records', async () => {
+	const early = await create({ status: 'CONFIRMED' });
+	const window =
+		'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.';
+	expect(getDespachosAllows(await detail(early), DRIVER).payment).toBe(window);
+	expect(await recordOrderPayment(db, typedPayment(early), DRIVER)).toMatchObject({
+		ok: false,
+		message: window
+	});
+	expect(getDespachosAllows(await detail(early), WAREHOUSE).payment).toBe(
+		'Tu rol no permite hacerlo'
+	);
+	const road = await create({ status: 'DELIVERED' });
+	expect(getDespachosAllows(await detail(road), DRIVER).payment).toBeNull();
+	const receivableId = await bill(road);
+	const billed = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
+	expect(getDespachosAllows(await detail(road), DRIVER).payment).toBe(billed);
+	expect(await recordOrderPayment(db, typedPayment(road), DRIVER)).toMatchObject({
+		ok: false,
+		message: billed
+	});
+});
+
+test('Despachos greys «Reportar novedad» with the refusal reporting returns', async () => {
+	const early = await create({ status: 'CONFIRMED' });
+	const reason = 'Se reporta solo con el pedido entregado, en ruta de recogida o completado.';
+	expect(getDespachosAllows(await detail(early), DRIVER).incident).toBe(reason);
+	expect(await reportLost(early)).toMatchObject({ ok: false, message: reason });
+	const delivered = await create({ status: 'DELIVERED' });
+	expect(getDespachosAllows(await detail(delivered), DRIVER).incident).toBeNull();
+});
+
+const NO_CHANGE = 'No cambiaste nada';
+const DELIVERY_LOCKED = 'La entrega ya no se puede reprogramar.';
+const PICKUP_LOCKED = 'La recogida ya no se puede reprogramar.';
+
+function tripsOf(id: number) {
+	const row = database
+		.prepare(
+			'select delivery_date, pickup_date, delivery_attributes as d, pickup_attributes as p from orders where id = ?'
+		)
+		.get(id);
+	return {
+		deliveryDate: row?.delivery_date,
+		pickupDate: row?.pickup_date,
+		delivery: JSON.parse(String(row?.d)),
+		pickup: JSON.parse(String(row?.p))
+	};
+}
+
+test('rescheduling saves only the trip the driver changed and marks it, the other keeps its franja', async () => {
+	const id = await create();
+	const result = await rescheduleTrips(
+		db,
+		{
+			id,
+			delivery_date: '2026-08-14',
+			delivery_time: '14:00',
+			pickup_date: '2026-08-16',
+			pickup_time: '10:30'
+		},
+		DRIVER
+	);
+	expect(result).toEqual({ ok: true, id });
+	const trips = tripsOf(id);
+	expect(trips.pickup).toMatchObject({ time: '10:30', driver_set: true });
+	expect(trips.delivery).toMatchObject({ time: '14:00' });
+	expect(trips.delivery).not.toHaveProperty('driver_set');
+});
+
+test('a date change alone marks the trip, and Gerente marks it too', async () => {
+	const id = await create();
+	await rescheduleTrips(db, { id, delivery_date: '2026-08-13', delivery_time: '14:00' }, MANAGER);
+	const trips = tripsOf(id);
+	expect(trips.deliveryDate).toBe('2026-08-13');
+	expect(trips.delivery).toMatchObject({ time: '14:00', driver_set: true });
+	expect(trips.pickupDate).toBe('2026-08-16');
+});
+
+test.each([
+	[{}],
+	[
+		{
+			delivery_date: '2026-08-14',
+			delivery_time: '14:00',
+			pickup_date: '2026-08-16',
+			pickup_time: '08:00'
+		}
+	]
+])('saving without a change is refused with «No cambiaste nada»', async (fields) => {
+	const id = await create();
+	expect(await rescheduleTrips(db, { id, ...fields }, DRIVER)).toMatchObject({
+		ok: false,
+		message: NO_CHANGE
+	});
+	expect(orderEvents().filter(({ action }) => 'EDITED' === action)).toHaveLength(0);
+});
+
+test('a changed trip needs its time', async () => {
+	const id = await create();
+	expect(
+		await rescheduleTrips(db, { id, pickup_date: '2026-08-17', pickup_time: null }, DRIVER)
+	).toMatchObject({ ok: false, errors: { pickup_time: 'Escribe la hora' } });
+});
+
+test.each([
+	['CONFIRMED', true, true],
+	['PICKED', true, true],
+	['OUT_FOR_DELIVERY', false, true],
+	['DELIVERED', false, true],
+	['OUT_FOR_PICKUP', false, true],
+	['COMPLETED', false, false]
+] satisfies [OrderStatus, boolean, boolean][])(
+	'a %s order lets the delivery change: %s, the pickup: %s',
+	async (status, isDeliveryOpen, isPickupOpen) => {
+		const id = await create({ status });
+		const delivery = await rescheduleTrips(
+			db,
+			{ id, delivery_date: '2026-08-13', delivery_time: '09:00' },
+			DRIVER
+		);
+		expect(delivery).toMatchObject(
+			isDeliveryOpen
+				? { ok: true }
+				: { ok: false, message: DELIVERY_LOCKED, errors: { delivery_date: DELIVERY_LOCKED } }
+		);
+		const pickup = await rescheduleTrips(
+			db,
+			{ id, pickup_date: '2026-08-17', pickup_time: '09:00' },
+			DRIVER
+		);
+		expect(pickup).toMatchObject(
+			isPickupOpen
+				? { ok: true }
+				: { ok: false, message: PICKUP_LOCKED, errors: { pickup_date: PICKUP_LOCKED } }
+		);
+	}
+);
+
+test('only Driver, Gerente and Admin reschedule', async () => {
+	const id = await create();
+	const input = { id, pickup_date: '2026-08-17', pickup_time: '09:00' };
+	for (const actor of [SALES, WAREHOUSE]) {
+		await expect(rescheduleTrips(db, input, actor)).rejects.toSatisfy(isHttpError);
+	}
+	await expect(rescheduleTrips(db, input, null)).rejects.toSatisfy(isHttpError);
+	expect(await rescheduleTrips(db, input, ADMIN)).toMatchObject({ ok: true });
+});
+
+test('an order that does not exist is refused', async () => {
+	expect(
+		await rescheduleTrips(db, { id: 9999, pickup_date: '2026-08-17', pickup_time: '09:00' }, DRIVER)
+	).toMatchObject({ ok: false, message: 'Ese pedido no existe' });
+});
+
+test('the reschedule shows in the timeline and the change diff', async () => {
+	const id = await create();
+	await rescheduleTrips(db, { id, pickup_date: '2026-08-17', pickup_time: '10:30' }, DRIVER);
+	const entry = (await timeline(id)).find(({ action }) => 'EDITED' === action);
+	expect(entry).toMatchObject({ actorUsername: 'driver' });
+	expect(await getOrderChange(db, { order: id, event: entry?.id }, SALES)).toEqual([
+		{ label: 'Fecha de recogida', change: '16 ago 2026 → 17 ago 2026' },
+		{ label: 'Hora de recogida', change: '8:00 a.m. → 10:30 a.m.' }
+	]);
+});
+
+test('Despachos greys «Cambiar fechas y horas» when no trip is left, and hides it from Ventas', async () => {
+	const reason = 'Ya no hay viajes por programar.';
+	const open = await create({ status: 'DELIVERED' });
+	expect(getDespachosAllows(await detail(open), DRIVER).reschedule).toBeNull();
+	expect(getDespachosAllows(await detail(open), SALES).reschedule).toBe(
+		'Tu rol no permite hacerlo'
+	);
+	for (const status of ['COMPLETED', 'CANCELLED'] as const) {
+		const id = await create({ status });
+		expect(getDespachosAllows(await detail(id), DRIVER).reschedule).toBe(reason);
+	}
+});
+
+const OFF_ROAD =
+	'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.';
+const NOT_PICKUP = 'Se registra solo con el pedido en ruta de recogida.';
+
+function collected(id: number, fields: Record<string, string> = {}, actor: Actor = DRIVER) {
+	const input = { order_id: String(id), amount: '$1.373.600', payment_method: 'CASH', ...fields };
+	return recordCollected(db, input, actor);
+}
+
+function orderMovements(id: number) {
+	return database
+		.prepare(
+			`select concept, amount, payment_method, entity_id, payee, movement_date from cash_movements
+			where entity_type = 'ORDER' and entity_id = ? order by id`
+		)
+		.all(id);
+}
+
+test('«Registrar lo cobrado» writes the Saldo as Abono and the rest as Depósito, in one save', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	expect((await detail(id)).money.toCollect).toBe(1373600);
+	expect(await collected(id)).toMatchObject({ ok: true });
+	expect(orderMovements(id)).toEqual([
+		{
+			concept: 'INSTALLMENT',
+			amount: 1173600,
+			payment_method: 'CASH',
+			entity_id: id,
+			payee: 'Luz Marina Restrepo',
+			movement_date: getTodaysDate()
+		},
+		{
+			concept: 'SECURITY_DEPOSIT',
+			amount: 200000,
+			payment_method: 'CASH',
+			entity_id: id,
+			payee: 'Luz Marina Restrepo',
+			movement_date: getTodaysDate()
+		}
+	]);
+	expect((await detail(id)).money.toCollect).toBe(0);
+});
+
+test('a partial amount fills the Saldo first, a method other than Efectivo or Transferencia is refused', async () => {
+	const id = await create({ status: 'OUT_FOR_DELIVERY' });
+	expect(await collected(id, { amount: '500.000', payment_method: 'TRANSFER' })).toMatchObject({
+		ok: true
+	});
+	expect(orderMovements(id)).toMatchObject([{ concept: 'INSTALLMENT', amount: 500000 }]);
+	expect(await collected(id, { amount: '700.000' })).toMatchObject({ ok: true });
+	expect(orderMovements(id).map(({ concept, amount }) => [concept, amount])).toEqual([
+		['INSTALLMENT', 500000],
+		['INSTALLMENT', 673600],
+		['SECURITY_DEPOSIT', 26400]
+	]);
+	expect(await collected(id, { payment_method: 'OTHER' })).toMatchObject({
+		ok: false,
+		errors: { payment_method: 'Escoge «Efectivo» o «Transferencia»' }
+	});
+});
+
+test('«Registrar lo cobrado» refuses above the Por cobrar and a missing amount, writing nothing', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	expect(await collected(id, { amount: '1.373.601' })).toMatchObject({
+		ok: false,
+		errors: { amount: 'Supera lo que hay por cobrar ($1.373.600).' }
+	});
+	expect(await collected(id, { amount: '' })).toMatchObject({ ok: false });
+	expect(orderMovements(id)).toEqual([]);
+});
+
+test("the driver's cash from «Registrar lo cobrado» lands on their Efectivo por entregar, a transfer doesn't", async () => {
+	const driver = await fixture.employee({ roles: ['DRIVER'] });
+	const id = await create({ status: 'DELIVERED' });
+	await collected(id, { amount: '300.000' }, driver);
+	await collected(id, { amount: '100.000', payment_method: 'TRANSFER' }, driver);
+	const today = getTodaysDate();
+	const tab = { employee_id: driver.employeeId, from: today, to: today };
+	expect((await getCashStatement(db, tab, MANAGER))?.closing).toBe(300000);
+});
+
+test('Despachos and Pedidos grey «Registrar lo cobrado» with the refusal the write returns', async () => {
+	const early = await create({ status: 'CONFIRMED' });
+	expect(getDespachosAllows(await detail(early), DRIVER).collect).toBe(OFF_ROAD);
+	expect((await detail(early)).allows.collect).toBe(OFF_ROAD);
+	expect(await collected(early)).toMatchObject({ ok: false, message: OFF_ROAD });
+
+	const paid = await create({ status: 'DELIVERED', deposit_amount: 0 });
+	await recordPayment(paid, { amount: '1.173.600' });
+	const nothing = 'No hay nada por cobrar.';
+	expect(getDespachosAllows(await detail(paid), DRIVER).collect).toBe(nothing);
+	expect((await detail(paid)).allows.collect).toBe(nothing);
+	expect(await collected(paid, { amount: '1.000' })).toMatchObject({ ok: false, message: nothing });
+
+	const road = await create({ status: 'DELIVERED' });
+	const receivableId = await bill(road);
+	const billedMessage = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
+	expect(getDespachosAllows(await detail(road), DRIVER).collect).toBe(billedMessage);
+	expect((await detail(road)).allows.collect).toBe(billedMessage);
+	expect(await collected(road)).toMatchObject({ ok: false, message: billedMessage });
+
+	const open = await create({ status: 'OUT_FOR_PICKUP' });
+	expect(getDespachosAllows(await detail(open), DRIVER).collect).toBeNull();
+	expect((await detail(open)).allows.collect).toBeNull();
+	expect(getDespachosAllows(await detail(open), WAREHOUSE).collect).toBe(
+		'Tu rol no permite hacerlo'
+	);
+	expect(await collected(open, {}, WAREHOUSE).catch((error: unknown) => error)).toSatisfy(
+		isHttpError
+	);
+});
+
+function refund(id: number, fields: Record<string, string> = {}, actor: Actor = DRIVER) {
+	const input = { order_id: String(id), amount: '$200.000', payment_method: 'CASH', ...fields };
+	return recordDepositRefund(db, input, actor);
+}
+
+test('«Registrar devolución» writes one DEPOSIT_REFUND movement, for the deposit received and not yet returned', async () => {
+	const id = await create({ status: 'OUT_FOR_PICKUP' });
+	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	expect((await detail(id)).money.depositToReturn).toBe(200000);
+	expect(await refund(id, { amount: '150.000', payment_method: 'TRANSFER' })).toMatchObject({
+		ok: true
+	});
+	expect(orderMovements(id).slice(1)).toMatchObject([
+		{ concept: 'DEPOSIT_REFUND', amount: -150000, payment_method: 'TRANSFER' }
+	]);
+	expect(await refund(id, { amount: '50.001' })).toMatchObject({
+		ok: false,
+		errors: { amount: 'Devuelve más del depósito recibido ($50.000).' }
+	});
+	expect(await refund(id, { amount: '50.000' })).toMatchObject({ ok: true });
+	expect((await detail(id)).money.depositToReturn).toBe(0);
+});
+
+test('Despachos and Pedidos grey «Registrar devolución» with the refusal the write returns', async () => {
+	const road = await create({ status: 'DELIVERED' });
+	expect(getDespachosAllows(await detail(road), DRIVER).refund).toBe(NOT_PICKUP);
+	expect((await detail(road)).allows.refund).toBe(NOT_PICKUP);
+	expect(await refund(road)).toMatchObject({ ok: false, message: NOT_PICKUP });
+
+	const empty = await create({ status: 'OUT_FOR_PICKUP' });
+	const none = 'No hay depósito por devolver.';
+	expect(getDespachosAllows(await detail(empty), DRIVER).refund).toBe(none);
+	expect((await detail(empty)).allows.refund).toBe(none);
+	expect(await refund(empty)).toMatchObject({ ok: false, message: none });
+
+	await recordPayment(empty, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	expect(getDespachosAllows(await detail(empty), DRIVER).refund).toBeNull();
+	expect((await detail(empty)).allows.refund).toBeNull();
+	const receivableId = await bill(empty);
+	const billedMessage = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
+	expect(getDespachosAllows(await detail(empty), DRIVER).refund).toBe(billedMessage);
+	expect(await refund(empty)).toMatchObject({ ok: false, message: billedMessage });
 });

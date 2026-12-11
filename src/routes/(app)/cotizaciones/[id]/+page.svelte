@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { allowedAction } from '$lib/allows';
 	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge, { QUOTE_STATE_TONES } from '$lib/components/Badge.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -19,7 +20,6 @@
 
 	const quote = $derived(data.quote);
 	const id = $derived(String(quote.id));
-	const isOpen = $derived(null === quote.allows.edit);
 
 	let isAddNoteOpen = $state(false);
 
@@ -49,26 +49,32 @@
 			icon: 'file',
 			href: resolve('/(app)/cotizaciones/[id]/historial', { id })
 		},
-		!!data.publicToken && {
-			label: 'Copiar enlace del cliente',
-			icon: 'copy',
-			onclick: () => data.publicToken && copyClientLink(data.publicToken)
-		},
-		isOpen && {
-			label: 'Editar',
-			icon: 'edit',
-			href: resolve('/(app)/cotizaciones/[id]/editar', { id })
-		},
+		!!data.publicToken &&
+			allowedAction(
+				{
+					label: 'Copiar enlace del cliente',
+					icon: 'copy',
+					onclick: () => data.publicToken && copyClientLink(data.publicToken)
+				},
+				quote.allows.clientLink
+			),
+		allowedAction(
+			{ label: 'Editar', icon: 'edit', href: resolve('/(app)/cotizaciones/[id]/editar', { id }) },
+			quote.allows.edit
+		),
 		{
 			label: 'Duplicar',
 			icon: 'copy-plus',
 			href: `${resolve('/cotizaciones/nueva')}?desde=${id}`
 		},
-		isOpen && {
-			label: 'Convertir en pedido',
-			icon: 'file-check',
-			href: `${resolve('/pedidos/nuevo')}?cotizacion=${id}`
-		},
+		allowedAction(
+			{
+				label: 'Convertir en pedido',
+				icon: 'file-check',
+				href: `${resolve('/pedidos/nuevo')}?cotizacion=${id}`
+			},
+			quote.allows.convert
+		),
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
 	]);
 </script>

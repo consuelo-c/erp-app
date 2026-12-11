@@ -75,3 +75,10 @@ test('one GET form: the labelled text and Categoría, «Buscar» last, no search
 	expect(html).toMatch(/name="texto"[^>]*value="silla"/);
 	expect(html).not.toMatch(/class="search"/);
 });
+
+test('«Nuevo producto» sits in the header for editors, never at the bottom; nobody else sees it', () => {
+	const editor = listOf([product], true);
+	expect(editor).toMatch(/class="list-action[^"]*" href="\/productos\/nuevo"/);
+	expect(editor).not.toContain('screen__action');
+	expect(listOf([product], false)).not.toContain('Nuevo producto');
+});

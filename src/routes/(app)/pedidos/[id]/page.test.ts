@@ -53,7 +53,7 @@ beforeEach(async () => {
 		pickup_date: '2026-08-16',
 		rental_days: 2,
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
-		pickup_attributes: { method: 'COMPANY_PICKUP', time: '09:00', ...address },
+		pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
 		order_items: [{ product_id: product, qty: 10, unit_price: 2500 }],
 		discount_percent: 0,
 		transport_cost: 180000,
@@ -471,7 +471,36 @@ test('«Registrar pago» is in the «…» while a payment is offered, never a b
 	expect(body.match(new RegExp(`href="/pedidos/${id}/pago"`, 'g'))).toHaveLength(1);
 	const paid = await newOrder({ deposit_amount: 0 });
 	await fixture.payment(paid, { concept: 'INSTALLMENT', amount: '230.000' });
-	expect(withoutComments(await detailAt(paid, '', SALES))).not.toContain(`/pedidos/${paid}/pago`);
+	const greyed = menuOf(withoutComments(await detailAt(paid, '', SALES)));
+	expect(greyed).not.toContain(`/pedidos/${paid}/pago`);
+	expect(greyed).toMatch(
+		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar pago[\s\S]*?<small[^>]*>Este pedido ya está pagado\.<\/small>/
+	);
+});
+
+test('a cancelled pedido greys each item its state blocks, with the reason, and keeps the rest', async () => {
+	const id = await newOrder({ status: 'CANCELLED' });
+	const menu = menuOf(withoutComments(await detailAt(id, '')));
+	const reasonOf = (label: string) =>
+		new RegExp(
+			`<button[^>]*disabled[^>]*>[\\s\\S]*?${label}[\\s\\S]*?<small[^>]*>([^<]*)</small>`
+		).exec(menu)?.[1];
+	expect(reasonOf('Editar')).toBe('Un pedido cancelado no se puede editar.');
+	expect(reasonOf('Crear extensión')).toBe('Solo un pedido entregado se puede extender.');
+	expect(reasonOf('Emitir cuenta de cobro')).toBe(
+		'Un pedido cancelado no va en una cuenta de cobro.'
+	);
+	expect(reasonOf('Cancelar pedido')).toBe('El pedido ya está cancelado.');
+	expect(reasonOf('Ver en Despachos')).toBe('El pedido se canceló antes de salir.');
+	expect(menu).toMatch(/<a[^>]*href="\/pedidos\/\d+\/historial"/);
+	expect(menu).toContain('Copiar enlace del cliente');
+	expect(menu).not.toMatch(/<button[^>]*disabled[^>]*>[\s\S]*?Copiar enlace/);
+});
+
+test('a completed pedido greys «Editar» for Ventas with the late-edit reason', async () => {
+	const id = await newOrder({ status: 'COMPLETED' });
+	const menu = menuOf(withoutComments(await detailAt(id, '', SALES)));
+	expect(menu).toMatch(/Un pedido en recogida o completado solo lo editan Gerente o Admin\./);
 });
 
 test('each payment links to its movement in Caja for every Caja reader, with no «Imprimir recibo»', async () => {
@@ -500,4 +529,44 @@ test("a reader who doesn't open Caja reads each payment as plain text", async ()
 	const body = withoutComments(render(Page, { props } as never).body);
 	expect(body).not.toContain(`/caja/${paymentId}`);
 	expect(body).toContain('$100.000');
+});
+
+test('the detail reads Cobrar and Devolver depósito, and hides each at $0', async () => {
+	const id = await newOrder();
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
+	const body = await detailAt(id, '');
+	expect(body).toMatch(/money-line--collect[^>]*>Cobrar <b>\$280\.000<\/b>/);
+	expect(body).toMatch(/money-line--return[^>]*>Devolver depósito <b>\$50\.000<\/b>/);
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '130.000' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '150.000' });
+	expect(await detailAt(id, '')).not.toContain('money-line--collect');
+});
+
+test('a billed order reads only «Entregar cuenta de cobro Nº N»', async () => {
+	const id = await newOrder();
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	await fixture.receivable([id]);
+	const body = await detailAt(id, '');
+	expect(body).toContain('money-line--receivable');
+	expect(body).not.toContain('money-line--collect');
+	expect(body).not.toContain('money-line--return');
+});
+
+test('«Registrar lo cobrado» and «Registrar devolución» sit in the «…» before «Registrar pago», greyed with their reasons', async () => {
+	const road = await newOrder({ status: 'DELIVERED' });
+	const menu = menuOf(withoutComments(await detailAt(road, '')));
+	expect(menu).toMatch(
+		new RegExp(`<a[^>]*href="/pedidos/${road}/cobrado"[^>]*>[\\s\\S]*?Registrar lo cobrado`)
+	);
+	expect(menu.indexOf('Registrar lo cobrado')).toBeLessThan(menu.indexOf('Registrar pago'));
+	expect(menu).toMatch(
+		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar devolución[\s\S]*?<small[^>]*>Se registra solo con el pedido en ruta de recogida\.<\/small>/
+	);
+	const early = menuOf(
+		withoutComments(await detailAt(await newOrder({ status: 'CONFIRMED' }), ''))
+	);
+	expect(early).toMatch(
+		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar lo cobrado[\s\S]*?<small[^>]*>Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida\.<\/small>/
+	);
 });

@@ -154,10 +154,10 @@ test('each row opens its movement; no detail panel, no note actions', async () =
 	expect('actions' in route).toBe(false);
 });
 
-test('«Registrar» at the bottom opens the entry form', async () => {
-	expect(await bookOf()).toMatch(
-		/<div class="screen__action">[\s\S]*href="\/caja\/registrar"[\s\S]*Registrar/
-	);
+test('«Registrar» in the header opens the entry form, none at the bottom', async () => {
+	const html = await bookOf();
+	expect(html).toMatch(/class="list-action[^"]*" href="\/caja\/registrar"[\s\S]*Registrar/);
+	expect(html).not.toContain('screen__action');
 });
 
 test('an old link to a movement in the book opens its own page', async () => {

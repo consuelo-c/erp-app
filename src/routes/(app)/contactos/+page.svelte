@@ -9,6 +9,7 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
+	import ListAction from '$lib/components/ListAction.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import { BANNED, contactBadges, EMPLOYEE_FILTER, noMatchText } from '$lib/contact-labels';
@@ -46,7 +47,11 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Contactos" />
+		<ScreenHeader title="Contactos">
+			{#snippet actions()}
+				<ListAction label="Nuevo contacto" href={resolve('/contactos/nuevo')} />
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	{#if page.url.searchParams.has('guardado')}
@@ -57,7 +62,6 @@
 		<div class="empty">
 			<p><strong>Aún no hay contactos</strong></p>
 			<p class="meta">Crea el primero con Nuevo contacto.</p>
-			<div class="empty__action">{@render newContact()}</div>
 		</div>
 	{:else}
 		<ListSearchForm
@@ -121,14 +125,8 @@
 				<Pagination current={filters.page} count={data.pageCount} href={pageHref} />
 			</div>
 		{/if}
-
-		<div class="screen__action">{@render newContact()}</div>
 	{/if}
 </Screen>
-
-{#snippet newContact()}
-	<Button href={resolve('/contactos/nuevo')}>Nuevo contacto</Button>
-{/snippet}
 
 <style>
 	.banned {
@@ -148,10 +146,6 @@
 		place-content: center;
 		height: 100%;
 		text-align: center;
-	}
-
-	.empty__action {
-		margin-top: var(--space-8);
 	}
 
 	.none {

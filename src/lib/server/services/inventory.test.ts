@@ -1,10 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { isHttpError } from '@sveltejs/kit';
 import { beforeEach, expect, test } from 'vitest';
+import { addDays, getInstantDate } from '$lib/datetime';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { reportIncident, reverseIncident } from './incidents';
 import {
 	approveCount,
+	COUNTS_PAGE_SIZE,
 	getCount,
 	inventoryItemsSchema,
 	listCounts,
@@ -15,7 +17,6 @@ import {
 	queryAvailability,
 	rejectCount,
 	reverseCount,
-	submitAndApproveCount,
 	submitCount
 } from './inventory';
 import { createExtension, type OrderStatus } from './orders';
@@ -174,7 +175,7 @@ function chairsOrder(qty: number) {
 		pickup_date: '2026-08-16',
 		rental_days: 2,
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
-		pickup_attributes: { method: 'COMPANY_PICKUP', time: '09:00', ...address },
+		pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
 		order_items: [{ product_id: CHAIR, qty, unit_price: 2500 }],
 		transport_cost: 0
 	};
@@ -355,33 +356,17 @@ test('a count is reviewed once: approving twice or rejecting after changes nothi
 	expect(await approveCount(db, { id: 99 }, MANAGER)).toMatchObject({ ok: false });
 });
 
-test('«Guardar y aprobar» sends and approves one count, both events on its id', async () => {
-	const pending = await send([CHAIR, 790]);
+test('a reviewer approves a count they sent themselves', async () => {
 	const items = [{ product_id: CHAIR, counted_qty: 795 }];
-	expect(await previewApproval(db, { items }, MANAGER)).toMatchObject({
-		changes: [{ product_id: CHAIR, from: 800, to: 795 }],
-		stale: [],
-		overlaps: [{ id: pending, products: ['Silla Tiffany dorada'] }]
+	const sent = await submitCount(db, { items }, MANAGER);
+	const id = sent.ok ? sent.id : 0;
+	expect(count(id)).toMatchObject({ status: 'PENDING_APPROVAL', created_by: 'manager' });
+	expect(await approveCount(db, { id, note: 'Conteo de cierre' }, MANAGER)).toEqual({
+		ok: true,
+		id
 	});
-	const result = await submitAndApproveCount(db, { items, note: 'Conteo de cierre' }, MANAGER);
-	expect(result).toEqual({ ok: true, id: expect.any(Number) });
-	const id = result.ok ? result.id : 0;
+	expect(count(id)).toMatchObject({ status: 'APPROVED', reviewed_by: 'manager' });
 	expect(stock(CHAIR)).toBe(795);
-	expect(count(id)).toMatchObject({
-		status: 'APPROVED',
-		created_by: 'manager',
-		reviewed_by: 'manager'
-	});
-	const logged = database
-		.prepare(
-			"select entity_id, action from events where entity_type = 'INVENTORY_COUNT' order by id"
-		)
-		.all();
-	expect(logged).toEqual([
-		{ entity_id: pending, action: 'CREATED' },
-		{ entity_id: id, action: 'CREATED' },
-		{ entity_id: id, action: 'APPROVED' }
-	]);
 });
 
 test('a corrected quantity is applied and what was counted is kept beside it', async () => {
@@ -653,13 +638,15 @@ test('a pending, rejected, reversed or missing count is not reversed', async () 
 	expect(stock(CHAIR)).toBe(800);
 });
 
-test('the review list: pending first, then reviewed, each newest first, with stale items and overlaps', async () => {
+test('the list: pending first, then the rest, each newest first, with stale items and overlaps', async () => {
 	const reviewed = await approved([TABLECLOTH, 118]);
 	const older = await send([CHAIR, 790]);
 	const newer = await send([CHAIR, 795], [TABLECLOTH, 120]);
 	const latest = await send([TABLECLOTH, 119]);
 	await loseChairs(4);
-	expect(await listCounts(db, MANAGER)).toEqual(
+	const page = await listCounts(db, {}, MANAGER);
+	expect(page).toMatchObject({ total: 4, pageCount: 1 });
+	expect(page.counts).toEqual(
 		[
 			{ id: latest, status: 'PENDING_APPROVAL', staleCount: 0, overlapIds: [newer] },
 			{ id: newer, status: 'PENDING_APPROVAL', staleCount: 1, overlapIds: [latest, older] },
@@ -674,13 +661,59 @@ test('the review list: pending first, then reviewed, each newest first, with sta
 	);
 });
 
+test('every counting role lists every count, whoever sent it', async () => {
+	await send([CHAIR, 790]);
+	await submitCount(db, { items: [{ product_id: CHAIR, counted_qty: 791 }] }, DRIVER);
+	for (const actor of [MANAGER, WAREHOUSE, DRIVER]) {
+		expect((await listCounts(db, {}, actor)).counts).toHaveLength(2);
+	}
+});
+
+async function listedIds(input: Record<string, unknown>): Promise<number[]> {
+	return (await listCounts(db, input, MANAGER)).counts.map(({ id }) => id);
+}
+
+test('the list filters by Estado, by text over the counter and the products, and by the day sent', async () => {
+	const approvedId = await approved([TABLECLOTH, 118]);
+	const rejected = await send([CHAIR, 790]);
+	await rejectCount(db, { id: rejected }, MANAGER);
+	const sentByDriver = await submitCount(
+		db,
+		{ items: [{ product_id: CHAIR, counted_qty: 1 }] },
+		DRIVER
+	);
+	const driverId = sentByDriver.ok ? sentByDriver.id : 0;
+	expect(await listedIds({ status: 'APPROVED' })).toEqual([approvedId]);
+	expect(await listedIds({ status: 'REJECTED' })).toEqual([rejected]);
+	expect(await listedIds({ status: 'REVERSED' })).toEqual([]);
+	expect(await listedIds({ status: '' })).toHaveLength(3);
+	expect(await listedIds({ text: 'MANTEL' })).toEqual([approvedId]);
+	expect(await listedIds({ text: 'silla tiffany' })).toEqual([driverId, rejected]);
+	expect(await listedIds({ text: 'driver' })).toEqual([driverId]);
+	const today = getInstantDate(Number(count(driverId).created_at));
+	expect(await listedIds({ from: today, to: today })).toHaveLength(3);
+	expect(await listedIds({ from: addDays(today, 1) })).toEqual([]);
+	expect(await listedIds({ to: addDays(today, -1) })).toEqual([]);
+});
+
+test('the list is paginated', async () => {
+	for (let index = 0; index < COUNTS_PAGE_SIZE + 1; index++) {
+		await send([CHAIR, 700 + index]);
+	}
+	const first = await listCounts(db, {}, MANAGER);
+	expect(first).toMatchObject({ total: COUNTS_PAGE_SIZE + 1, pageCount: 2 });
+	expect(first.counts).toHaveLength(COUNTS_PAGE_SIZE);
+	expect((await listCounts(db, { page: '2' }, MANAGER)).counts).toHaveLength(1);
+});
+
 test('a count read: a pending one with what approving would do, an approved one with why it cannot be reversed', async () => {
 	const first = await approved([CHAIR, 790]);
 	expect(await getCount(db, String(first), MANAGER)).toMatchObject({
 		status: 'APPROVED',
 		reviewedBy: 'manager',
 		preview: null,
-		reversalBlock: null
+		reversalBlock: null,
+		allows: { review: true }
 	});
 	const pending = await send([CHAIR, 780], [TABLECLOTH, 118]);
 	await approved([CHAIR, 785]);
@@ -784,18 +817,35 @@ test('sales reads neither the suggested list, «En alquiler» nor the products t
 	}
 });
 
+test('Bodega and Conductor read a count without the preview, the reversal block or actions', async () => {
+	const first = await approved([CHAIR, 790]);
+	const pending = await send([CHAIR, 780]);
+	await approved([CHAIR, 785]);
+	for (const actor of [WAREHOUSE, DRIVER]) {
+		expect(await getCount(db, pending, actor)).toMatchObject({
+			status: 'PENDING_APPROVAL',
+			items: [expect.objectContaining({ product_id: CHAIR })],
+			preview: null,
+			reversalBlock: null,
+			allows: { review: false }
+		});
+		expect(await getCount(db, first, actor)).toMatchObject({
+			status: 'APPROVED',
+			reviewedBy: 'manager',
+			reversalBlock: null,
+			allows: { review: false }
+		});
+	}
+});
+
 test('only ADMIN and MANAGER review: the others get a 403 and save nothing', async () => {
 	const id = await send([CHAIR, 790]);
-	const items = [{ product_id: CHAIR, counted_qty: 795 }];
 	for (const actor of [WAREHOUSE, DRIVER, SALES]) {
 		for (const call of [
 			approveCount(db, { id }, actor),
 			rejectCount(db, { id }, actor),
 			previewApproval(db, { id }, actor),
-			reverseCount(db, { id, reason: 'Error' }, actor),
-			submitAndApproveCount(db, { items }, actor),
-			listCounts(db, actor),
-			getCount(db, id, actor)
+			reverseCount(db, { id, reason: 'Error' }, actor)
 		]) {
 			expect(isHttpError(await call.catch((error: unknown) => error), 403)).toBe(true);
 		}
@@ -803,6 +853,13 @@ test('only ADMIN and MANAGER review: the others get a 403 and save nothing', asy
 	expect(countRows()).toBe(1);
 	expect(count(id).status).toBe('PENDING_APPROVAL');
 	expect(stock(CHAIR)).toBe(800);
+});
+
+test('sales neither lists nor reads counts', async () => {
+	const id = await send([CHAIR, 790]);
+	for (const call of [listCounts(db, {}, SALES), getCount(db, id, SALES)]) {
+		expect(isHttpError(await call.catch((error: unknown) => error), 403)).toBe(true);
+	}
 });
 
 test('availability: what reserving orders leave of each product on the range, the edited order left out', async () => {

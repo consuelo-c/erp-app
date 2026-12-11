@@ -14,6 +14,7 @@ import {
 	type PickupAttributes,
 	type ReturnMethod
 } from './orders';
+import { buildMoneyStatement, readMoneyFiguresOf, type MoneyFigures } from './order-money';
 import { hasNotesSql } from './notes';
 import { clientAttributesSchema } from './priced-documents';
 
@@ -28,6 +29,7 @@ const MAX_LATE_DAYS = 4;
 
 type TripFields = {
 	time: string | null;
+	driverSet: boolean;
 	address1: string;
 	address2: string | null;
 	carrier: Carrier | null;
@@ -43,6 +45,9 @@ export type DispatchRow = TripFields & {
 	date: string;
 	isLate: boolean;
 	extensionIds: number[];
+	receivableId: number | null;
+	toCollect: number;
+	depositToReturn: number;
 } & (
 		| { direction: 'delivery'; method: DeliveryMethod }
 		| { direction: 'pickup'; method: ReturnMethod }
@@ -68,13 +73,15 @@ type Row = {
 function toTripFields(trip: DeliveryAttributes | PickupAttributes): TripFields {
 	return {
 		time: trip.time,
+		driverSet: true === trip.driver_set,
 		address1: trip.address_1,
 		address2: trip.address_2,
 		carrier: trip.carrier
 	};
 }
 
-function toDispatchRow(row: Row, date: string): DispatchRow {
+function toDispatchRow(row: Row, date: string, figures: MoneyFigures): DispatchRow {
+	const money = buildMoneyStatement(figures);
 	const order = {
 		id: row.id,
 		status: row.status,
@@ -84,7 +91,10 @@ function toDispatchRow(row: Row, date: string): DispatchRow {
 		clientName: clientAttributesSchema.parse(JSON.parse(row.client_attributes)).name,
 		date: row.date,
 		isLate: row.date < date,
-		extensionIds: z.array(z.number()).parse(JSON.parse(row.extension_ids))
+		extensionIds: z.array(z.number()).parse(JSON.parse(row.extension_ids)),
+		receivableId: figures.receivableId,
+		toCollect: money.toCollect,
+		depositToReturn: money.depositToReturn
 	};
 	if ('delivery' === row.direction) {
 		const trip = deliveryAttributesSchema.parse(JSON.parse(row.trip));
@@ -150,5 +160,10 @@ export async function getDispatchDay(
 		)
 		.bind(...delivery.params, ...pickup.params)
 		.all<Row>();
-	return { today, date: day, rows: results.map((row) => toDispatchRow(row, day)) };
+	const figures = await readMoneyFiguresOf(db, [...new Set(results.map((row) => row.id))]);
+	return {
+		today,
+		date: day,
+		rows: results.map((row) => toDispatchRow(row, day, figures.get(row.id) as MoneyFigures))
+	};
 }

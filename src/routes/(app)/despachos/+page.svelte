@@ -2,19 +2,15 @@
 	import { resolve } from '$app/paths';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import MoneyLines from '$lib/components/MoneyLines.svelte';
 	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import {
-		addDays,
-		formatClockTime,
-		formatInstantTime,
-		formatLongDay,
-		formatShortDay
-	} from '$lib/datetime';
+	import { readTripTime } from '$lib/franja';
+	import { addDays, formatInstantTime, formatLongDay, formatShortDay } from '$lib/datetime';
 	import {
 		ALL_DISPATCH_FILTERS,
 		DIRECTION_FILTERS,
@@ -86,8 +82,13 @@
 		return 'COMPANY_DELIVERY' === row.method || 'COMPANY_PICKUP' === row.method;
 	}
 
+	function isFranja(row: DispatchRow): boolean {
+		return readTripTime({ time: row.time, driver_set: row.driverSet }).isFranja;
+	}
+
 	function when(row: DispatchRow): string {
-		const time = null === row.time ? null : formatClockTime(row.time);
+		const time =
+			null === row.time ? null : readTripTime({ time: row.time, driver_set: row.driverSet }).text;
 		if (row.isLate) {
 			return `Atrasado · ${formatShortDay(row.date)}${null === time ? '' : `, ${time}`}`;
 		}
@@ -111,8 +112,8 @@
 	{#if null !== data.capturedAt}
 		<div class="offline">
 			<Notice tone="warning">
-				Sin señal · Datos de las {formatInstantTime(data.capturedAt)}. Para marcar un pedido hace
-				falta señal.
+				Sin señal · Datos de las {formatInstantTime(data.capturedAt)}. Las acciones de cada pedido
+				necesitan señal.
 			</Notice>
 		</div>
 	{/if}
@@ -128,8 +129,10 @@
 		{#if !isToday}
 			<a
 				class="day__today"
-				href="{resolve('/despachos')}?{new URLSearchParams({ fecha: day.today })}">Volver a hoy</a
+				href="{resolve('/despachos')}?{new URLSearchParams({ fecha: day.today })}"
 			>
+				Volver a hoy
+			</a>
 		{/if}
 		<form class="day__picker" method="get">
 			<Input
@@ -187,7 +190,8 @@
 				class={[
 					'row__when',
 					row.isLate && 'row__when--late',
-					!row.isLate && null === row.time && 'row__when--none'
+					!row.isLate && null === row.time && 'row__when--none',
+					isFranja(row) && 'row__when--franja'
 				]}
 			>
 				{DIRECTION_LABELS[row.direction]} · {when(row)}
@@ -202,6 +206,7 @@
 					{formatNameAndReach(row.carrier.name, row.carrier.phone, row.carrier.whatsapp)}
 				</p>
 			{/if}
+			<MoneyLines order={row} direction={row.direction} />
 			{#each row.extensionIds as extensionId (extensionId)}
 				<p class="row__extension">Sigue en el pedido #{extensionId}</p>
 			{/each}
@@ -215,8 +220,10 @@
 				<br /><button
 					type="button"
 					class="empty__reset"
-					onclick={() => remember(ALL_DISPATCH_FILTERS)}>Mostrar todos</button
+					onclick={() => remember(ALL_DISPATCH_FILTERS)}
 				>
+					Mostrar todos
+				</button>
 			{/if}
 		</p>
 	{/each}
@@ -229,8 +236,10 @@
 		<a
 			class="day__arrow"
 			href="{resolve('/despachos')}?{new URLSearchParams({ fecha: date })}"
-			aria-label={label}>{glyph}</a
+			aria-label={label}
 		>
+			{glyph}
+		</a>
 	{/if}
 {/snippet}
 
@@ -399,6 +408,14 @@
 
 	.row__when--late {
 		color: var(--warning-fg);
+	}
+
+	.row__when--franja {
+		width: fit-content;
+		padding-inline: var(--space-2);
+		color: var(--info-fg);
+		background: var(--info-bg);
+		border-radius: var(--radius-sm);
 	}
 
 	.row__when--none {

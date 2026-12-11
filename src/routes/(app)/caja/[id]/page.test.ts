@@ -7,7 +7,8 @@ import {
 	editMovement,
 	getMovement,
 	movementStatements,
-	recordMovement
+	recordMovement,
+	recordOffset
 } from '$lib/server/services/cash';
 import { getTodaysDate } from '$lib/datetime';
 import { getReceivableDetail, recordReceivablePayment } from '$lib/server/services/receivables';
@@ -142,6 +143,23 @@ test('«Registrar movimiento contrario» and «Ver origen» are in the «…», 
 		new RegExp(`<a[^>]*href="/pedidos/${orderId}"[^>]*>[\\s\\S]*?Ver origen`)
 	);
 	expect(payment).not.toContain('screen__action');
+});
+
+test('a corrected movement greys «Registrar movimiento contrario» with its reason', async () => {
+	const correction = {
+		reverses_id: '1',
+		description: 'Corrige el comprobante',
+		payee: 'Almacén Éxito Laureles',
+		payment_method: 'CASH',
+		movement_date: '2026-10-21',
+		notes: ''
+	};
+	expect(await recordOffset(db, correction, MANAGER)).toMatchObject({ ok: true });
+	const html = await screenOf();
+	expect(html).toMatch(
+		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar movimiento contrario[\s\S]*?<small[^>]*>Ese movimiento ya tiene su movimiento contrario\.<\/small>/
+	);
+	expect(html).not.toContain('corrige=1');
 });
 
 test('SALES opens a movement and adds its notas, but never edits, offsets or prints a standalone one', async () => {

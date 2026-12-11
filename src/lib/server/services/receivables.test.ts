@@ -196,8 +196,8 @@ test('an extension bills with its original', async () => {
 			event_date: '2026-10-10',
 			pickup_date: '2026-10-14',
 			rental_days: 1,
-			delivery_attributes: { time: null, address_1: ADDRESS, method: 'COMPANY_DELIVERY' },
-			pickup_attributes: { time: null, address_1: ADDRESS, method: 'COMPANY_PICKUP' },
+			delivery_attributes: { time: '08:00', address_1: ADDRESS, method: 'COMPANY_DELIVERY' },
+			pickup_attributes: { time: '08:00', address_1: ADDRESS, method: 'COMPANY_PICKUP' },
 			order_items: [line],
 			discount_percent: 0,
 			transport_cost: 0,
@@ -806,6 +806,24 @@ test('a cuenta whose orders are all cancelled reads «Anulada» and takes no pay
 	]);
 	const refused = await recordReceivablePayment(db, typedPayment(voided), MANAGER);
 	expect(refused).toMatchObject({ ok: false, message: 'Esta cuenta de cobro está anulada.' });
+});
+
+test("a cuenta's detail allows its payment with the refusal the payment write gives", async () => {
+	const { id, first, second } = await billedPair();
+	expect((await detailOf(id)).allows).toEqual({ payment: null });
+	await paid(id);
+	const settled = 'Esta cuenta de cobro ya está pagada.';
+	expect((await detailOf(id)).allows).toEqual({ payment: settled });
+	expect(await recordReceivablePayment(db, typedPayment(id), MANAGER)).toMatchObject({
+		message: settled
+	});
+	await cancel(first);
+	await cancel(second);
+	const voided = 'Esta cuenta de cobro está anulada.';
+	expect((await detailOf(id)).allows).toEqual({ payment: voided });
+	expect(await recordReceivablePayment(db, typedPayment(id), MANAGER)).toMatchObject({
+		message: voided
+	});
 });
 
 test('the printout leaves a cancelled order out, and an «Anulada» cuenta prints none', async () => {

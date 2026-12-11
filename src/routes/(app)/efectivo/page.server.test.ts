@@ -14,6 +14,8 @@ import { actions, load as loadForm } from './entrega/+page.server';
 import FormPage from './entrega/+page.svelte';
 import { withoutComments } from '$lib/test-html';
 
+const text = (body: string) => withoutComments(body).replace(/\s+/g, ' ');
+
 const TODAY = '2026-12-07';
 
 let fixture: ReturnType<typeof createFixture>;
@@ -219,7 +221,7 @@ test('opened with `de`, De starts on that person and the form posts `volver`', a
 	const body = await form(receiver, `?de=${seller.employeeId}&volver=${seller.employeeId}`);
 	expect(body).toMatch(new RegExp(`<option value="${seller.employeeId}" selected`));
 	expect(body).toContain(`name="volver" value="${seller.employeeId}"`);
-	expect(body).toContain('value="$50.000"');
+	expect(body).toContain('<span>Tiene</span><span>$50.000</span>');
 	expect(body).toContain('>A<');
 });
 
@@ -227,7 +229,7 @@ test('a Sales rep is not asked A', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	await collect(driver, '680.000');
 	const body = await form(seller);
-	expect(body).toContain('value="$680.000"');
+	expect(body).toContain('<span>Tiene</span><span>$680.000</span>');
 	expect(body).not.toContain('name="receiver_employee_id"');
 	expect(body).not.toContain('name="volver"');
 });
@@ -301,23 +303,22 @@ test('an unreadable return field falls back to /efectivo', async () => {
 	expect(await locationAfterSaving('200.000', 'https://evil.test')).toBe('/efectivo');
 });
 
-test('to the drawer, Monto starts at all of Tiene, deposits included; there is no deposits checklist', async () => {
+test('Monto opens empty so the receiver counts; Tiene and Depósitos por devolver still show', async () => {
 	await collect(driver, '680.000');
 	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
 	const body = await form(receiver, `?de=${driver.employeeId}`);
-	expect(body).toContain('value="$980.000"');
+	expect(body).not.toMatch(/name="amount"[^>]*value="[^"]/);
 	expect(body).not.toContain('name="deposits"');
-	expect(body).not.toContain('name="desde"');
-	expect(body).toContain('$980.000');
+	const flat = text(body);
+	expect(flat).toContain('<span>Tiene</span><span>$980.000</span>');
+	expect(flat).toContain('<span>Depósitos por devolver</span><span>$300.000</span>');
 });
 
-test('to a Sales rep, Monto starts at all of Tiene; with no A chosen yet it is empty', async () => {
+test('a Sales rep sees Monto empty too', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	await collect(driver, '680.000');
-	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
-	expect(await form(seller, `?de=${driver.employeeId}`)).toContain('value="$980.000"');
-	expect(await form(MANAGER, `?de=${driver.employeeId}`)).not.toMatch(
-		/name="amount"[^>]*value="\$/
+	expect(await form(seller, `?de=${driver.employeeId}`)).not.toMatch(
+		/name="amount"[^>]*value="[^"]/
 	);
 });
 
@@ -328,10 +329,8 @@ test('the live line says what the giver is left with', async () => {
 		/\s+/g,
 		' '
 	);
-	expect(body).toContain('Queda con $0');
+	expect(body).toContain('Queda con $980.000');
 });
-
-const text = (body: string) => withoutComments(body).replace(/\s+/g, ' ');
 
 test('a person who never handed over reads so; their page has no date filter', async () => {
 	await collect(driver, '680.000');
