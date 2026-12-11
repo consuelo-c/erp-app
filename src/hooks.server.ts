@@ -19,7 +19,14 @@ async function resolveUser(event: RequestEvent): Promise<Actor | null> {
 	return session.actor;
 }
 
+function isProtocolRelativePath(url: URL): boolean {
+	return url.pathname.startsWith('//');
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
+	if (isProtocolRelativePath(event.url)) {
+		return new Response('Not found', { status: 404 });
+	}
 	event.locals.user = await resolveUser(event);
 	const response = await resolve(event);
 	if (CLIENT_ROUTES.has(event.route.id ?? '')) {
