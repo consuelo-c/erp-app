@@ -15,7 +15,7 @@ import {
 } from './public-orders';
 import { getQuotePublicToken, getSourceQuoteId } from './quotes';
 import { issueReceivable, recordReceivablePayment } from './receivables';
-import { getSystemSettings, updateSystemSettings, updateTerms } from './settings';
+import { getSystemSettings, updateBreB, updateSystemSettings, updateTerms } from './settings';
 
 let db: D1Database;
 let fixture: ReturnType<typeof createFixture>;
@@ -137,7 +137,8 @@ test("#1043's page: the printout's figures, and exactly the fields the client se
 		observations: null,
 		depositHeld: 0,
 		receivableId: null,
-		money: expect.objectContaining({ rows: expect.any(Array) })
+		money: expect.objectContaining({ rows: expect.any(Array) }),
+		breB: { qr: '', key: '' }
 	});
 });
 
@@ -308,7 +309,8 @@ test('«Su cotización»: exactly the fields the client sees, no list price on a
 		transportCost: null,
 		transportedBy: 'COMPANY',
 		quoteTotal: 993600,
-		observations: 'Incluye montaje'
+		observations: 'Incluye montaje',
+		breB: { qr: '', key: '' }
 	});
 	expect(JSON.stringify(shown)).not.toMatch(/"(list_price|phone|clientId|client_id)":/);
 });
@@ -394,4 +396,15 @@ test("the client's page and the staff's detail read the same money statement", a
 		['Depósito recibido', 200000]
 	]);
 	expect((await getOrderDetail(db, id, SALES))?.money).toEqual(publicMoney);
+});
+
+test('both reads return the current Bre-B settings, so a change shows on a link already sent', async () => {
+	const order = await create();
+	const { token } = await quote();
+	const qr = `data:image/png;base64,${Buffer.from('png').toString('base64')}`;
+	expect(await updateBreB(db, { qr, key: '@consuelo' }, MANAGER)).toEqual({ ok: true });
+	expect((await getPublicOrder(db, order.token))?.breB).toEqual({ qr, key: '@consuelo' });
+	expect((await getPublicQuote(db, token))?.breB).toEqual({ qr, key: '@consuelo' });
+	await updateBreB(db, { qr: '', key: '' }, MANAGER);
+	expect((await getPublicOrder(db, order.token))?.breB).toEqual({ qr: '', key: '' });
 });

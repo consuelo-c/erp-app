@@ -17,7 +17,9 @@ const OWN_EDITOR_KEYS = [
 	'PAYROLL_HOLIDAYS',
 	'HELP_FAQ',
 	'TERMS_CONDITIONS',
-	'CONTACTS_LABELS'
+	'CONTACTS_LABELS',
+	'BREB_QR',
+	'BREB_KEY'
 ] as const;
 
 export type SystemSettingKey = Exclude<SettingKey, (typeof OWN_EDITOR_KEYS)[number]>;
@@ -297,6 +299,62 @@ export async function getHelp(db: D1Database, actor: Actor | null): Promise<Help
 			.first<{ updatedAt: number | null }>()
 	]);
 	return { text, updatedAt: row?.updatedAt ?? null };
+}
+
+export type BreB = { qr: string; key: string };
+
+export async function getBreB(db: D1Database, actor: Actor | null): Promise<BreB> {
+	requireRole(actor, POLICIES.settings);
+	return readBreB(db);
+}
+
+export async function readBreB(db: D1Database): Promise<BreB> {
+	const { BREB_QR: qr, BREB_KEY: key } = await readSettings(db, ['BREB_QR', 'BREB_KEY']);
+	return { qr, key };
+}
+
+function parseBreB(input: BreB): { value: BreB } | { errors: Record<string, string> } {
+	const qr = SETTINGS.BREB_QR.schema.safeParse(input.qr);
+	const key = SETTINGS.BREB_KEY.schema.safeParse(input.key);
+	if (qr.success && key.success) {
+		return { value: { qr: qr.data as string, key: key.data as string } };
+	}
+	return {
+		errors: {
+			...(qr.success ? {} : { qr: qr.error.issues[0].message }),
+			...(key.success ? {} : { key: key.error.issues[0].message })
+		}
+	};
+}
+
+export async function updateBreB(
+	db: D1Database,
+	input: BreB,
+	actor: Actor | null
+): Promise<SaveResult> {
+	requireRole(actor, POLICIES.settings);
+	const parsed = parseBreB(input);
+	if ('errors' in parsed) {
+		return fieldsRefusal(parsed.errors);
+	}
+	const current = await readBreB(db);
+	const changes = {
+		BREB_QR: [current.qr, parsed.value.qr],
+		BREB_KEY: [current.key, parsed.value.key]
+	};
+	const statements = Object.entries(changes).flatMap(([key, [before, after]]) =>
+		auditedUpdate(db, {
+			table: 'settings',
+			entityType: 'SETTINGS',
+			actor,
+			idColumn: 'key',
+			id: key,
+			current: { value: before },
+			changes: { value: after }
+		})
+	);
+	await db.batch(statements);
+	return { ok: true };
 }
 
 export async function getTerms(db: D1Database, actor: Actor | null): Promise<string> {

@@ -7,11 +7,13 @@ import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/f
 import { CHECK_FIELDS } from '../result';
 import { openWeek, recordPayment, saveDraft } from './payroll';
 import {
+	getBreB,
 	getHelp,
 	getHolidays,
 	getSystemSettings,
 	getTerms,
 	overrideFrozenHoliday,
+	updateBreB,
 	updateHelp,
 	updateHolidays,
 	updateSystemSettings,
@@ -433,4 +435,58 @@ test('too-long terms save nothing; the generic settings ignore a TERMS_CONDITION
 	expect(await updateSystemSettings(db, { modules, values: form }, MANAGER)).toEqual({ ok: true });
 	expect(readValue('TERMS_CONDITIONS')).toMatchObject({ value: '' });
 	expect(readEvents()).toEqual([]);
+});
+
+const PNG_URL = `data:image/png;base64,${Buffer.from('png bytes').toString('base64')}`;
+const SVG_URL = `data:image/svg+xml;base64,${Buffer.from('<svg></svg>').toString('base64')}`;
+
+test('Bre-B starts empty; only ADMIN and MANAGER read or save it', async () => {
+	expect(await getBreB(db, MANAGER)).toEqual({ qr: '', key: '' });
+	for (const actor of [SALES, WAREHOUSE, DRIVER]) {
+		expect(isHttpError(await getBreB(db, actor).catch((caught) => caught), 403)).toBe(true);
+		const refusal = await updateBreB(db, { qr: '', key: '' }, actor).catch((caught) => caught);
+		expect(isHttpError(refusal, 403)).toBe(true);
+	}
+	expect(readEvents()).toEqual([]);
+});
+
+test('Bre-B saves a png or svg data URL and a trimmed llave, with events; empty clears both', async () => {
+	expect(await updateBreB(db, { qr: PNG_URL, key: '  @consuelo  ' }, ADMIN)).toEqual({ ok: true });
+	expect(await getBreB(db, MANAGER)).toEqual({ qr: PNG_URL, key: '@consuelo' });
+	expect(await updateBreB(db, { qr: SVG_URL, key: '@consuelo' }, ADMIN)).toEqual({ ok: true });
+	expect(readValue('BREB_QR')).toMatchObject({ value: SVG_URL, updated_by: 'admin' });
+	expect(await updateBreB(db, { qr: '', key: '' }, MANAGER)).toEqual({ ok: true });
+	expect(await getBreB(db, MANAGER)).toEqual({ qr: '', key: '' });
+	expect(readEvents().map((event) => event.entity_key)).toEqual([
+		'BREB_QR',
+		'BREB_KEY',
+		'BREB_QR',
+		'BREB_QR',
+		'BREB_KEY'
+	]);
+});
+
+test('Bre-B refuses a wrong type, an over-200 KB image and a llave over 50 characters, saving nothing', async () => {
+	const jpeg = `data:image/jpeg;base64,${Buffer.from('x').toString('base64')}`;
+	const html = `data:text/html;base64,${Buffer.from('<script>').toString('base64')}`;
+	const big = `data:image/png;base64,${Buffer.alloc(200 * 1024 + 1).toString('base64')}`;
+	const edge = `data:image/png;base64,${Buffer.alloc(200 * 1024).toString('base64')}`;
+	for (const qr of [jpeg, html, big, 'https://example.com/qr.png']) {
+		expect(await updateBreB(db, { qr, key: '' }, ADMIN)).toMatchObject({
+			ok: false,
+			errors: { qr: expect.any(String) }
+		});
+	}
+	expect(await updateBreB(db, { qr: '', key: 'a'.repeat(51) }, ADMIN)).toMatchObject({
+		ok: false,
+		errors: { key: expect.any(String) }
+	});
+	expect(await getBreB(db, ADMIN)).toEqual({ qr: '', key: '' });
+	expect(await updateBreB(db, { qr: edge, key: 'a'.repeat(50) }, ADMIN)).toEqual({ ok: true });
+});
+
+test('the generic settings ignore the Bre-B keys', async () => {
+	const values = await getSystemSettings(db, modules, MANAGER);
+	expect(values).not.toHaveProperty('BREB_QR');
+	expect(values).not.toHaveProperty('BREB_KEY');
 });
