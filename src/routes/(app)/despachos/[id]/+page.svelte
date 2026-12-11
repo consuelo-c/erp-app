@@ -21,13 +21,13 @@
 		formatLongDay,
 		formatShortDay
 	} from '$lib/datetime';
+	import { allowedAction, OFFLINE_REASON, ROLE_REFUSED } from '$lib/allows';
 	import { receivableLine } from '$lib/dispatch';
 	import { formatBalance, formatPesos, formatReceiptNumber } from '$lib/format';
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, RETURN_METHOD_LABELS } from '$lib/labels';
 	import { lineMark, loadChecklist, saveChecklist } from '$lib/offline';
 	import {
 		discountLabel,
-		isIncidentReportable,
 		isOtherProduct,
 		nextOperationalStatus,
 		sortLinesByName
@@ -56,37 +56,59 @@
 	);
 	const isOffline = $derived(null !== data.capturedAt || !online.current);
 
+	// Without the server's read (the phone's copy) nothing is known of the role: payment stays hidden.
+	const allows = $derived(data.allows);
+
+	function item(action: MenuAction, refusal: string | null): MenuAction | false {
+		const allowed = allowedAction(action, refusal);
+		return allowed && isOffline ? { ...allowed, disabled: true, reason: OFFLINE_REASON } : allowed;
+	}
+
 	const menuActions: (MenuAction | false)[] = $derived([
-		{
-			label: 'Imprimir pedido',
-			icon: 'printer',
-			href: keepOrigin(resolve('/(app)/despachos/[id]/impresion', { id })),
-			disabled: isOffline
-		},
-		{
-			label: 'Historial',
-			icon: 'file',
-			href: keepOrigin(resolve('/(app)/despachos/[id]/historial', { id })),
-			disabled: isOffline
-		},
-		!!data.paymentConcepts?.length && {
-			label: 'Registrar pago',
-			icon: 'wallet',
-			href: keepOrigin(resolve('/(app)/despachos/[id]/pago', { id })),
-			disabled: isOffline
-		},
-		isIncidentReportable(order) && {
-			label: 'Reportar novedad',
-			icon: 'alert',
-			href: keepOrigin(resolve('/(app)/despachos/[id]/novedad', { id })),
-			disabled: isOffline
-		},
-		{
-			label: 'Agregar nota',
-			icon: 'sticky-note',
-			onclick: () => (isAddNoteOpen = true),
-			disabled: isOffline
-		}
+		item(
+			{
+				label: nextStatus ? `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}` : 'Cambiar estado',
+				icon: 'check',
+				onclick: startAdvance
+			},
+			allows?.status ?? null
+		),
+		item(
+			{
+				label: 'Registrar pago',
+				icon: 'wallet',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/pago', { id }))
+			},
+			allows ? allows.payment : ROLE_REFUSED
+		),
+		item(
+			{
+				label: 'Reportar novedad',
+				icon: 'alert',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/novedad', { id }))
+			},
+			allows ? allows.incident : null
+		),
+		item(
+			{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
+			null
+		),
+		item(
+			{
+				label: 'Imprimir pedido',
+				icon: 'printer',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/impresion', { id }))
+			},
+			null
+		),
+		item(
+			{
+				label: 'Historial',
+				icon: 'file',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/historial', { id }))
+			},
+			null
+		)
 	]);
 
 	type Item = OrderDetail['items'][number];
@@ -237,7 +259,7 @@
 						? ''
 						: ` · Datos de las ${formatInstantTime(data.capturedAt)}`}
 				</strong>
-				Marcar, registrar un pago, reportar una novedad, imprimir y ver el historial necesitan señal.
+				Las acciones del menú «…» necesitan señal.
 			</Notice>
 		</div>
 	{/if}
@@ -378,14 +400,6 @@
 		changeMessage={form?.changeNoteMessage}
 		{isOffline}
 	/>
-
-	{#if nextStatus}
-		<div class="screen__action">
-			<Button size="xl" type="button" disabled={isOffline} onclick={startAdvance}>
-				Marcar como {ORDER_STATUS_LABELS[nextStatus]}
-			</Button>
-		</div>
-	{/if}
 </Screen>
 
 {#if nextStatus}

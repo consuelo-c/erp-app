@@ -6,6 +6,8 @@ import {
 	clientLockedMessage,
 	DAMAGE_CHARGE_SOURCES,
 	FEE_SOURCES,
+	finishedRefusal,
+	incidentRefusal,
 	isCancelledOnItsWay,
 	isEditableStatus,
 	isLegalTransition,
@@ -959,7 +961,7 @@ export async function advanceOrder(
 	const advance = { id, to: status, action: 'STATUS_CHANGED', notes };
 	return applyTransition(db, actor, {
 		transition: advance,
-		refuse: (order) => transitionRefusal(order, status)
+		refuse: (order) => finishedRefusal(order.status) ?? transitionRefusal(order, status)
 	});
 }
 
@@ -1611,6 +1613,9 @@ const DRIVER_CONCEPTS: readonly OrderPaymentConcept[] = [
 
 const ON_THE_ROAD: readonly OrderStatus[] = ['OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP'];
 
+const OFF_THE_ROAD_REFUSAL =
+	'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.';
+
 const DRIVER_METHODS: readonly PaymentMethod[] = ['CASH', 'TRANSFER'];
 
 type PaymentState = Pick<Order, 'status' | 'receivableId'>;
@@ -1641,9 +1646,7 @@ function driverRefusal(
 		return messageRefusal(billedPaymentMessage(order.receivableId));
 	}
 	if (!ON_THE_ROAD.includes(order.status)) {
-		return messageRefusal(
-			'En Despachos, los pagos se registran con el pedido en ruta de entrega, entregado o en ruta de recogida.'
-		);
+		return messageRefusal(OFF_THE_ROAD_REFUSAL);
 	}
 	if ('DEPOSIT_REFUND' === payment.concept) {
 		return driverRefundRefusal(order, money.concepts.DEPOSIT_REFUND.pending);
@@ -1768,6 +1771,35 @@ export function getDespachosPaymentEntry(order: OrderDetail, actor: Actor): Desp
 		concepts,
 		methods: DRIVER_METHODS,
 		methodHints: hasCashTab(actor.roles) ? { CASH: CASH_TAB_HINT } : {}
+	};
+}
+
+export type DespachosAllows = {
+	status: string | null;
+	payment: string | null;
+	incident: string | null;
+};
+
+function despachosPaymentRefusal(order: OrderDetail, actor: Actor): string | null {
+	if (0 < getDespachosPaymentEntry(order, actor).concepts.length) {
+		return null;
+	}
+	return refusedFor(actor, POLICIES.recordsPayments, paymentStateReason(order));
+}
+
+function paymentStateReason(order: OrderDetail): string {
+	if (null !== order.receivableId) {
+		return billedPaymentMessage(order.receivableId);
+	}
+	return ON_THE_ROAD.includes(order.status) ? 'No hay nada por cobrar.' : OFF_THE_ROAD_REFUSAL;
+}
+
+/** What Despachos' «…» may do with the order: `null`, the role refusal or the state reason. */
+export function getDespachosAllows(order: OrderDetail, actor: Actor): DespachosAllows {
+	return {
+		status: finishedRefusal(order.status),
+		payment: despachosPaymentRefusal(order, actor),
+		incident: incidentRefusal(order)
 	};
 }
 
