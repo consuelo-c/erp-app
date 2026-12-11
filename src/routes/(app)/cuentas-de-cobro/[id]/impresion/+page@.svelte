@@ -8,6 +8,17 @@
 	import type { PrintedOrder } from '$lib/server/services/receivables';
 	import { printedContact } from '$lib/whatsapp';
 	import type { PageProps } from './$types';
+	import PrototypeSwitcher from '$lib/components/PrototypeSwitcher.svelte';
+	import PrototypeBreB from './PrototypeBreB.svelte';
+
+	const VARIANTS = [
+		{ key: 'A', name: 'Junto a la cuenta bancaria' },
+		{ key: 'B', name: 'Franja al final' },
+		{ key: 'C', name: 'En el encabezado' }
+	];
+	const EXTRA_CLOSING_LINES: Record<string, number> = { ['A']: 6, ['B']: 15, ['C']: 0 };
+	const variant = $derived(data.prototypeVariant);
+	const hasQr = $derived(data.prototypeHasQr);
 
 	let { data }: PageProps = $props();
 
@@ -18,7 +29,12 @@
 	const title = $derived(`CUENTA DE COBRO Nº ${printout.id}${printout.isVoid ? ' — ANULADA' : ''}`);
 	const isSingleOrder = $derived(1 === printout.orders.length);
 	const hasPayments = $derived(0 !== printout.paid && 0 < printout.orders.length);
-	const pages = $derived(splitOrdersIntoPages(printout.orders, hasPayments ? 2 : 0));
+	const pages = $derived(
+		splitOrdersIntoPages(
+			printout.orders,
+			(hasPayments ? 2 : 0) + (false === hasQr ? 2 : (EXTRA_CLOSING_LINES[variant] ?? 0))
+		)
+	);
 	const hasTotalsInClosing = $derived(
 		isSingleOrder && pages[pages.length - 1].some((block) => block.isClosed)
 	);
@@ -81,8 +97,13 @@
 {#snippet closing()}
 	<div class="print-payment">
 		<div>
-			<div>
-				Cuenta de Ahorros<br />Bancolombia<br />N° 10282345377<br />Consuelo E. Cifuentes V.
+			<div class="prototype-bank">
+				<div>
+					Cuenta de Ahorros<br />Bancolombia<br />N° 10282345377<br />Consuelo E. Cifuentes V.
+				</div>
+				{#if 'A' === variant}
+					<PrototypeBreB layout="column" {hasQr} size={130} />
+				{/if}
 			</div>
 			<div class="signature signature--payment">&nbsp;</div>
 		</div>
@@ -111,6 +132,9 @@
 			Mercancía real y materialmente entregada y recibida por el comprador a entera satisfacción.
 		</div>
 	</div>
+	{#if 'B' === variant}
+		<PrototypeBreB layout="band" {hasQr} size={170} />
+	{/if}
 	<div class="print-spacer"></div>
 	<div class="print-company">
 		<div class="signature">&nbsp;</div>
@@ -142,6 +166,9 @@
 					src="/banquetes-consuelo-c-logo.svg"
 					alt={company.COMPANY_NAME}
 				/>
+				{#if 'C' === variant && 0 === index}
+					<PrototypeBreB layout="corner" {hasQr} size={120} />
+				{/if}
 			</header>
 			<div class="print-small print-page">{index + 1} de {pages.length}</div>
 
@@ -191,7 +218,15 @@
 	{/each}
 </div>
 
+<PrototypeSwitcher variants={VARIANTS} current={variant} {hasQr} />
+
 <style>
+	.prototype-bank {
+		display: flex;
+		gap: 24px;
+		align-items: flex-start;
+	}
+
 	@page {
 		size: letter;
 		margin: 0;
