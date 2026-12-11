@@ -39,7 +39,7 @@
 		'3': 'green tint fill',
 		'4': 'yellow outline',
 		'5': 'ink 2px outline',
-		'6': 'green outline; yellow fill + green outline when changed'
+		'6': 'today at rest; yellow fill + green outline when changed'
 	};
 	function readParameter(name: string, fallback: string): string {
 		try {
@@ -345,14 +345,8 @@
 		height: 1.1em;
 	}
 
-	.proto-search-6 :global(.search-form__submit) {
-		color: var(--success-fg) !important;
-		border: var(--border-w-strong) solid var(--success-fg) !important;
-	}
-
 	.proto-search-6 :global(.search-form__submit--changed) {
-		color: var(--action-primary-fg) !important;
-		background: var(--action-primary-bg) !important;
+		border: var(--border-w-strong) solid var(--success-fg) !important;
 	}
 
 	.proto-search-2 :global(.search-form__submit:not(.search-form__submit--changed)) {
