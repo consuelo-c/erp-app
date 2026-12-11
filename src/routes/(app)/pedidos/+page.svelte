@@ -326,6 +326,12 @@
 		border-radius: var(--radius-input);
 	}
 
+	@media (hover: hover) {
+		.proto-f:hover {
+			background: var(--action-primary-bg);
+		}
+	}
+
 	.proto-f span {
 		max-width: 20ch;
 		overflow: hidden;
