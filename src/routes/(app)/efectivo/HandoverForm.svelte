@@ -38,9 +38,8 @@
 
 	let receiverId = $derived(String(defaultReceiver ?? ''));
 	const receiver = $derived(receivers?.find(({ employeeId }) => String(employeeId) === receiverId));
-	const isReceiverChosen = $derived(null === receivers || undefined !== receiver);
 
-	let amountText = $derived(isReceiverChosen ? formatPesos(giver?.balance ?? 0) : '');
+	let amountText = $state('');
 
 	const amount = $derived(parsePesos(amountText));
 	const isOverBalance = $derived(amount > (giver?.balance ?? 0));
