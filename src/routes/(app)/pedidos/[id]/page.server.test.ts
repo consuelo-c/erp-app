@@ -23,20 +23,22 @@ async function billableOrder() {
 
 function loadAs(db: D1Database, id: number, user: Actor) {
 	const event = { locals: { user }, params: { id: String(id) }, platform: { env: { DB: db } } };
-	return load(event as never) as Promise<{ canIssueReceivable: boolean }>;
+	return load(event as never) as Promise<{ order: { allows: { receivable: string | null } } }>;
 }
 
-test('SALES is offered «Emitir cuenta de cobro» on a partly paid CONFIRMED order, and not once billed', async () => {
+test('SALES is offered «Emitir cuenta de cobro» on a partly paid CONFIRMED order, and refused once billed', async () => {
 	const { db, id } = await billableOrder();
-	expect((await loadAs(db, id, SALES)).canIssueReceivable).toBe(true);
+	expect((await loadAs(db, id, SALES)).order.allows.receivable).toBeNull();
 	const issued = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
 	expect(issued).toMatchObject({ ok: true });
-	expect((await loadAs(db, id, SALES)).canIssueReceivable).toBe(false);
+	expect((await loadAs(db, id, SALES)).order.allows.receivable).toMatch(/^Este pedido ya está en/);
 });
 
-test('a CANCELLED order is not offered «Emitir cuenta de cobro»', async () => {
+test('a CANCELLED order is refused «Emitir cuenta de cobro» with its reason', async () => {
 	const { db, id } = await billableOrder();
 	const cancelled = await cancelOrder(db, { id, reason: 'El cliente canceló' }, SALES);
 	expect(cancelled).toMatchObject({ ok: true });
-	expect((await loadAs(db, id, SALES)).canIssueReceivable).toBe(false);
+	expect((await loadAs(db, id, SALES)).order.allows.receivable).toBe(
+		'Un pedido cancelado no va en una cuenta de cobro.'
+	);
 });

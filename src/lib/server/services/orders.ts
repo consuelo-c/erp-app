@@ -6,6 +6,7 @@ import {
 	clientLockedMessage,
 	DAMAGE_CHARGE_SOURCES,
 	FEE_SOURCES,
+	isCancelledOnItsWay,
 	isEditableStatus,
 	isLegalTransition,
 	isOtherProduct,
@@ -16,6 +17,7 @@ import {
 	type FeeSource,
 	type OrderPaymentConcept
 } from '$lib/orders';
+import { ORDER_STATUS_LABELS } from '$lib/labels';
 import { transportedByOf } from '$lib/quotes';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
@@ -45,6 +47,7 @@ import {
 	BALANCE_DUE_SQL,
 	billedPaymentMessage,
 	buildMoneyStatement,
+	issueRefusal,
 	readMoneyFiguresOf,
 	readMoneyStatement,
 	type MoneySource,
@@ -515,15 +518,25 @@ export async function getOrderRequote(
 	return { source: { kind: 'ORDER', id: order.id }, ...fresh };
 }
 
-export type OrderAllows = { edit: string | null; extend: string | null; cancel: string | null };
+type OrderDetailParts = Order & { money: MoneyStatement; cancellation: Cancellation | null };
+
+export type OrderAllows = {
+	edit: string | null;
+	extend: string | null;
+	cancel: string | null;
+	payment: string | null;
+	receivable: string | null;
+	despachos: string | null;
+	clientLink: string | null;
+};
 
 function statusEditRefusal(actor: Actor, status: OrderStatus): string | null {
 	if (isEditableStatus(status, actor.roles)) {
 		return null;
 	}
 	return 'CANCELLED' === status
-		? 'Un pedido cancelado no se puede editar'
-		: 'Un pedido en recogida o completado solo lo editan Gerente o Admin';
+		? 'Un pedido cancelado no se puede editar.'
+		: 'Un pedido en recogida o completado solo lo editan Gerente o Admin.';
 }
 
 function editRefusal(actor: Actor, order: Pick<Order, 'status'>): string | null {
@@ -534,7 +547,7 @@ function extendRefusal(actor: Actor, order: Pick<Order, 'status'>): string | nul
 	return refusedFor(
 		actor,
 		POLICIES.orders,
-		'DELIVERED' === order.status ? null : 'Solo un pedido entregado se puede extender'
+		'DELIVERED' === order.status ? null : 'Solo un pedido entregado se puede extender.'
 	);
 }
 
@@ -542,18 +555,46 @@ function transitionRefusal(order: Order, to: OrderStatus): string | null {
 	const methods = { deliveryMethod: order.delivery.method, returnMethod: order.pickup.method };
 	return isLegalTransition({ from: order.status, to, ...methods })
 		? null
-		: 'El pedido no puede pasar a ese estado desde el que tiene';
+		: 'El pedido no puede pasar a ese estado desde el que tiene.';
+}
+
+function cancelStateRefusal(order: Order): string | null {
+	if (null === transitionRefusal(order, 'CANCELLED')) {
+		return null;
+	}
+	return 'CANCELLED' === order.status
+		? 'El pedido ya está cancelado.'
+		: `Un pedido ${ORDER_STATUS_LABELS[order.status].toLowerCase()} no se puede cancelar.`;
 }
 
 function cancelRefusal(actor: Actor, order: Order): string | null {
-	return refusedFor(actor, POLICIES.orders, transitionRefusal(order, 'CANCELLED'));
+	return refusedFor(actor, POLICIES.orders, cancelStateRefusal(order));
 }
 
-function allowsFor(actor: Actor, order: Order): OrderAllows {
+function paymentRefusal(actor: Actor, order: OrderDetailParts): string | null {
+	const isOffered = 0 < offeredPaymentConcepts(order, actor).length;
+	return refusedFor(
+		actor,
+		POLICIES.orders,
+		isOffered ? null : order.money.concepts.INSTALLMENT.refusal
+	);
+}
+
+function despachosRefusal(order: Pick<Order, 'status'> & { cancellation: Cancellation | null }) {
+	return 'CANCELLED' !== order.status || isCancelledOnItsWay(order.cancellation)
+		? null
+		: 'El pedido se canceló antes de salir.';
+}
+
+function allowsFor(actor: Actor, order: OrderDetailParts): OrderAllows {
 	return {
 		edit: editRefusal(actor, order),
 		extend: extendRefusal(actor, order),
-		cancel: cancelRefusal(actor, order)
+		cancel: cancelRefusal(actor, order),
+		payment: paymentRefusal(actor, order),
+		receivable: refusedFor(actor, POLICIES.receivables, issueRefusal(order)),
+		despachos: despachosRefusal(order),
+		clientLink: refusedFor(actor, POLICIES.orders, null)
 	};
 }
 
@@ -1356,7 +1397,8 @@ function toPrintedDetail(row: OrderRow, parts: DetailParts, actor: Actor): Print
 		extensions: parts.extensions.get(row.id) ?? [],
 		modifiedAfterStagingAt: parts.modifiedAfterStagingAt.get(row.id) ?? null
 	};
-	return { ...order, ...money, ...linked, allows: allowsFor(actor, order) };
+	const detail = { ...order, ...money, ...linked };
+	return { ...detail, allows: allowsFor(actor, detail) };
 }
 
 export async function getPublicToken(
@@ -1684,7 +1726,10 @@ function retentionOf(
 	return 'DAMAGE_CHARGE' === payment.concept ? damageRetention(money, payment) : undefined;
 }
 
-export function offeredPaymentConcepts(order: OrderDetail, actor: Actor): OrderPaymentConcept[] {
+export function offeredPaymentConcepts(
+	order: OrderDetailParts,
+	actor: Actor
+): OrderPaymentConcept[] {
 	const isOffice = hasAnyRole(actor, POLICIES.orders);
 	const canPayOut = hasAnyRole(actor, POLICIES.paysOut);
 	const { concepts } = order.money;

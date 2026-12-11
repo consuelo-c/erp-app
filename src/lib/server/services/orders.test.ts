@@ -33,6 +33,7 @@ import {
 	offeredPaymentConcepts,
 	recordOrderPayment,
 	updateOrder,
+	type OrderAllows,
 	type OrderStatus
 } from './orders';
 import { clientAttributesSchema, orderItemsSchema } from './priced-documents';
@@ -2487,7 +2488,7 @@ test('only an order that exists and is DELIVERED gets an extension', async () =>
 	] satisfies OrderStatus[]) {
 		expect(await extend(await create({ status }))).toMatchObject({
 			ok: false,
-			message: 'Solo un pedido entregado se puede extender'
+			message: 'Solo un pedido entregado se puede extender.'
 		});
 	}
 	expect(await extend(99)).toMatchObject({ ok: false, message: 'Ese pedido no existe' });
@@ -2795,22 +2796,44 @@ test("cash from a damage charge counts on the driver's Efectivo por entregar; on
 	expect((await getCashStatement(db, tab, MANAGER))?.closing).toBe(40000);
 });
 
-const LATE_EDIT_REFUSED = 'Un pedido en recogida o completado solo lo editan Gerente o Admin';
-const CANCELLED_EDIT_REFUSED = 'Un pedido cancelado no se puede editar';
-const EXTEND_REFUSED = 'Solo un pedido entregado se puede extender';
-const CANCEL_REFUSED = 'El pedido no puede pasar a ese estado desde el que tiene';
+const LATE_EDIT_REFUSED = 'Un pedido en recogida o completado solo lo editan Gerente o Admin.';
+const CANCELLED_EDIT_REFUSED = 'Un pedido cancelado no se puede editar.';
+const EXTEND_REFUSED = 'Solo un pedido entregado se puede extender.';
+const NOT_CANCELLABLE = (state: string) => `Un pedido ${state} no se puede cancelar.`;
+const ALREADY_CANCELLED = 'El pedido ya está cancelado.';
+const NO_DESPACHOS = 'El pedido se canceló antes de salir.';
+const NO_RECEIVABLE = 'Un pedido cancelado no va en una cuenta de cobro.';
 
-const ALLOWS_BY_STATUS: [
-	OrderStatus,
-	{ edit: string | null; extend: string | null; cancel: string | null }
-][] = [
-	['CONFIRMED', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
-	['PICKED', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
-	['OUT_FOR_DELIVERY', { edit: null, extend: EXTEND_REFUSED, cancel: null }],
-	['DELIVERED', { edit: null, extend: null, cancel: CANCEL_REFUSED }],
-	['OUT_FOR_PICKUP', { edit: LATE_EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
-	['COMPLETED', { edit: LATE_EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }],
-	['CANCELLED', { edit: CANCELLED_EDIT_REFUSED, extend: EXTEND_REFUSED, cancel: CANCEL_REFUSED }]
+const OPEN: OrderAllows = {
+	edit: null,
+	extend: EXTEND_REFUSED,
+	cancel: null,
+	payment: null,
+	receivable: null,
+	despachos: null,
+	clientLink: null
+};
+
+const ALLOWS_BY_STATUS: [OrderStatus, OrderAllows][] = [
+	['CONFIRMED', OPEN],
+	['PICKED', OPEN],
+	['OUT_FOR_DELIVERY', OPEN],
+	['DELIVERED', { ...OPEN, extend: null, cancel: NOT_CANCELLABLE('entregado') }],
+	[
+		'OUT_FOR_PICKUP',
+		{ ...OPEN, edit: LATE_EDIT_REFUSED, cancel: NOT_CANCELLABLE('en ruta de recogida') }
+	],
+	['COMPLETED', { ...OPEN, edit: LATE_EDIT_REFUSED, cancel: NOT_CANCELLABLE('completado') }],
+	[
+		'CANCELLED',
+		{
+			...OPEN,
+			edit: CANCELLED_EDIT_REFUSED,
+			cancel: ALREADY_CANCELLED,
+			receivable: NO_RECEIVABLE,
+			despachos: NO_DESPACHOS
+		}
+	]
 ];
 
 test.each(ALLOWS_BY_STATUS)(
@@ -2825,12 +2848,56 @@ test('DRIVER and WAREHOUSE read the detail with every action refused by role', a
 	const id = await create({ status: 'DELIVERED' });
 	const refused = 'Tu rol no permite hacerlo';
 	for (const actor of [DRIVER, WAREHOUSE]) {
-		expect((await getOrderDetail(db, id, actor))?.allows).toEqual({
+		expect((await getOrderDetail(db, id, actor))?.allows).toMatchObject({
 			edit: refused,
 			extend: refused,
-			cancel: refused
+			cancel: refused,
+			payment: refused,
+			receivable: refused,
+			clientLink: refused
 		});
 	}
+});
+
+test('a cancelled order that was already on its way still opens in Despachos', async () => {
+	const id = await create({ status: 'OUT_FOR_DELIVERY' });
+	await cancelOrder(db, { id, reason: 'El cliente aplazó el evento' }, SALES);
+	expect((await getOrderDetail(db, id, SALES))?.allows.despachos).toBeNull();
+});
+
+test('a paid order greys «Registrar pago» with the refusal its write returns, until a refund reopens it', async () => {
+	const id = await create({ deposit_amount: 0 });
+	await recordPayment(id, { amount: '1.173.600' }, SALES);
+	const reason = 'Este pedido ya está pagado.';
+	expect((await getOrderDetail(db, id, SALES))?.allows.payment).toBe(reason);
+	expect(await recordOrderPayment(db, typedPayment(id), SALES)).toMatchObject({
+		ok: false,
+		message: reason
+	});
+	await recordPayment(id, { concept: 'INSTALLMENT_REFUND', amount: '10.000' });
+	expect((await getOrderDetail(db, id, SALES))?.allows.payment).toBeNull();
+});
+
+test('a billed order greys «Registrar pago» and «Emitir cuenta de cobro» with their writes’ refusals', async () => {
+	const id = await create({ deposit_amount: 0 });
+	const issued = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
+	const receivableId = issued.ok ? issued.id : 0;
+	const allows = (await getOrderDetail(db, id, SALES))?.allows;
+	const payment = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
+	const receivable = `Este pedido ya está en la cuenta de cobro Nº ${receivableId}.`;
+	expect(allows).toMatchObject({ payment, receivable });
+	expect(await recordOrderPayment(db, typedPayment(id), SALES)).toMatchObject({
+		ok: false,
+		message: payment
+	});
+	const again = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
+	expect(again).toMatchObject({ ok: false, message: receivable });
+});
+
+test('a cancelled order is refused a cuenta de cobro with the reason its menu reads', async () => {
+	const id = await create({ status: 'CANCELLED' });
+	const issued = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
+	expect(issued).toMatchObject({ ok: false, message: NO_RECEIVABLE });
 });
 
 function refusedWith(result: SaveResult, reason: string | null) {

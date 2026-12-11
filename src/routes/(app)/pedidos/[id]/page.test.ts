@@ -471,7 +471,36 @@ test('«Registrar pago» is in the «…» while a payment is offered, never a b
 	expect(body.match(new RegExp(`href="/pedidos/${id}/pago"`, 'g'))).toHaveLength(1);
 	const paid = await newOrder({ deposit_amount: 0 });
 	await fixture.payment(paid, { concept: 'INSTALLMENT', amount: '230.000' });
-	expect(withoutComments(await detailAt(paid, '', SALES))).not.toContain(`/pedidos/${paid}/pago`);
+	const greyed = menuOf(withoutComments(await detailAt(paid, '', SALES)));
+	expect(greyed).not.toContain(`/pedidos/${paid}/pago`);
+	expect(greyed).toMatch(
+		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar pago[\s\S]*?<small[^>]*>Este pedido ya está pagado\.<\/small>/
+	);
+});
+
+test('a cancelled pedido greys each item its state blocks, with the reason, and keeps the rest', async () => {
+	const id = await newOrder({ status: 'CANCELLED' });
+	const menu = menuOf(withoutComments(await detailAt(id, '')));
+	const reasonOf = (label: string) =>
+		new RegExp(
+			`<button[^>]*disabled[^>]*>[\\s\\S]*?${label}[\\s\\S]*?<small[^>]*>([^<]*)</small>`
+		).exec(menu)?.[1];
+	expect(reasonOf('Editar')).toBe('Un pedido cancelado no se puede editar.');
+	expect(reasonOf('Crear extensión')).toBe('Solo un pedido entregado se puede extender.');
+	expect(reasonOf('Emitir cuenta de cobro')).toBe(
+		'Un pedido cancelado no va en una cuenta de cobro.'
+	);
+	expect(reasonOf('Cancelar pedido')).toBe('El pedido ya está cancelado.');
+	expect(reasonOf('Ver en Despachos')).toBe('El pedido se canceló antes de salir.');
+	expect(menu).toMatch(/<a[^>]*href="\/pedidos\/\d+\/historial"/);
+	expect(menu).toContain('Copiar enlace del cliente');
+	expect(menu).not.toMatch(/<button[^>]*disabled[^>]*>[\s\S]*?Copiar enlace/);
+});
+
+test('a completed pedido greys «Editar» for Ventas with the late-edit reason', async () => {
+	const id = await newOrder({ status: 'COMPLETED' });
+	const menu = menuOf(withoutComments(await detailAt(id, '', SALES)));
+	expect(menu).toMatch(/Un pedido en recogida o completado solo lo editan Gerente o Admin\./);
 });
 
 test('each payment links to its movement in Caja for every Caja reader, with no «Imprimir recibo»', async () => {

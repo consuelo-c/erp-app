@@ -5,6 +5,7 @@
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { allowedAction } from '$lib/allows';
 	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -24,7 +25,7 @@
 		RESPONSIBLE_PARTY_LABELS,
 		RETURN_METHOD_LABELS
 	} from '$lib/labels';
-	import { discountLabel, isCancelledOnItsWay, sortLinesByName } from '$lib/orders';
+	import { discountLabel, sortLinesByName } from '$lib/orders';
 	import type { Incident, ResponsibleParty } from '$lib/server/services/incidents';
 	import type { Carrier } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
@@ -47,10 +48,7 @@
 		)
 	);
 
-	const canRecordPayment = $derived(0 < data.paymentConcepts.length);
-	const canEdit = $derived(null === order.allows.edit);
-	const canExtend = $derived(null === order.allows.extend);
-	const canCancel = $derived(null === order.allows.cancel);
+	const allows = $derived(order.allows);
 	const isPickupElsewhere = $derived(
 		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
 	);
@@ -127,43 +125,58 @@
 			href: resolve('/(app)/pedidos/[id]/impresion', { id })
 		},
 		{ label: 'Historial', icon: 'file', href: resolve('/(app)/pedidos/[id]/historial', { id }) },
-		!!data.publicToken && {
-			label: 'Copiar enlace del cliente',
-			icon: 'copy',
-			onclick: () => data.publicToken && copyClientLink(data.publicToken)
-		},
-		('CANCELLED' !== order.status || isCancelledOnItsWay(order.cancellation)) && {
-			label: 'Ver en Despachos',
-			icon: 'truck',
-			href: resolve('/(app)/despachos/[id]', { id })
-		},
-		canEdit && {
-			label: 'Editar',
-			icon: 'edit',
-			href: resolve('/(app)/pedidos/[id]/editar', { id })
-		},
-		canExtend && {
-			label: 'Crear extensión',
-			icon: 'calendar-plus',
-			href: resolve('/(app)/pedidos/[id]/extension', { id })
-		},
+		!!data.publicToken &&
+			allowedAction(
+				{
+					label: 'Copiar enlace del cliente',
+					icon: 'copy',
+					onclick: () => data.publicToken && copyClientLink(data.publicToken)
+				},
+				allows.clientLink
+			),
+		allowedAction(
+			{
+				label: 'Ver en Despachos',
+				icon: 'truck',
+				href: resolve('/(app)/despachos/[id]', { id })
+			},
+			allows.despachos
+		),
+		allowedAction(
+			{ label: 'Editar', icon: 'edit', href: resolve('/(app)/pedidos/[id]/editar', { id }) },
+			allows.edit
+		),
+		allowedAction(
+			{
+				label: 'Crear extensión',
+				icon: 'calendar-plus',
+				href: resolve('/(app)/pedidos/[id]/extension', { id })
+			},
+			allows.extend
+		),
 		{
 			label: 'Cotizar de nuevo',
 			icon: 'repeat',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?pedido=${id}`
 		},
-		canRecordPayment && {
-			label: 'Registrar pago',
-			icon: 'wallet',
-			href: resolve('/(app)/pedidos/[id]/pago', { id })
-		},
-		data.canIssueReceivable && {
-			label: 'Emitir cuenta de cobro',
-			icon: 'receipt',
-			href: `${resolve('/(app)/cuentas-de-cobro/nueva')}?pedido=${id}`
-		},
+		allowedAction(
+			{
+				label: 'Registrar pago',
+				icon: 'wallet',
+				href: resolve('/(app)/pedidos/[id]/pago', { id })
+			},
+			allows.payment
+		),
+		allowedAction(
+			{
+				label: 'Emitir cuenta de cobro',
+				icon: 'receipt',
+				href: `${resolve('/(app)/cuentas-de-cobro/nueva')}?pedido=${id}`
+			},
+			allows.receivable
+		),
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
-		canCancel && { label: 'Cancelar pedido', icon: 'ban', onclick: startCancel }
+		allowedAction({ label: 'Cancelar pedido', icon: 'ban', onclick: startCancel }, allows.cancel)
 	]);
 
 	function closeOnSuccess(close: () => void): SubmitFunction {
@@ -411,7 +424,7 @@
 	{/if}
 </Screen>
 
-{#if canCancel}
+{#if null === allows.cancel}
 	<Modal
 		bind:open={isCancelOpen}
 		title="Cancelar pedido #{order.id}"
