@@ -808,6 +808,24 @@ test('a cuenta whose orders are all cancelled reads «Anulada» and takes no pay
 	expect(refused).toMatchObject({ ok: false, message: 'Esta cuenta de cobro está anulada.' });
 });
 
+test("a cuenta's detail allows its payment with the refusal the payment write gives", async () => {
+	const { id, first, second } = await billedPair();
+	expect((await detailOf(id)).allows).toEqual({ payment: null });
+	await paid(id);
+	const settled = 'Esta cuenta de cobro ya está pagada.';
+	expect((await detailOf(id)).allows).toEqual({ payment: settled });
+	expect(await recordReceivablePayment(db, typedPayment(id), MANAGER)).toMatchObject({
+		message: settled
+	});
+	await cancel(first);
+	await cancel(second);
+	const voided = 'Esta cuenta de cobro está anulada.';
+	expect((await detailOf(id)).allows).toEqual({ payment: voided });
+	expect(await recordReceivablePayment(db, typedPayment(id), MANAGER)).toMatchObject({
+		message: voided
+	});
+});
+
 test('the printout leaves a cancelled order out, and an «Anulada» cuenta prints none', async () => {
 	const { id, first, second } = await billedPair();
 	await cancel(second);

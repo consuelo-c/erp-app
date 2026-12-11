@@ -71,3 +71,18 @@ test('each payment links to its movement in Caja for every Caja reader, with no 
 	expect(plain).not.toContain(`/caja/${paymentId}`);
 	expect(plain).toContain('$40.000');
 });
+
+test('a paid cuenta greys «Registrar pago» with its reason, still in the «…»', async () => {
+	const id = await fixture.receivable([orderId]);
+	const payment = {
+		id: String(id),
+		payment_method: 'CASH',
+		amount: '100.000',
+		movement_date: getTodaysDate()
+	};
+	await recordReceivablePayment(fixture.db, payment, SALES);
+	const menu = menuOf((await detailOf(id)).body);
+	expect(menu).toMatch(
+		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar pago[\s\S]*?<small[^>]*>Esta cuenta de cobro ya está pagada\.<\/small>/
+	);
+});

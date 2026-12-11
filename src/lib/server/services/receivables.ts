@@ -290,20 +290,25 @@ async function findShares(db: D1Database, receivableId: number): Promise<Share[]
 	return results;
 }
 
-function paymentRefusal(shares: Share[], typedAmount: string): Refusal | null {
+function settlementRefusal(shares: Share[]): string | null {
 	if (0 === shares.length) {
-		return messageRefusal('Esta cuenta de cobro está anulada.');
+		return 'Esta cuenta de cobro está anulada.';
 	}
 	const overpaid = shares.find(({ amount }) => amount < 0);
 	if (undefined !== overpaid) {
-		return messageRefusal(
-			`El pedido #${overpaid.orderId} quedó pagado de más: corrígelo antes de pagar la cuenta.`
-		);
+		return `El pedido #${overpaid.orderId} quedó pagado de más: corrígelo antes de pagar la cuenta.`;
+	}
+	return 0 === shares.reduce((sum, { amount }) => sum + amount, 0)
+		? 'Esta cuenta de cobro ya está pagada.'
+		: null;
+}
+
+function paymentRefusal(shares: Share[], typedAmount: string): Refusal | null {
+	const settled = settlementRefusal(shares);
+	if (null !== settled) {
+		return messageRefusal(settled);
 	}
 	const balance = shares.reduce((sum, { amount }) => sum + amount, 0);
-	if (0 === balance) {
-		return messageRefusal('Esta cuenta de cobro ya está pagada.');
-	}
 	if (parsePesos(typedAmount) === balance) {
 		return null;
 	}
@@ -381,6 +386,7 @@ export type ReceivableDetail = {
 	paid: number;
 	balance: number;
 	isVoid: boolean;
+	allows: { payment: string | null };
 };
 
 type ClientRow = {
@@ -452,7 +458,7 @@ function toClient(row: ClientRow): ReceivableClient {
 	};
 }
 
-function toDetail(row: DetailRow): Omit<ReceivableDetail, 'orders' | 'payments'> {
+function toDetail(row: DetailRow): Omit<ReceivableDetail, 'orders' | 'payments' | 'allows'> {
 	const attributes = receivableAttributesSchema.parse(JSON.parse(row.attributes));
 	return {
 		id: row.id,
@@ -476,15 +482,17 @@ export async function getReceivableDetail(
 	if (!parsedId.success) {
 		return null;
 	}
-	const [row, orders, payments] = await Promise.all([
+	const [row, orders, payments, shares] = await Promise.all([
 		findDetailRow(db, parsedId.data),
 		findOrders(db, parsedId.data),
-		findPayments(db, parsedId.data)
+		findPayments(db, parsedId.data),
+		findShares(db, parsedId.data)
 	]);
 	if (null === row) {
 		return null;
 	}
-	return { ...toDetail(row), orders, payments };
+	const allows = { payment: settlementRefusal(shares) };
+	return { ...toDetail(row), orders, payments, allows };
 }
 
 export type PrintedOrder = {
