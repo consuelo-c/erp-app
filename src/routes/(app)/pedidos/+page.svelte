@@ -29,7 +29,8 @@
 		B: 'small outlined, title row',
 		C: 'small yellow, title row',
 		D: 'round + on phone, label on desktop',
-		E: 'text link + menu'
+		E: 'text link + menu',
+		F: 'D on every width, 60% yellow, 20ch max'
 	};
 	/* eslint-enable id-length */
 	const SEARCHES = {
@@ -37,7 +38,8 @@
 		'2': 'green outline',
 		'3': 'green tint fill',
 		'4': 'yellow outline',
-		'5': 'ink 2px outline'
+		'5': 'ink 2px outline',
+		'6': 'green outline; yellow fill + green outline when changed'
 	};
 	function readParameter(name: string, fallback: string): string {
 		try {
@@ -101,6 +103,10 @@
 					</a>
 				{:else if 'D' === variant}
 					<a class="proto-d" href={resolve('/cotizaciones/nueva')} aria-label="Nueva cotización">
+						<Icon name="plus" /><span>Nueva cotización</span>
+					</a>
+				{:else if 'F' === variant}
+					<a class="proto-f" href={resolve('/cotizaciones/nueva')}>
 						<Icon name="plus" /><span>Nueva cotización</span>
 					</a>
 				{:else if 'E' === variant}
@@ -304,6 +310,43 @@
 		padding: var(--space-3) 0;
 		text-decoration: underline;
 		text-underline-offset: 0.25em;
+	}
+
+	.proto-f {
+		display: inline-flex;
+		gap: var(--space-3);
+		align-items: center;
+		max-width: 100%;
+		height: 2.25rem;
+		padding: 0 var(--space-6);
+		font: var(--weight-semibold) var(--text-sm) / 1.2 var(--font-sans);
+		color: var(--action-primary-fg);
+		text-decoration: none;
+		background: color-mix(in srgb, var(--action-primary-bg) 60%, transparent);
+		border-radius: var(--radius-input);
+	}
+
+	.proto-f span {
+		max-width: 20ch;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.proto-f :global(svg) {
+		flex: none;
+		width: 1.1em;
+		height: 1.1em;
+	}
+
+	.proto-search-6 :global(.search-form__submit) {
+		color: var(--success-fg) !important;
+		border: var(--border-w-strong) solid var(--success-fg) !important;
+	}
+
+	.proto-search-6 :global(.search-form__submit--changed) {
+		color: var(--action-primary-fg) !important;
+		background: var(--action-primary-bg) !important;
 	}
 
 	.proto-search-2 :global(.search-form__submit:not(.search-form__submit--changed)) {
