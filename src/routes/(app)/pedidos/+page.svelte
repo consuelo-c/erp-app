@@ -10,6 +10,7 @@
 	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
+	import ListAction from '$lib/components/ListAction.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatLongDay } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
@@ -55,7 +56,12 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Pedidos" />
+		<ScreenHeader title="Pedidos">
+			{#snippet actions()}
+				<ListAction label="Nueva cotización" href={resolve('/cotizaciones/nueva')} />
+			{/snippet}
+		</ScreenHeader>
+		<p class="meta origin">Un pedido se crea al convertir una cotización.</p>
 	{/snippet}
 
 	{#if isEmpty}
@@ -156,12 +162,6 @@
 			</div>
 		{/if}
 	{/if}
-
-	<div class="screen__action">
-		<p class="meta origin">Un pedido se crea al convertir una cotización.</p>
-		<Button variant="secondary" href={resolve('/cotizaciones')}>Ver cotizaciones</Button>
-		<Button href={resolve('/cotizaciones/nueva')}>Nueva cotización</Button>
-	</div>
 </Screen>
 
 <style>
@@ -258,6 +258,14 @@
 		content: '';
 	}
 
+	.origin {
+		padding-inline: max(
+			var(--screen-pad-x),
+			calc((100% - var(--content-max-w)) / 2 + var(--screen-pad-x))
+		);
+		margin: calc(-1 * var(--space-4)) 0 var(--space-6);
+	}
+
 	@container (width >= 1024px) {
 		.phone-only {
 			display: none;
@@ -269,10 +277,6 @@
 
 		.table.desktop-only {
 			display: table;
-		}
-
-		.origin {
-			margin-right: auto;
 		}
 	}
 </style>

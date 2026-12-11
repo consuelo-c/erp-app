@@ -6,6 +6,7 @@ import ActionMenu from './ActionMenu.svelte';
 import Button from './Button.svelte';
 import Choice from './Choice.svelte';
 import Field from './Field.svelte';
+import ListAction from './ListAction.svelte';
 import ListSearchForm from './ListSearchForm.svelte';
 import { getMenu } from '$lib/navigation';
 import { withoutComments } from '$lib/test-html';
@@ -244,4 +245,38 @@ test('AccordionMenu with no current page opens no parent and renders no link', (
 	expect(getButtons(body)).toHaveLength(menu.length);
 	expect(body).not.toContain('aria-expanded="true"');
 	expect(getLinkHrefs(body)).toEqual([]);
+});
+
+test('ListAction: a link with a plus icon and its label, no «…» without extra actions', () => {
+	const { body } = render(ListAction, { props: { label: 'Nuevo login', href: '/logins/nuevo' } });
+	expect(body).toMatch(/<a class="list-action[^>]*href="\/logins\/nuevo"/);
+	expect(body).toContain('#plus');
+	expect(body).toContain('Nuevo login');
+	expect(body).not.toContain('Más acciones');
+});
+
+test('ListAction: without href it is a button', () => {
+	const { body } = render(ListAction, { props: { label: 'Nueva etiqueta', onclick: () => {} } });
+	expect(body).toMatch(/<button type="button" class="list-action/);
+});
+
+test('ListAction: the label sits in its own span that CSS ellipsizes at 20 characters', () => {
+	const { body } = render(ListAction, {
+		props: { label: 'Una etiqueta larguísima aquí', href: '/x' }
+	});
+	expect(body).toMatch(
+		/<span class="list-action__label[^"]*">Una etiqueta larguísima aquí<\/span>/
+	);
+});
+
+test('ListAction: extra actions go in the «…» menu beside the button', () => {
+	const { body } = render(ListAction, {
+		props: {
+			label: 'Nuevo',
+			href: '/x',
+			more: [{ label: 'Ver todo', icon: 'file', href: '/todo' }]
+		}
+	});
+	expect(body).toContain('Más acciones');
+	expect(body).toContain('Ver todo');
 });

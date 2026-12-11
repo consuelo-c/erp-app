@@ -38,3 +38,9 @@ test('one GET form: the labelled text and Etiqueta, «Buscar» last, no search a
 	expect(html).toMatch(/name="texto"[^>]*value="restrepo"/);
 	expect(html).not.toMatch(/class="search"/);
 });
+
+test('«Nuevo contacto» sits in the header, none at the bottom', () => {
+	const html = listOf({ search: '', page: 1 });
+	expect(html).toMatch(/class="list-action[^"]*" href="\/contactos\/nuevo"/);
+	expect(html).not.toContain('screen__action');
+});

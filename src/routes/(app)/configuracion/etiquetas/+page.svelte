@@ -7,6 +7,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
+	import ListAction from '$lib/components/ListAction.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { BANNED, contactCountText, deleteLabelText } from '$lib/contact-labels';
@@ -64,7 +65,13 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Etiquetas" />
+		<ScreenHeader title="Etiquetas">
+			{#snippet actions()}
+				{#if !adding}
+					<ListAction label="Nueva etiqueta" onclick={startAdding} />
+				{/if}
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	<UnsavedChangesGuard form="label" />
@@ -157,11 +164,6 @@
 	</ul>
 
 	<p class="note labels__note">Cada cambio queda registrado con tu usuario.</p>
-	{#if !adding}
-		<div class="screen__action">
-			<Button type="button" onclick={startAdding}>Nueva etiqueta</Button>
-		</div>
-	{/if}
 </Screen>
 
 {#if deleting}

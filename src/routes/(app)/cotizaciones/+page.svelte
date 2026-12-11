@@ -9,6 +9,7 @@
 	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Screen from '$lib/components/Screen.svelte';
+	import ListAction from '$lib/components/ListAction.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatLongDay } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
@@ -40,10 +41,6 @@
 	<title>Cotizaciones · Banquetes Consuelo C</title>
 </svelte:head>
 
-{#snippet newQuote(inline: boolean)}
-	<Button href={resolve('/cotizaciones/nueva')} {inline}>Nueva cotización</Button>
-{/snippet}
-
 {#snippet badge(quote: QuoteSummary)}
 	<span class="badges">
 		<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
@@ -53,7 +50,11 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Cotizaciones" />
+		<ScreenHeader title="Cotizaciones">
+			{#snippet actions()}
+				<ListAction label="Nueva cotización" href={resolve('/cotizaciones/nueva')} />
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	{#if !data.hasQuotes}
@@ -159,8 +160,6 @@
 			</div>
 		{/if}
 	{/if}
-
-	<div class="screen__action">{@render newQuote(false)}</div>
 </Screen>
 
 <style>
