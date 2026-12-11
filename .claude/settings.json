@@ -73,7 +73,6 @@
 			"Edit(/.claude/hooks/**)",
 			"Edit(../erp-planning/**)"
 		],
-		"defaultMode": "default",
 		"additionalDirectories": ["../branding"]
 	},
 	"enabledPlugins": {
