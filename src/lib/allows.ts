@@ -1,6 +1,7 @@
 import type { MenuAction } from '$lib/components/ActionMenu.svelte';
 
 export const ROLE_REFUSED = 'Tu rol no permite hacerlo';
+export const OFFLINE_REASON = 'Sin conexión.';
 
 /**
  * An «…» item from an `allows` entry: a role refusal hides it, a state reason greys it with the

@@ -10,6 +10,7 @@ import Page from './+page.svelte';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/despachos/1') } }));
 vi.mock('$app/state', () => state);
+vi.mock('svelte/reactivity/window', () => ({ online: { current: true } }));
 
 const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };
 const BALANCE_NOTE = 'Saldo pendiente. No impide entregar.';
@@ -152,7 +153,7 @@ function postTo(
 }
 
 test.each([WAREHOUSE, DRIVER])(
-	'«Notas internas» is the last section above «Marcar como …», and «Agregar nota» adds to it',
+	'«Notas internas» is the last section, and «Agregar nota» adds to it',
 	async (actor) => {
 		const id = await newOrder();
 		expect(await postTo('agregarNota', actor, { id, text: 'Faltan copas' })).toEqual({
@@ -164,7 +165,7 @@ test.each([WAREHOUSE, DRIVER])(
 		expect(html).toContain('Faltan copas');
 		const thread = html.indexOf('Notas internas');
 		expect(html.lastIndexOf('section-title')).toBe(thread - 'section-title">'.length);
-		expect(html.indexOf('Marcar como')).toBeGreaterThan(thread);
+		expect(html).not.toContain('screen__action');
 	}
 );
 
@@ -197,7 +198,9 @@ test('the phone’s copy shows the thread, with «Agregar nota» and «Cambiar»
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
 	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
 	expect(body).toContain('Faltan copas');
-	expect(body).toMatch(/<button[^>]*disabled[^>]*>\s*<svg[^]*?<\/svg>\s*Agregar nota/);
+	expect(body).toMatch(
+		/<button[^>]*disabled[^>]*>\s*<svg[^]*?<\/svg>\s*(<span[^>]*>)?\s*Agregar nota/
+	);
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>\s*Cambiar/);
 });
 
@@ -235,4 +238,64 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» over it
 	expect(body).toMatch(
 		/<li class="detail-list__row--plain[^"]*"><label[^>]*><input[^>]*\/> <span[^>]*>Árbol/
 	);
+});
+
+const MENU = [
+	'Marcar como',
+	'Registrar pago',
+	'Reportar novedad',
+	'Agregar nota',
+	'Imprimir pedido',
+	'Historial'
+];
+
+function positions(html: string, labels: string[]): number[] {
+	return labels.map((label) => html.indexOf(label));
+}
+
+test('«Marcar como …» is the first «…» item, with no big button, and the menu keeps its order', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const html = withoutComments(await detailAt(id));
+	expect(html).toContain('Marcar como En ruta de recogida');
+	expect(html).not.toContain('screen__action');
+	const at = positions(html, MENU);
+	expect(at.every((position) => 0 <= position)).toBe(true);
+	expect(at).toEqual([...at].sort((first, second) => first - second));
+});
+
+test.each([
+	['COMPLETED', 'El pedido ya está completado.'],
+	['CANCELLED', 'El pedido está cancelado.']
+])('a %s order reads «Cambiar estado», greyed with its reason', async (status, reason) => {
+	const html = withoutComments(await detailAt(await newOrder({ status })));
+	expect(html).not.toContain('Marcar como');
+	expect(html).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cambiar estado[^]*?<\/button>/);
+	expect(html).toContain(reason);
+});
+
+test('state reasons grey «Registrar pago» and «Reportar novedad» in place', async () => {
+	const html = withoutComments(await detailAt(await newOrder({ status: 'CONFIRMED' })));
+	expect(html).toContain(
+		'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.'
+	);
+	expect(html).toContain(
+		'Se reporta solo con el pedido entregado, en ruta de recogida o completado.'
+	);
+});
+
+test('without signal every «…» item is greyed with «Sin conexión.», and the banner names the menu', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const order = await getOrderDetail(db, id, DRIVER);
+	const data = {
+		order,
+		incidents: null,
+		paymentConcepts: null,
+		allows: null,
+		capturedAt: 1793020440
+	};
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	expect(body).toContain('Las acciones del menú «…» necesitan señal.');
+	expect(body.match(/Sin conexión\./g)?.length).toBeGreaterThanOrEqual(5);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Marcar como En ruta de recogida/);
 });

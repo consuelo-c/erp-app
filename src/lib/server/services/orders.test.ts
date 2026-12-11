@@ -16,6 +16,7 @@ import {
 	createExtension,
 	deliveryAttributesSchema,
 	getAvailability,
+	getDespachosAllows,
 	getDespachosPaymentEntry,
 	getOrder,
 	getOrderBilling,
@@ -3303,4 +3304,56 @@ test('the details of several orders read in as many statements as one, each as i
 	expect(details.get(parent)?.payments).toHaveLength(2);
 	expect(details.get(cancelled)?.cancellation).not.toBeNull();
 	expect(details.get(cancelled)?.notes).toHaveLength(1);
+});
+
+test.each([
+	['COMPLETED', 'El pedido ya está completado.'],
+	['CANCELLED', 'El pedido está cancelado.']
+] satisfies [OrderStatus, string][])(
+	'a %s order greys «Cambiar estado» with the refusal advancing returns',
+	async (status, reason) => {
+		const id = await create({ status });
+		expect(getDespachosAllows(await detail(id), DRIVER).status).toBe(reason);
+		expect(await advanceOrder(db, { id, status: 'DELIVERED' }, DRIVER)).toMatchObject({
+			ok: false,
+			message: reason
+		});
+	}
+);
+
+test('an order with a next status allows «Marcar como …»', async () => {
+	const id = await create({ status: 'PICKED' });
+	expect(getDespachosAllows(await detail(id), DRIVER).status).toBeNull();
+});
+
+test('Despachos greys «Registrar pago» with the refusal the write returns, and hides it from a role that never records', async () => {
+	const early = await create({ status: 'CONFIRMED' });
+	const window =
+		'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.';
+	expect(getDespachosAllows(await detail(early), DRIVER).payment).toBe(window);
+	expect(await recordOrderPayment(db, typedPayment(early), DRIVER)).toMatchObject({
+		ok: false,
+		message: window
+	});
+	expect(getDespachosAllows(await detail(early), WAREHOUSE).payment).toBe(
+		'Tu rol no permite hacerlo'
+	);
+	const road = await create({ status: 'DELIVERED' });
+	expect(getDespachosAllows(await detail(road), DRIVER).payment).toBeNull();
+	const receivableId = await bill(road);
+	const billed = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
+	expect(getDespachosAllows(await detail(road), DRIVER).payment).toBe(billed);
+	expect(await recordOrderPayment(db, typedPayment(road), DRIVER)).toMatchObject({
+		ok: false,
+		message: billed
+	});
+});
+
+test('Despachos greys «Reportar novedad» with the refusal reporting returns', async () => {
+	const early = await create({ status: 'CONFIRMED' });
+	const reason = 'Se reporta solo con el pedido entregado, en ruta de recogida o completado.';
+	expect(getDespachosAllows(await detail(early), DRIVER).incident).toBe(reason);
+	expect(await reportLost(early)).toMatchObject({ ok: false, message: reason });
+	const delivered = await create({ status: 'DELIVERED' });
+	expect(getDespachosAllows(await detail(delivered), DRIVER).incident).toBeNull();
 });

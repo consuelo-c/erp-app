@@ -111,8 +111,8 @@
 	{#if null !== data.capturedAt}
 		<div class="offline">
 			<Notice tone="warning">
-				Sin señal · Datos de las {formatInstantTime(data.capturedAt)}. Para marcar un pedido hace
-				falta señal.
+				Sin señal · Datos de las {formatInstantTime(data.capturedAt)}. Las acciones de cada pedido
+				necesitan señal.
 			</Notice>
 		</div>
 	{/if}
@@ -128,8 +128,10 @@
 		{#if !isToday}
 			<a
 				class="day__today"
-				href="{resolve('/despachos')}?{new URLSearchParams({ fecha: day.today })}">Volver a hoy</a
+				href="{resolve('/despachos')}?{new URLSearchParams({ fecha: day.today })}"
 			>
+				Volver a hoy
+			</a>
 		{/if}
 		<form class="day__picker" method="get">
 			<Input
@@ -215,8 +217,10 @@
 				<br /><button
 					type="button"
 					class="empty__reset"
-					onclick={() => remember(ALL_DISPATCH_FILTERS)}>Mostrar todos</button
+					onclick={() => remember(ALL_DISPATCH_FILTERS)}
 				>
+					Mostrar todos
+				</button>
 			{/if}
 		</p>
 	{/each}
@@ -229,8 +233,10 @@
 		<a
 			class="day__arrow"
 			href="{resolve('/despachos')}?{new URLSearchParams({ fecha: date })}"
-			aria-label={label}>{glyph}</a
+			aria-label={label}
 		>
+			{glyph}
+		</a>
 	{/if}
 {/snippet}
 

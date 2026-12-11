@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isIncidentReportable } from '$lib/orders';
+import { incidentRefusal } from '$lib/orders';
 import { POLICIES } from '$lib/roles';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
@@ -137,8 +137,9 @@ async function checkReport(db: D1Database, report: ReportInput): Promise<Inciden
 	}
 	const cancellation =
 		null === order.cancelled_from ? null : { cancelledFrom: order.cancelled_from };
-	if (!isIncidentReportable({ status: order.status, cancellation })) {
-		return messageRefusal('Una novedad se reporta cuando el pedido ya se entregó.');
+	const refused = incidentRefusal({ status: order.status, cancellation });
+	if (null !== refused) {
+		return messageRefusal(refused);
 	}
 	const lines = orderItemsSchema.parse(JSON.parse(order.order_items));
 	const resolved = resolveItems(report.items, lines);
