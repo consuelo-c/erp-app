@@ -18,7 +18,6 @@ export function franjaOfTime(time: string | null): Franja | null {
 
 export type TripTime = { time: string | null; driver_set?: boolean | undefined };
 
-/** How a trip's time reads everywhere; `isFranja` marks what the driver still has to set. */
 export function readTripTime(trip: TripTime): { text: string; isFranja: boolean } {
 	if (null === trip.time) {
 		return { text: 'Sin hora', isFranja: false };

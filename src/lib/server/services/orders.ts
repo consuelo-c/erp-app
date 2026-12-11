@@ -982,7 +982,6 @@ const PICKUP_RESCHEDULABLE: readonly OrderStatus[] = [
 
 const NO_TRIPS_LEFT = 'Ya no hay viajes por programar.';
 
-/** Which trips «Cambiar fechas y horas» may still change in this status. */
 export function reschedulableTrips(status: OrderStatus): { delivery: boolean; pickup: boolean } {
 	return {
 		delivery: DELIVERY_RESCHEDULABLE.includes(status),
@@ -1054,7 +1053,6 @@ function rescheduleColumns(order: Order, input: Reschedule): { columns: Row } | 
 		: { columns: Object.assign({}, ...columns) };
 }
 
-/** The driver's «Cambiar fechas y horas»: only a trip whose date or time changed is saved, marked. */
 export async function rescheduleTrips(
 	db: D1Database,
 	input: unknown,
@@ -1947,7 +1945,6 @@ function refundStateRefusal(order: PaymentState & { money: MoneyStatement }): st
 	return 0 < order.money.depositToReturn ? null : 'No hay depósito por devolver.';
 }
 
-/** «Registrar lo cobrado»: the same refusal for the menus and for the write. */
 function collectRefusal(
 	order: PaymentState & { money: MoneyStatement },
 	actor: Actor
@@ -2038,7 +2035,6 @@ async function readCollected(
 		: refusal('amount', 'Escribe un valor mayor que cero');
 }
 
-/** «Registrar lo cobrado»: one amount, the Saldo first (Abono), the rest as Depósito. */
 export async function recordCollected(
 	db: D1Database,
 	input: unknown,
@@ -2068,7 +2064,6 @@ export async function recordCollected(
 	return writeCollected(db, { order, method: read.method, note: read.note }, { movements, actor });
 }
 
-/** «Registrar devolución»: one DEPOSIT_REFUND movement, up to the deposit still held. */
 export async function recordDepositRefund(
 	db: D1Database,
 	input: unknown,
@@ -2114,7 +2109,6 @@ function paymentStateReason(order: OrderDetail): string {
 	return ON_THE_ROAD.includes(order.status) ? 'No hay nada por cobrar.' : OFF_THE_ROAD_REFUSAL;
 }
 
-/** What Despachos' «…» may do with the order: `null`, the role refusal or the state reason. */
 export function getDespachosAllows(order: OrderDetail, actor: Actor): DespachosAllows {
 	return {
 		status: finishedRefusal(order.status),

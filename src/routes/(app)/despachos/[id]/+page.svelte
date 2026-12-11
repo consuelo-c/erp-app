@@ -18,7 +18,7 @@
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { readTripTime, type TripTime } from '$lib/franja';
 	import { formatInstant, formatInstantTime, formatLongDay, formatShortDay } from '$lib/datetime';
-	import { allowedAction, OFFLINE_REASON, ROLE_REFUSED } from '$lib/allows';
+	import { allowedAction, OFFLINE_REASON } from '$lib/allows';
 	import { formatBalance, formatPesos, formatReceiptNumber } from '$lib/format';
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, RETURN_METHOD_LABELS } from '$lib/labels';
 	import { lineMark, loadChecklist, saveChecklist } from '$lib/offline';
@@ -52,7 +52,6 @@
 	);
 	const isOffline = $derived(null !== data.capturedAt || !online.current);
 
-	// Without the server's read (the phone's copy) nothing is known of the role: payment stays hidden.
 	const allows = $derived(data.allows);
 
 	function item(action: MenuAction, refusal: string | null): MenuAction | false {
@@ -75,7 +74,7 @@
 				icon: 'clock',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/fechas', { id }))
 			},
-			allows ? allows.reschedule : ROLE_REFUSED
+			allows?.reschedule ?? null
 		),
 		item(
 			{
@@ -83,7 +82,7 @@
 				icon: 'wallet',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/cobrado', { id }))
 			},
-			allows ? allows.collect : ROLE_REFUSED
+			allows?.collect ?? null
 		),
 		item(
 			{
@@ -91,7 +90,7 @@
 				icon: 'wallet',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/devolucion', { id }))
 			},
-			allows ? allows.refund : ROLE_REFUSED
+			allows?.refund ?? null
 		),
 		item(
 			{
@@ -99,7 +98,7 @@
 				icon: 'wallet',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/pago', { id }))
 			},
-			allows ? allows.payment : ROLE_REFUSED
+			allows?.payment ?? null
 		),
 		item(
 			{

@@ -7,7 +7,7 @@ import {
 	type DispatchFilters
 } from './dispatch';
 import type { DispatchDay } from './server/services/dispatch';
-import type { OrderDetail } from './server/services/orders';
+import type { DespachosAllows, OrderDetail } from './server/services/orders';
 import type { ProductsToReady } from './server/services/reports';
 
 export async function fetchJson<T>(
@@ -43,7 +43,8 @@ const dispatchCacheSchema = z.object({
 		z.custom<OrderDetail>(
 			(detail) => 'object' === typeof detail && null !== detail && 'money' in detail
 		)
-	)
+	),
+	allows: z.record(z.string(), z.custom<DespachosAllows>()).optional()
 });
 
 export type DispatchCache = z.infer<typeof dispatchCacheSchema>;
