@@ -13,6 +13,7 @@
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
+	import { mapsHref } from '$lib/maps';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { readTripTime, type TripTime } from '$lib/franja';
@@ -202,10 +203,6 @@
 
 	function tripWhen(date: string, trip: TripTime): string {
 		return `${formatShortDay(date)} · ${readTripTime(trip).text}`;
-	}
-
-	function mapsHref(address: string): string {
-		return `https://www.google.com/maps/search/?api=1&${new URLSearchParams({ query: address })}`;
 	}
 </script>
 

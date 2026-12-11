@@ -5,6 +5,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import ClockField from '$lib/components/ClockField.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -20,6 +21,7 @@
 		toDialTime,
 		typedClockTime
 	} from '$lib/datetime';
+	import { mapsHref } from '$lib/maps';
 	import { formatPesos, formatReceiptNumber, formatSignedPesos } from '$lib/format';
 	import {
 		CASH_CONCEPT_LABELS,
@@ -648,12 +650,24 @@
 							: draft.addressNote || '\u00a0'}
 					>
 						<div class="address" oninput={() => (draft.addressNote = '')}>
-							<Input
-								id="delivery-address"
-								placeholder="Ej. Cra 43A #18-95, El Poblado"
-								aria-invalid={undefined !== errorOf('delivery_attributes.address_1')}
-								bind:value={delivery.address1}
-							/>
+							<div class="address__line">
+								<Input
+									id="delivery-address"
+									placeholder="Ej. Cra 43A #18-95, El Poblado"
+									aria-invalid={undefined !== errorOf('delivery_attributes.address_1')}
+									bind:value={delivery.address1}
+								/>
+								{#if delivery.address1.trim()}
+									<IconButton
+										icon="pin"
+										size="lg"
+										label="Abrir en Google Maps"
+										href={mapsHref(delivery.address1)}
+										target="_blank"
+										rel="noopener"
+									/>
+								{/if}
+							</div>
 							<Input
 								aria-label="Dirección de entrega, segunda línea"
 								placeholder="Ej. Salón Social Torre Verde, piso 2 (opcional)"
@@ -945,6 +959,16 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
+	}
+
+	.address__line {
+		display: flex;
+		gap: var(--space-4);
+		align-items: center;
+	}
+
+	.address__line :global(.input) {
+		flex: 1;
 	}
 
 	.address {

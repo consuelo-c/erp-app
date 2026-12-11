@@ -89,10 +89,10 @@
 {/if}
 
 <div class="answers">
-	<Button href={data.confirmHref} target="_blank" rel="noopener">Confirmar cotización</Button>
 	<Button variant="secondary" href={data.changesHref} target="_blank" rel="noopener">
 		Solicitar cambios
 	</Button>
+	<Button href={data.confirmHref} target="_blank" rel="noopener">Confirmar cotización</Button>
 </div>
 
 {#if data.terms}
@@ -130,8 +130,8 @@
 	}
 
 	.answers {
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
 		gap: var(--space-4);
 		margin-top: var(--space-11);
 	}
@@ -158,10 +158,6 @@
 		.quote-title {
 			margin-top: 44px;
 			font-size: 24px;
-		}
-
-		.answers {
-			flex-direction: row;
 		}
 	}
 </style>
