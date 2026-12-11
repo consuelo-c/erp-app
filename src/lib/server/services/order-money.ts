@@ -150,6 +150,16 @@ export function billedPaymentMessage(receivableId: number): string {
 	return `El pago va en la cuenta de cobro Nº ${receivableId}.`;
 }
 
+export function issueRefusal(order: {
+	status: OrderStatus;
+	receivableId: number | null;
+}): string | null {
+	if (null !== order.receivableId) {
+		return `Este pedido ya está en la cuenta de cobro Nº ${order.receivableId}.`;
+	}
+	return 'CANCELLED' === order.status ? 'Un pedido cancelado no va en una cuenta de cobro.' : null;
+}
+
 const NO_LIMIT = { limit: null, overLimitMessage: null } as const;
 
 function row(kind: MoneyRowKind, label: string, amount: number | null): MoneyRow {

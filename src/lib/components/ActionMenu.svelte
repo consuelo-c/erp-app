@@ -9,6 +9,7 @@
 		reload?: boolean;
 		onclick?: () => void;
 		disabled?: boolean;
+		reason?: string;
 	}
 </script>
 
@@ -40,6 +41,9 @@
 	}
 
 	function choose(action: MenuAction) {
+		if (action.disabled) {
+			return;
+		}
 		isOpen = false;
 		action.onclick?.();
 	}
@@ -83,7 +87,14 @@
 							onclick={() => choose(action)}
 						>
 							<IconComponent name={action.icon} />
-							{action.label}
+							{#if action.disabled && action.reason}
+								<span class="action-menu__text">
+									{action.label}
+									<small class="action-menu__reason">{action.reason}</small>
+								</span>
+							{:else}
+								{action.label}
+							{/if}
 						</button>
 					{/if}
 				</li>
@@ -151,6 +162,17 @@
 	.action-menu__row:disabled {
 		color: var(--text-disabled);
 		cursor: default;
+	}
+
+	.action-menu__text {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.action-menu__reason {
+		max-width: 260px;
+		font-size: var(--text-sm);
+		white-space: normal;
 	}
 
 	.action-menu__row:hover:not(:disabled) {

@@ -9,8 +9,19 @@ import { invalid, messageRefusal, type Refusal, type SaveResult } from '../resul
 import { listWhere, optional, paginate, searchTextSchema } from '../query';
 import { recordReceivableInstallments } from './cash';
 import { contactAttributesSchema, isAutoDocument, searchClause } from './contacts';
-import { BALANCE_DUE_SQL, INSTALLMENT_CONCEPTS_SQL, NET_INSTALLMENTS_SQL } from './order-money';
-import { orderAttributesSchema, toPayment, type OrderPayment, type PaymentRow } from './orders';
+import {
+	BALANCE_DUE_SQL,
+	INSTALLMENT_CONCEPTS_SQL,
+	issueRefusal,
+	NET_INSTALLMENTS_SQL
+} from './order-money';
+import {
+	orderAttributesSchema,
+	toPayment,
+	type OrderPayment,
+	type OrderStatus,
+	type PaymentRow
+} from './orders';
 import { orderItemsSchema, readDiscount, type OrderItem } from './priced-documents';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
@@ -41,10 +52,10 @@ type EligibleOrder = {
 
 type ReceivableRow = { id: number; client_id: number; attributes: string };
 
-const NOT_FOUND: Refusal = messageRefusal('Esa cuenta de cobro no existe');
+const NOT_FOUND: Refusal = messageRefusal('Esa cuenta de cobro no existe.');
 
 const NOT_ELIGIBLE: Refusal = messageRefusal(
-	'Solo se incluyen pedidos de este cliente que no estén cancelados ni en otra cuenta de cobro',
+	'Solo se incluyen pedidos de este cliente que no estén cancelados ni en otra cuenta de cobro.',
 	'orders'
 );
 
@@ -77,6 +88,18 @@ function isEveryOrderEligible(
 	return orderIds.every((id) =>
 		eligible.some((order) => order.id === id && canJoin(order, receivableId))
 	);
+}
+
+async function singleOrderRefusal(db: D1Database, orderIds: number[]): Promise<Refusal> {
+	if (1 !== orderIds.length) {
+		return NOT_ELIGIBLE;
+	}
+	const row = await db
+		.prepare('select status, receivable_id as receivableId from orders where id = ?')
+		.bind(orderIds[0])
+		.first<{ status: OrderStatus; receivableId: number | null }>();
+	const reason = null === row ? null : issueRefusal(row);
+	return null === reason ? NOT_ELIGIBLE : messageRefusal(reason, 'orders');
 }
 
 async function findClientOf(db: D1Database, orderId: number): Promise<number | null> {
@@ -147,7 +170,7 @@ export async function issueReceivable(
 	}
 	const eligible = await findEligibleOrders(db, { clientId, receivableId: null });
 	if (!isEveryOrderEligible(orderIds, eligible, null)) {
-		return NOT_ELIGIBLE;
+		return await singleOrderRefusal(db, orderIds);
 	}
 	const orders = eligible.filter(({ id }) => orderIds.includes(id));
 	const results = await db.batch(issueStatements(db, actor, { clientId, paymentTerms, orders }));

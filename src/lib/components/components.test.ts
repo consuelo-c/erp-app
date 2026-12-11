@@ -93,6 +93,27 @@ test('ActionMenu: a «…» button, each action a row with its icon and full nam
 	expect(html).not.toContain('href="/despachos/1/pago"');
 });
 
+test('ActionMenu: a disabled item with a reason reads it as a second line and never links', () => {
+	const { body } = render(ActionMenu, {
+		props: {
+			actions: [
+				{
+					label: 'Registrar pago',
+					icon: 'wallet',
+					href: '/pedidos/1/pago',
+					disabled: true,
+					reason: 'Este pedido ya está pagado.'
+				}
+			]
+		}
+	});
+	const html = withoutComments(body);
+	expect(html).toMatch(
+		/<button[^>]*disabled[^>]*>[\s\S]*Registrar pago[\s\S]*<small[^>]*>Este pedido ya está pagado\.<\/small>\s*<\/span>\s*<\/button>/
+	);
+	expect(html).not.toContain('href="/pedidos/1/pago"');
+});
+
 test('ActionMenu renders nothing for an empty list', () => {
 	const { body } = render(ActionMenu, { props: { actions: [false] } });
 	expect(withoutComments(body).trim()).toBe('');
