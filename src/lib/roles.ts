@@ -6,6 +6,7 @@ export const POLICIES = {
 	anyLogin: ROLES,
 	orders: ['ADMIN', 'MANAGER', 'SALES'],
 	lateOrderEdits: ['ADMIN', 'MANAGER'],
+	fullClockTimes: ['ADMIN', 'MANAGER'],
 	quotes: ['ADMIN', 'MANAGER', 'SALES'],
 	receivables: ['ADMIN', 'MANAGER', 'SALES'],
 	fullTimeline: ['ADMIN', 'MANAGER', 'SALES'],

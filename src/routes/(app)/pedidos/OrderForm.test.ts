@@ -5,7 +5,8 @@ import OrderForm from './OrderForm.svelte';
 const options = {
 	products: [],
 	transporters: [],
-	company: { name: 'Consuelo C', address: 'Cra. 1' }
+	company: { name: 'Consuelo C', address: 'Cra. 1' },
+	hasFullClock: false
 };
 const AFTER = 'Si es el mismo cliente, ábrelo y edítalo en vez de crear otro.';
 

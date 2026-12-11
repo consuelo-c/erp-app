@@ -28,6 +28,7 @@ const MAX_LATE_DAYS = 4;
 
 type TripFields = {
 	time: string | null;
+	driverSet: boolean;
 	address1: string;
 	address2: string | null;
 	carrier: Carrier | null;
@@ -68,6 +69,7 @@ type Row = {
 function toTripFields(trip: DeliveryAttributes | PickupAttributes): TripFields {
 	return {
 		time: trip.time,
+		driverSet: true === trip.driver_set,
 		address1: trip.address_1,
 		address2: trip.address_2,
 		carrier: trip.carrier

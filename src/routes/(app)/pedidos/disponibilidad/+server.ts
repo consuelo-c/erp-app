@@ -12,9 +12,7 @@ export const GET: RequestHandler = async ({ locals, platform, url }) => {
 	const input = {
 		order_id: params.get('pedido'),
 		delivery_date: params.get('entrega'),
-		pickup_date: params.get('recogida'),
-		delivery_time: params.get('hora_entrega'),
-		pickup_time: params.get('hora_recogida')
+		pickup_date: params.get('recogida')
 	};
 	return json(await checkOrderSchedule(db, input, locals.user));
 };

@@ -8,13 +8,8 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import {
-		addDays,
-		formatClockTime,
-		formatInstantTime,
-		formatLongDay,
-		formatShortDay
-	} from '$lib/datetime';
+	import { readTripTime } from '$lib/franja';
+	import { addDays, formatInstantTime, formatLongDay, formatShortDay } from '$lib/datetime';
 	import {
 		ALL_DISPATCH_FILTERS,
 		DIRECTION_FILTERS,
@@ -86,8 +81,13 @@
 		return 'COMPANY_DELIVERY' === row.method || 'COMPANY_PICKUP' === row.method;
 	}
 
+	function isFranja(row: DispatchRow): boolean {
+		return readTripTime({ time: row.time, driver_set: row.driverSet }).isFranja;
+	}
+
 	function when(row: DispatchRow): string {
-		const time = null === row.time ? null : formatClockTime(row.time);
+		const time =
+			null === row.time ? null : readTripTime({ time: row.time, driver_set: row.driverSet }).text;
 		if (row.isLate) {
 			return `Atrasado · ${formatShortDay(row.date)}${null === time ? '' : `, ${time}`}`;
 		}
@@ -189,7 +189,8 @@
 				class={[
 					'row__when',
 					row.isLate && 'row__when--late',
-					!row.isLate && null === row.time && 'row__when--none'
+					!row.isLate && null === row.time && 'row__when--none',
+					isFranja(row) && 'row__when--franja'
 				]}
 			>
 				{DIRECTION_LABELS[row.direction]} · {when(row)}
@@ -405,6 +406,14 @@
 
 	.row__when--late {
 		color: var(--warning-fg);
+	}
+
+	.row__when--franja {
+		width: fit-content;
+		padding-inline: var(--space-2);
+		color: var(--info-fg);
+		background: var(--info-bg);
+		border-radius: var(--radius-sm);
 	}
 
 	.row__when--none {

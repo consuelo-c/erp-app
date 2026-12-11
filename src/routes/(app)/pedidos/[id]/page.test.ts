@@ -53,7 +53,7 @@ beforeEach(async () => {
 		pickup_date: '2026-08-16',
 		rental_days: 2,
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
-		pickup_attributes: { method: 'COMPANY_PICKUP', time: '09:00', ...address },
+		pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
 		order_items: [{ product_id: product, qty: 10, unit_price: 2500 }],
 		discount_percent: 0,
 		transport_cost: 180000,

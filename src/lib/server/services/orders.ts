@@ -21,7 +21,8 @@ import {
 } from '$lib/orders';
 import { ORDER_STATUS_LABELS } from '$lib/labels';
 import { transportedByOf } from '$lib/quotes';
-import { hasCashTab, POLICIES, type Role } from '$lib/roles';
+import { franjaOfTime } from '$lib/franja';
+import { hasCashTab, holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
 import { describeOrderEdit, type OrderChange } from '../order-changes';
@@ -132,6 +133,7 @@ function tripShape<Methods extends readonly [string, ...string[]]>(methods: Meth
 	return {
 		method: z.enum(methods),
 		time: clockTimeSchema.nullable(),
+		driver_set: z.literal(true).optional(),
 		address_1: textSchema,
 		address_2: textSchema.nullable(),
 		carrier: carrierSchema.nullable()
@@ -381,11 +383,74 @@ function ownColumns(order: OrderInput, resolved: OwnResolved): OwnColumns {
 	};
 }
 
+const FRANJA_MESSAGE = 'Escoge la franja: mañana o tarde';
+const DRIVER_TIME_MESSAGE = 'La hora la puso el conductor; solo cambia si cambias la fecha';
+
+type TimeBasis = { actor: Actor; before: Order | null };
+
+function creation(actor: Actor): TimeBasis {
+	return { actor, before: null };
+}
+
+type TripTime = Pick<Trip, 'time' | 'driver_set'>;
+
+type Slot = {
+	time: string | null;
+	date: string;
+	was: { time: string | null; date: string; isMarked: boolean } | null;
+};
+
+function slotOf(trip: TripInput, date: string, was: { trip: Trip; date: string } | null): Slot {
+	const before = null === was ? null : { ...was, time: was.trip.time };
+	const isMarked = true === was?.trip.driver_set;
+	return { time: trip.time, date, was: before && { ...before, isMarked } };
+}
+
+function isTimeLocked({ date, was }: Slot): boolean {
+	return null !== was && was.isMarked && was.date === date;
+}
+
+function settleSlot(isFullClock: boolean, slot: Slot): TripTime | string {
+	const mark = true === slot.was?.isMarked ? ({ driver_set: true } as const) : {};
+	if (isFullClock) {
+		return { time: slot.time, ...mark };
+	}
+	if (isTimeLocked(slot)) {
+		return slot.time === slot.was?.time ? { time: slot.time, ...mark } : DRIVER_TIME_MESSAGE;
+	}
+	return null === franjaOfTime(slot.time) ? FRANJA_MESSAGE : { time: slot.time };
+}
+
+function settleTrips(
+	order: OrderInput,
+	{ actor, before }: TimeBasis
+): { delivery: TripTime; pickup: TripTime } | Refusal {
+	const isFullClock = holdsAnyRole(actor.roles, POLICIES.fullClockTimes);
+	const delivery = null === before ? null : { trip: before.delivery, date: before.deliveryDate };
+	const pickup = null === before ? null : { trip: before.pickup, date: before.pickupDate };
+	const deliveryTime = settleSlot(
+		isFullClock,
+		slotOf(order.delivery_attributes, order.delivery_date, delivery)
+	);
+	if ('string' === typeof deliveryTime) {
+		return refusal('delivery_attributes.time', deliveryTime);
+	}
+	const pickupTime = settleSlot(
+		isFullClock,
+		slotOf(order.pickup_attributes, order.pickup_date, pickup)
+	);
+	if ('string' === typeof pickupTime) {
+		return refusal('pickup_attributes.time', pickupTime);
+	}
+	return { delivery: deliveryTime, pickup: pickupTime };
+}
+
 async function resolveTrips(
 	db: D1Database,
 	order: OrderInput,
-	current: Order | null
+	basis: OrderBasis
 ): Promise<{ delivery: Trip; pickup: Trip } | Refusal> {
+	const { current } = basis;
 	const delivery = await resolveTrip(db, order.delivery_attributes, current?.delivery ?? null);
 	if (null === delivery) {
 		return refusal('delivery_attributes.carrier_id', NOT_A_CARRIER);
@@ -394,12 +459,19 @@ async function resolveTrips(
 	if (null === pickup) {
 		return refusal('pickup_attributes.carrier_id', NOT_A_CARRIER);
 	}
-	return { delivery, pickup };
+	const times = settleTrips(order, basis.time);
+	if ('ok' in times) {
+		return times;
+	}
+	return {
+		delivery: { ...delivery, ...times.delivery },
+		pickup: { ...pickup, ...times.pickup }
+	};
 }
 
 type ResolvedOrder = Resolved<Columns>;
 
-type OrderBasis = Omit<Basis, 'current'> & { current: Order | null };
+type OrderBasis = Omit<Basis, 'current'> & { current: Order | null; time: TimeBasis };
 
 async function resolveColumns(
 	db: D1Database,
@@ -408,7 +480,7 @@ async function resolveColumns(
 ): Promise<ResolvedOrder | Refusal> {
 	const resolved = await orders.resolve(db, order, {
 		basis,
-		own: () => resolveTrips(db, order, basis.current)
+		own: () => resolveTrips(db, order, basis)
 	});
 	if ('ok' in resolved) {
 		return resolved;
@@ -482,7 +554,7 @@ export async function convertQuote(
 	if (!order.success) {
 		return invalid(order.error);
 	}
-	const basis = { current: null, frozenItems: quote.items };
+	const basis = { current: null, frozenItems: quote.items, time: creation(actor) };
 	const resolved = await resolveColumns(db, order.data, basis);
 	if ('ok' in resolved) {
 		return resolved;
@@ -675,7 +747,8 @@ async function prepareEdit(
 	if (null !== billing && 'ok' in billing) {
 		return billing;
 	}
-	const resolved = await resolveColumns(db, order, { current, frozenItems: current.items });
+	const time = { actor, before: current };
+	const resolved = await resolveColumns(db, order, { current, frozenItems: current.items, time });
 	if ('ok' in resolved || null === billing) {
 		return resolved;
 	}
@@ -753,10 +826,9 @@ export async function createExtension(
 	if (null !== exceeded) {
 		return exceeded;
 	}
-	const resolved = await resolveColumns(db, parsed.data, {
-		current: { ...original, parentOrderId: original.id },
-		frozenItems: original.items
-	});
+	const current = { ...original, parentOrderId: original.id };
+	const basis = { current, frozenItems: original.items, time: creation(actor) };
+	const resolved = await resolveColumns(db, parsed.data, basis);
 	if ('ok' in resolved) {
 		return resolved;
 	}
@@ -792,53 +864,17 @@ export type TripKind = 'DELIVERY' | 'PICKUP';
 
 export type HolidayWarning = { trip: TripKind; date: string; label: string };
 
-export type ScheduleClash = {
-	trip: TripKind;
-	theirTrip: TripKind;
-	orderId: number;
-	clientName: string;
-	date: string;
-	time: string;
-};
+export type OrderWarnings = { holidays: HolidayWarning[] };
 
-export type OrderWarnings = { holidays: HolidayWarning[]; clashes: ScheduleClash[] };
+const warningsSchema = tripDatesSchema;
 
-const warningsSchema = tripDatesSchema.safeExtend({
-	delivery_time: clockTimeSchema.nullable().default(null),
-	pickup_time: clockTimeSchema.nullable().default(null)
-});
-
-type TripSlot = { trip: TripKind; date: string; time: string | null };
+type TripSlot = { trip: TripKind; date: string };
 
 async function findHolidayWarnings(db: D1Database, slots: TripSlot[]): Promise<HolidayWarning[]> {
 	const { PAYROLL_HOLIDAYS: holidays } = await readSettings(db, ['PAYROLL_HOLIDAYS']);
 	return slots.flatMap(({ trip, date }) =>
 		holidays.filter((holiday) => date === holiday.date).map(({ label }) => ({ trip, date, label }))
 	);
-}
-
-async function findClashes(
-	db: D1Database,
-	slot: TripSlot,
-	orderId: number | null
-): Promise<ScheduleClash[]> {
-	if (null === slot.time) {
-		return [];
-	}
-	const { results } = await db
-		.prepare(
-			`select id as orderId, json_extract(client_attributes, '$.name') as clientName,
-			case when delivery_date = ?1 and json_extract(delivery_attributes, '$.time') = ?2
-				then 'DELIVERY' else 'PICKUP' end as theirTrip
-			from orders where status != 'CANCELLED' and id is not ?3 and (
-				(delivery_date = ?1 and json_extract(delivery_attributes, '$.time') = ?2)
-				or (pickup_date = ?1 and json_extract(pickup_attributes, '$.time') = ?2)
-			) order by id`
-		)
-		.bind(slot.date, slot.time, orderId)
-		.all<Pick<ScheduleClash, 'orderId' | 'clientName' | 'theirTrip'>>();
-	const { trip, date, time } = slot;
-	return results.map((clash) => ({ trip, ...clash, date, time }));
 }
 
 export async function getOrderWarnings(
@@ -854,11 +890,10 @@ type Trips = z.output<typeof warningsSchema>;
 
 async function findWarnings(db: D1Database, trips: Trips): Promise<OrderWarnings> {
 	const slots: TripSlot[] = [
-		{ trip: 'DELIVERY', date: trips.delivery_date, time: trips.delivery_time },
-		{ trip: 'PICKUP', date: trips.pickup_date, time: trips.pickup_time }
+		{ trip: 'DELIVERY', date: trips.delivery_date },
+		{ trip: 'PICKUP', date: trips.pickup_date }
 	];
-	const clashes = await Promise.all(slots.map((slot) => findClashes(db, slot, trips.order_id)));
-	return { holidays: await findHolidayWarnings(db, slots), clashes: clashes.flat() };
+	return { holidays: await findHolidayWarnings(db, slots) };
 }
 
 export type OrderSchedule = { availability: Availability[]; warnings: OrderWarnings };
@@ -1841,6 +1876,7 @@ export type OrderFormOptions = {
 	products: CatalogProduct[];
 	transporters: Transporter[];
 	company: { name: string; address: string };
+	hasFullClock: boolean;
 };
 
 export async function getOrderFormOptions(
@@ -1854,7 +1890,8 @@ export async function getOrderFormOptions(
 		readSettings(db, ['COMPANY_NAME', 'COMPANY_ADDRESS'])
 	]);
 	const company = { name: settings.COMPANY_NAME, address: settings.COMPANY_ADDRESS };
-	return { products, transporters, company };
+	const hasFullClock = holdsAnyRole(actor.roles, POLICIES.fullClockTimes);
+	return { products, transporters, company, hasFullClock };
 }
 
 export type TimelineEntry = {

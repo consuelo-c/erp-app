@@ -1,5 +1,5 @@
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import { createFixture, DRIVER, SALES } from '../db/fixture';
+import { createFixture, DRIVER, MANAGER, SALES } from '../db/fixture';
 import { getDispatchDay } from './dispatch';
 import { createExtension, updateOrder, type OrderStatus } from './orders';
 
@@ -119,8 +119,8 @@ test("an extension is never a delivery: it's a pickup on its own date, named by 
 			delivery_date: TODAY,
 			pickup_date: TODAY,
 			rental_days: 1,
-			delivery_attributes: { method: 'COMPANY_DELIVERY', time: null, ...address },
-			pickup_attributes: { method: 'COMPANY_PICKUP', time: null, ...address },
+			delivery_attributes: { method: 'COMPANY_DELIVERY', time: '08:00', ...address },
+			pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
 			order_items: [{ product_id: CHAIRS, qty: 4, unit_price: 2500 }],
 			transport_cost: 0
 		},
@@ -213,7 +213,7 @@ test('a row says whether its order was modified after staging, both of its rows 
 	};
 	const edited = await create('PICKED', editedTrips);
 	const edit = { ...orderInput(editedTrips), id: edited, rental_days: 3 };
-	expect(await updateOrder(db, edit, SALES)).toEqual({ ok: true, id: edited });
+	expect(await updateOrder(db, edit, MANAGER)).toEqual({ ok: true, id: edited });
 	expect(
 		(await rows()).map((row) => [`${row.direction} ${row.id}`, row.modifiedAfterStaging])
 	).toEqual([

@@ -72,7 +72,7 @@ function designBrief() {
 		pickup_date: '2026-08-16',
 		rental_days: 2,
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
-		pickup_attributes: { method: 'COMPANY_PICKUP', time: '09:00', ...address },
+		pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
 		order_items: [
 			{ product_id: CHAIRS, qty: 120, unit_price: 2500 },
 			{ product_id: TABLES, qty: 12, unit_price: 12000 },
@@ -94,7 +94,7 @@ function editedBrief() {
 		pickup_attributes: {
 			...address,
 			method: 'EXTERNAL_CARRIER',
-			time: '09:00',
+			time: '08:00',
 			carrier_id: WILSON
 		},
 		order_items: [
@@ -722,51 +722,103 @@ test('a delivery or a pickup on a holiday warns; an event on one shows nothing',
 	expect((await warnings({ event_date: '2026-08-17' })).holidays).toEqual([]);
 });
 
-test("a trip at another order's delivery or pickup date and time clashes; a cancelled one doesn't", async () => {
-	const id = await create();
+test('warnings carry the holidays only; a same-time trip no longer clashes', async () => {
+	await create();
 	const atItsDelivery = {
 		pickup_date: '2026-08-14',
 		pickup_time: '14:00',
 		delivery_date: '2026-08-13'
 	};
-	expect((await getOrderWarnings(db, { ...trips, ...atItsDelivery }, SALES)).clashes).toEqual([
-		{
-			trip: 'PICKUP',
-			theirTrip: 'DELIVERY',
-			orderId: id,
-			clientName: 'Luz Marina Restrepo',
-			date: '2026-08-14',
-			time: '14:00'
-		}
-	]);
-	const atItsPickup = {
-		delivery_date: '2026-08-16',
-		delivery_time: '09:00',
-		pickup_date: '2026-08-18'
-	};
-	expect((await getOrderWarnings(db, { ...trips, ...atItsPickup }, SALES)).clashes).toEqual([
-		{
-			trip: 'DELIVERY',
-			theirTrip: 'PICKUP',
-			orderId: id,
-			clientName: 'Luz Marina Restrepo',
-			date: '2026-08-16',
-			time: '09:00'
-		}
-	]);
-	await cancelOrder(db, { id, reason: 'El cliente aplazó el evento' }, SALES);
-	expect((await getOrderWarnings(db, trips, SALES)).clashes).toEqual([]);
+	const warnings = await getOrderWarnings(db, { ...trips, ...atItsDelivery }, SALES);
+	expect(warnings).toEqual({ holidays: [] });
 });
 
-test('an order never clashes with itself, and a time left empty never clashes', async () => {
+const FRANJA_MESSAGE = 'Escoge la franja: mañana o tarde';
+
+async function saveAs(actor: Actor, id: number | null, fields: Record<string, unknown>) {
+	const brief = { ...order1043, ...fields };
+	if (null === id) {
+		return convert(brief, actor);
+	}
+	return updateOrder(db, { ...brief, id }, actor);
+}
+
+function markPickup(id: number, time: string) {
+	database
+		.prepare(
+			"update orders set pickup_attributes = json_set(pickup_attributes, '$.time', ?, '$.driver_set', json('true')) where id = ?"
+		)
+		.run(time, id);
+}
+
+function pickupOf(id: number) {
+	const row = database.prepare('select pickup_attributes as a from orders where id = ?').get(id);
+	return JSON.parse(String(row?.a));
+}
+
+test('Ventas needs a Franja on each trip: a field refusal on new, edited and converted orders', async () => {
+	const noFranja = { pickup_attributes: { ...order1043.pickup_attributes, time: '09:00' } };
+	expect(await saveAs(SALES, null, noFranja)).toMatchObject({
+		ok: false,
+		errors: { 'pickup_attributes.time': FRANJA_MESSAGE }
+	});
+	const empty = { delivery_attributes: { ...order1043.delivery_attributes, time: null } };
+	expect(await saveAs(SALES, null, empty)).toMatchObject({
+		ok: false,
+		errors: { 'delivery_attributes.time': FRANJA_MESSAGE }
+	});
 	const id = await create();
-	expect((await getOrderWarnings(db, { ...trips, order_id: id }, SALES)).clashes).toEqual([]);
-	const noTimes = { ...trips, delivery_time: null, pickup_time: null };
-	expect((await getOrderWarnings(db, noTimes, SALES)).clashes).toEqual([]);
-	expect((await getOrderWarnings(db, trips, SALES)).clashes).toHaveLength(2);
+	expect(await saveAs(SALES, id, noFranja)).toMatchObject({
+		ok: false,
+		errors: { 'pickup_attributes.time': FRANJA_MESSAGE }
+	});
+	const franjas = {
+		delivery_attributes: { ...order1043.delivery_attributes, time: '08:00' },
+		pickup_attributes: { ...order1043.pickup_attributes, time: '14:00' }
+	};
+	expect(await saveAs(SALES, null, franjas)).toMatchObject({ ok: true });
+	expect(await saveAs(SALES, id, franjas)).toMatchObject({ ok: true });
 });
 
-test('an order saves overbooked, on a holiday and clashing, all at once', async () => {
+test('a marked trip is read-only for Ventas; changing its date clears the mark and asks for a Franja', async () => {
+	const id = await create();
+	markPickup(id, '10:30');
+	const pickup = (fields: object) => ({
+		pickup_attributes: { ...order1043.pickup_attributes, ...fields }
+	});
+	expect(await saveAs(SALES, id, pickup({ time: '10:30' }))).toMatchObject({ ok: true });
+	expect(pickupOf(id)).toMatchObject({ time: '10:30', driver_set: true });
+	expect(await saveAs(SALES, id, pickup({ time: '14:00' }))).toMatchObject({
+		ok: false,
+		errors: { 'pickup_attributes.time': expect.any(String) }
+	});
+	const moved = { pickup_date: '2026-08-17' };
+	expect(await saveAs(SALES, id, { ...moved, ...pickup({ time: '10:30' }) })).toMatchObject({
+		ok: false,
+		errors: { 'pickup_attributes.time': FRANJA_MESSAGE }
+	});
+	expect(await saveAs(SALES, id, { ...moved, ...pickup({ time: '14:00' }) })).toMatchObject({
+		ok: true
+	});
+	expect(pickupOf(id)).toMatchObject({ time: '14:00' });
+	expect(pickupOf(id)).not.toHaveProperty('driver_set');
+});
+
+test('Gerente and Admin save any clock time and leave the mark as it was', async () => {
+	const id = await create();
+	markPickup(id, '10:30');
+	const pickup = { pickup_attributes: { ...order1043.pickup_attributes, time: '11:15' } };
+	for (const actor of [MANAGER, ADMIN]) {
+		expect(await saveAs(actor, id, pickup)).toMatchObject({ ok: true });
+		expect(pickupOf(id)).toMatchObject({ time: '11:15', driver_set: true });
+	}
+	const delivered = { delivery_attributes: { ...order1043.delivery_attributes, time: '07:20' } };
+	expect(await saveAs(MANAGER, id, { ...delivered, ...pickup })).toMatchObject({ ok: true });
+	const row = database.prepare('select delivery_attributes as a from orders where id = ?').get(id);
+	expect(JSON.parse(String(row?.a))).not.toHaveProperty('driver_set');
+});
+
+test('an order saves overbooked and on a holiday, all at once', async () => {
 	await book({ status: 'CONFIRMED', delivery: '2026-08-17', pickup: '2026-08-18', qty: 450 });
 	const lines = [{ product_id: CHAIRS, qty: 100, unit_price: 2500 }];
 	const dates = {
@@ -783,7 +835,6 @@ test('an order saves overbooked, on a holiday and clashing, all at once', async 
 		SALES
 	);
 	expect(warnings.holidays).toHaveLength(1);
-	expect(warnings.clashes).toHaveLength(2);
 	expect((await read(id)).items[0].qty).toBe(100);
 });
 
@@ -1548,11 +1599,10 @@ test('with no product list, availability covers the whole catalog', async () => 
 });
 
 test("the form's live check brings the catalog's availability and the warnings, or nothing for half-typed dates", async () => {
-	const id = await create();
+	await create();
 	const schedule = await checkOrderSchedule(db, { ...trips, pickup_date: '2026-08-17' }, SALES);
 	expect(schedule?.availability).toHaveLength(4);
 	expect(schedule?.warnings.holidays).toEqual([{ trip: 'PICKUP', ...ASSUMPTION }]);
-	expect(schedule?.warnings.clashes.map(({ orderId }) => orderId)).toEqual([id]);
 	expect(await checkOrderSchedule(db, { ...trips, pickup_date: '2026-08' }, SALES)).toBeNull();
 	expect(await checkOrderSchedule(db, { ...trips, pickup_date: '2026-08-01' }, SALES)).toBeNull();
 });

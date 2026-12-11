@@ -43,7 +43,7 @@ const SCHEDULE_FIELDS: Fields<Schedule> = {
 	rental_days: { label: 'Días cobrados', format: orBlank(formatInteger) }
 };
 
-type EditedTrip<Trip> = Trip & { notes?: string | null };
+type EditedTrip<Trip> = Omit<Trip, 'driver_set'> & { notes?: string | null };
 
 const DELIVERY_FIELDS: Fields<EditedTrip<DeliveryAttributes>> = {
 	method: { label: 'Método de entrega', format: (method) => DELIVERY_METHOD_LABELS[method] },

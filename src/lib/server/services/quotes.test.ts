@@ -896,7 +896,7 @@ test('WAREHOUSE and DRIVER get a 403 duplicating', async () => {
 });
 
 function orderInput(overrides: object = {}) {
-	const trip = { address_1: quote1043.address_1, address_2: quote1043.address_2 };
+	const trip = { time: '08:00', address_1: quote1043.address_1, address_2: quote1043.address_2 };
 	return {
 		client_id: LUZ_MARINA,
 		client_name: 'Luz Marina Restrepo',
