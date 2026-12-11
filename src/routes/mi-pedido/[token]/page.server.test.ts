@@ -280,7 +280,12 @@ test("the WhatsApp message carries the page's own URL, from the request's origin
 
 test('the client page never leaks its token, is never indexed and never kept', async () => {
 	const respond = async (routeId: string) => {
-		const event = { cookies: { get: () => undefined }, locals: {}, route: { id: routeId } };
+		const event = {
+			url: new URL('https://app.example.com/mi-pedido/token'),
+			cookies: { get: () => undefined },
+			locals: {},
+			route: { id: routeId }
+		};
 		return handle({ event: event as never, resolve: async () => new Response('') });
 	};
 	const headers = Object.fromEntries((await respond('/mi-pedido/[token]')).headers);

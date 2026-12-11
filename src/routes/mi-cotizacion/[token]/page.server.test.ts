@@ -323,6 +323,7 @@ test("the two buttons and the floating icon carry their messages and the page's 
 
 test('the quote page never leaks its token, is never indexed and never kept', async () => {
 	const event = {
+		url: new URL('https://app.example.com/mi-cotizacion/token'),
 		cookies: { get: () => undefined },
 		locals: {},
 		route: { id: '/mi-cotizacion/[token]' }
