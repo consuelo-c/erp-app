@@ -128,7 +128,7 @@ test('the most specific path is the current page', () => {
 	expect(findCurrentHref(menu, '/caja')).toBe('/caja');
 	expect(findCurrentHref(menu, '/inventario/3')).toBe('/inventario');
 	expect(findCurrentHref(menu, '/configuracion/nomina')).toBe('/configuracion/nomina');
-	expect(findCurrentHref(menu, '/nomina/comprobante')).toBe('/nomina');
+	expect(findCurrentHref(menu, '/nomina/7/comprobante')).toBe('/nomina');
 	expect(findCurrentHref(menu, '/pedidos')).toBe('/pedidos');
 	expect(findCurrentHref(menu, '/pedidos/9')).toBe('/pedidos');
 	expect(findCurrentHref(menu, '/cotizaciones/4')).toBe('/cotizaciones');

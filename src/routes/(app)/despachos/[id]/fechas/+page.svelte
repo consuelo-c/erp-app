@@ -28,7 +28,6 @@
 		return null === time ? empty : toDialTime(time);
 	}
 
-	// Prefilled once from the saved order; the form is the driver's draft from there on.
 	/* svelte-ignore state_referenced_locally */
 	let deliveryDate = $state(order.deliveryDate);
 	/* svelte-ignore state_referenced_locally */

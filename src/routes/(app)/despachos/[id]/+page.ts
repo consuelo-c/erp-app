@@ -31,7 +31,7 @@ export const load: PageLoad = async ({ fetch, params }) => {
 		order,
 		incidents: null,
 		paymentConcepts: null,
-		allows: null,
+		allows: cache.allows?.[params.id] ?? null,
 		capturedAt: cache.capturedAt
 	};
 };

@@ -20,7 +20,6 @@
 		lead: string;
 		closeHref: string;
 		amount: number;
-		/** Only «Registrar lo cobrado» splits its amount: the Saldo and the deposit pending. */
 		owed?: Collected;
 		notesPlaceholder: string;
 		isOffline: boolean;
@@ -29,7 +28,6 @@
 
 	let { title, lead, closeHref, amount, owed, notesPlaceholder, isOffline, form }: Props = $props();
 
-	// Prefilled once from the order; the form is the person's draft from there on.
 	/* svelte-ignore state_referenced_locally */
 	let typed = $state(formatInteger(amount));
 

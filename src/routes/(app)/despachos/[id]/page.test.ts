@@ -3,9 +3,12 @@ import { withoutComments } from '$lib/test-html';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
-import { getOrderDetail } from '$lib/server/services/orders';
+import { getTodaysDate } from '$lib/datetime';
+import { ROLE_REFUSED } from '$lib/allows';
+import { getDespachosAllows, getOrderDetail } from '$lib/server/services/orders';
 import { GET } from './detalle/+server';
 import { actions } from './+page.server';
+import { load } from './+page';
 import Page from './+page.svelte';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/despachos/1') } }));
@@ -384,6 +387,58 @@ test('without signal «Registrar lo cobrado» and «Registrar devolución» read
 			.body
 	);
 	for (const label of ['Registrar lo cobrado', 'Registrar devolución']) {
+		expect(body).toMatch(new RegExp(`<button[^>]*disabled[^>]*>[^]*?${label}[^]*?Sin conexión\\.`));
+	}
+});
+
+const OFFLINE_ITEMS = [
+	'Cambiar fechas y horas',
+	'Registrar lo cobrado',
+	'Registrar devolución',
+	'Registrar pago'
+];
+
+test('the phone’s copy keeps what the role was allowed, and the load hands it to the page', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const order = await getOrderDetail(db, id, DRIVER);
+	const allows = getDespachosAllows(order!, DRIVER);
+	const day = { today: getTodaysDate(), date: getTodaysDate(), rows: [] };
+	const stored = {
+		date: getTodaysDate(),
+		capturedAt: 1793020440,
+		day,
+		details: { [id]: order },
+		allows: { [id]: allows }
+	};
+	vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(stored) });
+	const offline = async () => {
+		throw new Error('offline');
+	};
+	const data = await load({ fetch: offline, params: { id: String(id) } } as never);
+	vi.unstubAllGlobals();
+	expect(data).toMatchObject({ allows, capturedAt: 1793020440 });
+});
+
+test('without signal the items the role gets are greyed with «Sin conexión.» and the others stay hidden', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const order = await getOrderDetail(db, id, DRIVER);
+	const allows = { ...getDespachosAllows(order!, DRIVER), payment: ROLE_REFUSED };
+	const data = { order, incidents: null, paymentConcepts: null, allows, capturedAt: 1793020440 };
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	for (const label of OFFLINE_ITEMS.slice(0, 3)) {
+		expect(body).toMatch(new RegExp(`<button[^>]*disabled[^>]*>[^]*?${label}[^]*?Sin conexión\\.`));
+	}
+	expect(body).not.toContain('Registrar pago');
+});
+
+test('a phone copy without the allows greys the payment items instead of hiding them', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const order = await getOrderDetail(db, id, DRIVER);
+	const data = { order, incidents: null, paymentConcepts: null, allows: null, capturedAt: 1 };
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	for (const label of OFFLINE_ITEMS) {
 		expect(body).toMatch(new RegExp(`<button[^>]*disabled[^>]*>[^]*?${label}[^]*?Sin conexión\\.`));
 	}
 });

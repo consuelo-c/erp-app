@@ -224,7 +224,6 @@ export function incidentRefusal(order: {
 	return isIncidentReportable(order) ? null : INCIDENT_REFUSAL;
 }
 
-/** Why Despachos can't mark the order as anything: it has no next status. */
 export function finishedRefusal(status: OrderStatus): string | null {
 	if ('COMPLETED' === status) {
 		return 'El pedido ya está completado.';

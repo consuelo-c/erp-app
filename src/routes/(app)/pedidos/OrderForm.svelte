@@ -596,7 +596,7 @@
 					</Field>
 					{#if options.hasFullClock}
 						<ClockField
-							legend="Hora (opcional)"
+							legend="Hora"
 							prefix="delivery-"
 							optional
 							placeholder={null}
@@ -688,7 +688,7 @@
 					</Field>
 					{#if options.hasFullClock}
 						<ClockField
-							legend="Hora (opcional)"
+							legend="Hora"
 							prefix="pickup-"
 							optional
 							placeholder={null}
