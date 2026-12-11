@@ -34,16 +34,8 @@ SvelteKit app for Banquetes Consuelo C, a party rental business in Medellín, de
 
 ## Stack
 
-- SvelteKit 2 + Svelte 5, TypeScript, `adapter-cloudflare` (Workers), configured in `vite.config.ts`
 - D1 (binding `DB`) and R2 (binding `BUCKET`), declared in `wrangler.jsonc`. A single environment: `main` is production
 - Drizzle is only used to generate migrations (`src/lib/server/db/schema.ts` → `migrations/`); they are applied with `wrangler d1 migrations apply`
-- Vitest (unit, node), ESLint, Prettier, Stylelint; husky runs gitleaks, lint-staged and commitlint
-
-## Commands
-
-Most commands are [`package.json`](package.json) scripts, run with `npm run <command>`. Dependencies only enter through `npm install` / `npm install -D`, never by editing `package.json`.
-
-Claude runs `test`, `lint`, `typecheck` and `db:generate`; the developer runs every other one.
 
 ## Folder structure
 
