@@ -70,6 +70,14 @@
 		),
 		item(
 			{
+				label: 'Cambiar fechas y horas',
+				icon: 'clock',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/fechas', { id }))
+			},
+			allows ? allows.reschedule : ROLE_REFUSED
+		),
+		item(
+			{
 				label: 'Registrar pago',
 				icon: 'wallet',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/pago', { id }))

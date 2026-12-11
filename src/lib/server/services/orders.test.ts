@@ -33,6 +33,7 @@ import {
 	ORDERS_PAGE_SIZE,
 	offeredPaymentConcepts,
 	recordOrderPayment,
+	rescheduleTrips,
 	updateOrder,
 	type OrderAllows,
 	type OrderStatus
@@ -3406,4 +3407,151 @@ test('Despachos greys «Reportar novedad» with the refusal reporting returns', 
 	expect(await reportLost(early)).toMatchObject({ ok: false, message: reason });
 	const delivered = await create({ status: 'DELIVERED' });
 	expect(getDespachosAllows(await detail(delivered), DRIVER).incident).toBeNull();
+});
+
+const NO_CHANGE = 'No cambiaste nada';
+const DELIVERY_LOCKED = 'La entrega ya no se puede reprogramar.';
+const PICKUP_LOCKED = 'La recogida ya no se puede reprogramar.';
+
+function tripsOf(id: number) {
+	const row = database
+		.prepare(
+			'select delivery_date, pickup_date, delivery_attributes as d, pickup_attributes as p from orders where id = ?'
+		)
+		.get(id);
+	return {
+		deliveryDate: row?.delivery_date,
+		pickupDate: row?.pickup_date,
+		delivery: JSON.parse(String(row?.d)),
+		pickup: JSON.parse(String(row?.p))
+	};
+}
+
+test('rescheduling saves only the trip the driver changed and marks it, the other keeps its franja', async () => {
+	const id = await create();
+	const result = await rescheduleTrips(
+		db,
+		{
+			id,
+			delivery_date: '2026-08-14',
+			delivery_time: '14:00',
+			pickup_date: '2026-08-16',
+			pickup_time: '10:30'
+		},
+		DRIVER
+	);
+	expect(result).toEqual({ ok: true, id });
+	const trips = tripsOf(id);
+	expect(trips.pickup).toMatchObject({ time: '10:30', driver_set: true });
+	expect(trips.delivery).toMatchObject({ time: '14:00' });
+	expect(trips.delivery).not.toHaveProperty('driver_set');
+});
+
+test('a date change alone marks the trip, and Gerente marks it too', async () => {
+	const id = await create();
+	await rescheduleTrips(db, { id, delivery_date: '2026-08-13', delivery_time: '14:00' }, MANAGER);
+	const trips = tripsOf(id);
+	expect(trips.deliveryDate).toBe('2026-08-13');
+	expect(trips.delivery).toMatchObject({ time: '14:00', driver_set: true });
+	expect(trips.pickupDate).toBe('2026-08-16');
+});
+
+test.each([
+	[{}],
+	[
+		{
+			delivery_date: '2026-08-14',
+			delivery_time: '14:00',
+			pickup_date: '2026-08-16',
+			pickup_time: '08:00'
+		}
+	]
+])('saving without a change is refused with «No cambiaste nada»', async (fields) => {
+	const id = await create();
+	expect(await rescheduleTrips(db, { id, ...fields }, DRIVER)).toMatchObject({
+		ok: false,
+		message: NO_CHANGE
+	});
+	expect(orderEvents().filter(({ action }) => 'EDITED' === action)).toHaveLength(0);
+});
+
+test('a changed trip needs its time', async () => {
+	const id = await create();
+	expect(
+		await rescheduleTrips(db, { id, pickup_date: '2026-08-17', pickup_time: null }, DRIVER)
+	).toMatchObject({ ok: false, errors: { pickup_time: 'Escribe la hora' } });
+});
+
+test.each([
+	['CONFIRMED', true, true],
+	['PICKED', true, true],
+	['OUT_FOR_DELIVERY', false, true],
+	['DELIVERED', false, true],
+	['OUT_FOR_PICKUP', false, true],
+	['COMPLETED', false, false]
+] satisfies [OrderStatus, boolean, boolean][])(
+	'a %s order lets the delivery change: %s, the pickup: %s',
+	async (status, isDeliveryOpen, isPickupOpen) => {
+		const id = await create({ status });
+		const delivery = await rescheduleTrips(
+			db,
+			{ id, delivery_date: '2026-08-13', delivery_time: '09:00' },
+			DRIVER
+		);
+		expect(delivery).toMatchObject(
+			isDeliveryOpen
+				? { ok: true }
+				: { ok: false, message: DELIVERY_LOCKED, errors: { delivery_date: DELIVERY_LOCKED } }
+		);
+		const pickup = await rescheduleTrips(
+			db,
+			{ id, pickup_date: '2026-08-17', pickup_time: '09:00' },
+			DRIVER
+		);
+		expect(pickup).toMatchObject(
+			isPickupOpen
+				? { ok: true }
+				: { ok: false, message: PICKUP_LOCKED, errors: { pickup_date: PICKUP_LOCKED } }
+		);
+	}
+);
+
+test('only Driver, Gerente and Admin reschedule', async () => {
+	const id = await create();
+	const input = { id, pickup_date: '2026-08-17', pickup_time: '09:00' };
+	for (const actor of [SALES, WAREHOUSE]) {
+		await expect(rescheduleTrips(db, input, actor)).rejects.toSatisfy(isHttpError);
+	}
+	await expect(rescheduleTrips(db, input, null)).rejects.toSatisfy(isHttpError);
+	expect(await rescheduleTrips(db, input, ADMIN)).toMatchObject({ ok: true });
+});
+
+test('an order that does not exist is refused', async () => {
+	expect(
+		await rescheduleTrips(db, { id: 9999, pickup_date: '2026-08-17', pickup_time: '09:00' }, DRIVER)
+	).toMatchObject({ ok: false, message: 'Ese pedido no existe' });
+});
+
+test('the reschedule shows in the timeline and the change diff', async () => {
+	const id = await create();
+	await rescheduleTrips(db, { id, pickup_date: '2026-08-17', pickup_time: '10:30' }, DRIVER);
+	const entry = (await timeline(id)).find(({ action }) => 'EDITED' === action);
+	expect(entry).toMatchObject({ actorUsername: 'driver' });
+	expect(await getOrderChange(db, { order: id, event: entry?.id }, SALES)).toEqual([
+		{ label: 'Fecha de recogida', change: '16 ago 2026 → 17 ago 2026' },
+		{ label: 'Hora de recogida', change: '8:00 a.m. → 10:30 a.m.' }
+	]);
+});
+
+test('Despachos greys «Cambiar fechas y horas» when no trip is left, and hides it from Ventas', async () => {
+	const reason = 'Ya no hay viajes por programar.';
+	const open = await create({ status: 'DELIVERED' });
+	expect(getDespachosAllows(await detail(open), DRIVER).reschedule).toBeNull();
+	expect(getDespachosAllows(await detail(open), SALES).reschedule).toBe(
+		'Tu rol no permite hacerlo'
+	);
+	for (const status of ['COMPLETED', 'CANCELLED'] as const) {
+		const id = await create({ status });
+		expect(getDespachosAllows(await detail(id), DRIVER).reschedule).toBe(reason);
+	}
 });

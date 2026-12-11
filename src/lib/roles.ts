@@ -7,6 +7,7 @@ export const POLICIES = {
 	orders: ['ADMIN', 'MANAGER', 'SALES'],
 	lateOrderEdits: ['ADMIN', 'MANAGER'],
 	fullClockTimes: ['ADMIN', 'MANAGER'],
+	reschedulesTrips: ['ADMIN', 'MANAGER', 'DRIVER'],
 	quotes: ['ADMIN', 'MANAGER', 'SALES'],
 	receivables: ['ADMIN', 'MANAGER', 'SALES'],
 	fullTimeline: ['ADMIN', 'MANAGER', 'SALES'],

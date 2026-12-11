@@ -24,7 +24,7 @@ import { transportedByOf } from '$lib/quotes';
 import { franjaOfTime } from '$lib/franja';
 import { hasCashTab, holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
-import { auditedUpdate } from '../audit';
+import { auditedUpdate, type Row } from '../audit';
 import { describeOrderEdit, type OrderChange } from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import {
@@ -964,6 +964,114 @@ async function applyTransition(
 	return { ok: true, id: transition.id };
 }
 
+const DELIVERY_RESCHEDULABLE: readonly OrderStatus[] = ['CONFIRMED', 'PICKED'];
+
+const PICKUP_RESCHEDULABLE: readonly OrderStatus[] = [
+	...DELIVERY_RESCHEDULABLE,
+	'OUT_FOR_DELIVERY',
+	'DELIVERED',
+	'OUT_FOR_PICKUP'
+];
+
+const NO_TRIPS_LEFT = 'Ya no hay viajes por programar.';
+
+/** Which trips «Cambiar fechas y horas» may still change in this status. */
+export function reschedulableTrips(status: OrderStatus): { delivery: boolean; pickup: boolean } {
+	return {
+		delivery: DELIVERY_RESCHEDULABLE.includes(status),
+		pickup: PICKUP_RESCHEDULABLE.includes(status)
+	};
+}
+
+function rescheduleStateRefusal(status: OrderStatus): string | null {
+	const trips = reschedulableTrips(status);
+	return trips.delivery || trips.pickup ? null : NO_TRIPS_LEFT;
+}
+
+const TRIP_LOCKED = {
+	delivery: 'La entrega ya no se puede reprogramar.',
+	pickup: 'La recogida ya no se puede reprogramar.'
+};
+
+const rescheduleSchema = z.object({
+	id: idSchema,
+	delivery_date: z.iso.date().optional(),
+	delivery_time: clockTimeSchema.nullable().optional(),
+	pickup_date: z.iso.date().optional(),
+	pickup_time: clockTimeSchema.nullable().optional()
+});
+
+type Reschedule = z.infer<typeof rescheduleSchema>;
+
+type TripChange = { date: string; trip: Trip };
+
+function tripChange(
+	kind: 'delivery' | 'pickup',
+	{ order, input }: { order: Order; input: Reschedule }
+): TripChange | Refusal | null {
+	const was = { date: order[`${kind}Date`], trip: order[kind] };
+	const typedTime = input[`${kind}_time`];
+	const date = input[`${kind}_date`] ?? was.date;
+	const time = undefined === typedTime ? was.trip.time : typedTime;
+	if (date === was.date && time === was.trip.time) {
+		return null;
+	}
+	if (!reschedulableTrips(order.status)[kind]) {
+		return messageRefusal(TRIP_LOCKED[kind], `${kind}_date`);
+	}
+	if (null === time) {
+		return refusal(`${kind}_time`, 'Escribe la hora');
+	}
+	return { date, trip: { ...was.trip, time, driver_set: true } };
+}
+
+function tripColumns(kind: 'delivery' | 'pickup', { date, trip }: TripChange): Row {
+	const schema = 'delivery' === kind ? deliveryAttributesSchema : pickupAttributesSchema;
+	return { [`${kind}_date`]: date, [`${kind}_attributes`]: JSON.stringify(schema.parse(trip)) };
+}
+
+function rescheduleColumns(order: Order, input: Reschedule): { columns: Row } | Refusal {
+	const changes = [
+		{ kind: 'delivery', change: tripChange('delivery', { order, input }) },
+		{ kind: 'pickup', change: tripChange('pickup', { order, input }) }
+	] as const;
+	const refused = changes.find(({ change }) => null !== change && 'ok' in change);
+	if (undefined !== refused) {
+		return refused.change as Refusal;
+	}
+	const columns = changes.flatMap(({ kind, change }) =>
+		null === change ? [] : [tripColumns(kind, change as TripChange)]
+	);
+	return 0 === columns.length
+		? messageRefusal('No cambiaste nada')
+		: { columns: Object.assign({}, ...columns) };
+}
+
+/** The driver's «Cambiar fechas y horas»: only a trip whose date or time changed is saved, marked. */
+export async function rescheduleTrips(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.reschedulesTrips);
+	const parsed = rescheduleSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	const row = await findRow(db, parsed.data.id);
+	if (null === row) {
+		return NOT_FOUND;
+	}
+	const changed = rescheduleColumns(toOrder(row), parsed.data);
+	if ('ok' in changed) {
+		return changed;
+	}
+	const { columns: changes } = changed;
+	const write = { table: 'orders', entityType: 'ORDER', actor, id: row.id, current: row, changes };
+	await db.batch(auditedUpdate(db, write));
+	return { ok: true, id: row.id };
+}
+
 export async function cancelOrder(
 	db: D1Database,
 	input: unknown,
@@ -1811,6 +1919,7 @@ export function getDespachosPaymentEntry(order: OrderDetail, actor: Actor): Desp
 
 export type DespachosAllows = {
 	status: string | null;
+	reschedule: string | null;
 	payment: string | null;
 	incident: string | null;
 };
@@ -1833,6 +1942,7 @@ function paymentStateReason(order: OrderDetail): string {
 export function getDespachosAllows(order: OrderDetail, actor: Actor): DespachosAllows {
 	return {
 		status: finishedRefusal(order.status),
+		reschedule: refusedFor(actor, POLICIES.reschedulesTrips, rescheduleStateRefusal(order.status)),
 		payment: despachosPaymentRefusal(order, actor),
 		incident: incidentRefusal(order)
 	};

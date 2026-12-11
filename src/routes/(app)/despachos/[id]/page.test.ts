@@ -2,7 +2,7 @@ import { render } from 'svelte/server';
 import { withoutComments } from '$lib/test-html';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
-import { createFixture, DRIVER, MANAGER, WAREHOUSE } from '$lib/server/db/fixture';
+import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
 import { getOrderDetail } from '$lib/server/services/orders';
 import { GET } from './detalle/+server';
 import { actions } from './+page.server';
@@ -242,6 +242,7 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» over it
 
 const MENU = [
 	'Marcar como',
+	'Cambiar fechas y horas',
 	'Registrar pago',
 	'Reportar novedad',
 	'Agregar nota',
@@ -298,4 +299,43 @@ test('without signal every «…» item is greyed with «Sin conexión.», and t
 	expect(body).toContain('Las acciones del menú «…» necesitan señal.');
 	expect(body.match(/Sin conexión\./g)?.length).toBeGreaterThanOrEqual(5);
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Marcar como En ruta de recogida/);
+});
+
+test('«Cambiar fechas y horas» sits after the status item, greyed with its reason when no trip is left', async () => {
+	const open = withoutComments(await detailAt(await newOrder({ status: 'DELIVERED' })));
+	expect(open).toMatch(/<a[^>]*href="[^"]*\/fechas[^"]*"[^>]*>[^]*?Cambiar fechas y horas/);
+	const done = withoutComments(await detailAt(await newOrder({ status: 'COMPLETED' })));
+	expect(done).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cambiar fechas y horas/);
+	expect(done).toContain('Ya no hay viajes por programar.');
+});
+
+test('Ventas does not see «Cambiar fechas y horas»', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const event = {
+		locals: { user: SALES },
+		params: { id: String(id) },
+		platform: { env: { DB: db } }
+	};
+	const fetched: object = await (await GET(event as never)).json();
+	const body = render(Page, {
+		props: { data: { ...fetched, capturedAt: null }, form: null } as never
+	}).body;
+	expect(body).not.toContain('Cambiar fechas y horas');
+});
+
+test('without signal «Cambiar fechas y horas» is greyed with «Sin conexión.»', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const fetched: object = await (
+		await GET({
+			locals: { user: DRIVER },
+			params: { id: String(id) },
+			platform: { env: { DB: db } }
+		} as never)
+	).json();
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(
+		render(Page, { props: { data: { ...fetched, capturedAt: 1793020440 }, form: null } as never })
+			.body
+	);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cambiar fechas y horas[^]*?Sin conexión\./);
 });
