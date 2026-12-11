@@ -46,6 +46,14 @@ _Avoid_: Generic product, catalog item
 A carrier the company hires to move an order's products to or from the client. A carrier the client hires isn't one: that trip counts as the client's.
 _Avoid_: Carrier the client hires
 
+**Franja**:
+The part of the day Ventas promises for an order's delivery or pickup: Mañana (8:00 a.m.) or Tarde (2:00 p.m.), never an exact time.
+_Avoid_: Jornada, turno, time slot
+
+**Hora del conductor**:
+The exact time a driver set for an order's delivery or pickup, replacing its **Franja**; Ventas sees it but can't change it.
+_Avoid_: Hora fija, driver time
+
 ## Contacts
 
 **Documento**:
@@ -67,6 +75,14 @@ What an order's client has paid on it, net of what was given back. The deposit i
 
 **Saldo**:
 What an order's client still owes: its total less Pagado.
+
+**Por cobrar**:
+What the client of an order still has to hand over: its **Saldo** plus the deposit agreed and not yet received. An order on a **Cuenta de cobro** has none: the bill is collected instead.
+_Avoid_: Cobro, total a cobrar
+
+**Llave**:
+The Bre-B key a client types in their bank's app to pay the company for an order, shown with its QR on the client's pages. A cuenta de cobro has none: it's paid to the bank account it prints.
+_Avoid_: Clave, código Bre-B, key
 
 **A favor del cliente**:
 What the company holds for the client of a cancelled order: Pagado plus the deposit received. Every reader, the client included, sees it under this name.
