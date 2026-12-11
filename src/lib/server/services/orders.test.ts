@@ -32,6 +32,8 @@ import {
 	listOrders,
 	ORDERS_PAGE_SIZE,
 	offeredPaymentConcepts,
+	recordCollected,
+	recordDepositRefund,
 	recordOrderPayment,
 	rescheduleTrips,
 	updateOrder,
@@ -45,6 +47,7 @@ import { getQuote, getSourceQuoteId } from './quotes';
 import { reportIncident, reverseIncident } from './incidents';
 import { getReceivableDetail, issueReceivable, recordReceivablePayment } from './receivables';
 import { getCashStatement } from './cash-handovers';
+import { getTodaysDate } from '$lib/datetime';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -2856,24 +2859,37 @@ const ALREADY_CANCELLED = 'El pedido ya está cancelado.';
 const NO_DESPACHOS = 'El pedido se canceló antes de salir.';
 const NO_RECEIVABLE = 'Un pedido cancelado no va en una cuenta de cobro.';
 
+const NOT_ON_THE_ROAD =
+	'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.';
+const REFUND_AT_PICKUP = 'Se registra solo con el pedido en ruta de recogida.';
+
 const OPEN: OrderAllows = {
 	edit: null,
 	extend: EXTEND_REFUSED,
 	cancel: null,
 	payment: null,
+	collect: NOT_ON_THE_ROAD,
+	refund: REFUND_AT_PICKUP,
 	receivable: null,
 	despachos: null,
 	clientLink: null
 };
 
+const ON_THE_ROAD_ALLOWS = { ...OPEN, collect: null };
+
 const ALLOWS_BY_STATUS: [OrderStatus, OrderAllows][] = [
 	['CONFIRMED', OPEN],
 	['PICKED', OPEN],
-	['OUT_FOR_DELIVERY', OPEN],
-	['DELIVERED', { ...OPEN, extend: null, cancel: NOT_CANCELLABLE('entregado') }],
+	['OUT_FOR_DELIVERY', ON_THE_ROAD_ALLOWS],
+	['DELIVERED', { ...ON_THE_ROAD_ALLOWS, extend: null, cancel: NOT_CANCELLABLE('entregado') }],
 	[
 		'OUT_FOR_PICKUP',
-		{ ...OPEN, edit: LATE_EDIT_REFUSED, cancel: NOT_CANCELLABLE('en ruta de recogida') }
+		{
+			...ON_THE_ROAD_ALLOWS,
+			edit: LATE_EDIT_REFUSED,
+			cancel: NOT_CANCELLABLE('en ruta de recogida'),
+			refund: 'No hay depósito por devolver.'
+		}
 	],
 	['COMPLETED', { ...OPEN, edit: LATE_EDIT_REFUSED, cancel: NOT_CANCELLABLE('completado') }],
 	[
@@ -3554,4 +3570,160 @@ test('Despachos greys «Cambiar fechas y horas» when no trip is left, and hides
 		const id = await create({ status });
 		expect(getDespachosAllows(await detail(id), DRIVER).reschedule).toBe(reason);
 	}
+});
+
+const OFF_ROAD =
+	'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.';
+const NOT_PICKUP = 'Se registra solo con el pedido en ruta de recogida.';
+
+function collected(id: number, fields: Record<string, string> = {}, actor: Actor = DRIVER) {
+	const input = { order_id: String(id), amount: '$1.373.600', payment_method: 'CASH', ...fields };
+	return recordCollected(db, input, actor);
+}
+
+function orderMovements(id: number) {
+	return database
+		.prepare(
+			`select concept, amount, payment_method, entity_id, payee, movement_date from cash_movements
+			where entity_type = 'ORDER' and entity_id = ? order by id`
+		)
+		.all(id);
+}
+
+test('«Registrar lo cobrado» writes the Saldo as Abono and the rest as Depósito, in one save', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	expect((await detail(id)).money.toCollect).toBe(1373600);
+	expect(await collected(id)).toMatchObject({ ok: true });
+	expect(orderMovements(id)).toEqual([
+		{
+			concept: 'INSTALLMENT',
+			amount: 1173600,
+			payment_method: 'CASH',
+			entity_id: id,
+			payee: 'Luz Marina Restrepo',
+			movement_date: getTodaysDate()
+		},
+		{
+			concept: 'SECURITY_DEPOSIT',
+			amount: 200000,
+			payment_method: 'CASH',
+			entity_id: id,
+			payee: 'Luz Marina Restrepo',
+			movement_date: getTodaysDate()
+		}
+	]);
+	expect((await detail(id)).money.toCollect).toBe(0);
+});
+
+test('a partial amount fills the Saldo first, a method other than Efectivo or Transferencia is refused', async () => {
+	const id = await create({ status: 'OUT_FOR_DELIVERY' });
+	expect(await collected(id, { amount: '500.000', payment_method: 'TRANSFER' })).toMatchObject({
+		ok: true
+	});
+	expect(orderMovements(id)).toMatchObject([{ concept: 'INSTALLMENT', amount: 500000 }]);
+	expect(await collected(id, { amount: '700.000' })).toMatchObject({ ok: true });
+	expect(orderMovements(id).map(({ concept, amount }) => [concept, amount])).toEqual([
+		['INSTALLMENT', 500000],
+		['INSTALLMENT', 673600],
+		['SECURITY_DEPOSIT', 26400]
+	]);
+	expect(await collected(id, { payment_method: 'OTHER' })).toMatchObject({
+		ok: false,
+		errors: { payment_method: 'Escoge «Efectivo» o «Transferencia»' }
+	});
+});
+
+test('«Registrar lo cobrado» refuses above the Por cobrar and a missing amount, writing nothing', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	expect(await collected(id, { amount: '1.373.601' })).toMatchObject({
+		ok: false,
+		errors: { amount: 'Supera lo que hay por cobrar ($1.373.600).' }
+	});
+	expect(await collected(id, { amount: '' })).toMatchObject({ ok: false });
+	expect(orderMovements(id)).toEqual([]);
+});
+
+test("the driver's cash from «Registrar lo cobrado» lands on their Efectivo por entregar, a transfer doesn't", async () => {
+	const driver = await fixture.employee({ roles: ['DRIVER'] });
+	const id = await create({ status: 'DELIVERED' });
+	await collected(id, { amount: '300.000' }, driver);
+	await collected(id, { amount: '100.000', payment_method: 'TRANSFER' }, driver);
+	const today = getTodaysDate();
+	const tab = { employee_id: driver.employeeId, from: today, to: today };
+	expect((await getCashStatement(db, tab, MANAGER))?.closing).toBe(300000);
+});
+
+test('Despachos and Pedidos grey «Registrar lo cobrado» with the refusal the write returns', async () => {
+	const early = await create({ status: 'CONFIRMED' });
+	expect(getDespachosAllows(await detail(early), DRIVER).collect).toBe(OFF_ROAD);
+	expect((await detail(early)).allows.collect).toBe(OFF_ROAD);
+	expect(await collected(early)).toMatchObject({ ok: false, message: OFF_ROAD });
+
+	const paid = await create({ status: 'DELIVERED', deposit_amount: 0 });
+	await recordPayment(paid, { amount: '1.173.600' });
+	const nothing = 'No hay nada por cobrar.';
+	expect(getDespachosAllows(await detail(paid), DRIVER).collect).toBe(nothing);
+	expect((await detail(paid)).allows.collect).toBe(nothing);
+	expect(await collected(paid, { amount: '1.000' })).toMatchObject({ ok: false, message: nothing });
+
+	const road = await create({ status: 'DELIVERED' });
+	const receivableId = await bill(road);
+	const billedMessage = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
+	expect(getDespachosAllows(await detail(road), DRIVER).collect).toBe(billedMessage);
+	expect((await detail(road)).allows.collect).toBe(billedMessage);
+	expect(await collected(road)).toMatchObject({ ok: false, message: billedMessage });
+
+	const open = await create({ status: 'OUT_FOR_PICKUP' });
+	expect(getDespachosAllows(await detail(open), DRIVER).collect).toBeNull();
+	expect((await detail(open)).allows.collect).toBeNull();
+	expect(getDespachosAllows(await detail(open), WAREHOUSE).collect).toBe(
+		'Tu rol no permite hacerlo'
+	);
+	expect(await collected(open, {}, WAREHOUSE).catch((error: unknown) => error)).toSatisfy(
+		isHttpError
+	);
+});
+
+function refund(id: number, fields: Record<string, string> = {}, actor: Actor = DRIVER) {
+	const input = { order_id: String(id), amount: '$200.000', payment_method: 'CASH', ...fields };
+	return recordDepositRefund(db, input, actor);
+}
+
+test('«Registrar devolución» writes one DEPOSIT_REFUND movement, for the deposit received and not yet returned', async () => {
+	const id = await create({ status: 'OUT_FOR_PICKUP' });
+	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	expect((await detail(id)).money.depositToReturn).toBe(200000);
+	expect(await refund(id, { amount: '150.000', payment_method: 'TRANSFER' })).toMatchObject({
+		ok: true
+	});
+	expect(orderMovements(id).slice(1)).toMatchObject([
+		{ concept: 'DEPOSIT_REFUND', amount: -150000, payment_method: 'TRANSFER' }
+	]);
+	expect(await refund(id, { amount: '50.001' })).toMatchObject({
+		ok: false,
+		errors: { amount: 'Devuelve más del depósito recibido ($50.000).' }
+	});
+	expect(await refund(id, { amount: '50.000' })).toMatchObject({ ok: true });
+	expect((await detail(id)).money.depositToReturn).toBe(0);
+});
+
+test('Despachos and Pedidos grey «Registrar devolución» with the refusal the write returns', async () => {
+	const road = await create({ status: 'DELIVERED' });
+	expect(getDespachosAllows(await detail(road), DRIVER).refund).toBe(NOT_PICKUP);
+	expect((await detail(road)).allows.refund).toBe(NOT_PICKUP);
+	expect(await refund(road)).toMatchObject({ ok: false, message: NOT_PICKUP });
+
+	const empty = await create({ status: 'OUT_FOR_PICKUP' });
+	const none = 'No hay depósito por devolver.';
+	expect(getDespachosAllows(await detail(empty), DRIVER).refund).toBe(none);
+	expect((await detail(empty)).allows.refund).toBe(none);
+	expect(await refund(empty)).toMatchObject({ ok: false, message: none });
+
+	await recordPayment(empty, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	expect(getDespachosAllows(await detail(empty), DRIVER).refund).toBeNull();
+	expect((await detail(empty)).allows.refund).toBeNull();
+	const receivableId = await bill(empty);
+	const billedMessage = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
+	expect(getDespachosAllows(await detail(empty), DRIVER).refund).toBe(billedMessage);
+	expect(await refund(empty)).toMatchObject({ ok: false, message: billedMessage });
 });

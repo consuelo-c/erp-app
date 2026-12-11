@@ -250,6 +250,8 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» over it
 const MENU = [
 	'Marcar como',
 	'Cambiar fechas y horas',
+	'Registrar lo cobrado',
+	'Registrar devolución',
 	'Registrar pago',
 	'Reportar novedad',
 	'Agregar nota',
@@ -353,4 +355,35 @@ test('a paid order with its deposit in shows no money line', async () => {
 	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
 	await fixture.payment(id, { concept: 'DEPOSIT_REFUND', amount: '200.000' });
 	expect(lines(await detailAt(id))).toEqual([]);
+});
+
+test('«Registrar lo cobrado» and «Registrar devolución» grey in place with the write’s reasons', async () => {
+	const early = withoutComments(await detailAt(await newOrder({ status: 'CONFIRMED' })));
+	expect(early).toMatch(
+		/<button[^>]*disabled[^>]*>[^]*?Registrar lo cobrado[^]*?Se registra solo con el pedido en ruta de entrega/
+	);
+	expect(early).toMatch(
+		/<button[^>]*disabled[^>]*>[^]*?Registrar devolución[^]*?Se registra solo con el pedido en ruta de recogida\./
+	);
+	const road = withoutComments(await detailAt(await newOrder({ status: 'DELIVERED' })));
+	expect(road).toMatch(/<a[^>]*href="[^"]*\/cobrado[^"]*"[^>]*>[^]*?Registrar lo cobrado/);
+});
+
+test('without signal «Registrar lo cobrado» and «Registrar devolución» read «Sin conexión.»', async () => {
+	const id = await newOrder({ status: 'OUT_FOR_PICKUP' });
+	const fetched: object = await (
+		await GET({
+			locals: { user: DRIVER },
+			params: { id: String(id) },
+			platform: { env: { DB: db } }
+		} as never)
+	).json();
+	state.page.url = new URL(`http://localhost/despachos/${id}`);
+	const body = withoutComments(
+		render(Page, { props: { data: { ...fetched, capturedAt: 1793020440 }, form: null } as never })
+			.body
+	);
+	for (const label of ['Registrar lo cobrado', 'Registrar devolución']) {
+		expect(body).toMatch(new RegExp(`<button[^>]*disabled[^>]*>[^]*?${label}[^]*?Sin conexión\\.`));
+	}
 });

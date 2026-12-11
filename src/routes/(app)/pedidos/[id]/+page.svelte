@@ -161,6 +161,22 @@
 		},
 		allowedAction(
 			{
+				label: 'Registrar lo cobrado',
+				icon: 'wallet',
+				href: resolve('/(app)/pedidos/[id]/cobrado', { id })
+			},
+			allows.collect
+		),
+		allowedAction(
+			{
+				label: 'Registrar devolución',
+				icon: 'wallet',
+				href: resolve('/(app)/pedidos/[id]/devolucion', { id })
+			},
+			allows.refund
+		),
+		allowedAction(
+			{
 				label: 'Registrar pago',
 				icon: 'wallet',
 				href: resolve('/(app)/pedidos/[id]/pago', { id })

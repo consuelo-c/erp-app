@@ -552,3 +552,21 @@ test('a billed order reads only «Entregar cuenta de cobro Nº N»', async () =>
 	expect(body).not.toContain('money-line--collect');
 	expect(body).not.toContain('money-line--return');
 });
+
+test('«Registrar lo cobrado» and «Registrar devolución» sit in the «…» before «Registrar pago», greyed with their reasons', async () => {
+	const road = await newOrder({ status: 'DELIVERED' });
+	const menu = menuOf(withoutComments(await detailAt(road, '')));
+	expect(menu).toMatch(
+		new RegExp(`<a[^>]*href="/pedidos/${road}/cobrado"[^>]*>[\\s\\S]*?Registrar lo cobrado`)
+	);
+	expect(menu.indexOf('Registrar lo cobrado')).toBeLessThan(menu.indexOf('Registrar pago'));
+	expect(menu).toMatch(
+		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar devolución[\s\S]*?<small[^>]*>Se registra solo con el pedido en ruta de recogida\.<\/small>/
+	);
+	const early = menuOf(
+		withoutComments(await detailAt(await newOrder({ status: 'CONFIRMED' }), ''))
+	);
+	expect(early).toMatch(
+		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar lo cobrado[\s\S]*?<small[^>]*>Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida\.<\/small>/
+	);
+});
