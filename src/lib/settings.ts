@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { contactLabelsSchema } from './contact-labels';
 import { normalizePhone } from './phone';
 
-export type SettingModule = 'COMPANY' | 'CONTACTS' | 'HELP' | 'PAYROLL' | 'QUOTES' | 'TERMS';
+export type SettingModule =
+	'BREB' | 'COMPANY' | 'CONTACTS' | 'HELP' | 'PAYROLL' | 'QUOTES' | 'TERMS';
 
 type SettingDefinition = {
 	module: SettingModule;
@@ -19,6 +20,12 @@ const VALIDITY_DAYS_MESSAGE = 'Escribe un número entero de 1 a 365';
 export const HELP_MAX_LENGTH = 50_000;
 
 export const TERMS_MAX_LENGTH = 10_000;
+
+export const BREB_QR_MAX_BYTES = 200 * 1024;
+
+export const BREB_KEY_MAX_LENGTH = 50;
+
+const BREB_QR_PATTERN = /^data:image\/(?:png|svg\+xml);base64,([A-Za-z0-9+/]*={0,2})$/;
 
 const textSchema = z.string().trim().min(1, 'Escribe un valor');
 const positiveIntegerSchema = z.coerce
@@ -43,6 +50,11 @@ const jsonTextSchema = z.string().transform((value, context) => {
 		return z.NEVER;
 	}
 });
+
+function decodedBytes(base64: string): number {
+	const padding = base64.length - base64.replace(/=+$/, '').length;
+	return (base64.length * 3) / 4 - padding;
+}
 
 export const SETTINGS = {
 	COMPANY_NAME: {
@@ -228,6 +240,29 @@ export const SETTINGS = {
 			.trim()
 			.min(1, 'Escribe el texto de la ayuda')
 			.max(HELP_MAX_LENGTH, 'La ayuda no puede pasar de 50.000 caracteres')
+	},
+	BREB_QR: {
+		module: 'BREB',
+		label: 'QR de Bre-B',
+		unit: null,
+		schema: z
+			.string()
+			.trim()
+			.refine(
+				(value) => '' === value || BREB_QR_PATTERN.test(value),
+				'El QR debe ser una imagen PNG o SVG'
+			)
+			.refine(
+				(value) =>
+					'' === value || decodedBytes(value.slice(value.indexOf(',') + 1)) <= BREB_QR_MAX_BYTES,
+				'El QR no puede pesar más de 200 KB'
+			)
+	},
+	BREB_KEY: {
+		module: 'BREB',
+		label: 'Llave de Bre-B',
+		unit: null,
+		schema: z.string().trim().max(BREB_KEY_MAX_LENGTH, 'La llave no puede pasar de 50 caracteres')
 	},
 	TERMS_CONDITIONS: {
 		module: 'TERMS',

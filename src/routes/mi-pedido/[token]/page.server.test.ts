@@ -9,6 +9,7 @@ import { createPublicToken } from '$lib/server/public-token';
 import { getPublicToken, type OrderStatus } from '$lib/server/services/orders';
 import {
 	getSystemSettings,
+	updateBreB,
 	updateSystemSettings,
 	updateTerms
 } from '$lib/server/services/settings';
@@ -136,7 +137,8 @@ test("the load sends neither the client's phone nor username: its keys, listed",
 			'observations',
 			'depositHeld',
 			'receivableId',
-			'money'
+			'money',
+			'breB'
 		].sort()
 	);
 	const shown = JSON.stringify(data).toLowerCase();
@@ -295,4 +297,27 @@ test('the client page never leaks its token, is never indexed and never kept', a
 		'cache-control': 'private, no-store'
 	});
 	expect((await respond('/login')).headers.get('x-robots-tag')).toBeNull();
+});
+
+const QR = `data:image/png;base64,${Buffer.from('png').toString('base64')}`;
+
+test.each([
+	{ name: 'QR and llave', breB: { qr: QR, key: '@consuelo' }, hasQr: true, hasKey: true },
+	{ name: 'llave only', breB: { qr: '', key: '@consuelo' }, hasQr: false, hasKey: true },
+	{ name: 'no llave', breB: { qr: QR, key: '' }, hasQr: false, hasKey: false }
+])('Bre-B block, $name, closes the page in every state', async ({ breB, hasQr, hasKey }) => {
+	await updateBreB(db, breB, MANAGER);
+	for (const status of ['CONFIRMED', 'DELIVERED', 'COMPLETED', 'CANCELLED'] as const) {
+		const { token } = await create({ status });
+		const body = withoutComments(
+			render(Page, { props: { data: await open(token) } as never }).body
+		);
+		expect(body.includes('Paga con Bre-B')).toBe(hasKey);
+		expect(body.includes(`src="${QR}"`)).toBe(hasQr);
+		expect(body.includes('Llave: @consuelo')).toBe(hasKey);
+		if (hasKey) {
+			expect(body.lastIndexOf('Paga con Bre-B')).toBeGreaterThan(body.lastIndexOf('Totales'));
+			expect(body.indexOf('Paga con Bre-B')).toBeGreaterThan(body.lastIndexOf('</ul>') - 1);
+		}
+	}
 });

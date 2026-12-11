@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BreBBlock from '$lib/components/BreBBlock.svelte';
 	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import { formatLongDay } from '$lib/datetime';
@@ -103,6 +104,8 @@
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- renderTerms' output: raw HTML escaped, links and images filtered -->
 	<div class="prose terms">{@html data.terms}</div>
 {/if}
+
+<BreBBlock qr={order.breB.qr} llave={order.breB.key} />
 
 <style>
 	.order-head {

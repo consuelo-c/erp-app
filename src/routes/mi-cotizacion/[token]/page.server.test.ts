@@ -142,7 +142,8 @@ test('a valid quote shows, with no session, built for the client: no phone, docu
 		transportCost: 250000,
 		transportedBy: 'COMPANY',
 		quoteTotal: 646000,
-		observations: 'Montaje desde las 7:00 a.m.'
+		observations: 'Montaje desde las 7:00 a.m.',
+		breB: { qr: '', key: '' }
 	});
 	expect(data.terms).toBe('<h2>Depósito</h2>\n');
 	const shown = JSON.stringify(data);
@@ -175,7 +176,8 @@ test("the load sends neither the client's phone nor username: its keys, listed",
 			'transportCost',
 			'transportedBy',
 			'quoteTotal',
-			'observations'
+			'observations',
+			'breB'
 		].sort()
 	);
 	const shown = JSON.stringify(data.quote).toLowerCase();

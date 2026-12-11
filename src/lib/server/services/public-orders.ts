@@ -11,7 +11,7 @@ import {
 } from './orders';
 import { toPublicLine, type PublicLine } from './priced-documents';
 import { getQuoteByToken } from './quotes';
-import { readSettings } from './settings';
+import { readBreB, readSettings, type BreB } from './settings';
 
 export const CLIENT_WINDOW_DAYS = 30;
 
@@ -37,11 +37,12 @@ export type PublicOrder = {
 	depositHeld: number;
 	receivableId: number | null;
 	money: MoneyStatement;
+	breB: BreB;
 };
 
 function toPublicOrder(
 	order: Order,
-	{ depositHeld, money }: Pick<PublicOrder, 'depositHeld' | 'money'>
+	{ depositHeld, money, breB }: Pick<PublicOrder, 'breB' | 'depositHeld' | 'money'>
 ): PublicOrder {
 	const { delivery } = order;
 	return {
@@ -65,7 +66,8 @@ function toPublicOrder(
 		observations: order.observations,
 		depositHeld,
 		receivableId: order.receivableId,
-		money
+		money,
+		breB
 	};
 }
 
@@ -74,12 +76,12 @@ export async function getPublicOrder(db: D1Database, token: unknown): Promise<Pu
 	if (null === order || order.eventDate < getClientWindowStart()) {
 		return null;
 	}
-	const figures = await readMoneyFigures(db, order.id);
+	const [figures, breB] = await Promise.all([readMoneyFigures(db, order.id), readBreB(db)]);
 	if (null === figures) {
 		return null;
 	}
 	const { depositHeld } = figures;
-	return toPublicOrder(order, { depositHeld, money: buildMoneyStatement(figures) });
+	return toPublicOrder(order, { depositHeld, money: buildMoneyStatement(figures), breB });
 }
 
 export async function findOrderIdByToken(db: D1Database, token: unknown): Promise<number | null> {
@@ -110,6 +112,7 @@ export type PublicQuote = {
 	transportedBy: TransportedBy;
 	quoteTotal: number;
 	observations: string | null;
+	breB: BreB;
 };
 
 export async function getPublicQuote(db: D1Database, token: unknown): Promise<PublicQuote | null> {
@@ -117,6 +120,7 @@ export async function getPublicQuote(db: D1Database, token: unknown): Promise<Pu
 	if (null === quote || 'VALID' !== quote.state) {
 		return null;
 	}
+	const breB = await readBreB(db);
 	const { id, validUntil, eventDate, address1, address2, rentalDays, observations } = quote;
 	const { itemsTotal, discount, transportCost, transportedBy, quoteTotal } = quote;
 	return {
@@ -134,7 +138,8 @@ export async function getPublicQuote(db: D1Database, token: unknown): Promise<Pu
 		transportCost,
 		transportedBy,
 		quoteTotal,
-		observations
+		observations,
+		breB
 	};
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BreBBlock from '$lib/components/BreBBlock.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { formatLongDay } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
@@ -100,6 +101,8 @@
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- renderTerms' output: raw HTML escaped, links and images filtered -->
 	<div class="prose terms">{@html data.terms}</div>
 {/if}
+
+<BreBBlock qr={quote.breB.qr} llave={quote.breB.key} />
 
 <style>
 	.quote-title {

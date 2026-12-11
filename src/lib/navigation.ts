@@ -99,6 +99,7 @@ const MENU: MenuParent[] = [
 			{ label: 'Festivos', href: resolve('/configuracion/festivos'), policy: 'settings' },
 			{ label: 'Editar ayuda', href: resolve('/configuracion/ayuda'), policy: 'settings' },
 			{ label: 'Términos', href: resolve('/configuracion/terminos'), policy: 'settings' },
+			{ label: 'Pagos Bre-B', href: resolve('/configuracion/bre-b'), policy: 'settings' },
 			{ label: 'Etiquetas', href: resolve('/configuracion/etiquetas'), policy: 'contactLabels' },
 			{ label: 'Logins', href: resolve('/logins'), policy: 'logins' }
 		]
