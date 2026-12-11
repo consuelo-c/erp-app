@@ -530,3 +530,25 @@ test("a reader who doesn't open Caja reads each payment as plain text", async ()
 	expect(body).not.toContain(`/caja/${paymentId}`);
 	expect(body).toContain('$100.000');
 });
+
+test('the detail reads Cobrar and Devolver depósito, and hides each at $0', async () => {
+	const id = await newOrder();
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
+	const body = await detailAt(id, '');
+	expect(body).toMatch(/money-line--collect[^>]*>Cobrar <b>\$280\.000<\/b>/);
+	expect(body).toMatch(/money-line--return[^>]*>Devolver depósito <b>\$50\.000<\/b>/);
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '130.000' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '150.000' });
+	expect(await detailAt(id, '')).not.toContain('money-line--collect');
+});
+
+test('a billed order reads only «Entregar cuenta de cobro Nº N»', async () => {
+	const id = await newOrder();
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	await fixture.receivable([id]);
+	const body = await detailAt(id, '');
+	expect(body).toContain('money-line--receivable');
+	expect(body).not.toContain('money-line--collect');
+	expect(body).not.toContain('money-line--return');
+});

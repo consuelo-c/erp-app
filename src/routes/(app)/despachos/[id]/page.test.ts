@@ -15,6 +15,12 @@ vi.mock('svelte/reactivity/window', () => ({ online: { current: true } }));
 const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };
 const BALANCE_NOTE = 'Saldo pendiente. No impide entregar.';
 
+function lines(body: string): string[] {
+	return [...body.matchAll(/money-line--(\w+)[^>]*>([^<]*)<b>([^<]*)<\/b>/g)].map(
+		([, kind, label, amount]) => `${kind}: ${label}${amount}`
+	);
+}
+
 let db: D1Database;
 let fixture: ReturnType<typeof createFixture>;
 let orderInput: Record<string, unknown>;
@@ -78,7 +84,8 @@ test('«Totales» lists the statement’s rows under «Transporte», as the staf
 		'Depósito acordado $200.000',
 		'Depósito recibido $50.000'
 	]);
-	expect(body).toContain(BALANCE_NOTE);
+	expect(lines(body)).toEqual(['collect: Cobrar $280.000', 'return: Devolver depósito $50.000']);
+	expect(body).not.toContain(BALANCE_NOTE);
 });
 
 test('a billed order before delivery: «Entregar cuenta de cobro Nº N» apart, and no «Saldo pendiente»', async () => {
@@ -94,7 +101,7 @@ test('a billed order before delivery: «Entregar cuenta de cobro Nº N» apart, 
 		'Depósito acordado $200.000',
 		'Depósito recibido $0'
 	]);
-	expect(body).toContain(`Entregar cuenta de cobro Nº ${receivableId}`);
+	expect(lines(body)).toEqual([`receivable: Entregar cuenta de cobro Nº ${receivableId}`]);
 	expect(body).not.toContain(BALANCE_NOTE);
 });
 
@@ -102,7 +109,7 @@ test('a delivered billed order only names its cuenta among the rows', async () =
 	const id = await newOrder({ status: 'DELIVERED' });
 	await fixture.receivable([id]);
 	const body = await detailAt(id);
-	expect(body).not.toContain('Entregar cuenta de cobro');
+	expect(lines(body)).toEqual([]);
 	expect(body).not.toContain(BALANCE_NOTE);
 });
 
@@ -338,4 +345,12 @@ test('without signal «Cambiar fechas y horas» is greyed with «Sin conexión.�
 			.body
 	);
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cambiar fechas y horas[^]*?Sin conexión\./);
+});
+
+test('a paid order with its deposit in shows no money line', async () => {
+	const id = await newOrder();
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '230.000' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	await fixture.payment(id, { concept: 'DEPOSIT_REFUND', amount: '200.000' });
+	expect(lines(await detailAt(id))).toEqual([]);
 });

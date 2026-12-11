@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import MoneyLines from '$lib/components/MoneyLines.svelte';
 	import NotesMark from '$lib/components/NotesMark.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Input from '$lib/components/Input.svelte';
@@ -205,6 +206,7 @@
 					{formatNameAndReach(row.carrier.name, row.carrier.phone, row.carrier.whatsapp)}
 				</p>
 			{/if}
+			<MoneyLines order={row} direction={row.direction} />
 			{#each row.extensionIds as extensionId (extensionId)}
 				<p class="row__extension">Sigue en el pedido #{extensionId}</p>
 			{/each}

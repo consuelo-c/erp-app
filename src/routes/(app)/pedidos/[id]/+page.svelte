@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MoneyLines from '$lib/components/MoneyLines.svelte';
 	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
@@ -387,6 +388,14 @@
 		</li>
 		<MoneyRows rows={order.money.rows} linkedReceivableId={order.receivableId} />
 	</ul>
+	<MoneyLines
+		order={{
+			status: order.status,
+			receivableId: order.receivableId,
+			toCollect: order.money.toCollect,
+			depositToReturn: order.money.depositToReturn
+		}}
+	/>
 
 	{#if data.incidents.length}
 		<h2 class="section-title" id="novedades">Novedades ({data.incidents.length})</h2>

@@ -144,7 +144,12 @@ type StatementConcepts = Record<
 	DAMAGE_CHARGE: RetainingConceptMoney<'DEPOSIT'>;
 };
 
-export type MoneyStatement = { rows: MoneyRow[]; concepts: StatementConcepts };
+export type MoneyStatement = {
+	rows: MoneyRow[];
+	concepts: StatementConcepts;
+	toCollect: number;
+	depositToReturn: number;
+};
 
 export function billedPaymentMessage(receivableId: number): string {
 	return `El pago va en la cuenta de cobro Nº ${receivableId}.`;
@@ -269,5 +274,17 @@ export function buildMoneyStatement(figures: MoneyFigures): MoneyStatement {
 		...movingConcepts(figures, balance),
 		...retainingConcepts(figures)
 	};
-	return { rows: rowsOf(figures, balance), concepts };
+	return {
+		rows: rowsOf(figures, balance),
+		concepts,
+		toCollect: toCollectOf(figures, balance),
+		depositToReturn: Math.max(0, figures.depositHeld)
+	};
+}
+
+function toCollectOf(figures: MoneyFigures, balance: number): number {
+	if (null !== figures.receivableId || 'CANCELLED' === figures.status) {
+		return 0;
+	}
+	return Math.max(0, balance) + Math.max(0, figures.depositAgreed - figures.depositReceived);
 }
