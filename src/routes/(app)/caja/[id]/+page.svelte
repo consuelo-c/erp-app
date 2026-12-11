@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { allowedAction } from '$lib/allows';
 	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -89,11 +90,14 @@
 		},
 		null === movement.allows.edit && { label: 'Editar', icon: 'edit', href: editHref },
 		undefined !== originHref && { label: 'Ver origen', icon: 'external-link', href: originHref },
-		canOffset && {
-			label: 'Registrar movimiento contrario',
-			icon: 'repeat',
-			href: `${resolve('/(app)/caja/registrar')}?${new URLSearchParams({ corrige: id })}`
-		},
+		allowedAction(
+			{
+				label: 'Registrar movimiento contrario',
+				icon: 'repeat',
+				href: `${resolve('/(app)/caja/registrar')}?${new URLSearchParams({ corrige: id })}`
+			},
+			movement.allows.offset
+		),
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
 	]);
 </script>
@@ -128,35 +132,35 @@
 			<li><span>Descripción</span><span>{movement.description}</span></li>
 		{/if}
 		<li>
-			<span>{isInflow ? 'Recibido de' : 'Pagado a'}</span><span
-				>{movement.employeeName ?? movement.payee ?? ''}</span
-			>
+			<span>{isInflow ? 'Recibido de' : 'Pagado a'}</span><span>
+				{movement.employeeName ?? movement.payee ?? ''}
+			</span>
 		</li>
 		{#if null !== movement.weekNumber}
 			<li><span>Nómina</span><span>Semana {movement.weekNumber}</span></li>
 		{/if}
 		{#if null !== movement.orderId}
 			<li>
-				<span>Pedido</span><span
-					><a href={resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) })}
-						>#{movement.orderId}</a
-					></span
-				>
+				<span>Pedido</span><span>
+					<a href={resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) })}>
+						#{movement.orderId}
+					</a>
+				</span>
 			</li>
 		{/if}
 		{#if null !== movement.receivableId}
 			<li>
-				<span>Cuenta de cobro</span><span
-					><a href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) })}
-						>Nº {movement.receivableId}</a
-					></span
-				>
+				<span>Cuenta de cobro</span><span>
+					<a href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) })}>
+						Nº {movement.receivableId}
+					</a>
+				</span>
 			</li>
 		{/if}
 		<li>
-			<span>Método</span><span
-				>{movement.otherMethod ?? PAYMENT_METHOD_LABELS[movement.method]}</span
-			>
+			<span>Método</span><span>
+				{movement.otherMethod ?? PAYMENT_METHOD_LABELS[movement.method]}
+			</span>
 		</li>
 		{#if movement.bankAccount}
 			<li>
@@ -167,9 +171,9 @@
 		<li><span>Registrado por</span><span>{movement.recordedBy}</span></li>
 		<li><span>Registrado el</span><span>{formatInstant(movement.recordedAt)}</span></li>
 		<li>
-			<span>{receiptTitle(movement)}</span><span
-				># {formatReceiptNumber(movement.receiptNumber)}</span
-			>
+			<span>{receiptTitle(movement)}</span><span>
+				# {formatReceiptNumber(movement.receiptNumber)}
+			</span>
 		</li>
 		{#if movement.reverses}
 			<li><span>Corrige</span><span>{receiptName(movement.reverses)}</span></li>

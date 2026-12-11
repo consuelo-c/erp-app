@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { allowedAction } from '$lib/allows';
 	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge from '$lib/components/Badge.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -29,11 +30,14 @@
 			reload: true
 		},
 		{ label: 'Editar', icon: 'edit', href: resolve('/(app)/cuentas-de-cobro/[id]/editar', { id }) },
-		!isPaid && {
-			label: 'Registrar pago',
-			icon: 'wallet',
-			href: resolve('/(app)/cuentas-de-cobro/[id]/pago', { id })
-		}
+		allowedAction(
+			{
+				label: 'Registrar pago',
+				icon: 'wallet',
+				href: resolve('/(app)/cuentas-de-cobro/[id]/pago', { id })
+			},
+			receivable.allows.payment
+		)
 	]);
 
 	const recordedPayment = $derived(
