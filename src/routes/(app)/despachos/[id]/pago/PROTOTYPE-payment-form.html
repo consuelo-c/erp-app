@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>PROTOTYPE — one payment form (#1004)</title>
+		<style>
+			:root {
+				--accent: #8a2be2;
+				--line: #ddd;
+				--muted: #666;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				font:
+					15px/1.45 system-ui,
+					sans-serif;
+				margin: 0;
+				padding: 24px;
+				color: #222;
+				background: #fafafa;
+			}
+			h1 {
+				margin: 0 0 4px;
+				font-size: 22px;
+			}
+			h2 {
+				font-size: 15px;
+				margin: 0 0 10px;
+				text-transform: uppercase;
+				letter-spacing: 0.04em;
+				color: var(--muted);
+			}
+			.intro {
+				max-width: 900px;
+				color: #333;
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: 340px 380px 1fr;
+				gap: 20px;
+				margin-top: 20px;
+				align-items: start;
+			}
+			.card {
+				background: #fff;
+				border: 1px solid var(--line);
+				border-radius: 10px;
+				padding: 16px;
+			}
+			.row {
+				display: flex;
+				justify-content: space-between;
+				padding: 3px 0;
+				border-bottom: 1px dashed #eee;
+			}
+			.row b {
+				font-variant-numeric: tabular-nums;
+			}
+			.changed {
+				background: #fff6c8;
+			}
+			label {
+				display: block;
+				margin: 10px 0 4px;
+				font-weight: 600;
+				font-size: 13px;
+			}
+			select,
+			input {
+				width: 100%;
+				padding: 8px;
+				font: inherit;
+				border: 1px solid #bbb;
+				border-radius: 6px;
+			}
+			button {
+				font: inherit;
+				padding: 7px 12px;
+				border-radius: 6px;
+				border: 1px solid var(--accent);
+				background: #fff;
+				color: var(--accent);
+				cursor: pointer;
+				margin: 3px 3px 3px 0;
+			}
+			button.primary {
+				background: var(--accent);
+				color: #fff;
+			}
+			button[disabled] {
+				opacity: 0.4;
+				cursor: not-allowed;
+			}
+			.seg {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 4px;
+			}
+			.seg button.on {
+				background: var(--accent);
+				color: #fff;
+			}
+			.hint {
+				color: var(--muted);
+				font-size: 13px;
+				margin-top: 4px;
+			}
+			.refusal {
+				background: #fdecea;
+				color: #8a1c12;
+				padding: 10px;
+				border-radius: 6px;
+			}
+			.error {
+				color: #b00020;
+				font-size: 13px;
+				margin-top: 4px;
+			}
+			.ok {
+				color: #1b6e2e;
+				font-size: 13px;
+			}
+			.phone {
+				border: 8px solid #222;
+				border-radius: 26px;
+				padding: 18px 14px;
+				background: #fff;
+				min-height: 520px;
+			}
+			.phone h3 {
+				margin: 0 0 8px;
+			}
+			table {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 13px;
+			}
+			td,
+			th {
+				text-align: left;
+				padding: 4px;
+				border-bottom: 1px solid #eee;
+			}
+			td.n {
+				text-align: right;
+				font-variant-numeric: tabular-nums;
+			}
+			.tabs button.on {
+				background: var(--accent);
+				color: #fff;
+			}
+			.steps button {
+				display: block;
+				width: 100%;
+				text-align: left;
+			}
+			.steps button.done {
+				opacity: 0.45;
+			}
+			.variant {
+				margin-top: 10px;
+				padding: 10px;
+				background: #f3ecff;
+				border-radius: 8px;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>PROTOTYPE — one payment form for orders (ticket #1004)</h1>
+		<p class="intro">
+			<b>Question:</b> What does a driver see when recording money on an order, and what does the
+			office see? The proposal: the one form opens on <b>modes</b> (what you are doing), never on
+			raw concepts. <b>Cobrar</b> takes one amount and splits it between the balance (Pago) and the
+			deposit, as «Registrar lo cobrado» does today. <b>Devolver depósito</b> and
+			<b>Cobrar novedad</b> are their own modes. The office also gets <b>Otro concepto</b>, which is
+			today's concept picker. A single function, <code>paymentOffer(role, order)</code>, decides the
+			modes, methods and limits. The page loads it and the action checks it again. Use the
+			<b>variant</b> switch to compare a refund as its own mode with a refund as «Le devuelvo»
+			inside Cobrar.
+		</p>
+
+		<div class="grid">
+			<div>
+				<div class="card">
+					<h2>The order</h2>
+					<div id="order"></div>
+					<label>Who is recording</label>
+					<div class="seg" id="roles"></div>
+					<label>Order status</label>
+					<select id="status"></select>
+					<div style="margin-top: 10px">
+						<button id="toggleIncident">Toggle active novedad</button>
+						<button id="toggleBilled">Toggle billed (cuenta de cobro)</button>
+					</div>
+					<div class="variant">
+						<b>Variant</b>
+						<div class="seg" id="variants" style="margin-top: 6px"></div>
+					</div>
+				</div>
+				<div class="card" style="margin-top: 20px">
+					<h2>Cash movements written</h2>
+					<table id="ledger"></table>
+				</div>
+			</div>
+
+			<div class="phone" id="form"></div>
+
+			<div>
+				<div class="card">
+					<h2>Guided walkthroughs</h2>
+					<div class="tabs" id="tabs"></div>
+					<p id="scenarioText"></p>
+					<div class="steps" id="steps"></div>
+				</div>
+				<div class="card" style="margin-top: 20px">
+					<h2>What the policy offers (same object the action re-checks)</h2>
+					<pre id="offer" style="font-size: 12px; white-space: pre-wrap; margin: 0"></pre>
+				</div>
+			</div>
+		</div>
+
+		<script>
+			// ───────────────────────── Pure module: the payment policy (liftable) ─────────────────────────
+			const Policy = (() => {
+				const ROAD = ['OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP'];
+				const OFFICE = ['SALES', 'MANAGER'];
+				const PAYS_OUT = ['MANAGER'];
+				const pesos = (n) => '$ ' + Math.round(n).toLocaleString('es-CO');
+
+				function figures(o) {
+					const sum = (cs) =>
+						o.movements.filter((m) => cs.includes(m.concept)).reduce((a, m) => a + m.amount, 0);
+					const paid = sum(['INSTALLMENT', 'INSTALLMENT_REFUND']);
+					const depositHeld = sum(['SECURITY_DEPOSIT', 'DEPOSIT_REFUND']);
+					const depositReceived = sum(['SECURITY_DEPOSIT']);
+					const damageCharged = sum(['DAMAGE_CHARGE']);
+					const balance = o.total - paid;
+					const depositPending = Math.max(0, o.depositAgreed - depositReceived);
+					const billed = null !== o.receivableId;
+					const toCollect =
+						billed || 'CANCELLED' === o.status ? 0 : Math.max(0, balance) + depositPending;
+					return {
+						paid,
+						balance,
+						depositHeld,
+						depositReceived,
+						depositPending,
+						damageCharged,
+						toCollect
+					};
+				}
+
+				// One entry per mode, with its refusal (null = offered). Variant 'separate' | 'direction'.
+				function paymentOffer(role, o, variant) {
+					const f = figures(o);
+					const isDriver = 'DRIVER' === role;
+					const isOffice = OFFICE.includes(role);
+					const onRoad = ROAD.includes(o.status);
+					const methods = isDriver ? ['CASH', 'TRANSFER'] : ['CASH', 'TRANSFER', 'OTHER'];
+					if (null !== o.receivableId) {
+						return {
+							refusal: `El pago va en la cuenta de cobro Nº ${o.receivableId}.`,
+							modes: [],
+							methods,
+							figures: f
+						};
+					}
+					if (isDriver && !onRoad) {
+						return {
+							refusal:
+								'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.',
+							modes: [],
+							methods,
+							figures: f
+						};
+					}
+					const refundRefusal = (() => {
+						if (f.depositHeld <= 0) return 'No hay depósito por devolver.';
+						if (isDriver && 'OUT_FOR_PICKUP' !== o.status)
+							return 'El depósito se devuelve en la recogida.';
+						return null;
+					})();
+					const modes = [];
+					modes.push({
+						mode: 'COLLECT',
+						label: 'Cobrar',
+						refusal: f.toCollect > 0 ? null : 'No hay nada por cobrar.',
+						limit: f.toCollect,
+						pending: f.toCollect,
+						// direction variant: refund rides inside Cobrar
+						refund:
+							'direction' === variant ? { refusal: refundRefusal, limit: f.depositHeld } : null
+					});
+					if ('separate' === variant) {
+						modes.push({
+							mode: 'REFUND_DEPOSIT',
+							label: 'Devolver depósito',
+							refusal: refundRefusal,
+							limit: f.depositHeld,
+							pending: f.depositHeld
+						});
+					}
+					modes.push({
+						mode: 'DAMAGE',
+						label: 'Cobrar novedad',
+						refusal: o.hasIncident
+							? null
+							: 'El cobro por novedad necesita una novedad activa en el pedido.',
+						sources: { DEPOSIT: f.depositHeld, NEW: null }
+					});
+					if (isOffice) {
+						const canPayOut = PAYS_OUT.includes(role);
+						modes.push({
+							mode: 'OTHER',
+							label: 'Otro concepto',
+							refusal: null,
+							concepts: [
+								[
+									'INSTALLMENT',
+									'Pago',
+									f.balance > 0 ? null : 'Este pedido ya está pagado.',
+									Math.max(0, f.balance)
+								],
+								['SECURITY_DEPOSIT', 'Depósito de garantía', null, null],
+								[
+									'INSTALLMENT_REFUND',
+									'Devolución de pago',
+									canPayOut ? null : 'Solo gerencia.',
+									f.paid
+								],
+								[
+									'CARRIER_PAYMENT',
+									'Pago a transportador',
+									canPayOut ? null : 'Solo gerencia.',
+									null
+								],
+								[
+									'CANCELLATION_FEE',
+									'Cargo por cancelación',
+									canPayOut && 'CANCELLED' === o.status
+										? null
+										: 'Solo un pedido cancelado, solo gerencia.',
+									null
+								]
+							]
+								.filter(([, , r]) => null === r)
+								.map(([concept, label, , limit]) => ({ concept, label, limit }))
+						});
+					}
+					const offered = modes.filter((m) => null === m.refusal);
+					return {
+						refusal: offered.length ? null : 'No hay nada por registrar en este pedido.',
+						modes: offered,
+						hidden: modes.filter((m) => null !== m.refusal).map((m) => `${m.label}: ${m.refusal}`),
+						methods,
+						figures: f
+					};
+				}
+
+				// What will be written. Returns { error } or { movements }.
+				function preview(role, o, variant, input) {
+					const offer = paymentOffer(role, o, variant);
+					if (offer.refusal) return { error: offer.refusal };
+					const m = offer.modes.find((x) => x.mode === input.mode);
+					if (!m) return { error: 'Ese modo no está permitido.' };
+					const amount = Number(input.amount) || 0;
+					if (amount <= 0) return { error: 'Escribe un valor mayor que cero' };
+					const isRetained = 'DAMAGE' === m.mode && 'DEPOSIT' === input.source;
+					if (!isRetained && !offer.methods.includes(input.method))
+						return { error: 'Escoge un medio de pago' };
+					const f = offer.figures;
+					const mv = (concept, amt, extra = {}) => ({
+						concept,
+						amount: amt,
+						method: input.method,
+						...extra
+					});
+					switch (m.mode) {
+						case 'COLLECT': {
+							if ('REFUND' === input.direction) {
+								if (!m.refund || m.refund.refusal)
+									return { error: m.refund ? m.refund.refusal : 'No permitido' };
+								if (amount > m.refund.limit)
+									return {
+										error: `Devuelve más del depósito recibido (${pesos(m.refund.limit)}).`
+									};
+								return { movements: [mv('DEPOSIT_REFUND', -amount)] };
+							}
+							if (amount > m.limit)
+								return { error: `Supera lo que hay por cobrar (${pesos(m.limit)}).` };
+							const inst = Math.min(amount, Math.max(0, f.balance));
+							return {
+								movements: [mv('INSTALLMENT', inst), mv('SECURITY_DEPOSIT', amount - inst)].filter(
+									(x) => x.amount
+								)
+							};
+						}
+						case 'REFUND_DEPOSIT':
+							if (amount > m.limit)
+								return { error: `Devuelve más del depósito recibido (${pesos(m.limit)}).` };
+							return { movements: [mv('DEPOSIT_REFUND', -amount)] };
+						case 'DAMAGE': {
+							if (!input.description) return { error: 'Escribe qué se cobra' };
+							if (isRetained) {
+								if (amount > m.sources.DEPOSIT)
+									return {
+										error: `Supera el depósito recibido (${pesos(m.sources.DEPOSIT)}). Cobra el resto con «Dinero nuevo».`
+									};
+								return {
+									movements: [
+										{ concept: 'DEPOSIT_REFUND', amount: -amount, method: 'Retenido del depósito' },
+										{
+											concept: 'DAMAGE_CHARGE',
+											amount,
+											method: 'Retenido del depósito',
+											note: input.description
+										}
+									]
+								};
+							}
+							return { movements: [mv('DAMAGE_CHARGE', amount, { note: input.description })] };
+						}
+						case 'OTHER': {
+							const c = m.concepts.find((x) => x.concept === input.concept);
+							if (!c) return { error: 'Escoge un concepto' };
+							if (null !== c.limit && amount > c.limit)
+								return { error: `Supera el límite (${pesos(c.limit)}).` };
+							const outflow = ['INSTALLMENT_REFUND', 'CARRIER_PAYMENT'].includes(c.concept);
+							return { movements: [mv(c.concept, outflow ? -amount : amount)] };
+						}
+					}
+				}
+
+				return { paymentOffer, preview, figures, pesos };
+			})();
+
+			// ───────────────────────── Throwaway page shell ─────────────────────────
+			const LABELS = {
+				status: {
+					CONFIRMED: 'Confirmado',
+					PICKED: 'Separado',
+					OUT_FOR_DELIVERY: 'En ruta de entrega',
+					DELIVERED: 'Entregado',
+					OUT_FOR_PICKUP: 'En ruta de recogida',
+					COMPLETED: 'Completado',
+					CANCELLED: 'Cancelado'
+				},
+				role: { DRIVER: 'Conductor', SALES: 'Ventas', MANAGER: 'Gerente' },
+				method: { CASH: 'Efectivo', TRANSFER: 'Transferencia', OTHER: 'Otro' },
+				concept: {
+					INSTALLMENT: 'Pago',
+					SECURITY_DEPOSIT: 'Depósito de garantía',
+					DEPOSIT_REFUND: 'Devolución de depósito',
+					DAMAGE_CHARGE: 'Cobro por novedad',
+					INSTALLMENT_REFUND: 'Devolución de pago',
+					CARRIER_PAYMENT: 'Pago a transportador',
+					CANCELLATION_FEE: 'Cargo por cancelación'
+				},
+				variant: {
+					separate: 'Refund is its own mode',
+					direction: 'Refund is «Le devuelvo» inside Cobrar'
+				}
+			};
+			const fresh = () => ({
+				total: 500000,
+				depositAgreed: 200000,
+				status: 'OUT_FOR_DELIVERY',
+				hasIncident: false,
+				receivableId: null,
+				movements: [
+					{ concept: 'INSTALLMENT', amount: 250000, method: 'TRANSFER', note: 'Anticipo (oficina)' }
+				]
+			});
+			let S = {
+				order: fresh(),
+				role: 'DRIVER',
+				variant: 'separate',
+				input: {
+					mode: null,
+					amount: '',
+					method: 'CASH',
+					direction: 'IN',
+					source: 'NEW',
+					description: '',
+					concept: ''
+				},
+				msg: null,
+				prevFigures: null,
+				lastCount: 1
+			};
+			const $ = (id) => document.getElementById(id);
+			const P = Policy.pesos;
+
+			function setInput(patch) {
+				Object.assign(S.input, patch);
+				render();
+			}
+			function submit() {
+				const r = Policy.preview(S.role, S.order, S.variant, S.input);
+				if (r.error) {
+					S.msg = { error: r.error };
+					return render();
+				}
+				S.prevFigures = Policy.figures(S.order);
+				S.order.movements.push(...r.movements.map((m) => ({ ...m, by: LABELS.role[S.role] })));
+				S.msg = { ok: 'Guardado.' };
+				S.input = { ...S.input, amount: '', description: '', mode: null };
+				render();
+			}
+
+			function renderOrder() {
+				const f = Policy.figures(S.order),
+					p = S.prevFigures || f;
+				const row = (label, key, val) =>
+					`<div class="row ${p[key] !== f[key] ? 'changed' : ''}"><span>${label}</span><b>${val}</b></div>`;
+				$('order').innerHTML =
+					`<div class="row"><span>Total</span><b>${P(S.order.total)}</b></div>` +
+					row('Pagado', 'paid', P(f.paid)) +
+					row('Saldo', 'balance', P(f.balance)) +
+					`<div class="row"><span>Depósito acordado</span><b>${P(S.order.depositAgreed)}</b></div>` +
+					row('Depósito recibido (en mano)', 'depositHeld', P(f.depositHeld)) +
+					row('Cobrado por novedades', 'damageCharged', P(f.damageCharged)) +
+					row('Por cobrar', 'toCollect', P(f.toCollect)) +
+					`<div class="row"><span>Novedad activa</span><b>${S.order.hasIncident ? 'Sí' : 'No'}</b></div>` +
+					`<div class="row"><span>Cuenta de cobro</span><b>${S.order.receivableId ? 'Nº ' + S.order.receivableId : '—'}</b></div>`;
+				$('roles').innerHTML = Object.keys(LABELS.role)
+					.map(
+						(r) =>
+							`<button class="${r === S.role ? 'on' : ''}" onclick="S.role='${r}';S.input.mode=null;S.msg=null;render()">${LABELS.role[r]}</button>`
+					)
+					.join('');
+				$('status').innerHTML = Object.keys(LABELS.status)
+					.map(
+						(s) =>
+							`<option value="${s}" ${s === S.order.status ? 'selected' : ''}>${LABELS.status[s]}</option>`
+					)
+					.join('');
+				$('variants').innerHTML = Object.keys(LABELS.variant)
+					.map(
+						(v) =>
+							`<button class="${v === S.variant ? 'on' : ''}" onclick="S.variant='${v}';S.input.mode=null;render()">${LABELS.variant[v]}</button>`
+					)
+					.join('');
+				$('ledger').innerHTML =
+					'<tr><th>Concepto</th><th>Medio</th><th>Quién</th><th class="n">Valor</th></tr>' +
+					S.order.movements
+						.map(
+							(m, i) =>
+								`<tr class="${i >= S.lastCount ? 'changed' : ''}"><td>${LABELS.concept[m.concept]}${m.note ? ' — ' + m.note : ''}</td><td>${LABELS.method[m.method] || m.method}</td><td>${m.by || 'Oficina'}</td><td class="n">${P(m.amount)}</td></tr>`
+						)
+						.join('');
+			}
+
+			function renderForm() {
+				const offer = Policy.paymentOffer(S.role, S.order, S.variant);
+				$('offer').textContent = JSON.stringify(
+					{
+						refusal: offer.refusal,
+						modes: offer.modes.map(({ mode, label, limit, refund, sources, concepts }) => ({
+							mode,
+							label,
+							limit,
+							refund,
+							sources,
+							concepts: concepts && concepts.map((c) => c.label)
+						})),
+						hiddenBecause: offer.hidden,
+						methods: offer.methods
+					},
+					null,
+					1
+				);
+				let h = `<h3>Registrar pago</h3><div class="hint">Pedido Nº 1234 · ${LABELS.status[S.order.status]} · ${LABELS.role[S.role]}</div>`;
+				if (offer.refusal) {
+					$('form').innerHTML =
+						h +
+						`<p class="refusal">${offer.refusal}</p><p class="hint">The «…» entry is not shown in this state; opening the URL directly shows this message.</p>`;
+					return;
+				}
+				if (!offer.modes.find((m) => m.mode === S.input.mode)) S.input.mode = offer.modes[0].mode;
+				const m = offer.modes.find((x) => x.mode === S.input.mode);
+				if (offer.modes.length > 1)
+					h += `<label>¿Qué vas a registrar?</label><div class="seg">${offer.modes.map((x) => `<button class="${x.mode === m.mode ? 'on' : ''}" onclick="setInput({mode:'${x.mode}'})">${x.label}</button>`).join('')}</div>`;
+				const methodField = () =>
+					`<label>Medio de pago</label><div class="seg">${offer.methods.map((x) => `<button class="${x === S.input.method ? 'on' : ''}" onclick="setInput({method:'${x}'})">${LABELS.method[x]}</button>`).join('')}</div>` +
+					('DRIVER' === S.role && 'CASH' === S.input.method
+						? '<div class="hint">El efectivo queda en tu cuenta de «Efectivo por entregar» hasta que lo entregues en la oficina.</div>'
+						: '');
+				const amountField = (hint) =>
+					`<label>Valor</label><input inputmode="numeric" value="${S.input.amount}" oninput="S.input.amount=this.value.replace(/\\D/g,'');renderHint()">${hint ? `<div class="hint">${hint}</div>` : ''}<div class="hint" id="split"></div>`;
+				if ('COLLECT' === m.mode) {
+					if (m.refund && null === m.refund.refusal)
+						h += `<label>Dirección</label><div class="seg"><button class="${'IN' === S.input.direction ? 'on' : ''}" onclick="setInput({direction:'IN'})">El cliente paga</button><button class="${'REFUND' === S.input.direction ? 'on' : ''}" onclick="setInput({direction:'REFUND'})">Le devuelvo</button></div>`;
+					else S.input.direction = 'IN';
+					h +=
+						amountField(
+							'REFUND' === S.input.direction
+								? `Depósito en mano: ${P(m.refund.limit)}`
+								: `Por cobrar: ${P(m.limit)}`
+						) + methodField();
+				} else if ('REFUND_DEPOSIT' === m.mode) {
+					h += amountField(`Depósito en mano: ${P(m.limit)}`) + methodField();
+				} else if ('DAMAGE' === m.mode) {
+					h += `<label>¿Qué se cobra?</label><input value="${S.input.description}" oninput="S.input.description=this.value">`;
+					h += `<label>¿De dónde sale?</label><div class="seg"><button class="${'DEPOSIT' === S.input.source ? 'on' : ''}" ${m.sources.DEPOSIT > 0 ? '' : 'disabled'} onclick="setInput({source:'DEPOSIT'})">Retener del depósito</button><button class="${'NEW' === S.input.source ? 'on' : ''}" onclick="setInput({source:'NEW'})">Dinero nuevo</button></div>`;
+					h +=
+						amountField(
+							'DEPOSIT' === S.input.source ? `Depósito en mano: ${P(m.sources.DEPOSIT)}` : ''
+						) + ('NEW' === S.input.source ? methodField() : '');
+				} else {
+					h +=
+						`<label>Concepto</label><select onchange="setInput({concept:this.value})"><option value="">—</option>${m.concepts.map((c) => `<option value="${c.concept}" ${c.concept === S.input.concept ? 'selected' : ''}>${c.label}${null !== c.limit ? ' (hasta ' + P(c.limit) + ')' : ''}</option>`).join('')}</select>` +
+						amountField('') +
+						methodField();
+				}
+				h += `<div style="margin-top:16px"><button class="primary" onclick="submit()">Guardar</button></div>`;
+				if (S.msg)
+					h += S.msg.error
+						? `<div class="error">${S.msg.error}</div>`
+						: `<div class="ok">${S.msg.ok}</div>`;
+				$('form').innerHTML = h;
+				renderHint();
+			}
+			function renderHint() {
+				const el = $('split');
+				if (!el) return;
+				const r = Policy.preview(S.role, S.order, S.variant, {
+					...S.input,
+					description: S.input.description || 'x',
+					concept: S.input.concept
+				});
+				el.textContent = r.movements
+					? 'Se registra: ' +
+						r.movements
+							.map((m) => `${LABELS.concept[m.concept]} ${P(Math.abs(m.amount))}`)
+							.join(' + ')
+					: S.input.amount
+						? r.error
+						: '';
+			}
+
+			// ───────── walkthroughs ─────────
+			const SCENARIOS = [
+				{
+					name: 'Delivery, client pays all',
+					text: 'A driver at delivery. The client owes 250.000 of balance plus the 200.000 deposit. The driver types one amount and the form splits it. Check: the driver gets only Cobrar (no novedad, refund is not offered before pickup).',
+					setup: {},
+					steps: [
+						[
+							'Driver opens the form',
+							() => {
+								S.role = 'DRIVER';
+							}
+						],
+						[
+							'Types 450.000, Efectivo',
+							() => setInput({ mode: 'COLLECT', amount: '450000', method: 'CASH' })
+						],
+						['Guardar', submit]
+					]
+				},
+				{
+					name: 'Partial: deposit short',
+					text: 'The client pays only 300.000. Balance first, the rest to the deposit, so 50.000 of deposit stays pending. Is "balance first" the right rule?',
+					setup: {},
+					steps: [
+						[
+							'Driver types 300.000',
+							() => {
+								S.role = 'DRIVER';
+								setInput({ mode: 'COLLECT', amount: '300000', method: 'CASH' });
+							}
+						],
+						['Guardar', submit]
+					]
+				},
+				{
+					name: 'Pickup: damage, return the rest',
+					text: 'At pickup, the deposit is held and a novedad is active (a broken chair, 60.000). The driver keeps 60.000 from the deposit and returns 140.000. That takes two saves. Switch the variant and compare.',
+					setup: {
+						status: 'OUT_FOR_PICKUP',
+						hasIncident: true,
+						movements: [
+							{ concept: 'INSTALLMENT', amount: 500000, method: 'TRANSFER' },
+							{ concept: 'SECURITY_DEPOSIT', amount: 200000, method: 'CASH' }
+						]
+					},
+					steps: [
+						[
+							'Driver: Cobrar novedad, retener 60.000',
+							() => {
+								S.role = 'DRIVER';
+								setInput({
+									mode: 'DAMAGE',
+									source: 'DEPOSIT',
+									amount: '60000',
+									description: 'Silla rota'
+								});
+							}
+						],
+						['Guardar', submit],
+						[
+							'Return the rest (140.000)',
+							() =>
+								setInput(
+									S.variant === 'separate'
+										? { mode: 'REFUND_DEPOSIT', amount: '140000', method: 'CASH' }
+										: { mode: 'COLLECT', direction: 'REFUND', amount: '140000', method: 'CASH' }
+								)
+						],
+						['Guardar', submit]
+					]
+				},
+				{
+					name: 'Damage over the deposit',
+					text: 'Damage is 250.000 and only 200.000 is held. Retaining 250.000 is refused. The driver retains 200.000, then charges 50.000 as «Dinero nuevo».',
+					setup: {
+						status: 'OUT_FOR_PICKUP',
+						hasIncident: true,
+						movements: [
+							{ concept: 'INSTALLMENT', amount: 500000, method: 'TRANSFER' },
+							{ concept: 'SECURITY_DEPOSIT', amount: 200000, method: 'CASH' }
+						]
+					},
+					steps: [
+						[
+							'Try retaining 250.000',
+							() => {
+								S.role = 'DRIVER';
+								setInput({
+									mode: 'DAMAGE',
+									source: 'DEPOSIT',
+									amount: '250000',
+									description: 'Mesa rota'
+								});
+							}
+						],
+						['Guardar (refused)', submit],
+						[
+							'Retain 200.000',
+							() =>
+								setInput({
+									mode: 'DAMAGE',
+									source: 'DEPOSIT',
+									amount: '200000',
+									description: 'Mesa rota'
+								})
+						],
+						['Guardar', submit],
+						[
+							'Dinero nuevo 50.000, Transferencia',
+							() =>
+								setInput({
+									mode: 'DAMAGE',
+									source: 'NEW',
+									amount: '50000',
+									method: 'TRANSFER',
+									description: 'Mesa rota (resto)'
+								})
+						],
+						['Guardar', submit]
+					]
+				},
+				{
+					name: 'Driver off the road / billed',
+					text: 'The order is back in Confirmado, or billed in a cuenta de cobro. The driver gets a refusal and no «…» entry. The office (Ventas) still gets Cobrar on a Confirmado order. Whether a billed order refuses or takes the payment is the ticket «Payments on a billed order».',
+					setup: { status: 'CONFIRMED' },
+					steps: [
+						[
+							'As driver',
+							() => {
+								S.role = 'DRIVER';
+								render();
+							}
+						],
+						[
+							'As Ventas',
+							() => {
+								S.role = 'SALES';
+								render();
+							}
+						],
+						[
+							'Bill it',
+							() => {
+								S.order.receivableId = 77;
+								render();
+							}
+						]
+					]
+				},
+				{
+					name: 'Office: Otro concepto',
+					text: 'A manager gets the four modes. Otro concepto holds what a driver never sees: Devolución de pago, Pago a transportador, Cargo por cancelación, and an explicit Pago or Depósito (no split).',
+					setup: { status: 'DELIVERED' },
+					steps: [
+						[
+							'As Gerente',
+							() => {
+								S.role = 'MANAGER';
+								setInput({ mode: 'OTHER' });
+							}
+						],
+						[
+							'Pago a transportador 80.000',
+							() =>
+								setInput({
+									mode: 'OTHER',
+									concept: 'CARRIER_PAYMENT',
+									amount: '80000',
+									method: 'TRANSFER'
+								})
+						],
+						['Guardar', submit]
+					]
+				}
+			];
+			let tab = 0,
+				stepAt = 0;
+			function startScenario(i) {
+				tab = i;
+				stepAt = 0;
+				S.order = Object.assign(fresh(), JSON.parse(JSON.stringify(SCENARIOS[i].setup)));
+				S.lastCount = S.order.movements.length;
+				S.prevFigures = null;
+				S.msg = null;
+				S.input = {
+					mode: null,
+					amount: '',
+					method: 'CASH',
+					direction: 'IN',
+					source: 'NEW',
+					description: '',
+					concept: ''
+				};
+				render();
+			}
+			function step(i) {
+				stepAt = i + 1;
+				SCENARIOS[tab].steps[i][1]();
+				render();
+			}
+			function renderTabs() {
+				$('tabs').innerHTML = SCENARIOS.map(
+					(s, i) =>
+						`<button class="${i === tab ? 'on' : ''}" onclick="startScenario(${i})">${s.name}</button>`
+				).join('');
+				$('scenarioText').textContent = SCENARIOS[tab].text;
+				$('steps').innerHTML =
+					SCENARIOS[tab].steps
+						.map(
+							([l], i) =>
+								`<button class="${i < stepAt ? 'done' : ''}" ${i === stepAt ? '' : 'disabled'} onclick="step(${i})">${i + 1}. ${l}</button>`
+						)
+						.join('') + `<button onclick="startScenario(${tab})">↺ Restart</button>`;
+			}
+			function render() {
+				renderOrder();
+				renderForm();
+				renderTabs();
+			}
+
+			$('status').onchange = (e) => {
+				S.order.status = e.target.value;
+				S.msg = null;
+				render();
+			};
+			$('toggleIncident').onclick = () => {
+				S.order.hasIncident = !S.order.hasIncident;
+				render();
+			};
+			$('toggleBilled').onclick = () => {
+				S.order.receivableId = S.order.receivableId ? null : 77;
+				render();
+			};
+			startScenario(0);
+		</script>
+	</body>
+</html>
