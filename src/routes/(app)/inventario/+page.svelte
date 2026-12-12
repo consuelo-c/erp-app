@@ -11,7 +11,6 @@
 	import Select from '$lib/components/Select.svelte';
 	import { formatInstant } from '$lib/datetime';
 	import { INVENTORY_COUNT_STATUS_LABELS } from '$lib/labels';
-	import { INVENTORY_COUNT_STATUSES } from '$lib/server/services/inventory';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -56,8 +55,8 @@
 			<Field label="Estado" id="search-estado">
 				<Select id="search-estado" name="estado" value={filters.status ?? ''}>
 					<option value="">Todos</option>
-					{#each INVENTORY_COUNT_STATUSES as status (status)}
-						<option value={status}>{INVENTORY_COUNT_STATUS_LABELS[status]}</option>
+					{#each Object.entries(INVENTORY_COUNT_STATUS_LABELS) as [status, label] (status)}
+						<option value={status}>{label}</option>
 					{/each}
 				</Select>
 			</Field>
