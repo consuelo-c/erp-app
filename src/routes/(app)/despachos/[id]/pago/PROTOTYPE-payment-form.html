@@ -603,7 +603,7 @@
 				} else if ('REFUND_DEPOSIT' === m.mode) {
 					h += amountField(`Depósito en mano: ${P(m.limit)}`) + methodField();
 				} else if ('DAMAGE' === m.mode) {
-					h += `<label>¿Qué se cobra?</label><input value="${S.input.description}" oninput="S.input.description=this.value">`;
+					h += `<label>¿Qué se cobra?</label><textarea rows="2" oninput="S.input.description=this.value">${S.input.description}</textarea>`;
 					h += `<label>¿De dónde sale?</label><div class="seg"><button class="${'DEPOSIT' === S.input.source ? 'on' : ''}" ${m.sources.DEPOSIT > 0 ? '' : 'disabled'} onclick="setInput({source:'DEPOSIT'})">Retener del depósito</button><button class="${'NEW' === S.input.source ? 'on' : ''}" onclick="setInput({source:'NEW'})">Dinero nuevo</button></div>`;
 					h +=
 						amountField(
