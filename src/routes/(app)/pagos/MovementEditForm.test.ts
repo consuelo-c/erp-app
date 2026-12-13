@@ -149,14 +149,14 @@ test('the edit load brings the holder’s latest cuadre and when the movement wa
 	};
 	await recordMovement(db, held, MANAGER);
 	expect(await load(eventFor({}, { id: '2' }) as never)).toMatchObject({
-		countLine: null,
+		latestCuadre: null,
 		recordedSequence: expect.any(Number)
 	});
 	await recordCount(db, { employee_id: String(driver.employeeId), counted: '0' }, MANAGER);
 	const data = (await load(eventFor({}, { id: '2' }) as never)) as {
-		countLine: { sequence: number } | null;
+		latestCuadre: { sequence: number } | null;
 		recordedSequence: number;
 	};
-	expect(data).toMatchObject({ countLine: { name: 'Carlos Ospina', date: '2026-11-20' } });
-	expect(data.recordedSequence).toBeLessThan(data.countLine!.sequence);
+	expect(data).toMatchObject({ latestCuadre: { name: 'Carlos Ospina', date: '2026-11-20' } });
+	expect(data.recordedSequence).toBeLessThan(data.latestCuadre!.sequence);
 });

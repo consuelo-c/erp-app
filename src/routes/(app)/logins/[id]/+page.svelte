@@ -84,11 +84,19 @@
 		<RolesField chosen={form?.roles ?? login.roles} error={errorOf('roles')} />
 	</form>
 
-	<form id="deactivate" method="POST" action="?/deactivate" use:enhance={closeDialog} hidden></form>
+	<form
+		id="deactivate"
+		method="POST"
+		action="?/deactivate"
+		novalidate
+		use:enhance={closeDialog}
+		hidden
+	></form>
 	<form
 		id="reactivate"
 		method="POST"
 		action="?/reactivate"
+		novalidate
 		use:enhance
 		hidden
 		bind:this={reactivateForm}

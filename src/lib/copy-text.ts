@@ -3,7 +3,6 @@ export type CopyEnvironment = {
 	select: (text: string) => boolean;
 };
 
-/** Select-and-copy through a throwaway textarea, for browsers without the Clipboard API. */
 function selectAndCopy(text: string): boolean {
 	const area = document.createElement('textarea');
 	area.value = text;
@@ -22,18 +21,18 @@ function selectAndCopy(text: string): boolean {
 	}
 }
 
-/** Copies `text`; true when it got copied. */
 export async function copyText(
 	text: string,
 	env: CopyEnvironment = { clipboard: globalThis.navigator?.clipboard, select: selectAndCopy }
-): Promise<boolean> {
-	if (env.clipboard) {
-		try {
-			await env.clipboard.writeText(text);
-			return true;
-		} catch {
-			// denied or unavailable (insecure context): fall through
+): Promise<void> {
+	try {
+		if (!env.clipboard) {
+			throw new Error('No Clipboard API');
+		}
+		await env.clipboard.writeText(text);
+	} catch {
+		if (!env.select(text)) {
+			throw new Error('Could not copy');
 		}
 	}
-	return env.select(text);
 }

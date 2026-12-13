@@ -19,12 +19,12 @@ import {
 	type PayrollPaymentOffer
 } from '$lib/payment-offer';
 import { parsePesos } from '$lib/payroll';
-import type { CountLine } from '$lib/cash-line';
+import type { LatestCuadre } from '$lib/latest-cuadre';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { PAYMENT_METHODS, recordLinkedMovement, type LinkedMovement } from './cash';
-import { getCashStatement, getCountLine } from './cash-handovers';
+import { getCashStatement, getLatestCuadre } from './cash-handovers';
 import { readBankAccount } from './contacts';
 import { listActiveIncidents, type ActiveIncident } from './incidents';
 import type { MoneyStatement } from './order-money';
@@ -107,12 +107,12 @@ export type PaymentForm = {
 	offer: PaymentOffer;
 	options: PaymentOptions;
 	activeIncidents: ActiveIncident[];
-	countLine: CountLine | null;
+	latestCuadre: LatestCuadre | null;
 	today: string;
 };
 
-async function readOwnCountLine(db: D1Database, actor: Actor): Promise<CountLine | null> {
-	return null === actor.employeeId ? null : getCountLine(db, actor.employeeId);
+async function readOwnLatestCuadre(db: D1Database, actor: Actor): Promise<LatestCuadre | null> {
+	return null === actor.employeeId ? null : getLatestCuadre(db, actor.employeeId);
 }
 
 export async function getPaymentForm(
@@ -125,17 +125,17 @@ export async function getPaymentForm(
 	if (null === order) {
 		return null;
 	}
-	const [options, activeIncidents, countLine] = await Promise.all([
+	const [options, activeIncidents, latestCuadre] = await Promise.all([
 		getPaymentOptions(db, order),
 		order.hasIncident ? listActiveIncidents(db, order.id, actor) : [],
-		readOwnCountLine(db, actor)
+		readOwnLatestCuadre(db, actor)
 	]);
 	return {
 		order,
 		offer: paymentOffer(actor, orderPaymentTarget(order)),
 		options,
 		activeIncidents,
-		countLine,
+		latestCuadre,
 		today: getTodaysDate()
 	};
 }
@@ -144,7 +144,7 @@ export type ReceivablePaymentForm = {
 	receivable: ReceivableDetail;
 	offer: PaymentOffer;
 	options: PaymentOptions;
-	countLine: CountLine | null;
+	latestCuadre: LatestCuadre | null;
 	today: string;
 };
 
@@ -167,7 +167,7 @@ export async function getReceivablePaymentForm(
 			refusal: receivable.allows.payment
 		}),
 		options: { clientBankAccount, carriers: [] },
-		countLine: await readOwnCountLine(db, actor),
+		latestCuadre: await readOwnLatestCuadre(db, actor),
 		today: getTodaysDate()
 	};
 }

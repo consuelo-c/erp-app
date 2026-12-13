@@ -2441,6 +2441,21 @@ test('a save that only moves dates, money or transport after picking is no modif
 	expect(await modifiedAfterStagingAt(id)).toBeNull();
 });
 
+test('an edit after picking that changes the client and the dates, not the lines, logs no order_items', async () => {
+	const id = await pickedOrder();
+	const moved = {
+		...order1043,
+		id,
+		client_name: 'Luz Marina Restrepo de Gómez',
+		delivery_date: '2026-08-13'
+	};
+	expect(await updateOrder(db, moved, SALES)).toEqual({ ok: true, id });
+	const edit = orderEvents().filter(({ action }) => 'EDITED' === action);
+	expect(edit).toHaveLength(1);
+	expect(Object.keys(edit[0].after ?? {})).not.toContain('order_items');
+	expect(await modifiedAfterStagingAt(id)).toBeNull();
+});
+
 test('a reschedule after picking is no modification, and a line edit after it still is', async () => {
 	const id = await pickedOrder();
 	await rescheduleTrips(db, { id, pickup_date: '2026-08-17', pickup_time: '10:30' }, DRIVER);

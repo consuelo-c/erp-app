@@ -67,6 +67,7 @@
 <form
 	class="search-form"
 	method="GET"
+	novalidate
 	bind:this={form}
 	data-sveltekit-keepfocus
 	data-sveltekit-noscroll

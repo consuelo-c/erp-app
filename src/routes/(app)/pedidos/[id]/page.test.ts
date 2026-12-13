@@ -697,6 +697,15 @@ test('pedidos: an extension and its parent link to each other within this screen
 	expect(asExtension).toContain(`href="/pedidos/${parent}${''}"`);
 });
 
+test('the «Corregir estado» sheet warns of an extension that is not cancelled, whatever the target', async () => {
+	const parent = await newOrder({ status: 'DELIVERED' });
+	const warning = 'Corrige también la extensión si hace falta.';
+	const sheetOf = (body: string) => /<form[^>]*id="correct-status"[\s\S]*?<\/form>/.exec(body)?.[0];
+	expect(sheetOf(withoutComments(await detailAt(parent, '', ADMIN)))).not.toContain(warning);
+	await extensionOf(parent);
+	expect(sheetOf(withoutComments(await detailAt(parent, '', ADMIN)))).toContain(warning);
+});
+
 test('pedidos: a trip time that is still a franja is highlighted, a typed one is not', async () => {
 	const franja = withoutComments(await detailAt(await newOrder(), '', SALES));
 	expect(franja).toMatch(/class="franja[^"]*"[^>]*>\s*[^<]*Por la mañana/);

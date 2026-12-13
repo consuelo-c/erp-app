@@ -8,10 +8,13 @@
 
 	async function copy(event: MouseEvent) {
 		event.stopPropagation();
-		if (await copyText(llave)) {
-			copied = true;
-			setTimeout(() => (copied = false), 2000);
+		try {
+			await copyText(llave);
+		} catch {
+			return;
 		}
+		copied = true;
+		setTimeout(() => (copied = false), 2000);
 	}
 </script>
 

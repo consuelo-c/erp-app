@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import type { Role } from '$lib/roles';
 import { actorWith, createFixture, MANAGER } from '../db/fixture';
-import { CHECK_FIELDS } from '../result';
+import { CHECK_FIELDS } from '../../check-fields';
 import { generateDocumentId, newClientStatements } from './contacts';
 import {
 	createEmployee,

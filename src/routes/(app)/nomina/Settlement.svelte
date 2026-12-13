@@ -184,7 +184,7 @@
 							label: 'Anular pago',
 							icon: 'ban',
 							onclick: () => {
-								annul.reopen();
+								annul.reset();
 								isAnnulOpen = true;
 							}
 						}
@@ -197,7 +197,7 @@
 	<UnsavedChangesGuard form="settlement" />
 
 	{#if draft}
-		<form class="payroll__selector" method="GET" action={resolve('/(app)/nomina/nueva')}>
+		<form class="payroll__selector" method="GET" novalidate action={resolve('/(app)/nomina/nueva')}>
 			<input type="hidden" name="semana" value={week.periodStart} />
 			<Field label="Empleado" id="empleado">
 				<Select

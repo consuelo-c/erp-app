@@ -29,7 +29,7 @@
 	{#if null === data.hours}
 		<Notice tone="info">Todavía no hay empleados</Notice>
 	{:else}
-		<form class="selector" method="GET">
+		<form class="selector" method="GET" novalidate>
 			<Field label="Empleado" id="empleado">
 				<Select
 					id="empleado"

@@ -8,11 +8,11 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import CountLineNotice from '../CountLineNotice.svelte';
+	import LatestCuadreNotice from '../LatestCuadreNotice.svelte';
 	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatBalance, formatPesos } from '$lib/format';
 	import { parsePesos } from '$lib/payroll';
-	import type { CountLine } from '$lib/cash-line';
+	import type { LatestCuadre } from '$lib/latest-cuadre';
 	import type { PersonWithTab, Receiver } from '$lib/server/services/cash-handovers';
 
 	interface Props {
@@ -22,7 +22,7 @@
 		defaultReceiver: number | null;
 		depositsToReturn: number;
 		back?: number | null;
-		countLines: Record<number, CountLine>;
+		latestCuadres: Record<number, LatestCuadre>;
 		today: string;
 		form: { message?: string; errors?: Record<string, string> } | null;
 	}
@@ -34,7 +34,7 @@
 		defaultReceiver,
 		depositsToReturn,
 		back = null,
-		countLines,
+		latestCuadres,
 		today,
 		form
 	}: Props = $props();
@@ -51,8 +51,8 @@
 	let handoverDate = $state(today);
 	const receiverLine = $derived(
 		receivers
-			? (countLines[Number(receiverId)] ?? null)
-			: (Object.entries(countLines).find(
+			? (latestCuadres[Number(receiverId)] ?? null)
+			: (Object.entries(latestCuadres).find(
 					([employeeId]) => Number(employeeId) !== giver?.employeeId
 				)?.[1] ?? null)
 	);
@@ -79,7 +79,12 @@
 {#if null === giver}
 	<p class="meta">Nadie tiene efectivo por entregar.</p>
 {:else}
-	<form method="get" class="giver" onchange={(event) => event.currentTarget.requestSubmit()}>
+	<form
+		method="get"
+		class="giver"
+		novalidate
+		onchange={(event) => event.currentTarget.requestSubmit()}
+	>
 		{#if null !== back}
 			<input type="hidden" name="volver" value={back} />
 		{/if}
@@ -153,8 +158,8 @@
 				</Field>
 			</div>
 
-			<CountLineNotice line={countLines[giver.employeeId] ?? null} date={handoverDate} />
-			<CountLineNotice line={receiverLine} date={handoverDate} />
+			<LatestCuadreNotice line={latestCuadres[giver.employeeId] ?? null} date={handoverDate} />
+			<LatestCuadreNotice line={receiverLine} date={handoverDate} />
 
 			<p class="meta" aria-live="polite">
 				Queda con {formatBalance(giver.balance - amount)}

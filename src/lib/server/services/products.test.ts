@@ -2,7 +2,7 @@ import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
-import { CHECK_FIELDS } from '../result';
+import { CHECK_FIELDS } from '../../check-fields';
 import { approveCount, submitCount } from './inventory';
 import {
 	createProduct,

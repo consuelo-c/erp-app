@@ -11,7 +11,7 @@ import {
 	recordMovement,
 	recordOffset
 } from '$lib/server/services/cash';
-import { getMovementCountCheck, listPeopleWithTab } from '$lib/server/services/cash-handovers';
+import { getMovementCuadreCheck, listPeopleWithTab } from '$lib/server/services/cash-handovers';
 import {
 	getPaymentForm,
 	getPayrollPaymentForm,
@@ -51,7 +51,7 @@ async function loadReceivable(db: D1Database, cuenta: string, user: Actor) {
 		offer: form.offer,
 		options: form.options,
 		activeIncidents: [],
-		countLine: form.countLine,
+		latestCuadre: form.latestCuadre,
 		today: form.today,
 		volver: getReceivableReturnHref(form.receivable.id),
 		hasCashTab: hasCashTab(user.roles)
@@ -110,12 +110,12 @@ async function loadMovement(platform: App.Platform | undefined, url: URL, user: 
 	const volver = cajaHref(movement);
 	if ('editar' === mode) {
 		const found = await loadEditable(db, movement, user);
-		const countCheck = await getMovementCountCheck(db, found);
+		const cuadreCheck = await getMovementCuadreCheck(db, found);
 		return {
 			movementMode: mode,
 			today: getTodaysDate(),
 			movement: found,
-			...countCheck,
+			...cuadreCheck,
 			volver
 		} as const;
 	}

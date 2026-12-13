@@ -37,20 +37,20 @@
 
 	function startAdding() {
 		close();
-		create.reopen();
+		create.reset();
 		adding = true;
 	}
 
 	function startRenaming(label: LabelRow) {
 		close();
-		rename.reopen();
+		rename.reset();
 		renaming = label.key;
 		draft = label.name;
 	}
 
 	function startDeleting(label: LabelRow) {
 		close();
-		remove.reopen();
+		remove.reset();
 		deleting = label;
 		isDeleteOpen = true;
 	}

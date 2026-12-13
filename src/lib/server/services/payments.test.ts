@@ -535,15 +535,15 @@ test('a paid run offers no payment', async () => {
 test('the order and cuenta forms bring the actor’s latest cuadre, and none for a person without one', async () => {
 	const driver = await fixture.employee({ roles: ['DRIVER'], full_name: 'Carlos Ospina' });
 	const id = await newOrder('OUT_FOR_DELIVERY');
-	expect((await getPaymentForm(db, { pedido: id }, driver))?.countLine).toBeNull();
+	expect((await getPaymentForm(db, { pedido: id }, driver))?.latestCuadre).toBeNull();
 	expect(await post(id, { amount: '$100.000' }, driver)).toMatchObject({ ok: true });
 	await recordCount(db, { employee_id: String(driver.employeeId), counted: '100.000' }, MANAGER);
-	expect((await getPaymentForm(db, { pedido: id }, driver))?.countLine).toEqual({
+	expect((await getPaymentForm(db, { pedido: id }, driver))?.latestCuadre).toEqual({
 		name: 'Carlos Ospina',
 		date: getTodaysDate(),
 		sequence: expect.any(Number)
 	});
-	expect((await getPaymentForm(db, { pedido: id }, MANAGER))?.countLine).toBeNull();
+	expect((await getPaymentForm(db, { pedido: id }, MANAGER))?.latestCuadre).toBeNull();
 	const { id: cuenta } = await billedPair();
-	expect((await getReceivablePaymentForm(db, { cuenta }, MANAGER))?.countLine).toBeNull();
+	expect((await getReceivablePaymentForm(db, { cuenta }, MANAGER))?.latestCuadre).toBeNull();
 });

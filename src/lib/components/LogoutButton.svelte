@@ -16,6 +16,7 @@
 <form
 	id={formId}
 	method="POST"
+	novalidate
 	action={resolve('/logout')}
 	hidden
 	onsubmit={clearDispatchCache}

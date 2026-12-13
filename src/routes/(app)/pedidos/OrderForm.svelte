@@ -260,7 +260,6 @@
 	}
 
 	const formId = $props.id();
-	// Computed once, when the form opens: it must not change while typing.
 	// svelte-ignore state_referenced_locally
 	const conversionNotice = conversion
 		? describeConversionGaps(conversion.quote)

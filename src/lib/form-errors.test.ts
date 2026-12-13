@@ -112,9 +112,9 @@ test('a refusal returned by the submit marks the field, a success clears it', as
 	expect(refusal.errors.of('text')).toBeUndefined();
 });
 
-test('reopening the form forgets the last refusal', () => {
+test('resetting the form forgets the last refusal', () => {
 	const refusal = createMessageErrors('text', 'addNoteMessage', () => 'Escribe la nota');
-	refusal.reopen();
+	refusal.reset();
 	expect(refusal.errors.of('text')).toBeUndefined();
 });
 

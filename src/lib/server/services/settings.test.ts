@@ -4,7 +4,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { toDialTime } from '$lib/datetime';
 import { getSettingInput, type SettingModule } from '$lib/settings';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE, payPayroll } from '../db/fixture';
-import { CHECK_FIELDS } from '../result';
+import { CHECK_FIELDS } from '../../check-fields';
 import { openWeek, saveDraft } from './payroll';
 import {
 	getBreB,

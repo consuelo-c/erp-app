@@ -29,7 +29,6 @@ export function searchFormLayout(html: string): SearchFormLayout {
 
 export const FORM_IS_NOVALIDATE = /<form[^>]*\snovalidate/;
 
-/** A refusal's banner is the form's first child, whatever the form's attributes. */
 export const BANNER_FIRST =
 	/<form[^>]*>\s*<div[^>]*data-form-banner[^>]*>\s*<div class="notice notice--error[^"]*"[^>]*>/;
 
