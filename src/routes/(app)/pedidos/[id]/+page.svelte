@@ -275,6 +275,12 @@
 		</div>
 	{/if}
 
+	{#each order.shortages as shortage (shortage.productId)}
+		<div class="lead-notice">
+			<Notice tone="warning">Faltan {shortage.short} {shortage.name} para estas fechas</Notice>
+		</div>
+	{/each}
+
 	{#if order.parentOrderId}
 		<div class="lead-notice">
 			<Notice tone="info">
