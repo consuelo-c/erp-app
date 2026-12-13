@@ -115,7 +115,6 @@ export type PaymentForm = {
 	today: string;
 };
 
-/** The offer for an order and what the screen shows with it; null when the order doesn't exist. */
 export async function getPaymentForm(
 	db: D1Database,
 	input: { pedido: unknown },
@@ -146,7 +145,6 @@ export type ReceivablePaymentForm = {
 	today: string;
 };
 
-/** The offer for a cuenta de cobro and what the screen shows with it; null when it doesn't exist. */
 export async function getReceivablePaymentForm(
 	db: D1Database,
 	input: { cuenta: unknown },
@@ -186,7 +184,6 @@ export type PayrollPaymentForm = {
 	today: string;
 };
 
-/** The offer for a liquidación and what the screen shows with it; null when it doesn't exist. */
 export async function getPayrollPaymentForm(
 	db: D1Database,
 	input: { liquidacion: unknown },
@@ -405,7 +402,6 @@ function checkAgainst(offer: Extract<PaymentOffer, { ok: true }>, posted: Posted
 	return null === refused ? null : refusalOf(refused);
 }
 
-/** A cuenta de cobro's payment: checked against its offer, then written on each of its orders. */
 async function recordReceivableCollection(
 	db: D1Database,
 	input: { cuenta: unknown },
@@ -443,7 +439,6 @@ function checkReceivable(
 	return null === refused ? null : refusalOf(refused);
 }
 
-/** A cuenta de cobro's or a liquidación's payment, null when the input names an order. */
 function recordOnLinkedTarget(
 	db: D1Database,
 	input: unknown,
@@ -456,10 +451,6 @@ function recordOnLinkedTarget(
 	return undefined === liquidacion ? null : payRun(db, input, actor);
 }
 
-/**
- * Records a payment on an order. The offer is recomputed from fresh data and the posted mode,
- * amount, method and date are checked against it, so a forged post gets the form's own message.
- */
 export async function recordPayment(
 	db: D1Database,
 	input: unknown,
@@ -491,11 +482,6 @@ export async function recordPayment(
 	return writeByMode(db, actor, { order, input, posted, mode });
 }
 
-/**
- * The saver's «Tiene» (and whose tab it is) after saving the cash movement `saved.movementId`: null for a transfer,
- * for another's movement, and for anyone without a cash tab (an Admin or Manager's cash is the
- * drawer's, not an envelope).
- */
 export async function getEnvelopeAfterPayment(
 	db: D1Database,
 	saved: { order: Pick<OrderDetail, 'payments'>; movementId: string | null },

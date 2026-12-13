@@ -435,8 +435,12 @@ function reversalRefusal(row: IncidentRow, actor: Actor): Refusal | null {
 		return null;
 	}
 	return isReporter(row, actor)
-		? messageRefusal('El Gerente ya le puso responsable: no se puede revertir.')
-		: messageRefusal('Solo quien la reportó o el Gerente puede revertirla.');
+		? messageRefusal(
+				'Ya tiene responsable: solo el Administrador, el Gerente o un Vendedor pueden revertirla.'
+			)
+		: messageRefusal(
+				'Solo quien la reportó, el Administrador, el Gerente o un Vendedor puede revertirla.'
+			);
 }
 
 export async function reverseIncident(
@@ -510,8 +514,10 @@ function correctionRefusal(row: IncidentRow, actor: Actor): Refusal | null {
 		return null;
 	}
 	return isFrozen(row)
-		? messageRefusal('El Gerente ya le puso responsable: no se puede corregir.')
-		: messageRefusal('Solo quien la reportó o el Gerente puede corregirla.');
+		? messageRefusal('Ya tiene responsable: no se puede corregir.')
+		: messageRefusal(
+				'Solo quien la reportó, el Administrador, el Gerente o un Vendedor puede corregirla.'
+			);
 }
 
 async function countBlock(

@@ -5,6 +5,7 @@ import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { fold } from '$lib/format';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
+import { openingStock } from './stock';
 
 export const CATEGORIES = [
 	'CHAIRS_TABLES',
@@ -314,7 +315,8 @@ export async function createProduct(
 		table: 'products',
 		entityType: 'PRODUCT',
 		actor,
-		values: { ...parsed.data.columns, total_quantity: parsed.data.total_quantity }
+		values: parsed.data.columns,
+		...openingStock(parsed.data.total_quantity)
 	});
 	const firstNote = firstNoteStatements(db, { subject: 'PRODUCT', text: parsed.data.note }, actor);
 	const results = await batchUnlessDuplicateVariant(db, [...statements, ...firstNote]);

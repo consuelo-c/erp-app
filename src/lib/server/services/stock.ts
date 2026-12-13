@@ -4,6 +4,10 @@ import type { Actor } from '../actor';
 export const STOCK_FIXED = 'Cantidad fijada por conteo';
 export const STOCK_UNFIXED = 'Cantidad restaurada por reversión de conteo';
 
+export function openingStock(quantity: number) {
+	return { unlogged: { total_quantity: quantity }, logged: { total_quantity: quantity } };
+}
+
 async function readQuantity(db: D1Database, productId: number): Promise<number | null> {
 	const row = await db
 		.prepare('select total_quantity from products where id = ?')

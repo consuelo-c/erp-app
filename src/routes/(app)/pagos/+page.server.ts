@@ -57,7 +57,6 @@ async function loadReceivable(db: D1Database, cuenta: string, user: Actor) {
 	};
 }
 
-/** Caja's own movements: no order, cuenta or liquidación, a free movement or one `movimiento` in `modo`. */
 function isCajaVisit(url: URL): boolean {
 	return ['pedido', 'cuenta', 'liquidacion'].every(
 		(target) => null === url.searchParams.get(target)
@@ -185,7 +184,6 @@ async function saveMovement(
 
 type LinkedTarget = { key: 'cuenta' | 'liquidacion'; id: string; volver: string };
 
-/** A cuenta de cobro's or a liquidación's payment: saved, then back to its own detail with the movement. */
 async function saveLinked(
 	{ platform, request }: Pick<RequestEvent, 'platform' | 'request'>,
 	user: Actor,

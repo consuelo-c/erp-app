@@ -10,6 +10,7 @@ import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from 
 import { optional, paginate } from '../query';
 import {
 	employeeHasTab,
+	hasActiveCashEnvelope,
 	hasCashEnvelope,
 	movementStatements,
 	parseRoles,
@@ -517,7 +518,7 @@ async function readHoldingPeople(db: D1Database): Promise<PersonHolding[]> {
 }
 
 function isChoosable(person: PersonHolding): boolean {
-	return hasCashEnvelope(person.row, true) || isHolding(person);
+	return hasActiveCashEnvelope(person.row) || isHolding(person);
 }
 
 function toPersonWithTab({ row, balance }: PersonHolding): PersonWithTab {

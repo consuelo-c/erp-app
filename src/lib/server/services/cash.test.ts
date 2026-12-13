@@ -1,10 +1,11 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES } from '../db/fixture';
+import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, payPayroll } from '../db/fixture';
 import { updateEmployee } from './employees';
-import { annulPayment, openWeek, recordPayment } from './payroll';
+import { annulPayment, openWeek } from './payroll';
 import {
+	hasActiveCashEnvelope,
 	hasCashEnvelope,
 	getCashBook,
 	getMovement,
@@ -140,7 +141,7 @@ async function paidSettlement(fields: Record<string, string>, netPay: string): P
 		payment_method: 'TRANSFER',
 		bank_account: 'Bancolombia 123'
 	};
-	const result = await recordPayment(db, form, MANAGER);
+	const result = await payPayroll(db, form);
 	if (!result.ok) {
 		throw new Error(result.message);
 	}
@@ -1370,16 +1371,16 @@ test('movements in one batch each take their own number, worked out as each is i
 	]);
 });
 
-test('hasCashEnvelope: no login or a cash-tab role has it; activeOnly also asks for an active login', () => {
+test('hasCashEnvelope: no login or a cash-tab role has it; hasActiveCashEnvelope also asks for an active login', () => {
 	const warehouse = JSON.stringify(['WAREHOUSE']);
 	const sales = JSON.stringify(['SALES']);
 	expect(hasCashEnvelope({ roles: null })).toBe(true);
-	expect(hasCashEnvelope({ roles: null }, true)).toBe(false);
-	expect(hasCashEnvelope({ roles: sales, active: 1 })).toBe(true);
-	expect(hasCashEnvelope({ roles: warehouse, active: 1 })).toBe(false);
-	expect(hasCashEnvelope({ roles: sales, active: 0 })).toBe(true);
-	expect(hasCashEnvelope({ roles: sales, active: 0 }, true)).toBe(false);
-	expect(hasCashEnvelope({ roles: sales, active: 1 }, true)).toBe(true);
+	expect(hasActiveCashEnvelope({ roles: null })).toBe(false);
+	expect(hasCashEnvelope({ roles: sales })).toBe(true);
+	expect(hasCashEnvelope({ roles: warehouse })).toBe(false);
+	expect(hasCashEnvelope({ roles: sales })).toBe(true);
+	expect(hasActiveCashEnvelope({ roles: sales, active: 0 })).toBe(false);
+	expect(hasActiveCashEnvelope({ roles: sales, active: 1 })).toBe(true);
 });
 
 test("linkedOutflowStatements applies Caja's entry rules; a future «Fecha» only for a Manager or Admin", async () => {

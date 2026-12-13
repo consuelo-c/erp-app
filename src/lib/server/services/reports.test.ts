@@ -3,14 +3,23 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { addDays } from '$lib/datetime';
 import type { Actor } from '../actor';
-import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
+import {
+	actorWith,
+	ADMIN,
+	createFixture,
+	DRIVER,
+	MANAGER,
+	SALES,
+	WAREHOUSE,
+	payPayroll
+} from '../db/fixture';
 import { logIn } from './auth';
 import { recordMovement, recordOffset } from './cash';
 import { createContact } from './contacts';
 import { reportIncident, reverseIncident, setResponsibleParty } from './incidents';
 import { submitCount } from './inventory';
 import { advanceOrder, cancelOrder, getAvailability, type OrderStatus } from './orders';
-import { annulPayment, openWeek, recordPayment } from './payroll';
+import { annulPayment, openWeek } from './payroll';
 import { createProduct } from './products';
 import { issueReceivable, recordReceivablePayment } from './receivables';
 import {
@@ -1169,7 +1178,7 @@ describe('getProfitAndLoss', () => {
 			OTHER: '0',
 			payment_method: 'CASH'
 		};
-		const result = await recordPayment(db, form, MANAGER);
+		const result = await payPayroll(db, form);
 		if (!result.ok) {
 			throw new Error(result.message);
 		}

@@ -11,7 +11,7 @@ import { POLICIES } from '$lib/roles';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
 import { fieldsRefusal, messageRefusal, type SaveResult } from '../result';
-import { findFreezeLine, isFrozen } from './payroll-freeze';
+import { findLatestPaidRunEnd, isFrozen } from './payroll-freeze';
 
 const OWN_EDITOR_KEYS = [
 	'PAYROLL_HOLIDAYS',
@@ -183,7 +183,7 @@ const overrideSchema = z.object({
 
 export async function getHolidays(db: D1Database, actor: Actor | null): Promise<HolidaysEditor> {
 	requireRole(actor, POLICIES.settings);
-	const [holidays, freezeLine] = await Promise.all([findHolidays(db), findFreezeLine(db)]);
+	const [holidays, freezeLine] = await Promise.all([findHolidays(db), findLatestPaidRunEnd(db)]);
 	return {
 		holidays,
 		freezeLine,
@@ -201,7 +201,7 @@ export async function updateHolidays(
 	if (!parsed.success) {
 		return messageRefusal(parsed.error.issues[0].message);
 	}
-	const [current, freezeLine] = await Promise.all([findHolidays(db), findFreezeLine(db)]);
+	const [current, freezeLine] = await Promise.all([findHolidays(db), findLatestPaidRunEnd(db)]);
 	const closed = parsed.data.holidays.find((holiday) => isFrozen(holiday.date, freezeLine));
 	if (undefined !== closed) {
 		return messageRefusal(`${frozenMessage(closed)}: no se puede agregar ni cambiar`);
@@ -221,7 +221,7 @@ export async function overrideFrozenHoliday(
 		return messageRefusal(parsed.error.issues[0].message);
 	}
 	const { original, reason } = parsed.data;
-	const [current, freezeLine] = await Promise.all([findHolidays(db), findFreezeLine(db)]);
+	const [current, freezeLine] = await Promise.all([findHolidays(db), findLatestPaidRunEnd(db)]);
 	if (!current.some((holiday) => original === holiday.date && isFrozen(holiday.date, freezeLine))) {
 		return messageRefusal('Esa fecha no está en una nómina pagada');
 	}

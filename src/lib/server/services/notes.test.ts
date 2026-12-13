@@ -2,7 +2,16 @@ import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '../actor';
-import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
+import {
+	actorWith,
+	ADMIN,
+	createFixture,
+	DRIVER,
+	MANAGER,
+	SALES,
+	WAREHOUSE,
+	payPayroll
+} from '../db/fixture';
 import { getCashBook, recordMovement } from './cash';
 import { listContacts } from './contacts';
 import { getDispatchDay } from './dispatch';
@@ -10,7 +19,6 @@ import { listEmployees, updateEmployee } from './employees';
 import { getOrderDetail, getOrderTimeline, listOrders } from './orders';
 import { listProducts } from './products';
 import { listQuotes } from './quotes';
-import { recordPayment } from './payroll';
 import { addNote, changeNote, firstNoteStatements, readNotes, type NoteSubject } from './notes';
 
 const NOW = '2026-11-02T15:00:00Z';
@@ -92,7 +100,7 @@ async function paidPayroll(): Promise<number> {
 		),
 		DAYS_WORKED: '6'
 	};
-	const result = await recordPayment(db, form, MANAGER);
+	const result = await payPayroll(db, form);
 	if (!result.ok) {
 		throw new Error(JSON.stringify(result.errors));
 	}

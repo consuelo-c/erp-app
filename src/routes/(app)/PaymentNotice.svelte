@@ -8,7 +8,6 @@
 	type Props = {
 		payment: OrderPayment;
 		rows: MoneyRow[];
-		/** The saver's «Tiene» after a cash save, with the person whose tab it is. */
 		envelope: { amount: number; employeeId: number } | null;
 	};
 

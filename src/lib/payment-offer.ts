@@ -43,7 +43,6 @@ export function billedPaymentMessage(receivableId: number): string {
 	return `El pago va en la cuenta de cobro Nº ${receivableId}.`;
 }
 
-/** What `paymentOffer` reads of an order: its state and its money statement, nothing more. */
 export type OrderPaymentTarget = {
 	id: number;
 	status: OrderStatus;
@@ -72,29 +71,23 @@ export function orderPaymentTarget(order: {
 	};
 }
 
-/** Where a charge for a novedad comes from: the deposit in hand, or new money. */
 export type ChargeSource = 'DEPOSIT' | 'NEW';
 
 export type ModeOffer = {
 	mode: PaymentMode;
 	methods: readonly PaymentMethod[];
-	/** The most the amount may be, null when the mode takes any (Otro concepto warns instead). */
 	limit: number | null;
 	limitMessage: string | null;
 	isFutureDateAllowed: boolean;
-	/** Cobrar: what the amount fills, balance first. */
 	owed?: Collected;
-	/** Cobrar novedad: the sources offered, and what the deposit in hand allows. */
 	sources?: readonly ChargeSource[];
 	retainCap?: number;
-	/** Otro concepto: the concepts the actor may record. */
 	concepts?: readonly OrderPaymentConcept[];
 };
 
 export type PaymentRefusal = {
 	ok: false;
 	message: string;
-	/** A billed order: the cuenta de cobro whose payment the actor is linked to. */
 	receivableLink: number | null;
 };
 
@@ -222,11 +215,6 @@ function noModeReason(actor: Actor, target: OrderPaymentTarget): string {
 	return target.money.concepts.INSTALLMENT.refusal ?? NOTHING_TO_COLLECT;
 }
 
-/**
- * The one policy of an order's payments: what an actor may record on it in its state, or why not.
- * The checks run in order: the target's existence and the actor's role, then billed, then each
- * mode's state window.
- */
 export function paymentOffer(actor: Actor, target: OrderPaymentTarget | null): PaymentOffer {
 	if (null === target) {
 		return refused('Ese pedido no existe.');
@@ -252,7 +240,6 @@ export type PostedPayment = {
 	mode: PaymentMode;
 	amount: number;
 	method: PaymentMethod | undefined;
-	/** A retained charge takes no method. */
 	isRetained: boolean;
 	date: string | undefined;
 	today: string;
@@ -278,7 +265,6 @@ function isOverLimit(mode: ModeOffer, { amount }: PostedPayment): boolean {
 	return null !== mode.limit && amount > mode.limit;
 }
 
-/** Checks a posted payment against the offer, giving the message the form itself gives. */
 export function checkPosted(
 	offer: Extract<PaymentOffer, { ok: true }>,
 	posted: PostedPayment
@@ -298,13 +284,8 @@ export function checkPosted(
 	return methodRefusal(mode, posted);
 }
 
-/** What `receivablePaymentOffer` reads of a cuenta de cobro: its balance and why it takes no payment. */
 export type ReceivablePaymentTarget = { id: number; balance: number; refusal: string | null };
 
-/**
- * The offer for a cuenta de cobro: one Cobrar for its whole balance, in the office's methods.
- * Only a Sales rep, Manager or Admin pays it.
- */
 export function receivablePaymentOffer(
 	actor: Actor,
 	target: ReceivablePaymentTarget | null
@@ -329,14 +310,12 @@ export function receivablePaymentOffer(
 	return { ok: true, modes: [mode], unavailable: {} };
 }
 
-/** What `payrollPaymentOffer` reads of a liquidación: whether it is still a borrador. */
 export type PayrollPaymentTarget = { status: 'DRAFT' | 'PAID' };
 
 export type PayrollPaymentOffer =
 	| { ok: true; methods: readonly PaymentMethod[]; isFutureDateAllowed: boolean }
 	| { ok: false; message: string };
 
-/** The offer for a liquidación: the office's methods, and nothing once it is paid. Only payroll's roles pay it. */
 export function payrollPaymentOffer(
 	actor: Actor,
 	target: PayrollPaymentTarget | null

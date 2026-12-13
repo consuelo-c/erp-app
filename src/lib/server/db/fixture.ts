@@ -16,6 +16,7 @@ import {
 	type OrderStatus
 } from '../services/orders';
 import { recordPayment } from '../services/payments';
+import { payRun, saveDraft } from '../services/payroll';
 import { createProduct, getProduct, updateProduct } from '../services/products';
 import { createQuote } from '../services/quotes';
 import { issueReceivable } from '../services/receivables';
@@ -252,7 +253,6 @@ async function payment({ db }: Context, orderId: number, fields: Fields = {}): P
 	return savedId('payment', await recordPayment(db, input, MANAGER));
 }
 
-/** An order payment written as the given actor, outside the payments' offer (for cash and statement tests). */
 async function paymentAs(
 	{ db }: Context,
 	{ orderId, actor }: { orderId: number; actor: Actor },
@@ -338,4 +338,33 @@ export function createFixture({ catalog = false }: { catalog?: boolean } = {}) {
 		receivable: (orderIds: number[], fields?: Fields) => receivable(context, orderIds, fields),
 		employee: (fields: EmployeeFields) => employee(context, fields)
 	};
+}
+
+export async function payPayroll(
+	db: D1Database,
+	form: Record<string, string>,
+	actor: Actor = MANAGER
+): Promise<SaveResult<{ id: number }>> {
+	const saved = await saveDraft(db, form, actor);
+	if (!saved.ok) {
+		return saved;
+	}
+	const run = await db
+		.prepare(
+			'select id, net_pay as netPay from payroll_runs where employee_id = ? and period_start = ?'
+		)
+		.bind(form.employee_id, form.period_start)
+		.first<{ id: number; netPay: number }>();
+	return payRun(
+		db,
+		{
+			liquidacion: String(run!.id),
+			net_pay: String(run!.netPay),
+			payment_method: form.payment_method,
+			bank_account: form.bank_account,
+			other_method: form.other_method,
+			movement_date: form.payment_date
+		},
+		actor
+	);
 }

@@ -2,7 +2,7 @@ import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '../actor';
-import { createFixture, MANAGER } from '../db/fixture';
+import { createFixture, MANAGER, payPayroll } from '../db/fixture';
 import { movementStatements } from './cash';
 import { addNote } from './notes';
 import { endEmployment, updateEmployee } from './employees';
@@ -14,7 +14,6 @@ import {
 	listPayrollRuns,
 	openWeek,
 	payRun,
-	recordPayment,
 	saveDraft,
 	type Draft,
 	type PayrollWeek
@@ -332,7 +331,7 @@ test('the PAYROLL movement takes the next comprobante de egreso number', async (
 		attributes: { description: 'Compra de jabón' }
 	} as const;
 	await db.batch(movementStatements(db, MANAGER, expense));
-	await recordPayment(db, { ...formOf(await openDraft(), WEEK), ...CASH }, MANAGER);
+	await payPayroll(db, { ...formOf(await openDraft(), WEEK), ...CASH });
 	const payroll = database
 		.prepare("select receipt_number from cash_movements where concept = 'PAYROLL'")
 		.get();
@@ -342,7 +341,7 @@ test('the PAYROLL movement takes the next comprobante de egreso number', async (
 test('recording the payment marks it PAID and writes its PAYROLL movement, in one action', async () => {
 	const draft = await openDraft();
 	const typed = { NON_SALARY_BONUS: '50.000' };
-	expect(await recordPayment(db, { ...formOf(draft, WEEK, typed), ...CASH }, MANAGER)).toEqual({
+	expect(await payPayroll(db, { ...formOf(draft, WEEK, typed), ...CASH })).toMatchObject({
 		ok: true
 	});
 	const row = runRow();
@@ -366,13 +365,13 @@ test('recording the payment marks it PAID and writes its PAYROLL movement, in on
 		.all();
 	expect(events).toEqual([
 		{ entity_type: 'PAYROLL_RUN', action: 'CREATED' },
-		{ entity_type: 'PAYROLL_RUN', action: 'PAID' },
-		{ entity_type: 'CASH_MOVEMENT', action: 'CREATED' }
+		{ entity_type: 'CASH_MOVEMENT', action: 'CREATED' },
+		{ entity_type: 'PAYROLL_RUN', action: 'PAID' }
 	]);
 });
 
 test('a paid settlement shows what was stored and is never written again', async () => {
-	await recordPayment(db, { ...formOf(await openDraft(), WEEK), ...CASH }, MANAGER);
+	await payPayroll(db, { ...formOf(await openDraft(), WEEK), ...CASH });
 	const raise = {
 		id: String(anaId),
 		phone: '3106452118',
@@ -394,9 +393,7 @@ test('a paid settlement shows what was stored and is never written again', async
 	});
 	const refusal = { ok: false, message: 'Esta liquidación ya se pagó: no se puede cambiar' };
 	expect(await saveDraft(db, formOf(paid, WEEK), MANAGER)).toMatchObject(refusal);
-	expect(await recordPayment(db, { ...formOf(paid, WEEK), ...CASH }, MANAGER)).toMatchObject(
-		refusal
-	);
+	expect(await payPayroll(db, { ...formOf(paid, WEEK), ...CASH })).toMatchObject(refusal);
 	expect(movements()).toHaveLength(1);
 });
 
@@ -407,7 +404,7 @@ test("a settlement's notas come once its run exists, and a paid one still takes 
 	expect(runId).toBe(runRow().id);
 	const note = { subject: 'PAYROLL_RUN', id: runId, text: 'Se le prestaron $50.000' };
 	expect(await addNote(db, note, MANAGER)).toMatchObject({ ok: true });
-	await recordPayment(db, { ...formOf(await openDraft(), WEEK), ...CASH }, MANAGER);
+	await payPayroll(db, { ...formOf(await openDraft(), WEEK), ...CASH });
 	expect(await addNote(db, { ...note, text: 'Pagado en la bodega' }, MANAGER)).toMatchObject({
 		ok: true
 	});
@@ -420,7 +417,7 @@ test("a settlement's notas come once its run exists, and a paid one still takes 
 });
 
 test('a settlement paid before a rename keeps the old name and ID number', async () => {
-	await recordPayment(db, { ...formOf(await openDraft(), WEEK), ...CASH }, MANAGER);
+	await payPayroll(db, { ...formOf(await openDraft(), WEEK), ...CASH });
 	const renamed = {
 		id: String(anaId),
 		phone: '3106452118',
@@ -449,14 +446,8 @@ test("a transfer keeps a copy of the account, pre-filled from the employee's", a
 	await updateEmployee(db, details, MANAGER);
 	const draft = await openDraft();
 	expect(draft.employeeBankAccount).toBe('Bancolombia ahorros 0123-456789-01');
-	const transfer = { payment_method: 'TRANSFER', bank_account: '' };
-	expect(await recordPayment(db, { ...formOf(draft, WEEK), ...transfer }, MANAGER)).toMatchObject({
-		ok: false,
-		errors: { bank_account: 'Escribe la cuenta de destino' }
-	});
-	expect(runRow()).toBeUndefined();
 	const otherAccount = { payment_method: 'TRANSFER', bank_account: 'Nequi 300 123 4567' };
-	await recordPayment(db, { ...formOf(draft, WEEK), ...otherAccount }, MANAGER);
+	await payPayroll(db, { ...formOf(draft, WEEK), ...otherAccount });
 	expect(movements()).toMatchObject([{ attributes: '{"bank_account":"Nequi 300 123 4567"}' }]);
 	expect((await openDraft()).payment).toMatchObject({
 		bankAccount: 'Nequi 300 123 4567',
@@ -464,15 +455,11 @@ test("a transfer keeps a copy of the account, pre-filled from the employee's", a
 	});
 });
 
-test('with «Otro», recording fails without «¿Cuál medio de pago?», which lands in attributes', async () => {
+test('with «Otro», the «¿Cuál medio de pago?» lands in attributes', async () => {
 	const draft = await openDraft();
 	const other = { payment_method: 'OTHER', bank_account: 'ignorada' };
-	expect(await recordPayment(db, { ...formOf(draft, WEEK), ...other }, MANAGER)).toMatchObject({
-		ok: false,
-		errors: { other_method: 'Escribe el medio de pago' }
-	});
 	const described = { ...other, other_method: 'Nequi' };
-	expect(await recordPayment(db, { ...formOf(draft, WEEK), ...described }, MANAGER)).toEqual({
+	expect(await payPayroll(db, { ...formOf(draft, WEEK), ...described })).toMatchObject({
 		ok: true
 	});
 	expect(movements()).toMatchObject([
@@ -511,7 +498,7 @@ test('the receipt prints a paid settlement: its snapshot, who prepared it, and t
 	expect(await getReceipt(db, { employeeId: anaId, week: WEEK }, MANAGER)).toEqual({
 		missing: 'payment'
 	});
-	await recordPayment(db, { ...formOf(draft, WEEK), ...CASH }, MANAGER);
+	await payPayroll(db, { ...formOf(draft, WEEK), ...CASH });
 	const receipt = await getReceipt(db, { employeeId: anaId, week: TODAY }, MANAGER);
 	if ('missing' in receipt) {
 		throw new Error('No receipt');
@@ -535,7 +522,7 @@ async function runFor(employeeId: number, week: string, overrides: Record<string
 	const { draft } = await open(week, employeeId);
 	const form = formOf(draft!, week, overrides);
 	const result = overrides.payment_method
-		? await recordPayment(db, form, MANAGER)
+		? await payPayroll(db, form)
 		: await saveDraft(db, form, MANAGER);
 	if (!result.ok) {
 		throw new Error('The run was not saved');

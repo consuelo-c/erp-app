@@ -152,11 +152,6 @@ export type MoneyStatement = {
 	depositToReturn: number;
 };
 
-/**
- * The one rule for an order joining a cuenta de cobro: not cancelled and in no cuenta yet. The SQL
- * and the function say the same thing; `receivables.ts` (the eligible list, `canJoin`) and
- * `issueRefusal` all read them, so an order offered on the list can always be billed.
- */
 export const BILLABLE_ORDER_SQL = `(status <> 'CANCELLED' and receivable_id is null)`;
 
 export function isBillable(order: { status: OrderStatus; receivableId: number | null }): boolean {
