@@ -1,8 +1,25 @@
 import { resolve } from '$app/paths';
 import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 
+const CAJA_DETAIL = /^\/caja\/\d+$/;
+
+function isCajaDetail(href: string): boolean {
+	return CAJA_DETAIL.test(href);
+}
+
+/** Despachos' detail with its list search kept, or null when `volver` is not that detail. */
+function keptDespachos(volver: string, despachos: string): string | null {
+	const [path, search = ''] = volver.split('?');
+	if (despachos !== path || search.includes('#')) {
+		return null;
+	}
+	const kept = new URLSearchParams(search);
+	kept.delete('pago');
+	return 0 === [...kept].length ? despachos : `${despachos}?${kept}`;
+}
+
 /**
- * Where «Cancelar» and a save go back to. Only the order's own Pedidos or Despachos detail is
+ * Where «Cancelar» and a save go back to. Only the order's own Pedidos or Despachos detail, or a Caja movement's detail, is
  * accepted (Despachos with its list search kept); anything else falls back to the order's detail.
  */
 export function getReturnHref(
@@ -13,14 +30,12 @@ export function getReturnHref(
 	const pedidos = resolve('/(app)/pedidos/[id]', { id });
 	const despachos = resolve('/(app)/despachos/[id]', { id });
 	if (null !== volver) {
-		if (pedidos === volver) {
-			return pedidos;
+		if (pedidos === volver || isCajaDetail(volver)) {
+			return volver;
 		}
-		const [path, search = ''] = volver.split('?');
-		if (despachos === path && !search.includes('#')) {
-			const kept = new URLSearchParams(search);
-			kept.delete('pago');
-			return 0 === [...kept].length ? despachos : `${despachos}?${kept}`;
+		const kept = keptDespachos(volver, despachos);
+		if (null !== kept) {
+			return kept;
 		}
 	}
 	return holdsAnyRole(roles, POLICIES.orders) ? pedidos : despachos;

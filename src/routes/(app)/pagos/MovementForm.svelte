@@ -22,9 +22,14 @@
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import { parsePesos } from '$lib/payroll';
 	import type { CashConcept, MovementDetail } from '$lib/server/services/cash';
-	import type { PageProps } from './$types';
+	import type { ActionData, PageData } from './$types';
 
-	let { data, form }: PageProps = $props();
+	type Props = {
+		data: Extract<PageData, { people: unknown }>;
+		form: ActionData;
+	};
+
+	let { data, form }: Props = $props();
 
 	const EXPENSE_CONCEPTS: CashConcept[] = [
 		'TRANSPORT_EXPENSE',
@@ -121,7 +126,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Movimiento" />
+		<ScreenHeader title="Movimiento" backHref={data.volver} />
 	{/snippet}
 
 	<UnsavedChangesGuard form="movement" />

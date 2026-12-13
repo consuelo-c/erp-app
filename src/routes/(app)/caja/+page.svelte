@@ -70,7 +70,7 @@
 		<ScreenHeader title="Caja">
 			{#snippet actions()}
 				{#if data.canRecord}
-					<ListAction label="Registrar" href={resolve('/(app)/caja/registrar')} />
+					<ListAction label="Registrar" href={resolve('/(app)/pagos')} />
 				{/if}
 			{/snippet}
 		</ScreenHeader>

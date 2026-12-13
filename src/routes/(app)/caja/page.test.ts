@@ -156,7 +156,7 @@ test('each row opens its movement; no detail panel, no note actions', async () =
 
 test('«Registrar» in the header opens the entry form, none at the bottom', async () => {
 	const html = await bookOf();
-	expect(html).toMatch(/class="list-action[^"]*" href="\/caja\/registrar"[\s\S]*Registrar/);
+	expect(html).toMatch(/class="list-action[^"]*" href="\/pagos"[\s\S]*Registrar/);
 	expect(html).not.toContain('screen__action');
 });
 
@@ -171,7 +171,7 @@ test('SALES opens the book without its totals or «Registrar»; the warehouse an
 	const html = await bookOf(undefined, SALES);
 	expect(html).toContain('href="/caja/1"');
 	expect(html).not.toMatch(/Entradas|Salidas|Neto|stat-grid/);
-	expect(html).not.toContain('href="/caja/registrar"');
+	expect(html).not.toContain('href="/pagos"');
 	for (const user of [WAREHOUSE, DRIVER]) {
 		const thrown = await Promise.resolve()
 			.then(() => route.load(eventFor('', user) as never))

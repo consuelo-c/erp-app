@@ -121,7 +121,10 @@ test('Cobrar novedad shows the novedad, the two-row textarea and the sources', a
 	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
 	const items = [{ product_id: CHAIRS, qty: 2, outcome: 'LOST' }];
 	await reportIncident(db, { order_id: id, incident_description: 'Perdidas', items }, DRIVER);
-	const data = (await load(eventOf(id, { user: DRIVER }) as never)) as unknown as PageData;
+	const data = (await load(eventOf(id, { user: DRIVER }) as never)) as unknown as Extract<
+		PageData,
+		{ movementMode: null }
+	>;
 	const modes = 'ok' in data.offer && data.offer.ok ? data.offer.modes : [];
 	const mode = modes.find((each) => 'CHARGE_INCIDENT' === each.mode);
 	const props = {
