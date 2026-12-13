@@ -1,9 +1,11 @@
 <script lang="ts">
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import Chip from '$lib/components/Chip.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -13,20 +15,37 @@
 		INCIDENT_STATUS_LABELS,
 		RESPONSIBLE_PARTY_LABELS
 	} from '$lib/labels';
-	import type { Incident } from '$lib/server/services/incidents';
+	import type { Incident, ResponsibleParty } from '$lib/server/services/incidents';
 
 	interface Props {
 		incidents: Incident[];
-		correctHref: (incident: Incident) => string;
-		reverseMessage?: string;
+		volver: string;
+		reportHref: string | null;
+		partyHint?: string;
 		buttonSize?: 'sm';
-		onassign?: (incident: Incident) => void;
 	}
 
-	let { incidents, correctHref, reverseMessage, buttonSize, onassign }: Props = $props();
+	let { incidents, volver, reportHref, partyHint, buttonSize }: Props = $props();
 
 	let selected = $state<Incident | null>(null);
 	let isReverseOpen = $state(false);
+	let isAssignOpen = $state(false);
+	let party = $state<ResponsibleParty>('UNDETERMINED');
+	let reverseMessage = $state<string | undefined>();
+	let assignMessage = $state<string | undefined>();
+	const parties = Object.entries(RESPONSIBLE_PARTY_LABELS) as [ResponsibleParty, string][];
+
+	function incidentHref(incident: Incident, action = ''): string {
+		const path = resolve('/(app)/novedades/[id]', { id: String(incident.id) });
+		return `${path}${action}${'' === action ? '?' : '&'}${new URLSearchParams({ volver })}`;
+	}
+
+	function startAssign(incident: Incident) {
+		selected = incident;
+		party = incident.responsibleParty;
+		assignMessage = undefined;
+		isAssignOpen = true;
+	}
 	let reversalReason = $state('');
 	const givenBack = $derived(
 		selected?.items.filter((item) => 'RECOVERABLE' !== item.outcome) ?? []
@@ -35,6 +54,7 @@
 	function startReverse(incident: Incident) {
 		selected = incident;
 		reversalReason = '';
+		reverseMessage = undefined;
 		isReverseOpen = true;
 	}
 
@@ -55,19 +75,22 @@
 	}
 
 	function hasActions(incident: Incident): boolean {
-		const canAssign = undefined !== onassign && incident.canSetResponsibleParty;
+		const canAssign = incident.canSetResponsibleParty;
 		const canReverseNow = incident.canReverse && null === incident.reversalBlock;
 		return incident.canCorrect || canAssign || canReverseNow;
 	}
 
-	const closeOnSuccess: SubmitFunction = () => {
-		return async ({ result, update }) => {
-			if ('success' === result.type) {
-				isReverseOpen = false;
-			}
-			await update({ reset: false });
+	function keepMessage(show: (message: string | undefined) => void): SubmitFunction {
+		return () => {
+			return async ({ result, update }) => {
+				if ('failure' === result.type) {
+					show(result.data?.reverseMessage ?? result.data?.assignMessage);
+					return;
+				}
+				await update({ reset: false });
+			};
 		};
-	};
+	}
 </script>
 
 {#each incidents as incident (incident.id)}
@@ -108,12 +131,12 @@
 			{#if hasActions(incident)}
 				<div class="incident__actions">
 					{#if incident.canCorrect}
-						<Button variant="secondary" size={buttonSize} href={correctHref(incident)}>
+						<Button variant="secondary" size={buttonSize} href={incidentHref(incident)}>
 							Corregir
 						</Button>
 					{/if}
-					{#if onassign && incident.canSetResponsibleParty}
-						<Button variant="secondary" size={buttonSize} onclick={() => onassign(incident)}>
+					{#if incident.canSetResponsibleParty}
+						<Button variant="secondary" size={buttonSize} onclick={() => startAssign(incident)}>
 							Cambiar responsable
 						</Button>
 					{/if}
@@ -131,8 +154,47 @@
 	</Card>
 {/each}
 
+{#if reportHref}
+	<Button variant="secondary" size={buttonSize} href={reportHref}>Reportar novedad</Button>
+{/if}
+
 {#if selected}
 	{@const incident = selected}
+	<Modal
+		bind:open={isAssignOpen}
+		title="Responsable de la novedad"
+		body={partyHint ?? 'Si no fue el cliente, el depósito no se retiene.'}
+	>
+		<form
+			id="assign"
+			class="form-stack"
+			method="POST"
+			action={incidentHref(incident, '?/responsable')}
+			use:enhance={keepMessage((message) => (assignMessage = message))}
+		>
+			<div class="chip-row" role="radiogroup" aria-label="Responsable">
+				{#each parties as [value, label] (value)}
+					<Chip
+						type="radio"
+						name="responsible_party"
+						{value}
+						{label}
+						checked={party === value}
+						onchange={() => (party = value)}
+					/>
+				{/each}
+			</div>
+			{#if assignMessage}
+				<Notice tone="error">{assignMessage}</Notice>
+			{/if}
+		</form>
+		{#snippet actions()}
+			<Button type="button" variant="secondary" onclick={() => (isAssignOpen = false)}>
+				Cancelar
+			</Button>
+			<Button type="submit" form="assign" size="md">Guardar</Button>
+		{/snippet}
+	</Modal>
 	<Modal
 		bind:open={isReverseOpen}
 		title="¿Revertir la novedad?"
@@ -144,8 +206,8 @@
 			id="reverse"
 			class="form-stack"
 			method="POST"
-			action="?/revertir"
-			use:enhance={closeOnSuccess}
+			action={incidentHref(incident, '?/revertir')}
+			use:enhance={keepMessage((message) => (reverseMessage = message))}
 		>
 			{#if givenBack.length}
 				<ul class="given-back">

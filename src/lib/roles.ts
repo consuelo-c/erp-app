@@ -31,7 +31,7 @@ export const POLICIES = {
 	manageProducts: ['ADMIN', 'MANAGER'],
 	inventoryCount: ['ADMIN', 'MANAGER', 'WAREHOUSE', 'DRIVER'],
 	inventoryReview: ['ADMIN', 'MANAGER'],
-	incidents: ['ADMIN', 'MANAGER'],
+	incidents: ['ADMIN', 'MANAGER', 'SALES'],
 	employees: ['ADMIN', 'MANAGER'],
 	payroll: ['ADMIN', 'MANAGER'],
 	everyonesHours: ['ADMIN', 'MANAGER'],

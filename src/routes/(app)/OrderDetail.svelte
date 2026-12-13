@@ -32,10 +32,9 @@
 		envelope: { amount: number; employeeId: number } | null;
 		incidents: Incident[] | null;
 		incidentCards: {
-			correctHref: (incident: Incident) => string;
-			reverseMessage?: string;
+			volver: string;
+			reportHref: string | null;
 			buttonSize?: 'sm';
-			onassign?: (incident: Incident) => void;
 			showMoney?: boolean;
 		};
 		productSubline: 'unit' | 'list';
@@ -86,6 +85,12 @@
 		(['depositReceived', 'balance', 'owedToClient'] as const).flatMap((kind) =>
 			order.money.rows.filter((row) => kind === row.kind)
 		)
+	);
+
+	const partyHint = $derived(
+		`${incidentMoney
+			.map((row) => `${row.label} ${formatBalance(row.amount ?? 0)}`)
+			.join(' · ')}. Si no fue el cliente, el depósito no se retiene.`
 	);
 
 	function tripWhen(date: string, trip: TripTime): string {
@@ -305,10 +310,10 @@
 	{/if}
 	<IncidentCards
 		{incidents}
-		correctHref={incidentCards.correctHref}
-		reverseMessage={incidentCards.reverseMessage}
+		volver={incidentCards.volver}
+		reportHref={incidentCards.reportHref}
 		buttonSize={incidentCards.buttonSize}
-		onassign={incidentCards.onassign}
+		{partyHint}
 	/>
 {/if}
 

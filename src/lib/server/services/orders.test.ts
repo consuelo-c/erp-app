@@ -1,6 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
+import { INCIDENT_REFUSAL } from '$lib/orders';
 import type { Role } from '$lib/roles';
 import type { Actor } from '../actor';
 import type { SaveResult } from '../result';
@@ -2628,7 +2629,8 @@ const OPEN: OrderAllows = {
 	payment: null,
 	receivable: null,
 	despachos: null,
-	clientLink: null
+	clientLink: null,
+	incident: INCIDENT_REFUSAL
 };
 
 const ON_THE_ROAD_ALLOWS = OPEN;
@@ -2637,16 +2639,23 @@ const ALLOWS_BY_STATUS: [OrderStatus, OrderAllows][] = [
 	['CONFIRMED', OPEN],
 	['PICKED', OPEN],
 	['OUT_FOR_DELIVERY', ON_THE_ROAD_ALLOWS],
-	['DELIVERED', { ...ON_THE_ROAD_ALLOWS, extend: null, cancel: NOT_CANCELLABLE('entregado') }],
+	[
+		'DELIVERED',
+		{ ...ON_THE_ROAD_ALLOWS, extend: null, cancel: NOT_CANCELLABLE('entregado'), incident: null }
+	],
 	[
 		'OUT_FOR_PICKUP',
 		{
 			...ON_THE_ROAD_ALLOWS,
 			edit: LATE_EDIT_REFUSED,
-			cancel: NOT_CANCELLABLE('en ruta de recogida')
+			cancel: NOT_CANCELLABLE('en ruta de recogida'),
+			incident: null
 		}
 	],
-	['COMPLETED', { ...OPEN, edit: LATE_EDIT_REFUSED, cancel: NOT_CANCELLABLE('completado') }],
+	[
+		'COMPLETED',
+		{ ...OPEN, edit: LATE_EDIT_REFUSED, cancel: NOT_CANCELLABLE('completado'), incident: null }
+	],
 	[
 		'CANCELLED',
 		{

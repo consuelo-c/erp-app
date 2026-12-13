@@ -45,6 +45,13 @@
 		return allowed && isOffline ? { ...allowed, disabled: true, reason: OFFLINE_REASON } : allowed;
 	}
 
+	const reportHref = $derived(
+		`${resolve('/(app)/novedades/nueva')}?${new URLSearchParams({
+			pedido: id,
+			volver: keepOrigin(resolve('/(app)/despachos/[id]', { id }))
+		})}`
+	);
+
 	const menuActions: (MenuAction | false)[] = $derived([
 		item(
 			{
@@ -86,7 +93,7 @@
 			{
 				label: 'Reportar novedad',
 				icon: 'alert',
-				href: keepOrigin(resolve('/(app)/despachos/[id]/novedad', { id }))
+				href: reportHref
 			},
 			allows ? allows.incident : null
 		),
@@ -175,14 +182,8 @@
 		envelope={data.envelope}
 		incidents={isOffline ? null : data.incidents}
 		incidentCards={{
-			correctHref: (incident) =>
-				keepOrigin(
-					resolve('/(app)/despachos/[id]/novedad/[incidentId]', {
-						id,
-						incidentId: String(incident.id)
-					})
-				),
-			reverseMessage: form?.reverseMessage
+			volver: keepOrigin(resolve('/(app)/despachos/[id]', { id })),
+			reportHref: allows && null === allows.incident ? reportHref : null
 		}}
 		productSubline="unit"
 		checklist={hasChecklist ? { isTicked, toggle: toggleLine } : undefined}

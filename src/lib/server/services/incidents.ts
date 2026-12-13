@@ -296,6 +296,23 @@ export async function listIncidents(
 	}));
 }
 
+export async function getIncident(
+	db: D1Database,
+	id: number,
+	actor: Actor | null
+): Promise<(Incident & { orderId: number }) | null> {
+	requireRole(actor, POLICIES.anyLogin);
+	const row = await db
+		.prepare('select order_id from incidents where id = ?')
+		.bind(id)
+		.first<{ order_id: number }>();
+	if (null === row) {
+		return null;
+	}
+	const incident = (await listIncidents(db, row.order_id, actor)).find((each) => each.id === id);
+	return undefined === incident ? null : { ...incident, orderId: row.order_id };
+}
+
 function isActive(row: IncidentRow): boolean {
 	return 'ACTIVE' === row.status;
 }

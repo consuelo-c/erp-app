@@ -8,7 +8,7 @@ function isCajaDetail(href: string): boolean {
 }
 
 /** Despachos' detail with its list search kept, or null when `volver` is not that detail. */
-function keptDespachos(volver: string, despachos: string): string | null {
+export function keptDespachos(volver: string, despachos: string): string | null {
 	const [path, search = ''] = volver.split('?');
 	if (despachos !== path || search.includes('#')) {
 		return null;
