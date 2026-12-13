@@ -63,8 +63,8 @@
 			quote.allows.edit
 		),
 		{
-			label: 'Duplicar',
-			icon: 'copy-plus',
+			label: 'Cotizar de nuevo',
+			icon: 'repeat',
 			href: `${resolve('/cotizaciones/nueva')}?desde=${id}`
 		},
 		allowedAction(

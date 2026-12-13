@@ -281,28 +281,34 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» over it
 });
 
 const MENU = [
+	'Imprimir',
+	'Historial',
 	'Marcar como',
 	'Cambiar fechas y horas',
 	'Cobrar o devolver',
 	'Reportar novedad',
-	'Agregar nota',
-	'Imprimir pedido',
-	'Historial'
+	'Agregar nota'
 ];
 
 function positions(html: string, labels: string[]): number[] {
 	return labels.map((label) => html.indexOf(label));
 }
 
-test('«Marcar como …» is the first «…» item, with no big button, and the menu keeps its order', async () => {
-	const id = await newOrder({ status: 'DELIVERED' });
-	const html = withoutComments(await detailAt(id));
-	expect(html).toContain('Marcar como En ruta de recogida');
-	expect(html).not.toContain('screen__action');
-	const at = positions(html, MENU);
-	expect(at.every((position) => 0 <= position)).toBe(true);
-	expect(at).toEqual([...at].sort((first, second) => first - second));
-});
+test.each([DRIVER, MANAGER])(
+	'«Imprimir» and «Historial» open the menu, then «Marcar como …», with no big button, for %#',
+	async (user) => {
+		const id = await newOrder({ status: 'DELIVERED' });
+		const html = withoutComments(await detailAt(id, '', user));
+		expect(html).not.toContain('Imprimir pedido');
+		expect(html).not.toContain('Ver en Pedidos');
+		expect(html).toMatch(/printer[\s\S]*?Imprimir/);
+		expect(html).toContain('Marcar como En ruta de recogida');
+		expect(html).not.toContain('screen__action');
+		const at = positions(html, MENU);
+		expect(at.every((position) => 0 <= position)).toBe(true);
+		expect(at).toEqual([...at].sort((first, second) => first - second));
+	}
+);
 
 test.each([
 	['COMPLETED', 'El pedido ya está completado.'],
