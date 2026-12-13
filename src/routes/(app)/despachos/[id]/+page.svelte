@@ -197,6 +197,11 @@
 		{isOffline}
 	>
 		{#snippet leadNotices()}
+			{#if data.warning}
+				<div class="lead-notice">
+					<Notice tone="warning">Se guardó. {data.warning}</Notice>
+				</div>
+			{/if}
 			{#if isOffline}
 				<div class="lead-notice">
 					<Notice tone="warning">

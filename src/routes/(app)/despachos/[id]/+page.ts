@@ -13,6 +13,7 @@ type Detail = {
 	incidents: Incident[] | null;
 	allows: DespachosAllows;
 	envelope: { amount: number; employeeId: number } | null;
+	warning: string | null;
 };
 
 export const load: PageLoad = async ({ fetch, params, url }) => {
@@ -32,6 +33,7 @@ export const load: PageLoad = async ({ fetch, params, url }) => {
 		order,
 		incidents: null,
 		envelope: null,
+		warning: null,
 		allows: cache.allows?.[params.id] ?? null,
 		capturedAt: cache.capturedAt
 	};

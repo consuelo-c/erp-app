@@ -5,6 +5,10 @@ import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
 import {
+	RESCHEDULE_WARNING_COOKIE,
+	rescheduleWarningOptions
+} from '$lib/server/reschedule-warning';
+import {
 	getDespachosAllows,
 	getOrderDetail,
 	reschedulableTrips,
@@ -41,7 +45,7 @@ function postedTrip(formData: Posted, kind: 'delivery' | 'pickup') {
 }
 
 export const actions: Actions = {
-	default: async ({ locals, params, platform, request, url }) => {
+	default: async ({ cookies, locals, params, platform, request, url }) => {
 		requireRole(locals.user, POLICIES.reschedulesTrips);
 		const formData = await request.formData();
 		const input = {
@@ -53,9 +57,10 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
 		}
+		const detail = resolve('/(app)/despachos/[id]', { id: params.id });
 		if (undefined !== result.warning) {
-			return { warning: result.warning };
+			cookies.set(RESCHEDULE_WARNING_COOKIE, result.warning, rescheduleWarningOptions(detail));
 		}
-		redirect(303, `${resolve('/(app)/despachos/[id]', { id: params.id })}${url.search}`);
+		redirect(303, `${detail}${url.search}`);
 	}
 };
