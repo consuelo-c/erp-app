@@ -15,7 +15,7 @@
 	import { formatBalance } from '$lib/format';
 	import { PAYMENT_MODE_LABELS } from '$lib/labels';
 	import { summarizeMoney } from '$lib/orders';
-	import type { PaymentMode } from '$lib/payment-offer';
+	import type { OfferedMode } from '$lib/payment-offer';
 	import PaymentFields from './PaymentFields.svelte';
 	import type { PageData, ActionData } from './$types';
 
@@ -30,7 +30,7 @@
 	const receivable = $derived(data.receivable);
 	const offer = $derived(data.offer);
 
-	let chosen = $state<PaymentMode | null>(null);
+	let chosen = $state<OfferedMode | null>(null);
 	let isBlocked = $state(false);
 
 	const OFFLINE = 'Sin conexión. Registra el pago cuando tengas señal.';

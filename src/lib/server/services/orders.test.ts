@@ -8,7 +8,7 @@ import type { Actor } from '../actor';
 import type { SaveResult } from '../result';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { countStatements } from '../db/memory-d1';
-import { getMovement, recordOffset } from './cash';
+import { getMovement, recordLinkedMovement, recordOffset, type CashConcept } from './cash';
 import { getContact } from './contacts';
 import {
 	advanceOrder,
@@ -1627,6 +1627,8 @@ test("the form's live check brings the catalog's availability and the warnings, 
 });
 
 const MODE_OF_CONCEPT: Record<string, string> = {
+	INSTALLMENT: 'INSTALLMENT',
+	SECURITY_DEPOSIT: 'SECURITY_DEPOSIT',
 	DEPOSIT_REFUND: 'REFUND',
 	DAMAGE_CHARGE: 'CHARGE_INCIDENT'
 };
@@ -1658,7 +1660,21 @@ function typedPayment(orderId: number, fields: Record<string, string> = {}) {
 }
 
 async function recordPayment(orderId: number, fields: Record<string, string>, actor = MANAGER) {
-	const result = await recordOrderPayment(db, typedPayment(orderId, fields), actor);
+	const typed = typedPayment(orderId, fields);
+	const isInflow = ['INSTALLMENT', 'SECURITY_DEPOSIT'].includes(typed.concept);
+	const result = isInflow
+		? await recordLinkedMovement(
+				db,
+				{
+					form: typed,
+					concept: typed.concept as CashConcept,
+					entityType: 'ORDER',
+					entityId: orderId,
+					payee: (await detail(orderId)).client.name
+				},
+				actor
+			)
+		: await recordOrderPayment(db, typed, actor);
 	if (!result.ok) {
 		throw new Error(JSON.stringify(result));
 	}
@@ -1717,7 +1733,7 @@ test('a payment needs its «Fecha», never after today in Bogotá, for the offic
 	vi.setSystemTime(new Date('2026-08-08T03:00:00Z'));
 	const id = await create({ status: 'OUT_FOR_DELIVERY' });
 	for (const actor of [SALES, DRIVER]) {
-		const fields = { mode: 'COLLECT', amount: '$100.000' };
+		const fields = { mode: 'INSTALLMENT', amount: '$100.000' };
 		expect(
 			await recordOrderPayment(db, typedPayment(id, { ...fields, movement_date: '' }), actor)
 		).toMatchObject({ ok: false, errors: { movement_date: 'Escribe la fecha' } });
@@ -1846,7 +1862,8 @@ test('a paid order takes no more «Pago»: its deposit and refunds stay, and a r
 	expect(again).toMatchObject({ ok: false, message: 'Este pedido ya está pagado.' });
 	await recordPayment(id, { concept: 'SECURITY_DEPOSIT' }, SALES);
 	await recordPayment(id, { concept: 'INSTALLMENT_REFUND', amount: '10.000' });
-	expect(await recordOrderPayment(db, typedPayment(id), SALES)).toMatchObject({ ok: true });
+	const reopened = typedPayment(id, { amount: '10.000' });
+	expect(await recordOrderPayment(db, reopened, SALES)).toMatchObject({ ok: true });
 });
 
 test.each(['INSTALLMENT', 'SECURITY_DEPOSIT', 'INSTALLMENT_REFUND'])(
@@ -1934,7 +1951,7 @@ test('with an active incident, the driver keeps part of the deposit and gives ba
 
 test('the driver records «Pago» and the deposit on the road, in cash or by transfer, as its author', async () => {
 	const id = await create({ status: 'OUT_FOR_DELIVERY' });
-	const installment = await recordPayment(id, { mode: 'COLLECT', amount: '673.600' }, DRIVER);
+	const installment = await recordPayment(id, { mode: 'INSTALLMENT', amount: '673.600' }, DRIVER);
 	expect(installment).toMatchObject({
 		concept: 'INSTALLMENT',
 		amount: 673600,
@@ -1944,8 +1961,10 @@ test('the driver records «Pago» and the deposit on the road, in cash or by tra
 		created_by: 'driver'
 	});
 	await fixture.advanceTo(id, 'DELIVERED');
-	const transfer = { mode: 'COLLECT', payment_method: 'TRANSFER', amount: '700.000' };
+	const transfer = { mode: 'INSTALLMENT', payment_method: 'TRANSFER', amount: '500.000' };
 	expect(await recordPayment(id, transfer, DRIVER)).toMatchObject({ created_by: 'driver' });
+	const deposit = { concept: 'SECURITY_DEPOSIT', amount: '200.000' };
+	expect(await recordPayment(id, deposit, DRIVER)).toMatchObject({ created_by: 'driver' });
 	await fixture.advanceTo(id, 'OUT_FOR_PICKUP');
 	expect(await money(id)).toMatchObject({ paid: 1173600, balance: 0, depositReceived: 200000 });
 });
@@ -1957,7 +1976,7 @@ test("a payment's «Nota» is its movement's first nota, office or road; a blank
 		{ amount: '100.000', notes: '  Abono en oficina ' },
 		SALES
 	);
-	const collect = { mode: 'COLLECT', amount: '100.000' };
+	const collect = { mode: 'INSTALLMENT', amount: '100.000' };
 	const road = await recordPayment(id, { ...collect, notes: 'Pagó al recibir' }, DRIVER);
 	const blank = await recordPayment(id, { ...collect, notes: '   ' }, DRIVER);
 	const notesOf = async (movementId: unknown) =>
@@ -2919,7 +2938,8 @@ test('with nothing short it saves at once, and with $0 paid it offers «Registra
 	}
 	expect(detail.status).toBe('CONFIRMED');
 	expect(detail.money.rows.find((row) => 'paid' === row.kind)?.amount).toBe(0);
-	expect(otherConcepts(detail, SALES)).toContain('INSTALLMENT');
+	const offer = paymentOffer(SALES, orderPaymentTarget(detail));
+	expect(offer.ok && offer.modes.map(({ mode }) => mode)).toContain('INSTALLMENT');
 });
 
 test('a missing, converted or expired quote is refused with its message, and nothing is written', async () => {
@@ -3479,7 +3499,7 @@ const NOT_PICKUP = 'Se registra solo con el pedido en ruta de recogida.';
 function collected(id: number, fields: Record<string, string> = {}, actor: Actor = DRIVER) {
 	const input = {
 		order_id: String(id),
-		mode: 'COLLECT',
+		mode: 'INSTALLMENT',
 		amount: '$1.373.600',
 		payment_method: 'CASH',
 		movement_date: getTodaysDate(),
@@ -3497,10 +3517,13 @@ function orderMovements(id: number) {
 		.all(id);
 }
 
-test('«Cobrar» writes the Saldo as Pago and the rest as Depósito, in one save', async () => {
+test('a Pago and a Depósito are two saves, one movement each', async () => {
 	const id = await create({ status: 'DELIVERED' });
 	expect((await detail(id)).money.toCollect).toBe(1373600);
-	expect(await collected(id)).toMatchObject({ ok: true });
+	expect(await collected(id, { amount: '1.173.600' })).toMatchObject({ ok: true });
+	expect(await collected(id, { mode: 'SECURITY_DEPOSIT', amount: '200.000' })).toMatchObject({
+		ok: true
+	});
 	expect(orderMovements(id)).toEqual([
 		{
 			concept: 'INSTALLMENT',
@@ -3522,29 +3545,31 @@ test('«Cobrar» writes the Saldo as Pago and the rest as Depósito, in one save
 	expect((await detail(id)).money.toCollect).toBe(0);
 });
 
-test('a partial amount fills the Saldo first, a method other than Efectivo or Transferencia is refused', async () => {
+test('a partial Pago leaves the rest of the Saldo, a method other than Efectivo or Transferencia is refused', async () => {
 	const id = await create({ status: 'OUT_FOR_DELIVERY' });
 	expect(await collected(id, { amount: '500.000', payment_method: 'TRANSFER' })).toMatchObject({
 		ok: true
 	});
 	expect(orderMovements(id)).toMatchObject([{ concept: 'INSTALLMENT', amount: 500000 }]);
-	expect(await collected(id, { amount: '700.000' })).toMatchObject({ ok: true });
+	expect(await collected(id, { amount: '700.000' })).toMatchObject({
+		ok: false,
+		errors: { amount: 'Supera el saldo del pedido ($673.600).' }
+	});
+	expect(await collected(id, { amount: '673.600' })).toMatchObject({ ok: true });
+	expect(await collected(id, { amount: '100.000', payment_method: 'OTHER' })).toMatchObject({
+		ok: false
+	});
 	expect(orderMovements(id).map(({ concept, amount }) => [concept, amount])).toEqual([
 		['INSTALLMENT', 500000],
-		['INSTALLMENT', 673600],
-		['SECURITY_DEPOSIT', 26400]
+		['INSTALLMENT', 673600]
 	]);
-	expect(await collected(id, { amount: '100.000', payment_method: 'OTHER' })).toMatchObject({
-		ok: false,
-		errors: { payment_method: 'Escoge «Efectivo» o «Transferencia»' }
-	});
 });
 
-test('«Cobrar» refuses above the Por cobrar and a missing amount, writing nothing', async () => {
+test('a Pago above the Saldo and a missing amount are refused, writing nothing', async () => {
 	const id = await create({ status: 'DELIVERED' });
-	expect(await collected(id, { amount: '1.373.601' })).toMatchObject({
+	expect(await collected(id, { amount: '1.173.601' })).toMatchObject({
 		ok: false,
-		errors: { amount: 'Supera lo que hay por cobrar ($1.373.600).' }
+		errors: { amount: 'Supera el saldo del pedido ($1.173.600).' }
 	});
 	expect(await collected(id, { amount: '' })).toMatchObject({ ok: false });
 	expect(orderMovements(id)).toEqual([]);

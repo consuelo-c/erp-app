@@ -240,6 +240,25 @@ const MODE_OF_CONCEPT: Record<string, string> = {
 	DAMAGE_CHARGE: 'CHARGE_INCIDENT'
 };
 
+/** Test setup: a Pago or a Depósito written as is, past the form's caps (a overpaid order, say). */
+async function recordInflow(db: D1Database, orderId: number, form: Fields) {
+	const row = await db
+		.prepare(
+			'select c.full_name as name from orders o join contacts c on c.id = o.client_id where o.id = ?'
+		)
+		.bind(orderId)
+		.first<{ name: string }>();
+	const concept = String(form.concept) as CashConcept;
+	const link = {
+		form,
+		concept,
+		entityType: 'ORDER',
+		entityId: orderId,
+		payee: row?.name ?? 'Cliente'
+	};
+	return recordLinkedMovement(db, link, MANAGER);
+}
+
 async function payment({ db }: Context, orderId: number, fields: Fields = {}): Promise<number> {
 	const defaults = {
 		pedido: String(orderId),
@@ -249,7 +268,11 @@ async function payment({ db }: Context, orderId: number, fields: Fields = {}): P
 		movement_date: getTodaysDate()
 	};
 	const input: Record<string, unknown> = { ...defaults, ...fields };
-	input.mode = MODE_OF_CONCEPT[String(input.concept)] ?? 'OTHER';
+	const concept = String(input.concept);
+	if ('INSTALLMENT' === concept || 'SECURITY_DEPOSIT' === concept) {
+		return savedId('payment', await recordInflow(db, orderId, input));
+	}
+	input.mode = MODE_OF_CONCEPT[concept] ?? 'OTHER';
 	return savedId('payment', await recordPayment(db, input, MANAGER));
 }
 

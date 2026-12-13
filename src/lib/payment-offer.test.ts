@@ -2,36 +2,14 @@ import { expect, test } from 'vitest';
 import type { Role } from './roles';
 import {
 	checkPosted,
-	collectedHint,
 	paymentOffer,
-	splitCollected,
+	receivablePaymentOffer,
 	type ModeOffer,
 	type OrderPaymentTarget,
-	type PaymentMode,
+	type OfferedMode,
 	type PaymentOffer
 } from './payment-offer';
 import { buildMoneyStatement, type MoneyFigures } from './server/services/order-money';
-
-const owed = { installment: 850_000, deposit: 200_000 };
-
-test('the amount fills the Saldo first, then the deposit', () => {
-	expect(splitCollected(1_050_000, owed)).toEqual({ installment: 850_000, deposit: 200_000 });
-	expect(splitCollected(500_000, owed)).toEqual({ installment: 500_000, deposit: 0 });
-	expect(splitCollected(900_000, owed)).toEqual({ installment: 850_000, deposit: 50_000 });
-	expect(splitCollected(120_000, { installment: 0, deposit: 200_000 })).toEqual({
-		installment: 0,
-		deposit: 120_000
-	});
-});
-
-test('the hint names each part that is written, or nothing for no amount', () => {
-	expect(collectedHint({ installment: 850_000, deposit: 200_000 })).toBe(
-		'Se registra: Pago $850.000 + Depósito $200.000'
-	);
-	expect(collectedHint({ installment: 500_000, deposit: 0 })).toBe('Se registra: Pago $500.000');
-	expect(collectedHint({ installment: 0, deposit: 50_000 })).toBe('Se registra: Depósito $50.000');
-	expect(collectedHint({ installment: 0, deposit: 0 })).toBeNull();
-});
 
 function target(
 	status: OrderPaymentTarget['status'],
@@ -66,11 +44,11 @@ const MANAGER = { roles: ['MANAGER'] as Role[] };
 const ADMIN = { roles: ['ADMIN'] as Role[] };
 const WAREHOUSE = { roles: ['WAREHOUSE'] as Role[] };
 
-function modesOf(offer: PaymentOffer): PaymentMode[] {
+function modesOf(offer: PaymentOffer): OfferedMode[] {
 	return offer.ok ? offer.modes.map(({ mode }) => mode) : [];
 }
 
-function modeOf(offer: PaymentOffer, mode: PaymentMode): ModeOffer {
+function modeOf(offer: PaymentOffer, mode: OfferedMode): ModeOffer {
 	const found = offer.ok ? offer.modes.find((each) => each.mode === mode) : undefined;
 	if (undefined === found) {
 		throw new Error(`No ${mode} offered`);
@@ -107,7 +85,7 @@ test.each([
 	['CANCELLED', false]
 ] as const)('a Driver on a %s order may collect: %s', (status, isOnTheRoad) => {
 	const offer = paymentOffer(DRIVER, target(status));
-	expect(modesOf(offer)).toEqual(isOnTheRoad ? ['COLLECT'] : []);
+	expect(modesOf(offer)).toEqual(isOnTheRoad ? ['INSTALLMENT', 'SECURITY_DEPOSIT'] : []);
 	if (!isOnTheRoad) {
 		expect(offer).toMatchObject({
 			ok: false,
@@ -116,33 +94,51 @@ test.each([
 	}
 });
 
-test('the office collects in any status with something owed, never on a cancelled order', () => {
+test('the office collects in any status with something pending, a cancelled order included', () => {
 	for (const status of ['CONFIRMED', 'PICKED', 'DELIVERED', 'COMPLETED'] as const) {
 		for (const actor of [ADMIN, MANAGER, SALES]) {
-			expect(modesOf(paymentOffer(actor, target(status)))).toContain('COLLECT');
+			expect(modesOf(paymentOffer(actor, target(status)))).toEqual(
+				expect.arrayContaining(['INSTALLMENT', 'SECURITY_DEPOSIT'])
+			);
 		}
 	}
-	expect(modesOf(paymentOffer(SALES, target('CANCELLED')))).not.toContain('COLLECT');
+	expect(modesOf(paymentOffer(SALES, target('CANCELLED')))).toEqual([
+		'INSTALLMENT',
+		'SECURITY_DEPOSIT'
+	]);
 });
 
-test('Cobrar limits the amount to Por cobrar and says how it splits, balance first', () => {
+test('Pago and Depósito de garantía are each offered only while they have something pending', () => {
+	const both = modesOf(paymentOffer(SALES, target('DELIVERED')));
+	expect(both.slice(0, 2)).toEqual(['INSTALLMENT', 'SECURITY_DEPOSIT']);
+	const depositIn = target('DELIVERED', { depositReceived: 200_000, depositHeld: 200_000 });
+	expect(modesOf(paymentOffer(SALES, depositIn))).toEqual(['INSTALLMENT', 'REFUND']);
+	const paid = target('DELIVERED', { netInstallments: 1_000_000 });
+	expect(modesOf(paymentOffer(SALES, paid))).toEqual(['SECURITY_DEPOSIT']);
+	expect(modesOf(paymentOffer(DRIVER, paid))).toEqual(['SECURITY_DEPOSIT']);
+	const nothing = target('DELIVERED', { netInstallments: 1_000_000, depositAgreed: 0 });
+	expect(paymentOffer(DRIVER, nothing)).toMatchObject({ ok: false });
+	expect(paymentOffer(SALES, nothing)).toMatchObject({ ok: false });
+});
+
+test('Pago is limited to the Saldo and Depósito to the pending deposit', () => {
 	const offer = paymentOffer(DRIVER, target('DELIVERED', { netInstallments: 150_000 }));
-	const collect = modeOf(offer, 'COLLECT');
-	expect(collect).toMatchObject({
-		limit: 1_050_000,
-		limitMessage: 'Supera lo que hay por cobrar ($1.050.000).',
-		owed: { installment: 850_000, deposit: 200_000 }
+	expect(modeOf(offer, 'INSTALLMENT')).toMatchObject({
+		limit: 850_000,
+		limitMessage: 'Supera el saldo del pedido ($850.000).'
 	});
-	expect(collectedHint(splitCollected(900_000, collect.owed!))).toBe(
-		'Se registra: Pago $850.000 + Depósito $50.000'
-	);
+	expect(modeOf(offer, 'SECURITY_DEPOSIT')).toMatchObject({
+		limit: 200_000,
+		limitMessage: 'Supera el depósito pendiente ($200.000).'
+	});
+	expect(modeOf(offer, 'INSTALLMENT')).not.toHaveProperty('owed');
 });
 
 test('methods: a Driver gets Efectivo and Transferencia, the office adds Otro', () => {
 	const road = target('DELIVERED');
-	expect(modeOf(paymentOffer(DRIVER, road), 'COLLECT').methods).toEqual(['CASH', 'TRANSFER']);
+	expect(modeOf(paymentOffer(DRIVER, road), 'INSTALLMENT').methods).toEqual(['CASH', 'TRANSFER']);
 	for (const actor of [ADMIN, MANAGER, SALES]) {
-		expect(modeOf(paymentOffer(actor, road), 'COLLECT').methods).toEqual([
+		expect(modeOf(paymentOffer(actor, road), 'INSTALLMENT').methods).toEqual([
 			'CASH',
 			'TRANSFER',
 			'OTHER'
@@ -153,7 +149,7 @@ test('methods: a Driver gets Efectivo and Transferencia, the office adds Otro', 
 test('future dates follow the role: only Manager and Admin may post one', () => {
 	const road = target('DELIVERED');
 	const allowed = (actor: { roles: Role[] }) =>
-		modeOf(paymentOffer(actor, road), 'COLLECT').isFutureDateAllowed;
+		modeOf(paymentOffer(actor, road), 'INSTALLMENT').isFutureDateAllowed;
 	expect([ADMIN, MANAGER, SALES, DRIVER].map(allowed)).toEqual([true, true, false, false]);
 });
 
@@ -198,12 +194,8 @@ test('Otro concepto is for the office only, each concept under its own role and 
 	const settled = { netInstallments: 1_000_000, depositAgreed: 0 };
 	const otherOf = (actor: { roles: Role[] }, built: OrderPaymentTarget) =>
 		modeOf(paymentOffer(actor, built), 'OTHER').concepts;
-	expect(otherOf(SALES, target('CONFIRMED'))).toEqual(['INSTALLMENT', 'SECURITY_DEPOSIT']);
-	expect(otherOf(MANAGER, target('CONFIRMED'))).toEqual([
-		'INSTALLMENT',
-		'SECURITY_DEPOSIT',
-		'INSTALLMENT_REFUND'
-	]);
+	expect(modesOf(paymentOffer(SALES, target('CONFIRMED')))).not.toContain('OTHER');
+	expect(otherOf(MANAGER, target('CONFIRMED'))).toEqual(['INSTALLMENT_REFUND']);
 	expect(otherOf(ADMIN, target('CONFIRMED', { hasCarrier: true }))).toContain('CARRIER_PAYMENT');
 	expect(otherOf(MANAGER, target('CANCELLED'))).toContain('CANCELLATION_FEE');
 	expect(otherOf(MANAGER, target('CONFIRMED'))).not.toContain('CANCELLATION_FEE');
@@ -230,7 +222,7 @@ test('a posted payment is checked against the offer with the form’s own messag
 		throw new Error(offer.message);
 	}
 	const posted = {
-		mode: 'COLLECT',
+		mode: 'INSTALLMENT',
 		amount: 100_000,
 		method: 'CASH',
 		isRetained: false,
@@ -238,10 +230,15 @@ test('a posted payment is checked against the offer with the form’s own messag
 		today: '2026-08-01'
 	} as const;
 	expect(checkPosted(offer, posted)).toBeNull();
-	expect(checkPosted(offer, { ...posted, amount: 1_200_001 })).toEqual({
-		message: 'Supera lo que hay por cobrar ($1.200.000).',
+	expect(checkPosted(offer, { ...posted, amount: 1_000_001 })).toEqual({
+		message: 'Supera el saldo del pedido ($1.000.000).',
 		field: 'amount'
 	});
+	expect(checkPosted(offer, { ...posted, mode: 'SECURITY_DEPOSIT', amount: 200_001 })).toEqual({
+		message: 'Supera el depósito pendiente ($200.000).',
+		field: 'amount'
+	});
+	expect(checkPosted(offer, { ...posted, mode: 'SECURITY_DEPOSIT', amount: 200_000 })).toBeNull();
 	expect(checkPosted(offer, { ...posted, method: 'OTHER' })).toEqual({
 		message: 'Escoge «Efectivo» o «Transferencia»',
 		field: 'payment_method'
@@ -253,5 +250,14 @@ test('a posted payment is checked against the offer with the form’s own messag
 	expect(checkPosted(offer, { ...posted, mode: 'REFUND' })).toEqual({
 		message: 'Se registra solo con el pedido en ruta de recogida.',
 		field: null
+	});
+});
+
+test('a cuenta de cobro has its own mode: Pago only, the whole balance, deposit 0', () => {
+	const offer = receivablePaymentOffer(SALES, { id: 3, balance: 400_000, refusal: null });
+	expect(modesOf(offer)).toEqual(['RECEIVABLE']);
+	expect(modeOf(offer, 'RECEIVABLE')).toMatchObject({
+		limit: 400_000,
+		limitMessage: 'La cuenta de cobro se paga completa: $400.000.'
 	});
 });

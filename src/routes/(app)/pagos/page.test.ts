@@ -86,13 +86,14 @@ function inputOf(body: string, name: string): string {
 	return new RegExp(`<input[^>]*name="${name}"[^>]*>`).exec(body)?.[0] ?? '';
 }
 
-test('Cobrar opens on Por cobrar and the hint says how the amount splits', async () => {
+test('with Pago and Depósito pending the Driver picks one, opening on the Pago with no hint', async () => {
 	const body = await formOf(await newOrder());
 	expect(body).toContain('Cobrar o devolver');
-	expect(inputOf(body, 'amount')).toContain('value="1.373.600"');
-	expect(body).toContain('Se registra: Pago $1.173.600 + Depósito $200.000');
-	expect(inputOf(body, 'mode')).toContain('value="COLLECT"');
-	expect(body).not.toContain('¿Qué vas a registrar?');
+	expect(body).toContain('¿Qué vas a registrar?');
+	expect(body).toContain('Depósito de garantía');
+	expect(inputOf(body, 'amount')).toContain('value="1.173.600"');
+	expect(body).not.toContain('Se registra');
+	expect(inputOf(body, 'mode')).toContain('value="INSTALLMENT"');
 	expect(body).toMatch(/name="payment_method"[^>]*value="CASH"[^>]*checked/);
 	expect(body).not.toContain('value="OTHER"');
 	const date = inputOf(body, 'movement_date');
@@ -100,11 +101,20 @@ test('Cobrar opens on Por cobrar and the hint says how the amount splits', async
 	expect(date).toContain(`max="${getTodaysDate()}"`);
 });
 
+test('with only the deposit pending the form opens on it, without a picker', async () => {
+	const id = await newOrder();
+	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '1.173.600' });
+	const body = await formOf(id);
+	expect(body).not.toContain('¿Qué vas a registrar?');
+	expect(inputOf(body, 'mode')).toContain('value="SECURITY_DEPOSIT"');
+	expect(inputOf(body, 'amount')).toContain('value="200.000"');
+});
+
 test('the office gets the mode picker, Otro as a method and a future date', async () => {
 	const id = await newOrder('CONFIRMED');
 	const body = await formOf(id, MANAGER);
 	expect(body).toContain('¿Qué vas a registrar?');
-	for (const label of ['Cobrar', 'Otro concepto']) {
+	for (const label of ['Pago', 'Depósito de garantía', 'Otro concepto']) {
 		expect(body).toContain(label);
 	}
 	expect(body).toContain('value="OTHER"');
@@ -181,14 +191,19 @@ test('a missing or unknown order is a 404, WAREHOUSE a 403', async () => {
 	expect(isHttpError(forbidden) && 403 === forbidden.status).toBe(true);
 });
 
-test('saving Cobrar writes the Pago and the Depósito and returns to volver with the movement', async () => {
+test('saving a Pago and then a Depósito writes one row each and returns to volver with the movement', async () => {
 	const id = await newOrder();
-	const body = { mode: 'COLLECT', amount: '$1.373.600', payment_method: 'TRANSFER' };
-	const location = await save(id, { user: DRIVER, volver: `/despachos/${id}?q=Laura` }, body);
+	const visit = { user: DRIVER, volver: `/despachos/${id}?q=Laura` };
+	const pago = { mode: 'INSTALLMENT', amount: '$1.173.600', payment_method: 'TRANSFER' };
+	const location = await save(id, visit, pago);
 	const [first] = database
 		.prepare("select id from cash_movements where entity_id = ? and concept = 'INSTALLMENT'")
 		.all(id);
 	expect(location).toBe(`/despachos/${id}?q=Laura&pago=${first.id}`);
+	expect(
+		database.prepare('select concept, amount from cash_movements where entity_id = ?').all(id)
+	).toEqual([{ concept: 'INSTALLMENT', amount: 1_173_600 }]);
+	await save(id, visit, { mode: 'SECURITY_DEPOSIT', amount: '$200.000', payment_method: 'CASH' });
 	expect(
 		database.prepare('select concept, amount from cash_movements where entity_id = ?').all(id)
 	).toEqual([
@@ -203,7 +218,7 @@ test('every mode saves for the actor the offer gives it, returning to Pedidos', 
 	const items = [{ product_id: CHAIRS, qty: 2, outcome: 'LOST' }];
 	await reportIncident(db, { order_id: id, incident_description: 'Perdidas', items }, DRIVER);
 	const saves: [Actor, Record<string, string>][] = [
-		[SALES, { mode: 'COLLECT', amount: '500.000' }],
+		[SALES, { mode: 'INSTALLMENT', amount: '500.000' }],
 		[ADMIN, { mode: 'REFUND', amount: '50.000' }],
 		[
 			DRIVER,
@@ -231,17 +246,26 @@ test('a forged post comes back as the form’s own message, writing nothing', as
 	const over = await save(
 		id,
 		{ user: DRIVER, volver: null },
-		{ mode: 'COLLECT', amount: '$1.373.601' }
+		{ mode: 'INSTALLMENT', amount: '$1.173.601' }
 	);
 	expect(over).toMatchObject({
 		status: 400,
-		data: { errors: { amount: 'Supera lo que hay por cobrar ($1.373.600).' } }
+		data: { errors: { amount: 'Supera el saldo del pedido ($1.173.600).' } }
+	});
+	const overDeposit = await save(
+		id,
+		{ user: DRIVER, volver: null },
+		{ mode: 'SECURITY_DEPOSIT', amount: '$200.001' }
+	);
+	expect(overDeposit).toMatchObject({
+		status: 400,
+		data: { errors: { amount: 'Supera el depósito pendiente ($200.000).' } }
 	});
 	const future = await save(
 		id,
 		{ user: SALES, volver: null },
 		{
-			mode: 'COLLECT',
+			mode: 'INSTALLMENT',
 			amount: '10.000',
 			movement_date: '2999-01-01'
 		}
@@ -304,7 +328,7 @@ test('a cuenta de cobro is a 403 for Driver and a 404 when missing', async () =>
 
 test('saving a cuenta de cobro returns to its detail with the movement', async () => {
 	const id = await cuentaOf();
-	const fields = { mode: 'COLLECT', payment_method: 'CASH', movement_date: getTodaysDate() };
+	const fields = { mode: 'RECEIVABLE', payment_method: 'CASH', movement_date: getTodaysDate() };
 	const body = { ...fields, amount: '$50.000' };
 	const thrown = await thrownBy(() => actions.default(cuentaEvent(id, SALES, body) as never));
 	expect(isRedirect(thrown) && thrown.location).toMatch(

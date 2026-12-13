@@ -377,43 +377,6 @@ export async function recordLinkedMovement(
 	return { ok: true, id: results[refund.length].meta.last_row_id };
 }
 
-export type LinkedInflows = {
-	form: unknown;
-	entityType: string;
-	entityId: number;
-	payee: string;
-	parts: { concept: CashConcept; amount: number }[];
-};
-
-export async function recordLinkedInflows(
-	db: D1Database,
-	linked: LinkedInflows,
-	actor: Actor
-): Promise<SaveResult<{ id: number }>> {
-	const form = checkMethod(false, entryBase(actor)).safeParse(linked.form);
-	if (!form.success) {
-		return invalid(form.error);
-	}
-	const written = {
-		payment_method: form.data.payment_method,
-		movement_date: form.data.movement_date,
-		entity_type: linked.entityType,
-		entity_id: linked.entityId,
-		payee: linked.payee,
-		attributes: toAttributes(form.data)
-	};
-	const statements = linked.parts
-		.filter(({ amount }) => 0 < amount)
-		.flatMap((part, index) => {
-			const movement = { ...written, ...part };
-			return 0 === index
-				? withFirstNote(db, actor, { movement, note: form.data.notes })
-				: movementStatements(db, actor, movement);
-		});
-	const results = await db.batch(statements);
-	return { ok: true, id: results[0].meta.last_row_id };
-}
-
 function outflowEntrySchema(actor: Actor, concept: CashConcept) {
 	return checkMethod(requiresAccount(false, concept), entryBase(actor));
 }
