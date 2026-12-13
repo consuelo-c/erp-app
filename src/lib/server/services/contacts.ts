@@ -801,12 +801,10 @@ export function toClientCandidate(contact: Contact): ClientCandidate {
 	return { id, fullName, phone, whatsapp, address1, address2, isBanned: labels.includes(BANNED) };
 }
 
-/** Whether a client carries the built-in banned label; the one read every quote and order form warns from. No guard: it serves sibling services' guarded reads. */
 export async function isBannedClient(db: D1Database, id: number): Promise<boolean> {
 	return (await findBannedClients(db, [id])).has(id);
 }
 
-/** The banned ones among `ids`, in one statement. */
 export async function findBannedClients(db: D1Database, ids: number[]): Promise<Set<number>> {
 	const { results } = await db
 		.prepare(

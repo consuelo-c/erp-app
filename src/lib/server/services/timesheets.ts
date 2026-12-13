@@ -7,7 +7,7 @@ import { auditedInsert, auditedUpdate } from '../audit';
 import { messageRefusal, type SaveResult } from '../result';
 import { countWorkedMinutes, deriveOvertime, HOUR_ROW_SOURCES } from '../overtime';
 import { employmentSchema } from './employees';
-import { findPaidPeriod, findPaidPeriods, type PaidPeriod } from './payroll-freeze';
+import { findPaidPeriod, findOwnPaidPeriods, type PaidPeriod } from './payroll-freeze';
 import { readSettings, type SettingValues } from './settings';
 
 const PUNCH_COLUMNS = {
@@ -118,7 +118,7 @@ async function buildDays(
 ): Promise<TimesheetDay[]> {
 	const [rows, paidPeriods] = await Promise.all([
 		findRows(db, employeeId, dates),
-		findPaidPeriods(db, employeeId, dates)
+		findOwnPaidPeriods(db, employeeId, dates)
 	]);
 	const today = getTodaysDate();
 	return dates.map((workDate) => {
@@ -211,7 +211,7 @@ async function findRefusal(
 	if (!isWithinEmployment(employee.employment, workDate)) {
 		return 'Ese día no hace parte de ningún período laboral';
 	}
-	const paidPeriods = await findPaidPeriods(db, employee.id, [workDate]);
+	const paidPeriods = await findOwnPaidPeriods(db, employee.id, [workDate]);
 	if (null !== findPaidPeriod(paidPeriods, workDate)) {
 		return 'Ese día ya se pagó en la nómina: no se puede cambiar';
 	}

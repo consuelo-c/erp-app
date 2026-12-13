@@ -7,7 +7,6 @@ import { getDb } from '$lib/server/platform';
 import { annulPayment, openWeek, saveDraft } from '$lib/server/services/payroll';
 import type { Actions } from '@sveltejs/kit';
 
-/** «Guardar borrador»; with «Pagar» (`pagar` posted) a successful save goes on to the one payment form. */
 const save: Actions[string] = async ({ locals, platform, request }) => {
 	requireRole(locals.user, POLICIES.payroll);
 	const db = getDb(platform);
@@ -28,7 +27,6 @@ const save: Actions[string] = async ({ locals, platform, request }) => {
 	redirect(303, `${resolve('/(app)/pagos')}?${query}`);
 };
 
-/** «Anular pago»: back to the borrador, with the reason as the contrario's nota. */
 const annul: Actions[string] = async ({ locals, platform, request }) => {
 	requireRole(locals.user, POLICIES.payroll);
 	const { id, reason } = Object.fromEntries(await request.formData());

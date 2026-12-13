@@ -2,8 +2,8 @@ import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '../actor';
-import { actorWith, createFixture, MANAGER } from '../db/fixture';
-import { openWeek, recordPayment, saveDraft } from './payroll';
+import { actorWith, createFixture, MANAGER, payPayroll } from '../db/fixture';
+import { openWeek, saveDraft } from './payroll';
 import {
 	clearEmployeeDay,
 	clearOwnDay,
@@ -342,7 +342,7 @@ async function settle(employeeId: number | null, periodStart: string, status: 'D
 	};
 	const result =
 		'PAID' === status
-			? await recordPayment(db, { ...form, payment_method: 'CASH' }, MANAGER)
+			? await payPayroll(db, { ...form, payment_method: 'CASH' })
 			: await saveDraft(db, form, MANAGER);
 	if (!result.ok) {
 		throw new Error(result.message);

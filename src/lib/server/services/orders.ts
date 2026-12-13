@@ -1124,7 +1124,6 @@ function readColumnsStock(columns: Columns): StockNeed {
 	};
 }
 
-/** The one shortage function: what the lines need beyond what stock leaves, the given order's own stock excluded. */
 async function findShortages(
 	db: D1Database,
 	need: StockNeed,

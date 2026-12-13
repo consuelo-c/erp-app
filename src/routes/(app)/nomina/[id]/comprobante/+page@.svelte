@@ -66,11 +66,13 @@
 				<div class="print-row">
 					<span>Fecha de pago</span><span>{formatLongDay(draft.paymentDate)}</span>
 				</div>
-				<div class="print-row">
-					<span>Comprobante de egreso #</span><span>
-						{formatReceiptNumber(payment.receiptNumber)}
-					</span>
-				</div>
+				{#if null !== payment.receiptNumber}
+					<div class="print-row">
+						<span>Comprobante de egreso #</span><span>
+							{formatReceiptNumber(payment.receiptNumber)}
+						</span>
+					</div>
+				{/if}
 				<div class="print-row print-row--strong">
 					<span>Periodo</span>
 					<span>{formatShortDay(periodStart)} – {formatLongDay(periodEnd)}</span>

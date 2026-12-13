@@ -13,7 +13,7 @@ import {
 } from '../query';
 import { documentSearchClause, searchClause } from './contacts';
 import { auditedInsert, auditedUpdate, type Row } from '../audit';
-import { fieldsRefusal, invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
+import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 import {
 	deriveOvertime,
 	HOUR_ROW_SOURCES,
@@ -33,7 +33,6 @@ import {
 	type QuantityConcept
 } from '$lib/payroll';
 import {
-	checkCashEntry,
 	linkedOutflowStatements,
 	movementStatements,
 	readMovementAttributes,
@@ -163,7 +162,7 @@ export type Draft = {
 };
 
 export type Payment = {
-	method: PaymentMethod;
+	method: PaymentMethod | null;
 	amount: number;
 	movementDate: string;
 	bankAccount: string | null;
@@ -173,8 +172,8 @@ export type Payment = {
 	employeeIdNumber: string;
 	employeePosition: string | null;
 	preparedBy: string;
-	movementId: number;
-	receiptNumber: number;
+	movementId: number | null;
+	receiptNumber: number | null;
 };
 
 type Period = {
@@ -584,11 +583,33 @@ async function findPayment(db: D1Database, row: RunRow): Promise<Payment | null>
 		return null;
 	}
 	const movement = await findLiveMovement(db, row.id);
-	if (null === movement) {
-		throw new Error(`Paid settlement ${row.id} has no PAYROLL movement`);
-	}
-	const attributes = readMovementAttributes(movement.attributes);
 	const employee = employeeSnapshotSchema.parse(JSON.parse(String(row.employee_snapshot)));
+	const payee = {
+		employeeName: employee.full_name,
+		employeeIdNumber: employee.id_number,
+		employeePosition: employee.position,
+		preparedBy: String(row.prepared_by)
+	};
+	return null === movement
+		? { ...payee, ...unlinkedPayment(row) }
+		: { ...payee, ...linkedPayment(movement) };
+}
+
+function unlinkedPayment(row: RunRow) {
+	return {
+		method: null,
+		amount: -Number(row.net_pay),
+		movementDate: String(row.payment_date),
+		bankAccount: null,
+		otherMethod: null,
+		recordedBy: String(row.prepared_by),
+		movementId: null,
+		receiptNumber: null
+	};
+}
+
+function linkedPayment(movement: MovementRow) {
+	const attributes = readMovementAttributes(movement.attributes);
 	return {
 		method: movement.payment_method,
 		amount: -movement.amount,
@@ -596,10 +617,6 @@ async function findPayment(db: D1Database, row: RunRow): Promise<Payment | null>
 		bankAccount: attributes.bank_account ?? null,
 		otherMethod: attributes.other_method ?? null,
 		recordedBy: movement.created_by,
-		employeeName: employee.full_name,
-		employeeIdNumber: employee.id_number,
-		employeePosition: employee.position,
-		preparedBy: String(row.prepared_by),
 		movementId: movement.id,
 		receiptNumber: movement.receipt_number
 	};
@@ -663,16 +680,6 @@ const OTHER_DESCRIBED = {
 const saveSchema = z.object(draftShape).refine(OTHER_DESCRIBED.check, OTHER_DESCRIBED.params);
 type SaveForm = z.infer<typeof saveSchema> & Record<QuantityConcept, number>;
 
-const paymentSchema = z
-	.object({
-		...draftShape,
-		payment_method: z.enum(PAYMENT_METHODS, 'Escoge el medio de pago'),
-		bank_account: descriptionSchema,
-		other_method: descriptionSchema
-	})
-	.refine(OTHER_DESCRIBED.check, OTHER_DESCRIBED.params);
-type PaymentForm = z.infer<typeof paymentSchema> & SaveForm;
-
 function readForm(form: SaveForm): Entries {
 	const quantity = (concept: QuantityConcept) =>
 		concept in DERIVED_ROWS ? roundToMinute(form[concept]) : form[concept];
@@ -709,43 +716,6 @@ export async function saveDraft(
 	return parsed.success ? writeDraft(db, parsed.data as SaveForm, actor) : invalid(parsed.error);
 }
 
-export async function recordPayment(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<SaveResult> {
-	requireRole(actor, POLICIES.payroll);
-	const parsed = paymentSchema.safeParse(input);
-	if (!parsed.success) {
-		return invalid(parsed.error);
-	}
-	const form = parsed.data as PaymentForm;
-	const refused = checkCashEntry(actor, 'PAYROLL', entryOf(form));
-	if (null !== refused) {
-		return paymentRefusal(refused);
-	}
-	const saved = await writeDraft(db, form, actor);
-	if (!saved.ok) {
-		return saved;
-	}
-	const row = (await findRun(db, form.employee_id, form.period_start))!;
-	const statements = payStatements(db, actor, { form, row });
-	if (!Array.isArray(statements)) {
-		return paymentRefusal(statements);
-	}
-	await db.batch(statements);
-	return { ok: true };
-}
-
-function entryOf(form: PaymentForm) {
-	return {
-		payment_method: form.payment_method,
-		other_method: form.other_method ?? undefined,
-		bank_account: form.bank_account ?? undefined,
-		movement_date: form.payment_date
-	};
-}
-
 const STALE_RUN = 'La liquidación cambió; revísala y paga de nuevo';
 
 const payRunSchema = z.object({
@@ -760,11 +730,6 @@ const payRunSchema = z.object({
 
 type RunPaymentForm = Omit<z.output<typeof payRunSchema>, 'liquidacion' | 'net_pay'>;
 
-/**
- * Pays a saved borrador from the one payment form: refused when the run is no longer DRAFT or its Neto is not the
- * posted one, checked by Caja's cash-entry rules, and written (movement, nota, PAID status and the date on both) in
- * one batch. Returns the movement's id.
- */
 export async function payRun(
 	db: D1Database,
 	input: unknown,
@@ -794,7 +759,6 @@ export async function payRun(
 	return { ok: true, id: results[0].meta.last_row_id };
 }
 
-/** The movement (and its nota) first, so its id is the first result of the batch; then the run's PAID. */
 function runPaymentStatements(
 	db: D1Database,
 	actor: Actor,
@@ -826,11 +790,6 @@ const annulSchema = z.object({
 	reason: z.string('Escribe el motivo').trim().min(1, 'Escribe el motivo de la anulación')
 });
 
-/**
- * «Anular pago»: the contrario of the run's live PAYROLL movement (same method, account, other-method text and
- * date, so the pair nets to zero that day), the reason as its first nota, and the run back in DRAFT with a
- * «Pago anulado» event naming the annulled movement; all in one batch. Returns the contrario's id.
- */
 export async function annulPayment(
 	db: D1Database,
 	input: unknown,
@@ -906,7 +865,6 @@ export type RunTimelineEntry = {
 
 type TimelineRow = Omit<RunTimelineEntry, 'paymentId' | 'reversalId'> & { after: string | null };
 
-/** A run's events, oldest first; an annulment carries the ids of the payment and of its contrario. */
 export async function getRunTimeline(
 	db: D1Database,
 	id: unknown,
@@ -948,37 +906,6 @@ async function withMovements(
 		.bind(paymentId)
 		.first<{ id: number }>();
 	return { ...event, paymentId, reversalId: reversal?.id ?? null };
-}
-
-function paymentRefusal(refused: Refusal): Refusal {
-	const { movement_date: date, ...errors } = refused.errors;
-	return fieldsRefusal(undefined === date ? errors : { ...errors, payment_date: date });
-}
-
-function payStatements(
-	db: D1Database,
-	actor: Actor,
-	{ form, row }: { form: PaymentForm; row: RunRow }
-): Refusal | D1PreparedStatement[] {
-	const movement = linkedOutflowStatements(db, actor, {
-		form: entryOf(form),
-		concept: 'PAYROLL',
-		entity: { type: 'PAYROLL_RUN', id: row.id },
-		amount: Number(row.net_pay)
-	});
-	if (!Array.isArray(movement)) {
-		return movement;
-	}
-	const paid = auditedUpdate(db, {
-		table: 'payroll_runs',
-		entityType: 'PAYROLL_RUN',
-		actor,
-		id: row.id,
-		current: { status: row.status },
-		changes: { status: 'PAID' },
-		action: 'PAID'
-	});
-	return [...paid, ...movement];
 }
 
 async function writeDraft(db: D1Database, form: SaveForm, actor: Actor): Promise<SaveResult> {

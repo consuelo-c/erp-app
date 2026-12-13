@@ -21,7 +21,6 @@ function isFreeCashOut(movement: MovementScreen): boolean {
 	return links.every((link) => null === link) && movement.amount < 0 && 'CASH' === movement.method;
 }
 
-/** «<Nombre> tiene $X por entregar» after a free cash Salida «pagado por» someone with a tab. */
 async function getEnvelopeAfterSaving(
 	db: D1Database,
 	movement: MovementScreen,

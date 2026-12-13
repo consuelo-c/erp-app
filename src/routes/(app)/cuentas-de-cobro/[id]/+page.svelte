@@ -42,7 +42,6 @@
 	const recordedPayment = $derived(
 		receivable.payments.find(({ id }) => String(id) === page.url.searchParams.get('pago'))
 	);
-	/** One payment writes a movement on each order: the notice states the whole of it. */
 	const recordedTotal = $derived(
 		undefined === recordedPayment
 			? undefined

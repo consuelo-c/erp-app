@@ -3,9 +3,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import { toDialTime } from '$lib/datetime';
 import { getSettingInput, type SettingModule } from '$lib/settings';
-import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
+import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE, payPayroll } from '../db/fixture';
 import { CHECK_FIELDS } from '../result';
-import { openWeek, recordPayment, saveDraft } from './payroll';
+import { openWeek, saveDraft } from './payroll';
 import {
 	getBreB,
 	getHelp,
@@ -184,7 +184,7 @@ async function settle(periodStart: string, status: 'DRAFT' | 'PAID') {
 	};
 	const result =
 		'PAID' === status
-			? await recordPayment(db, { ...form, payment_method: 'CASH' }, MANAGER)
+			? await payPayroll(db, { ...form, payment_method: 'CASH' })
 			: await saveDraft(db, form, MANAGER);
 	if (!result.ok) {
 		throw new Error(result.message);

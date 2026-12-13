@@ -6,7 +6,7 @@ import { hashPassword, PASSWORD_ITERATIONS } from '../password';
 import { logIn } from '../services/auth';
 import { correctIncident, reportIncident, reverseIncident } from '../services/incidents';
 import { approveCount, reverseCount, submitCount } from '../services/inventory';
-import { getReceipt, openWeek, recordPayment, saveDraft, type Draft } from '../services/payroll';
+import { getReceipt, listPayrollRuns, openWeek, saveDraft, type Draft } from '../services/payroll';
 import { getContact } from '../services/contacts';
 import { getProduct } from '../services/products';
 import {
@@ -29,7 +29,15 @@ import { getCashStatement, listHandovers, recordHandover } from '../services/cas
 import { getAuditLog } from '../services/reports';
 import { getSystemSettings, updateSystemSettings } from '../services/settings';
 import { saveEmployeePunch } from '../services/timesheets';
-import { createFixture, DRIVER, MANAGER, SALES, TEST_PASSWORD, TEST_PEPPER } from './fixture';
+import {
+	createFixture,
+	DRIVER,
+	MANAGER,
+	SALES,
+	TEST_PASSWORD,
+	TEST_PEPPER,
+	payPayroll
+} from './fixture';
 import { createMemoryD1 } from './memory-d1';
 
 Object.assign(crypto.subtle, { timingSafeEqual });
@@ -1097,6 +1105,33 @@ async function openPayroll(fixture: ReturnType<typeof createFixture>, employeeId
 	return week!.draft!;
 }
 
+test('a run paid before one payment form, its movement offset in Caja, stays PAID with no receipt number', async () => {
+	const fixture = createFixture();
+	const employeeId = Number(
+		(await fixture.employee({ roles: ['WAREHOUSE'], start: '2026-07-01' })).employeeId
+	);
+	const draft = await openPayroll(fixture, employeeId);
+	await payPayroll(fixture.db, { ...payrollForm(draft, '2026-10-12'), payment_method: 'CASH' });
+	fixture.database
+		.prepare(
+			`insert into cash_movements (concept, payment_method, amount, movement_date, entity_type, entity_id, reverses_id, receipt_number, attributes, created_at, created_by, updated_at, updated_by)
+			select concept, payment_method, -amount, movement_date, entity_type, entity_id, id, 99, attributes, created_at, created_by, updated_at, updated_by from cash_movements`
+		)
+		.run();
+	const week = await openWeek(fixture.db, { employeeId, week: '2026-10-12' }, MANAGER);
+	expect(week!.draft).toMatchObject({
+		status: 'PAID',
+		payment: { movementId: null, receiptNumber: null, method: null }
+	});
+	const receipt = await getReceipt(fixture.db, { employeeId, week: '2026-10-12' }, MANAGER);
+	expect('payment' in receipt && receipt.payment.receiptNumber).toBeNull();
+	expect(
+		await listPayrollRuns(fixture.db, { from: '2026-10-01', to: '2026-10-31' }, MANAGER)
+	).toMatchObject({
+		runs: [{ status: 'PAID' }]
+	});
+});
+
 test('a settlement paid before recargo festivo reads back and prints as stored, without its rows', async () => {
 	const fixture = createFixture();
 	const employeeId = Number(
@@ -1104,7 +1139,7 @@ test('a settlement paid before recargo festivo reads back and prints as stored, 
 	);
 	const draft = await openPayroll(fixture, employeeId);
 	const paid = { ...payrollForm(draft, '2026-10-12'), payment_method: 'CASH' };
-	expect(await recordPayment(fixture.db, paid, MANAGER)).toEqual({ ok: true });
+	expect(await payPayroll(fixture.db, paid)).toMatchObject({ ok: true });
 	dropRecargoFestivo(fixture.database);
 	const receipt = await getReceipt(fixture.db, { employeeId, week: '2026-10-12' }, MANAGER);
 	if ('missing' in receipt) {

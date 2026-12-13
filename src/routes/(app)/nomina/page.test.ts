@@ -1,8 +1,8 @@
 import { isHttpError } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
-import { recordPayment, saveDraft, openWeek } from '$lib/server/services/payroll';
+import { createFixture, MANAGER, SALES, payPayroll } from '$lib/server/db/fixture';
+import { saveDraft, openWeek } from '$lib/server/services/payroll';
 import { withoutComments } from '$lib/test-html';
 import { load } from './+page.server';
 import Page from './+page.svelte';
@@ -42,7 +42,7 @@ beforeEach(async () => {
 		)
 	};
 	await saveDraft(db, form, MANAGER);
-	await recordPayment(db, { ...form, payment_method: 'CASH' }, MANAGER);
+	await payPayroll(db, { ...form, payment_method: 'CASH' });
 });
 
 afterEach(() => {

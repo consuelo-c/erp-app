@@ -115,6 +115,7 @@
 	let isAddNoteOpen = $state(false);
 	let isAnnulOpen = $state(false);
 	let annulReason = $state('');
+	const paymentMovementId = $derived(draft?.payment?.movementId ?? null);
 	const hasRun = $derived(null !== (draft?.runId ?? null));
 
 	const closeAnnul: SubmitFunction = () => {
@@ -151,11 +152,11 @@
 									href: receiptHref(draft.runId)
 								}
 							: false,
-						draft?.payment
+						null !== paymentMovementId
 							? {
 									label: 'Ver movimiento en Caja',
 									icon: 'external-link',
-									href: resolve('/(app)/caja/[id]', { id: String(draft.payment.movementId) })
+									href: resolve('/(app)/caja/[id]', { id: String(paymentMovementId) })
 								}
 							: false,
 						hasRun && {
@@ -168,12 +169,11 @@
 							icon: 'sticky-note',
 							onclick: () => (isAddNoteOpen = true)
 						},
-						undefined !== draft?.payment &&
-							null !== draft.payment && {
-								label: 'Anular pago',
-								icon: 'ban',
-								onclick: () => (isAnnulOpen = true)
-							}
+						null !== paymentMovementId && {
+							label: 'Anular pago',
+							icon: 'ban',
+							onclick: () => (isAnnulOpen = true)
+						}
 					]}
 				/>
 			{/snippet}
@@ -429,7 +429,7 @@
 	{/if}
 </Screen>
 
-{#if draft?.payment && null !== draft.runId}
+{#if null !== draft && null !== paymentMovementId && null !== draft.runId}
 	<Modal
 		bind:open={isAnnulOpen}
 		title="Anular pago"

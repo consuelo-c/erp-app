@@ -28,7 +28,6 @@
 
 	type Props = {
 		mode: ModeOffer;
-		/** Null for a cuenta de cobro, which has no order's statement. */
 		money: MoneyStatement | null;
 		isAmountLocked?: boolean;
 		clientName: string;

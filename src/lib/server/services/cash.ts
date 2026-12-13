@@ -152,7 +152,6 @@ function partyShape(isInflow: boolean) {
 
 const DATE_MESSAGE = 'Escribe la fecha';
 
-/** The one date rule of a cash entry: only a Manager or Admin may post a future «Fecha». */
 function typedDateSchema(actor: Actor) {
 	const isFutureAllowed = hasAnyRole(actor, POLICIES.postsFutureCash);
 	return z
@@ -267,19 +266,15 @@ export async function employeeHasTab(db: D1Database, employeeId: number): Promis
 	return null !== row && hasCashEnvelope(row);
 }
 
-/**
- * The one rule for who has an «Efectivo por entregar»: a person without a login (no roles) or one
- * whose roles carry a cash tab. `activeOnly` also asks for an active login, which the people
- * offered for choosing need; a person still holding cash is listed whatever their login.
- */
-export function hasCashEnvelope(
-	row: { roles: string | null; active?: number | null },
-	activeOnly = false
-): boolean {
-	if (null === row.roles) {
-		return !activeOnly;
-	}
-	return (!activeOnly || 1 === row.active) && hasCashTab(parseRoles(row.roles));
+export function hasCashEnvelope(row: { roles: string | null }): boolean {
+	return null === row.roles || hasCashTab(parseRoles(row.roles));
+}
+
+export function hasActiveCashEnvelope(row: {
+	roles: string | null;
+	active?: number | null;
+}): boolean {
+	return null !== row.roles && 1 === row.active && hasCashEnvelope(row);
 }
 
 export function parseRoles(json: string): Role[] {
@@ -390,7 +385,6 @@ export type LinkedInflows = {
 	parts: { concept: CashConcept; amount: number }[];
 };
 
-/** One amount written as several inflows of an entity (Cobrar's Pago, then Depósito), one note. */
 export async function recordLinkedInflows(
 	db: D1Database,
 	linked: LinkedInflows,
@@ -424,16 +418,11 @@ function outflowEntrySchema(actor: Actor, concept: CashConcept) {
 	return checkMethod(requiresAccount(false, concept), entryBase(actor));
 }
 
-/** Validates the method, account, other-method text and date of a cash entry, like Caja does. */
 export function checkCashEntry(actor: Actor, concept: CashConcept, form: unknown): Refusal | null {
 	const parsed = outflowEntrySchema(actor, concept).safeParse(form);
 	return parsed.success ? null : invalid(parsed.error);
 }
 
-/**
- * The statements of an outflow linked to an entity (a payroll run), after Caja's entry rules: the movement first,
- * then its first nota when the form has one.
- */
 export function linkedOutflowStatements(
 	db: D1Database,
 	actor: Actor,

@@ -350,7 +350,7 @@
 				{/each}
 			</ul>
 		{/if}
-		<p class="confirm__text">Puedes corregirla mientras el Gerente no le ponga responsable.</p>
+		<p class="confirm__text">Puedes corregirla mientras no tenga responsable.</p>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (isConfirmOpen = false)}>
 				Volver
