@@ -1,22 +1,35 @@
 <script lang="ts">
 	import Button from './Button.svelte';
-	import { copyText } from '$lib/copy-text';
 
 	let { qr, llave }: { qr: string; llave: string } = $props();
-
-	let copied = $state(false);
-
-	async function copy(event: MouseEvent) {
-		event.stopPropagation();
-		try {
-			await copyText(llave);
-		} catch {
-			return;
-		}
-		copied = true;
-		setTimeout(() => (copied = false), 2000);
-	}
 </script>
+
+<svelte:head>
+	<script>
+		document.addEventListener('click', async (event) => {
+			const button = event.target.closest('[data-copy]');
+			if (!button) return;
+			const text = button.dataset.copy;
+			try {
+				await navigator.clipboard.writeText(text);
+			} catch {
+				const area = document.createElement('textarea');
+				area.value = text;
+				area.setAttribute('readonly', '');
+				area.style.position = 'fixed';
+				area.style.opacity = '0';
+				document.body.appendChild(area);
+				area.select();
+				area.setSelectionRange(0, text.length);
+				const copied = document.execCommand('copy');
+				area.remove();
+				if (!copied) return;
+			}
+			button.textContent = 'Copiado';
+			setTimeout(() => (button.textContent = 'Copiar'), 2000);
+		});
+	</script>
+</svelte:head>
 
 {#if llave}
 	<section class="breb">
@@ -25,9 +38,7 @@
 		</h2>
 		<div class="breb__row">
 			<p class="breb__key">Llave: {llave}</p>
-			<Button variant="secondary" size="sm" inline type="button" onclick={copy}>
-				{copied ? 'Copiado' : 'Copiar'}
-			</Button>
+			<Button variant="secondary" size="sm" inline type="button" data-copy={llave}>Copiar</Button>
 		</div>
 		{#if qr}
 			<img class="breb__qr" src={qr} alt="Código QR de Bre-B" />
