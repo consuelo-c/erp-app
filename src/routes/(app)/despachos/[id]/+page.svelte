@@ -135,7 +135,7 @@
 
 	function startAdvance() {
 		note = '';
-		advance.reopen();
+		advance.reset();
 		isAdvanceOpen = true;
 	}
 

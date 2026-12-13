@@ -30,7 +30,7 @@
 		defaultReceiver={data.defaultReceiver}
 		depositsToReturn={data.depositsToReturn}
 		back={data.back}
-		countLines={data.countLines}
+		latestCuadres={data.latestCuadres}
 		today={data.today}
 		{form}
 	/>

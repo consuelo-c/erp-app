@@ -442,9 +442,9 @@ test('the entrega form load brings the giver’s latest cuadre, and none when th
 			platform: { env: { DB: db } },
 			url: new URL('http://localhost/efectivo/entrega')
 		} as never);
-	expect(await load()).toMatchObject({ countLines: {} });
+	expect(await load()).toMatchObject({ latestCuadres: {} });
 	await recordCount(db, { employee_id: String(driver.employeeId), counted: '100.000' }, MANAGER);
-	expect(Object.values(((await load()) as { countLines: object }).countLines)).toEqual([
+	expect(Object.values(((await load()) as { latestCuadres: object }).latestCuadres)).toEqual([
 		{ name: 'Carlos Ospina', date: TODAY, sequence: expect.any(Number) }
 	]);
 });

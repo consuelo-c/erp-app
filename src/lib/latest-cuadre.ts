@@ -1,9 +1,9 @@
 import { formatDayAndMonth } from './datetime';
 
-export type CountLine = { name: string; date: string; sequence: number };
+export type LatestCuadre = { name: string; date: string; sequence: number };
 
-export function countLineWarning(
-	line: CountLine | null,
+export function latestCuadreWarning(
+	line: LatestCuadre | null,
 	date: string,
 	recordedSequence: number | null = null
 ): string | null {

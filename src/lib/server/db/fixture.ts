@@ -240,7 +240,6 @@ const MODE_OF_CONCEPT: Record<string, string> = {
 	DAMAGE_CHARGE: 'CHARGE_INCIDENT'
 };
 
-/** Test setup: a Pago or a Depósito written as is, past the form's caps (a overpaid order, say). */
 async function recordInflow(db: D1Database, orderId: number, form: Fields) {
 	const row = await db
 		.prepare(

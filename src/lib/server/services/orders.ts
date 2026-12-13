@@ -1780,18 +1780,13 @@ async function relabelScheduleEdits(
 	orderId: unknown,
 	timeline: TimelineEntry[]
 ): Promise<TimelineEntry[]> {
-	const documentId = orderIdSchema.parse(orderId);
-	return Promise.all(
-		timeline.map(async (entry) => {
-			if ('EDITED' !== entry.action) {
-				return entry;
-			}
-			const edit = await orders.readEdit(db, { documentId, eventId: entry.id });
-			const changesSchedule =
-				null !== edit && 0 < describeOrderScheduleChanges(edit.before, edit.after).length;
-			return changesSchedule ? { ...entry, action: 'RESCHEDULED' as const } : entry;
-		})
-	);
+	const edits = await orders.readEdits(db, orderIdSchema.parse(orderId));
+	return timeline.map((entry) => {
+		const edit = 'EDITED' === entry.action ? edits.get(entry.id) : undefined;
+		const changesSchedule =
+			undefined !== edit && 0 < describeOrderScheduleChanges(edit.before, edit.after).length;
+		return changesSchedule ? { ...entry, action: 'RESCHEDULED' as const } : entry;
+	});
 }
 
 const changeInputSchema = z.object({ order: orderIdSchema, event: orderIdSchema });

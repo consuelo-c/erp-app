@@ -4,17 +4,19 @@ import { CHECK_FIELDS } from './check-fields';
 
 type Refused = { message?: string; errors?: Record<string, string> } | null | undefined;
 
-/**
- * A form's refused field errors, kept locally so a field's first edit clears its own.
- * `read` is the form's `form` prop: a new refusal replaces whatever was cleared.
- */
 export function createFormErrors(read: () => Refused) {
 	let errors = $derived<Record<string, string>>({ ...read()?.errors });
 	const isFieldless = $derived(0 === Object.keys(read()?.errors ?? {}).length);
 
+	function withoutErrors(isRemoved: (path: string, message: string) => boolean) {
+		errors = Object.fromEntries(
+			Object.entries(errors).filter(([path, message]) => !isRemoved(path, message))
+		);
+	}
+
 	function clear(path: string) {
 		if (path in errors) {
-			errors = Object.fromEntries(Object.entries(errors).filter(([each]) => each !== path));
+			withoutErrors((each) => each === path);
 		}
 	}
 
@@ -22,7 +24,7 @@ export function createFormErrors(read: () => Refused) {
 		of: (path: string): string | undefined => errors[path],
 		clear,
 		dismiss(message: string) {
-			errors = Object.fromEntries(Object.entries(errors).filter(([, each]) => each !== message));
+			withoutErrors((_, each) => each === message);
 		},
 		get banner(): string | undefined {
 			const message = read()?.message;
@@ -36,12 +38,10 @@ export type FormErrors = ReturnType<typeof createFormErrors>;
 
 const FORM_ERRORS = Symbol('form-errors');
 
-/** A form shares its errors with the controls inside it: their first edit clears their error. */
 export function provideFormErrors(errors: FormErrors) {
 	setContext(FORM_ERRORS, errors);
 }
 
-/** For controls that show a message: `clear(message)` removes it, outside a form too (a no-op). */
 export function useErrorClearing(): (message: unknown) => void {
 	const errors = getContext<FormErrors | undefined>(FORM_ERRORS);
 	return (message) => {
@@ -51,16 +51,11 @@ export function useErrorClearing(): (message: unknown) => void {
 	};
 }
 
-/** For a control with a message: the handler to run on its `input` and `change`. */
 export function clearOnEdit(message: () => unknown): () => void {
 	const clear = useErrorClearing();
 	return () => clear(message());
 }
 
-/**
- * Wraps a form's `use:enhance` callback: on a refusal, scrolls its banner into view
- * inside the nearest scrolling container (page, sheet or modal), focusing nothing.
- */
 export function withBannerScroll(callback?: SubmitFunction): SubmitFunction {
 	return async (input) => {
 		const after = await callback?.(input);
@@ -86,11 +81,6 @@ function refusalOf(field: string | null, message: unknown): Refused {
 		: { message: CHECK_FIELDS, errors: { [field]: message } };
 }
 
-/**
- * For a form whose action refuses with one message (`fail(400, { [key]: message })`), for one field,
- * or with none (`field` null): the message is then the banner alone.
- * Kept locally, so the same message refused again after an edit marks the field again.
- */
 export function createMessageErrors(
 	field: string | null,
 	key: string,
@@ -103,8 +93,7 @@ export function createMessageErrors(
 
 	return {
 		errors,
-		/** The form opens clean, whatever its last refusal was. */
-		reopen() {
+		reset() {
 			refused = null;
 		},
 		submit(callback?: SubmitFunction): SubmitFunction {

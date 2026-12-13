@@ -8,9 +8,9 @@ import { countStatements } from '../db/memory-d1';
 import { editMovement, getMovement, recordMovement, recordOffset } from './cash';
 import {
 	getCashStatement,
-	getCountLine,
+	getLatestCuadre,
 	getHandoverForm,
-	getMovementCountCheck,
+	getMovementCuadreCheck,
 	getPersonWithTab,
 	listHandoverPeople,
 	listHandovers,
@@ -943,13 +943,13 @@ test('the people with a tab read in as many statements for one as for three', as
 	expect(await countStatements(db, read)).toBe(forOne);
 });
 
-test('a person with no cuadre has no count line; the latest cuadre is the line, with its recorded order and name', async () => {
-	expect(await getCountLine(db, driver.employeeId!)).toBeNull();
+test('a person with no cuadre has no latest cuadre; the latest cuadre is the line, with its recorded order and name', async () => {
+	expect(await getLatestCuadre(db, driver.employeeId!)).toBeNull();
 	await collect(driver, await onTheRoad());
 	await count(driver, '600.000');
 	vi.setSystemTime(new Date('2026-11-22T17:00:00Z'));
 	await count(driver, '600.000');
-	const line = await getCountLine(db, driver.employeeId!);
+	const line = await getLatestCuadre(db, driver.employeeId!);
 	expect(line).toEqual({
 		name: 'Carlos Ospina',
 		date: '2026-11-22',
@@ -963,13 +963,13 @@ test('a person with no cuadre has no count line; the latest cuadre is the line, 
 	expect(line?.sequence).toBe(lastEvent.id);
 });
 
-test('the entrega form carries the count line of the giver and of each receiver, only those with a cuadre', async () => {
+test('the entrega form carries the latest cuadre of the giver and of each receiver, only those with a cuadre', async () => {
 	await collect(driver, await onTheRoad());
-	expect((await getHandoverForm(db, {}, MANAGER)).countLines).toEqual({});
+	expect((await getHandoverForm(db, {}, MANAGER)).latestCuadres).toEqual({});
 	await count(driver, '680.000');
 	const form = await getHandoverForm(db, {}, MANAGER);
-	expect(Object.keys(form.countLines)).toEqual([String(driver.employeeId)]);
-	expect(form.countLines[driver.employeeId!]).toMatchObject({ name: 'Carlos Ospina' });
+	expect(Object.keys(form.latestCuadres)).toEqual([String(driver.employeeId)]);
+	expect(form.latestCuadres[driver.employeeId!]).toMatchObject({ name: 'Carlos Ospina' });
 });
 
 test('a seller giving to themselves-as-receiver sees their own line, as the receiver is the actor', async () => {
@@ -978,24 +978,24 @@ test('a seller giving to themselves-as-receiver sees their own line, as the rece
 	await collect(seller, await onTheRoad());
 	await count(seller, '680.000');
 	const form = await getHandoverForm(db, { employee_id: String(driver.employeeId) }, seller);
-	expect(form.countLines[seller.employeeId!]).toMatchObject({ name: 'Ana Restrepo' });
+	expect(form.latestCuadres[seller.employeeId!]).toMatchObject({ name: 'Ana Restrepo' });
 });
 
-test('a movement edit gets the holder’s count line and when the movement was recorded', async () => {
+test('a movement edit gets the holder’s latest cuadre and when the movement was recorded', async () => {
 	const orderId = await onTheRoad();
 	await collect(driver, orderId);
 	const movement = database
 		.prepare('select id from cash_movements order by id desc limit 1')
 		.get() as { id: number };
-	expect(await getMovementCountCheck(db, { id: movement.id, holderEmployeeId: null })).toEqual({
-		countLine: null,
+	expect(await getMovementCuadreCheck(db, { id: movement.id, holderEmployeeId: null })).toEqual({
+		latestCuadre: null,
 		recordedSequence: expect.any(Number)
 	});
 	await count(driver, '680.000');
-	const check = await getMovementCountCheck(db, {
+	const check = await getMovementCuadreCheck(db, {
 		id: movement.id,
 		holderEmployeeId: driver.employeeId!
 	});
-	expect(check.countLine).toMatchObject({ name: 'Carlos Ospina', date: '2026-11-20' });
-	expect(check.recordedSequence).toBeLessThan(check.countLine!.sequence);
+	expect(check.latestCuadre).toMatchObject({ name: 'Carlos Ospina', date: '2026-11-20' });
+	expect(check.recordedSequence).toBeLessThan(check.latestCuadre!.sequence);
 });

@@ -1,12 +1,14 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import { withoutComments } from '$lib/test-html';
-import CountLineNotice from './CountLineNotice.svelte';
+import LatestCuadreNotice from './LatestCuadreNotice.svelte';
 
 const line = { name: 'Juan', date: '2026-12-01', sequence: 40 };
 
 function bodyOf(date: string, recordedSequence: number | null = null): string {
-	return withoutComments(render(CountLineNotice, { props: { line, date, recordedSequence } }).body);
+	return withoutComments(
+		render(LatestCuadreNotice, { props: { line, date, recordedSequence } }).body
+	);
 }
 
 test('a date before the cuadre shows the warning as a notice', () => {

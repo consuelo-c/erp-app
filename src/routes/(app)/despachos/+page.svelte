@@ -134,7 +134,7 @@
 				Volver a hoy
 			</a>
 		{/if}
-		<form class="day__picker" method="get">
+		<form class="day__picker" method="get" novalidate>
 			<Input
 				type="date"
 				name="fecha"

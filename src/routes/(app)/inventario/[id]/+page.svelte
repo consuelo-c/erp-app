@@ -91,7 +91,7 @@
 		}
 		approvalMessage = '';
 		approval = answer;
-		approve.reopen();
+		approve.reset();
 		isApproveOpen = true;
 	}
 
@@ -290,7 +290,7 @@
 				type="button"
 				variant="secondary"
 				onclick={() => {
-					reject.reopen();
+					reject.reset();
 					isRejectOpen = true;
 				}}
 			>
@@ -348,7 +348,7 @@
 						type="button"
 						variant="secondary"
 						onclick={() => {
-							reverse.reopen();
+							reverse.reset();
 							isReverseOpen = true;
 						}}
 					>

@@ -31,11 +31,15 @@
 		extensions
 	}: Props = $props();
 
-	const correction = createMessageErrors('status', 'correctMessage', () => message);
+	const statusErrors = createMessageErrors('status', 'correctMessage', () => message);
 
-	const left = createMessageErrors('productsLeft', 'productsMessage', () => productsMessage);
+	const productsLeftErrors = createMessageErrors(
+		'productsLeft',
+		'productsMessage',
+		() => productsMessage
+	);
 
-	let chosen = $state('');
+	let newStatus = $state('');
 	let productsLeft = $state('');
 	let reason = $state('');
 
@@ -45,11 +49,11 @@
 
 	$effect(() => {
 		if (open) {
-			chosen = '';
+			newStatus = '';
 			productsLeft = '';
 			reason = '';
-			correction.reopen();
-			left.reopen();
+			statusErrors.reset();
+			productsLeftErrors.reset();
 		}
 	});
 </script>
@@ -64,8 +68,8 @@
 		method="POST"
 		action="?/corregir"
 		novalidate
-		use:enhance={correction.submit(
-			left.submit(() => async ({ result, update }) => {
+		use:enhance={statusErrors.submit(
+			productsLeftErrors.submit(() => async ({ result, update }) => {
 				if ('success' === result.type) {
 					open = false;
 				}
@@ -73,13 +77,13 @@
 			})
 		)}
 	>
-		<FormBanner message={correction.errors.banner ?? left.errors.banner} />
-		<Field label="Nuevo estado" id="correct-status-to" error={correction.errors.of('status')}>
+		<FormBanner message={statusErrors.errors.banner ?? productsLeftErrors.errors.banner} />
+		<Field label="Nuevo estado" id="correct-status-to" error={statusErrors.errors.of('status')}>
 			<Select
 				id="correct-status-to"
 				name="status"
-				aria-invalid={undefined !== correction.errors.of('status')}
-				bind:value={chosen}
+				aria-invalid={undefined !== statusErrors.errors.of('status')}
+				bind:value={newStatus}
 			>
 				<option value="">Escoge el nuevo estado</option>
 				{#each options as each (each)}
@@ -87,8 +91,11 @@
 				{/each}
 			</Select>
 		</Field>
-		{#if 'CANCELLED' === chosen}
-			<Choice legend="¿Los productos salieron de la bodega?" error={left.errors.of('productsLeft')}>
+		{#if 'CANCELLED' === newStatus}
+			<Choice
+				legend="¿Los productos salieron de la bodega?"
+				error={productsLeftErrors.errors.of('productsLeft')}
+			>
 				<Chip
 					type="radio"
 					name="productsLeft"
@@ -106,11 +113,11 @@
 					onchange={() => (productsLeft = 'no')}
 				/>
 			</Choice>
-			{#if hasActiveExtension(extensions)}
-				<p class="warning" role="status">
-					El pedido tiene una extensión sin cancelar. Al cancelarlo, la extensión sigue como está.
-				</p>
-			{/if}
+		{/if}
+		{#if hasActiveExtension(extensions)}
+			<p class="warning" role="status">
+				El pedido tiene una extensión sin cancelar. Corrige también la extensión si hace falta.
+			</p>
 		{/if}
 		<Field label="Motivo (opcional)" id="correct-status-reason">
 			<Textarea

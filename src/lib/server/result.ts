@@ -1,12 +1,9 @@
 import type { z } from 'zod';
+import { CHECK_FIELDS } from '../check-fields';
 
 export type Refusal = { ok: false; message: string; errors: Record<string, string> };
 
 export type SaveResult<Saved extends object = object> = ({ ok: true } & Saved) | Refusal;
-
-import { CHECK_FIELDS } from '../check-fields';
-
-export { CHECK_FIELDS };
 
 export function refusal(field: string, message: string): Refusal {
 	return fieldsRefusal({ [field]: message });

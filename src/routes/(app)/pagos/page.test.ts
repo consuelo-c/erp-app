@@ -146,7 +146,7 @@ test('Cobrar novedad shows the novedad, the two-row textarea and the sources', a
 		options: data.options,
 		today: data.today,
 		hasCashTab: true,
-		countLine: null,
+		latestCuadre: null,
 		errorOf: () => undefined,
 		activeIncidents: data.activeIncidents
 	};
@@ -446,7 +446,7 @@ test('the order form load brings the actor’s latest cuadre for the date warnin
 	const driver = await fixture.employee({ roles: ['DRIVER'], full_name: 'Carlos Ospina' });
 	const id = await newOrder('OUT_FOR_DELIVERY');
 	const before = await load(eventOf(id, { user: driver }) as never);
-	expect(before).toMatchObject({ countLine: null });
+	expect(before).toMatchObject({ latestCuadre: null });
 	await fixture.paymentAs(id, driver, {
 		concept: 'INSTALLMENT',
 		payment_method: 'CASH',
@@ -456,6 +456,6 @@ test('the order form load brings the actor’s latest cuadre for the date warnin
 	await recordCount(db, { employee_id: String(driver.employeeId), counted: '100.000' }, MANAGER);
 	const after = await load(eventOf(id, { user: driver }) as never);
 	expect(after).toMatchObject({
-		countLine: { name: 'Carlos Ospina', date: getTodaysDate() }
+		latestCuadre: { name: 'Carlos Ospina', date: getTodaysDate() }
 	});
 });

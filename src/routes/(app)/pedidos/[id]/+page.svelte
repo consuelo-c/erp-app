@@ -70,7 +70,7 @@
 
 	function startCancel() {
 		reason = '';
-		cancel.reopen();
+		cancel.reset();
 		isCancelOpen = true;
 	}
 

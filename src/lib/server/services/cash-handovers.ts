@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import { formatBalance } from '$lib/format';
 import { CASH_CONCEPT_LABELS } from '$lib/labels';
-import type { CountLine } from '$lib/cash-line';
+import type { LatestCuadre } from '$lib/latest-cuadre';
 import { parsePesos } from '$lib/payroll';
 import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
@@ -57,7 +57,6 @@ function latestCountSql(employeeIdSql: string, column: string): string {
 		order by line.handover_date desc, ${sequenceSql('CASH_HANDOVER', 'line.id')} desc limit 1)`;
 }
 
-// The latest cuadre is the line: only what is dated after it, or on its date and recorded after it, counts.
 function pastCountSql(employeeIdSql: string, dateSql: string, rowSequenceSql: string): string {
 	const countDate = latestCountSql(employeeIdSql, 'line.handover_date');
 	const countSequence = latestCountSql(employeeIdSql, sequenceSql('CASH_HANDOVER', 'line.id'));
@@ -65,7 +64,10 @@ function pastCountSql(employeeIdSql: string, dateSql: string, rowSequenceSql: st
 		or (${dateSql} = ${countDate} and ${rowSequenceSql} > ${countSequence}))`;
 }
 
-export async function getCountLine(db: D1Database, employeeId: number): Promise<CountLine | null> {
+export async function getLatestCuadre(
+	db: D1Database,
+	employeeId: number
+): Promise<LatestCuadre | null> {
 	return db
 		.prepare(
 			`select ${employeeNameSql('line.employee_id')} as name, line.handover_date as date,
@@ -75,20 +77,22 @@ export async function getCountLine(db: D1Database, employeeId: number): Promise<
 			order by line.handover_date desc, sequence desc limit 1`
 		)
 		.bind(employeeId)
-		.first<CountLine>();
+		.first<LatestCuadre>();
 }
 
-export async function getMovementCountCheck(
+export async function getMovementCuadreCheck(
 	db: D1Database,
 	movement: { id: number; holderEmployeeId: number | null }
-): Promise<{ countLine: CountLine | null; recordedSequence: number }> {
+): Promise<{ latestCuadre: LatestCuadre | null; recordedSequence: number }> {
 	const recorded = await db
 		.prepare(`select ${sequenceSql('CASH_MOVEMENT', '?1')} as sequence`)
 		.bind(movement.id)
 		.first<{ sequence: number }>();
 	return {
-		countLine:
-			null === movement.holderEmployeeId ? null : await getCountLine(db, movement.holderEmployeeId),
+		latestCuadre:
+			null === movement.holderEmployeeId
+				? null
+				: await getLatestCuadre(db, movement.holderEmployeeId),
 		recordedSequence: recorded!.sequence
 	};
 }
@@ -697,7 +701,7 @@ export type HandoverFormRead = {
 	giver: PersonWithTab | null;
 	depositsToReturn: number;
 	back: number | null;
-	countLines: Record<number, CountLine>;
+	latestCuadres: Record<number, LatestCuadre>;
 };
 
 const handoverFormInputSchema = z.object({
@@ -725,7 +729,7 @@ export async function getHandoverForm(
 		giver: undefined === chosen ? null : toPersonWithTab(chosen),
 		depositsToReturn,
 		back: readBack(asked, chosen?.row.id),
-		countLines: await readCountLines(db, [chosen?.row.id, ...receiverIds(choices, actor)])
+		latestCuadres: await readLatestCuadres(db, [chosen?.row.id, ...receiverIds(choices, actor)])
 	};
 }
 
@@ -746,12 +750,12 @@ function receiverIds(
 	);
 }
 
-async function readCountLines(
+async function readLatestCuadres(
 	db: D1Database,
 	candidateIds: (number | null | undefined)[]
-): Promise<Record<number, CountLine>> {
+): Promise<Record<number, LatestCuadre>> {
 	const unique = [...new Set(candidateIds)].filter((employeeId) => null != employeeId);
-	const lines = await Promise.all(unique.map((employeeId) => getCountLine(db, employeeId)));
+	const lines = await Promise.all(unique.map((employeeId) => getLatestCuadre(db, employeeId)));
 	return Object.fromEntries(
 		unique.flatMap((employeeId, index) =>
 			null === lines[index] ? [] : [[employeeId, lines[index]]]

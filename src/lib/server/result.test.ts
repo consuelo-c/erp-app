@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { expect, test } from 'vitest';
-import { CHECK_FIELDS, fieldsRefusal, invalid, messageRefusal, refusal } from './result';
+import { fieldsRefusal, invalid, messageRefusal, refusal } from './result';
+import { CHECK_FIELDS } from '../check-fields';
 
 function zodErrorOf(schema: z.ZodType, input: unknown): z.ZodError {
 	const parsed = schema.safeParse(input);

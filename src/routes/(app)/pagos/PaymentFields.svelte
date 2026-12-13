@@ -5,7 +5,7 @@
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
-	import type { CountLine } from '$lib/cash-line';
+	import type { LatestCuadre } from '$lib/latest-cuadre';
 	import { formatInteger, formatPesos } from '$lib/format';
 	import {
 		CASH_CONCEPT_LABELS,
@@ -27,7 +27,7 @@
 	import type { ActiveIncident } from '$lib/server/services/incidents';
 	import type { MoneyStatement } from '$lib/server/services/order-money';
 	import type { PaymentOptions } from '$lib/server/services/payments';
-	import CountLineNotice from '../CountLineNotice.svelte';
+	import LatestCuadreNotice from '../LatestCuadreNotice.svelte';
 
 	type Props = {
 		mode: ModeOffer;
@@ -37,7 +37,7 @@
 		options: PaymentOptions;
 		today: string;
 		hasCashTab: boolean;
-		countLine: CountLine | null;
+		latestCuadre: LatestCuadre | null;
 		errorOf: (name: string) => string | undefined;
 		activeIncidents: ActiveIncident[];
 		isBlocked: boolean;
@@ -51,7 +51,7 @@
 		options,
 		today,
 		hasCashTab,
-		countLine,
+		latestCuadre,
 		errorOf,
 		activeIncidents,
 		isBlocked = $bindable(false)
@@ -324,7 +324,7 @@
 		</Field>
 	</div>
 	{#if showsMethod && 'CASH' === method}
-		<CountLineNotice line={countLine} date={movementDate} />
+		<LatestCuadreNotice line={latestCuadre} date={movementDate} />
 	{/if}
 	{#if overSource}
 		<Notice tone="warning">{overSource}</Notice>

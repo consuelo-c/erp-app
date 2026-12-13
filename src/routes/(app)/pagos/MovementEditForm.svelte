@@ -15,7 +15,7 @@
 	import { formatInteger, formatReceiptNumber } from '$lib/format';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import { bankAccountField } from '$lib/orders';
-	import CountLineNotice from '../CountLineNotice.svelte';
+	import LatestCuadreNotice from '../LatestCuadreNotice.svelte';
 	import type { ActionData, PageData } from './$types';
 
 	type Props = {
@@ -166,8 +166,8 @@
 			</div>
 
 			{#if 'CASH' === method && undefined === locked.movement_date}
-				<CountLineNotice
-					line={data.countLine}
+				<LatestCuadreNotice
+					line={data.latestCuadre}
 					date={movementDate}
 					recordedSequence={data.recordedSequence}
 				/>

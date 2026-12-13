@@ -602,6 +602,26 @@ async function readEdit<Fields>(
 		: { before: toEditedFields(row.before), after: toEditedFields(row.after) };
 }
 
+async function readEdits<Fields>(
+	db: D1Database,
+	{ entityType, toEditedFields }: EditReader<Fields>,
+	documentId: number
+): Promise<Map<number, { before: Fields; after: Fields }>> {
+	const { results } = await db
+		.prepare(
+			`select id, before, after from events
+			where entity_type = ? and entity_id = ? and action in ('EDITED', 'RESCHEDULED')`
+		)
+		.bind(entityType, documentId)
+		.all<{ id: number; before: string | null; after: string | null }>();
+	return new Map(
+		results.map(({ id, before, after }) => [
+			id,
+			{ before: toEditedFields(before), after: toEditedFields(after) }
+		])
+	);
+}
+
 function editedFieldsReader<Lines extends string, Fields extends z.ZodRawShape>(
 	linesColumn: Lines,
 	editedFields: Fields
@@ -631,6 +651,7 @@ export function pricedDocuments<
 	Fields extends z.ZodRawShape
 >(config: PricedDocumentConfig<DocumentRow, Document, Lines, Total, Fields>) {
 	const toEditedFields = editedFieldsReader(config.linesColumn, config.editedFields);
+	const editReader = { entityType: config.entityType, toEditedFields };
 	return {
 		findRow: (db: D1Database, id: unknown) =>
 			findRow<DocumentRow>(db, { select: config.select, id }),
@@ -647,8 +668,8 @@ export function pricedDocuments<
 			update(db, config, write),
 		readTimeline: <Entry extends TimelineBase>(db: D1Database, id: unknown) =>
 			readTimeline<Entry>(db, config, id),
-		readEdit: (db: D1Database, key: EventKey) =>
-			readEdit(db, { entityType: config.entityType, toEditedFields }, key),
+		readEdit: (db: D1Database, key: EventKey) => readEdit(db, editReader, key),
+		readEdits: (db: D1Database, documentId: number) => readEdits(db, editReader, documentId),
 		readPublicToken: (db: D1Database, id: number) => readPublicToken(db, config.table, id)
 	};
 }

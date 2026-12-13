@@ -14,8 +14,6 @@ test('the product picker tints the hovered and the keyboard-focused result', () 
 	expect(tinted).toContain('background: var(--surface-highlight)');
 });
 
-// The magnifier is absolutely positioned before the input's positioned wrapper (SearchInput),
-// so without a z-index the input's opaque background paints over it.
 test.each([
 	'./OrderLines.svelte',
 	'../personal/nuevo/+page.svelte',

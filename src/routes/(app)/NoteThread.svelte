@@ -44,7 +44,7 @@
 	$effect.pre(() => {
 		if (isAddOpen) {
 			text = '';
-			add.reopen();
+			add.reset();
 		}
 	});
 
@@ -52,7 +52,7 @@
 		changing = note;
 		text = note.text;
 		isChangeOpen = true;
-		change.reopen();
+		change.reset();
 	}
 
 	function closeOnSuccess(close: () => void): SubmitFunction {

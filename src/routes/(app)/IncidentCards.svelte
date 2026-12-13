@@ -47,7 +47,7 @@
 	function startAssign(incident: Incident) {
 		selected = incident;
 		party = incident.responsibleParty;
-		assign.reopen();
+		assign.reset();
 		isAssignOpen = true;
 	}
 	let reversalReason = $state('');
@@ -58,7 +58,7 @@
 	function startReverse(incident: Incident) {
 		selected = incident;
 		reversalReason = '';
-		reverse.reopen();
+		reverse.reset();
 		isReverseOpen = true;
 	}
 
