@@ -5,6 +5,7 @@ import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import type { Actor } from '../actor';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { getMovement } from './cash';
+import { recordCount } from './cash-handovers';
 import { reportIncident } from './incidents';
 import type { OrderStatus } from './orders';
 import { openWeek, saveDraft } from './payroll';
@@ -513,4 +514,20 @@ test('a paid run offers no payment', async () => {
 	);
 	const form = await getPayrollPaymentForm(db, { liquidacion: run.id }, MANAGER);
 	expect(form?.offer).toMatchObject({ ok: false, message: 'Esta liquidación ya se pagó.' });
+});
+
+test('the order and cuenta forms bring the actor’s latest cuadre, and none for a person without one', async () => {
+	const driver = await fixture.employee({ roles: ['DRIVER'], full_name: 'Carlos Ospina' });
+	const id = await newOrder('OUT_FOR_DELIVERY');
+	expect((await getPaymentForm(db, { pedido: id }, driver))?.countLine).toBeNull();
+	expect(await post(id, { amount: '$100.000' }, driver)).toMatchObject({ ok: true });
+	await recordCount(db, { employee_id: String(driver.employeeId), counted: '100.000' }, MANAGER);
+	expect((await getPaymentForm(db, { pedido: id }, driver))?.countLine).toEqual({
+		name: 'Carlos Ospina',
+		date: getTodaysDate(),
+		sequence: expect.any(Number)
+	});
+	expect((await getPaymentForm(db, { pedido: id }, MANAGER))?.countLine).toBeNull();
+	const { id: cuenta } = await billedPair();
+	expect((await getReceivablePaymentForm(db, { cuenta }, MANAGER))?.countLine).toBeNull();
 });

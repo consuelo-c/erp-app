@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import { formatBalance } from '$lib/format';
 import { CASH_CONCEPT_LABELS } from '$lib/labels';
+import type { CountLine } from '$lib/cash-line';
 import { parsePesos } from '$lib/payroll';
 import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
@@ -62,6 +63,34 @@ function pastCountSql(employeeIdSql: string, dateSql: string, rowSequenceSql: st
 	const countSequence = latestCountSql(employeeIdSql, sequenceSql('CASH_HANDOVER', 'line.id'));
 	return `(${countDate} is null or ${dateSql} > ${countDate}
 		or (${dateSql} = ${countDate} and ${rowSequenceSql} > ${countSequence}))`;
+}
+
+export async function getCountLine(db: D1Database, employeeId: number): Promise<CountLine | null> {
+	return db
+		.prepare(
+			`select ${employeeNameSql('line.employee_id')} as name, line.handover_date as date,
+				${sequenceSql('CASH_HANDOVER', 'line.id')} as sequence
+			from cash_handovers as line
+			where line.employee_id = ?1 and 'COUNT' is json_extract(line.attributes, '$.kind')
+			order by line.handover_date desc, sequence desc limit 1`
+		)
+		.bind(employeeId)
+		.first<CountLine>();
+}
+
+export async function getMovementCountCheck(
+	db: D1Database,
+	movement: { id: number; holderEmployeeId: number | null }
+): Promise<{ countLine: CountLine | null; recordedSequence: number }> {
+	const recorded = await db
+		.prepare(`select ${sequenceSql('CASH_MOVEMENT', '?1')} as sequence`)
+		.bind(movement.id)
+		.first<{ sequence: number }>();
+	return {
+		countLine:
+			null === movement.holderEmployeeId ? null : await getCountLine(db, movement.holderEmployeeId),
+		recordedSequence: recorded!.sequence
+	};
 }
 
 const MOVEMENT_SEQUENCE_SQL = sequenceSql('CASH_MOVEMENT', 'cash_movements.id');
@@ -668,6 +697,7 @@ export type HandoverFormRead = {
 	giver: PersonWithTab | null;
 	depositsToReturn: number;
 	back: number | null;
+	countLines: Record<number, CountLine>;
 };
 
 const handoverFormInputSchema = z.object({
@@ -689,14 +719,44 @@ export async function getHandoverForm(
 		sumDepositsToReturn(db)
 	]);
 	const chosen = givers.find(({ row }) => row.id === asked.employee_id) ?? givers.at(0);
-	const followsGiver = undefined !== asked.back && undefined !== asked.employee_id;
 	return {
 		givers: givers.map(toPersonWithTab),
 		...choices,
 		giver: undefined === chosen ? null : toPersonWithTab(chosen),
 		depositsToReturn,
-		back: (followsGiver ? chosen?.row.id : asked.back) ?? null
+		back: readBack(asked, chosen?.row.id),
+		countLines: await readCountLines(db, [chosen?.row.id, ...receiverIds(choices, actor)])
 	};
+}
+
+function readBack(
+	asked: { employee_id?: number; back?: number },
+	chosenId: number | undefined
+): number | null {
+	const followsGiver = undefined !== asked.back && undefined !== asked.employee_id;
+	return (followsGiver ? chosenId : asked.back) ?? null;
+}
+
+function receiverIds(
+	choices: Pick<HandoverFormRead, 'receivers'>,
+	actor: Actor
+): (number | null)[] {
+	return (choices.receivers ?? [{ employeeId: actor.employeeId }]).map(
+		({ employeeId }) => employeeId
+	);
+}
+
+async function readCountLines(
+	db: D1Database,
+	candidateIds: (number | null | undefined)[]
+): Promise<Record<number, CountLine>> {
+	const unique = [...new Set(candidateIds)].filter((employeeId) => null != employeeId);
+	const lines = await Promise.all(unique.map((employeeId) => getCountLine(db, employeeId)));
+	return Object.fromEntries(
+		unique.flatMap((employeeId, index) =>
+			null === lines[index] ? [] : [[employeeId, lines[index]]]
+		)
+	);
 }
 
 async function readReceiverChoices(

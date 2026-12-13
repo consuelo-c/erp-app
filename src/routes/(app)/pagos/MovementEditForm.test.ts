@@ -2,17 +2,20 @@ import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
+import { recordCount } from '$lib/server/services/cash-handovers';
 import { getMovement, recordMovement, recordOffset } from '$lib/server/services/cash';
 import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
 let db: D1Database;
+let fixture: ReturnType<typeof createFixture>;
 
 beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date('2026-11-21T03:00:00Z'));
-	({ db } = createFixture());
+	fixture = createFixture();
+	({ db } = fixture);
 	const expense = {
 		direction: 'OUT',
 		description: 'Compra de jabón y desinfectante',
@@ -130,4 +133,30 @@ test('the edit form is novalidate and a refusal shows its banner first, outlinin
 	expect(body).toMatch(BANNER_FIRST);
 	expect(inputOf(body, 'reason')).toContain('aria-invalid="true"');
 	expect(body).toMatch(/<fieldset[^>]*class="choice[^"]*choice--invalid/);
+});
+
+test('the edit load brings the holder’s latest cuadre and when the movement was recorded', async () => {
+	const driver = await fixture.employee({ roles: ['DRIVER'], full_name: 'Carlos Ospina' });
+	const held = {
+		direction: 'OUT',
+		concept: 'SUPPLIES_EXPENSE',
+		description: 'Jabón',
+		payee: 'Éxito',
+		payment_method: 'CASH',
+		amount: '$1.000',
+		movement_date: '2026-11-20',
+		paid_by_employee_id: String(driver.employeeId)
+	};
+	await recordMovement(db, held, MANAGER);
+	expect(await load(eventFor({}, { id: '2' }) as never)).toMatchObject({
+		countLine: null,
+		recordedSequence: expect.any(Number)
+	});
+	await recordCount(db, { employee_id: String(driver.employeeId), counted: '0' }, MANAGER);
+	const data = (await load(eventFor({}, { id: '2' }) as never)) as {
+		countLine: { sequence: number } | null;
+		recordedSequence: number;
+	};
+	expect(data).toMatchObject({ countLine: { name: 'Carlos Ospina', date: '2026-11-20' } });
+	expect(data.recordedSequence).toBeLessThan(data.countLine!.sequence);
 });

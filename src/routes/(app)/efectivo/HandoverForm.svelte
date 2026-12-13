@@ -8,9 +8,11 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import CountLineNotice from '../CountLineNotice.svelte';
 	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatBalance, formatPesos } from '$lib/format';
 	import { parsePesos } from '$lib/payroll';
+	import type { CountLine } from '$lib/cash-line';
 	import type { PersonWithTab, Receiver } from '$lib/server/services/cash-handovers';
 
 	interface Props {
@@ -20,6 +22,7 @@
 		defaultReceiver: number | null;
 		depositsToReturn: number;
 		back?: number | null;
+		countLines: Record<number, CountLine>;
 		today: string;
 		form: { message?: string; errors?: Record<string, string> } | null;
 	}
@@ -31,6 +34,7 @@
 		defaultReceiver,
 		depositsToReturn,
 		back = null,
+		countLines,
 		today,
 		form
 	}: Props = $props();
@@ -43,6 +47,15 @@
 	const receiver = $derived(receivers?.find(({ employeeId }) => String(employeeId) === receiverId));
 
 	let amountText = $state('');
+	/* svelte-ignore state_referenced_locally */
+	let handoverDate = $state(today);
+	const receiverLine = $derived(
+		receivers
+			? (countLines[Number(receiverId)] ?? null)
+			: (Object.entries(countLines).find(
+					([employeeId]) => Number(employeeId) !== giver?.employeeId
+				)?.[1] ?? null)
+	);
 
 	const amount = $derived(parsePesos(amountText));
 	const isOverBalance = $derived(amount > (giver?.balance ?? 0));
@@ -133,12 +146,15 @@
 						id="handover_date"
 						name="handover_date"
 						type="date"
-						value={today}
+						bind:value={handoverDate}
 						required
 						aria-invalid={undefined !== errorOf('handover_date')}
 					/>
 				</Field>
 			</div>
+
+			<CountLineNotice line={countLines[giver.employeeId] ?? null} date={handoverDate} />
+			<CountLineNotice line={receiverLine} date={handoverDate} />
 
 			<p class="meta" aria-live="polite">
 				Queda con {formatBalance(giver.balance - amount)}

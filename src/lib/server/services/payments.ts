@@ -20,6 +20,7 @@ import {
 	type PayrollPaymentOffer
 } from '$lib/payment-offer';
 import { parsePesos } from '$lib/payroll';
+import type { CountLine } from '$lib/cash-line';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
@@ -29,7 +30,7 @@ import {
 	recordLinkedMovement,
 	type LinkedMovement
 } from './cash';
-import { getCashStatement } from './cash-handovers';
+import { getCashStatement, getCountLine } from './cash-handovers';
 import { readBankAccount } from './contacts';
 import { listActiveIncidents, type ActiveIncident } from './incidents';
 import type { MoneyStatement } from './order-money';
@@ -112,8 +113,13 @@ export type PaymentForm = {
 	offer: PaymentOffer;
 	options: PaymentOptions;
 	activeIncidents: ActiveIncident[];
+	countLine: CountLine | null;
 	today: string;
 };
+
+async function readOwnCountLine(db: D1Database, actor: Actor): Promise<CountLine | null> {
+	return null === actor.employeeId ? null : getCountLine(db, actor.employeeId);
+}
 
 export async function getPaymentForm(
 	db: D1Database,
@@ -125,15 +131,17 @@ export async function getPaymentForm(
 	if (null === order) {
 		return null;
 	}
-	const [options, activeIncidents] = await Promise.all([
+	const [options, activeIncidents, countLine] = await Promise.all([
 		getPaymentOptions(db, order),
-		order.hasIncident ? listActiveIncidents(db, order.id, actor) : []
+		order.hasIncident ? listActiveIncidents(db, order.id, actor) : [],
+		readOwnCountLine(db, actor)
 	]);
 	return {
 		order,
 		offer: paymentOffer(actor, orderPaymentTarget(order)),
 		options,
 		activeIncidents,
+		countLine,
 		today: getTodaysDate()
 	};
 }
@@ -142,6 +150,7 @@ export type ReceivablePaymentForm = {
 	receivable: ReceivableDetail;
 	offer: PaymentOffer;
 	options: PaymentOptions;
+	countLine: CountLine | null;
 	today: string;
 };
 
@@ -164,6 +173,7 @@ export async function getReceivablePaymentForm(
 			refusal: receivable.allows.payment
 		}),
 		options: { clientBankAccount, carriers: [] },
+		countLine: await readOwnCountLine(db, actor),
 		today: getTodaysDate()
 	};
 }
