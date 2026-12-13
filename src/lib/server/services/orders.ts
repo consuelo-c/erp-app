@@ -562,7 +562,7 @@ export async function convertQuote(
 	if ('ok' in resolved) {
 		return resolved;
 	}
-	const shortages = force ? [] : await findShortages(db, resolved.columns);
+	const shortages = force ? [] : await findShortages(db, readColumnsStock(resolved.columns));
 	if (0 < shortages.length) {
 		return { ok: false, message: '', errors: {}, shortages };
 	}
@@ -1057,7 +1057,7 @@ export async function rescheduleTrips(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
-): Promise<SaveResult<{ id: number }>> {
+): Promise<SaveResult<{ id: number; warning?: string }>> {
 	requireRole(actor, POLICIES.reschedulesTrips);
 	const parsed = rescheduleSchema.safeParse(input);
 	if (!parsed.success) {
@@ -1074,7 +1074,9 @@ export async function rescheduleTrips(
 	const { columns: changes } = changed;
 	const write = { table: 'orders', entityType: 'ORDER', actor, id: row.id, current: row, changes };
 	await db.batch(auditedUpdate(db, write));
-	return { ok: true, id: row.id };
+	const moved = toOrder((await findRow(db, row.id)) ?? row);
+	const warning = shortageWarning(await shortagesOfOrder(db, moved));
+	return undefined === warning ? { ok: true, id: row.id } : { ok: true, id: row.id, warning };
 }
 
 export async function cancelOrder(
@@ -1115,14 +1117,34 @@ export async function advanceOrder(
 
 export type Shortage = { productId: number; name: string; short: number };
 
-async function findShortages(db: D1Database, columns: Columns): Promise<Shortage[]> {
-	const items = orderItemsSchema
-		.parse(JSON.parse(columns.order_items))
-		.filter((item) => !isOtherProduct(item));
+type StockNeed = {
+	items: { product_id: number; name: string; qty: number }[];
+	deliveryDate: string;
+	pickupDate: string;
+};
+
+function readColumnsStock(columns: Columns): StockNeed {
+	return {
+		items: orderItemsSchema.parse(JSON.parse(columns.order_items)),
+		deliveryDate: columns.delivery_date,
+		pickupDate: columns.pickup_date
+	};
+}
+
+/** The one shortage function: what the lines need beyond what stock leaves, the given order's own stock excluded. */
+async function findShortages(
+	db: D1Database,
+	need: StockNeed,
+	excludedOrderId: number | null = null
+): Promise<Shortage[]> {
+	const items = need.items.filter((item) => !isOtherProduct(item));
+	if (0 === items.length) {
+		return [];
+	}
 	const availability = await queryAvailability(db, {
-		order_id: null,
-		delivery_date: columns.delivery_date,
-		pickup_date: columns.pickup_date,
+		order_id: excludedOrderId,
+		delivery_date: need.deliveryDate,
+		pickup_date: need.pickupDate,
 		product_ids: items.map((item) => item.product_id)
 	});
 	const available = new Map(availability.map((each) => [each.productId, each.available]));
@@ -1133,6 +1155,18 @@ async function findShortages(db: D1Database, columns: Columns): Promise<Shortage
 			short: item.qty - (available.get(item.product_id) ?? 0)
 		}))
 		.filter((shortage) => shortage.short > 0);
+}
+
+function shortagesOfOrder(db: D1Database, order: Order): Promise<Shortage[]> {
+	return 'CONFIRMED' === order.status || 'PICKED' === order.status
+		? findShortages(db, order, order.id)
+		: Promise.resolve([]);
+}
+
+function shortageWarning(shortages: Shortage[]): string | undefined {
+	return 0 === shortages.length
+		? undefined
+		: shortages.map((each) => `Faltan ${each.short} ${each.name} para esas fechas`).join('. ');
 }
 
 export const ORDERS_PAGE_SIZE = 20;
@@ -1276,6 +1310,7 @@ export type OrderDetail = Order & {
 	extensions: Extension[];
 	modifiedAfterStagingAt: number | null;
 	allows: OrderAllows;
+	shortages: Shortage[];
 	notes: Note[];
 };
 
@@ -1481,12 +1516,16 @@ export async function getOrderDetails(
 		readPrintedDetails(db, ids, actor),
 		readNotesOf(db, { subject: 'ORDER', ids }, actor)
 	]);
-	return new Map(
-		[...details].map(([id, detail]) => [id, { ...detail, notes: notes.get(id) ?? [] }])
+	const entries = await Promise.all(
+		[...details].map(async ([id, detail]) => {
+			const shortages = await shortagesOfOrder(db, detail);
+			return [id, { ...detail, shortages, notes: notes.get(id) ?? [] }] as const;
+		})
 	);
+	return new Map(entries);
 }
 
-type PrintedDetail = Omit<OrderDetail, 'notes'>;
+type PrintedDetail = Omit<OrderDetail, 'notes' | 'shortages'>;
 
 async function readPrintedDetail(
 	db: D1Database,

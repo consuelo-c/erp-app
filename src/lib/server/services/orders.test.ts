@@ -3463,6 +3463,59 @@ test('rescheduling saves only the trip the driver changed and marks it, the othe
 	expect(trips.delivery).not.toHaveProperty('driver_set');
 });
 
+async function twoChairOrders() {
+	const items = [{ product_id: CHAIRS, qty: 400, unit_price: 2500 }];
+	const first = await create({ order_items: items });
+	const later = {
+		delivery_date: '2026-09-10',
+		pickup_date: '2026-09-12',
+		event_date: '2026-09-11'
+	};
+	const second = await create({ order_items: items, ...later });
+	return { first, second };
+}
+
+test('moving dates onto a short stretch saves and warns «Faltan N X para esas fechas»', async () => {
+	const { second } = await twoChairOrders();
+	const result = await rescheduleTrips(
+		db,
+		{ id: second, delivery_date: String(order1043.delivery_date), delivery_time: '14:00' },
+		MANAGER
+	);
+	expect(result).toEqual({
+		ok: true,
+		id: second,
+		warning: 'Faltan 300 Silla Tiffany dorada para esas fechas'
+	});
+	expect(tripsOf(second).deliveryDate).toBe(order1043.delivery_date);
+});
+
+test('moving dates with stock to spare returns no warning', async () => {
+	const { second } = await twoChairOrders();
+	const result = await rescheduleTrips(
+		db,
+		{ id: second, delivery_date: '2026-09-09', delivery_time: '14:00' },
+		MANAGER
+	);
+	expect(result).toEqual({ ok: true, id: second });
+});
+
+test('the detail lists what is short while CONFIRMED or PICKED, and nothing after', async () => {
+	const { first, second } = await twoChairOrders();
+	await rescheduleTrips(
+		db,
+		{ id: second, delivery_date: String(order1043.delivery_date), delivery_time: '14:00' },
+		MANAGER
+	);
+	const short = [{ productId: CHAIRS, name: 'Silla Tiffany dorada', short: 300 }];
+	expect((await detail(second)).shortages).toEqual(short);
+	expect((await detail(first)).shortages).toEqual(short);
+	await advanceOrder(db, { id: second, status: 'PICKED' }, MANAGER);
+	expect((await detail(second)).shortages).toEqual(short);
+	await cancelOrder(db, { id: first, reason: 'Ya no' }, MANAGER);
+	expect((await detail(second)).shortages).toEqual([]);
+});
+
 test('a date change alone marks the trip, and Gerente marks it too', async () => {
 	const id = await create();
 	await rescheduleTrips(db, { id, delivery_date: '2026-08-13', delivery_time: '14:00' }, MANAGER);

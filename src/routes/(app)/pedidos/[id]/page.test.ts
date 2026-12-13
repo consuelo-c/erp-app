@@ -102,6 +102,14 @@ test('a new order’s detail shows the green notice and under it the blue one', 
 	expect(body.indexOf(BLUE)).toBeGreaterThan(body.indexOf(GREEN));
 });
 
+test('the detail warns «Faltan N X para estas fechas» while stock is short, not once it is out', async () => {
+	const scarce = await fixture.product({ name: 'Mesa escasa', total_quantity: '4' });
+	const id = await newOrder({ order_items: [{ product_id: scarce, qty: 10, unit_price: 2500 }] });
+	expect(await detailAt(id, '')).toContain('Faltan 6 Mesa escasa para estas fechas');
+	await fixture.advanceTo(id, 'OUT_FOR_DELIVERY');
+	expect(await detailAt(id, '')).not.toContain('Faltan');
+});
+
 test('with an agreed deposit of $0 the blue notice leaves the deposit out', async () => {
 	const body = await detailAt(await newOrder({ deposit_amount: 0 }), '?guardado=nuevo');
 	expect(body).toContain(BLUE_WITHOUT_DEPOSIT);
