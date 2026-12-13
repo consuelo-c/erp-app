@@ -17,7 +17,7 @@ import {
 	type PaymentOffer
 } from '$lib/payment-offer';
 import { parsePesos } from '$lib/payroll';
-import { POLICIES, type Role } from '$lib/roles';
+import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import {
@@ -26,6 +26,7 @@ import {
 	recordLinkedMovement,
 	type LinkedMovement
 } from './cash';
+import { getCashStatement } from './cash-handovers';
 import { readBankAccount } from './contacts';
 import { listActiveIncidents, type ActiveIncident } from './incidents';
 import type { MoneyStatement } from './order-money';
@@ -343,4 +344,27 @@ export async function recordPayment(
 	}
 	const mode = offer.modes.find((each) => each.mode === posted.mode)!;
 	return writeByMode(db, actor, { order, input, posted, mode });
+}
+
+/**
+ * The saver's «Tiene» (and whose tab it is) after saving the cash movement `saved.movementId`: null for a transfer,
+ * for another's movement, and for anyone without a cash tab (an Admin or Manager's cash is the
+ * drawer's, not an envelope).
+ */
+export async function getEnvelopeAfterPayment(
+	db: D1Database,
+	saved: { order: Pick<OrderDetail, 'payments'>; movementId: string | null },
+	actor: Actor
+): Promise<{ amount: number; employeeId: number } | null> {
+	const payment = saved.order.payments.find((each) => String(each.id) === saved.movementId);
+	if (
+		undefined === payment ||
+		'CASH' !== payment.method ||
+		null === actor.employeeId ||
+		!hasCashTab(actor.roles)
+	) {
+		return null;
+	}
+	const statement = await getCashStatement(db, { employee_id: actor.employeeId }, actor);
+	return null === statement ? null : { amount: statement.closing, employeeId: actor.employeeId };
 }
