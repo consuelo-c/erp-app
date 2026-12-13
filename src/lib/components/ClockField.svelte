@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { guessPeriod, isHourComplete } from '$lib/clock-entry';
+	import { clearOnEdit } from '$lib/form-errors.svelte';
 	import Chip from './Chip.svelte';
 	import Input from './Input.svelte';
 
@@ -26,6 +27,8 @@
 		error,
 		optional = false
 	}: Props = $props();
+
+	const edit = clearOnEdit(() => error);
 
 	let isPeriodChosen = $state(period !== '');
 	let row: HTMLDivElement | undefined = $state();
@@ -59,7 +62,7 @@
 	}
 </script>
 
-<fieldset class="clock">
+<fieldset class="clock" oninput={edit} onchange={edit}>
 	<legend class="clock__legend">{legend}</legend>
 	<div class="clock__row" bind:this={row}>
 		<Input

@@ -25,4 +25,13 @@
 	.select:focus-visible {
 		border-color: var(--border-strong);
 	}
+
+	.select[aria-invalid='true'] {
+		border-color: var(--error-fg);
+	}
+
+	.select[aria-invalid='true']:focus-visible {
+		outline: var(--border-w-strong) solid var(--error-fg);
+		outline-offset: var(--space-1);
+	}
 </style>

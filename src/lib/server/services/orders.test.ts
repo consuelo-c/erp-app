@@ -3599,3 +3599,48 @@ test('«Devolver depósito» is refused with the reason the form would give', as
 	const billedMessage = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
 	expect(await refund(full)).toMatchObject({ ok: false, message: billedMessage });
 });
+
+test('an empty order form refuses every required field in Spanish, telling what to do', async () => {
+	const trip = {
+		method: 'COMPANY_DELIVERY',
+		time: null,
+		address_1: '',
+		address_2: '',
+		carrier_id: null
+	};
+	const emptyForm = {
+		client_name: '',
+		client_phone: '',
+		client_whatsapp: '',
+		rental_days: null,
+		order_items: [],
+		event_date: '',
+		delivery_date: '',
+		pickup_date: '',
+		delivery_attributes: trip,
+		pickup_attributes: { ...trip, method: 'COMPANY_PICKUP' },
+		note: ''
+	};
+	const result = await convertQuote(
+		db,
+		{ quote: await fixture.quote(), order: emptyForm, force: false },
+		SALES
+	);
+	expect(result.ok).toBe(false);
+	const errors = result.ok ? {} : result.errors;
+	expect(Object.keys(errors).sort()).toEqual([
+		'client_id',
+		'client_name',
+		'delivery_attributes.address_1',
+		'delivery_date',
+		'event_date',
+		'order_items',
+		'pickup_attributes.address_1',
+		'pickup_date',
+		'rental_days',
+		'transport_cost'
+	]);
+	for (const message of Object.values(errors)) {
+		expect(message).toMatch(/^(Escribe|Escoge|Agrega)/);
+	}
+});

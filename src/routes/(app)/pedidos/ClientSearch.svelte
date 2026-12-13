@@ -111,7 +111,7 @@
 	</Field>
 {/if}
 
-<Choice aria-label="Escoge el cliente" layout="none">
+<Choice aria-label="Escoge el cliente" layout="none" {error}>
 	<div class="clients__list" bind:this={clientList}>
 		{#each clientOptions as candidate (candidate.id)}
 			<label class="client">
@@ -151,9 +151,6 @@
 	{#if lockedNote}
 		<p class="note">{lockedNote}</p>
 	{/if}
-	{#if error}
-		<p class="field-error">{error}</p>
-	{/if}
 </Choice>
 
 {#if 'new' !== choice && picked?.isBanned}
@@ -163,11 +160,5 @@
 <style>
 	.note {
 		margin-top: var(--space-3);
-	}
-
-	.field-error {
-		margin: var(--space-3) 0 0;
-		font-size: var(--text-xs);
-		color: var(--error-fg);
 	}
 </style>

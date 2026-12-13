@@ -1,0 +1,82 @@
+import { expect, test, vi } from 'vitest';
+import { createFormErrors, withBannerScroll } from './form-errors.svelte';
+
+const CHECK = 'Revisa los campos marcados en rojo antes de guardar.';
+
+function refused(errors: Record<string, string>, message = CHECK) {
+	return { message, errors };
+}
+
+test('the refused field errors are read by path, and the banner shows while any is marked', () => {
+	const errors = createFormErrors(() => refused({ event_date: 'Escoge la fecha del evento' }));
+	expect(errors.of('event_date')).toBe('Escoge la fecha del evento');
+	expect(errors.of('rental_days')).toBeUndefined();
+	expect(errors.banner).toBe(CHECK);
+});
+
+test('no refusal, no errors and no banner', () => {
+	const errors = createFormErrors(() => null);
+	expect(errors.of('event_date')).toBeUndefined();
+	expect(errors.banner).toBeUndefined();
+});
+
+test("clearing a field removes its error; the banner goes with the last marked field's", () => {
+	const errors = createFormErrors(() => refused({ first: 'Escribe a', second: 'Escribe b' }));
+	errors.clear('first');
+	expect(errors.of('first')).toBeUndefined();
+	expect(errors.of('second')).toBe('Escribe b');
+	expect(errors.banner).toBe(CHECK);
+	errors.clear('second');
+	expect(errors.banner).toBeUndefined();
+});
+
+test('clearing by message clears the control showing it', () => {
+	const errors = createFormErrors(() => refused({ first: 'Escribe a', second: 'Escribe b' }));
+	errors.dismiss('Escribe a');
+	expect(errors.of('first')).toBeUndefined();
+	expect(errors.of('second')).toBe('Escribe b');
+});
+
+test('a refusal not tied to a field keeps its banner, whatever is edited', () => {
+	const errors = createFormErrors(() => refused({}, 'Sin conexión'));
+	errors.clear('anything');
+	expect(errors.banner).toBe('Sin conexión');
+});
+
+function submission(type: 'failure' | 'success' | 'redirect') {
+	const banner = { scrollIntoView: vi.fn() };
+	const formElement = { querySelector: vi.fn(() => banner) } as unknown as HTMLFormElement;
+	const update = vi.fn(async () => {});
+	const options = { formElement, result: { type }, update } as never;
+	return { banner, formElement, update, options };
+}
+
+test('the submit helper scrolls the banner into view on a refusal, focusing nothing', async () => {
+	const { banner, formElement, options } = submission('failure');
+	const after = await withBannerScroll()({} as never);
+	await (after as (options: never) => Promise<void>)(options);
+	expect(formElement.querySelector).toHaveBeenCalledWith('[data-form-banner]');
+	expect(banner.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
+});
+
+test('the submit helper updates once, runs the form callbacks, and stays still on success', async () => {
+	const { banner, update, options } = submission('success');
+	const before = vi.fn();
+	const after = await withBannerScroll(() => {
+		before();
+		return async ({ update: run }) => {
+			await run({ reset: false });
+		};
+	})({} as never);
+	await (after as (options: never) => Promise<void>)(options);
+	expect(before).toHaveBeenCalledOnce();
+	expect(update).toHaveBeenCalledExactlyOnceWith({ reset: false });
+	expect(banner.scrollIntoView).not.toHaveBeenCalled();
+});
+
+test('without its own callback the helper applies the result as the default does', async () => {
+	const { update, options } = submission('success');
+	const after = await withBannerScroll()({} as never);
+	await (after as (options: never) => Promise<void>)(options);
+	expect(update).toHaveBeenCalledOnce();
+});

@@ -1155,3 +1155,32 @@ test("a role a key doesn't hold reads that action refused", async () => {
 		clientLink: null
 	});
 });
+
+test('an empty quote form refuses every required field in Spanish, telling what to do', async () => {
+	const emptyForm = {
+		client_name: '',
+		client_phone: '',
+		client_whatsapp: '',
+		rental_days: null,
+		quote_items: [],
+		event_date: '',
+		valid_until: '',
+		address_1: '',
+		address_2: '',
+		transported_by: '',
+		note: ''
+	};
+	const errors = errorsOf(await createQuote(db, emptyForm, SALES));
+	expect(Object.keys(errors).sort()).toEqual([
+		'client_id',
+		'client_name',
+		'event_date',
+		'quote_items',
+		'rental_days',
+		'transported_by',
+		'valid_until'
+	]);
+	for (const message of Object.values(errors)) {
+		expect(message).toMatch(/^(Escribe|Escoge|Agrega)/);
+	}
+});

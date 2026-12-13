@@ -1,30 +1,44 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { HTMLFieldsetAttributes } from 'svelte/elements';
+	import { clearOnEdit } from '$lib/form-errors.svelte';
 
 	type Props = HTMLFieldsetAttributes & {
 		legend?: string;
 		layout?: 'grid' | 'scroll' | 'stack' | 'none';
 		hint?: string;
 		strongHint?: boolean;
+		error?: string;
 		children: Snippet;
 	};
 
-	let { legend, layout = 'grid', hint, strongHint = false, children, ...rest }: Props = $props();
+	let {
+		legend,
+		layout = 'grid',
+		hint,
+		strongHint = false,
+		error,
+		children,
+		...rest
+	}: Props = $props();
+
+	const edit = clearOnEdit(() => error);
 
 	const OPTIONS_CLASSES = { grid: 'choice__options', scroll: 'chip-row', stack: 'choice__stack' };
 </script>
 
-<fieldset {...rest} class="choice">
+<fieldset {...rest} class={['choice', error && 'choice--invalid']} oninput={edit} onchange={edit}>
 	{#if legend}
 		<legend class="choice__legend">{legend}</legend>
 	{/if}
 	{#if 'none' === layout}
 		{@render children()}
 	{:else}
-		<div class={OPTIONS_CLASSES[layout]}>{@render children()}</div>
+		<div class={[OPTIONS_CLASSES[layout], 'choice__group']}>{@render children()}</div>
 	{/if}
-	{#if hint}
+	{#if error}
+		<p class="choice__error">{error}</p>
+	{:else if hint}
 		<p class={['choice__hint', strongHint && 'choice__hint--strong']}>{hint}</p>
 	{/if}
 </fieldset>
@@ -54,6 +68,21 @@
 	.choice__hint--strong {
 		font-weight: var(--weight-semibold);
 		color: var(--text-body);
+	}
+
+	.choice__error {
+		margin: var(--space-3) 0 0;
+		font-size: var(--text-label);
+		font-weight: var(--weight-semibold);
+		color: var(--error-fg);
+	}
+
+	.choice--invalid:not(:has(.choice__group)),
+	.choice--invalid .choice__group {
+		padding: var(--space-3);
+		outline: var(--border-w-strong) solid var(--error-fg);
+		outline-offset: calc(-1 * var(--border-w-strong));
+		border-radius: var(--radius-input);
 	}
 
 	.choice__options {

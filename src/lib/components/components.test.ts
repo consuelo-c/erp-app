@@ -12,6 +12,8 @@ import { getMenu } from '$lib/navigation';
 import { withoutComments } from '$lib/test-html';
 import Modal from './Modal.svelte';
 import SearchInput from './SearchInput.svelte';
+import FormBanner from './FormBanner.svelte';
+import Select from './Select.svelte';
 import Textarea from './Textarea.svelte';
 
 const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
@@ -297,4 +299,33 @@ test('Textarea is a styled textarea of 3 rows by default, and carries aria-inval
 	expect(plain).not.toContain('aria-invalid');
 	expect(invalid).toMatch(/<textarea[^>]*aria-invalid="true"/);
 	expect(taller).toMatch(/<textarea[^>]*rows="5"/);
+});
+
+test('Choice with an error outlines the whole group and shows the message instead of the hint', () => {
+	const chips = text('<label class="chip"></label>');
+	const invalid = render(Choice, {
+		props: { legend: 'Quién', hint: 'Pista', error: 'Escoge quién transporta', children: chips }
+	});
+	const ok = render(Choice, { props: { legend: 'Quién', hint: 'Pista', children: chips } });
+	const html = withoutComments(invalid.body);
+	expect(html).toMatch(/<fieldset[^>]*class="choice[^"]*choice--invalid/);
+	expect(html).toMatch(/<p[^>]*class="choice__error[^"]*"[^>]*>Escoge quién transporta<\/p>/);
+	expect(html).not.toContain('Pista');
+	expect(withoutComments(ok.body)).not.toContain('choice--invalid');
+	expect(withoutComments(ok.body)).toContain('Pista');
+});
+
+test('FormBanner is the error notice a form starts with, found by the submit helper', () => {
+	const shown = render(FormBanner, { props: { message: 'Revisa los campos' } });
+	const html = withoutComments(shown.body);
+	expect(html).toMatch(/<div[^>]*data-form-banner[^>]*>\s*<div class="notice notice--error[^"]*"/);
+	expect(html).toContain('Revisa los campos');
+	expect(withoutComments(render(FormBanner, { props: {} }).body)).not.toContain('notice');
+});
+
+test('Select and Textarea carry aria-invalid, which outlines them in red', () => {
+	const select = render(Select, { props: { 'aria-invalid': true, children: text('') } });
+	expect(select.body).toContain('aria-invalid="true"');
+	const area = render(Textarea, { props: { 'aria-invalid': true } });
+	expect(area.body).toContain('aria-invalid="true"');
 });

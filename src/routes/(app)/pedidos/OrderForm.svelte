@@ -9,6 +9,7 @@
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
@@ -29,6 +30,7 @@
 		toDialTime,
 		typedClockTime
 	} from '$lib/datetime';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { mapsHref } from '$lib/maps';
 	import { formatPesos, formatReceiptNumber, formatSignedPesos } from '$lib/format';
 	import {
@@ -315,7 +317,9 @@
 	let note = $state('');
 	let schedule = $state<OrderSchedule | null>(null);
 
-	const errorOf = (path: string): string | undefined => form?.errors[path];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 
 	const pickupAddress = $derived(
 		isPickupTyped ? pickup : { ...pickup, address1: delivery.address1, address2: delivery.address2 }
@@ -467,7 +471,12 @@
 		{id}
 		error={errorOf(`${'delivery-carrier' === id ? 'delivery' : 'pickup'}_attributes.carrier_id`)}
 	>
-		<Select {id} bind:value={trip.carrierId}>
+		<Select
+			{id}
+			aria-invalid={undefined !==
+				errorOf(`${'delivery-carrier' === id ? 'delivery' : 'pickup'}_attributes.carrier_id`)}
+			bind:value={trip.carrierId}
+		>
 			<option value="">Selecciona un transportador</option>
 			{#each options.transporters as transporter (transporter.id)}
 				<option value={String(transporter.id)}>
@@ -487,9 +496,10 @@
 	id={FORM_ID}
 	class="order"
 	method="POST"
+	novalidate
 	aria-busy={isSaving}
 	oninput={refreshSchedule}
-	use:enhance={() => {
+	use:enhance={withBannerScroll(() => {
 		isSaving = true;
 		isShortageOpen = false;
 		return async ({ result, update }) => {
@@ -497,13 +507,10 @@
 			isSaving = false;
 			isShortageOpen = 'failure' === result.type && undefined !== result.data?.shortages;
 		};
-	}}
+	})}
 >
+	<FormBanner message={errors.banner} />
 	<input type="hidden" name="order" value={payload} />
-
-	{#if form?.message}
-		<div class="order__notice"><Notice tone="error">{form.message}</Notice></div>
-	{/if}
 
 	{#if conversion}
 		{@const { quote } = conversion}
@@ -642,7 +649,11 @@
 						</Field>
 					{:else}
 						<Field label="Franja" id="delivery-franja" error={errorOf('delivery_attributes.time')}>
-							<Select id="delivery-franja" bind:value={deliveryFranja}>
+							<Select
+								id="delivery-franja"
+								aria-invalid={undefined !== errorOf('delivery_attributes.time')}
+								bind:value={deliveryFranja}
+							>
 								<option value="">Escoge la franja</option>
 								{#each FRANJAS as franja (franja)}
 									<option value={franja}>{FRANJA_LABELS[franja]}</option>
@@ -738,7 +749,11 @@
 						</Field>
 					{:else}
 						<Field label="Franja" id="pickup-franja" error={errorOf('pickup_attributes.time')}>
-							<Select id="pickup-franja" bind:value={pickupFranja}>
+							<Select
+								id="pickup-franja"
+								aria-invalid={undefined !== errorOf('pickup_attributes.time')}
+								bind:value={pickupFranja}
+							>
 								<option value="">Escoge la franja</option>
 								{#each FRANJAS as franja (franja)}
 									<option value={franja}>{FRANJA_LABELS[franja]}</option>
@@ -944,7 +959,8 @@
 		min-width: 0;
 	}
 
-	.order__notice {
+	.order__notice,
+	.order > :global([data-form-banner]) {
 		margin-bottom: calc(-1 * var(--space-4));
 	}
 
@@ -1049,7 +1065,8 @@
 			align-items: start;
 		}
 
-		.order__notice {
+		.order__notice,
+		.order > :global([data-form-banner]) {
 			grid-column: 1 / -1;
 			margin-bottom: 0;
 		}
