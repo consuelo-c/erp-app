@@ -1,29 +1,22 @@
 import { ROLE_REFUSED } from './allows';
-import { formatBalance, formatPesos } from './format';
+import { formatBalance } from './format';
 import type { OrderPaymentConcept } from './orders';
 import { holdsAnyRole, POLICIES, type Role } from './roles';
 import type { PaymentMethod } from './server/services/cash';
 import type { MoneyStatement } from './server/services/order-money';
 import type { OrderStatus } from './server/services/orders';
 
-export type Collected = { installment: number; deposit: number };
-
-export function splitCollected(amount: number, owed: Collected): Collected {
-	const installment = Math.min(amount, owed.installment);
-	return { installment, deposit: amount - installment };
-}
-
-export function collectedHint({ installment, deposit }: Collected): string | null {
-	const parts = [
-		0 < installment ? `Pago ${formatPesos(installment)}` : null,
-		0 < deposit ? `Depósito ${formatPesos(deposit)}` : null
-	].filter((part) => null !== part);
-	return 0 === parts.length ? null : `Se registra: ${parts.join(' + ')}`;
-}
-
-export const PAYMENT_MODES = ['COLLECT', 'REFUND', 'CHARGE_INCIDENT', 'OTHER'] as const;
+export const PAYMENT_MODES = [
+	'INSTALLMENT',
+	'SECURITY_DEPOSIT',
+	'REFUND',
+	'CHARGE_INCIDENT',
+	'OTHER'
+] as const;
 
 export type PaymentMode = (typeof PAYMENT_MODES)[number];
+
+export type OfferedMode = PaymentMode | 'RECEIVABLE';
 
 export const ON_THE_ROAD: readonly OrderStatus[] = [
 	'OUT_FOR_DELIVERY',
@@ -74,12 +67,11 @@ export function orderPaymentTarget(order: {
 export type ChargeSource = 'DEPOSIT' | 'NEW';
 
 export type ModeOffer = {
-	mode: PaymentMode;
+	mode: OfferedMode;
 	methods: readonly PaymentMethod[];
 	limit: number | null;
 	limitMessage: string | null;
 	isFutureDateAllowed: boolean;
-	owed?: Collected;
 	sources?: readonly ChargeSource[];
 	retainCap?: number;
 	concepts?: readonly OrderPaymentConcept[];
@@ -92,7 +84,7 @@ export type PaymentRefusal = {
 };
 
 export type PaymentOffer =
-	| { ok: true; modes: ModeOffer[]; unavailable: Partial<Record<PaymentMode, string>> }
+	| { ok: true; modes: ModeOffer[]; unavailable: Partial<Record<OfferedMode, string>> }
 	| PaymentRefusal;
 
 function refused(message: string, receivableLink: number | null = null): PaymentRefusal {
@@ -106,12 +98,8 @@ function isOffice(actor: Actor): boolean {
 }
 
 function otherConcepts(actor: Actor, target: OrderPaymentTarget): OrderPaymentConcept[] {
-	const { concepts } = target.money;
-	const canSell = holdsAnyRole(actor.roles, POLICIES.orders);
 	const canPayOut = holdsAnyRole(actor.roles, POLICIES.paysOut);
 	const offered: [boolean, OrderPaymentConcept][] = [
-		[canSell && null === concepts.INSTALLMENT.refusal, 'INSTALLMENT'],
-		[canSell && 0 < concepts.SECURITY_DEPOSIT.pending, 'SECURITY_DEPOSIT'],
 		[canPayOut, 'INSTALLMENT_REFUND'],
 		[canPayOut && target.hasCarrier, 'CARRIER_PAYMENT'],
 		[canPayOut && 'CANCELLED' === target.status, 'CANCELLATION_FEE']
@@ -123,18 +111,32 @@ type Base = Pick<ModeOffer, 'methods' | 'isFutureDateAllowed'>;
 
 type Context = { actor: Actor; target: OrderPaymentTarget; base: Base; isDriver: boolean };
 
-function collectMode({ target, base }: Context): ModeOffer[] {
-	const { money } = target;
-	const installment = money.concepts.INSTALLMENT.pending;
-	return [
-		{
-			...base,
-			mode: 'COLLECT',
-			limit: money.toCollect,
-			limitMessage: `Supera lo que hay por cobrar (${formatBalance(money.toCollect)}).`,
-			owed: { installment, deposit: money.toCollect - installment }
-		}
-	];
+function installmentMode({ target, base }: Context): ModeOffer[] {
+	const { INSTALLMENT } = target.money.concepts;
+	return 0 < INSTALLMENT.pending
+		? [
+				{
+					...base,
+					mode: 'INSTALLMENT',
+					limit: INSTALLMENT.pending,
+					limitMessage: INSTALLMENT.overLimitMessage
+				}
+			]
+		: [];
+}
+
+function depositMode({ target, base }: Context): ModeOffer[] {
+	const { pending } = target.money.concepts.SECURITY_DEPOSIT;
+	return 0 < pending
+		? [
+				{
+					...base,
+					mode: 'SECURITY_DEPOSIT',
+					limit: pending,
+					limitMessage: `Supera el depósito pendiente (${formatBalance(pending)}).`
+				}
+			]
+		: [];
 }
 
 function refundMode({ actor, target, base, isDriver }: Context): ModeOffer[] {
@@ -179,26 +181,34 @@ function modesOf(actor: Actor, target: OrderPaymentTarget): ModeOffer[] {
 	const context = { actor, target, base, isDriver };
 	const canMove = !isDriver || ON_THE_ROAD.includes(target.status);
 	return [
-		...(canMove && 0 < target.money.toCollect ? collectMode(context) : []),
+		...(canMove ? installmentMode(context) : []),
+		...(canMove ? depositMode(context) : []),
 		...refundMode(context),
 		...(canMove && target.hasIncident ? chargeMode(context) : []),
 		...otherMode(context)
 	];
 }
 
+function refundReason(isDriver: boolean, status: OrderStatus): string {
+	return isDriver && 'OUT_FOR_PICKUP' !== status
+		? 'Se registra solo con el pedido en ruta de recogida.'
+		: 'No hay depósito por devolver.';
+}
+
+function otherReason(isDriver: boolean): string {
+	return isDriver ? ROLE_REFUSED : 'Ese concepto no está disponible para este pedido.';
+}
+
 function unavailableReason(actor: Actor, target: OrderPaymentTarget, mode: PaymentMode): string {
 	const isDriver = !isOffice(actor);
-	const isOffRoad = isDriver && !ON_THE_ROAD.includes(target.status);
+	const offRoad = isDriver && !ON_THE_ROAD.includes(target.status) ? OFF_THE_ROAD_REFUSAL : null;
+	const { INSTALLMENT, DAMAGE_CHARGE } = target.money.concepts;
 	const reasons: Record<PaymentMode, string> = {
-		COLLECT: isOffRoad ? OFF_THE_ROAD_REFUSAL : NOTHING_TO_COLLECT,
-		REFUND:
-			isDriver && 'OUT_FOR_PICKUP' !== target.status
-				? 'Se registra solo con el pedido en ruta de recogida.'
-				: 'No hay depósito por devolver.',
-		CHARGE_INCIDENT: isOffRoad
-			? OFF_THE_ROAD_REFUSAL
-			: (target.money.concepts.DAMAGE_CHARGE.refusal ?? NOTHING_TO_COLLECT),
-		OTHER: isDriver ? ROLE_REFUSED : 'Ese concepto no está disponible para este pedido.'
+		INSTALLMENT: offRoad ?? INSTALLMENT.refusal ?? NOTHING_TO_COLLECT,
+		SECURITY_DEPOSIT: offRoad ?? 'No hay depósito pendiente.',
+		REFUND: refundReason(isDriver, target.status),
+		CHARGE_INCIDENT: offRoad ?? DAMAGE_CHARGE.refusal ?? NOTHING_TO_COLLECT,
+		OTHER: otherReason(isDriver)
 	};
 	return reasons[mode];
 }
@@ -237,7 +247,7 @@ export function paymentOffer(actor: Actor, target: OrderPaymentTarget | null): P
 }
 
 export type PostedPayment = {
-	mode: PaymentMode;
+	mode: OfferedMode;
 	amount: number;
 	method: PaymentMethod | undefined;
 	isRetained: boolean;
@@ -300,12 +310,11 @@ export function receivablePaymentOffer(
 		return refused(target.refusal);
 	}
 	const mode: ModeOffer = {
-		mode: 'COLLECT',
+		mode: 'RECEIVABLE',
 		methods: OFFICE_METHODS,
 		isFutureDateAllowed: holdsAnyRole(actor.roles, POLICIES.postsFutureCash),
 		limit: target.balance,
-		limitMessage: `La cuenta de cobro se paga completa: ${formatBalance(target.balance)}.`,
-		owed: { installment: target.balance, deposit: 0 }
+		limitMessage: `La cuenta de cobro se paga completa: ${formatBalance(target.balance)}.`
 	};
 	return { ok: true, modes: [mode], unavailable: {} };
 }

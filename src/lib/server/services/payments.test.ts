@@ -44,7 +44,7 @@ async function newOrder(status: OrderStatus = 'DELIVERED', fields: object = {}):
 function post(id: number, fields: Record<string, string>, actor: Actor = DRIVER) {
 	const input = {
 		pedido: String(id),
-		mode: 'COLLECT',
+		mode: 'INSTALLMENT',
 		payment_method: 'CASH',
 		amount: '$100.000',
 		movement_date: getTodaysDate(),
@@ -68,11 +68,12 @@ async function reportLost(orderId: number) {
 	expect(await reportIncident(db, input, DRIVER)).toMatchObject({ ok: true });
 }
 
-const COLLECT_ALL = { amount: '$1.373.600' };
-
-test('Cobrar writes the Pago then the Depósito, one amount, in the actor’s name', async () => {
+test('a Pago and a Depósito are two saves, each one row in the actor’s name', async () => {
 	const id = await newOrder();
-	expect(await post(id, COLLECT_ALL, DRIVER)).toMatchObject({ ok: true });
+	expect(await post(id, { amount: '$1.173.600' }, DRIVER)).toMatchObject({ ok: true });
+	expect(await post(id, { mode: 'SECURITY_DEPOSIT', amount: '$200.000' }, DRIVER)).toMatchObject({
+		ok: true
+	});
 	expect(movementsOf(id)).toEqual([
 		{
 			concept: 'INSTALLMENT',
@@ -91,19 +92,37 @@ test('Cobrar writes the Pago then the Depósito, one amount, in the actor’s na
 	]);
 });
 
-test('Cobrar fills the balance first and is refused above Por cobrar, writing nothing', async () => {
+test('a Pago above the Saldo and a Depósito above the pending deposit are refused, writing nothing', async () => {
 	const id = await newOrder();
 	expect(await post(id, { amount: '$500.000', payment_method: 'TRANSFER' })).toMatchObject({
 		ok: true
 	});
 	expect(movementsOf(id)).toMatchObject([{ concept: 'INSTALLMENT', amount: 500_000 }]);
 	for (const actor of [DRIVER, SALES, MANAGER, ADMIN]) {
-		expect(await post(id, { amount: '$873.601' }, actor)).toMatchObject({
+		expect(await post(id, { amount: '$673.601' }, actor)).toMatchObject({
 			ok: false,
-			errors: { amount: 'Supera lo que hay por cobrar ($873.600).' }
+			errors: { amount: 'Supera el saldo del pedido ($673.600).' }
+		});
+		expect(await post(id, { mode: 'SECURITY_DEPOSIT', amount: '$200.001' }, actor)).toMatchObject({
+			ok: false,
+			errors: { amount: 'Supera el depósito pendiente ($200.000).' }
 		});
 	}
 	expect(movementsOf(id)).toHaveLength(1);
+});
+
+test('a Pago is refused once the Saldo is settled, a Depósito once the deposit is in', async () => {
+	const id = await newOrder();
+	await post(id, { amount: '$1.173.600' });
+	await post(id, { mode: 'SECURITY_DEPOSIT', amount: '$200.000' });
+	expect(await post(id, { amount: '$1.000' })).toMatchObject({
+		ok: false,
+		message: 'Este pedido ya está pagado.'
+	});
+	expect(await post(id, { mode: 'SECURITY_DEPOSIT', amount: '$1.000' }, SALES)).toMatchObject({
+		ok: false
+	});
+	expect(movementsOf(id)).toHaveLength(2);
 });
 
 test('Cobrar is in the road window for a Driver and in any status for the office', async () => {
@@ -189,7 +208,7 @@ test('only Manager and Admin post a future «Fecha»', async () => {
 
 test('a billed order refuses every mode with its cuenta, for any role', async () => {
 	const id = await newOrder('OUT_FOR_PICKUP');
-	await post(id, { mode: 'OTHER', concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
+	await post(id, { mode: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
 	const issued = await fixture.receivable([id]);
 	const message = `El pago va en la cuenta de cobro Nº ${issued}.`;
 	for (const actor of [DRIVER, SALES, MANAGER, ADMIN]) {
@@ -211,7 +230,7 @@ test('a billed order refuses every mode with its cuenta, for any role', async ()
 
 test('Devolver depósito: a Driver only at pickup, the office any time, never above the deposit in hand', async () => {
 	const id = await newOrder('DELIVERED');
-	await post(id, { mode: 'OTHER', concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
+	await post(id, { mode: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
 	const refund = { mode: 'REFUND', amount: '$100.000' };
 	expect(await post(id, refund, DRIVER)).toMatchObject({
 		ok: false,
@@ -267,7 +286,7 @@ test('Cobrar novedad needs an active novedad and a description', async () => {
 
 test('«Retener del depósito» writes the retention pair with no method, capped at the deposit in hand', async () => {
 	const id = await newOrder('OUT_FOR_PICKUP');
-	await post(id, { mode: 'OTHER', concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
+	await post(id, { mode: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
 	await reportLost(id);
 	const retain = { mode: 'CHARGE_INCIDENT', fee_source: 'DEPOSIT', description: 'Sillas perdidas' };
 	for (const actor of [DRIVER, SALES]) {
@@ -299,8 +318,9 @@ test('Otro concepto is office only, each concept under today’s role rules', as
 		...extra
 	});
 	expect(await post(id, other('INSTALLMENT'), DRIVER)).toMatchObject({ ok: false });
-	expect(await post(id, other('INSTALLMENT'), SALES)).toMatchObject({ ok: true });
-	expect(await post(id, other('SECURITY_DEPOSIT'), SALES)).toMatchObject({ ok: true });
+	for (const concept of ['INSTALLMENT', 'SECURITY_DEPOSIT']) {
+		expect(await post(id, other(concept), SALES)).toMatchObject({ ok: false });
+	}
 	await expect(post(id, other('INSTALLMENT_REFUND'), SALES)).rejects.toSatisfy((thrown) =>
 		isHttpError(thrown, 403)
 	);
@@ -314,11 +334,7 @@ test('Otro concepto is office only, each concept under today’s role rules', as
 		message: 'Solo un pedido cancelado tiene cargo por cancelación.'
 	});
 	const amounts = movementsOf(id).map(({ concept, amount }) => [concept, amount]);
-	expect(amounts).toEqual([
-		['INSTALLMENT', 100_000],
-		['SECURITY_DEPOSIT', 100_000],
-		['INSTALLMENT_REFUND', -100_000]
-	]);
+	expect(amounts).toEqual([['INSTALLMENT_REFUND', -100_000]]);
 });
 
 test('a «Nota» is the first nota of the first movement, and a blank one adds none', async () => {
@@ -382,7 +398,7 @@ function postCuenta(id: number, fields: Record<string, string>, actor: Actor = S
 		db,
 		{
 			cuenta: String(id),
-			mode: 'COLLECT',
+			mode: 'RECEIVABLE',
 			payment_method: 'CASH',
 			amount: '$75.000',
 			movement_date: getTodaysDate(),
@@ -437,7 +453,7 @@ test('a cuenta de cobro takes only its whole balance and its own checks', async 
 	});
 	expect(await postCuenta(999, {})).toMatchObject({ ok: false });
 	const form = await getReceivablePaymentForm(db, { cuenta: id }, SALES);
-	expect(form?.offer).toMatchObject({ ok: true, modes: [{ mode: 'COLLECT', limit: 75_000 }] });
+	expect(form?.offer).toMatchObject({ ok: true, modes: [{ mode: 'RECEIVABLE', limit: 75_000 }] });
 	await postCuenta(id, {});
 	expect((await getReceivablePaymentForm(db, { cuenta: id }, SALES))?.offer).toMatchObject({
 		ok: false,

@@ -21,7 +21,7 @@
 		type FeeSource,
 		type OrderPaymentConcept
 	} from '$lib/orders';
-	import { collectedHint, splitCollected, type ModeOffer } from '$lib/payment-offer';
+	import type { ModeOffer } from '$lib/payment-offer';
 	import { parsePesos } from '$lib/payroll';
 	import type { PaymentMethod } from '$lib/server/services/cash';
 	import type { ActiveIncident } from '$lib/server/services/incidents';
@@ -61,7 +61,9 @@
 		'El efectivo queda en tu cuenta de «Efectivo por entregar» hasta que lo entregues en la oficina.';
 	const TRIP_LABELS = { DELIVERY: 'Entrega', PICKUP: 'Retorno' };
 	const MODE_CONCEPT = {
-		COLLECT: 'INSTALLMENT',
+		INSTALLMENT: 'INSTALLMENT',
+		SECURITY_DEPOSIT: 'SECURITY_DEPOSIT',
+		RECEIVABLE: 'INSTALLMENT',
 		REFUND: 'DEPOSIT_REFUND',
 		CHARGE_INCIDENT: 'DAMAGE_CHARGE'
 	} as const;
@@ -120,11 +122,6 @@
 		isCarrier ? (carrier?.bankAccount ?? null) : options.clientBankAccount
 	);
 
-	const hint = $derived(
-		'COLLECT' === mode.mode && mode.owed
-			? (collectedHint(splitCollected(amount, mode.owed)) ?? undefined)
-			: undefined
-	);
 	const hardLimitMessage = $derived(
 		null !== mode.limit && amount > mode.limit ? mode.limitMessage : null
 	);
@@ -301,7 +298,7 @@
 			label="Valor"
 			id="amount"
 			error={hardLimitMessage ?? errorOf('amount')}
-			hint={isAmountLocked ? 'La cuenta de cobro se paga completa.' : hint}
+			hint={isAmountLocked ? 'La cuenta de cobro se paga completa.' : undefined}
 		>
 			<Input
 				id="amount"

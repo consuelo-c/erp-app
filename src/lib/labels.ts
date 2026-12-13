@@ -1,7 +1,7 @@
 import type { Role } from './roles';
 import type { DirectionFilter, MoverFilter } from './dispatch';
 import type { FeeSource } from './orders';
-import type { PaymentMode } from './payment-offer';
+import type { OfferedMode } from './payment-offer';
 import type { DeductionConcept, EarningConcept } from './payroll';
 import type { CashConcept, PaymentMethod } from './server/services/cash';
 import type { StatementLineKind } from './server/services/cash-handovers';
@@ -72,8 +72,10 @@ export const FEE_SOURCE_LABELS: Record<FeeSource, string> = {
 	DEPOSIT: 'Retener del depósito'
 };
 
-export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
-	COLLECT: 'Cobrar',
+export const PAYMENT_MODE_LABELS: Record<OfferedMode, string> = {
+	INSTALLMENT: 'Pago',
+	SECURITY_DEPOSIT: 'Depósito de garantía',
+	RECEIVABLE: 'Pago de la cuenta de cobro',
 	REFUND: 'Devolver depósito',
 	CHARGE_INCIDENT: 'Cobrar novedad',
 	OTHER: 'Otro concepto'

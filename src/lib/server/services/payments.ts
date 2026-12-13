@@ -14,7 +14,6 @@ import {
 	payrollPaymentOffer,
 	receivablePaymentOffer,
 	PAYMENT_MODES,
-	splitCollected,
 	type ModeOffer,
 	type PaymentOffer,
 	type PayrollPaymentOffer
@@ -24,12 +23,7 @@ import type { CountLine } from '$lib/cash-line';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import {
-	PAYMENT_METHODS,
-	recordLinkedInflows,
-	recordLinkedMovement,
-	type LinkedMovement
-} from './cash';
+import { PAYMENT_METHODS, recordLinkedMovement, type LinkedMovement } from './cash';
 import { getCashStatement, getCountLine } from './cash-handovers';
 import { readBankAccount } from './contacts';
 import { listActiveIncidents, type ActiveIncident } from './incidents';
@@ -300,17 +294,19 @@ function withRetainedMethod(input: unknown, posted: Posted): unknown {
 type Written = { order: OrderDetail; input: unknown; posted: Posted; mode: ModeOffer };
 
 const OTHER_CONCEPT_ROLES: Partial<Record<OrderPaymentConcept, readonly Role[]>> = {
-	INSTALLMENT: POLICIES.orders,
-	SECURITY_DEPOSIT: POLICIES.orders,
 	INSTALLMENT_REFUND: POLICIES.paysOut,
 	CARRIER_PAYMENT: POLICIES.paysOut,
 	CANCELLATION_FEE: POLICIES.paysOut
 };
 
-function conceptRefusal(actor: Actor, { order }: Written, concept: OrderPaymentConcept) {
+const OWN_MODE_CONCEPTS: readonly OrderPaymentConcept[] = ['INSTALLMENT', 'SECURITY_DEPOSIT'];
+
+function conceptRefusal(actor: Actor, concept: OrderPaymentConcept) {
+	if (OWN_MODE_CONCEPTS.includes(concept)) {
+		return messageRefusal('Ese concepto no está disponible para este pedido.');
+	}
 	requireRole(actor, OTHER_CONCEPT_ROLES[concept] ?? []);
-	const refusal = 'INSTALLMENT' === concept ? order.money.concepts.INSTALLMENT.refusal : null;
-	return null === refusal ? null : messageRefusal(refusal);
+	return null;
 }
 
 function otherLink(
@@ -319,7 +315,7 @@ function otherLink(
 	concept: OrderPaymentConcept
 ): LinkedMovement | Refusal {
 	const { order, input, posted } = written;
-	const refused = conceptRefusal(actor, written, concept);
+	const refused = conceptRefusal(actor, concept);
 	if (null !== refused) {
 		return refused;
 	}
@@ -370,17 +366,12 @@ function writeByMode(
 	actor: Actor,
 	written: Written
 ): Promise<SaveResult<{ id: number }>> | SaveResult<{ id: number }> {
-	const { order, input, posted, mode } = written;
+	const { order, input, posted } = written;
 	const base = { entityType: 'ORDER', entityId: order.id, payee: order.client.name } as const;
 	switch (posted.mode) {
-		case 'COLLECT': {
-			const split = splitCollected(parsePesos(posted.amount), mode.owed!);
-			const parts = [
-				{ concept: 'INSTALLMENT', amount: split.installment },
-				{ concept: 'SECURITY_DEPOSIT', amount: split.deposit }
-			] as const;
-			return recordLinkedInflows(db, { ...base, form: input, parts: [...parts] }, actor);
-		}
+		case 'INSTALLMENT':
+		case 'SECURITY_DEPOSIT':
+			return recordLinkedMovement(db, { ...base, form: input, concept: posted.mode }, actor);
 		case 'REFUND':
 			return recordLinkedMovement(db, { ...base, form: input, concept: 'DEPOSIT_REFUND' }, actor);
 		case 'CHARGE_INCIDENT':
@@ -396,7 +387,15 @@ function refusalOf(refused: PostRefusal): Refusal {
 		: refusal(refused.field, refused.message);
 }
 
-function checkAgainst(offer: Extract<PaymentOffer, { ok: true }>, posted: Posted) {
+function requireOtherConceptRole(actor: Actor, { mode, concept }: Posted) {
+	const roles = undefined === concept ? undefined : OTHER_CONCEPT_ROLES[concept];
+	if ('OTHER' === mode && undefined !== roles) {
+		requireRole(actor, roles);
+	}
+}
+
+function checkAgainst(actor: Actor, offer: Extract<PaymentOffer, { ok: true }>, posted: Posted) {
+	requireOtherConceptRole(actor, posted);
 	const amount = parsePesos(posted.amount);
 	if (!(0 < amount)) {
 		return refusal('amount', 'Escribe un valor mayor que cero');
@@ -439,7 +438,7 @@ function checkReceivable(
 ) {
 	const method = PAYMENT_METHODS.find((each) => each === posted.payment_method);
 	const refused = checkPosted(offer, {
-		mode: 'COLLECT',
+		mode: 'RECEIVABLE',
 		amount: parsePesos(posted.amount ?? ''),
 		method,
 		isRetained: false,
@@ -484,7 +483,7 @@ export async function recordPayment(
 	if (!offer.ok) {
 		return messageRefusal(offer.message);
 	}
-	const refused = checkAgainst(offer, posted);
+	const refused = checkAgainst(actor, offer, posted);
 	if (null !== refused) {
 		return refused;
 	}
