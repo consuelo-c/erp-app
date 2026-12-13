@@ -1125,7 +1125,7 @@ export async function correctOrderStatus(
 		action: 'STATUS_CORRECTED',
 		reason: reason || undefined,
 		notes: reason || undefined,
-		logged: 'CANCELLED' === status ? { before: { status: cancelledFrom }, after: {} } : undefined
+		logged: 'CANCELLED' === status ? { before: {}, after: { cancelledFrom } } : undefined
 	};
 	return applyTransition(db, actor, {
 		transition: correction,
@@ -1332,10 +1332,14 @@ export type Cancellation = {
 	cancelledFrom: OrderStatus;
 };
 
+const CANCELLED_FROM_EVENT_SQL = (alias: string) =>
+	`case when ${alias}.action = 'STATUS_CORRECTED' then json_extract(${alias}.after, '$.cancelledFrom')
+	else json_extract(${alias}.before, '$.status') end`;
+
 const CANCELLED_EVENT_SQL = `(cancelled.action = 'CANCELLED'
 	or (cancelled.action = 'STATUS_CORRECTED' and json_extract(cancelled.after, '$.status') = 'CANCELLED'))`;
 
-export const CANCELLED_FROM_SQL = `(select json_extract(cancelled.before, '$.status') from events cancelled
+export const CANCELLED_FROM_SQL = `(select ${CANCELLED_FROM_EVENT_SQL('cancelled')} from events cancelled
 	where orders.status = 'CANCELLED' and cancelled.entity_type = 'ORDER'
 	and cancelled.entity_id = orders.id and ${CANCELLED_EVENT_SQL}
 	order by cancelled.id desc limit 1)`;
@@ -1499,7 +1503,7 @@ async function findCancellations(
 	const { results } = await db
 		.prepare(
 			`select cancelled.created_at as cancelledAt, cancelled.actor_username as cancelledBy,
-			cancelled.reason, json_extract(cancelled.before, '$.status') as cancelledFrom,
+			cancelled.reason, ${CANCELLED_FROM_EVENT_SQL('cancelled')} as cancelledFrom,
 			orders.id as orderId
 			from orders join events cancelled on cancelled.id = (select max(id) from events
 				where entity_type = 'ORDER' and entity_id = orders.id
