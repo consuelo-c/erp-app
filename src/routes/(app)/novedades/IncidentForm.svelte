@@ -1,8 +1,6 @@
 <script lang="ts">
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
-	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
@@ -26,13 +24,11 @@
 	interface Props {
 		order: OrderDetail;
 		incident?: Incident;
+		backHref: string;
 		form: { message?: string; errors?: Record<string, string> } | null | undefined;
 	}
 
-	let { order, incident, form }: Props = $props();
-	const backHref = $derived(
-		`${resolve('/(app)/despachos/[id]', { id: String(order.id) })}${page.url.search}`
-	);
+	let { order, incident, backHref, form }: Props = $props();
 
 	const OUTCOMES = Object.keys(INCIDENT_OUTCOME_LABELS) as IncidentOutcome[];
 	const SUBTRACTING: readonly IncidentOutcome[] = ['LOST', 'UNRECOVERABLE'];
@@ -226,8 +222,10 @@
 						type="button"
 						aria-label="Menos"
 						disabled={(row.qty ?? 0) <= 1}
-						onclick={() => (row.qty = (row.qty ?? 0) - 1)}>−</Button
+						onclick={() => (row.qty = (row.qty ?? 0) - 1)}
 					>
+						−
+					</Button>
 					<input
 						class="stepper__qty"
 						type="number"
@@ -245,8 +243,10 @@
 						type="button"
 						aria-label="Más"
 						disabled={(row.qty ?? 0) >= room(row)}
-						onclick={() => (row.qty = (row.qty ?? 0) + 1)}>+</Button
+						onclick={() => (row.qty = (row.qty ?? 0) + 1)}
 					>
+						+
+					</Button>
 					<span class="meta">de {row.line.qty} en el pedido</span>
 				</div>
 				<Choice legend="Resultado" hint={resultHint(row)} strongHint={isResultHintStrong(row)}>
@@ -303,7 +303,7 @@
 					</li>
 				</ul>
 				<p class="note incident__responsible">
-					Lo define un Gerente o Administrador desde el pedido.
+					Lo define Ventas, un Gerente o Administrador desde el pedido.
 				</p>
 			</div>
 		{/if}

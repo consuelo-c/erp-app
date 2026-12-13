@@ -512,15 +512,15 @@ test('listing is open to every role, each incident with whether the actor may co
 			isFrozen: false,
 			canCorrect: true,
 			canReverse: true,
-			canSetResponsibleParty: false
+			canSetResponsibleParty: true
 		},
 		{
 			id: frozen,
 			isReportedByActor: false,
 			isFrozen: true,
 			canCorrect: false,
-			canReverse: false,
-			canSetResponsibleParty: false
+			canReverse: true,
+			canSetResponsibleParty: true
 		},
 		{
 			id: reversed,
@@ -578,7 +578,7 @@ test("a reporter can't reverse someone else's incident nor their own once frozen
 	const chairs = await reported(id, [{ product_id: CHAIR, qty: 2, outcome: 'LOST' }], DRIVER);
 	const table = await reported(id, [{ product_id: TABLE, qty: 1, outcome: 'LOST' }], DRIVER);
 	await setResponsibleParty(db, { id: table, responsible_party: 'CARRIER' }, MANAGER);
-	expect(await reverse(chairs, SALES)).toMatchObject({ ok: false });
+	expect(await reverse(chairs, WAREHOUSE)).toMatchObject({ ok: false });
 	expect(await reverse(table, DRIVER)).toEqual({
 		ok: false,
 		message: 'El Gerente ya le puso responsable: no se puede revertir.',
@@ -598,10 +598,10 @@ test('the manager reverses any active incident, frozen or not', async () => {
 	expect(hasIncident(id)).toBe(0);
 });
 
-test('SALES, WAREHOUSE and DRIVER get a 403 changing the responsible party', async () => {
+test('WAREHOUSE and DRIVER get a 403 changing the responsible party; SALES sets it', async () => {
 	const id = await createOrderIn('DELIVERED');
 	const incident = await reported(id, [{ product_id: CHAIR, qty: 2, outcome: 'LOST' }]);
-	for (const role of ['SALES', 'WAREHOUSE', 'DRIVER'] satisfies Role[]) {
+	for (const role of ['WAREHOUSE', 'DRIVER'] satisfies Role[]) {
 		const refusal = await setResponsibleParty(
 			db,
 			{ id: incident, responsible_party: 'CLIENT' },
@@ -612,6 +612,27 @@ test('SALES, WAREHOUSE and DRIVER get a 403 changing the responsible party', asy
 	expect(await listIncidents(db, id, MANAGER)).toMatchObject([
 		{ responsibleParty: 'UNDETERMINED' }
 	]);
+	expect(
+		await setResponsibleParty(db, { id: incident, responsible_party: 'CLIENT' }, SALES)
+	).toEqual({ ok: true, id: incident });
+});
+
+test('a sales rep corrects and reverses any unfrozen incident, and the frozen ones only reverse', async () => {
+	const id = await createOrderIn('DELIVERED');
+	const chairs = await reported(id, [{ product_id: CHAIR, qty: 2, outcome: 'LOST' }], DRIVER);
+	const table = await reported(id, [{ product_id: TABLE, qty: 1, outcome: 'LOST' }], DRIVER);
+	await setResponsibleParty(db, { id: table, responsible_party: 'CARRIER' }, SALES);
+	expect(
+		await correct(table, [{ product_id: TABLE, qty: 2, outcome: 'LOST' }], SALES)
+	).toMatchObject({
+		ok: false
+	});
+	expect(await correct(chairs, [{ product_id: CHAIR, qty: 1, outcome: 'LOST' }], SALES)).toEqual({
+		ok: true,
+		id: chairs
+	});
+	expect(await reverse(table, SALES)).toMatchObject({ ok: true });
+	expect(await reverse(chairs, SALES)).toMatchObject({ ok: true });
 });
 
 function correct(id: number, items: object[], actor: Actor = DRIVER) {
@@ -673,7 +694,7 @@ test("a reporter can't correct someone else's incident nor their own once frozen
 	const table = await reported(id, [{ product_id: TABLE, qty: 1, outcome: 'LOST' }], DRIVER);
 	await setResponsibleParty(db, { id: table, responsible_party: 'CARRIER' }, MANAGER);
 	const more = [{ product_id: CHAIR, qty: 1, outcome: 'LOST' }];
-	expect(await correct(chairs, more, SALES)).toEqual({
+	expect(await correct(chairs, more, WAREHOUSE)).toEqual({
 		ok: false,
 		message: 'Solo quien la reportó o el Gerente puede corregirla.',
 		errors: {}

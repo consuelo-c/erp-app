@@ -8,17 +8,14 @@
 	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
-	import Chip from '$lib/components/Chip.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatInstant } from '$lib/datetime';
-	import { formatBalance } from '$lib/format';
-	import { ORDER_STATUS_LABELS, RESPONSIBLE_PARTY_LABELS } from '$lib/labels';
+	import { ORDER_STATUS_LABELS } from '$lib/labels';
 	import { holdsAnyRole, POLICIES } from '$lib/roles';
-	import type { Incident, ResponsibleParty } from '$lib/server/services/incidents';
 	import OrderDetail from '../../OrderDetail.svelte';
 	import type { PageProps } from './$types';
 
@@ -26,11 +23,6 @@
 
 	const order = $derived(data.order);
 	const id = $derived(String(order.id));
-	const incidentMoney = $derived(
-		(['depositReceived', 'balance', 'owedToClient'] as const).flatMap((kind) =>
-			order.money.rows.filter((row) => kind === row.kind)
-		)
-	);
 
 	const allows = $derived(order.allows);
 
@@ -54,17 +46,6 @@
 			: 'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Cobrar o devolver», en el menú «…», el pago del pedido y el depósito de garantía.'
 	);
 
-	let selected = $state<Incident | null>(null);
-	let isAssignOpen = $state(false);
-	let party = $state<ResponsibleParty>('UNDETERMINED');
-	const parties = Object.entries(RESPONSIBLE_PARTY_LABELS) as [ResponsibleParty, string][];
-
-	function startAssign(incident: Incident) {
-		selected = incident;
-		party = incident.responsibleParty;
-		isAssignOpen = true;
-	}
-
 	let copyNotice = $state<string | null>(null);
 	let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -84,6 +65,13 @@
 		reason = '';
 		isCancelOpen = true;
 	}
+
+	const reportHref = $derived(
+		`${resolve('/(app)/novedades/nueva')}?${new URLSearchParams({
+			pedido: id,
+			volver: resolve('/(app)/pedidos/[id]', { id })
+		})}`
+	);
 
 	const menuActions: (MenuAction | false)[] = $derived([
 		{
@@ -145,6 +133,7 @@
 			},
 			allows.receivable
 		),
+		allowedAction({ label: 'Reportar novedad', icon: 'alert', href: reportHref }, allows.incident),
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
 		allowedAction({ label: 'Cancelar pedido', icon: 'ban', onclick: startCancel }, allows.cancel)
 	]);
@@ -186,14 +175,9 @@
 		envelope={data.envelope}
 		incidents={data.incidents}
 		incidentCards={{
-			correctHref: (incident) =>
-				resolve('/(app)/despachos/[id]/novedad/[incidentId]', {
-					id: String(order.id),
-					incidentId: String(incident.id)
-				}),
-			reverseMessage: form?.reverseMessage,
+			volver: resolve('/(app)/pedidos/[id]', { id }),
+			reportHref: null === allows.incident ? reportHref : null,
 			buttonSize: 'sm',
-			onassign: startAssign,
 			showMoney: true
 		}}
 		productSubline="list"
@@ -271,48 +255,6 @@
 			<Button type="submit" form="cancel" size="md" disabled={'' === reason.trim()}>
 				Cancelar pedido
 			</Button>
-		{/snippet}
-	</Modal>
-{/if}
-
-{#if selected}
-	{@const incident = selected}
-	<Modal bind:open={isAssignOpen} title="Responsable de la novedad">
-		{#snippet body()}
-			{#each incidentMoney as row, index (row.kind)}{#if 0 < index}
-					·
-				{/if}{row.label} <b>{formatBalance(row.amount ?? 0)}</b>{/each}. Si no fue el cliente, el
-			depósito no se retiene.
-		{/snippet}
-		<form
-			id="assign"
-			class="form-stack"
-			method="POST"
-			action="?/responsable"
-			use:enhance={closeOnSuccess(() => (isAssignOpen = false))}
-		>
-			<input type="hidden" name="id" value={incident.id} />
-			<div class="chip-row" role="radiogroup" aria-label="Responsable">
-				{#each parties as [value, label] (value)}
-					<Chip
-						type="radio"
-						name="responsible_party"
-						{value}
-						{label}
-						checked={party === value}
-						onchange={() => (party = value)}
-					/>
-				{/each}
-			</div>
-			{#if form?.assignMessage}
-				<Notice tone="error">{form.assignMessage}</Notice>
-			{/if}
-		</form>
-		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isAssignOpen = false)}>
-				Cancelar
-			</Button>
-			<Button type="submit" form="assign" size="md">Guardar</Button>
 		{/snippet}
 	</Modal>
 {/if}

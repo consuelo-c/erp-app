@@ -3,11 +3,7 @@ import { POLICIES } from '$lib/roles';
 import { hasAnyRole, requireRole } from '$lib/server/actor';
 import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
 import { getDb } from '$lib/server/platform';
-import {
-	listIncidents,
-	reverseIncident,
-	setResponsibleParty
-} from '$lib/server/services/incidents';
+import { listIncidents } from '$lib/server/services/incidents';
 import { getEnvelopeAfterPayment } from '$lib/server/services/payments';
 import { cancelOrder, getOrderDetail, getPublicToken } from '$lib/server/services/orders';
 import { getSourceQuoteId } from '$lib/server/services/quotes';
@@ -43,24 +39,6 @@ export const actions: Actions = {
 			return { cancelled: true };
 		}
 		return fail(400, { cancelMessage: result.errors.reason ?? result.message });
-	},
-	revertir: async ({ locals, platform, request }) => {
-		requireRole(locals.user, POLICIES.orders);
-		const db = getDb(platform);
-		const { id, reason } = Object.fromEntries(await request.formData());
-		const result = await reverseIncident(db, { id, reason }, locals.user);
-		if (result.ok) {
-			return { reversed: true };
-		}
-		return fail(400, { reverseMessage: result.errors.reason ?? result.message });
-	},
-	responsable: async ({ locals, platform, request }) => {
-		requireRole(locals.user, POLICIES.incidents);
-		const db = getDb(platform);
-		const { id, responsible_party } = Object.fromEntries(await request.formData());
-		const input = { id, responsible_party };
-		const result = await setResponsibleParty(db, input, locals.user);
-		return result.ok ? { assigned: true } : fail(400, { assignMessage: result.message });
 	},
 	agregarNota: async (event) => {
 		requireRole(event.locals.user, POLICIES.orders);
