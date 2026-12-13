@@ -5,8 +5,9 @@
 	import Field from '$lib/components/Field.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createFormErrors, provideFormErrors } from '$lib/form-errors.svelte';
 	import { BANNED, labelNames, type ContactLabel } from '$lib/contact-labels';
 	import { formatIdNumber } from '$lib/format';
 	import { formatPhone } from '$lib/phone';
@@ -34,7 +35,9 @@
 
 	const value = (name: string, saved: string | null | undefined) =>
 		String(form?.values[name] ?? saved ?? '');
-	const errorOf = (name: string): string | undefined => form?.errors[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 	const labelsError = $derived(
 		errorOf('labels') ??
 			Object.entries(form?.errors ?? {}).find(([path]) => path.startsWith('labels.'))?.[1]
@@ -103,7 +106,8 @@
 	</div>
 {/if}
 
-<form id="contact" class="form-stack" method="POST" {action}>
+<form id="contact" class="form-stack" method="POST" novalidate {action}>
+	<FormBanner message={errors.banner} />
 	{#if isEmploymentLocked}
 		<Field label="Nombre completo" id="full_name" hint={lockedHint}>
 			{@render locked('full_name', contact?.fullName ?? '')}
@@ -245,10 +249,6 @@
 				value={value('note', null)}
 			/>
 		</Field>
-	{/if}
-
-	{#if form?.message}
-		<Notice tone="error">{form.message}</Notice>
 	{/if}
 </form>
 

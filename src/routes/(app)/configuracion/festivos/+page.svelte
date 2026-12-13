@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -11,6 +12,13 @@
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { CHECK_FIELDS } from '$lib/check-fields';
+	import {
+		createFormErrors,
+		createMessageErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '$lib/form-errors.svelte';
 	import { addDays, formatLongDay, getTodaysDate } from '$lib/datetime';
 	import type { Holiday } from '$lib/server/services/settings';
 	import type { SubmitFunction } from '@sveltejs/kit';
@@ -56,6 +64,12 @@
 
 	type HolidayErrors = { date?: string; label?: string };
 
+	const save = createMessageErrors(null, 'message', () => form?.message);
+	const override = createFormErrors(() =>
+		form?.overrideMessage ? { message: form.overrideMessage, errors: form.overrideErrors } : null
+	);
+	provideFormErrors(override);
+
 	const formatDay = (date: string) => formatLongDay(date).toLowerCase();
 	const byDate = (first: Holiday, second: Holiday) => first.date.localeCompare(second.date);
 
@@ -89,6 +103,8 @@
 	function hasErrors(errors: HolidayErrors): boolean {
 		return undefined !== errors.date || undefined !== errors.label;
 	}
+
+	const bannerOf = (errors: HolidayErrors) => (hasErrors(errors) ? CHECK_FIELDS : undefined);
 
 	function replaceList(holidays: Holiday[], shownDate: string) {
 		open = holidays.sort(byDate);
@@ -289,6 +305,7 @@
 
 	<h2 class="section-title holidays__group">Agregar festivo</h2>
 	<form class="form-stack" novalidate onsubmit={addHoliday}>
+		<FormBanner message={bannerOf(addErrors)} />
 		<Field label="Fecha" id="new-date" error={addErrors.date}>
 			<Input
 				id="new-date"
@@ -296,6 +313,7 @@
 				min={firstOpenDate}
 				bind:value={newDate}
 				aria-invalid={undefined !== addErrors.date}
+				oninput={() => (addErrors = { ...addErrors, date: undefined })}
 			/>
 		</Field>
 		<Field label="Nombre del festivo" id="new-label" error={addErrors.label}>
@@ -304,18 +322,21 @@
 				placeholder="Ej.: Día de la Raza"
 				bind:value={newLabel}
 				aria-invalid={undefined !== addErrors.label}
+				oninput={() => (addErrors = { ...addErrors, label: undefined })}
 			/>
 		</Field>
 		<Button type="submit" variant="secondary" inline>+ Agregar a la lista</Button>
 	</form>
 
-	<form id="holidays" method="POST" action="?/guardar" use:enhance={keepValues}>
+	<form
+		id="holidays"
+		method="POST"
+		action="?/guardar"
+		novalidate
+		use:enhance={save.submit(keepValues)}
+	>
+		<FormBanner message={save.errors.banner} />
 		<input bind:this={listInput} type="hidden" name="holidays" value={JSON.stringify(open)} />
-		{#if form?.message}
-			<div class="holidays__notice">
-				<Notice tone="error">{form.message}</Notice>
-			</div>
-		{/if}
 	</form>
 
 	<div class="screen__action">
@@ -331,6 +352,7 @@
 		body="El cambio queda en la lista; se guarda con «Guardar festivos»."
 	>
 		<form id="correction" class="form-stack" novalidate onsubmit={applyCorrection}>
+			<FormBanner message={bannerOf(correctionErrors)} />
 			<Field label="Fecha" id="correction-date" error={correctionErrors.date}>
 				<Input
 					id="correction-date"
@@ -338,6 +360,7 @@
 					min={firstOpenDate}
 					bind:value={correctedDate}
 					aria-invalid={undefined !== correctionErrors.date}
+					oninput={() => (correctionErrors = { ...correctionErrors, date: undefined })}
 				/>
 			</Field>
 			<Field label="Nombre del festivo" id="correction-label" error={correctionErrors.label}>
@@ -345,6 +368,7 @@
 					id="correction-label"
 					bind:value={correctedLabel}
 					aria-invalid={undefined !== correctionErrors.label}
+					oninput={() => (correctionErrors = { ...correctionErrors, label: undefined })}
 				/>
 			</Field>
 		</form>
@@ -385,26 +409,43 @@
 			class="form-stack"
 			method="POST"
 			action="?/modificar"
-			use:enhance={submitOverride}
+			novalidate
+			use:enhance={withBannerScroll(submitOverride)}
 		>
+			<FormBanner message={override.banner} />
 			{#key editing}
 				<input type="hidden" name="original" value={editing.date} />
-				<Field label="Fecha" id="override-date">
-					<Input id="override-date" name="date" type="date" value={editing.date} required />
+				<Field label="Fecha" id="override-date" error={override.of('date')}>
+					<Input
+						id="override-date"
+						name="date"
+						type="date"
+						value={editing.date}
+						aria-invalid={undefined !== override.of('date')}
+						required
+					/>
 				</Field>
-				<Field label="Nombre del festivo" id="override-label">
-					<Input id="override-label" name="label" value={editing.label} required />
+				<Field label="Nombre del festivo" id="override-label" error={override.of('label')}>
+					<Input
+						id="override-label"
+						name="label"
+						value={editing.label}
+						aria-invalid={undefined !== override.of('label')}
+						required
+					/>
 				</Field>
 			{/key}
 			<Field
 				label="Motivo del cambio"
 				id="override-reason"
 				hint="Queda en el historial de cambios, no en el festivo."
+				error={override.of('reason')}
 			>
 				<Textarea
 					id="override-reason"
 					name="reason"
 					placeholder="Escribe por qué cambias esta fecha"
+					aria-invalid={undefined !== override.of('reason')}
 					required
 					bind:value={reason}
 				/>
@@ -412,17 +453,12 @@
 			<Button type="submit" name="remove" value="true" variant="secondary" size="sm" inline>
 				Quitar festivo
 			</Button>
-			{#if form?.overrideMessage}
-				<Notice tone="error">{form.overrideMessage}</Notice>
-			{/if}
 		</form>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (isOverrideOpen = false)}>
 				Cancelar
 			</Button>
-			<Button type="submit" form="override" size="md" disabled={'' === reason.trim()}>
-				Guardar cambio
-			</Button>
+			<Button type="submit" form="override" size="md">Guardar cambio</Button>
 		{/snippet}
 	</Modal>
 {/if}

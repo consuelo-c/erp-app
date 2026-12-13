@@ -4,7 +4,8 @@
 	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
@@ -18,7 +19,9 @@
 	const login = $derived(data.login);
 	const id = $derived(String(login.id));
 
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 
 	let deactivateOpen = $state(false);
 	let reactivateForm = $state<HTMLFormElement>();
@@ -69,10 +72,15 @@
 		]}
 	/>
 
-	<form id="roles" class="form-stack" method="POST" action="?/roles" use:enhance>
-		{#if form?.message}
-			<Notice tone="error">{form.message}</Notice>
-		{/if}
+	<form
+		id="roles"
+		class="form-stack"
+		method="POST"
+		action="?/roles"
+		novalidate
+		use:enhance={withBannerScroll()}
+	>
+		<FormBanner message={errors.banner} />
 		<RolesField chosen={form?.roles ?? login.roles} error={errorOf('roles')} />
 	</form>
 

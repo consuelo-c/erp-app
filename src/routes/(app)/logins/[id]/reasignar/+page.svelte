@@ -5,7 +5,8 @@
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import Select from '$lib/components/Select.svelte';
@@ -19,7 +20,9 @@
 	const login = $derived(data.login);
 	const current = $derived(login.employee?.fullName ?? null);
 
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 
 	let employeeId = $state('');
 	let confirmOpen = $state(false);
@@ -34,10 +37,8 @@
 				: 'Se cierran todas sus sesiones abiertas.')
 	);
 
-	function askToConfirm(event: MouseEvent) {
-		if ((event.currentTarget as HTMLButtonElement).form?.reportValidity()) {
-			confirmOpen = true;
-		}
+	function askToConfirm() {
+		confirmOpen = true;
 	}
 
 	const closeDialog: SubmitFunction = () => {
@@ -69,10 +70,14 @@
 		]}
 	/>
 
-	<form id="reassign" class="form-stack" method="POST" use:enhance={closeDialog}>
-		{#if form?.message}
-			<Notice tone="error">{form.message}</Notice>
-		{/if}
+	<form
+		id="reassign"
+		class="form-stack"
+		method="POST"
+		novalidate
+		use:enhance={withBannerScroll(closeDialog)}
+	>
+		<FormBanner message={errors.banner} />
 		<Field label="Nuevo empleado" id="employee_id" error={errorOf('employee_id')}>
 			<Select
 				id="employee_id"

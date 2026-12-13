@@ -60,13 +60,10 @@
 		candidates = [];
 	}
 
-	let employeeForm = $state<HTMLFormElement>();
 	let confirmOpen = $state(false);
 
 	function confirmCreate() {
-		if (employeeForm?.reportValidity()) {
-			confirmOpen = true;
-		}
+		confirmOpen = true;
 	}
 
 	const closeConfirm: SubmitFunction = () => {
@@ -132,16 +129,27 @@
 		id="employee"
 		{form}
 		submit={closeConfirm}
-		bind:element={employeeForm}
 		contactId={picked?.id ?? null}
 		bind:fullName
 		bind:documentId
 		bind:phone
 		bind:whatsapp
 	>
-		{#snippet extra()}
-			<Field label="Fecha de ingreso" id="start" hint="Abre el primer período de trabajo.">
-				<Input id="start" name="start" type="date" value={value('start') || data.today} required />
+		{#snippet extra(errorOf)}
+			<Field
+				label="Fecha de ingreso"
+				id="start"
+				hint="Abre el primer período de trabajo."
+				error={errorOf('start')}
+			>
+				<Input
+					id="start"
+					name="start"
+					type="date"
+					value={value('start') || data.today}
+					aria-invalid={undefined !== errorOf('start')}
+					required
+				/>
 			</Field>
 			<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
 				<Textarea

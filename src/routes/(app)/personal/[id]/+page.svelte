@@ -1,17 +1,15 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { formatCivilDate } from '$lib/datetime';
 	import NoteThread from '../../NoteThread.svelte';
+	import DateForm from './DateForm.svelte';
 	import EmployeeForm from '../EmployeeForm.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { PageProps } from './$types';
@@ -33,7 +31,7 @@
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
 	]);
 
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const saveRefusal = $derived(form?.from ? null : form);
 
 	const keepValues: SubmitFunction = () => {
 		return ({ update }) => update({ reset: false });
@@ -67,7 +65,7 @@
 
 	<UnsavedChangesGuard form="save" />
 
-	<EmployeeForm id="save" action="?/save" {employee} {form} submit={keepValues} />
+	<EmployeeForm id="save" action="?/save" {employee} form={saveRefusal} submit={keepValues} />
 
 	<section class="periods">
 		<div class="periods__head">
@@ -88,46 +86,40 @@
 		</ul>
 	</section>
 
-	<form id="end" method="POST" action="?/end" use:enhance={closeDialogs} hidden></form>
 	<Modal
 		bind:open={endOpen}
 		title="Terminar contrato"
 		body="Cierra el período de {employee.fullName} que empezó el {formatCivilDate(current.start)}."
 	>
-		<Field label="Fecha de retiro" id="end_date" error={errorOf('end')}>
-			<Input
-				id="end_date"
-				name="end"
-				type="date"
-				form="end"
-				value={data.today}
-				aria-invalid={undefined !== errorOf('end')}
-				required
-			/>
-		</Field>
+		<DateForm
+			id="end"
+			action="?/end"
+			label="Fecha de retiro"
+			name="end"
+			today={data.today}
+			form={'end' === form?.from ? form : null}
+			submit={closeDialogs}
+		/>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (endOpen = false)}>Cancelar</Button>
 			<Button type="submit" form="end">Terminar contrato</Button>
 		{/snippet}
 	</Modal>
 
-	<form id="rehire" method="POST" action="?/rehire" use:enhance={closeDialogs} hidden></form>
 	<Modal
 		bind:open={rehireOpen}
 		title="Reingresar"
 		body="Se agrega un período nuevo al historial de {employee.fullName}. No se crea otro empleado."
 	>
-		<Field label="Fecha de ingreso" id="rehire_date" error={errorOf('start')}>
-			<Input
-				id="rehire_date"
-				name="start"
-				type="date"
-				form="rehire"
-				value={data.today}
-				aria-invalid={undefined !== errorOf('start')}
-				required
-			/>
-		</Field>
+		<DateForm
+			id="rehire"
+			action="?/rehire"
+			label="Fecha de ingreso"
+			name="start"
+			today={data.today}
+			form={'rehire' === form?.from ? form : null}
+			submit={closeDialogs}
+		/>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (rehireOpen = false)}>
 				Cancelar

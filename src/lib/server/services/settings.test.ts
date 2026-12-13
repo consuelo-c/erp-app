@@ -282,8 +282,8 @@ test('only ADMIN changes a closed holiday, and only with a reason, kept on the e
 	expect(isHttpError(refusal, 403)).toBe(true);
 	expect(await overrideFrozenHoliday(db, { ...input, reason: ' ' }, ADMIN)).toEqual({
 		ok: false,
-		message: 'Escribe el motivo del cambio',
-		errors: {}
+		message: CHECK_FIELDS,
+		errors: { reason: 'Escribe el motivo del cambio' }
 	});
 	expect(readEvents()).toEqual([]);
 

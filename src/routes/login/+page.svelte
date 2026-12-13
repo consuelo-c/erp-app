@@ -3,13 +3,17 @@
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
+
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
 </script>
 
 <svelte:head>
@@ -21,9 +25,10 @@
 		<ScreenHeader backHref={resolve('/')} />
 	{/snippet}
 
-	<form class="login form-stack" method="POST" use:enhance>
+	<form class="login form-stack" method="POST" novalidate use:enhance={withBannerScroll()}>
+		<FormBanner message={errors.banner} />
 		<img class="login__logo" src="/banquetes-consuelo-c-logo.svg" alt="Banquetes Consuelo C" />
-		<Field label="Usuario" id="username">
+		<Field label="Usuario" id="username" error={errors.of('username')}>
 			<Input
 				id="username"
 				name="username"
@@ -32,10 +37,10 @@
 				autocomplete="username"
 				autocapitalize="none"
 				required
-				aria-invalid={form?.invalid}
+				aria-invalid={form?.invalid || undefined !== errors.of('username')}
 			/>
 		</Field>
-		<Field label="Contraseña" id="password">
+		<Field label="Contraseña" id="password" error={errors.of('password')}>
 			<Input
 				id="password"
 				name="password"
@@ -43,12 +48,9 @@
 				placeholder="Tu contraseña"
 				autocomplete="current-password"
 				required
-				aria-invalid={form?.invalid}
+				aria-invalid={form?.invalid || undefined !== errors.of('password')}
 			/>
 		</Field>
-		{#if form?.invalid}
-			<Notice tone="error">Usuario o contraseña incorrectos</Notice>
-		{/if}
 		<Button type="submit">Entrar</Button>
 	</form>
 </Screen>

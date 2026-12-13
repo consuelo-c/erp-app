@@ -2,7 +2,9 @@
 	import { enhance } from '$app/forms';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Notice from '$lib/components/Notice.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatIdNumber, formatPesos } from '$lib/format';
 	import { formatPhone } from '$lib/phone';
 	import type { Employee } from '$lib/server/services/employees';
@@ -30,7 +32,7 @@
 		documentId?: string;
 		phone?: string;
 		whatsapp?: string;
-		extra?: Snippet;
+		extra?: Snippet<[(name: string) => string | undefined]>;
 	}
 
 	let {
@@ -55,13 +57,22 @@
 	function value(name: string, saved: string | null | undefined): string {
 		return String(form?.values?.[name] ?? saved ?? '');
 	}
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 </script>
 
-<form {id} class="form-stack" method="POST" {action} use:enhance={submit} bind:this={element}>
-	{#if form?.message}
-		<Notice tone="error">{form.message}</Notice>
-	{:else if form?.saved}
+<form
+	{id}
+	class="form-stack"
+	method="POST"
+	{action}
+	novalidate
+	use:enhance={withBannerScroll(submit)}
+	bind:this={element}
+>
+	<FormBanner message={errors.banner} />
+	{#if form?.saved && !form.message}
 		<Notice tone="success">Datos guardados con éxito</Notice>
 	{/if}
 	{#if null === employee}
@@ -138,5 +149,5 @@
 			placeholder="Ej. Bancolombia ahorros 123-456789-01"
 		/>
 	</Field>
-	{@render extra?.()}
+	{@render extra?.(errorOf)}
 </form>

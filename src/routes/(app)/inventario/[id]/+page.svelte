@@ -6,6 +6,7 @@
 	import Badge, { INVENTORY_COUNT_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -13,6 +14,7 @@
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createMessageErrors } from '$lib/form-errors.svelte';
 	import { formatInstant } from '$lib/datetime';
 	import { formatInteger } from '$lib/format';
 	import { INVENTORY_COUNT_STATUS_LABELS } from '$lib/labels';
@@ -53,6 +55,10 @@
 	const skipped = $derived(count.items.filter((item) => false === item.applied && !item.removed));
 	const deleted = $derived(count.items.filter((item) => item.removed));
 
+	const approve = createMessageErrors(null, 'approveMessage', () => form?.approveMessage);
+	const reject = createMessageErrors(null, 'rejectMessage', () => form?.rejectMessage);
+	const reverse = createMessageErrors('reason', 'reverseMessage', () => form?.reverseMessage);
+
 	let isApproveOpen = $state(false);
 	let isRejectOpen = $state(false);
 	let isReverseOpen = $state(false);
@@ -85,6 +91,7 @@
 		}
 		approvalMessage = '';
 		approval = answer;
+		approve.reopen();
 		isApproveOpen = true;
 	}
 
@@ -279,7 +286,14 @@
 			<div class="after"><Notice tone="error">{approvalMessage}</Notice></div>
 		{/if}
 		<div class="screen__action actions">
-			<Button type="button" variant="secondary" onclick={() => (isRejectOpen = true)}>
+			<Button
+				type="button"
+				variant="secondary"
+				onclick={() => {
+					reject.reopen();
+					isRejectOpen = true;
+				}}
+			>
 				Rechazar
 			</Button>
 			<Button type="button" size="md" disabled={isNothingApplied} onclick={askToApprove}>
@@ -330,7 +344,14 @@
 		{#if 'APPROVED' === count.status && count.allows.review}
 			{#if null === count.reversalBlock}
 				<div class="screen__action actions">
-					<Button type="button" variant="secondary" onclick={() => (isReverseOpen = true)}>
+					<Button
+						type="button"
+						variant="secondary"
+						onclick={() => {
+							reverse.reopen();
+							isReverseOpen = true;
+						}}
+					>
 						Revertir
 					</Button>
 				</div>
@@ -355,8 +376,10 @@
 			class="form-stack"
 			method="POST"
 			action="?/aprobar"
-			use:enhance={closeOnSuccess(() => (isApproveOpen = false))}
+			novalidate
+			use:enhance={approve.submit(closeOnSuccess(() => (isApproveOpen = false)))}
 		>
+			<FormBanner message={approve.errors.banner} />
 			<input type="hidden" name="edits" value={JSON.stringify(edits)} />
 			{#if approval?.changes.length}
 				<ul class="changes">
@@ -383,9 +406,6 @@
 				Un Gerente o Administrador puede revertirlo mientras sea el último movimiento de estos
 				productos.
 			</p>
-			{#if form?.approveMessage}
-				<Notice tone="error">{form.approveMessage}</Notice>
-			{/if}
 		</form>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (isApproveOpen = false)}>
@@ -405,8 +425,10 @@
 			class="form-stack"
 			method="POST"
 			action="?/rechazar"
-			use:enhance={closeOnSuccess(() => (isRejectOpen = false))}
+			novalidate
+			use:enhance={reject.submit(closeOnSuccess(() => (isRejectOpen = false)))}
 		>
+			<FormBanner message={reject.errors.banner} />
 			<Field label="Nota (opcional)" id="reject-note">
 				<Textarea
 					id="reject-note"
@@ -415,9 +437,6 @@
 					bind:value={note}
 				/>
 			</Field>
-			{#if form?.rejectMessage}
-				<Notice tone="error">{form.rejectMessage}</Notice>
-			{/if}
 		</form>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (isRejectOpen = false)}>
@@ -441,8 +460,10 @@
 			class="form-stack"
 			method="POST"
 			action="?/revertir"
-			use:enhance={closeOnSuccess(() => (isReverseOpen = false))}
+			novalidate
+			use:enhance={reverse.submit(closeOnSuccess(() => (isReverseOpen = false)))}
 		>
+			<FormBanner message={reverse.errors.banner} />
 			{#if changed.length}
 				<ul class="changes">
 					{#each changed as item (item.product_id)}
@@ -452,12 +473,13 @@
 					{/each}
 				</ul>
 			{/if}
-			<Field label="Motivo" id="reverse-reason" error={form?.reverseMessage}>
+			<Field label="Motivo" id="reverse-reason" error={reverse.errors.of('reason')}>
 				<Textarea
 					id="reverse-reason"
 					name="reason"
 					placeholder="Ej. Se contaron los platos de otra bodega"
-					aria-invalid={form?.reverseMessage ? 'true' : undefined}
+					aria-invalid={undefined !== reverse.errors.of('reason')}
+					oninput={() => reverse.errors.clear('reason')}
 					required
 					bind:value={reason}
 				/>
@@ -467,9 +489,7 @@
 			<Button type="button" variant="secondary" onclick={() => (isReverseOpen = false)}>
 				Volver
 			</Button>
-			<Button type="submit" form="reverse" size="md" disabled={'' === reason.trim()}>
-				Revertir conteo
-			</Button>
+			<Button type="submit" form="reverse" size="md">Revertir conteo</Button>
 		{/snippet}
 	</Modal>
 {/if}

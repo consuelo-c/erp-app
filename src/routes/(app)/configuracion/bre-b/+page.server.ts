@@ -32,6 +32,6 @@ export const actions: Actions = {
 		const result = await updateBreB(db, { qr, key }, locals.user);
 		return result.ok
 			? { saved: true, breB: { qr, key: key.trim() } }
-			: fail(400, { errors: result.errors, key });
+			: fail(400, { message: result.message, errors: result.errors, key });
 	}
 };

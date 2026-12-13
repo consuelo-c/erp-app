@@ -2,7 +2,9 @@
 	import { enhance } from '$app/forms';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createMessageErrors, provideFormErrors } from '$lib/form-errors.svelte';
 	import { formatInteger } from '$lib/format';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { Snippet } from 'svelte';
@@ -22,6 +24,9 @@
 
 	let value = $derived(text);
 
+	const refusal = createMessageErrors('text', 'message', () => error);
+	provideFormErrors(refusal.errors);
+
 	const keepValues: SubmitFunction = () => {
 		return ({ update }) => update({ reset: false });
 	};
@@ -29,15 +34,22 @@
 
 <UnsavedChangesGuard form={id} />
 
-<form {id} class="markdown-editor" method="POST" use:enhance={keepValues}>
-	<Field {label} id="text" {error}>
+<form
+	{id}
+	class="markdown-editor"
+	method="POST"
+	novalidate
+	use:enhance={refusal.submit(keepValues)}
+>
+	<FormBanner message={refusal.errors.banner} />
+	<Field {label} id="text" error={refusal.errors.of('text')}>
 		<textarea
 			class="markdown-editor__text"
 			id="text"
 			name="text"
 			spellcheck="false"
 			{placeholder}
-			aria-invalid={undefined !== error}
+			aria-invalid={undefined !== refusal.errors.of('text')}
 			bind:value></textarea>
 		<div class="markdown-editor__foot">
 			<p class="markdown-editor__syntax">
