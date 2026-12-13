@@ -94,7 +94,12 @@
 	{/snippet}
 
 	{#if page.url.searchParams.has('guardado')}
-		<div class="lead-notice"><Notice tone="success">Cotización guardada con éxito</Notice></div>
+		<div class="lead-notice">
+			<Notice tone="success">
+				Cotización guardada con éxito{#if null === quote.allows.convert}.
+					<a href="{resolve('/pedidos/nuevo')}?cotizacion={quote.id}">Convertir en pedido</a>{/if}
+			</Notice>
+		</div>
 	{/if}
 
 	{#if null !== quote.orderId}

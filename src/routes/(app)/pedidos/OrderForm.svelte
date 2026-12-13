@@ -259,6 +259,12 @@
 		};
 	}
 
+	const formId = $props.id();
+	// Computed once, when the form opens: it must not change while typing.
+	// svelte-ignore state_referenced_locally
+	const conversionNotice = conversion
+		? describeConversionGaps(conversion.quote)
+		: { headline: '', detail: '' };
 	const isTransportPending = $derived(null === conversion?.quote.transportCost);
 
 	function readFields(): Fields {
@@ -517,9 +523,16 @@
 		<div class="order__notice">
 			<Notice tone="info">
 				Desde la cotización
-				<a href={resolve('/(app)/cotizaciones/[id]', { id: String(quote.id) })}>#{quote.id}</a>: el
-				cliente, las líneas con sus precios, los días, {describeConversionGaps(quote)}
+				<a href={resolve('/(app)/cotizaciones/[id]', { id: String(quote.id) })}>#{quote.id}</a>.
+				{conversionNotice.headline}
+				<IconButton
+					icon="info"
+					label="Qué se copió"
+					popovertarget="{formId}-conversion"
+					style="display: inline-flex; vertical-align: middle"
+				/>
 			</Notice>
+			<div id="{formId}-conversion" class="order__popover" popover>{conversionNotice.detail}</div>
 		</div>
 	{/if}
 
@@ -957,6 +970,17 @@
 		flex-direction: column;
 		gap: var(--space-9);
 		min-width: 0;
+	}
+
+	.order__popover {
+		max-width: min(24rem, calc(100vw - 2 * var(--space-6)));
+		padding: var(--space-5) var(--space-6);
+		font: var(--text-sm) / 1.4 var(--font-sans);
+		color: var(--text-body);
+		background: var(--surface-card);
+		border: var(--border-w) solid var(--border-default);
+		border-radius: var(--radius-md);
+		box-shadow: var(--shadow-dialog);
 	}
 
 	.order__notice,

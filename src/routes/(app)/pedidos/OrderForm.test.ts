@@ -23,7 +23,10 @@ test("«Nombre» and «Teléfono» are the shared fields, posted in the form's o
 
 const PIN = 'aria-label="Abrir en Google Maps"';
 
-function renderQuoted(address1: string | null): string {
+function renderQuoted(
+	address1: string | null,
+	gaps: { eventDate?: string | null; transportCost?: number | null } = {}
+): string {
 	const quote = {
 		clientId: null,
 		client: { name: 'Luz', phone: '3104428890', whatsapp: null },
@@ -35,6 +38,8 @@ function renderQuoted(address1: string | null): string {
 		discount: 0,
 		discountPercent: null,
 		transportCost: 0,
+		id: 7,
+		...gaps,
 		transportedBy: 'COMPANY',
 		observations: null
 	};
@@ -107,4 +112,28 @@ test('the full clock outlines its fields and shows the message', () => {
 
 test('a message not tied to a field still gets its banner', () => {
 	expect(renderRefused({}, 'Sin conexión')).toMatch(/data-form-banner[^>]*>[\s\S]*Sin conexión/);
+});
+
+test('the order from a quote shows a headline per gap, «#N» linking to the quote', () => {
+	const headlineOf = (gaps: object) =>
+		withoutComments(renderQuoted(null, gaps)).match(
+			/Desde la cotización\s*<a href="\/cotizaciones\/7">#7<\/a>\.\s*([^<]*?)\s*<button/
+		)?.[1];
+	expect(headlineOf({ eventDate: '2026-12-12' })).toBe('FALTAN LAS HORAS');
+	expect(headlineOf({ eventDate: '2026-12-12', transportCost: null })).toBe(
+		'FALTAN LAS HORAS Y EL TRANSPORTE'
+	);
+	expect(headlineOf({})).toBe('FALTAN LAS FECHAS');
+	expect(headlineOf({ transportCost: null })).toBe('FALTAN LAS FECHAS Y EL TRANSPORTE');
+});
+
+test('the ⓘ opens a native popover holding the detail text, inside the info notice', () => {
+	const body = withoutComments(renderQuoted(null));
+	const button = body.match(/<button[^>]*aria-label="Qué se copió"[^>]*>/)?.[0] ?? '';
+	const target = button.match(/popovertarget="([^"]+)"/)?.[1];
+	expect(target).toBeTruthy();
+	expect(body).toMatch(
+		new RegExp(`<div[^>]*id="${target}"[^>]*popover[^>]*>[^<]*Se copiaron el cliente`)
+	);
+	expect(body).toMatch(/class="notice notice--info[^"]*"[^>]*>\s*Desde la cotización/);
 });

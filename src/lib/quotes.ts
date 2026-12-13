@@ -16,17 +16,27 @@ export function getQuoteState(quote: QuoteValidity, today: string): QuoteState {
 export function describeConversionGaps(quote: {
 	eventDate: string | null;
 	transportCost: number | null;
-}): string {
+}): {
+	headline: string;
+	detail: string;
+} {
 	const isTransportPending = null === quote.transportCost;
 	const filled = isTransportPending
 		? 'el descuento y las notas.'
 		: 'el descuento, el transporte y las notas.';
+	const copied = `Se copiaron el cliente, las líneas con sus precios, los días, ${filled}`;
+	const extra = isTransportPending ? ' Y EL TRANSPORTE' : '';
+	const extraText = isTransportPending ? ' y el transporte' : '';
 	if (null === quote.eventDate) {
-		const left = isTransportPending ? 'las fechas y el transporte' : 'las fechas';
-		return `${filled} Faltan ${left}.`;
+		return {
+			headline: `FALTAN LAS FECHAS${extra}`,
+			detail: `${copied} Faltan las fechas${extraText}.`
+		};
 	}
-	const left = isTransportPending ? 'las horas y el transporte' : 'las horas';
-	return `${filled} La entrega y la recogida salen de la fecha del evento; faltan ${left}.`;
+	return {
+		headline: `FALTAN LAS HORAS${extra}`,
+		detail: `${copied} La entrega y la recogida salen de la fecha del evento; faltan las horas${extraText}.`
+	};
 }
 
 export function describeRemovedProducts(names: string[]): string | null {
