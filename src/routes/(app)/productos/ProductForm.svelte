@@ -5,9 +5,10 @@
 	import Choice from '$lib/components/Choice.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createFormErrors, provideFormErrors } from '$lib/form-errors.svelte';
 	import { formatInteger, formatPesos } from '$lib/format';
 	import { CATEGORY_LABELS } from '$lib/labels';
 	import type { Product, VariantGroup } from '$lib/server/services/products';
@@ -29,7 +30,9 @@
 
 	const NEW_GROUP = '__nuevo';
 
-	const errorOf = (name: string): string | undefined => form?.errors[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 
 	function compose(group: string, variant: string): string {
 		return '' === group || '' === variant.trim() ? '' : `${group} — ${variant.trim()}`;
@@ -103,7 +106,8 @@
 
 <UnsavedChangesGuard form="product" />
 
-<form id="product" class="form-stack" method="POST" {action}>
+<form id="product" class="form-stack" method="POST" novalidate {action}>
+	<FormBanner message={errors.banner} />
 	<Field
 		label="Nombre"
 		id="name"
@@ -291,10 +295,6 @@
 				value={fields.note}
 			/>
 		</Field>
-	{/if}
-
-	{#if form}
-		<Notice tone="error">{form.message}</Notice>
 	{/if}
 </form>
 

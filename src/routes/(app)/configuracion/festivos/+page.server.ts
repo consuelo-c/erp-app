@@ -24,6 +24,8 @@ export const actions: Actions = {
 		const db = getDb(platform);
 		const values = Object.fromEntries(await request.formData());
 		const result = await overrideFrozenHoliday(db, values, locals.user);
-		return result.ok ? { saved: true } : fail(400, { overrideMessage: result.message });
+		return result.ok
+			? { saved: true }
+			: fail(400, { overrideMessage: result.message, overrideErrors: result.errors });
 	}
 };

@@ -3,9 +3,12 @@
 	import Button from '$lib/components/Button.svelte';
 	import ClockField from '$lib/components/ClockField.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { CHECK_FIELDS } from '$lib/check-fields';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { toDialTime } from '$lib/datetime';
 	import { formatInteger } from '$lib/format';
 	import { SETTING_MODULE_LABELS } from '$lib/labels';
@@ -25,6 +28,11 @@
 	}
 
 	let { settings, form, children }: Props = $props();
+
+	const errors = createFormErrors(() =>
+		form?.errors ? { message: CHECK_FIELDS, errors: form.errors } : null
+	);
+	provideFormErrors(errors);
 
 	const keys = $derived(Object.keys(settings) as SystemSettingKey[]);
 	const modules = $derived(
@@ -56,7 +64,14 @@
 
 <UnsavedChangesGuard form="settings" />
 
-<form id="settings" class="settings" method="POST" use:enhance={keepValues}>
+<form
+	id="settings"
+	class="settings"
+	method="POST"
+	novalidate
+	use:enhance={withBannerScroll(keepValues)}
+>
+	<FormBanner message={errors.banner} />
 	{#if form?.saved}
 		<div class="settings__notice">
 			<Notice tone="success">Configuración guardada con éxito</Notice>
@@ -72,7 +87,7 @@
 			{#each keys.filter((key) => module === SETTINGS[key].module) as key (key)}
 				{@const { label, unit } = SETTINGS[key]}
 				{@const input = getSettingInput(key)}
-				{@const error = form?.errors?.[key]}
+				{@const error = errors.of(key)}
 				{#if 'clock' === input}
 					<ClockField legend={label} prefix="{key}." {...dial(key)} {error} />
 				{:else}
@@ -96,12 +111,6 @@
 			{/each}
 		</div>
 	{/each}
-
-	{#if form?.errors}
-		<div class="settings__notice">
-			<Notice tone="error">Revisa los campos marcados en rojo antes de guardar.</Notice>
-		</div>
-	{/if}
 </form>
 
 <div class="screen__action">

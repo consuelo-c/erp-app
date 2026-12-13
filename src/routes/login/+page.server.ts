@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
+import { fieldsRefusal, messageRefusal } from '$lib/server/result';
 import { getEnv } from '$lib/server/platform';
 import { logIn } from '$lib/server/services/auth';
 import { setSessionCookie } from '$lib/server/session-cookie';
@@ -9,12 +10,24 @@ export const actions: Actions = {
 	default: async ({ request, platform, cookies, getClientAddress }) => {
 		const env = getEnv(platform);
 		const credentials = Object.fromEntries(await request.formData());
+		const username = String(credentials.username ?? '');
+		const missing = {
+			...('' === username.trim() && { username: 'Escribe tu usuario' }),
+			...('' === String(credentials.password ?? '') && { password: 'Escribe tu contraseña' })
+		};
+		if (0 < Object.keys(missing).length) {
+			return fail(400, { username, invalid: false, ...fieldsRefusal(missing) });
+		}
 		const session = await logIn(env.DB, credentials, {
 			secrets: { pepper: env.PASSWORD_PEPPER, adminPassword: env.ADMIN_PASSWORD },
 			request: { ip: getClientAddress(), userAgent: request.headers.get('user-agent') }
 		});
 		if (null === session) {
-			return fail(400, { username: String(credentials.username ?? ''), invalid: true });
+			return fail(400, {
+				username,
+				invalid: true,
+				...messageRefusal('Usuario o contraseña incorrectos')
+			});
 		}
 		setSessionCookie(cookies, session.token, session.expiresAt);
 		redirect(303, resolve('/despachos'));

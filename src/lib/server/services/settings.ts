@@ -10,7 +10,7 @@ import {
 import { POLICIES } from '$lib/roles';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
-import { fieldsRefusal, messageRefusal, type SaveResult } from '../result';
+import { fieldsRefusal, invalid, messageRefusal, type SaveResult } from '../result';
 import { findLatestPaidRunEnd, isFrozen } from './payroll-freeze';
 
 const OWN_EDITOR_KEYS = [
@@ -218,7 +218,7 @@ export async function overrideFrozenHoliday(
 	requireRole(actor, POLICIES.overrideClosedDate);
 	const parsed = overrideSchema.safeParse(input);
 	if (!parsed.success) {
-		return messageRefusal(parsed.error.issues[0].message);
+		return invalid(parsed.error);
 	}
 	const { original, reason } = parsed.data;
 	const [current, freezeLine] = await Promise.all([findHolidays(db), findLatestPaidRunEnd(db)]);

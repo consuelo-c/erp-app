@@ -2,14 +2,15 @@
 	import { enhance } from '$app/forms';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ListAction from '$lib/components/ListAction.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createMessageErrors } from '$lib/form-errors.svelte';
 	import { BANNED, contactCountText, deleteLabelText } from '$lib/contact-labels';
 	import type { LabelRow } from '$lib/server/services/contacts';
 	import type { SubmitFunction } from '@sveltejs/kit';
@@ -24,6 +25,9 @@
 	let isDeleteOpen = $state(false);
 
 	const errorOf = (action: string) => (action === form?.action ? form.message : undefined);
+	const create = createMessageErrors('name', 'message', () => errorOf('crear'));
+	const rename = createMessageErrors('name', 'message', () => errorOf('renombrar'));
+	const remove = createMessageErrors(null, 'message', () => errorOf('eliminar'));
 
 	function close() {
 		adding = false;
@@ -33,17 +37,20 @@
 
 	function startAdding() {
 		close();
+		create.reopen();
 		adding = true;
 	}
 
 	function startRenaming(label: LabelRow) {
 		close();
+		rename.reopen();
 		renaming = label.key;
 		draft = label.name;
 	}
 
 	function startDeleting(label: LabelRow) {
 		close();
+		remove.reopen();
 		deleting = label;
 		isDeleteOpen = true;
 	}
@@ -88,15 +95,17 @@
 			method="POST"
 			action="?/crear"
 			novalidate
-			use:enhance={submit}
+			use:enhance={create.submit(submit)}
 		>
-			<Field label="Nueva etiqueta" id="new-label" error={errorOf('crear')}>
+			<FormBanner message={create.errors.banner} />
+			<Field label="Nueva etiqueta" id="new-label" error={create.errors.of('name')}>
 				<Input
 					id="new-label"
 					name="name"
 					placeholder="Ej. Proveedor de carpas"
 					bind:value={draft}
-					aria-invalid={undefined !== errorOf('crear')}
+					aria-invalid={undefined !== create.errors.of('name')}
+					oninput={() => create.errors.clear('name')}
 				/>
 			</Field>
 			<div class="labels__buttons">
@@ -116,20 +125,22 @@
 						method="POST"
 						action="?/renombrar"
 						novalidate
-						use:enhance={submit}
+						use:enhance={rename.submit(submit)}
 					>
+						<FormBanner message={rename.errors.banner} />
 						<input type="hidden" name="key" value={label.key} />
 						<Field
 							label="Nombre de la etiqueta"
 							id="label-name"
 							hint="{contactCountText(label.contactCount)}: verán el nombre nuevo."
-							error={errorOf('renombrar')}
+							error={rename.errors.of('name')}
 						>
 							<Input
 								id="label-name"
 								name="name"
 								bind:value={draft}
-								aria-invalid={undefined !== errorOf('renombrar')}
+								aria-invalid={undefined !== rename.errors.of('name')}
+								oninput={() => rename.errors.clear('name')}
 							/>
 						</Field>
 						<div class="labels__buttons">
@@ -172,17 +183,21 @@
 		title="¿Eliminar {deleting.name}?"
 		body={deleteLabelText(deleting.name, deleting.contactCount)}
 	>
-		{#if errorOf('eliminar')}
-			<Notice tone="error">{errorOf('eliminar')}</Notice>
-		{/if}
+		<form
+			id="delete-label"
+			method="POST"
+			action="?/eliminar"
+			novalidate
+			use:enhance={remove.submit(submit)}
+		>
+			<FormBanner message={remove.errors.banner} />
+			<input type="hidden" name="key" value={deleting?.key} />
+		</form>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (isDeleteOpen = false)}>
 				Cancelar
 			</Button>
-			<form class="labels__delete-form" method="POST" action="?/eliminar" use:enhance={submit}>
-				<input type="hidden" name="key" value={deleting?.key} />
-				<Button type="submit" size="md">Eliminar</Button>
-			</form>
+			<Button type="submit" form="delete-label" size="md">Eliminar</Button>
 		{/snippet}
 	</Modal>
 {/if}
@@ -245,9 +260,5 @@
 
 	.labels__note {
 		margin-top: var(--space-6);
-	}
-
-	.labels__delete-form {
-		display: contents;
 	}
 </style>

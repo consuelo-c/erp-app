@@ -1,10 +1,11 @@
 <script lang="ts">
 	import type { SubmitFunction } from '@sveltejs/kit';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
@@ -14,6 +15,7 @@
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatInteger, matchesEveryWord } from '$lib/format';
 	import type { CountableProduct, SuggestedProduct } from '$lib/server/services/inventory';
 	import { moveThroughResults } from '../../pedidos/order-form';
@@ -130,7 +132,7 @@
 			countForm?.requestSubmit();
 			return false;
 		}
-		return countForm?.reportValidity() ?? false;
+		return true;
 	}
 
 	function askToSend() {
@@ -148,7 +150,24 @@
 		};
 	};
 
-	const errorMessage = $derived(form?.errors?.items || form?.message);
+	const refused = $derived.by(() => {
+		if (!form) {
+			return null;
+		}
+		const whole = form.errors?.items;
+		if (whole) {
+			return { message: whole, errors: {} };
+		}
+		const byField: Record<string, string> = {};
+		for (const [path, message] of Object.entries(form.errors ?? {})) {
+			const row = /^items\.(\d+)\./.exec(path);
+			const product = row ? untrack(() => typed)[Number(row[1])] : undefined;
+			byField[product ? `counted-${product.product_id}` : path] = message;
+		}
+		return { message: form.message, errors: byField };
+	});
+	const errors = createFormErrors(() => refused);
+	provideFormErrors(errors);
 </script>
 
 <svelte:window onkeydown={focusSearch} />
@@ -172,6 +191,7 @@
 				label="Contado"
 				id={fieldId}
 				hint={isTyped(product.product_id) ? difference(product) : undefined}
+				error={errors.of(fieldId)}
 			>
 				<Input
 					id={fieldId}
@@ -180,6 +200,7 @@
 					min="0"
 					step="1"
 					autocomplete="off"
+					aria-invalid={undefined !== errors.of(fieldId)}
 					bind:value={counted[product.product_id]}
 				/>
 			</Field>
@@ -208,7 +229,15 @@
 		Escribe el total de la empresa: lo que hay en bodega más lo que está en alquiler.
 	</Notice>
 
-	<form id="count" method="POST" action="?/enviar" bind:this={countForm} use:enhance={afterSave}>
+	<form
+		id="count"
+		method="POST"
+		action="?/enviar"
+		novalidate
+		bind:this={countForm}
+		use:enhance={withBannerScroll(afterSave)}
+	>
+		<FormBanner message={errors.banner} />
 		<input type="hidden" name="items" value={JSON.stringify(items)} />
 
 		<h2 class="section-title group">Sugeridos</h2>
@@ -277,9 +306,6 @@
 			: `Se ${1 === typed.length ? 'envía' : 'envían'} ${productCount}.`}
 		Los que dejes en blanco no se cuentan.
 	</p>
-	{#if errorMessage}
-		<div class="error"><Notice tone="error">{errorMessage}</Notice></div>
-	{/if}
 
 	<div class="screen__action">
 		<Button type="button" onclick={askToSend}>Enviar para aprobación</Button>
@@ -430,9 +456,5 @@
 
 	.send-note {
 		margin-top: var(--space-8);
-	}
-
-	.error {
-		margin-top: var(--space-5);
 	}
 </style>

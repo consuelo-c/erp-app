@@ -4,7 +4,8 @@
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import Select from '$lib/components/Select.svelte';
@@ -14,7 +15,9 @@
 
 	let { data, form }: PageProps = $props();
 
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 </script>
 
 <svelte:head>
@@ -28,10 +31,8 @@
 
 	<UnsavedChangesGuard form="login" />
 
-	<form id="login" class="form-stack" method="POST" use:enhance>
-		{#if form?.message}
-			<Notice tone="error">{form.message}</Notice>
-		{/if}
+	<form id="login" class="form-stack" method="POST" novalidate use:enhance={withBannerScroll()}>
+		<FormBanner message={errors.banner} />
 		<Field label="Usuario" id="username" error={errorOf('username')}>
 			<Input
 				id="username"

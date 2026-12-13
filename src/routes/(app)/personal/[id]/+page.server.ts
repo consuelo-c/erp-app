@@ -20,11 +20,17 @@ export const load: PageServerLoad = async ({ locals, platform, params }) => {
 
 type Service = (db: D1Database, input: unknown, actor: App.Locals['user']) => Promise<SaveResult>;
 
-async function submit({ locals, platform, request, params }: RequestEvent, service: Service) {
+async function submit(
+	{ locals, platform, request, params }: RequestEvent,
+	service: Service,
+	from?: 'end' | 'rehire'
+) {
 	const db = getDb(platform);
 	const values = Object.fromEntries(await request.formData());
 	const result = await service(db, { ...values, id: params.id }, locals.user);
-	return result.ok ? null : fail(400, { message: result.message, errors: result.errors, values });
+	return result.ok
+		? null
+		: fail(400, { message: result.message, errors: result.errors, values, from });
 }
 
 export const actions: Actions = {
@@ -34,11 +40,11 @@ export const actions: Actions = {
 	},
 	end: (event) => {
 		requireRole(event.locals.user, POLICIES.employees);
-		return submit(event, endEmployment);
+		return submit(event, endEmployment, 'end');
 	},
 	rehire: (event) => {
 		requireRole(event.locals.user, POLICIES.employees);
-		return submit(event, rehire);
+		return submit(event, rehire, 'rehire');
 	},
 	agregarNota: async (event) => {
 		requireRole(event.locals.user, POLICIES.employees);
