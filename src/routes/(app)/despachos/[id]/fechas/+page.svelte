@@ -8,7 +8,6 @@
 	import Field from '$lib/components/Field.svelte';
 	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
@@ -107,11 +106,6 @@
 				bind:minute={pickupTime.minute}
 				bind:period={pickupTime.period}
 			/>
-		{/if}
-
-		{#if form?.warning}
-			<Notice tone="warning">Se guardó. {form.warning}</Notice>
-			<Button href={backHref} variant="secondary">Volver al despacho</Button>
 		{/if}
 
 		<div class="screen__action">

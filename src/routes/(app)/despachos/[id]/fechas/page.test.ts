@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { createFixture, DRIVER, SALES } from '$lib/server/db/fixture';
 import type { OrderStatus } from '$lib/server/services/orders';
+import { GET } from '../detalle/+server';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -54,13 +55,39 @@ async function thrownBy(run: () => unknown): Promise<unknown> {
 	return null;
 }
 
-function eventOf(id: number, user: Actor = DRIVER) {
+function cookieJar() {
+	const jar = new Map<string, { value: string; path: string }>();
+	return {
+		get: (name: string) => jar.get(name)?.value,
+		set: (name: string, value: string, options: { path: string }) =>
+			jar.set(name, { value, path: options.path }),
+		delete: (name: string) => jar.delete(name),
+		pathOf: (name: string) => jar.get(name)?.path
+	};
+}
+
+let cookies: ReturnType<typeof cookieJar>;
+
+beforeEach(() => {
+	cookies = cookieJar();
+});
+
+function eventOf(id: number, user: Actor = DRIVER, search = '') {
 	return {
 		locals: { user },
 		params: { id: String(id) },
 		platform: { env: { DB: db } },
-		url: new URL(`http://localhost/despachos/${id}/fechas`)
+		cookies,
+		url: new URL(`http://localhost/despachos/${id}/fechas${search}`)
 	};
+}
+
+async function detailWarningOf(id: number): Promise<unknown> {
+	const response = await GET({
+		...eventOf(id),
+		url: new URL(`http://localhost/despachos/${id}/detalle`)
+	} as never);
+	return ((await response.json()) as { warning: unknown }).warning;
 }
 
 async function formOf(id: number): Promise<string> {
@@ -112,9 +139,9 @@ type Queryable = {
 	prepare: (sql: string) => { first: () => Promise<{ pickup: string; delivery: string }> };
 };
 
-function post(id: number, fields: Record<string, string>) {
+function post(id: number, fields: Record<string, string>, search = '') {
 	const request = { formData: async () => new URLSearchParams(fields) };
-	return actions.default({ ...eventOf(id), request } as never);
+	return actions.default({ ...eventOf(id, DRIVER, search), request } as never);
 }
 
 const UNCHANGED = {
@@ -131,9 +158,10 @@ const UNCHANGED = {
 test('saving converts the typed clock, marks the changed trip and goes back to the order', async () => {
 	const id = await newOrder();
 	const thrown = await thrownBy(() =>
-		post(id, { ...UNCHANGED, pickup_hour: '10', pickup_minute: '45' })
+		post(id, { ...UNCHANGED, pickup_hour: '10', pickup_minute: '45' }, '?fecha=2026-08-14')
 	);
-	expect(isRedirect(thrown)).toBe(true);
+	expect(isRedirect(thrown) && thrown.location).toBe(`/despachos/${id}?fecha=2026-08-14`);
+	expect(await detailWarningOf(id)).toBeNull();
 	const saved = await (db as unknown as Queryable)
 		.prepare('select pickup_attributes as pickup, delivery_attributes as delivery from orders')
 		.first();
@@ -147,7 +175,7 @@ test('saving without a change fails with «No cambiaste nada»', async () => {
 	expect(result).toMatchObject({ status: 400, data: { message: 'No cambiaste nada' } });
 });
 
-test('a save that leaves a product short stays on the form and shows the warning', async () => {
+test('a save that leaves a product short goes back to the order, whose detail shows the warning once', async () => {
 	const client = await fixture.contact({ full_name: 'Luz Marina Restrepo' });
 	const product = await fixture.product({ name: 'Silla Tiffany dorada', total_quantity: '100' });
 	const base = {
@@ -164,23 +192,26 @@ test('a save that leaves a product short stays on the form and shows the warning
 		delivery_date: '2026-09-14',
 		pickup_date: '2026-09-16'
 	});
-	const result = await post(second, {
-		delivery_date: '2026-08-14',
-		delivery_hour: '2',
-		delivery_minute: '00',
-		delivery_period: 'pm',
-		pickup_date: '2026-09-16',
-		pickup_hour: '9',
-		pickup_minute: '30',
-		pickup_period: 'am'
-	});
-	expect(result).toMatchObject({ warning: expect.stringContaining('Faltan') });
-	const body = withoutComments(
-		render(Page, {
-			props: { data: await load(eventOf(second) as never), form: result } as never
-		}).body
+	const thrown = await thrownBy(() =>
+		post(
+			second,
+			{
+				delivery_date: '2026-08-14',
+				delivery_hour: '2',
+				delivery_minute: '00',
+				delivery_period: 'pm',
+				pickup_date: '2026-09-16',
+				pickup_hour: '9',
+				pickup_minute: '30',
+				pickup_period: 'am'
+			},
+			'?fecha=2026-09-14'
+		)
 	);
-	expect(body).toContain('Faltan');
+	expect(isRedirect(thrown) && thrown.location).toBe(`/despachos/${second}?fecha=2026-09-14`);
+	expect(cookies.pathOf('reschedule_warning')).toBe(`/despachos/${second}`);
+	expect(await detailWarningOf(second)).toEqual(expect.stringContaining('Faltan 60 Silla Tiffany'));
+	expect(await detailWarningOf(second)).toBeNull();
 });
 
 test('a refusal shows the banner first, outlines «Entrega» and its clock, and offline shows through the banner', async () => {

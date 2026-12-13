@@ -22,6 +22,7 @@ vi.mock('$app/state', () => state);
 vi.mock('svelte/reactivity/window', () => ({ online: { current: true } }));
 
 const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };
+const NO_COOKIES = { get: () => undefined, delete: () => {} };
 const BALANCE_NOTE = 'Saldo pendiente. No impide entregar.';
 
 function lines(body: string): string[] {
@@ -78,15 +79,18 @@ async function detailAt(id: number, query = '', user: Actor = DRIVER): Promise<s
 	return detailWith(id, { query, user, form: null });
 }
 
+type DetailOptions = { query: string; user: Actor; form: object | null; warning?: string };
+
 async function detailWith(
 	id: number,
-	{ query, user, form }: { query: string; user: Actor; form: object | null }
+	{ query, user, form, warning }: DetailOptions
 ): Promise<string> {
 	state.page.url = new URL(`http://localhost/despachos/${id}${query}`);
 	const event = {
 		locals: { user },
 		params: { id: String(id) },
 		platform: { env: { DB: db } },
+		cookies: { get: () => warning, delete: () => {} },
 		url: state.page.url
 	};
 	const fetched: object = await (await GET(event as never)).json();
@@ -103,6 +107,16 @@ function moneyRows(rendered: string): string[] {
 		)
 	].map(([, style, label, amount]) => `${label} ${amount}${'strong' === style ? ' (strong)' : ''}`);
 }
+
+test('a reschedule’s shortage warning shows as a warning notice; the detail alone shows none', async () => {
+	const id = await newOrder();
+	expect(await detailAt(id)).not.toContain('Se guardó');
+	const warning = 'Faltan 5 Silla Tiffany dorada para esas fechas';
+	const warned = withoutComments(
+		await detailWith(id, { query: '', user: DRIVER, form: null, warning })
+	);
+	expect(warned).toMatch(/notice--warning[^>]*>\s*Se guardó\. Faltan 5 Silla Tiffany dorada/);
+});
 
 test('«Totales» lists the statement’s rows under «Transporte», as the staff detail does', async () => {
 	const id = await newOrder();
@@ -379,6 +393,7 @@ test('Ventas does not see «Cambiar fechas y horas»', async () => {
 		locals: { user: SALES },
 		params: { id: String(id) },
 		platform: { env: { DB: db } },
+		cookies: NO_COOKIES,
 		url: new URL('http://localhost/')
 	};
 	const fetched: object = await (await GET(event as never)).json();
@@ -393,6 +408,7 @@ test('without signal «Cambiar fechas y horas» is greyed with «Sin conexión.�
 			locals: { user: DRIVER },
 			params: { id: String(id) },
 			platform: { env: { DB: db } },
+			cookies: NO_COOKIES,
 			url: new URL('http://localhost/')
 		} as never)
 	).json();
@@ -437,6 +453,7 @@ test('without signal «Cobrar o devolver» reads «Sin conexión.»', async () =
 			locals: { user: DRIVER },
 			params: { id: String(id) },
 			platform: { env: { DB: db } },
+			cookies: NO_COOKIES,
 			url: new URL('http://localhost/')
 		} as never)
 	).json();
