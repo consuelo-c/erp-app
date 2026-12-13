@@ -7,7 +7,9 @@ import { movementStatements } from './cash';
 import { addNote } from './notes';
 import { endEmployment, updateEmployee } from './employees';
 import {
+	annulPayment,
 	getPayrollRun,
+	getRunTimeline,
 	getReceipt,
 	listPayrollRuns,
 	openWeek,
@@ -19,6 +21,7 @@ import {
 } from './payroll';
 import { updateHolidays } from './settings';
 import { saveEmployeePunch } from './timesheets';
+import { recordOffset } from './cash';
 
 const TODAY = '2026-10-17';
 const WEEK = '2026-10-12';
@@ -727,4 +730,111 @@ test("the slip carries the live PAYROLL movement's comprobante de egreso number"
 		receiptNumber: 1,
 		movementId: 1
 	});
+});
+
+async function paidRun(overrides: Record<string, string> = {}) {
+	const run = await savedRun();
+	await payRun(db, payForm(run, overrides), MANAGER);
+	return run;
+}
+
+const annulForm = (run: { id: number }, overrides: Record<string, string> = {}) => ({
+	liquidacion: String(run.id),
+	reason: 'Se pagó a otra cuenta',
+	...overrides
+});
+
+test("«Anular pago» writes the contrario with the payment's own fields, its nota, and sends the run back to DRAFT", async () => {
+	const run = await paidRun({
+		payment_method: 'TRANSFER',
+		bank_account: 'Nequi 300 123 4567',
+		movement_date: '2026-10-14'
+	});
+	expect(await annulPayment(db, annulForm(run), MANAGER)).toEqual({ ok: true, id: 2 });
+	const [payment, contrary] = database
+		.prepare('select * from cash_movements order by id')
+		.all() as Record<string, string | number | null>[];
+	expect(contrary).toMatchObject({
+		concept: 'PAYROLL',
+		payment_method: 'TRANSFER',
+		amount: run.netPay,
+		movement_date: '2026-10-14',
+		entity_type: 'PAYROLL_RUN',
+		entity_id: run.id,
+		reverses_id: payment.id
+	});
+	expect(JSON.parse(String(contrary.attributes))).toMatchObject({
+		bank_account: 'Nequi 300 123 4567'
+	});
+	expect(Number(payment.amount) + Number(contrary.amount)).toBe(0);
+	expect(database.prepare('select entity_type, entity_id, body from notes').all()).toEqual([
+		{ entity_type: 'CASH_MOVEMENT', entity_id: 2, body: 'Se pagó a otra cuenta' }
+	]);
+	expect(runRow().status).toBe('DRAFT');
+});
+
+test('«Anular pago» needs a reason, a PAID run and a manager or admin', async () => {
+	const run = await savedRun();
+	expect(await annulPayment(db, annulForm(run), MANAGER)).toMatchObject({ ok: false });
+	await payRun(db, payForm(run), MANAGER);
+	expect(await annulPayment(db, annulForm(run, { reason: '  ' }), MANAGER)).toMatchObject({
+		ok: false
+	});
+	const thrown = await annulPayment(db, annulForm(run), ana).catch((caught: unknown) => caught);
+	expect(isHttpError(thrown, 403)).toBe(true);
+	expect(runRow().status).toBe('PAID');
+	expect(movements()).toHaveLength(1);
+	await annulPayment(db, annulForm(run), MANAGER);
+	expect(await annulPayment(db, annulForm(run), MANAGER)).toMatchObject({ ok: false });
+	expect(movements()).toHaveLength(2);
+});
+
+test('an annulled run lifts both freezes and can be paid again, its slip showing the live comprobante', async () => {
+	const run = await paidRun();
+	const punch = {
+		employee_id: String(anaId),
+		work_date: '2026-10-14',
+		punch: 'morningIn',
+		hour: '7',
+		minute: '0',
+		period: 'am'
+	};
+	expect(await saveEmployeePunch(db, punch, MANAGER)).toMatchObject({ ok: false });
+	await annulPayment(db, annulForm(run), MANAGER);
+	expect(await saveEmployeePunch(db, punch, MANAGER)).toEqual({ ok: true });
+	expect((await open()).draft).toMatchObject({ status: 'DRAFT', payment: null });
+	const again = await openDraft();
+	await payRun(db, payForm({ id: run.id, netPay: again.netPay }), MANAGER);
+	const receipt = await getReceipt(db, { employeeId: anaId, week: WEEK }, MANAGER);
+	expect('payment' in receipt && receipt.payment).toMatchObject({
+		movementId: 3,
+		receiptNumber: 2
+	});
+});
+
+test('Caja refuses to offset a PAYROLL movement: it is annulled from its liquidación', async () => {
+	await paidRun();
+	const result = await recordOffset(
+		db,
+		{ reverses_id: '1', payment_method: 'CASH', movement_date: TODAY },
+		MANAGER
+	);
+	expect(result).toMatchObject({
+		ok: false,
+		message: 'Un pago de nómina se anula desde su liquidación'
+	});
+	expect(movements()).toHaveLength(1);
+});
+
+test("the run's Historial shows «Pago anulado» with the reason and both movements", async () => {
+	const run = await paidRun();
+	await annulPayment(db, annulForm(run), MANAGER);
+	const entries = (await getRunTimeline(db, run.id, MANAGER))!;
+	expect(entries.at(-1)).toMatchObject({
+		action: 'PAYMENT_ANNULLED',
+		reason: 'Se pagó a otra cuenta',
+		paymentId: 1,
+		reversalId: 2
+	});
+	expect(await getRunTimeline(db, 999, MANAGER)).toBeNull();
 });

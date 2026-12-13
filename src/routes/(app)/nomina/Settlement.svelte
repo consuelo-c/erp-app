@@ -6,6 +6,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
@@ -112,7 +113,19 @@
 	);
 
 	let isAddNoteOpen = $state(false);
+	let isAnnulOpen = $state(false);
+	let annulReason = $state('');
 	const hasRun = $derived(null !== (draft?.runId ?? null));
+
+	const closeAnnul: SubmitFunction = () => {
+		return async ({ result, update }) => {
+			if ('success' === result.type) {
+				isAnnulOpen = false;
+				annulReason = '';
+			}
+			await update({ reset: false });
+		};
+	};
 
 	const keepValues: SubmitFunction = () => {
 		return async ({ update }) => {
@@ -146,10 +159,21 @@
 								}
 							: false,
 						hasRun && {
+							label: 'Historial',
+							icon: 'file',
+							href: resolve('/(app)/nomina/[id]/historial', { id: String(draft?.runId) })
+						},
+						hasRun && {
 							label: 'Agregar nota',
 							icon: 'sticky-note',
 							onclick: () => (isAddNoteOpen = true)
-						}
+						},
+						undefined !== draft?.payment &&
+							null !== draft.payment && {
+								label: 'Anular pago',
+								icon: 'ban',
+								onclick: () => (isAnnulOpen = true)
+							}
 					]}
 				/>
 			{/snippet}
@@ -405,7 +429,50 @@
 	{/if}
 </Screen>
 
+{#if draft?.payment && null !== draft.runId}
+	<Modal
+		bind:open={isAnnulOpen}
+		title="Anular pago"
+		body="Se registra el movimiento contrario en Caja y la liquidación vuelve a borrador, para corregirla y pagarla de nuevo."
+	>
+		<form id="annul" method="POST" action="?/anularPago" use:enhance={closeAnnul}>
+			<input type="hidden" name="id" value={draft.runId} />
+			<Field label="Motivo" id="annul-reason" error={form?.annulMessage}>
+				<textarea
+					class="payroll__reason"
+					id="annul-reason"
+					name="reason"
+					rows="3"
+					aria-invalid={form?.annulMessage ? 'true' : undefined}
+					required
+					bind:value={annulReason}></textarea>
+			</Field>
+		</form>
+		{#snippet actions()}
+			<Button type="button" variant="secondary" onclick={() => (isAnnulOpen = false)}>
+				Volver
+			</Button>
+			<Button type="submit" form="annul" size="md" disabled={'' === annulReason.trim()}>
+				Anular pago
+			</Button>
+		{/snippet}
+	</Modal>
+{/if}
+
 <style>
+	.payroll__reason {
+		box-sizing: border-box;
+		width: 100%;
+		padding: var(--space-6) var(--space-7);
+		margin: 0;
+		font: var(--type-input);
+		color: var(--text-body);
+		resize: vertical;
+		background: var(--surface-card);
+		border: var(--border-w) solid var(--border-default);
+		border-radius: var(--radius-input);
+	}
+
 	.payroll__selector {
 		margin-bottom: var(--section-gap);
 	}

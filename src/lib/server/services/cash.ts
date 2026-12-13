@@ -573,7 +573,12 @@ async function findPaymentMovements(db: D1Database, id: number): Promise<Origina
 	return results;
 }
 
+const PAYROLL_OFFSET_REFUSAL = 'Un pago de nómina se anula desde su liquidación';
+
 function paymentOffsetRefusal(payment: OriginalRow[]): string | null {
+	if (payment.some(({ concept }) => 'PAYROLL' === concept)) {
+		return PAYROLL_OFFSET_REFUSAL;
+	}
 	return offsetRefusal({
 		isOffset: payment.some((movement) => null !== movement.reverses_id),
 		isCorrected: payment.some((movement) => null !== movement.corrected_by)
@@ -662,7 +667,7 @@ const RETENTION_LOCK =
 	'Se retuvo de lo que el pedido ya tenía, junto con su devolución: solo cambian la descripción y el nombre, para que el par siga sumando cero. Para corregirlo, registra el movimiento contrario.';
 
 const PAYROLL_LOCK =
-	'Un pago de nómina conserva el valor de su liquidación: para cambiarlo, registra el movimiento contrario.';
+	'Un pago de nómina conserva el valor y la fecha de su liquidación: para cambiarlos, usa «Anular pago» en la liquidación.';
 const HANDED_OVER_LOCK =
 	'Ya pasó por una entrega o un cuadre del efectivo por entregar: solo cambian la descripción y el nombre. Para corregirlo, registra el movimiento contrario.';
 const RECEIVABLE_LOCK =
@@ -686,8 +691,7 @@ async function readEditLimits(db: D1Database, movement: MovementDetail): Promise
 	if (null !== everyFieldReason) {
 		return { locked: everyFieldLocked(everyFieldReason), ...limits };
 	}
-	const amountReason = fixedAmountLock(movement);
-	return { locked: null === amountReason ? {} : { amount: amountReason }, ...limits };
+	return { locked: fixedValuesLock(movement), ...limits };
 }
 
 function handedOverLock(
@@ -721,13 +725,11 @@ function everyFieldLocked(reason: string): LockedFields {
 	return { movement_date: reason, payment_method: reason, amount: reason };
 }
 
-function fixedAmountLock(
-	movement: Pick<MovementDetail, 'concept' | 'receivableId'>
-): string | null {
+function fixedValuesLock(movement: Pick<MovementDetail, 'concept' | 'receivableId'>): LockedFields {
 	if ('PAYROLL' === movement.concept) {
-		return PAYROLL_LOCK;
+		return { amount: PAYROLL_LOCK, movement_date: PAYROLL_LOCK };
 	}
-	return null === movement.receivableId ? null : RECEIVABLE_LOCK;
+	return null === movement.receivableId ? {} : { amount: RECEIVABLE_LOCK };
 }
 
 function offsetPairLock(movement: Pick<MovementDetail, 'reverses' | 'reversedBy'>): string | null {
@@ -1268,10 +1270,13 @@ function printRefusal({ concept }: Pick<MovementDetail, 'concept'>): string | nu
 }
 
 function movementAllows(movement: MovementDetail, actor: Actor): MovementScreen['allows'] {
-	const offset = offsetRefusal({
-		isOffset: null !== movement.reverses,
-		isCorrected: null !== movement.reversedBy
-	});
+	const offset =
+		'PAYROLL' === movement.concept
+			? PAYROLL_OFFSET_REFUSAL
+			: offsetRefusal({
+					isOffset: null !== movement.reverses,
+					isCorrected: null !== movement.reversedBy
+				});
 	return {
 		edit: refusedFor(actor, POLICIES.editsMovements, null),
 		offset: refusedFor(actor, POLICIES.managesCash, offset),
