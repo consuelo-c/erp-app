@@ -1,13 +1,9 @@
 import { z } from 'zod';
 import { TRANSPORTER } from '$lib/contact-labels';
-import { splitCollected } from '$lib/collected';
-import { addDays, getTodaysDate } from '$lib/datetime';
-import { formatBalance } from '$lib/format';
-import { parsePesos } from '$lib/payroll';
+import { addDays } from '$lib/datetime';
+import { orderPaymentTarget, paymentOffer } from '$lib/payment-offer';
 import {
 	clientLockedMessage,
-	DAMAGE_CHARGE_SOURCES,
-	FEE_SOURCES,
 	finishedRefusal,
 	incidentRefusal,
 	isCancelledOnItsWay,
@@ -16,17 +12,13 @@ import {
 	settleTripTime,
 	isLegalTransition,
 	isOtherProduct,
-	isOrderInflow,
 	OPERATIONAL_STATUSES,
-	ORDER_PAYMENT_CONCEPTS,
-	RETAINED_FROM_DEPOSIT,
-	type FeeSource,
-	type OrderPaymentConcept
+	RETAINED_FROM_DEPOSIT
 } from '$lib/orders';
 import { ORDER_STATUS_LABELS } from '$lib/labels';
 import { transportedByOf } from '$lib/quotes';
-import { hasCashTab, holdsAnyRole, POLICIES, type Role } from '$lib/roles';
-import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
+import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
+import { refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate, type Row } from '../audit';
 import { describeOrderEdit, type OrderChange } from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
@@ -41,35 +33,18 @@ import {
 	type Clause
 } from '../query';
 import { filterTimelineForActor } from '../timeline';
-import {
-	isRetentionPair,
-	movementStatements,
-	PAYMENT_METHODS,
-	recordLinkedMovement,
-	type CashConcept,
-	type LinkedMovement,
-	type PaymentMethod
-} from './cash';
+import { isRetentionPair, type CashConcept, type PaymentMethod } from './cash';
 import {
 	BALANCE_DUE_SQL,
-	billedPaymentMessage,
 	buildMoneyStatement,
 	issueRefusal,
 	readMoneyFiguresOf,
-	readMoneyStatement,
-	type MoneySource,
 	type MoneyStatement
 } from './order-money';
 import { queryAvailability, type Availability } from './inventory';
 import { firstNoteStatements, hasNotesSql, noteStatements, readNotesOf, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
-import {
-	findBannedClients,
-	listTransporters,
-	readBankAccount,
-	searchClause,
-	type Transporter
-} from './contacts';
+import { findBannedClients, listTransporters, searchClause, type Transporter } from './contacts';
 import {
 	blankable,
 	clientAttributesSchema,
@@ -611,8 +586,6 @@ export type OrderAllows = {
 	extend: string | null;
 	cancel: string | null;
 	payment: string | null;
-	collect: string | null;
-	refund: string | null;
 	receivable: string | null;
 	despachos: string | null;
 	clientLink: string | null;
@@ -660,12 +633,8 @@ function cancelRefusal(actor: Actor, order: Order): string | null {
 }
 
 function paymentRefusal(actor: Actor, order: OrderDetailParts): string | null {
-	const isOffered = 0 < offeredPaymentConcepts(order, actor).length;
-	return refusedFor(
-		actor,
-		POLICIES.orders,
-		isOffered ? null : order.money.concepts.INSTALLMENT.refusal
-	);
+	const offer = paymentOffer(actor, orderPaymentTarget(order));
+	return offer.ok ? null : offer.message;
 }
 
 function despachosRefusal(order: Pick<Order, 'status'> & { cancellation: Cancellation | null }) {
@@ -680,8 +649,6 @@ function allowsFor(actor: Actor, order: OrderDetailParts): OrderAllows {
 		extend: extendRefusal(actor, order),
 		cancel: cancelRefusal(actor, order),
 		payment: paymentRefusal(actor, order),
-		collect: collectRefusal(order, actor),
-		refund: refundRefusal(order, actor),
 		receivable: refusedFor(actor, POLICIES.receivables, issueRefusal(order)),
 		despachos: despachosRefusal(order),
 		clientLink: refusedFor(actor, POLICIES.orders, null)
@@ -1674,508 +1641,12 @@ export async function getOrderPrintout(
 	return { order: { ...order, delivery, pickup }, company };
 }
 
-const paymentInputSchema = z.object({
-	order_id: orderIdSchema,
-	concept: z.enum(ORDER_PAYMENT_CONCEPTS, 'Escoge el concepto'),
-	payment_method: z.enum(PAYMENT_METHODS, 'Escoge el método').optional(),
-	amount: z.string().default(''),
-	trip: z.enum(['DELIVERY', 'PICKUP']).optional(),
-	fee_source: z.enum(FEE_SOURCES).optional(),
-	payee: blankable,
-	description: blankable
-});
-
-type PaymentInput = z.output<typeof paymentInputSchema>;
-
-type TripCarrier = { trip: TripKind; carrier: Carrier };
-
-function carriersOf(order: Order): TripCarrier[] {
-	const trips: [TripKind, Carrier | null][] = [
-		['DELIVERY', order.delivery.carrier],
-		['PICKUP', order.pickup.carrier]
-	];
-	const carriers = trips.flatMap(([trip, carrier]) =>
-		null === carrier ? [] : [{ trip, carrier }]
-	);
-	return carriers.filter(
-		(entry, index) => index === carriers.findIndex((other) => other.carrier.id === entry.carrier.id)
-	);
-}
-
-function payeeOf(order: Order, payment: PaymentInput): string | Refusal {
-	if ('CARRIER_PAYMENT' !== payment.concept) {
-		return order.client.name;
-	}
-	const carriers = carriersOf(order);
-	if (0 === carriers.length) {
-		return messageRefusal('Este pedido no tiene transportador.');
-	}
-	const chosen =
-		1 === carriers.length ? carriers[0] : carriers.find((entry) => entry.trip === payment.trip);
-	if (undefined === chosen) {
-		return refusal('trip', 'Escoge a cuál transportador');
-	}
-	return payment.payee ?? chosen.carrier.name;
-}
-
-type Retention = { concept: CashConcept; available: number; message: string };
-
-const RETAINED_BY: Record<'INSTALLMENTS' | 'DEPOSIT', CashConcept> = {
-	INSTALLMENTS: 'INSTALLMENT_REFUND',
-	DEPOSIT: 'DEPOSIT_REFUND'
-};
-
-function retentionFrom(source: 'INSTALLMENTS' | 'DEPOSIT', side: MoneySource): Retention {
-	return { concept: RETAINED_BY[source], available: side.cap, message: side.message };
-}
-
-function feeRetention(
-	money: MoneyStatement,
-	source: FeeSource | undefined
-): Retention | undefined | Refusal {
-	const fee = money.concepts.CANCELLATION_FEE;
-	if (null !== fee.refusal) {
-		return messageRefusal(fee.refusal);
-	}
-	if (undefined === source) {
-		return refusal('fee_source', 'Escoge de dónde sale el cargo');
-	}
-	return 'NEW' === source ? undefined : retentionFrom(source, fee.sources[source]);
-}
-
-function damageRetention(
-	money: MoneyStatement,
-	payment: PaymentInput
-): Retention | undefined | Refusal {
-	const charge = money.concepts.DAMAGE_CHARGE;
-	if (null !== charge.refusal) {
-		return messageRefusal(charge.refusal);
-	}
-	if (null === payment.description) {
-		return refusal('description', 'Escribe qué se cobra');
-	}
-	const source = DAMAGE_CHARGE_SOURCES.find((each) => each === payment.fee_source);
-	if (undefined === source) {
-		return refusal('fee_source', 'Escoge de dónde sale el cobro');
-	}
-	return 'NEW' === source ? undefined : retentionFrom(source, charge.sources[source]);
-}
-
-function isRetainedFromDeposit(payment: PaymentInput): boolean {
-	return 'DAMAGE_CHARGE' === payment.concept && 'DEPOSIT' === payment.fee_source;
-}
-
-function withRetainedMethod(input: unknown, payment: PaymentInput): unknown {
-	if (!isRetainedFromDeposit(payment)) {
-		return input;
-	}
-	return { ...(input as object), payment_method: 'OTHER', other_method: RETAINED_FROM_DEPOSIT };
-}
-
-export async function recordOrderPayment(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<SaveResult<{ id: number }>> {
-	requireRole(actor, POLICIES.recordsPayments);
-	const parsed = paymentInputSchema.safeParse(input);
-	if (!parsed.success) {
-		return invalid(parsed.error);
-	}
-	const { concept } = parsed.data;
-	const isOfficeEntry = hasAnyRole(actor, officeRolesFor(concept));
-	if (!isOfficeEntry) {
-		requireRole(actor, roadRolesFor(concept));
-	}
-	const found = await findPaidOrder(db, parsed.data.order_id);
-	if (null === found) {
-		return messageRefusal('Ese pedido no existe.');
-	}
-	const { order, money } = found;
-	const refused = isOfficeEntry ? null : driverRefusal(order, money, parsed.data);
-	if (null !== refused) {
-		return refused;
-	}
-	const link = linkOf(order, money, { form: input, payment: parsed.data });
-	return 'ok' in link ? link : recordLinkedMovement(db, link, actor);
-}
-
-async function findPaidOrder(
-	db: D1Database,
-	orderId: number
-): Promise<{ order: Order; money: MoneyStatement } | null> {
-	const [row, money] = await Promise.all([findRow(db, orderId), readMoneyStatement(db, orderId)]);
-	return null === row || null === money ? null : { order: toOrder(row), money };
-}
-
-function officeRolesFor(concept: OrderPaymentConcept): readonly Role[] {
-	if ('DEPOSIT_REFUND' === concept) {
-		return POLICIES.refundsDeposits;
-	}
-	const isSalesConcept = isOrderInflow(concept) && 'CANCELLATION_FEE' !== concept;
-	return isSalesConcept ? POLICIES.orders : POLICIES.paysOut;
-}
-
-function roadRolesFor(concept: OrderPaymentConcept): readonly Role[] {
-	return DRIVER_CONCEPTS.includes(concept) ? POLICIES.driverPayments : officeRolesFor(concept);
-}
-
-const DRIVER_CONCEPTS: readonly OrderPaymentConcept[] = [
-	'INSTALLMENT',
-	'SECURITY_DEPOSIT',
-	'DEPOSIT_REFUND',
-	'DAMAGE_CHARGE'
-];
-
-const ON_THE_ROAD: readonly OrderStatus[] = ['OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP'];
-
-const OFF_THE_ROAD_REFUSAL =
-	'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.';
-
-const DRIVER_METHODS: readonly PaymentMethod[] = ['CASH', 'TRANSFER'];
-
-type PaymentState = Pick<Order, 'status' | 'receivableId'>;
-
-function onTheRoadConcepts(
-	order: PaymentState,
-	{ concepts }: MoneyStatement
-): Partial<Record<OrderPaymentConcept, boolean>> {
-	const isCollecting = null === order.receivableId && ON_THE_ROAD.includes(order.status);
-	const isRefundable = 'OUT_FOR_PICKUP' === order.status && 0 < concepts.DEPOSIT_REFUND.pending;
-	return {
-		INSTALLMENT: isCollecting && null === concepts.INSTALLMENT.refusal,
-		SECURITY_DEPOSIT: isCollecting && 0 < concepts.SECURITY_DEPOSIT.pending,
-		DEPOSIT_REFUND: isCollecting && isRefundable,
-		DAMAGE_CHARGE: isCollecting && null === concepts.DAMAGE_CHARGE.refusal
-	};
-}
-
-function driverRefusal(
-	order: PaymentState,
-	money: MoneyStatement,
-	payment: PaymentInput
-): Refusal | null {
-	if (!isRetainedFromDeposit(payment) && !isDriverMethod(payment.payment_method)) {
-		return refusal('payment_method', 'Escoge «Efectivo» o «Transferencia»');
-	}
-	if (null !== order.receivableId) {
-		return messageRefusal(billedPaymentMessage(order.receivableId));
-	}
-	if (!ON_THE_ROAD.includes(order.status)) {
-		return messageRefusal(OFF_THE_ROAD_REFUSAL);
-	}
-	if ('DEPOSIT_REFUND' === payment.concept) {
-		return driverRefundRefusal(order, money.concepts.DEPOSIT_REFUND.pending);
-	}
-	if (onTheRoadConcepts(order, money)[payment.concept]) {
-		return null;
-	}
-	return messageRefusal(money.concepts[payment.concept].refusal ?? 'El depósito ya está completo.');
-}
-
-function isDriverMethod(method: PaymentMethod | undefined): boolean {
-	return undefined !== method && DRIVER_METHODS.includes(method);
-}
-
-function driverRefundRefusal(order: PaymentState, depositHeld: number): Refusal | null {
-	if ('OUT_FOR_PICKUP' !== order.status) {
-		return messageRefusal('El depósito se devuelve en la recogida.');
-	}
-	if (depositHeld <= 0) {
-		return messageRefusal('Este pedido no tiene depósito para devolver.');
-	}
-	return null;
-}
-
-function linkOf(
-	order: Order,
-	money: MoneyStatement,
-	{ form, payment }: { form: unknown; payment: PaymentInput }
-): LinkedMovement | Refusal {
-	const { concept } = payment;
-	const refused = statementRefusal(money, payment);
-	if (null !== refused) {
-		return refused;
-	}
-	const retention = retentionOf(money, payment);
-	if (undefined !== retention && 'ok' in retention) {
-		return retention;
-	}
-	const payee = payeeOf(order, payment);
-	if ('string' !== typeof payee) {
-		return payee;
-	}
-	const description = 'DAMAGE_CHARGE' === concept ? (payment.description ?? undefined) : undefined;
-	return {
-		form: withRetainedMethod(form, payment),
-		concept,
-		entityType: 'ORDER',
-		entityId: order.id,
-		payee,
-		description,
-		retention
-	};
-}
-
-function statementRefusal(money: MoneyStatement, payment: PaymentInput): Refusal | null {
-	const installmentRefusal = money.concepts.INSTALLMENT.refusal;
-	if ('INSTALLMENT' === payment.concept && null !== installmentRefusal) {
-		return messageRefusal(installmentRefusal);
-	}
-	if (isDepositReturnOverHeld(money, payment)) {
-		return refusal('amount', money.concepts.DEPOSIT_REFUND.overLimitMessage);
-	}
-	return null;
-}
-
-function isDepositReturnOverHeld(money: MoneyStatement, payment: PaymentInput): boolean {
-	if ('DEPOSIT_REFUND' !== payment.concept) {
-		return false;
-	}
-	return parsePesos(payment.amount) > money.concepts.DEPOSIT_REFUND.limit;
-}
-
-function retentionOf(
-	money: MoneyStatement,
-	payment: PaymentInput
-): Retention | undefined | Refusal {
-	if ('CANCELLATION_FEE' === payment.concept) {
-		return feeRetention(money, payment.fee_source);
-	}
-	return 'DAMAGE_CHARGE' === payment.concept ? damageRetention(money, payment) : undefined;
-}
-
-export function offeredPaymentConcepts(
-	order: OrderDetailParts,
-	actor: Actor
-): OrderPaymentConcept[] {
-	const isOffice = hasAnyRole(actor, POLICIES.orders);
-	const canPayOut = hasAnyRole(actor, POLICIES.paysOut);
-	const { concepts } = order.money;
-	const offered: Record<OrderPaymentConcept, boolean> = {
-		INSTALLMENT: isOffice && null === concepts.INSTALLMENT.refusal,
-		SECURITY_DEPOSIT: isOffice && 0 < concepts.SECURITY_DEPOSIT.pending,
-		INSTALLMENT_REFUND: canPayOut,
-		DEPOSIT_REFUND:
-			hasAnyRole(actor, POLICIES.refundsDeposits) && 0 < concepts.DEPOSIT_REFUND.pending,
-		CARRIER_PAYMENT: canPayOut && 0 < carriersOf(order).length,
-		CANCELLATION_FEE: canPayOut && 'CANCELLED' === order.status,
-		DAMAGE_CHARGE: isOffice && null === concepts.DAMAGE_CHARGE.refusal
-	};
-	return ORDER_PAYMENT_CONCEPTS.filter((concept) => offered[concept]);
-}
-
-export type DespachosPaymentEntry = {
-	concepts: OrderPaymentConcept[];
-	methods: readonly PaymentMethod[];
-	methodHints: Partial<Record<PaymentMethod, string>>;
-};
-
-const CASH_TAB_HINT =
-	'El efectivo queda en tu cuenta de «Efectivo por entregar» hasta que lo entregues en la oficina.';
-
-function canRecordOnTheRoad(actor: Actor, concept: OrderPaymentConcept): boolean {
-	return hasAnyRole(actor, officeRolesFor(concept)) || hasAnyRole(actor, POLICIES.driverPayments);
-}
-
-export function getDespachosPaymentEntry(order: OrderDetail, actor: Actor): DespachosPaymentEntry {
-	const onTheRoad = onTheRoadConcepts(order, order.money);
-	const concepts = DRIVER_CONCEPTS.filter(
-		(concept) => true === onTheRoad[concept] && canRecordOnTheRoad(actor, concept)
-	);
-	return {
-		concepts,
-		methods: DRIVER_METHODS,
-		methodHints: hasCashTab(actor.roles) ? { CASH: CASH_TAB_HINT } : {}
-	};
-}
-
-const COLLECTORS: readonly Role[] = [...POLICIES.orders, ...POLICIES.driverPayments];
-const REFUNDERS: readonly Role[] = [...POLICIES.refundsDeposits, ...POLICIES.driverPayments];
-
-function collectStateRefusal(order: PaymentState & { money: MoneyStatement }): string | null {
-	if (null !== order.receivableId) {
-		return billedPaymentMessage(order.receivableId);
-	}
-	if (!ON_THE_ROAD.includes(order.status)) {
-		return OFF_THE_ROAD_REFUSAL;
-	}
-	return 0 < order.money.toCollect ? null : 'No hay nada por cobrar.';
-}
-
-function refundStateRefusal(order: PaymentState & { money: MoneyStatement }): string | null {
-	if (null !== order.receivableId) {
-		return billedPaymentMessage(order.receivableId);
-	}
-	if ('OUT_FOR_PICKUP' !== order.status) {
-		return 'Se registra solo con el pedido en ruta de recogida.';
-	}
-	return 0 < order.money.depositToReturn ? null : 'No hay depósito por devolver.';
-}
-
-function collectRefusal(
-	order: PaymentState & { money: MoneyStatement },
-	actor: Actor
-): string | null {
-	return refusedFor(actor, COLLECTORS, collectStateRefusal(order));
-}
-
-function refundRefusal(
-	order: PaymentState & { money: MoneyStatement },
-	actor: Actor
-): string | null {
-	return refusedFor(actor, REFUNDERS, refundStateRefusal(order));
-}
-
-const collectedInputSchema = z.object({
-	order_id: orderIdSchema,
-	amount: z.string().default(''),
-	payment_method: z.enum(DRIVER_METHODS, 'Escoge «Efectivo» o «Transferencia»'),
-	notes: blankable
-});
-
-type CollectedMovement = {
-	concept: 'INSTALLMENT' | 'SECURITY_DEPOSIT' | 'DEPOSIT_REFUND';
-	amount: number;
-};
-
-async function writeCollected(
-	db: D1Database,
-	{ order, method, note }: { order: Order; method: PaymentMethod; note: string | null },
-	{ movements, actor }: { movements: CollectedMovement[]; actor: Actor }
-): Promise<SaveResult<{ id: number }>> {
-	const written = movements.filter(({ amount }) => 0 !== amount);
-	const statements = written.flatMap((movement, index) => [
-		...movementStatements(db, actor, {
-			...movement,
-			payment_method: method,
-			movement_date: getTodaysDate(),
-			entity_type: 'ORDER',
-			entity_id: order.id,
-			payee: order.client.name,
-			attributes: {}
-		}),
-		...(0 === index ? firstNoteStatements(db, { subject: 'CASH_MOVEMENT', text: note }, actor) : [])
-	]);
-	const results = await db.batch(statements);
-	return { ok: true, id: results[0].meta.last_row_id };
-}
-
-type CollectedRead =
-	| {
-			ok: true;
-			order: Order;
-			money: MoneyStatement;
-			amount: number;
-			method: PaymentMethod;
-			note: string | null;
-	  }
-	| Refusal;
-
-type CollectedGuard = {
-	actor: Actor;
-	roles: readonly Role[];
-	refusalOf: (order: Order & { money: MoneyStatement }) => string | null;
-};
-
-async function readCollected(
-	db: D1Database,
-	input: unknown,
-	{ actor, roles, refusalOf }: CollectedGuard
-): Promise<CollectedRead> {
-	requireRole(actor, roles);
-	const parsed = collectedInputSchema.safeParse(input);
-	if (!parsed.success) {
-		return invalid(parsed.error);
-	}
-	const { amount: typed, payment_method: method, notes: note } = parsed.data;
-	const found = await findPaidOrder(db, parsed.data.order_id);
-	if (null === found) {
-		return messageRefusal('Ese pedido no existe.');
-	}
-	const refused = refusalOf({ ...found.order, money: found.money });
-	if (null !== refused) {
-		return messageRefusal(refused);
-	}
-	const amount = parsePesos(typed);
-	return 0 < amount
-		? { ok: true, ...found, amount, method, note }
-		: refusal('amount', 'Escribe un valor mayor que cero');
-}
-
-export async function recordCollected(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<SaveResult<{ id: number }>> {
-	requireRole(actor, POLICIES.recordsPayments);
-	const read = await readCollected(db, input, {
-		actor,
-		roles: COLLECTORS,
-		refusalOf: (order) => collectStateRefusal(order)
-	});
-	if (!read.ok) {
-		return read;
-	}
-	const { order, money, amount } = read;
-	if (amount > money.toCollect) {
-		return refusal('amount', `Supera lo que hay por cobrar (${formatBalance(money.toCollect)}).`);
-	}
-	const split = splitCollected(amount, {
-		installment: money.concepts.INSTALLMENT.pending,
-		deposit: money.toCollect - money.concepts.INSTALLMENT.pending
-	});
-	const movements: CollectedMovement[] = [
-		{ concept: 'INSTALLMENT', amount: split.installment },
-		{ concept: 'SECURITY_DEPOSIT', amount: split.deposit }
-	];
-	return writeCollected(db, { order, method: read.method, note: read.note }, { movements, actor });
-}
-
-export async function recordDepositRefund(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<SaveResult<{ id: number }>> {
-	requireRole(actor, POLICIES.recordsPayments);
-	const read = await readCollected(db, input, {
-		actor,
-		roles: REFUNDERS,
-		refusalOf: (order) => refundStateRefusal(order)
-	});
-	if (!read.ok) {
-		return read;
-	}
-	const { order, money, amount } = read;
-	if (amount > money.depositToReturn) {
-		return refusal('amount', money.concepts.DEPOSIT_REFUND.overLimitMessage);
-	}
-	const movements: CollectedMovement[] = [{ concept: 'DEPOSIT_REFUND', amount: -amount }];
-	return writeCollected(db, { order, method: read.method, note: read.note }, { movements, actor });
-}
-
 export type DespachosAllows = {
 	status: string | null;
 	reschedule: string | null;
 	payment: string | null;
-	collect: string | null;
-	refund: string | null;
 	incident: string | null;
 };
-
-function despachosPaymentRefusal(order: OrderDetail, actor: Actor): string | null {
-	if (0 < getDespachosPaymentEntry(order, actor).concepts.length) {
-		return null;
-	}
-	return refusedFor(actor, POLICIES.recordsPayments, paymentStateReason(order));
-}
-
-function paymentStateReason(order: OrderDetail): string {
-	if (null !== order.receivableId) {
-		return billedPaymentMessage(order.receivableId);
-	}
-	return ON_THE_ROAD.includes(order.status) ? 'No hay nada por cobrar.' : OFF_THE_ROAD_REFUSAL;
-}
 
 export function getDespachosAllows(order: OrderDetail, actor: Actor): DespachosAllows {
 	return {
@@ -2185,45 +1656,9 @@ export function getDespachosAllows(order: OrderDetail, actor: Actor): DespachosA
 			POLICIES.reschedulesTrips,
 			rescheduleStateRefusal(order.status, actor.roles)
 		),
-		payment: despachosPaymentRefusal(order, actor),
-		collect: collectRefusal(order, actor),
-		refund: refundRefusal(order, actor),
+		payment: paymentRefusal(actor, order),
 		incident: incidentRefusal(order)
 	};
-}
-
-export type PayableCarrier = { trip: TripKind; name: string; bankAccount: string | null };
-
-export type PaymentOptions = { clientBankAccount: string | null; carriers: PayableCarrier[] };
-
-export async function getPaymentOptions(
-	db: D1Database,
-	order: Order,
-	actor: Actor | null
-): Promise<PaymentOptions> {
-	requireRole(actor, POLICIES.recordsPayments);
-	const carriers = carriersOf(order);
-	const [clientBankAccount, ...accounts] = await Promise.all(
-		[order.clientId, ...carriers.map((entry) => entry.carrier.id)].map((id) =>
-			findBankAccount(db, id)
-		)
-	);
-	return {
-		clientBankAccount,
-		carriers: carriers.map(({ trip, carrier }, index) => ({
-			trip,
-			name: carrier.name,
-			bankAccount: accounts[index]
-		}))
-	};
-}
-
-async function findBankAccount(db: D1Database, contactId: number): Promise<string | null> {
-	const row = await db
-		.prepare('select attributes from contacts where id = ?')
-		.bind(contactId)
-		.first<{ attributes: string }>();
-	return null === row ? null : readBankAccount(row.attributes);
 }
 
 export type OrderFormOptions = {

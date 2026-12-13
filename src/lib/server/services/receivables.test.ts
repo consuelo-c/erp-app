@@ -473,7 +473,7 @@ test("an offset of the payment's movement on an order reopens the cuenta's balan
 	const offset = { reverses_id: String(payment), payment_method: 'CASH' };
 	await recordOffset(db, { ...offset, movement_date: '2026-11-01' }, MANAGER);
 	expect((await detailOf(id)).balance).toBe(1260000);
-	await fixture.payment(first, { concept: 'INSTALLMENT_REFUND', amount: '40.000' });
+	await fixture.paymentAs(first, MANAGER, { concept: 'INSTALLMENT_REFUND', amount: '40.000' });
 	expect((await detailOf(id)).balance).toBe(1300000);
 });
 
@@ -489,9 +489,9 @@ test('deposits and carrier payments stay out of the balance and the payments', a
 		{ deposit_amount: 200000 },
 		{ delivery_attributes: delivery }
 	);
-	await fixture.payment(first, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
-	await fixture.payment(first, { concept: 'DEPOSIT_REFUND', amount: '200.000' });
-	await fixture.payment(second, { concept: 'CARRIER_PAYMENT', amount: '50.000' });
+	await fixture.paymentAs(first, MANAGER, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	await fixture.paymentAs(first, MANAGER, { concept: 'DEPOSIT_REFUND', amount: '200.000' });
+	await fixture.paymentAs(second, MANAGER, { concept: 'CARRIER_PAYMENT', amount: '50.000' });
 	expect(await detailOf(id)).toMatchObject({ paid: 0, balance: 1360000, payments: [] });
 });
 

@@ -14,7 +14,6 @@ import {
 	getOrderChange,
 	getOrderDetail,
 	getOrderRequote,
-	recordOrderPayment,
 	updateOrder
 } from '../services/orders';
 import {
@@ -745,7 +744,6 @@ test('an entrega that carried deposits, before one envelope per person, gives it
 		order_items: [line]
 	});
 	const collected = {
-		order_id: String(orderId),
 		payment_method: 'CASH',
 		movement_date: '2026-11-20'
 	};
@@ -753,7 +751,9 @@ test('an entrega that carried deposits, before one envelope per person, gives it
 		['INSTALLMENT', '680.000'],
 		['SECURITY_DEPOSIT', '300.000']
 	]) {
-		expect(await recordOrderPayment(db, { ...collected, concept, amount }, driver)).toMatchObject({
+		expect(
+			await fixture.paymentAs(orderId, driver, { ...collected, concept, amount })
+		).toMatchObject({
 			ok: true
 		});
 	}

@@ -1,0 +1,36 @@
+import { expect, test } from 'vitest';
+import { getReturnHref, withPayment } from './volver';
+
+const office = { orderId: 12, roles: ['SALES' as const] };
+const driver = { orderId: 12, roles: ['DRIVER' as const] };
+
+test('the order’s Pedidos detail and Despachos detail are accepted, with Despachos’ search kept', () => {
+	expect(getReturnHref('/pedidos/12', office)).toBe('/pedidos/12');
+	expect(getReturnHref('/despachos/12', driver)).toBe('/despachos/12');
+	expect(getReturnHref('/despachos/12?q=Laura&fecha=2026-11-20', driver)).toBe(
+		'/despachos/12?q=Laura&fecha=2026-11-20'
+	);
+});
+
+test('anything else falls back to the order’s own detail', () => {
+	for (const volver of [
+		null,
+		'',
+		'/pedidos/13',
+		'/despachos/13',
+		'/caja',
+		'/pedidos/12/editar',
+		'//evil.example/pedidos/12',
+		'https://evil.example/pedidos/12',
+		'/pedidos/12?x=1'
+	]) {
+		expect(getReturnHref(volver, office)).toBe('/pedidos/12');
+		expect(getReturnHref(volver, driver)).toBe('/despachos/12');
+	}
+});
+
+test('a stale «pago» in the search is dropped, and the saved movement is added', () => {
+	expect(getReturnHref('/despachos/12?pago=4&q=Laura', driver)).toBe('/despachos/12?q=Laura');
+	expect(withPayment('/pedidos/12', 77)).toBe('/pedidos/12?pago=77');
+	expect(withPayment('/despachos/12?q=Laura', 77)).toBe('/despachos/12?q=Laura&pago=77');
+});

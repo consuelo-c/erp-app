@@ -21,7 +21,6 @@ import {
 } from './cash-handovers';
 import { createEmployee } from './employees';
 import { createLogin, deactivateLogin, reassignLogin } from './logins';
-import { recordOrderPayment } from './orders';
 import { recordReceivablePayment } from './receivables';
 
 let db: D1Database;
@@ -53,14 +52,13 @@ async function dianasOrder(fields: Record<string, unknown> = {}): Promise<number
 
 async function collect(actor: Actor, orderId: number, fields: Record<string, string> = {}) {
 	const payment = {
-		order_id: String(orderId),
 		concept: 'INSTALLMENT',
 		payment_method: 'CASH',
 		amount: '680.000',
 		movement_date: '2026-11-20',
 		...fields
 	};
-	const result = await recordOrderPayment(db, payment, actor);
+	const result = await fixture.paymentAs(orderId, actor, payment);
 	if (!result.ok) {
 		throw new Error(JSON.stringify(result));
 	}

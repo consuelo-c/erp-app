@@ -76,8 +76,8 @@
 	const isJustCreated = $derived('nuevo' === savedNotice);
 	const amountsNotPayments = $derived(
 		0 === order.depositAmount
-			? 'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Registrar pago», en el menú «…».'
-			: 'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Registrar pago», en el menú «…», el pago del pedido y, aparte, el depósito de garantía.'
+			? 'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Cobrar o devolver», en el menú «…».'
+			: 'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Cobrar o devolver», en el menú «…», el pago del pedido y el depósito de garantía.'
 	);
 
 	const recordedPayment = $derived(
@@ -158,25 +158,12 @@
 		},
 		allowedAction(
 			{
-				label: 'Registrar lo cobrado',
+				label: 'Cobrar o devolver',
 				icon: 'wallet',
-				href: resolve('/(app)/pedidos/[id]/cobrado', { id })
-			},
-			allows.collect
-		),
-		allowedAction(
-			{
-				label: 'Registrar devolución',
-				icon: 'wallet',
-				href: resolve('/(app)/pedidos/[id]/devolucion', { id })
-			},
-			allows.refund
-		),
-		allowedAction(
-			{
-				label: 'Registrar pago',
-				icon: 'wallet',
-				href: resolve('/(app)/pedidos/[id]/pago', { id })
+				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({
+					pedido: id,
+					volver: resolve('/(app)/pedidos/[id]', { id })
+				})}`
 			},
 			allows.payment
 		),

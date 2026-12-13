@@ -1,0 +1,346 @@
+import { z } from 'zod';
+import { getTodaysDate } from '$lib/datetime';
+import {
+	FEE_SOURCES,
+	ORDER_PAYMENT_CONCEPTS,
+	RETAINED_FROM_DEPOSIT,
+	type OrderPaymentConcept
+} from '$lib/orders';
+import {
+	checkPosted,
+	type PostRefusal,
+	orderPaymentTarget,
+	paymentOffer,
+	PAYMENT_MODES,
+	splitCollected,
+	type ModeOffer,
+	type PaymentOffer
+} from '$lib/payment-offer';
+import { parsePesos } from '$lib/payroll';
+import { POLICIES, type Role } from '$lib/roles';
+import { requireRole, type Actor } from '../actor';
+import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
+import {
+	PAYMENT_METHODS,
+	recordLinkedInflows,
+	recordLinkedMovement,
+	type LinkedMovement
+} from './cash';
+import { readBankAccount } from './contacts';
+import { listActiveIncidents, type ActiveIncident } from './incidents';
+import type { MoneyStatement } from './order-money';
+import { getOrderDetail, type Order, type OrderDetail, type TripKind } from './orders';
+import { blankable } from './priced-documents';
+
+const pedidoSchema = z.coerce.number().int().positive();
+
+const blankAsMissing = (value: unknown) => ('' === value ? undefined : value);
+
+const postedSchema = z.object({
+	pedido: pedidoSchema,
+	mode: z.enum(PAYMENT_MODES, 'Escoge qué vas a registrar'),
+	concept: z.preprocess(
+		blankAsMissing,
+		z.enum(ORDER_PAYMENT_CONCEPTS, 'Escoge el concepto').optional()
+	),
+	payment_method: z.preprocess(
+		blankAsMissing,
+		z.enum(PAYMENT_METHODS, 'Escoge el método').optional()
+	),
+	amount: z.string().default(''),
+	movement_date: z.string().optional(),
+	trip: z.preprocess(blankAsMissing, z.enum(['DELIVERY', 'PICKUP']).optional()),
+	fee_source: z.preprocess(blankAsMissing, z.enum(FEE_SOURCES).optional()),
+	payee: blankable,
+	description: blankable
+});
+
+type Posted = z.output<typeof postedSchema>;
+
+export type PayableCarrier = { trip: TripKind; name: string; bankAccount: string | null };
+
+export type PaymentOptions = { clientBankAccount: string | null; carriers: PayableCarrier[] };
+
+type OrderCarrier = { trip: TripKind; carrier: NonNullable<Order['delivery']['carrier']> };
+
+function carriersOf(order: Order): OrderCarrier[] {
+	const trips: [TripKind, Order['delivery']['carrier']][] = [
+		['DELIVERY', order.delivery.carrier],
+		['PICKUP', order.pickup.carrier]
+	];
+	const carriers = trips.flatMap(([trip, carrier]) =>
+		null === carrier ? [] : [{ trip, carrier }]
+	);
+	return carriers.filter(
+		(entry, index) => index === carriers.findIndex((other) => other.carrier.id === entry.carrier.id)
+	);
+}
+
+async function findBankAccount(db: D1Database, contactId: number): Promise<string | null> {
+	const row = await db
+		.prepare('select attributes from contacts where id = ?')
+		.bind(contactId)
+		.first<{ attributes: string }>();
+	return null === row ? null : readBankAccount(row.attributes);
+}
+
+async function getPaymentOptions(db: D1Database, order: Order): Promise<PaymentOptions> {
+	const carriers = carriersOf(order);
+	const [clientBankAccount, ...accounts] = await Promise.all(
+		[order.clientId, ...carriers.map((entry) => entry.carrier.id)].map((id) =>
+			findBankAccount(db, id)
+		)
+	);
+	return {
+		clientBankAccount,
+		carriers: carriers.map(({ trip, carrier }, index) => ({
+			trip,
+			name: carrier.name,
+			bankAccount: accounts[index]
+		}))
+	};
+}
+
+export type PaymentForm = {
+	order: OrderDetail;
+	offer: PaymentOffer;
+	options: PaymentOptions;
+	activeIncidents: ActiveIncident[];
+	today: string;
+};
+
+/** The offer for an order and what the screen shows with it; null when the order doesn't exist. */
+export async function getPaymentForm(
+	db: D1Database,
+	input: { pedido: unknown },
+	actor: Actor | null
+): Promise<PaymentForm | null> {
+	requireRole(actor, POLICIES.recordsPayments);
+	const order = await getOrderDetail(db, input.pedido, actor);
+	if (null === order) {
+		return null;
+	}
+	const [options, activeIncidents] = await Promise.all([
+		getPaymentOptions(db, order),
+		order.hasIncident ? listActiveIncidents(db, order.id, actor) : []
+	]);
+	return {
+		order,
+		offer: paymentOffer(actor, orderPaymentTarget(order)),
+		options,
+		activeIncidents,
+		today: getTodaysDate()
+	};
+}
+
+type Retention = NonNullable<LinkedMovement['retention']>;
+
+function payeeOf(order: Order, posted: Posted): string | Refusal {
+	if ('CARRIER_PAYMENT' !== posted.concept) {
+		return order.client.name;
+	}
+	const carriers = carriersOf(order);
+	if (0 === carriers.length) {
+		return messageRefusal('Este pedido no tiene transportador.');
+	}
+	const chosen =
+		1 === carriers.length ? carriers[0] : carriers.find((entry) => entry.trip === posted.trip);
+	if (undefined === chosen) {
+		return refusal('trip', 'Escoge a cuál transportador');
+	}
+	return posted.payee ?? chosen.carrier.name;
+}
+
+function feeRetention(
+	money: MoneyStatement,
+	source: Posted['fee_source']
+): Retention | Refusal | null {
+	const fee = money.concepts.CANCELLATION_FEE;
+	if (null !== fee.refusal) {
+		return messageRefusal(fee.refusal);
+	}
+	if (undefined === source) {
+		return refusal('fee_source', 'Escoge de dónde sale el cargo');
+	}
+	if ('NEW' === source) {
+		return null;
+	}
+	const side = fee.sources[source];
+	const concept = 'INSTALLMENTS' === source ? 'INSTALLMENT_REFUND' : 'DEPOSIT_REFUND';
+	return { concept, available: side.cap, message: side.message };
+}
+
+function chargeRetention(
+	money: MoneyStatement,
+	mode: ModeOffer,
+	posted: Posted
+): Retention | Refusal | null {
+	if (null === (posted.description ?? null)) {
+		return refusal('description', 'Escribe qué se cobra');
+	}
+	if ('NEW' === posted.fee_source) {
+		return null;
+	}
+	if ('DEPOSIT' !== posted.fee_source || !mode.sources?.includes('DEPOSIT')) {
+		return refusal('fee_source', 'Escoge de dónde sale el cobro');
+	}
+	const side = money.concepts.DAMAGE_CHARGE.sources.DEPOSIT;
+	return { concept: 'DEPOSIT_REFUND', available: side.cap, message: side.message };
+}
+
+function isRetained(posted: Posted): boolean {
+	return 'CHARGE_INCIDENT' === posted.mode && 'DEPOSIT' === posted.fee_source;
+}
+
+function withRetainedMethod(input: unknown, posted: Posted): unknown {
+	if (!isRetained(posted)) {
+		return input;
+	}
+	return { ...(input as object), payment_method: 'OTHER', other_method: RETAINED_FROM_DEPOSIT };
+}
+
+type Written = { order: OrderDetail; input: unknown; posted: Posted; mode: ModeOffer };
+
+const OTHER_CONCEPT_ROLES: Partial<Record<OrderPaymentConcept, readonly Role[]>> = {
+	INSTALLMENT: POLICIES.orders,
+	SECURITY_DEPOSIT: POLICIES.orders,
+	INSTALLMENT_REFUND: POLICIES.paysOut,
+	CARRIER_PAYMENT: POLICIES.paysOut,
+	CANCELLATION_FEE: POLICIES.paysOut
+};
+
+function conceptRefusal(actor: Actor, { order }: Written, concept: OrderPaymentConcept) {
+	requireRole(actor, OTHER_CONCEPT_ROLES[concept] ?? []);
+	const refusal = 'INSTALLMENT' === concept ? order.money.concepts.INSTALLMENT.refusal : null;
+	return null === refusal ? null : messageRefusal(refusal);
+}
+
+function otherLink(
+	actor: Actor,
+	written: Written,
+	concept: OrderPaymentConcept
+): LinkedMovement | Refusal {
+	const { order, input, posted } = written;
+	const refused = conceptRefusal(actor, written, concept);
+	if (null !== refused) {
+		return refused;
+	}
+	const payee = payeeOf(order, posted);
+	if ('string' !== typeof payee) {
+		return payee;
+	}
+	const retention =
+		'CANCELLATION_FEE' === concept ? feeRetention(order.money, posted.fee_source) : null;
+	if (null !== retention && 'ok' in retention) {
+		return retention;
+	}
+	const link = { form: input, concept, entityType: 'ORDER', entityId: order.id, payee };
+	return null === retention ? link : { ...link, retention };
+}
+
+async function writeOther(db: D1Database, actor: Actor, written: Written) {
+	if (undefined === written.posted.concept) {
+		return refusal('concept', 'Escoge el concepto');
+	}
+	const link = otherLink(actor, written, written.posted.concept);
+	return 'ok' in link ? link : recordLinkedMovement(db, link, actor);
+}
+
+async function writeCharge(db: D1Database, actor: Actor, written: Written) {
+	const { order, input, posted, mode } = written;
+	const retention = chargeRetention(order.money, mode, posted);
+	if (null !== retention && 'ok' in retention) {
+		return retention;
+	}
+	return recordLinkedMovement(
+		db,
+		{
+			form: withRetainedMethod(input, posted),
+			concept: 'DAMAGE_CHARGE',
+			entityType: 'ORDER',
+			entityId: order.id,
+			payee: order.client.name,
+			description: posted.description ?? undefined,
+			retention: retention ?? undefined
+		},
+		actor
+	);
+}
+
+function writeByMode(
+	db: D1Database,
+	actor: Actor,
+	written: Written
+): Promise<SaveResult<{ id: number }>> | SaveResult<{ id: number }> {
+	const { order, input, posted, mode } = written;
+	const base = { entityType: 'ORDER', entityId: order.id, payee: order.client.name } as const;
+	switch (posted.mode) {
+		case 'COLLECT': {
+			const split = splitCollected(parsePesos(posted.amount), mode.owed!);
+			const parts = [
+				{ concept: 'INSTALLMENT', amount: split.installment },
+				{ concept: 'SECURITY_DEPOSIT', amount: split.deposit }
+			] as const;
+			return recordLinkedInflows(db, { ...base, form: input, parts: [...parts] }, actor);
+		}
+		case 'REFUND':
+			return recordLinkedMovement(db, { ...base, form: input, concept: 'DEPOSIT_REFUND' }, actor);
+		case 'CHARGE_INCIDENT':
+			return writeCharge(db, actor, written);
+		case 'OTHER':
+			return writeOther(db, actor, written);
+	}
+}
+
+function refusalOf(refused: PostRefusal): Refusal {
+	return null === refused.field
+		? messageRefusal(refused.message)
+		: refusal(refused.field, refused.message);
+}
+
+function checkAgainst(offer: Extract<PaymentOffer, { ok: true }>, posted: Posted) {
+	const amount = parsePesos(posted.amount);
+	if (!(0 < amount)) {
+		return refusal('amount', 'Escribe un valor mayor que cero');
+	}
+	const refused = checkPosted(offer, {
+		mode: posted.mode,
+		amount,
+		method: posted.payment_method,
+		isRetained: isRetained(posted),
+		date: posted.movement_date || undefined,
+		today: getTodaysDate()
+	});
+	return null === refused ? null : refusalOf(refused);
+}
+
+/**
+ * Records a payment on an order. The offer is recomputed from fresh data and the posted mode,
+ * amount, method and date are checked against it, so a forged post gets the form's own message.
+ */
+export async function recordPayment(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.recordsPayments);
+	const parsed = postedSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	const posted = parsed.data;
+	const order = await getOrderDetail(db, posted.pedido, actor);
+	if (null === order) {
+		return messageRefusal('Ese pedido no existe.');
+	}
+	const offer = paymentOffer(actor, orderPaymentTarget(order));
+	if (!offer.ok) {
+		return messageRefusal(offer.message);
+	}
+	const refused = checkAgainst(offer, posted);
+	if (null !== refused) {
+		return refused;
+	}
+	const mode = offer.modes.find((each) => each.mode === posted.mode)!;
+	return writeByMode(db, actor, { order, input, posted, mode });
+}
