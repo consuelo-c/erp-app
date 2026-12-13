@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Choice from '$lib/components/Choice.svelte';
@@ -12,9 +11,14 @@
 	import { formatInteger, formatReceiptNumber } from '$lib/format';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import { bankAccountField } from '$lib/orders';
-	import type { PageProps } from './$types';
+	import type { ActionData, PageData } from './$types';
 
-	let { data, form }: PageProps = $props();
+	type Props = {
+		data: Extract<PageData, { movement: unknown }>;
+		form: ActionData;
+	};
+
+	let { data, form }: Props = $props();
 
 	const movement = $derived(data.movement);
 	const locked = $derived(movement.lockedFields);
@@ -30,7 +34,7 @@
 	const receipt = $derived(
 		`${isInflow ? 'Recibo de caja' : 'Comprobante de egreso'} # ${formatReceiptNumber(movement.receiptNumber)}`
 	);
-	const backHref = $derived(resolve('/(app)/caja/[id]', { id: String(movement.id) }));
+	const backHref = $derived(data.volver);
 </script>
 
 <svelte:head>

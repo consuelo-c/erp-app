@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 function eventFor(fields: Record<string, string> = {}, { user = MANAGER, id = '1' } = {}) {
-	const url = new URL(`http://localhost/caja/editar?movimiento=${id}`);
+	const url = new URL(`http://localhost/pagos?modo=editar&movimiento=${id}`);
 	return {
 		locals: { user },
 		platform: { env: { DB: db } },

@@ -8,7 +8,7 @@
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatInstant, formatLongDay } from '$lib/datetime';
-	import { formatReceiptNumber, formatSignedPesos } from '$lib/format';
+	import { formatPesos, formatReceiptNumber, formatSignedPesos } from '$lib/format';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import type { ReceiptReference } from '$lib/server/services/cash';
 	import NoteThread from '../../NoteThread.svelte';
@@ -40,7 +40,7 @@
 		`${resolve('/(app)/caja/comprobante')}?${new URLSearchParams({ movimiento: id })}`
 	);
 	const editHref = $derived(
-		`${resolve('/(app)/caja/editar')}?${new URLSearchParams({ movimiento: id })}`
+		`${resolve('/(app)/pagos')}?${new URLSearchParams({ movimiento: id, modo: 'editar' })}`
 	);
 
 	const title = $derived.by(() => {
@@ -90,7 +90,7 @@
 			{
 				label: 'Registrar movimiento contrario',
 				icon: 'repeat',
-				href: `${resolve('/(app)/caja/registrar')}?${new URLSearchParams({ corrige: id })}`
+				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({ movimiento: id, modo: 'corregir' })}`
 			},
 			movement.allows.offset
 		),
@@ -113,7 +113,18 @@
 
 	{#if isJustRecorded}
 		<div class="lead-notice">
-			<Notice tone="success">Movimiento registrado con éxito</Notice>
+			<Notice tone="success">
+				Movimiento registrado con éxito
+				{#if data.envelope}
+					<a
+						href={resolve('/(app)/efectivo/[persona]', {
+							persona: String(data.envelope.employeeId)
+						})}
+					>
+						{data.envelope.name} tiene {formatPesos(data.envelope.amount)} por entregar
+					</a>
+				{/if}
+			</Notice>
 		</div>
 	{/if}
 	{#if isJustEdited}

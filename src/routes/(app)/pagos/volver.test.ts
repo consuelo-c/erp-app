@@ -34,3 +34,9 @@ test('a stale «pago» in the search is dropped, and the saved movement is added
 	expect(withPayment('/pedidos/12', 77)).toBe('/pedidos/12?pago=77');
 	expect(withPayment('/despachos/12?q=Laura', 77)).toBe('/despachos/12?q=Laura&pago=77');
 });
+
+test('a Caja movement’s detail is accepted too', () => {
+	expect(getReturnHref('/caja/7', office)).toBe('/caja/7');
+	expect(getReturnHref('/caja/7?x=1', office)).toBe('/pedidos/12');
+	expect(getReturnHref('/caja/x', office)).toBe('/pedidos/12');
+});

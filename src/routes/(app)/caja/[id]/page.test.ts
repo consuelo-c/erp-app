@@ -110,7 +110,7 @@ test('a movement just recorded says so and offers its receipt; one just edited s
 
 test("the movement's «…» offers «Editar»; once edited, its detail says who edited it and when", async () => {
 	const before = await screenOf();
-	expect(before).toContain('href="/caja/editar?movimiento=1"');
+	expect(before).toContain('href="/pagos?movimiento=1&amp;modo=editar"');
 	expect(before).toContain('href="/caja/comprobante?movimiento=1"');
 	expect(before).not.toContain('Editado ·');
 	const edit = {
@@ -129,7 +129,7 @@ test("the movement's «…» offers «Editar»; once edited, its detail says who
 test('«Registrar movimiento contrario» and «Ver origen» are in the «…», never buttons below the detail', async () => {
 	const html = await screenOf();
 	expect(html).toMatch(
-		/<a[^>]*href="\/caja\/registrar\?corrige=1"[^>]*>[\s\S]*?Registrar movimiento contrario/
+		/<a[^>]*href="\/pagos\?movimiento=1&amp;modo=corregir"[^>]*>[\s\S]*?Registrar movimiento contrario/
 	);
 	expect(html).not.toContain('screen__action');
 	const orderId = await fixture.order();
@@ -159,14 +159,14 @@ test('a corrected movement greys «Registrar movimiento contrario» with its rea
 	expect(html).toMatch(
 		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar movimiento contrario[\s\S]*?<small[^>]*>Ese movimiento ya tiene su movimiento contrario\.<\/small>/
 	);
-	expect(html).not.toContain('corrige=1');
+	expect(html).not.toContain('modo=corregir');
 });
 
 test('SALES opens a movement and adds its notas, but never edits, offsets or prints a standalone one', async () => {
 	const html = await screenOf(null, SALES);
 	expect(html).toContain('Notas internas (0)');
 	expect(html).toContain('Agregar nota');
-	expect(html).not.toMatch(/\/caja\/editar|corrige=|\/caja\/comprobante|«Editar» corrige/);
+	expect(html).not.toMatch(/modo=editar|modo=corregir|\/caja\/comprobante|«Editar» corrige/);
 	expect(await actions.agregarNota(eventFor({ text: 'Visto' }, { user: SALES }) as never)).toEqual({
 		noteAdded: true
 	});
@@ -236,4 +236,30 @@ test('the Pedido and Cuenta de cobro rows link to the order and the cuenta, for 
 			)
 		);
 	}
+});
+
+test('a Salida «pagado por» a driver says what they now hold, linked to their envelope', async () => {
+	const driver = await fixture.employee({ roles: ['DRIVER'] });
+	const paid = {
+		direction: 'OUT',
+		concept: 'SUPPLIES_EXPENSE',
+		description: 'Cinta',
+		payee: 'Ferretería',
+		payment_method: 'CASH',
+		amount: '$10.000',
+		movement_date: '2026-10-20',
+		paid_by_employee_id: String(driver.employeeId)
+	};
+	await recordMovement(db, paid, MANAGER);
+	const event = eventFor({}, { id: '2' });
+	event.url = new URL('http://localhost/caja/2?aviso=registrado');
+	state.page.url = event.url;
+	const data = await load(event as never);
+	const html = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	expect(html).toMatch(
+		new RegExp(
+			`<a[^>]*href="/efectivo/${driver.employeeId}"[^>]*>[\\s\\S]*tiene[\\s\\S]*por entregar`
+		)
+	);
+	expect(await screenOf(null, MANAGER, '1')).not.toContain('por entregar');
 });
