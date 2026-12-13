@@ -343,6 +343,14 @@ test('BreBBlock: logo instead of the word, key and «Copiar» in one row, before
 	expect(body.indexOf('breb__row')).toBeLessThan(body.indexOf('breb__qr'));
 });
 
+test('BreBBlock: «Copiar» works with no hydration, through an inline script', () => {
+	const { head, body } = render(BreBBlock, { props: { qr: 'x', llave: '@consuelo' } });
+	expect(body).toMatch(/<button[^>]*data-copy="@consuelo"/);
+	expect(head).toMatch(
+		/<script>[\s\S]*\[data-copy\][\s\S]*clipboard\.writeText[\s\S]*Copiado[\s\S]*<\/script>/
+	);
+});
+
 test('BreBBlock renders nothing without a llave', () => {
 	expect(render(BreBBlock, { props: { qr: 'x', llave: '' } }).body).not.toContain('breb');
 });
