@@ -1,6 +1,4 @@
 <script lang="ts">
-	import MoneyLines from '$lib/components/MoneyLines.svelte';
-	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -10,31 +8,18 @@
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
-	import { mapsHref } from '$lib/maps';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { readTripTime, type TripTime } from '$lib/franja';
-	import { formatInstant, formatInstantTime, formatLongDay, formatShortDay } from '$lib/datetime';
+	import { formatInstantTime } from '$lib/datetime';
 	import { allowedAction, OFFLINE_REASON } from '$lib/allows';
-	import { formatPesos } from '$lib/format';
-	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, RETURN_METHOD_LABELS } from '$lib/labels';
+	import { ORDER_STATUS_LABELS } from '$lib/labels';
 	import { lineMark, loadChecklist, saveChecklist } from '$lib/offline';
-	import {
-		discountLabel,
-		isOtherProduct,
-		nextOperationalStatus,
-		sortLinesByName
-	} from '$lib/orders';
-	import type { Carrier, OrderDetail } from '$lib/server/services/orders';
-	import { singleReach } from '$lib/whatsapp';
-	import ClientObservations from '../../ClientObservations.svelte';
-	import IncidentCards from '../../IncidentCards.svelte';
-	import NoteThread from '../../NoteThread.svelte';
-	import PaymentNotice from '../../PaymentNotice.svelte';
-	import ReachLines from '../../ReachLines.svelte';
+	import { nextOperationalStatus } from '$lib/orders';
+	import { holdsAnyRole, POLICIES } from '$lib/roles';
+	import type { OrderDetail as OrderDetailData } from '$lib/server/services/orders';
+	import OrderDetail from '../../OrderDetail.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -111,13 +96,9 @@
 		)
 	]);
 
-	type Item = OrderDetail['items'][number];
+	type Item = OrderDetailData['items'][number];
 	const hasChecklist = $derived(null !== nextStatus);
 	let ticked = $derived(loadChecklist(id, order.status));
-	const tickedCount = $derived(order.items.filter(isTicked).length);
-	const productsCount = $derived(
-		hasChecklist ? `${tickedCount} de ${order.items.length} listos` : String(order.items.length)
-	);
 
 	function isTicked(item: Item): boolean {
 		return ticked.includes(lineMark(item));
@@ -148,10 +129,6 @@
 		};
 	};
 
-	const recordedPayment = $derived(
-		order.payments.find((payment) => String(payment.id) === page.url.searchParams.get('pago'))
-	);
-
 	const originSearch = $derived.by(() => {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pago' !== name);
 		return 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
@@ -170,59 +147,11 @@
 	function orderHref(orderId: number): string {
 		return keepOrigin(resolve('/(app)/despachos/[id]', { id: String(orderId) }));
 	}
-
-	const isPickupElsewhere = $derived(
-		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
-	);
-	const days = $derived(`${order.rentalDays} ${1 === order.rentalDays ? 'día' : 'días'}`);
-
-	function tripWhen(date: string, trip: TripTime): string {
-		return `${formatShortDay(date)} · ${readTripTime(trip).text}`;
-	}
 </script>
 
 <svelte:head>
 	<title>Pedido #{order.id} · Despachos · Banquetes Consuelo C</title>
 </svelte:head>
-
-{#snippet carrierRow(carrier: Carrier)}
-	{@const reach = singleReach(carrier.phone, carrier.whatsapp)}
-	<li class="detail-list__row--plain">
-		<span>Transportador</span>
-		<span>
-			{carrier.name}{#if reach}
-				·
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an external wa.me link -->
-				<a href={reach.href}>{reach.text}</a>{/if}
-		</span>
-	</li>
-{/snippet}
-
-{#snippet lineName(item: Item)}
-	<span>
-		{item.name} <b>× {item.qty}</b>
-		<span class="meta">
-			{formatPesos(item.unit_price)} c/u · {isOtherProduct(item) ? 'una vez' : days}
-		</span>
-	</span>
-{/snippet}
-
-{#snippet address(line1: string, line2: string | null)}
-	<span class="address">
-		<span>
-			{line1}
-			{#if line2}<span class="meta">{line2}</span>{/if}
-		</span>
-		<IconButton
-			icon="pin"
-			size="lg"
-			label="Abrir en Google Maps"
-			href={mapsHref(line1)}
-			target="_blank"
-			rel="noopener"
-		/>
-	</span>
-{/snippet}
 
 <Screen>
 	{#snippet header()}
@@ -239,165 +168,44 @@
 		</ScreenHeader>
 	{/snippet}
 
-	{#if isOffline}
-		<div class="lead-notice">
-			<Notice tone="warning">
-				<strong class="modified__title">
-					Sin señal{null === data.capturedAt
-						? ''
-						: ` · Datos de las ${formatInstantTime(data.capturedAt)}`}
-				</strong>
-				Las acciones del menú «…» necesitan señal.
-			</Notice>
-		</div>
-	{/if}
-
-	{#if recordedPayment}
-		<div class="lead-notice">
-			<PaymentNotice payment={recordedPayment} rows={order.money.rows} envelope={data.envelope} />
-		</div>
-	{/if}
-
-	{#if null !== order.modifiedAfterStagingAt}
-		<div class="lead-notice">
-			<Notice tone="warning">
-				<strong class="modified__title">⚠ Modificado después de separado</strong>
-				Ventas lo cambió el {formatInstant(order.modifiedAfterStagingAt)}, después de separarlo.
-				Revisa las líneas contra lo separado; el cambio está en Historial.
-			</Notice>
-		</div>
-	{/if}
-
-	<h2 class="section-title client">{order.client.name}</h2>
-	<div class="reach">
-		<ReachLines phone={order.client.phone} whatsapp={order.client.whatsapp} />
-	</div>
-	<div class="delivery-address">{@render address(delivery.address_1, delivery.address_2)}</div>
-
-	{#if order.parentOrderId}
-		<div class="lead-notice">
-			<Notice tone="info">
-				Extensión del pedido
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- orderHref() builds it with resolve() -->
-				<a href={orderHref(order.parentOrderId)}>#{order.parentOrderId}</a>
-			</Notice>
-		</div>
-	{/if}
-
-	{#each order.extensions as extension (extension.id)}
-		<div class="lead-notice">
-			<Notice tone="info">
-				Sigue en el pedido
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- orderHref() builds it with resolve() -->
-				<a href={orderHref(extension.id)}>#{extension.id}</a>
-			</Notice>
-		</div>
-	{/each}
-
-	<h2 class="section-title">Evento</h2>
-	<ul class="detail-list">
-		<li><span>Fecha del evento</span><span>{formatLongDay(order.eventDate)}</span></li>
-	</ul>
-
-	<ClientObservations observations={order.observations} />
-
-	<h2 class="section-title">Entrega y recogida</h2>
-	<ul class="detail-list">
-		<li>
-			<span>↑ Entrega</span><span class={{ franja: readTripTime(delivery).isFranja }}>
-				{tripWhen(order.deliveryDate, delivery)}
-			</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>Método de entrega</span><span>{DELIVERY_METHOD_LABELS[delivery.method]}</span>
-		</li>
-		{#if delivery.carrier}
-			{@render carrierRow(delivery.carrier)}
-		{/if}
-		<li>
-			<span>↓ Recogida</span><span class={{ franja: readTripTime(pickup).isFranja }}>
-				{tripWhen(order.pickupDate, pickup)}
-			</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>Método de retorno</span><span>{RETURN_METHOD_LABELS[pickup.method]}</span>
-		</li>
-		{#if pickup.carrier}
-			{@render carrierRow(pickup.carrier)}
-		{/if}
-		{#if isPickupElsewhere}
-			<li class="detail-list__row--plain">
-				<span>Dirección de recogida</span>
-				{@render address(pickup.address_1, pickup.address_2)}
-			</li>
-		{/if}
-		<li class="detail-list__row--plain">
-			<span>Días cobrados</span><span>{order.rentalDays}</span>
-		</li>
-	</ul>
-
-	<h2 class="section-title">Productos ({productsCount})</h2>
-	<ul class="detail-list">
-		{#each sortLinesByName(order.items) as item (item.product_id)}
-			<li class={['detail-list__row--plain', { 'line--ticked': isTicked(item) }]}>
-				{#if hasChecklist}
-					<label class="line__check">
-						<input type="checkbox" checked={isTicked(item)} onchange={() => toggleLine(item)} />
-						{@render lineName(item)}
-					</label>
-				{:else}
-					{@render lineName(item)}
-				{/if}
-				<span>{formatPesos(item.line_total)}</span>
-			</li>
-		{/each}
-	</ul>
-
-	<h2 class="section-title">Totales</h2>
-	<ul class="detail-list">
-		<li class="detail-list__row--plain">
-			<span>Subtotal</span><span>{formatPesos(order.itemsTotal)}</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>{discountLabel(order)}</span>
-			<span>{0 === order.discount ? formatPesos(0) : `−${formatPesos(order.discount)}`}</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
-		</li>
-		<MoneyRows rows={order.money.rows} />
-	</ul>
-	<MoneyLines
-		order={{
-			status: order.status,
-			receivableId: order.receivableId,
-			toCollect: order.money.toCollect,
-			depositToReturn: order.money.depositToReturn
-		}}
-	/>
-
-	{#if !isOffline && data.incidents?.length}
-		<h2 class="section-title" id="novedades">Novedades ({data.incidents.length})</h2>
-		<IncidentCards
-			incidents={data.incidents}
-			correctHref={(incident) =>
+	<OrderDetail
+		{order}
+		{orderHref}
+		canOpenReceivables={holdsAnyRole(data.roles, POLICIES.receivables)}
+		envelope={data.envelope}
+		incidents={isOffline ? null : data.incidents}
+		incidentCards={{
+			correctHref: (incident) =>
 				keepOrigin(
 					resolve('/(app)/despachos/[id]/novedad/[incidentId]', {
 						id,
 						incidentId: String(incident.id)
 					})
-				)}
-			reverseMessage={form?.reverseMessage}
-		/>
-	{/if}
-
-	<NoteThread
-		notes={order.notes}
-		bind:isAddOpen={isAddNoteOpen}
-		addMessage={form?.addNoteMessage}
-		changeMessage={form?.changeNoteMessage}
+				),
+			reverseMessage: form?.reverseMessage
+		}}
+		productSubline="unit"
+		checklist={hasChecklist ? { isTicked, toggle: toggleLine } : undefined}
+		bind:isAddNoteOpen
+		addNoteMessage={form?.addNoteMessage}
+		changeNoteMessage={form?.changeNoteMessage}
 		{isOffline}
-	/>
+	>
+		{#snippet leadNotices()}
+			{#if isOffline}
+				<div class="lead-notice">
+					<Notice tone="warning">
+						<strong class="offline__title">
+							Sin señal{null === data.capturedAt
+								? ''
+								: ` · Datos de las ${formatInstantTime(data.capturedAt)}`}
+						</strong>
+						Las acciones del menú «…» necesitan señal.
+					</Notice>
+				</div>
+			{/if}
+		{/snippet}
+	</OrderDetail>
 </Screen>
 
 {#if nextStatus}
@@ -429,82 +237,16 @@
 {/if}
 
 <style>
-	.franja {
-		padding-inline: var(--space-2);
-		color: var(--info-fg);
-		background: var(--info-bg);
-		border-radius: var(--radius-sm);
-	}
-
 	.badges {
 		display: flex;
 		flex: none;
 		gap: var(--space-3);
 	}
 
-	.lead-notice {
-		margin-bottom: var(--space-8);
-	}
-
-	.modified__title {
+	.offline__title {
 		display: block;
 		margin-bottom: var(--space-1);
 		font-size: var(--text-base);
-	}
-
-	.client {
-		margin-bottom: var(--space-2);
-	}
-
-	.address {
-		display: flex;
-		gap: var(--space-2);
-		align-items: center;
-		line-height: 1.35;
-		color: var(--link);
-		text-align: left;
-	}
-
-	.address > span {
-		color: var(--text-body);
-	}
-
-	.reach :global(.reach-lines__value) {
-		font-size: var(--text-base);
-	}
-
-	.address .meta {
-		display: block;
-		font-weight: var(--weight-regular);
-	}
-
-	.delivery-address {
-		margin: var(--space-3) 0 var(--space-8);
-	}
-
-	.detail-list .meta {
-		display: block;
-	}
-
-	.line__check {
-		display: flex;
-		flex: 1;
-		gap: var(--space-6);
-		align-items: center;
-		align-self: stretch;
-		cursor: pointer;
-	}
-
-	.line__check input {
-		flex: none;
-		width: 20px;
-		height: 20px;
-		margin: 0;
-		accent-color: var(--neutral-800);
-	}
-
-	.line--ticked {
-		color: var(--text-secondary);
 	}
 
 	.note-input {
