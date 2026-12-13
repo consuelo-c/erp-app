@@ -198,7 +198,7 @@ test('the phone’s copy renders the rows without signal', async () => {
 });
 
 function postTo(
-	action: 'agregarNota' | 'cambiarNota' | 'avanzar' | 'corregir',
+	action: 'agregarNota' | 'cambiarNota' | 'avanzar',
 	actor: Actor,
 	{ id, ...fields }: { id: number; [field: string]: string | number }
 ) {
@@ -301,13 +301,13 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» over it
 });
 
 const MENU = [
-	'Imprimir',
 	'Historial',
 	'Marcar como',
 	'Cambiar fechas y horas',
 	'Cobrar o devolver',
 	'Reportar novedad',
-	'Agregar nota'
+	'Agregar nota',
+	'Ver en Pedidos'
 ];
 
 function positions(html: string, labels: string[]): number[] {
@@ -315,13 +315,12 @@ function positions(html: string, labels: string[]): number[] {
 }
 
 test.each([DRIVER, MANAGER])(
-	'«Imprimir» and «Historial» open the menu, then «Marcar como …», with no big button, for %#',
+	'«Historial» opens the menu, then «Marcar como …», with no big button, and no «Imprimir», for %#',
 	async (user) => {
 		const id = await newOrder({ status: 'DELIVERED' });
 		const html = withoutComments(await detailAt(id, '', user));
-		expect(html).not.toContain('Imprimir pedido');
-		expect(html).not.toContain('Ver en Pedidos');
-		expect(html).toMatch(/printer[\s\S]*?Imprimir/);
+		expect(html).not.toContain('Imprimir');
+		expect(html).not.toContain('/impresion');
 		expect(html).toContain('Marcar como En ruta de recogida');
 		expect(html).not.toContain('screen__action');
 		const at = positions(html, MENU);
@@ -598,59 +597,47 @@ test('«Marcar como separado» suggests a staging note, other moves a delivery o
 	expect(delivery).toContain('Ej. Recibió el celador. Cobré $20.000');
 });
 
-test.each([ADMIN, MANAGER])(
-	'«Corregir estado» is in the menu, with its sheet, for %#',
+test.each([ADMIN, MANAGER, WAREHOUSE, DRIVER])(
+	'«Corregir estado» is not in the menu, nor its sheet, for %#',
 	async (user) => {
 		const id = await newOrder({ status: 'DELIVERED' });
 		const body = withoutComments(await detailAt(id, '', user));
-		expect(body).toContain('Corregir estado');
-		const sheet = /<form[^>]*id="correct-status"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
-		expect(sheet).toMatch(FORM_IS_NOVALIDATE);
-		expect(sheet).toContain('Nuevo estado');
-		expect(sheet).toContain('Motivo (opcional)');
-		expect(sheet).toContain('<option value="CONFIRMED">');
-		expect(sheet).not.toContain('<option value="DELIVERED">');
-		expect(sheet).toContain('<option value="CANCELLED">');
+		expect(body).not.toContain('Corregir estado');
+		expect(body).not.toContain('id="correct-status"');
+		expect(actions).not.toHaveProperty('corregir');
 	}
 );
 
-test.each([WAREHOUSE, DRIVER])('«Corregir estado» is not offered to %#', async (user) => {
-	const id = await newOrder({ status: 'DELIVERED' });
-	const body = withoutComments(await detailAt(id, '', user));
-	expect(body).not.toContain('Corregir estado');
-	await expect(postTo('corregir', user, { id, status: 'PICKED' })).rejects.toMatchObject({
-		status: 403
-	});
+test('the header reads «Despacho pedido #N»', async () => {
+	const id = await newOrder();
+	const html = withoutComments(await detailAt(id));
+	expect(html).toMatch(new RegExp(`<h1[^>]*>\\s*Despacho pedido #${id}\\s*</h1>`));
 });
 
-test('the «Corregir estado» sheet corrects, and its refusal is the banner with the select outlined', async () => {
-	const id = await newOrder({ status: 'DELIVERED' });
-	const refused = await postTo('corregir', MANAGER, { id, status: '', reason: '' });
-	expect(refused).toMatchObject({
-		status: 400,
-		data: { correctMessage: 'Escoge el nuevo estado' }
-	});
-	const body = withoutComments(
-		await detailWith(id, {
-			query: '',
-			user: MANAGER,
-			form: { correctMessage: 'Escoge el nuevo estado' }
-		})
-	);
-	const sheet = /<form[^>]*id="correct-status"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
-	expect(sheet).toMatch(BANNER_FIRST);
-	expect(sheet).toMatch(/<select[^>]*id="correct-status-to"[^>]*aria-invalid="true"/);
-	expect(await postTo('corregir', MANAGER, { id, status: 'PICKED', reason: 'Error' })).toEqual({
-		corrected: true
-	});
-	expect((await getOrderDetail(db, id, MANAGER))?.status).toBe('PICKED');
-});
+test.each([ADMIN, MANAGER, SALES])(
+	'«Ver en Pedidos» links to the order in Pedidos for %#',
+	async (user) => {
+		const id = await newOrder();
+		const html = withoutComments(await detailAt(id, '', user));
+		expect(html).toMatch(new RegExp(`<a[^>]*href="/pedidos/${id}"[^>]*>[^]*?Ver en Pedidos`));
+	}
+);
 
-test('offline, «Corregir estado» is greyed with «Sin conexión.»', async () => {
-	const id = await newOrder({ status: 'DELIVERED' });
+test.each([DRIVER, WAREHOUSE])(
+	'«Ver en Pedidos» is greyed, with its reason, for %#',
+	async (user) => {
+		const id = await newOrder();
+		const html = withoutComments(await detailAt(id, '', user));
+		expect(html).toMatch(/<button[^>]*disabled[^>]*>[^]*?Ver en Pedidos/);
+		expect(html).toContain('Solo el Administrador, el Gerente o un Vendedor ven Pedidos.');
+	}
+);
+
+test('offline, «Ver en Pedidos» is greyed with «Sin conexión.»', async () => {
+	const id = await newOrder();
 	const order = await getOrderDetail(db, id, MANAGER);
 	const html = withoutComments(
 		renderPage({ order, incidents: null, allows: null, capturedAt: 1793020440 }, MANAGER.roles)
 	);
-	expect(html).toMatch(/<button[^>]*disabled[^>]*>[^]*?Corregir estado/);
+	expect(html).toMatch(/<button[^>]*disabled[^>]*>[^]*?Ver en Pedidos/);
 });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
-import { beforeAll, expect, test, vi } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import { createFixture, SALES } from '$lib/server/db/fixture';
 import {
 	getOrderPrintout,
@@ -10,13 +10,7 @@ import {
 } from '$lib/server/services/orders';
 import { addNote } from '$lib/server/services/notes';
 import type { MoneyRow } from '$lib/server/services/order-money';
-import DispatchPrintoutPage from '../despachos/[id]/impresion/+page@.svelte';
 import OrderPrintout from './OrderPrintout.svelte';
-
-const state = vi.hoisted(() => ({
-	page: { url: new URL('http://localhost/despachos/1/impresion') }
-}));
-vi.mock('$app/state', () => state);
 
 const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };
 
@@ -215,19 +209,12 @@ test('the sheets print on a portrait letter page with no margin', () => {
 	expect(head).toMatch(/@page\s*\{\s*size:\s*letter;\s*margin:\s*0;?\s*\}/);
 });
 
-test('the dispatch sheets print on a portrait letter page with no margin', () => {
-	const { head } = render(DispatchPrintoutPage, { props: { data: { printout } } as never });
-	expect(head).toMatch(/@page\s*\{\s*size:\s*letter;\s*margin:\s*0;?\s*\}/);
-});
-
-test("the order and dispatch headers read the company's address and bare WhatsApp, no phone", () => {
-	const dispatch = render(DispatchPrintoutPage, { props: { data: { printout } } as never }).body;
-	for (const body of [sheetOf(printout), dispatch]) {
-		expect(body).toContain(
-			'<div class="print-small">Calle 38a #79-18, Medellín, Colombia · 300 611 3392</div>'
-		);
-		expect(body).not.toContain('604 411 44 29');
-	}
+test("the order header reads the company's address and bare WhatsApp, no phone", () => {
+	const body = sheetOf(printout);
+	expect(body).toContain(
+		'<div class="print-small">Calle 38a #79-18, Medellín, Colombia · 300 611 3392</div>'
+	);
+	expect(body).not.toContain('604 411 44 29');
 });
 
 function sheetWithLines(count: number, nameOf = (index: number) => `Producto ${index + 1}`) {
