@@ -430,7 +430,10 @@ export function checkCashEntry(actor: Actor, concept: CashConcept, form: unknown
 	return parsed.success ? null : invalid(parsed.error);
 }
 
-/** The statements of an outflow linked to an entity (a payroll run), after Caja's entry rules. */
+/**
+ * The statements of an outflow linked to an entity (a payroll run), after Caja's entry rules: the movement first,
+ * then its first nota when the form has one.
+ */
 export function linkedOutflowStatements(
 	db: D1Database,
 	actor: Actor,
@@ -445,7 +448,7 @@ export function linkedOutflowStatements(
 	if (!parsed.success) {
 		return invalid(parsed.error);
 	}
-	return movementStatements(db, actor, {
+	const movement = {
 		concept: linked.concept,
 		payment_method: parsed.data.payment_method,
 		amount: -linked.amount,
@@ -453,7 +456,8 @@ export function linkedOutflowStatements(
 		entity_type: linked.entity.type,
 		entity_id: linked.entity.id,
 		attributes: toAttributes(parsed.data)
-	});
+	};
+	return withFirstNote(db, actor, { movement, note: parsed.data.notes });
 }
 
 export type ReceivableInstallments = {
@@ -1257,6 +1261,12 @@ export async function getMovement(
 	};
 }
 
+const PAYROLL_RECEIPT = 'El comprobante de un pago de nómina es su colilla en Nómina.';
+
+function printRefusal({ concept }: Pick<MovementDetail, 'concept'>): string | null {
+	return 'PAYROLL' === concept ? PAYROLL_RECEIPT : null;
+}
+
 function movementAllows(movement: MovementDetail, actor: Actor): MovementScreen['allows'] {
 	const offset = offsetRefusal({
 		isOffset: null !== movement.reverses,
@@ -1265,7 +1275,7 @@ function movementAllows(movement: MovementDetail, actor: Actor): MovementScreen[
 	return {
 		edit: refusedFor(actor, POLICIES.editsMovements, null),
 		offset: refusedFor(actor, POLICIES.managesCash, offset),
-		print: refusedFor(actor, receiptPolicy(movement), null)
+		print: refusedFor(actor, receiptPolicy(movement), printRefusal(movement))
 	};
 }
 
@@ -1319,7 +1329,7 @@ export async function getReceipt(
 		findDetail(db, input),
 		readSettings(db, COMPANY_SETTINGS)
 	]);
-	if (null === movement) {
+	if (null === movement || 'PAYROLL' === movement.concept) {
 		return null;
 	}
 	requireRole(actor, receiptPolicy(movement));

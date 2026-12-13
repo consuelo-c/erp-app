@@ -19,7 +19,9 @@ const receipt = {
 		employeeName: 'Andrés Felipe Gómez',
 		employeeIdNumber: '1036612345',
 		employeePosition: null,
-		preparedBy: 'gerente'
+		preparedBy: 'gerente',
+		method: 'TRANSFER',
+		receiptNumber: 14
 	},
 	company: {
 		COMPANY_NAME: 'Banquetes Consuelo C',
@@ -115,4 +117,10 @@ test('the slip prints no notas', () => {
 	const { body } = render(Page, { props: { data: { receipt: noted } } as never });
 	expect(body).not.toContain('Se le prestaron');
 	expect(body).not.toContain('Notas');
+});
+
+test("the slip shows the movement's comprobante de egreso number under «Fecha de pago», without the method", () => {
+	const { body } = render(Page, { props: { data: { receipt } } as never });
+	expect(body).toMatch(/Fecha de pago[\s\S]*Comprobante de egreso #[\s\S]*0014[\s\S]*Periodo/);
+	expect(body).not.toContain('Transferencia');
 });

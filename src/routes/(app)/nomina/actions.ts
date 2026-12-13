@@ -1,26 +1,35 @@
-import { fail } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
 import { getDb } from '$lib/server/platform';
-import { recordPayment, saveDraft } from '$lib/server/services/payroll';
+import { openWeek, saveDraft } from '$lib/server/services/payroll';
 import type { Actions } from '@sveltejs/kit';
 
-type Write = typeof saveDraft;
-
-function action(write: Write, done: Record<string, true>): Actions[string] {
-	return async ({ locals, platform, request }) => {
-		requireRole(locals.user, POLICIES.payroll);
-		const db = getDb(platform);
-		const values = Object.fromEntries(await request.formData());
-		const result = await write(db, values, locals.user);
-		return result.ok ? done : fail(400, { message: result.message, errors: result.errors, values });
-	};
-}
+/** «Guardar borrador»; with «Pagar» (`pagar` posted) a successful save goes on to the one payment form. */
+const save: Actions[string] = async ({ locals, platform, request }) => {
+	requireRole(locals.user, POLICIES.payroll);
+	const db = getDb(platform);
+	const values = Object.fromEntries(await request.formData());
+	const result = await saveDraft(db, values, locals.user);
+	if (!result.ok) {
+		return fail(400, { message: result.message, errors: result.errors, values });
+	}
+	if (undefined === values.pagar) {
+		return { saved: true };
+	}
+	const week = await openWeek(
+		db,
+		{ employeeId: values.employee_id, week: values.period_start },
+		locals.user
+	);
+	const query = new URLSearchParams({ liquidacion: String(week?.draft?.runId) });
+	redirect(303, `${resolve('/(app)/pagos')}?${query}`);
+};
 
 export const settlementActions: Actions = {
-	guardar: action(saveDraft, { saved: true }),
-	pagar: action(recordPayment, { paid: true }),
+	guardar: save,
 	agregarNota: async (event) => {
 		requireRole(event.locals.user, POLICIES.payroll);
 		return addNoteAction(event, { subject: 'PAYROLL_RUN' });

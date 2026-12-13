@@ -328,3 +328,31 @@ export function receivablePaymentOffer(
 	};
 	return { ok: true, modes: [mode], unavailable: {} };
 }
+
+/** What `payrollPaymentOffer` reads of a liquidación: whether it is still a borrador. */
+export type PayrollPaymentTarget = { status: 'DRAFT' | 'PAID' };
+
+export type PayrollPaymentOffer =
+	| { ok: true; methods: readonly PaymentMethod[]; isFutureDateAllowed: boolean }
+	| { ok: false; message: string };
+
+/** The offer for a liquidación: the office's methods, and nothing once it is paid. Only payroll's roles pay it. */
+export function payrollPaymentOffer(
+	actor: Actor,
+	target: PayrollPaymentTarget | null
+): PayrollPaymentOffer {
+	if (null === target) {
+		return { ok: false, message: 'Esa liquidación no existe.' };
+	}
+	if (!holdsAnyRole(actor.roles, POLICIES.payroll)) {
+		return { ok: false, message: ROLE_REFUSED };
+	}
+	if ('PAID' === target.status) {
+		return { ok: false, message: 'Esta liquidación ya se pagó.' };
+	}
+	return {
+		ok: true,
+		methods: OFFICE_METHODS,
+		isFutureDateAllowed: holdsAnyRole(actor.roles, POLICIES.postsFutureCash)
+	};
+}

@@ -85,6 +85,13 @@
 			href: receiptHref
 		},
 		null === movement.allows.edit && { label: 'Editar', icon: 'edit', href: editHref },
+		'PAYROLL' === movement.concept &&
+			null !== movement.settlement &&
+			data.canOpenPayroll && {
+				label: 'Ver comprobante de nómina',
+				icon: 'printer',
+				href: resolve('/(app)/nomina/[id]/comprobante', { id: String(movement.settlement.runId) })
+			},
 		undefined !== originHref && { label: 'Ver origen', icon: 'external-link', href: originHref },
 		allowedAction(
 			{

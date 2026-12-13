@@ -6,7 +6,6 @@
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
-	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
@@ -15,13 +14,7 @@
 	import WeekPicker from '$lib/components/WeekPicker.svelte';
 	import { addDays, formatLongDay, formatShortDay, getWeekStart } from '$lib/datetime';
 	import { formatInteger, formatPesos } from '$lib/format';
-	import {
-		CASH_CONCEPT_LABELS,
-		DEDUCTION_LABELS,
-		EARNING_LABELS,
-		PAYMENT_METHOD_LABELS,
-		PAYROLL_STATUS_LABELS
-	} from '$lib/labels';
+	import { DEDUCTION_LABELS, EARNING_LABELS, PAYROLL_STATUS_LABELS } from '$lib/labels';
 	import {
 		calculateSettlement,
 		parsePesos,
@@ -35,7 +28,13 @@
 	import PaidSettlement from './PaidSettlement.svelte';
 	import type { ActionData } from './nueva/$types';
 
-	let { data, form }: { data: { today: string; week: PayrollWeek }; form: ActionData } = $props();
+	let {
+		data,
+		form
+	}: {
+		data: { today: string; week: PayrollWeek; isPaymentRegistered?: boolean };
+		form: ActionData;
+	} = $props();
 
 	const week = $derived(data.week);
 	const draft = $derived(data.week.draft);
@@ -112,35 +111,12 @@
 			: `Semana propuesta: la anterior (${draft?.previousWeekNumber}) + 1.`
 	);
 
-	const enteredText = (name: string, saved: string) =>
-		String(entered?.get(name) ?? typed(name, saved));
-	const method = $derived(
-		enteredText('payment_method', draft?.employeeBankAccount ? 'TRANSFER' : 'CASH')
-	);
-	const methods = Object.entries(PAYMENT_METHOD_LABELS);
-	const methodLabel = $derived(
-		'OTHER' === method
-			? enteredText('other_method', '') || PAYMENT_METHOD_LABELS.OTHER
-			: PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS]
-	);
-	const employeeName = $derived(
-		week.employees.find((employee) => draft?.employeeId === employee.id)?.fullName
-	);
-
-	let confirmOpen = $state(false);
 	let isAddNoteOpen = $state(false);
 	const hasRun = $derived(null !== (draft?.runId ?? null));
-
-	function askToConfirm(event: MouseEvent) {
-		if ((event.currentTarget as HTMLButtonElement).form?.reportValidity()) {
-			confirmOpen = true;
-		}
-	}
 
 	const keepValues: SubmitFunction = () => {
 		return async ({ update }) => {
 			await update({ reset: false });
-			confirmOpen = false;
 		};
 	};
 </script>
@@ -160,6 +136,13 @@
 									label: 'Imprimir comprobante',
 									icon: 'printer',
 									href: receiptHref(draft.runId)
+								}
+							: false,
+						draft?.payment
+							? {
+									label: 'Ver movimiento en Caja',
+									icon: 'external-link',
+									href: resolve('/(app)/caja/[id]', { id: String(draft.payment.movementId) })
 								}
 							: false,
 						hasRun && {
@@ -220,7 +203,12 @@
 			<Notice tone="info">Nadie trabajó en este periodo</Notice>
 		</div>
 	{:else if draft.payment}
-		<PaidSettlement {week} {draft} payment={draft.payment} />
+		<PaidSettlement
+			{week}
+			{draft}
+			payment={draft.payment}
+			isRegistered={data.isPaymentRegistered ?? false}
+		/>
 	{:else}
 		<form
 			id="settlement"
@@ -390,43 +378,6 @@
 						<span>Neto a pagar</span><span>{formatPesos(shown.netPay)}</span>
 					</div>
 
-					<h2 class="section-title payroll__title">Pago</h2>
-					<div class="form-stack">
-						<Field label="Medio de pago" id="payment_method" error={errorOf('payment_method')}>
-							<Select id="payment_method" name="payment_method" value={method}>
-								{#each methods as [value, label] (value)}
-									<option {value}>{label}</option>
-								{/each}
-							</Select>
-						</Field>
-						{#if 'TRANSFER' === method}
-							<Field
-								label="Cuenta"
-								id="bank_account"
-								hint={draft.employeeBankAccount
-									? 'Tomada de los datos del empleado. Puedes cambiarla para este pago.'
-									: undefined}
-								error={errorOf('bank_account')}
-							>
-								<Input
-									id="bank_account"
-									name="bank_account"
-									value={typed('bank_account', draft.employeeBankAccount ?? '')}
-									aria-invalid={undefined !== errorOf('bank_account')}
-								/>
-							</Field>
-						{:else if 'OTHER' === method}
-							<Field label="¿Cuál medio de pago?" id="other_method" error={errorOf('other_method')}>
-								<Input
-									id="other_method"
-									name="other_method"
-									value={typed('other_method', '')}
-									aria-invalid={undefined !== errorOf('other_method')}
-								/>
-							</Field>
-						{/if}
-					</div>
-
 					{#if form?.message}
 						<div class="payroll__notice">
 							<Notice tone="error">{form.message}</Notice>
@@ -435,34 +386,12 @@
 
 					<div class="screen__action payroll__actions">
 						<Button type="submit" variant="secondary">Guardar borrador</Button>
-						<Button type="button" onclick={askToConfirm}>Registrar pago</Button>
+						<Button type="submit" name="pagar" value="1">Pagar</Button>
 					</div>
 					<p class="note payroll__note">Al registrar el pago la liquidación queda congelada.</p>
 				</aside>
 			</div>
 		</form>
-
-		<Modal bind:open={confirmOpen} title="Registrar pago" body={confirmation}>
-			<p class="payroll__amount-due">{formatPesos(shown.netPay)}</p>
-			<ul class="detail-list">
-				<li><span>Concepto</span><span>{CASH_CONCEPT_LABELS.PAYROLL}</span></li>
-				<li><span>Medio de pago</span><span>{methodLabel}</span></li>
-				{#if 'TRANSFER' === method}
-					<li>
-						<span>Cuenta</span>
-						<span>{enteredText('bank_account', draft.employeeBankAccount ?? '')}</span>
-					</li>
-				{/if}
-			</ul>
-			{#snippet actions()}
-				<Button type="button" variant="secondary" onclick={() => (confirmOpen = false)}>
-					Cancelar
-				</Button>
-				<Button type="submit" form="settlement" formaction="?/pagar" size="md">
-					Registrar pago
-				</Button>
-			{/snippet}
-		</Modal>
 	{/if}
 
 	{#if draft && hasRun}
@@ -475,11 +404,6 @@
 		/>
 	{/if}
 </Screen>
-
-{#snippet confirmation()}
-	Los pagos <b>no se pueden corregir</b> después. La liquidación de {employeeName}, semana
-	{enteredText('week_number', String(draft?.weekNumber))}, queda congelada.
-{/snippet}
 
 <style>
 	.payroll__selector {
@@ -504,15 +428,6 @@
 
 	.payroll__fields {
 		margin-top: var(--space-8);
-	}
-
-	.payroll__title {
-		margin: var(--space-12) 0 var(--space-6);
-	}
-
-	.payroll__amount-due {
-		margin: 0 0 var(--space-5);
-		font: var(--type-net);
 	}
 
 	@container (width >= 1024px) {

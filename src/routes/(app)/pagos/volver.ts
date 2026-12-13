@@ -53,3 +53,8 @@ export function withPayment(href: string, movementId: number): string {
 export function getReceivableReturnHref(receivableId: number): string {
 	return resolve('/(app)/cuentas-de-cobro/[id]', { id: String(receivableId) });
 }
+
+/** A liquidación's payment goes back to its own detail, the only address it accepts. */
+export function getPayrollReturnHref(runId: number): string {
+	return resolve('/(app)/nomina/[id]', { id: String(runId) });
+}

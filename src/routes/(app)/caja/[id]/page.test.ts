@@ -11,6 +11,7 @@ import {
 	recordOffset
 } from '$lib/server/services/cash';
 import { getTodaysDate } from '$lib/datetime';
+import { openWeek, payRun, saveDraft } from '$lib/server/services/payroll';
 import { getReceivableDetail, recordReceivablePayment } from '$lib/server/services/receivables';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
@@ -210,6 +211,53 @@ test("SALES never opens a payroll movement nor writes its notas: it's a 404, as 
 	}
 	expect((await getMovement(db, 2, MANAGER))?.notes).toMatchObject([{ text: 'Pagado' }]);
 	expect(await screenOf(null, MANAGER, '2')).toContain('Pagado');
+});
+
+test('a PAYROLL movement links to its Nómina slip instead of printing a comprobante', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date('2026-10-17T17:00:00Z'));
+	const { employeeId } = await fixture.employee({
+		roles: ['WAREHOUSE'],
+		full_name: 'Ana Pérez',
+		start: '2026-07-01'
+	});
+	const week = '2026-10-12';
+	const { draft } = (await openWeek(db, { employeeId: Number(employeeId), week }, MANAGER))!;
+	const form = {
+		employee_id: String(employeeId),
+		period_start: week,
+		week_number: String(draft!.weekNumber),
+		payment_date: draft!.paymentDate,
+		NON_SALARY_BONUS: '0',
+		LOANS: '0',
+		OTHER: '0',
+		...Object.fromEntries(
+			draft!.earnings
+				.filter(({ qty }) => null !== qty)
+				.map(({ concept, qty }) => [concept, String(qty)])
+		)
+	};
+	await saveDraft(db, form, MANAGER);
+	const saved = (await openWeek(db, { employeeId: Number(employeeId), week }, MANAGER))!.draft!;
+	await payRun(
+		db,
+		{
+			liquidacion: String(saved.runId),
+			net_pay: String(saved.netPay),
+			payment_method: 'CASH',
+			movement_date: '2026-10-17'
+		},
+		MANAGER
+	);
+	vi.useRealTimers();
+	const html = await screenOf(null, MANAGER, '2');
+	expect(html).toMatch(
+		new RegExp(
+			`<a[^>]*href="/nomina/${saved.runId}/comprobante"[^>]*>[\\s\\S]*?Ver comprobante de nómina`
+		)
+	);
+	expect(html).not.toContain('Imprimir comprobante de egreso');
+	expect(html).not.toContain('/caja/comprobante');
 });
 
 test('the Pedido and Cuenta de cobro rows link to the order and the cuenta, for every Caja reader', async () => {
