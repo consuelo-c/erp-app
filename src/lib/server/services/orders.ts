@@ -920,6 +920,7 @@ type Transition = {
 	action: string;
 	reason?: string;
 	notes?: string;
+	logged?: { before: Row; after: Row };
 };
 
 function transitionStatements(
@@ -1095,12 +1096,16 @@ export async function cancelOrder(
 	});
 }
 
-const CORRECTABLE_STATUSES = ORDER_STATUSES.filter((status) => 'CANCELLED' !== status);
-
-const correctionSchema = transitionSchema.extend({
-	status: z.enum(CORRECTABLE_STATUSES, 'Escoge el nuevo estado'),
-	reason: z.string().trim().optional()
-});
+const correctionSchema = transitionSchema
+	.extend({
+		status: z.enum(ORDER_STATUSES, 'Escoge el nuevo estado'),
+		reason: z.string().trim().optional(),
+		productsLeft: z.enum(['yes', 'no']).optional()
+	})
+	.refine(({ status, productsLeft }) => 'CANCELLED' !== status || undefined !== productsLeft, {
+		path: ['productsLeft'],
+		error: 'Escoge si los productos salieron de la bodega'
+	});
 
 export async function correctOrderStatus(
 	db: D1Database,
@@ -1112,13 +1117,15 @@ export async function correctOrderStatus(
 	if (!parsed.success) {
 		return invalid(parsed.error);
 	}
-	const { id, status, reason } = parsed.data;
+	const { id, status, reason, productsLeft } = parsed.data;
+	const cancelledFrom = 'yes' === productsLeft ? 'OUT_FOR_DELIVERY' : 'CONFIRMED';
 	const correction = {
 		id,
 		to: status,
 		action: 'STATUS_CORRECTED',
 		reason: reason || undefined,
-		notes: reason || undefined
+		notes: reason || undefined,
+		logged: 'CANCELLED' === status ? { before: { status: cancelledFrom }, after: {} } : undefined
 	};
 	return applyTransition(db, actor, {
 		transition: correction,
@@ -1325,9 +1332,12 @@ export type Cancellation = {
 	cancelledFrom: OrderStatus;
 };
 
+const CANCELLED_EVENT_SQL = `(cancelled.action = 'CANCELLED'
+	or (cancelled.action = 'STATUS_CORRECTED' and json_extract(cancelled.after, '$.status') = 'CANCELLED'))`;
+
 export const CANCELLED_FROM_SQL = `(select json_extract(cancelled.before, '$.status') from events cancelled
 	where orders.status = 'CANCELLED' and cancelled.entity_type = 'ORDER'
-	and cancelled.entity_id = orders.id and cancelled.action = 'CANCELLED'
+	and cancelled.entity_id = orders.id and ${CANCELLED_EVENT_SQL}
 	order by cancelled.id desc limit 1)`;
 
 export type OrderDetail = Order & {
@@ -1492,7 +1502,9 @@ async function findCancellations(
 			cancelled.reason, json_extract(cancelled.before, '$.status') as cancelledFrom,
 			orders.id as orderId
 			from orders join events cancelled on cancelled.id = (select max(id) from events
-				where entity_type = 'ORDER' and entity_id = orders.id and action = 'CANCELLED')
+				where entity_type = 'ORDER' and entity_id = orders.id
+					and (action = 'CANCELLED'
+					or (action = 'STATUS_CORRECTED' and json_extract(after, '$.status') = 'CANCELLED')))
 			where orders.id ${IN_IDS_SQL} and 'CANCELLED' = orders.status`
 		)
 		.bind(JSON.stringify(orderIds))

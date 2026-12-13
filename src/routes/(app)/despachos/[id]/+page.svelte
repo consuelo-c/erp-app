@@ -227,6 +227,8 @@
 		orderId={order.id}
 		status={order.status}
 		message={form?.correctMessage}
+		productsMessage={form?.productsMessage}
+		extensions={order.extensions}
 	/>
 {/if}
 

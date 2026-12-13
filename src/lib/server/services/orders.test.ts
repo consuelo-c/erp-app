@@ -2,7 +2,7 @@ import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { ROLE_REFUSED } from '$lib/allows';
-import { INCIDENT_REFUSAL } from '$lib/orders';
+import { hasActiveExtension, INCIDENT_REFUSAL, isIncidentReportable } from '$lib/orders';
 import type { Role } from '$lib/roles';
 import type { Actor } from '../actor';
 import type { SaveResult } from '../result';
@@ -3781,8 +3781,60 @@ test('Historial shows the correction with from, to and reason, to every role see
 	}
 });
 
-test('a correction to CANCELLED is left to its own flow', async () => {
+test('a correction to CANCELLED is refused without the products answer', async () => {
 	const id = await create();
-	expect(await correct(id, 'CANCELLED')).toMatchObject({ ok: false });
+	expect(await correct(id, 'CANCELLED')).toMatchObject({
+		ok: false,
+		errors: { productsLeft: 'Escoge si los productos salieron de la bodega' }
+	});
 	expect(await status(id)).toBe('CONFIRMED');
 });
+
+test('«Sí, salieron» cancels on its way: the detail, novedades and Despachos read it', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	expect(await correctCancelling(id, 'yes')).toEqual({ ok: true, id });
+	expect(await status(id)).toBe('CANCELLED');
+	const read = await detail(id);
+	expect(read.cancellation).toMatchObject({ cancelledFrom: 'OUT_FOR_DELIVERY' });
+	expect(isIncidentReportable(read)).toBe(true);
+	expect(getDespachosAllows(read, DRIVER).incident).toBeNull();
+	expect(await reportLost(id)).toMatchObject({ ok: true });
+	expect(orderEvents().at(-1)).toEqual({
+		action: 'STATUS_CORRECTED',
+		before: { status: 'OUT_FOR_DELIVERY' },
+		after: { status: 'CANCELLED' }
+	});
+});
+
+test('«No, no salieron» cancels before going out: no return, no novedades', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	expect(await correctCancelling(id, 'no')).toEqual({ ok: true, id });
+	const read = await detail(id);
+	expect(read.cancellation).toMatchObject({ cancelledFrom: 'CONFIRMED' });
+	expect(isIncidentReportable(read)).toBe(false);
+	expect(await reportLost(id)).toMatchObject({ ok: false });
+});
+
+test('a cancelled order corrected away and cancelled again reads the latest cancellation', async () => {
+	const id = await create({ status: 'OUT_FOR_DELIVERY' });
+	await cancelOrder(db, { id, reason: 'Se equivocó' }, SALES);
+	expect((await detail(id)).cancellation).toMatchObject({ cancelledFrom: 'OUT_FOR_DELIVERY' });
+	await correct(id, 'CONFIRMED');
+	await correctCancelling(id, 'no');
+	expect((await detail(id)).cancellation).toMatchObject({ cancelledFrom: 'CONFIRMED' });
+	await correct(id, 'CONFIRMED');
+	await correctCancelling(id, 'yes');
+	expect((await detail(id)).cancellation).toMatchObject({ cancelledFrom: 'OUT_FOR_DELIVERY' });
+});
+
+test('the sheet warns about an extension that is not cancelled, and the correction still saves', async () => {
+	const { parent, id } = await deliveredWithExtension();
+	expect(hasActiveExtension((await detail(parent)).extensions)).toBe(true);
+	expect(await correctCancelling(parent, 'no')).toEqual({ ok: true, id: parent });
+	await correctCancelling(id, 'no');
+	expect(hasActiveExtension((await detail(parent)).extensions)).toBe(false);
+});
+
+function correctCancelling(id: number, productsLeft: string) {
+	return correctOrderStatus(db, { id, status: 'CANCELLED', productsLeft }, MANAGER);
+}

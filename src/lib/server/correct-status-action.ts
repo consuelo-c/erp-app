@@ -8,13 +8,16 @@ export async function correctStatusAction({
 	platform,
 	request
 }: Pick<RequestEvent<{ id: string }>, 'locals' | 'params' | 'platform' | 'request'>) {
-	const { status, reason } = Object.fromEntries(await request.formData());
+	const { status, reason, productsLeft } = Object.fromEntries(await request.formData());
 	const result = await correctOrderStatus(
 		getDb(platform),
-		{ id: params.id, status, reason },
+		{ id: params.id, status, reason, productsLeft },
 		locals.user
 	);
-	return result.ok
-		? { corrected: true }
+	if (result.ok) {
+		return { corrected: true };
+	}
+	return result.errors.productsLeft
+		? fail(400, { productsMessage: result.errors.productsLeft })
 		: fail(400, { correctMessage: result.errors.status ?? result.message });
 }
