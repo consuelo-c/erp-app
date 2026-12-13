@@ -22,7 +22,6 @@
 	import { nextOperationalStatus } from '$lib/orders';
 	import { holdsAnyRole, POLICIES } from '$lib/roles';
 	import type { OrderDetail as OrderDetailData } from '$lib/server/services/orders';
-	import CorrectStatusSheet from '../../CorrectStatusSheet.svelte';
 	import OrderDetail from '../../OrderDetail.svelte';
 	import type { PageProps } from './$types';
 
@@ -44,6 +43,8 @@
 
 	const allows = $derived(data.allows);
 
+	const ORDERS_REFUSED = 'Solo el Administrador, el Gerente o un Vendedor ven Pedidos.';
+
 	function item(action: MenuAction, refusal: string | null): MenuAction | false {
 		const allowed = allowedAction(action, refusal);
 		return allowed && isOffline ? { ...allowed, disabled: true, reason: OFFLINE_REASON } : allowed;
@@ -57,14 +58,6 @@
 	);
 
 	const menuActions: (MenuAction | false)[] = $derived([
-		item(
-			{
-				label: 'Imprimir',
-				icon: 'printer',
-				href: keepOrigin(resolve('/(app)/despachos/[id]/impresion', { id }))
-			},
-			null
-		),
 		item(
 			{
 				label: 'Historial',
@@ -106,8 +99,8 @@
 			null
 		),
 		item(
-			{ label: 'Corregir estado', icon: 'edit', onclick: () => (isCorrectOpen = true) },
-			order.allows.correctStatus
+			{ label: 'Ver en Pedidos', icon: 'clipboard', href: resolve('/(app)/pedidos/[id]', { id }) },
+			holdsAnyRole(data.roles, POLICIES.orders) ? null : ORDERS_REFUSED
 		)
 	]);
 
@@ -130,7 +123,6 @@
 
 	let isAdvanceOpen = $state(false);
 	let isAddNoteOpen = $state(false);
-	let isCorrectOpen = $state(false);
 	let note = $state('');
 
 	function startAdvance() {
@@ -174,7 +166,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Pedido #{order.id}" {backHref}>
+		<ScreenHeader title="Despacho pedido #{order.id}" {backHref}>
 			{#snippet actions()}
 				<span class="badges">
 					<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
@@ -220,17 +212,6 @@
 		{/snippet}
 	</OrderDetail>
 </Screen>
-
-{#if null === order.allows.correctStatus}
-	<CorrectStatusSheet
-		bind:open={isCorrectOpen}
-		orderId={order.id}
-		status={order.status}
-		message={form?.correctMessage}
-		productsMessage={form?.productsMessage}
-		extensions={order.extensions}
-	/>
-{/if}
 
 {#if nextStatus}
 	<Modal
