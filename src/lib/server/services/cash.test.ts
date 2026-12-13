@@ -15,6 +15,7 @@ import {
 	recordOffset,
 	editMovement,
 	getOffsetOriginal,
+	linkedOutflowStatements,
 	type Movement
 } from './cash';
 import { reportIncident } from './incidents';
@@ -494,7 +495,7 @@ test('saving fails without a description, a payee or a value greater than zero',
 	expect(storedMovement(1)).toEqual({});
 });
 
-test('«Fecha» is required and never after today in Bogotá; today is accepted', async () => {
+test('«Fecha» is required; a Manager or Admin may post a future one', async () => {
 	expect(await recordMovement(db, { ...typedExpense, movement_date: '' }, MANAGER)).toMatchObject({
 		ok: false,
 		errors: { movement_date: 'Escribe la fecha' }
@@ -504,28 +505,22 @@ test('«Fecha» is required and never after today in Bogotá; today is accepted'
 		ok: false,
 		errors: { movement_date: 'Escribe la fecha' }
 	});
-	const tomorrow = { ...typedExpense, movement_date: '2026-10-22' };
-	expect(await recordMovement(db, tomorrow, MANAGER)).toMatchObject({
-		ok: false,
-		errors: { movement_date: 'La fecha no puede ser futura' }
-	});
 	expect(storedMovement(1)).toEqual({});
+	const tomorrow = { ...typedExpense, movement_date: '2026-10-22' };
+	expect(await recordMovement(db, tomorrow, ADMIN)).toEqual({ ok: true, id: 1 });
 	const today = { ...typedExpense, movement_date: '2026-10-21' };
-	expect(await recordMovement(db, today, MANAGER)).toEqual({ ok: true, id: 1 });
+	expect(await recordMovement(db, today, MANAGER)).toEqual({ ok: true, id: 2 });
 });
 
-test('an offset refuses a missing or future «Fecha»', async () => {
+test('an offset refuses a missing «Fecha» and accepts a future one from a Manager', async () => {
 	await recordMovement(db, typedExpense, MANAGER);
 	expect(await recordOffset(db, { ...typedCorrection, movement_date: '' }, MANAGER)).toMatchObject({
 		ok: false,
 		errors: { movement_date: 'Escribe la fecha' }
 	});
-	const tomorrow = { ...typedCorrection, movement_date: '2026-10-22' };
-	expect(await recordOffset(db, tomorrow, MANAGER)).toMatchObject({
-		ok: false,
-		errors: { movement_date: 'La fecha no puede ser futura' }
-	});
 	expect(receiptNumbers()).toHaveLength(1);
+	const tomorrow = { ...typedCorrection, movement_date: '2026-10-22' };
+	expect(await recordOffset(db, tomorrow, MANAGER)).toMatchObject({ ok: true });
 });
 
 test('«Otro» needs which method, kept in attributes.other_method', async () => {
@@ -914,7 +909,7 @@ test('an edit changes the method with its account, the description and the payee
 	]);
 });
 
-test('an edit is refused without a «Motivo», with a future «Fecha», on a missing movement or changing nothing', async () => {
+test('an edit is refused without a «Motivo», with a missing «Fecha», on a missing movement or changing nothing', async () => {
 	await recordMovement(db, typedExpense, MANAGER);
 	const changed = { ...typedEdit, amount: '50.000' };
 	for (const reason of [undefined, '  ']) {
@@ -923,11 +918,6 @@ test('an edit is refused without a «Motivo», with a future «Fecha», on a mis
 			errors: { reason: 'Escribe el motivo' }
 		});
 	}
-	const tomorrow = { ...changed, movement_date: '2026-10-22' };
-	expect(await editMovement(db, tomorrow, MANAGER)).toMatchObject({
-		ok: false,
-		errors: { movement_date: 'La fecha no puede ser futura' }
-	});
 	expect(await editMovement(db, { ...changed, movement_date: '' }, MANAGER)).toMatchObject({
 		ok: false,
 		errors: { movement_date: 'Escribe la fecha' }
@@ -1371,4 +1361,35 @@ test('hasCashEnvelope: no login or a cash-tab role has it; activeOnly also asks 
 	expect(hasCashEnvelope({ roles: sales, active: 0 })).toBe(true);
 	expect(hasCashEnvelope({ roles: sales, active: 0 }, true)).toBe(false);
 	expect(hasCashEnvelope({ roles: sales, active: 1 }, true)).toBe(true);
+});
+
+test("linkedOutflowStatements applies Caja's entry rules; a future «Fecha» only for a Manager or Admin", async () => {
+	const linked = (form: Record<string, string>) => ({
+		form,
+		concept: 'PAYROLL' as const,
+		entity: { type: 'PAYROLL_RUN', id: 7 },
+		amount: 100000
+	});
+	const base = { payment_method: 'CASH', movement_date: '2026-10-21' };
+	expect(
+		linkedOutflowStatements(db, MANAGER, linked({ ...base, payment_method: 'OTHER' }))
+	).toMatchObject({
+		ok: false,
+		errors: { other_method: 'Escribe el medio de pago' }
+	});
+	const transfer = { ...base, payment_method: 'TRANSFER' };
+	expect(linkedOutflowStatements(db, MANAGER, linked(transfer))).toMatchObject({
+		ok: false,
+		errors: { bank_account: 'Escribe la cuenta de destino' }
+	});
+	const tomorrow = { ...base, movement_date: '2026-10-22' };
+	for (const actor of [SALES, DRIVER]) {
+		expect(linkedOutflowStatements(db, actor, linked(tomorrow))).toMatchObject({
+			ok: false,
+			errors: { movement_date: 'La fecha no puede ser futura' }
+		});
+	}
+	for (const actor of [MANAGER, ADMIN]) {
+		expect(Array.isArray(linkedOutflowStatements(db, actor, linked(tomorrow)))).toBe(true);
+	}
 });
