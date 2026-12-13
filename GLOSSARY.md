@@ -51,7 +51,7 @@ The part of the day Ventas promises for an order's delivery or pickup: Mañana (
 _Avoid_: Jornada, turno, time slot
 
 **Hora del conductor**:
-The exact time a driver set for an order's delivery or pickup, replacing its **Franja**; Ventas sees it but can't change it.
+The exact time set for an order's delivery or pickup by a driver, the manager or the admin, replacing its **Franja**; Ventas sees it but can't change it, and it lapses when Ventas moves that trip to another date, where Ventas picks a **Franja** again.
 _Avoid_: Hora fija, driver time
 
 ## Contacts
@@ -67,7 +67,7 @@ _Avoid_: DV, security code
 ## Money
 
 **Cuenta de cobro**:
-A bill grouping one client's orders, paid in one payment for its whole balance. It holds no money of its own: its payment is recorded on each of its orders.
+A bill grouping one client's orders, paid in one payment for its whole balance. It holds no money of its own: its payment is recorded on each of its orders. Its orders take no deposit and no money of their own; breakage is billed as a new order, on the same cuenta or a new one.
 _Avoid_: invoice
 
 **Pagado**:
@@ -165,6 +165,10 @@ _Avoid_: Hora extra festiva for hours within the jornada
 **Hora extra**:
 An hour worked past the jornada, by day or at night; on a Sunday or festivo it's a hora extra festiva, paid at its own rate.
 _Avoid_: recargo
+
+**Anular pago**:
+Undoing a liquidación's payment, with a reason: Caja gets the payment's movimiento contrario on the payment's own day, and the liquidación goes back to borrador, to be corrected and paid again. It's the only way to correct a payroll payment.
+_Avoid_: Corregir, for a payroll payment
 
 ## Audit
 
