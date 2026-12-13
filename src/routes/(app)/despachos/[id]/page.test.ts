@@ -619,7 +619,9 @@ test.each([ADMIN, MANAGER, SALES])(
 	async (user) => {
 		const id = await newOrder();
 		const html = withoutComments(await detailAt(id, '', user));
-		expect(html).toMatch(new RegExp(`<a[^>]*href="/pedidos/${id}"[^>]*>[^]*?Ver en Pedidos`));
+		expect(html).toMatch(
+			new RegExp(`<a[^>]*href="/pedidos/${id}"[^>]*>(?:(?!</a>)[^])*Ver en Pedidos`)
+		);
 	}
 );
 
@@ -628,7 +630,7 @@ test.each([DRIVER, WAREHOUSE])(
 	async (user) => {
 		const id = await newOrder();
 		const html = withoutComments(await detailAt(id, '', user));
-		expect(html).toMatch(/<button[^>]*disabled[^>]*>[^]*?Ver en Pedidos/);
+		expect(html).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>)[^])*Ver en Pedidos/);
 		expect(html).toContain('Solo el Administrador, el Gerente o un Vendedor ven Pedidos.');
 	}
 );
@@ -639,5 +641,5 @@ test('offline, «Ver en Pedidos» is greyed with «Sin conexión.»', async () =
 	const html = withoutComments(
 		renderPage({ order, incidents: null, allows: null, capturedAt: 1793020440 }, MANAGER.roles)
 	);
-	expect(html).toMatch(/<button[^>]*disabled[^>]*>[^]*?Ver en Pedidos/);
+	expect(html).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>)[^])*Ver en Pedidos/);
 });
