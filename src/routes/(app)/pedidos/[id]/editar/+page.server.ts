@@ -1,5 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
+import { isTripLocked } from '$lib/orders';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
@@ -26,7 +27,12 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 		redirect(303, resolve('/(app)/pedidos/[id]', { id: String(order.id) }));
 	}
 	const billing = await getOrderBilling(db, order, locals.user);
-	return { order, options, billing };
+	const { roles } = locals.user;
+	const locks = {
+		delivery: isTripLocked('delivery', order.status, roles),
+		pickup: isTripLocked('pickup', order.status, roles)
+	};
+	return { order, options, billing, locks };
 };
 
 export const actions: Actions = {

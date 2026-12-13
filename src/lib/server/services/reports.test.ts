@@ -705,19 +705,31 @@ describe('getProductsToReady', () => {
 	};
 
 	async function deliver({ lines, date, time = null, status = 'CONFIRMED', client }: Delivery) {
-		return fixture.order({
+		const id = await fixture.order({
 			client_id: await fixture.contact({ full_name: client ?? 'Luz Marina Restrepo' }),
 			status,
 			event_date: date,
 			delivery_date: date,
 			pickup_date: addDays(date, 2),
-			delivery_attributes: { method: 'COMPANY_DELIVERY', time, address_1: 'Calle 10 # 43-12' },
+			delivery_attributes: {
+				method: 'COMPANY_DELIVERY',
+				time: time ?? '08:00',
+				address_1: 'Calle 10 # 43-12'
+			},
 			order_items: lines.map(([productId, qty]) => ({
 				product_id: productId,
 				qty,
 				unit_price: 1000
 			}))
 		});
+		if (null === time) {
+			database
+				.prepare(
+					"update orders set delivery_attributes = json_set(delivery_attributes, '$.time', null) where id = ?"
+				)
+				.run(id);
+		}
+		return id;
 	}
 
 	const WEEK = { from: '2026-11-23', to: '2026-11-29' };
@@ -1179,7 +1191,7 @@ describe('getProfitAndLoss', () => {
 		await standalone('TRANSPORT_EXPENSE', 780_000, '2026-11-03');
 		const carrier = await fixture.contact({ labels: ['TRANSPORTER'] });
 		const delivery = {
-			time: null,
+			time: '08:00',
 			address_1: 'Calle 10 # 43-12',
 			method: 'EXTERNAL_CARRIER',
 			carrier_id: carrier

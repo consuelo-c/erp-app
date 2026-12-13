@@ -1,5 +1,6 @@
 import { addDays, getDayOfWeek } from '$lib/datetime';
 import { formatBalance } from '$lib/format';
+import { franjaOfTime } from '$lib/franja';
 import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import type { CashConcept } from '$lib/server/services/cash';
 import type { MoneyRow, MoneyRowKind } from '$lib/server/services/order-money';
@@ -197,6 +198,65 @@ export function isEditableStatus(status: OrderStatus, roles: readonly Role[]): b
 		return holdsAnyRole(roles, POLICIES.lateOrderEdits);
 	}
 	return EDITABLE.includes(status);
+}
+
+const DELIVERY_LOCKED: readonly OrderStatus[] = [
+	'OUT_FOR_DELIVERY',
+	'DELIVERED',
+	'OUT_FOR_PICKUP',
+	'COMPLETED',
+	'CANCELLED'
+];
+
+const PICKUP_LOCKED: readonly OrderStatus[] = ['COMPLETED', 'CANCELLED'];
+
+export function isTripLocked(
+	trip: 'delivery' | 'pickup',
+	status: OrderStatus,
+	roles: readonly Role[]
+): boolean {
+	if (holdsAnyRole(roles, POLICIES.fullClockTimes)) {
+		return 'CANCELLED' === status;
+	}
+	return ('delivery' === trip ? DELIVERY_LOCKED : PICKUP_LOCKED).includes(status);
+}
+
+export const FRANJA_MESSAGE = 'Escoge la franja: mañana o tarde';
+export const DRIVER_TIME_MESSAGE = 'La hora la puso el conductor; solo cambia si cambias la fecha';
+export const TIME_REQUIRED_MESSAGE = 'Escribe la hora';
+
+export type SettledTime = { time: string; isMarked: boolean } | { message: string };
+
+type TripTimeInput = {
+	roles: readonly Role[];
+	time: string | null;
+	date: string;
+	was: { time: string | null; date: string; isMarked: boolean } | null;
+};
+
+function settleOfficeTime({ roles, time }: TripTimeInput): SettledTime {
+	if (null === time) {
+		return { message: TIME_REQUIRED_MESSAGE };
+	}
+	const isFullClock = holdsAnyRole(roles, POLICIES.fullClockTimes);
+	return { time, isMarked: !isFullClock || null === franjaOfTime(time) };
+}
+
+function settleSalesTime({ time, date, was }: TripTimeInput): SettledTime {
+	if (true === was?.isMarked && was.date === date) {
+		return null !== time && time === was.time
+			? { time, isMarked: true }
+			: { message: DRIVER_TIME_MESSAGE };
+	}
+	return null === time || null === franjaOfTime(time)
+		? { message: FRANJA_MESSAGE }
+		: { time, isMarked: false };
+}
+
+export function settleTripTime(trip: TripTimeInput): SettledTime {
+	const marksTimes =
+		holdsAnyRole(trip.roles, POLICIES.fullClockTimes) || trip.roles.includes('DRIVER');
+	return marksTimes ? settleOfficeTime(trip) : settleSalesTime(trip);
 }
 
 export type CancelledFrom = { cancelledFrom: OrderStatus } | null;

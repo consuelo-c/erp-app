@@ -113,7 +113,7 @@ test('an order DELIVERED reads back at that status, with each transition in its 
 
 test('an order follows its methods: a client pickup and return skip both trips', async () => {
 	const { db, order } = createFixture();
-	const trip = { time: null, address_1: 'Bodega' };
+	const trip = { time: '08:00', address_1: 'Bodega' };
 	const id = await order({
 		status: 'COMPLETED',
 		delivery_attributes: { ...trip, method: 'CLIENT_PICKUP' },
@@ -203,7 +203,7 @@ test('an order skips the shortage check unless the test opts back in', async () 
 
 test('an illegal path is a setup error, not a fake status', async () => {
 	const { order } = createFixture();
-	const trip = { time: null, address_1: 'Bodega' };
+	const trip = { time: '08:00', address_1: 'Bodega' };
 	await expect(
 		order({ status: 'OUT_FOR_DELIVERY', delivery_attributes: { ...trip, method: 'CLIENT_PICKUP' } })
 	).rejects.toThrow('OUT_FOR_DELIVERY');

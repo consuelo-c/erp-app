@@ -791,7 +791,7 @@ function seedPesoDiscounts(stored: DatabaseSync) {
 	const trip = (method: string) =>
 		JSON.stringify({
 			method,
-			time: null,
+			time: '08:00',
 			address_1: 'Calle 10',
 			address_2: null,
 			carrier: null,
@@ -893,7 +893,7 @@ test('«Cotizar de nuevo» and «Duplicar» from a peso discount carry its pesos
 
 test("a peso discount's first percentage reads from its pesos, on an order and a quote", async () => {
 	const db = migratedPesoDiscounts();
-	const trip = (method: string) => ({ method, address_1: 'Calle 10' });
+	const trip = (method: string) => ({ method, time: '08:00', address_1: 'Calle 10' });
 	const order = {
 		id: 1,
 		client_id: 1,
@@ -954,7 +954,7 @@ test("a past edit of a trip, logged with the trip's old notes, still reads", asy
 	const trip = (address: string, notes: string | null) =>
 		JSON.stringify({
 			method: 'COMPANY_DELIVERY',
-			time: null,
+			time: '08:00',
 			address_1: address,
 			address_2: null,
 			carrier: null,

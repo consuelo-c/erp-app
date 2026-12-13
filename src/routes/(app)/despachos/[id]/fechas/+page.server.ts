@@ -22,7 +22,7 @@ export const load: PageServerLoad = async ({ locals, params, platform, url }) =>
 	if (null !== getDespachosAllows(order, actor).reschedule) {
 		redirect(303, `${resolve('/(app)/despachos/[id]', { id: params.id })}${url.search}`);
 	}
-	return { order, trips: reschedulableTrips(order.status) };
+	return { order, trips: reschedulableTrips(order.status, actor.roles) };
 };
 
 type Posted = Awaited<ReturnType<Request['formData']>>;
@@ -52,6 +52,9 @@ export const actions: Actions = {
 		const result = await rescheduleTrips(getDb(platform), input, locals.user);
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
+		}
+		if (undefined !== result.warning) {
+			return { warning: result.warning };
 		}
 		redirect(303, `${resolve('/(app)/despachos/[id]', { id: params.id })}${url.search}`);
 	}

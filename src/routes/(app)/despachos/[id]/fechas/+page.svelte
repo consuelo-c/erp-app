@@ -105,6 +105,10 @@
 		{#if form?.message}
 			<Notice tone="error">{form.message}</Notice>
 		{/if}
+		{#if form?.warning}
+			<Notice tone="warning">Se guardó. {form.warning}</Notice>
+			<Button href={backHref} variant="secondary">Volver al despacho</Button>
+		{/if}
 
 		<div class="screen__action">
 			<Button type="submit" disabled={isOffline}>Guardar</Button>

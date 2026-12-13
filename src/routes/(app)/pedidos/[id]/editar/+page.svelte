@@ -23,6 +23,7 @@
 		options={data.options}
 		order={data.order}
 		billing={data.billing}
+		locks={data.locks}
 		isClientBanned={data.order.isClientBanned}
 		{form}
 	/>

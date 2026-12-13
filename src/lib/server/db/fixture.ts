@@ -41,7 +41,7 @@ const DEFAULT_VALID_UNTIL = '2099-12-31';
 
 const DEFAULT_QUOTE_EVENT_DATE = '2030-06-15';
 
-const DEFAULT_TRIP = { time: null, address_1: 'Calle 10 # 43-12' };
+const DEFAULT_TRIP = { time: '08:00', address_1: 'Calle 10 # 43-12' };
 
 export function actorWith(...roles: Role[]): Actor {
 	return { username: roles.join('-').toLowerCase(), employeeId: null, roles, kind: 'user' };

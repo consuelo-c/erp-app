@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES } from '../db/fixture';
 import { getDispatchDay } from './dispatch';
@@ -6,13 +7,14 @@ import { createExtension, updateOrder, type OrderStatus } from './orders';
 const TODAY = '2026-08-14';
 
 let db: D1Database;
+let database: DatabaseSync;
 let fixture: ReturnType<typeof createFixture>;
 let LUZ_MARINA: number;
 let CHAIRS: number;
 
 beforeEach(async () => {
 	fixture = createFixture();
-	({ db } = fixture);
+	({ db, database } = fixture);
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date(`${TODAY}T20:00:00-05:00`));
 	onTestFinished(() => {
@@ -138,7 +140,12 @@ test("an extension is never a delivery: it's a pickup on its own date, named by 
 });
 
 test("yesterday's delivery still on its way is late, ahead of today's by time, no time last", async () => {
-	const noTime = await create('CONFIRMED', { delivery: { time: null } });
+	const noTime = await create('CONFIRMED');
+	database
+		.prepare(
+			"update orders set delivery_attributes = json_set(delivery_attributes, '$.time', null) where id = ?"
+		)
+		.run(noTime);
 	const afternoon = await create('CONFIRMED', { delivery: { time: '15:00' } });
 	const late = await create('OUT_FOR_DELIVERY', { delivery_date: '2026-08-13' });
 	const morning = await create('CONFIRMED', { delivery: { time: '08:00' } });
