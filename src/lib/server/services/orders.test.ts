@@ -1,6 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
+import { ROLE_REFUSED } from '$lib/allows';
 import { INCIDENT_REFUSAL } from '$lib/orders';
 import type { Role } from '$lib/roles';
 import type { Actor } from '../actor';
@@ -12,6 +13,7 @@ import { getContact } from './contacts';
 import {
 	advanceOrder,
 	cancelOrder,
+	correctOrderStatus,
 	checkOrderSchedule,
 	convertQuote,
 	createExtension,
@@ -2626,6 +2628,7 @@ const OPEN: OrderAllows = {
 	edit: null,
 	extend: EXTEND_REFUSED,
 	cancel: null,
+	correctStatus: ROLE_REFUSED,
 	payment: null,
 	receivable: null,
 	despachos: null,
@@ -3661,4 +3664,125 @@ test('an empty order form refuses every required field in Spanish, telling what 
 	for (const message of Object.values(errors)) {
 		expect(message).toMatch(/^(Escribe|Escoge|Agrega)/);
 	}
+});
+
+function correct(id: number, status: string, by: { actor?: Actor; reason?: string } = {}) {
+	return correctOrderStatus(db, { id, status, reason: by.reason }, by.actor ?? MANAGER);
+}
+
+test('only ADMIN and MANAGER correct a status; the others are refused, and the detail says so', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	for (const actor of [SALES, WAREHOUSE, DRIVER]) {
+		await expect(correct(id, 'PICKED', { actor })).rejects.toSatisfy((thrown) =>
+			isHttpError(thrown, 403)
+		);
+		expect((await getOrderDetail(db, id, actor))?.allows.correctStatus).toBe(ROLE_REFUSED);
+	}
+	for (const actor of [ADMIN, MANAGER]) {
+		expect((await getOrderDetail(db, id, actor))?.allows.correctStatus).toBeNull();
+	}
+	expect(await status(id)).toBe('DELIVERED');
+});
+
+test('a status moves to any other, back or forward, reopening a completed or a cancelled order', async () => {
+	const id = await create({ status: 'COMPLETED' });
+	for (const to of ['CONFIRMED', 'OUT_FOR_PICKUP', 'PICKED', 'COMPLETED', 'DELIVERED']) {
+		expect(await correct(id, to, { actor: ADMIN })).toEqual({ ok: true, id });
+		expect(await status(id)).toBe(to);
+	}
+	const cancelled = await create({ status: 'OUT_FOR_DELIVERY' });
+	await cancelOrder(db, { id: cancelled, reason: 'Se equivocó' }, SALES);
+	expect(await correct(cancelled, 'DELIVERED')).toEqual({ ok: true, id: cancelled });
+	expect(await status(cancelled)).toBe('DELIVERED');
+	expect(orderEvents().at(-1)).toEqual({
+		action: 'STATUS_CORRECTED',
+		before: { status: 'CANCELLED' },
+		after: { status: 'DELIVERED' }
+	});
+});
+
+test('an extension is corrected the same way', async () => {
+	const { id } = await deliveredWithExtension();
+	expect(await correct(id, 'CONFIRMED')).toEqual({ ok: true, id });
+	expect(await status(id)).toBe('CONFIRMED');
+});
+
+test('a correction to the current status, to an unknown one or to a missing order is refused', async () => {
+	const id = await create();
+	expect(await correct(id, 'CONFIRMED')).toMatchObject({ ok: false, message: expect.any(String) });
+	expect(await correct(id, 'ON_THE_MOON')).toMatchObject({
+		ok: false,
+		errors: { status: expect.any(String) }
+	});
+	expect(await correct(999, 'PICKED')).toMatchObject({ ok: false });
+	expect(await status(id)).toBe('CONFIRMED');
+	expect(orderEvents().filter(({ action }) => 'STATUS_CORRECTED' === action)).toHaveLength(0);
+});
+
+test('a «Motivo» is saved as a nota and in the event; without one, no nota', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	await correct(id, 'PICKED', { actor: MANAGER });
+	expect(await thread(id)).toHaveLength(0);
+	await correct(id, 'DELIVERED', { reason: '  Lo marcaron por error  ' });
+	expect(await thread(id)).toMatchObject([{ text: 'Lo marcaron por error' }]);
+	const event = database
+		.prepare("select reason from events where action = 'STATUS_CORRECTED' order by id desc")
+		.get();
+	expect(event).toEqual({ reason: 'Lo marcaron por error' });
+});
+
+test('a correction leaves money, stock and the other rows as they are', async () => {
+	const id = await deliveredWithDeposit();
+	const tables = ['cash_movements', 'incidents', 'receivables', 'payroll_runs', 'products'];
+	const counts = () =>
+		tables.map((table) => database.prepare(`select count(*) as n from ${table}`).get());
+	const before = { counts: counts(), money: await money(id) };
+	await correct(id, 'CONFIRMED');
+	expect({ counts: counts(), money: await money(id) }).toEqual(before);
+});
+
+test('availability follows the corrected status at once', async () => {
+	const id = await book({
+		status: 'COMPLETED',
+		delivery: '2026-08-14',
+		pickup: '2026-08-16',
+		qty: 100
+	});
+	const range = { delivery_date: '2026-08-15', pickup_date: '2026-08-15' };
+	expect(await chairsAvailable(range)).toBe(500);
+	await correct(id, 'PICKED');
+	expect(await chairsAvailable(range)).toBe(400);
+	await correct(id, 'COMPLETED');
+	expect(await chairsAvailable(range)).toBe(500);
+});
+
+test('the separado anchor moves to a correction to PICKED', async () => {
+	const id = await pickedOrder();
+	await editOrder(id, 3);
+	expect(await modifiedAfterStagingAt(id)).toEqual(expect.any(Number));
+	await correct(id, 'PICKED', { actor: MANAGER });
+	expect(await modifiedAfterStagingAt(id)).toEqual(expect.any(Number));
+	await correct(id, 'CONFIRMED', { actor: MANAGER });
+	await correct(id, 'PICKED', { actor: MANAGER });
+	expect(await modifiedAfterStagingAt(id)).toBeNull();
+});
+
+test('Historial shows the correction with from, to and reason, to every role seeing statuses', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	await correct(id, 'CONFIRMED', { reason: 'Lo marcaron por error' });
+	for (const actor of [SALES, WAREHOUSE, DRIVER]) {
+		const [entry] = await timeline(id, actor);
+		expect(entry).toMatchObject({
+			action: 'STATUS_CORRECTED',
+			fromStatus: 'DELIVERED',
+			status: 'CONFIRMED',
+			reason: 'Lo marcaron por error'
+		});
+	}
+});
+
+test('a correction to CANCELLED is left to its own flow', async () => {
+	const id = await create();
+	expect(await correct(id, 'CANCELLED')).toMatchObject({ ok: false });
+	expect(await status(id)).toBe('CONFIRMED');
 });

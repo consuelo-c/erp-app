@@ -59,3 +59,11 @@ test('rows listed without before/after stay without them', () => {
 	const collapsed = [{ id: 3, action: 'STATUS_CHANGED' }];
 	expect(filterTimelineForActor(collapsed, userWith(['WAREHOUSE']))).toEqual(collapsed);
 });
+
+test('WAREHOUSE and DRIVER see a status correction', () => {
+	const corrected = [...events, { id: 5, action: 'STATUS_CORRECTED' }];
+	for (const role of ['WAREHOUSE', 'DRIVER'] as const) {
+		const visible = filterTimelineForActor(corrected, userWith([role]));
+		expect(visible.map((event) => event.id)).toEqual([3, 4, 5]);
+	}
+});

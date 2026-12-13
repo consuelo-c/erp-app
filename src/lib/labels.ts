@@ -247,6 +247,7 @@ export const EVENT_ACTION_LABELS: Record<EventAction, string> = {
 	CREATED: 'Creado',
 	EDITED: 'Editado',
 	STATUS_CHANGED: 'Cambio de estado',
+	STATUS_CORRECTED: 'Estado corregido',
 	CANCELLED: 'Cancelado',
 	CONVERTED: 'Convertido',
 	PAID: 'Pagado',

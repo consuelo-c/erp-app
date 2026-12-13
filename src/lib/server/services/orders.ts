@@ -304,6 +304,7 @@ const orders = pricedDocuments({
 	editedFields: ORDER_EDITED_FIELDS,
 	timelineColumns: {
 		status: "json_extract(after, '$.status')",
+		fromStatus: "json_extract(before, '$.status')",
 		reason: 'reason',
 		receivableId:
 			"coalesce(json_extract(after, '$.receivable_id'), json_extract(before, '$.receivable_id'))",
@@ -585,6 +586,7 @@ export type OrderAllows = {
 	edit: string | null;
 	extend: string | null;
 	cancel: string | null;
+	correctStatus: string | null;
 	payment: string | null;
 	receivable: string | null;
 	despachos: string | null;
@@ -649,6 +651,7 @@ function allowsFor(actor: Actor, order: OrderDetailParts): OrderAllows {
 		edit: editRefusal(actor, order),
 		extend: extendRefusal(actor, order),
 		cancel: cancelRefusal(actor, order),
+		correctStatus: refusedFor(actor, POLICIES.correctsOrderStatus, null),
 		payment: paymentRefusal(actor, order),
 		receivable: refusedFor(actor, POLICIES.receivables, issueRefusal(order)),
 		despachos: despachosRefusal(order),
@@ -1092,6 +1095,37 @@ export async function cancelOrder(
 	});
 }
 
+const CORRECTABLE_STATUSES = ORDER_STATUSES.filter((status) => 'CANCELLED' !== status);
+
+const correctionSchema = transitionSchema.extend({
+	status: z.enum(CORRECTABLE_STATUSES, 'Escoge el nuevo estado'),
+	reason: z.string().trim().optional()
+});
+
+export async function correctOrderStatus(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.correctsOrderStatus);
+	const parsed = correctionSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	const { id, status, reason } = parsed.data;
+	const correction = {
+		id,
+		to: status,
+		action: 'STATUS_CORRECTED',
+		reason: reason || undefined,
+		notes: reason || undefined
+	};
+	return applyTransition(db, actor, {
+		transition: correction,
+		refuse: (order) => (order.status === status ? 'El pedido ya tiene ese estado.' : null)
+	});
+}
+
 export async function advanceOrder(
 	db: D1Database,
 	input: unknown,
@@ -1316,7 +1350,7 @@ export const MODIFIED_AFTER_STAGING_AT = `(select edit.created_at from events ed
 	and edit.entity_type = 'ORDER' and edit.entity_id = orders.id and edit.action = 'EDITED'
 	and edit.id > (select max(picked.id) from events picked
 		where picked.entity_type = 'ORDER' and picked.entity_id = orders.id
-		and picked.action = 'STATUS_CHANGED' and json_extract(picked.after, '$.status') = 'PICKED')
+		and picked.action in ('STATUS_CHANGED', 'STATUS_CORRECTED') and json_extract(picked.after, '$.status') = 'PICKED')
 	order by edit.id desc limit 1)`;
 
 async function findModifiedAfterStagingAt(
@@ -1692,11 +1726,13 @@ export type TimelineEntry = {
 		| 'CREATED'
 		| 'EDITED'
 		| 'STATUS_CHANGED'
+		| 'STATUS_CORRECTED'
 		| 'CANCELLED'
 		| 'RECEIVABLE_LINKED'
 		| 'RECEIVABLE_UNLINKED'
 		| 'DEPOSIT_RECEIVED';
 	status: OrderStatus | null;
+	fromStatus: OrderStatus | null;
 	receivableId: number | null;
 	reason: string | null;
 	depositReceiver: string | null;

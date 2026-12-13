@@ -3,7 +3,7 @@ import { hasAnyRole, type Actor } from './actor';
 
 export type TimelineEvent = { action: string };
 
-const STATUS_ACTIONS = ['STATUS_CHANGED', 'CANCELLED'];
+const STATUS_ACTIONS = ['STATUS_CHANGED', 'STATUS_CORRECTED', 'CANCELLED'];
 
 function canSeeOrderEdits(actor: Actor): boolean {
 	return hasAnyRole(actor, POLICIES.fullTimeline);

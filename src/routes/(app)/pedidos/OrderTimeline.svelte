@@ -16,15 +16,24 @@
 		CREATED: 'Creado',
 		EDITED: 'Editado',
 		STATUS_CHANGED: 'Cambio de estado',
+		STATUS_CORRECTED: 'Estado corregido',
 		CANCELLED: 'Cancelado',
 		RECEIVABLE_LINKED: 'Incluido en la cuenta de cobro',
 		RECEIVABLE_UNLINKED: 'Retirado de la cuenta de cobro',
 		DEPOSIT_RECEIVED: 'Depósito recibido por'
 	};
 
+	function correctedTitle({ status, fromStatus }: TimelineEntry): string {
+		const [from, to] = [fromStatus, status].map((each) => (each ? ORDER_STATUS_LABELS[each] : '?'));
+		return `${ACTION_TITLES.STATUS_CORRECTED}: de ${from} a ${to}`;
+	}
+
 	function titleOf(entry: TimelineEntry): string {
 		if ('STATUS_CHANGED' === entry.action && null !== entry.status) {
 			return ORDER_STATUS_LABELS[entry.status];
+		}
+		if ('STATUS_CORRECTED' === entry.action) {
+			return correctedTitle(entry);
 		}
 		if ('DEPOSIT_RECEIVED' === entry.action) {
 			return `${ACTION_TITLES[entry.action]} ${entry.depositReceiver ?? 'la caja'}`;
