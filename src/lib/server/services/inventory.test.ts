@@ -3,7 +3,7 @@ import { isHttpError } from '@sveltejs/kit';
 import { beforeEach, expect, test } from 'vitest';
 import { addDays, getInstantDate } from '$lib/datetime';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
-import { reportIncident, reverseIncident } from './incidents';
+import { correctIncident, reportIncident, reverseIncident } from './incidents';
 import {
 	approveCount,
 	COUNTS_PAGE_SIZE,
@@ -20,6 +20,7 @@ import {
 	submitCount
 } from './inventory';
 import { createExtension, type OrderStatus } from './orders';
+import { adjustStock, STOCK_FIXED } from './stock';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -251,7 +252,7 @@ test('approving applies each item, records who reviewed it and why, and logs onl
 			actor_username: 'manager',
 			before: JSON.stringify({ total_quantity: 800 }),
 			after: JSON.stringify({ total_quantity: 792 }),
-			reason: null
+			reason: STOCK_FIXED
 		}
 	]);
 });
@@ -880,4 +881,22 @@ test('availability: what reserving orders leave of each product on the range, th
 	expect(await queryAvailability(db, { ...after, product_ids: [CHAIR] })).toEqual([
 		{ productId: CHAIR, available: 800 }
 	]);
+});
+
+test('an incident corrected after the approval blocks reversing the count', async () => {
+	const id = await approved([CHAIR, 790]);
+	const incident = await reportOn(await rentChairs(), 4);
+	const items = [{ product_id: CHAIR, qty: 6, outcome: 'LOST' }];
+	await correctIncident(db, { id: incident, incident_description: 'Más', items }, MANAGER);
+	expect(await reverseCount(db, { id, reason: 'Error' }, MANAGER)).toMatchObject({
+		ok: false,
+		message: BLOCKED
+	});
+});
+
+test('two stock changes read before either is written both apply', async () => {
+	const fromIncident = await adjustStock(db, DRIVER, { productId: CHAIR, delta: -4 });
+	const fromCount = await adjustStock(db, MANAGER, { productId: CHAIR, delta: -3 });
+	await db.batch([...fromIncident, ...fromCount]);
+	expect(stock(CHAIR)).toBe(793);
 });

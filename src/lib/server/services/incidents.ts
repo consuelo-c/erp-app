@@ -13,6 +13,7 @@ import {
 } from '../result';
 import { CANCELLED_FROM_SQL, type OrderStatus } from './orders';
 import { orderItemsSchema } from './priced-documents';
+import { adjustStock, hasStockBeenFixedSince } from './stock';
 
 export const INCIDENT_OUTCOMES = ['LOST', 'UNRECOVERABLE', 'RECOVERABLE'] as const;
 export const RESPONSIBLE_PARTIES = ['UNDETERMINED', 'CLIENT', 'CARRIER', 'COMPANY'] as const;
@@ -94,21 +95,10 @@ async function inventoryStatements(
 	actor: Actor,
 	totals: Map<number, number>
 ): Promise<D1PreparedStatement[]> {
-	const { results } = await db
-		.prepare('select id, total_quantity from products where id in (select value from json_each(?))')
-		.bind(JSON.stringify([...totals.keys()]))
-		.all<{ id: number; total_quantity: number }>();
-	return results.flatMap(({ id, total_quantity: current }) =>
-		auditedUpdate(db, {
-			table: 'products',
-			entityType: 'PRODUCT',
-			action: 'INVENTORY_ADJUSTED',
-			actor,
-			id,
-			current: { total_quantity: current },
-			changes: { total_quantity: current + (totals.get(id) ?? 0) }
-		})
+	const writes = await Promise.all(
+		[...totals].map(([productId, delta]) => adjustStock(db, actor, { productId, delta }))
 	);
+	return writes.flat();
 }
 
 function hasIncidentStatement(db: D1Database, orderId: number): D1PreparedStatement {
@@ -172,12 +162,13 @@ export async function reportIncident(
 		responsible_party: 'UNDETERMINED',
 		status: 'ACTIVE'
 	};
+	const stock = await inventoryStatements(db, actor, adjustments(items, -1));
 	const results = await db.batch([
+		...stock,
 		...auditedInsert(db, { table: 'incidents', entityType: 'INCIDENT', actor, values }),
-		...(await inventoryStatements(db, actor, adjustments(items, -1))),
 		hasIncidentStatement(db, report.order_id)
 	]);
-	return { ok: true, id: results[0].meta.last_row_id };
+	return { ok: true, id: results[stock.length].meta.last_row_id };
 }
 
 export type Reversal = { reason: string; reversedBy: string; reversedAt: number };
@@ -342,31 +333,23 @@ async function reversalBlock(db: D1Database, row: IncidentRow): Promise<string |
 	return (await reversalBlocks(db, [row])).get(row.id) ?? null;
 }
 
-type FixedProductQuestion = { incidentId: number; productIds: number[] };
-
 async function firstFixedProducts(
 	db: D1Database,
-	questions: FixedProductQuestion[]
+	questions: { incidentId: number; productIds: number[] }[]
 ): Promise<Map<number, number>> {
-	const asked = questions.filter((question) => 0 < question.productIds.length);
-	if (0 === asked.length) {
-		return new Map();
-	}
 	const { results } = await db
 		.prepare(
-			`select question.incident_id, (select json_extract(item.value, '$.product_id')
-				from inventory_counts join events on events.entity_type = 'INVENTORY_COUNT' and events.entity_id = inventory_counts.id and events.action = 'APPROVED', json_each(inventory_counts.inventory_items) as item
-				where inventory_counts.status = 'APPROVED' and json_extract(item.value, '$.applied') = 1
-				and json_extract(item.value, '$.product_id') in (select value from json_each(question.product_ids))
-				and events.id > (select id from events where entity_type = 'INCIDENT' and entity_id = question.incident_id and action = 'CREATED')
-				limit 1) as product_id
-			from (select json_extract(value, '$.incidentId') as incident_id,
-				json_extract(value, '$.productIds') as product_ids from json_each(?1)) as question`
+			"select entity_id, min(id) as event_id from events where entity_type = 'INCIDENT' and action = 'CREATED' and entity_id in (select json_extract(value, '$.incidentId') from json_each(?)) group by entity_id"
 		)
-		.bind(JSON.stringify(asked))
-		.all<{ incident_id: number; product_id: number | null }>();
-	return new Map(
-		results.flatMap((row) => (null === row.product_id ? [] : [[row.incident_id, row.product_id]]))
+		.bind(JSON.stringify(questions))
+		.all<{ entity_id: number; event_id: number }>();
+	const created = new Map(results.map((row) => [row.entity_id, row.event_id]));
+	return hasStockBeenFixedSince(
+		db,
+		questions.flatMap(({ incidentId, productIds }) => {
+			const eventId = created.get(incidentId);
+			return undefined === eventId ? [] : [{ id: incidentId, productIds, eventId }];
+		})
 	);
 }
 
@@ -463,8 +446,8 @@ export async function reverseIncident(
 		return messageRefusal(block);
 	}
 	await db.batch([
-		...reversalStatements(db, actor, parsed.data),
 		...(await inventoryStatements(db, actor, adjustments(toIncident(row).items, 1))),
+		...reversalStatements(db, actor, parsed.data),
 		hasIncidentStatement(db, row.order_id)
 	]);
 	return { ok: true, id };
@@ -559,8 +542,8 @@ async function correctionStatements(
 	const changes = { incident_items: JSON.stringify(items), incident_description: description };
 	const write = { table: 'incidents', entityType: 'INCIDENT', actor, id: row.id, current, changes };
 	return [
-		...auditedUpdate(db, write),
 		...(await inventoryStatements(db, actor, stockDifference(toIncident(row).items, items))),
+		...auditedUpdate(db, write),
 		hasIncidentStatement(db, row.order_id)
 	];
 }

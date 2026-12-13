@@ -4,6 +4,7 @@ import { fold } from '$lib/format';
 import { POLICIES } from '$lib/roles';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
+import { hasStockMovedSince, setStock, STOCK_FIXED, STOCK_UNFIXED } from './stock';
 import { containing, foldedSql, optional, paginate, searchTextSchema, type Clause } from '../query';
 import { fieldsRefusal, invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 
@@ -351,28 +352,26 @@ function reviewStatements(db: D1Database, actor: Actor, review: Review): D1Prepa
 	});
 }
 
-function adjustmentStatements(
+async function adjustmentStatements(
 	db: D1Database,
 	actor: Actor,
 	{
 		items,
-		products,
-		quantity
-	}: Pick<Plan, 'items' | 'products'> & { quantity: (item: InventoryItem) => number }
-): D1PreparedStatement[] {
-	return items
-		.filter((item) => item.applied)
-		.flatMap((item) =>
-			auditedUpdate(db, {
-				table: 'products',
-				entityType: 'PRODUCT',
-				action: 'INVENTORY_ADJUSTED',
-				actor,
-				id: item.product_id,
-				current: { total_quantity: products.get(item.product_id)?.total_quantity ?? 0 },
-				changes: { total_quantity: quantity(item) }
-			})
-		);
+		quantity,
+		reason
+	}: {
+		items: InventoryItem[];
+		quantity: (item: InventoryItem) => number;
+		reason: typeof STOCK_FIXED | typeof STOCK_UNFIXED;
+	}
+): Promise<D1PreparedStatement[]> {
+	const applied = items.filter((item) => item.applied);
+	const writes = await Promise.all(
+		applied.map((item) =>
+			setStock(db, actor, { productId: item.product_id, quantity: quantity(item), reason })
+		)
+	);
+	return writes.flat();
 }
 
 const NOTHING_APPLIED =
@@ -391,8 +390,12 @@ async function approve(
 		return messageRefusal(NOTHING_APPLIED);
 	}
 	await db.batch([
-		...reviewStatements(db, actor, { row, status: 'APPROVED', note, items: plan.items }),
-		...adjustmentStatements(db, actor, { ...plan, quantity: appliedQuantity })
+		...(await adjustmentStatements(db, actor, {
+			items: plan.items,
+			quantity: appliedQuantity,
+			reason: STOCK_FIXED
+		})),
+		...reviewStatements(db, actor, { row, status: 'APPROVED', note, items: plan.items })
 	]);
 	return { ok: true, id: row.id };
 }
@@ -446,21 +449,10 @@ async function reversalBlock(db: D1Database, row: ReversibleRow): Promise<string
 		return 'Solo se revierte un conteo aprobado';
 	}
 	const applied = parseItems(row).filter((item) => item.applied);
-	const moved = await db
-		.prepare(
-			`select value as product_id from json_each(?1) as mine where exists (
-				select 1 from events join incidents on incidents.id = events.entity_id, json_each(incidents.incident_items) as item
-				where events.id > ?2 and events.entity_type = 'INCIDENT' and events.action in ('CREATED', 'REVERSED')
-				and json_extract(item.value, '$.product_id') = mine.value and json_extract(item.value, '$.outcome') in ('LOST', 'UNRECOVERABLE')
-			) or exists (
-				select 1 from events join inventory_counts on inventory_counts.id = events.entity_id, json_each(inventory_counts.inventory_items) as item
-				where events.id > ?2 and events.entity_type = 'INVENTORY_COUNT' and events.action = 'APPROVED'
-				and json_extract(item.value, '$.product_id') = mine.value and json_extract(item.value, '$.applied') = 1
-			) limit 1`
-		)
-		.bind(JSON.stringify(applied.map((item) => item.product_id)), row.approval)
-		.first<{ product_id: number }>();
-	const name = applied.find((item) => item.product_id === moved?.product_id)?.name;
+	const moved = await hasStockMovedSince(db, [
+		{ id: row.id, productIds: applied.map((item) => item.product_id), eventId: row.approval }
+	]);
+	const name = applied.find((item) => item.product_id === moved.get(row.id))?.name;
 	return undefined === name
 		? null
 		: `${name} ya tuvo otro movimiento de inventario después de este conteo`;
@@ -492,11 +484,11 @@ async function reversalStatements(
 	const write = { table: 'inventory_counts', entityType: 'INVENTORY_COUNT', action: 'REVERSED' };
 	return [
 		...auditedUpdate(db, { ...write, actor, id: row.id, current, changes, reason }),
-		...adjustmentStatements(db, actor, {
+		...(await adjustmentStatements(db, actor, {
 			items,
-			products: await readProducts(db, items),
-			quantity: (item) => item.system_qty
-		})
+			quantity: (item) => item.system_qty,
+			reason: STOCK_UNFIXED
+		}))
 	];
 }
 

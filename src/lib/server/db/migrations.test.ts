@@ -1032,9 +1032,9 @@ test("an incident's reversal that lands after a count's approval blocks reversin
 	expect(await reverseIncident(fixture.db, reversal, MANAGER)).toMatchObject({ ok: false });
 	fixture.database
 		.prepare(
-			"insert into events (entity_type, entity_id, action, actor_username, actor_kind, created_at) values ('INCIDENT', ?, 'REVERSED', 'manager', 'user', 0)"
+			"insert into events (entity_type, entity_id, action, actor_username, actor_kind, created_at) values ('PRODUCT', ?, 'INVENTORY_ADJUSTED', 'manager', 'user', 0)"
 		)
-		.run(incident);
+		.run(chairs);
 	expect(await reverseCount(fixture.db, { id, reason: 'Error' }, MANAGER)).toMatchObject({
 		ok: false,
 		message: 'Silla Tiffany dorada ya tuvo otro movimiento de inventario después de este conteo'
