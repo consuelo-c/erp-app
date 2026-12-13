@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, MANAGER } from '$lib/server/db/fixture';
 import { deactivateLogin } from '$lib/server/services/logins';
-import { recordOrderPayment } from '$lib/server/services/orders';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 import { load as loadStatement } from './[persona]/+page.server';
@@ -43,14 +42,8 @@ async function collect(actor: Actor, amount: string, concept = 'INSTALLMENT'): P
 		order_items: [line],
 		deposit_amount: 300000
 	});
-	const payment = {
-		order_id: String(orderId),
-		concept,
-		payment_method: 'CASH',
-		amount,
-		movement_date: TODAY
-	};
-	const result = await recordOrderPayment(db, payment, actor);
+	const payment = { concept, payment_method: 'CASH', amount, movement_date: TODAY };
+	const result = await fixture.paymentAs(orderId, actor, payment);
 	if (!result.ok) {
 		throw new Error(JSON.stringify(result));
 	}

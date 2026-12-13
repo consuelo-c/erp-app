@@ -1,0 +1,133 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { enhance } from '$app/forms';
+	import { online } from 'svelte/reactivity/window';
+	import Button from '$lib/components/Button.svelte';
+	import Chip from '$lib/components/Chip.svelte';
+	import Choice from '$lib/components/Choice.svelte';
+	import IconButton from '$lib/components/IconButton.svelte';
+	import Notice from '$lib/components/Notice.svelte';
+	import Screen from '$lib/components/Screen.svelte';
+	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { formatBalance } from '$lib/format';
+	import { PAYMENT_MODE_LABELS } from '$lib/labels';
+	import { summarizeMoney } from '$lib/orders';
+	import type { PaymentMode } from '$lib/payment-offer';
+	import PaymentFields from './PaymentFields.svelte';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	const order = $derived(data.order);
+	const offer = $derived(data.offer);
+
+	let chosen = $state<PaymentMode | null>(null);
+	let isBlocked = $state(false);
+
+	const modes = $derived(offer.ok ? offer.modes : []);
+	const mode = $derived(modes.find((each) => each.mode === chosen) ?? modes[0]);
+	const isOffline = $derived(false === online.current);
+	const lead = $derived(
+		[
+			`Pedido #${order.id}`,
+			order.client.name,
+			...summarizeMoney(
+				order.money.rows,
+				null === order.receivableId
+					? ['balance', 'owedToClient', 'depositReceived']
+					: ['receivable']
+			)
+		].join(' · ')
+	);
+</script>
+
+<svelte:head>
+	<title>Cobrar o devolver · Pedido #{order.id} · Banquetes Consuelo C</title>
+</svelte:head>
+
+<Screen>
+	{#snippet header()}
+		<ScreenHeader title="Cobrar o devolver">
+			<IconButton icon="close" label="Cerrar" href={data.volver} />
+		</ScreenHeader>
+	{/snippet}
+
+	<p class="meta payment__lead">{lead}</p>
+
+	{#if !offer.ok}
+		<Notice tone="info">{offer.message}</Notice>
+		{#if null !== offer.receivableLink}
+			<p>
+				<a
+					href={resolve('/(app)/cuentas-de-cobro/[id]/pago', { id: String(offer.receivableLink) })}
+				>
+					Pagar la cuenta de cobro Nº {offer.receivableLink}
+				</a>
+			</p>
+		{/if}
+		<div class="screen__action">
+			<Button href={data.volver} variant="secondary">Cancelar</Button>
+		</div>
+	{:else if mode}
+		<UnsavedChangesGuard form="payment" />
+		<form
+			id="payment"
+			class="form-stack"
+			method="POST"
+			use:enhance={() =>
+				({ update }) =>
+					update({ reset: false })}
+		>
+			{#if 1 < modes.length}
+				<Choice legend="¿Qué vas a registrar?" layout="scroll">
+					{#each modes as option (option.mode)}
+						<Chip
+							type="radio"
+							name="picked"
+							value={option.mode}
+							label={PAYMENT_MODE_LABELS[option.mode]}
+							checked={option.mode === mode.mode}
+							onchange={() => (chosen = option.mode)}
+						/>
+					{/each}
+				</Choice>
+			{/if}
+
+			{#if 'REFUND' === mode.mode}
+				<p class="meta">Depósito por devolver {formatBalance(order.money.depositToReturn)}</p>
+			{/if}
+
+			{#key mode.mode}
+				<PaymentFields
+					{mode}
+					money={order.money}
+					clientName={order.client.name}
+					options={data.options}
+					today={data.today}
+					hasCashTab={data.hasCashTab}
+					activeIncidents={data.activeIncidents}
+					errors={form?.errors ?? {}}
+					bind:isBlocked
+				/>
+			{/key}
+
+			{#if isOffline}
+				<Notice tone="error">Sin conexión. Registra el pago cuando tengas señal.</Notice>
+			{:else if form?.message}
+				<Notice tone="error">{form.message}</Notice>
+			{/if}
+
+			<div class="screen__action">
+				<Button type="submit" disabled={isOffline || isBlocked}>Guardar pago</Button>
+				<Button href={data.volver} variant="secondary">Cancelar</Button>
+			</div>
+		</form>
+	{/if}
+</Screen>
+
+<style>
+	.payment__lead {
+		margin: 0 0 var(--space-8);
+	}
+</style>

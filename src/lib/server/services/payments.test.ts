@@ -1,0 +1,356 @@
+import { isHttpError } from '@sveltejs/kit';
+import type { DatabaseSync } from 'node:sqlite';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
+import { getTodaysDate } from '$lib/datetime';
+import type { Actor } from '../actor';
+import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
+import { getMovement } from './cash';
+import { reportIncident } from './incidents';
+import type { OrderStatus } from './orders';
+import { getPaymentForm, recordPayment } from './payments';
+
+let db: D1Database;
+let database: DatabaseSync;
+let fixture: ReturnType<typeof createFixture>;
+let CHAIRS: number;
+
+beforeEach(async () => {
+	fixture = createFixture();
+	({ db, database } = fixture);
+	CHAIRS = await fixture.product({ name: 'Silla Tiffany dorada', rental_price: '2500' });
+});
+
+// Total $1.173.600 (balance) plus a $200.000 deposit: Por cobrar $1.373.600.
+async function newOrder(status: OrderStatus = 'DELIVERED', fields: object = {}): Promise<number> {
+	const client = await fixture.contact({ full_name: 'Laura Restrepo' });
+	return fixture.order({
+		client_id: client,
+		status,
+		rental_days: 2,
+		order_items: [{ product_id: CHAIRS, qty: 10, unit_price: 2500 }],
+		transport_cost: 1_123_600,
+		deposit_amount: 200_000,
+		...fields
+	});
+}
+
+function post(id: number, fields: Record<string, string>, actor: Actor = DRIVER) {
+	const input = {
+		pedido: String(id),
+		mode: 'COLLECT',
+		payment_method: 'CASH',
+		amount: '$100.000',
+		movement_date: getTodaysDate(),
+		...fields
+	};
+	return recordPayment(db, input, actor);
+}
+
+function movementsOf(id: number) {
+	return database
+		.prepare(
+			`select concept, amount, payment_method, payee, created_by from cash_movements
+			where entity_type = 'ORDER' and entity_id = ? order by id`
+		)
+		.all(id);
+}
+
+async function reportLost(orderId: number) {
+	const items = [{ product_id: CHAIRS, qty: 2, outcome: 'LOST' }];
+	const input = { order_id: String(orderId), incident_description: 'Se perdieron', items };
+	expect(await reportIncident(db, input, DRIVER)).toMatchObject({ ok: true });
+}
+
+const COLLECT_ALL = { amount: '$1.373.600' };
+
+test('Cobrar writes the Pago then the Depósito, one amount, in the actor’s name', async () => {
+	const id = await newOrder();
+	expect(await post(id, COLLECT_ALL, DRIVER)).toMatchObject({ ok: true });
+	expect(movementsOf(id)).toEqual([
+		{
+			concept: 'INSTALLMENT',
+			amount: 1_173_600,
+			payment_method: 'CASH',
+			payee: 'Laura Restrepo',
+			created_by: 'driver'
+		},
+		{
+			concept: 'SECURITY_DEPOSIT',
+			amount: 200_000,
+			payment_method: 'CASH',
+			payee: 'Laura Restrepo',
+			created_by: 'driver'
+		}
+	]);
+});
+
+test('Cobrar fills the balance first and is refused above Por cobrar, writing nothing', async () => {
+	const id = await newOrder();
+	expect(await post(id, { amount: '$500.000', payment_method: 'TRANSFER' })).toMatchObject({
+		ok: true
+	});
+	expect(movementsOf(id)).toMatchObject([{ concept: 'INSTALLMENT', amount: 500_000 }]);
+	for (const actor of [DRIVER, SALES, MANAGER, ADMIN]) {
+		expect(await post(id, { amount: '$873.601' }, actor)).toMatchObject({
+			ok: false,
+			errors: { amount: 'Supera lo que hay por cobrar ($873.600).' }
+		});
+	}
+	expect(movementsOf(id)).toHaveLength(1);
+});
+
+test('Cobrar is in the road window for a Driver and in any status for the office', async () => {
+	for (const status of ['CONFIRMED', 'PICKED', 'COMPLETED'] as const) {
+		const id = await newOrder(status);
+		expect(await post(id, {}, DRIVER)).toMatchObject({
+			ok: false,
+			message: 'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.'
+		});
+		for (const actor of [SALES, MANAGER, ADMIN]) {
+			expect(await post(id, {}, actor)).toMatchObject({ ok: true });
+		}
+	}
+	for (const status of ['OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP'] as const) {
+		expect(await post(await newOrder(status), {}, DRIVER)).toMatchObject({ ok: true });
+	}
+});
+
+test('methods: a Driver is refused Otro, the office takes it with its text', async () => {
+	const id = await newOrder();
+	expect(
+		await post(id, { payment_method: 'OTHER', other_method: 'Trueque' }, DRIVER)
+	).toMatchObject({
+		ok: false,
+		errors: { payment_method: 'Escoge «Efectivo» o «Transferencia»' }
+	});
+	expect(await post(id, { payment_method: 'OTHER' }, SALES)).toMatchObject({
+		ok: false,
+		errors: { other_method: 'Escribe el medio de pago' }
+	});
+	expect(await post(id, { payment_method: 'OTHER', other_method: 'Trueque' }, SALES)).toMatchObject(
+		{
+			ok: true
+		}
+	);
+	expect(await post(id, { payment_method: '' }, SALES)).toMatchObject({ ok: false });
+});
+
+test('a forged mode, method, amount or date is refused with the form’s own message', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+	vi.setSystemTime(new Date('2026-08-08T15:00:00Z'));
+	const id = await newOrder('DELIVERED');
+	expect(await post(id, { mode: 'REFUND' })).toMatchObject({
+		ok: false,
+		message: 'Se registra solo con el pedido en ruta de recogida.'
+	});
+	expect(
+		await post(id, { mode: 'CHARGE_INCIDENT', description: 'x', fee_source: 'NEW' })
+	).toMatchObject({
+		ok: false,
+		message: 'El cobro por novedad necesita una novedad activa en el pedido.'
+	});
+	expect(await post(id, { mode: 'OTHER', concept: 'INSTALLMENT' })).toMatchObject({ ok: false });
+	expect(await post(id, { mode: 'NOPE' })).toMatchObject({ ok: false });
+	for (const actor of [DRIVER, SALES]) {
+		expect(await post(id, { movement_date: '2026-08-09' }, actor)).toMatchObject({
+			ok: false,
+			errors: { movement_date: 'La fecha no puede ser futura' }
+		});
+		expect(await post(id, { movement_date: '' }, actor)).toMatchObject({
+			ok: false,
+			errors: { movement_date: 'Escribe la fecha' }
+		});
+	}
+	expect(movementsOf(id)).toEqual([]);
+});
+
+test('only Manager and Admin post a future «Fecha»', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+	vi.setSystemTime(new Date('2026-08-08T15:00:00Z'));
+	const id = await newOrder('DELIVERED');
+	for (const actor of [MANAGER, ADMIN]) {
+		expect(await post(id, { movement_date: '2026-08-20' }, actor)).toMatchObject({ ok: true });
+	}
+	expect(movementsOf(id)).toHaveLength(2);
+});
+
+test('a billed order refuses every mode with its cuenta, for any role', async () => {
+	const id = await newOrder('OUT_FOR_PICKUP');
+	await post(id, { mode: 'OTHER', concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
+	const issued = await fixture.receivable([id]);
+	const message = `El pago va en la cuenta de cobro Nº ${issued}.`;
+	for (const actor of [DRIVER, SALES, MANAGER, ADMIN]) {
+		const cases: Record<string, string>[] = [
+			{},
+			{ mode: 'REFUND', amount: '$200.000' },
+			{ mode: 'OTHER', concept: 'INSTALLMENT_REFUND' }
+		];
+		for (const fields of cases) {
+			expect(await post(id, fields, actor)).toEqual({ ok: false, message, errors: {} });
+		}
+	}
+	const form = await getPaymentForm(db, { pedido: id }, SALES);
+	expect(form?.offer).toEqual({ ok: false, message, receivableLink: issued });
+	expect((await getPaymentForm(db, { pedido: id }, DRIVER))?.offer).toMatchObject({
+		receivableLink: null
+	});
+});
+
+test('Devolver depósito: a Driver only at pickup, the office any time, never above the deposit in hand', async () => {
+	const id = await newOrder('DELIVERED');
+	await post(id, { mode: 'OTHER', concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
+	const refund = { mode: 'REFUND', amount: '$100.000' };
+	expect(await post(id, refund, DRIVER)).toMatchObject({
+		ok: false,
+		message: 'Se registra solo con el pedido en ruta de recogida.'
+	});
+	expect(await post(id, refund, SALES)).toMatchObject({ ok: true });
+	await fixture.advanceTo(id, 'OUT_FOR_PICKUP');
+	for (const actor of [DRIVER, SALES, MANAGER, ADMIN]) {
+		expect(await post(id, { ...refund, amount: '$100.001' }, actor)).toMatchObject({
+			ok: false,
+			errors: { amount: 'Devuelve más del depósito recibido ($100.000).' }
+		});
+	}
+	expect(await post(id, { ...refund, payment_method: 'TRANSFER' }, DRIVER)).toMatchObject({
+		ok: true
+	});
+	expect(movementsOf(id).slice(1)).toMatchObject([
+		{ concept: 'DEPOSIT_REFUND', amount: -100_000, created_by: 'sales' },
+		{
+			concept: 'DEPOSIT_REFUND',
+			amount: -100_000,
+			payment_method: 'TRANSFER',
+			created_by: 'driver'
+		}
+	]);
+	expect(await post(id, refund, DRIVER)).toMatchObject({
+		ok: false,
+		message: 'No hay depósito por devolver.'
+	});
+});
+
+test('Cobrar novedad needs an active novedad and a description', async () => {
+	const id = await newOrder('OUT_FOR_PICKUP');
+	const charge = { mode: 'CHARGE_INCIDENT', fee_source: 'NEW', description: '2 sillas rotas' };
+	expect(await post(id, charge)).toMatchObject({
+		ok: false,
+		message: 'El cobro por novedad necesita una novedad activa en el pedido.'
+	});
+	await reportLost(id);
+	expect(await post(id, { ...charge, description: '  ' })).toMatchObject({
+		ok: false,
+		errors: { description: 'Escribe qué se cobra' }
+	});
+	expect(await post(id, { ...charge, fee_source: '' })).toMatchObject({
+		ok: false,
+		errors: { fee_source: 'Escoge de dónde sale el cobro' }
+	});
+	expect(await post(id, charge, DRIVER)).toMatchObject({ ok: true });
+	expect(movementsOf(id)).toMatchObject([
+		{ concept: 'DAMAGE_CHARGE', amount: 100_000, payment_method: 'CASH', created_by: 'driver' }
+	]);
+});
+
+test('«Retener del depósito» writes the retention pair with no method, capped at the deposit in hand', async () => {
+	const id = await newOrder('OUT_FOR_PICKUP');
+	await post(id, { mode: 'OTHER', concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
+	await reportLost(id);
+	const retain = { mode: 'CHARGE_INCIDENT', fee_source: 'DEPOSIT', description: 'Sillas perdidas' };
+	for (const actor of [DRIVER, SALES]) {
+		expect(
+			await post(id, { ...retain, payment_method: '', amount: '200.001' }, actor)
+		).toMatchObject({
+			ok: false,
+			errors: {
+				amount: 'Supera el depósito recibido ($200.000). Cobra el resto con «Dinero nuevo».'
+			}
+		});
+	}
+	expect(
+		await post(id, { ...retain, payment_method: '', amount: '150.000' }, DRIVER)
+	).toMatchObject({ ok: true });
+	expect(movementsOf(id).slice(1)).toMatchObject([
+		{ concept: 'DEPOSIT_REFUND', amount: -150_000, payment_method: 'OTHER' },
+		{ concept: 'DAMAGE_CHARGE', amount: 150_000, payment_method: 'OTHER' }
+	]);
+	const rest = { ...retain, fee_source: 'NEW', amount: '$50.000' };
+	expect(await post(id, rest, DRIVER)).toMatchObject({ ok: true });
+});
+
+test('Otro concepto is office only, each concept under today’s role rules', async () => {
+	const id = await newOrder('DELIVERED');
+	const other = (concept: string, extra: Record<string, string> = {}) => ({
+		mode: 'OTHER',
+		concept,
+		...extra
+	});
+	expect(await post(id, other('INSTALLMENT'), DRIVER)).toMatchObject({ ok: false });
+	expect(await post(id, other('INSTALLMENT'), SALES)).toMatchObject({ ok: true });
+	expect(await post(id, other('SECURITY_DEPOSIT'), SALES)).toMatchObject({ ok: true });
+	await expect(post(id, other('INSTALLMENT_REFUND'), SALES)).rejects.toSatisfy((thrown) =>
+		isHttpError(thrown, 403)
+	);
+	expect(await post(id, other('INSTALLMENT_REFUND'), MANAGER)).toMatchObject({ ok: true });
+	expect(await post(id, other('CARRIER_PAYMENT'), MANAGER)).toMatchObject({
+		ok: false,
+		message: 'Este pedido no tiene transportador.'
+	});
+	expect(await post(id, other('CANCELLATION_FEE', { fee_source: 'NEW' }), MANAGER)).toMatchObject({
+		ok: false,
+		message: 'Solo un pedido cancelado tiene cargo por cancelación.'
+	});
+	const amounts = movementsOf(id).map(({ concept, amount }) => [concept, amount]);
+	expect(amounts).toEqual([
+		['INSTALLMENT', 100_000],
+		['SECURITY_DEPOSIT', 100_000],
+		['INSTALLMENT_REFUND', -100_000]
+	]);
+});
+
+test('a «Nota» is the first nota of the first movement, and a blank one adds none', async () => {
+	const id = await newOrder();
+	const saved = await post(id, { notes: ' Pagó al recibir ' }, DRIVER);
+	const blank = await post(id, { notes: '   ' }, DRIVER);
+	if (!saved.ok || !blank.ok) {
+		throw new Error('Not saved');
+	}
+	expect((await getMovement(db, saved.id, MANAGER))?.notes).toEqual([
+		expect.objectContaining({ text: 'Pagó al recibir', author: 'driver' })
+	]);
+	expect((await getMovement(db, blank.id, MANAGER))?.notes).toEqual([]);
+});
+
+test('an order that does not exist or a role that never records', async () => {
+	expect(await post(99, {})).toMatchObject({ ok: false, message: 'Ese pedido no existe.' });
+	expect(await getPaymentForm(db, { pedido: 99 }, SALES)).toBeNull();
+	const id = await newOrder();
+	await expect(post(id, {}, WAREHOUSE)).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
+	await expect(getPaymentForm(db, { pedido: id }, WAREHOUSE)).rejects.toSatisfy((thrown) =>
+		isHttpError(thrown, 403)
+	);
+});
+
+test('the form brings the saved accounts of the client and each carrier', async () => {
+	const carrier = await fixture.contact({ full_name: 'Wilson Muñoz', labels: ['TRANSPORTER'] });
+	await fixture.editContact(carrier, { bank_account: 'Cuenta Wilson' });
+	const id = await newOrder('CONFIRMED', {
+		pickup_attributes: {
+			method: 'EXTERNAL_CARRIER',
+			carrier_id: carrier,
+			address_1: 'Calle 10 # 43-12',
+			address_2: 'Salón',
+			time: '08:00'
+		}
+	});
+	const form = await getPaymentForm(db, { pedido: id }, MANAGER);
+	expect(form?.options.carriers).toEqual([
+		{ trip: 'PICKUP', name: 'Wilson Muñoz', bankAccount: 'Cuenta Wilson' }
+	]);
+});

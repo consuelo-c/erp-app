@@ -77,27 +77,7 @@
 			allows?.reschedule ?? null
 		),
 		item(
-			{
-				label: 'Registrar lo cobrado',
-				icon: 'wallet',
-				href: keepOrigin(resolve('/(app)/despachos/[id]/cobrado', { id }))
-			},
-			allows?.collect ?? null
-		),
-		item(
-			{
-				label: 'Registrar devolución',
-				icon: 'wallet',
-				href: keepOrigin(resolve('/(app)/despachos/[id]/devolucion', { id }))
-			},
-			allows?.refund ?? null
-		),
-		item(
-			{
-				label: 'Registrar pago',
-				icon: 'wallet',
-				href: keepOrigin(resolve('/(app)/despachos/[id]/pago', { id }))
-			},
+			{ label: 'Cobrar o devolver', icon: 'wallet', href: paymentHref() },
 			allows?.payment ?? null
 		),
 		item(
@@ -186,6 +166,11 @@
 		return 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
 	});
 	const backHref = $derived(`${resolve('/despachos')}${originSearch}`);
+
+	function paymentHref(): string {
+		const volver = keepOrigin(resolve('/(app)/despachos/[id]', { id }));
+		return `${resolve('/(app)/pagos')}?${new URLSearchParams({ pedido: id, volver })}`;
+	}
 
 	function keepOrigin(href: string): string {
 		return `${href}${originSearch}`;

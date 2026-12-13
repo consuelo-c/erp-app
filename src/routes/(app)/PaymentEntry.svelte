@@ -33,7 +33,7 @@
 	import type { PaymentMethod } from '$lib/server/services/cash';
 	import type { ActiveIncident } from '$lib/server/services/incidents';
 	import type { MoneySource, MoneyStatement } from '$lib/server/services/order-money';
-	import type { PayableCarrier } from '$lib/server/services/orders';
+	import type { PayableCarrier } from '$lib/server/services/payments';
 
 	type Props = {
 		lead: string;

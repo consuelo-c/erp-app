@@ -1,5 +1,6 @@
 import { formatBalance } from '$lib/format';
 import type { FeeSource, OrderPaymentConcept } from '$lib/orders';
+import { billedPaymentMessage } from '$lib/payment-offer';
 import { IN_IDS_SQL } from '../query';
 import type { OrderStatus } from './orders';
 
@@ -150,10 +151,6 @@ export type MoneyStatement = {
 	toCollect: number;
 	depositToReturn: number;
 };
-
-export function billedPaymentMessage(receivableId: number): string {
-	return `El pago va en la cuenta de cobro Nº ${receivableId}.`;
-}
 
 /**
  * The one rule for an order joining a cuenta de cobro: not cancelled and in no cuenta yet. The SQL

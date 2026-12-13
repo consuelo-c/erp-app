@@ -17,7 +17,6 @@ import {
 	deliveryAttributesSchema,
 	getAvailability,
 	getDespachosAllows,
-	getDespachosPaymentEntry,
 	getOrder,
 	getOrderBilling,
 	getOrderChange,
@@ -27,25 +26,22 @@ import {
 	getOrderRequote,
 	getOrderTimeline,
 	getOrderWarnings,
-	getPaymentOptions,
 	getPublicToken,
 	listOrders,
 	ORDERS_PAGE_SIZE,
-	offeredPaymentConcepts,
-	recordCollected,
-	recordDepositRefund,
-	recordOrderPayment,
 	rescheduleTrips,
 	updateOrder,
 	type OrderAllows,
 	type OrderStatus
 } from './orders';
+import { orderPaymentTarget, paymentOffer } from '$lib/payment-offer';
+import { recordPayment as recordPaymentIn } from './payments';
 import { clientAttributesSchema, orderItemsSchema } from './priced-documents';
 import type { MoneyRowKind } from './order-money';
 import { addNote } from './notes';
 import { getQuote, getSourceQuoteId } from './quotes';
 import { reportIncident, reverseIncident } from './incidents';
-import { getReceivableDetail, issueReceivable, recordReceivablePayment } from './receivables';
+import { getReceivableDetail, issueReceivable } from './receivables';
 import { getCashStatement } from './cash-handovers';
 import { getTodaysDate } from '$lib/datetime';
 
@@ -1627,6 +1623,25 @@ test("the form's live check brings the catalog's availability and the warnings, 
 	expect(await checkOrderSchedule(db, { ...trips, pickup_date: '2026-08-01' }, SALES)).toBeNull();
 });
 
+const MODE_OF_CONCEPT: Record<string, string> = {
+	DEPOSIT_REFUND: 'REFUND',
+	DAMAGE_CHARGE: 'CHARGE_INCIDENT'
+};
+
+function recordOrderPayment(
+	database: D1Database,
+	{ order_id: orderId, ...fields }: Record<string, string>,
+	actor: Actor | null
+) {
+	const mode = fields.mode ?? MODE_OF_CONCEPT[fields.concept] ?? 'OTHER';
+	return recordPaymentIn(database, { ...fields, pedido: orderId, mode }, actor);
+}
+
+function otherConcepts(order: Awaited<ReturnType<typeof detail>>, actor: Actor): string[] {
+	const offer = paymentOffer(actor, orderPaymentTarget(order));
+	return offer.ok ? [...(offer.modes.find(({ mode }) => 'OTHER' === mode)?.concepts ?? [])] : [];
+}
+
 function typedPayment(orderId: number, fields: Record<string, string> = {}) {
 	return {
 		order_id: String(orderId),
@@ -1699,11 +1714,16 @@ test('a payment needs its «Fecha», never after today in Bogotá, for the offic
 	vi.setSystemTime(new Date('2026-08-08T03:00:00Z'));
 	const id = await create({ status: 'OUT_FOR_DELIVERY' });
 	for (const actor of [SALES, DRIVER]) {
+		const fields = { mode: 'COLLECT', amount: '$100.000' };
 		expect(
-			await recordOrderPayment(db, typedPayment(id, { movement_date: '' }), actor)
+			await recordOrderPayment(db, typedPayment(id, { ...fields, movement_date: '' }), actor)
 		).toMatchObject({ ok: false, errors: { movement_date: 'Escribe la fecha' } });
 		expect(
-			await recordOrderPayment(db, typedPayment(id, { movement_date: '2026-08-08' }), actor)
+			await recordOrderPayment(
+				db,
+				typedPayment(id, { ...fields, movement_date: '2026-08-08' }),
+				actor
+			)
 		).toMatchObject({ ok: false, errors: { movement_date: 'La fecha no puede ser futura' } });
 	}
 	expect(database.prepare('select count(*) as count from cash_movements').get()).toEqual({
@@ -1714,22 +1734,22 @@ test('a payment needs its «Fecha», never after today in Bogotá, for the offic
 	});
 });
 
-test('a billed order refuses a «Pago», and still takes a refund', async () => {
+test('a billed order refuses every concept, refunds included', async () => {
 	const id = await create();
 	const receivableId = await bill(id);
-	expect(await recordOrderPayment(db, typedPayment(id), MANAGER)).toEqual({
-		ok: false,
-		message: `El pago va en la cuenta de cobro Nº ${receivableId}.`,
-		errors: {}
-	});
-	const refund = await recordPayment(id, { concept: 'INSTALLMENT_REFUND' });
-	expect(refund).toMatchObject({ amount: -300000, entity_type: 'ORDER' });
+	for (const concept of ['INSTALLMENT', 'INSTALLMENT_REFUND']) {
+		expect(await recordOrderPayment(db, typedPayment(id, { concept }), MANAGER)).toEqual({
+			ok: false,
+			message: `El pago va en la cuenta de cobro Nº ${receivableId}.`,
+			errors: {}
+		});
+	}
 });
 
 test('SALES records money in and the deposit back only; WAREHOUSE records nothing: a 403', async () => {
 	const id = await create(withCarriers(WILSON, null));
 	await cancelOrder(db, { id, reason: 'El cliente aplazó el evento' }, SALES);
-	const offered = offeredPaymentConcepts(await detail(id), SALES);
+	const offered = otherConcepts(await detail(id), SALES);
 	for (const concept of ['INSTALLMENT_REFUND', 'CARRIER_PAYMENT', 'CANCELLATION_FEE'] as const) {
 		expect(offered).not.toContain(concept);
 		await expect(recordOrderPayment(db, typedPayment(id, { concept }), SALES)).rejects.toSatisfy(
@@ -1843,26 +1863,6 @@ test.each(['INSTALLMENT', 'SECURITY_DEPOSIT', 'INSTALLMENT_REFUND'])(
 	}
 );
 
-test('the entry offers «Pago» while there is a balance, the deposit until received, its return while one is held, money out to the manager', async () => {
-	const id = await create();
-	const offeredTo = async (actor: Actor) => offeredPaymentConcepts(await detail(id), actor);
-	expect(await offeredTo(SALES)).toEqual(['INSTALLMENT', 'SECURITY_DEPOSIT']);
-	expect(await offeredTo(MANAGER)).toEqual([
-		'INSTALLMENT',
-		'SECURITY_DEPOSIT',
-		'INSTALLMENT_REFUND'
-	]);
-	await recordPayment(id, { amount: '1.173.600' }, SALES);
-	expect(await offeredTo(SALES)).toEqual(['SECURITY_DEPOSIT']);
-	const { depositAmount } = await detail(id);
-	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: String(depositAmount) }, SALES);
-	expect(await offeredTo(SALES)).toEqual(['DEPOSIT_REFUND']);
-	expect(await offeredTo(MANAGER)).toEqual(['INSTALLMENT_REFUND', 'DEPOSIT_REFUND']);
-	await recordPayment(id, { concept: 'DEPOSIT_REFUND', amount: String(depositAmount) }, SALES);
-	expect(await offeredTo(SALES)).toEqual([]);
-	expect(await offeredTo(MANAGER)).toEqual(['INSTALLMENT_REFUND']);
-});
-
 test('Sales gives the deposit back from the office in parts, by transfer or in cash, never more than held', async () => {
 	const id = await create();
 	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
@@ -1879,10 +1879,7 @@ test('Sales gives the deposit back from the office in parts, by transfer or in c
 		typedPayment(id, { concept: 'DEPOSIT_REFUND', amount: '1' }),
 		SALES
 	);
-	expect(third).toMatchObject({
-		ok: false,
-		errors: { amount: 'Devuelve más del depósito recibido ($0).' }
-	});
+	expect(third).toMatchObject({ ok: false, message: 'No hay depósito por devolver.' });
 });
 
 test('a deposit return over the deposit held is refused for every role, office and road', async () => {
@@ -1912,79 +1909,10 @@ async function bill(orderId: number): Promise<number> {
 	return issued.id;
 }
 
-test('Despachos offers «Pago» and the deposit on the road, and the deposit back at pickup', async () => {
-	const offered = async (id: number, actor: Actor = DRIVER) =>
-		getDespachosPaymentEntry(await detail(id), actor).concepts;
-	for (const status of ['CONFIRMED', 'PICKED', 'COMPLETED', 'CANCELLED'] satisfies OrderStatus[]) {
-		const id = await create({ status });
-		expect(await offered(id)).toEqual([]);
-		expect(await offered(id, MANAGER)).toEqual([]);
-		expect(await offered(id, SALES)).toEqual([]);
-	}
-	const onTheRoad = [];
-	for (const status of [
-		'OUT_FOR_DELIVERY',
-		'DELIVERED',
-		'OUT_FOR_PICKUP'
-	] satisfies OrderStatus[]) {
-		const id = await create({ status });
-		expect(await offered(id)).toEqual(['INSTALLMENT', 'SECURITY_DEPOSIT']);
-		onTheRoad.push(id);
-	}
-	const [, delivered, atPickup] = onTheRoad;
-	const deposit = { concept: 'SECURITY_DEPOSIT', amount: '200.000' };
-	await recordPayment(atPickup, deposit, SALES);
-	expect(await offered(atPickup)).toEqual(['INSTALLMENT', 'DEPOSIT_REFUND']);
-	await recordPayment(delivered, deposit, SALES);
-	expect(await offered(delivered)).toEqual(['INSTALLMENT']);
-	expect(await offered(atPickup, WAREHOUSE)).toEqual([]);
-	expect(await reportLost(atPickup)).toMatchObject({ ok: true });
-	expect(await offered(atPickup)).toEqual(['INSTALLMENT', 'DEPOSIT_REFUND', 'DAMAGE_CHARGE']);
-	await bill(atPickup);
-	expect(await offered(atPickup)).toEqual([]);
-});
-
-test('after the deposit is returned, neither the office nor Despachos offers it again', async () => {
-	const id = await create({ status: 'OUT_FOR_PICKUP' });
-	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
-	await recordPayment(id, { concept: 'DEPOSIT_REFUND', amount: '200.000' }, SALES);
-	const order = await detail(id);
-	expect(order.depositHeld).toBe(0);
-	expect(order.money.concepts.SECURITY_DEPOSIT.pending).toBe(0);
-	expect(offeredPaymentConcepts(order, SALES)).not.toContain('SECURITY_DEPOSIT');
-	expect(getDespachosPaymentEntry(order, DRIVER).concepts).toEqual(['INSTALLMENT']);
-});
-
-test('in Despachos the office gets the on-the-road set too', async () => {
-	const id = await create({ ...withCarriers(null, WILSON), status: 'OUT_FOR_PICKUP' });
-	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
-	const entryOf = async (actor: Actor) => getDespachosPaymentEntry(await detail(id), actor);
-	expect((await entryOf(MANAGER)).concepts).toEqual(['INSTALLMENT', 'DEPOSIT_REFUND']);
-	expect((await entryOf(ADMIN)).concepts).toEqual(['INSTALLMENT', 'DEPOSIT_REFUND']);
-	expect((await entryOf(SALES)).concepts).toEqual(['INSTALLMENT', 'DEPOSIT_REFUND']);
-	const salesDriver = actorWith('SALES', 'DRIVER');
-	expect((await entryOf(salesDriver)).concepts).toEqual(['INSTALLMENT', 'DEPOSIT_REFUND']);
-	for (const actor of [DRIVER, MANAGER, SALES]) {
-		expect((await entryOf(actor)).methods).toEqual(['CASH', 'TRANSFER']);
-	}
-	expect(offeredPaymentConcepts(await detail(id), DRIVER)).toEqual([]);
-});
-
-test('in Despachos the driver gives back part of the deposit at pickup, its Valor unlocked', async () => {
-	const id = await create({ status: 'OUT_FOR_PICKUP' });
-	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
-	expect(getDespachosPaymentEntry(await detail(id), DRIVER)).not.toHaveProperty('amountLocks');
-	const part = { concept: 'DEPOSIT_REFUND', amount: '150.000' };
-	expect(await recordPayment(id, part, DRIVER)).toMatchObject({ amount: -150000 });
-	expect((await detail(id)).depositHeld).toBe(50000);
-});
-
 test('with an active incident, the driver keeps part of the deposit and gives back the rest', async () => {
 	const id = await create({ status: 'OUT_FOR_PICKUP' });
 	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
 	expect(await reportLost(id)).toMatchObject({ ok: true });
-	const offered = async () => getDespachosPaymentEntry(await detail(id), DRIVER).concepts;
-	expect(await offered()).toEqual(expect.arrayContaining(['DAMAGE_CHARGE', 'DEPOSIT_REFUND']));
 	const charge = await recordOrderPayment(
 		db,
 		typedPayment(id, damage('DEPOSIT', '120.000')),
@@ -2001,21 +1929,9 @@ test('with an active incident, the driver keeps part of the deposit and gives ba
 	expect((await detail(id)).depositHeld).toBe(0);
 });
 
-test('the cash hint shows only to whoever keeps an «Efectivo por entregar»', async () => {
-	const id = await create({ status: 'DELIVERED' });
-	const hintFor = async (actor: Actor) =>
-		getDespachosPaymentEntry(await detail(id), actor).methodHints.CASH;
-	const hint =
-		'El efectivo queda en tu cuenta de «Efectivo por entregar» hasta que lo entregues en la oficina.';
-	expect(await hintFor(DRIVER)).toBe(hint);
-	expect(await hintFor(SALES)).toBe(hint);
-	expect(await hintFor(MANAGER)).toBeUndefined();
-	expect(await hintFor(actorWith('MANAGER', 'DRIVER'))).toBeUndefined();
-});
-
 test('the driver records «Pago» and the deposit on the road, in cash or by transfer, as its author', async () => {
 	const id = await create({ status: 'OUT_FOR_DELIVERY' });
-	const installment = await recordPayment(id, { amount: '673.600' }, DRIVER);
+	const installment = await recordPayment(id, { mode: 'COLLECT', amount: '673.600' }, DRIVER);
 	expect(installment).toMatchObject({
 		concept: 'INSTALLMENT',
 		amount: 673600,
@@ -2025,10 +1941,9 @@ test('the driver records «Pago» and the deposit on the road, in cash or by tra
 		created_by: 'driver'
 	});
 	await fixture.advanceTo(id, 'DELIVERED');
-	const transfer = { concept: 'SECURITY_DEPOSIT', payment_method: 'TRANSFER', amount: '200.000' };
+	const transfer = { mode: 'COLLECT', payment_method: 'TRANSFER', amount: '700.000' };
 	expect(await recordPayment(id, transfer, DRIVER)).toMatchObject({ created_by: 'driver' });
 	await fixture.advanceTo(id, 'OUT_FOR_PICKUP');
-	await recordPayment(id, { amount: '500.000' }, DRIVER);
 	expect(await money(id)).toMatchObject({ paid: 1173600, balance: 0, depositReceived: 200000 });
 });
 
@@ -2039,8 +1954,9 @@ test("a payment's «Nota» is its movement's first nota, office or road; a blank
 		{ amount: '100.000', notes: '  Abono en oficina ' },
 		SALES
 	);
-	const road = await recordPayment(id, { amount: '100.000', notes: 'Pagó al recibir' }, DRIVER);
-	const blank = await recordPayment(id, { amount: '100.000', notes: '   ' }, DRIVER);
+	const collect = { mode: 'COLLECT', amount: '100.000' };
+	const road = await recordPayment(id, { ...collect, notes: 'Pagó al recibir' }, DRIVER);
+	const blank = await recordPayment(id, { ...collect, notes: '   ' }, DRIVER);
 	const notesOf = async (movementId: unknown) =>
 		(await getMovement(db, Number(movementId), MANAGER))?.notes;
 	expect(await notesOf(office.id)).toEqual([
@@ -2051,81 +1967,6 @@ test("a payment's «Nota» is its movement's first nota, office or road; a blank
 	]);
 	expect(await notesOf(blank.id)).toEqual([]);
 	expect(await thread(id)).toEqual([]);
-});
-
-test('the driver is refused off the road, with «Otro», a paid order and a complete deposit', async () => {
-	const tryRecord = (orderId: number, fields: Record<string, string>) =>
-		recordOrderPayment(db, typedPayment(orderId, fields), DRIVER);
-	for (const status of ['CONFIRMED', 'PICKED', 'COMPLETED', 'CANCELLED'] satisfies OrderStatus[]) {
-		expect(await tryRecord(await create({ status }), {})).toMatchObject({ ok: false });
-	}
-	const id = await create({ status: 'DELIVERED' });
-	const other = await tryRecord(id, { payment_method: 'OTHER', other_method: 'Trueque' });
-	expect(other).toMatchObject({ ok: false, errors: { payment_method: expect.any(String) } });
-	await recordPayment(id, { amount: '1.173.600' }, DRIVER);
-	expect(await tryRecord(id, {})).toMatchObject({
-		ok: false,
-		message: 'Este pedido ya está pagado.'
-	});
-	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' }, DRIVER);
-	const deposit = await tryRecord(id, { concept: 'SECURITY_DEPOSIT' });
-	expect(deposit).toMatchObject({ ok: false, message: 'El depósito ya está completo.' });
-	expect(database.prepare('select count(*) as count from cash_movements').get()).toEqual({
-		count: 2
-	});
-});
-
-test('the driver gives back the deposit only at pickup, up to what is held', async () => {
-	const id = await create({ status: 'DELIVERED' });
-	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
-	const refund = (fields: Record<string, string> = {}) =>
-		recordOrderPayment(
-			db,
-			typedPayment(id, { concept: 'DEPOSIT_REFUND', amount: '200.000', ...fields }),
-			DRIVER
-		);
-	expect(await refund()).toMatchObject({ ok: false });
-	await fixture.advanceTo(id, 'OUT_FOR_PICKUP');
-	expect(await refund({ amount: '200.001' })).toMatchObject({
-		ok: false,
-		errors: { amount: 'Devuelve más del depósito recibido ($200.000).' }
-	});
-	const account = { payment_method: 'TRANSFER', bank_account: 'Bancolombia ahorros 052-334198-07' };
-	expect(await refund(account)).toMatchObject({ ok: true });
-	const [given] = database
-		.prepare("select amount, created_by from cash_movements where concept = 'DEPOSIT_REFUND'")
-		.all();
-	expect(given).toEqual({ amount: -200000, created_by: 'driver' });
-	expect((await detail(id)).depositHeld).toBe(0);
-	expect(await refund()).toMatchObject({ ok: false });
-});
-
-test("a billed order allows the driver nothing, and the rest of the money out stays the manager's", async () => {
-	const id = await create({ status: 'OUT_FOR_PICKUP' });
-	for (const concept of ['INSTALLMENT_REFUND', 'CARRIER_PAYMENT', 'CANCELLATION_FEE']) {
-		await expect(recordOrderPayment(db, typedPayment(id, { concept }), DRIVER)).rejects.toSatisfy(
-			(thrown) => isHttpError(thrown, 403)
-		);
-	}
-	const receivableId = await bill(id);
-	for (const concept of ['INSTALLMENT', 'SECURITY_DEPOSIT']) {
-		expect(await recordOrderPayment(db, typedPayment(id, { concept }), DRIVER)).toEqual({
-			ok: false,
-			message: `El pago va en la cuenta de cobro Nº ${receivableId}.`,
-			errors: {}
-		});
-	}
-});
-
-test("the driver's refund by transfer is pre-filled with the client's account", async () => {
-	await fixture.editContact(LUZ_MARINA, { bank_account: 'Cuenta Luz' });
-	const id = await create();
-	expect((await getPaymentOptions(db, await read(id), DRIVER)).clientBankAccount).toBe(
-		'Cuenta Luz'
-	);
-	await expect(getPaymentOptions(db, await read(id), WAREHOUSE)).rejects.toSatisfy((thrown) =>
-		isHttpError(thrown, 403)
-	);
 });
 
 async function cancelledWithMoney(): Promise<number> {
@@ -2205,65 +2046,6 @@ test("a retention above what its side holds is refused with the statement's mess
 	expect(movementsOf(id)).toHaveLength(2);
 });
 
-async function cancelledInCuenta(): Promise<[number, number]> {
-	const id = await create({ ...order1043, discount_percent: 0, transport_cost: 396000 });
-	await recordPayment(id, { amount: '500.000' }, SALES);
-	const issued = await issueReceivable(db, { orders: [id], payment_terms: 'Contado' }, SALES);
-	if (!issued.ok) {
-		throw new Error(issued.message);
-	}
-	const payment = { id: String(issued.id), payment_method: 'TRANSFER', amount: '1.000.000' };
-	const paid = await recordReceivablePayment(
-		db,
-		{ ...payment, movement_date: '2026-08-10', notes: '', bank_account: 'Bancolombia' },
-		SALES
-	);
-	if (!paid.ok) {
-		throw new Error(paid.message);
-	}
-	expect(await cancelOrder(db, { id, reason: 'Devolvieron el camión' }, SALES)).toMatchObject({
-		ok: true
-	});
-	return [id, issued.id];
-}
-
-test('a cancelled billed order stays in its cuenta, «Anulada», and is owed what was paid on it', async () => {
-	const [id, receivableId] = await cancelledInCuenta();
-	expect(orderRow(id)).toMatchObject({ status: 'CANCELLED', receivable_id: receivableId });
-	expect(await getReceivableDetail(db, receivableId, SALES)).toMatchObject({
-		total: 0,
-		paid: 1500000,
-		balance: 0,
-		isVoid: true
-	});
-	expect((await detail(id)).money.rows.map((row) => [row.label, row.amount])).toEqual([
-		['Total', 1500000],
-		['Pagado', 1500000],
-		['A favor del cliente', 1500000],
-		[`Cuenta de cobro Nº ${receivableId}`, null],
-		['Depósito acordado', 200000],
-		['Depósito recibido', 0]
-	]);
-	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
-	expect((await money(id)).owedToClient).toBe(1700000);
-});
-
-test('«Retener de los pagos» on a cancelled billed order goes up to its own Pagado', async () => {
-	const [id, receivableId] = await cancelledInCuenta();
-	const over = await recordOrderPayment(
-		db,
-		typedPayment(id, fee('INSTALLMENTS', '1.500.001')),
-		MANAGER
-	);
-	expect(over).toMatchObject({
-		ok: false,
-		errors: { amount: 'Supera lo pagado ($1.500.000).' }
-	});
-	await recordPayment(id, fee('INSTALLMENTS', '1.500.000'));
-	expect((await money(id)).owedToClient).toBe(0);
-	expect((await getReceivableDetail(db, receivableId, SALES))?.balance).toBe(0);
-});
-
 test('only a cancelled order reads «A favor del cliente», and only a billed one names its cuenta', async () => {
 	const [billedId] = await billed();
 	const unbilled = await cancelledWithMoney();
@@ -2275,24 +2057,6 @@ test('only a cancelled order reads «A favor del cliente», and only a billed on
 	expect(unbilledMoney).toMatchObject({ owedToClient: 1100000 });
 	expect(unbilledMoney).not.toHaveProperty('balance');
 	expect(unbilledMoney).not.toHaveProperty('receivable');
-});
-
-test('the fee is only for a cancelled order, and only for the manager', async () => {
-	const confirmed = await create();
-	const onConfirmed = await recordOrderPayment(
-		db,
-		typedPayment(confirmed, fee('NEW', '50.000')),
-		MANAGER
-	);
-	expect(onConfirmed).toMatchObject({ ok: false });
-	const id = await cancelledWithMoney();
-	const bySales = recordOrderPayment(db, typedPayment(id, fee('NEW', '50.000')), SALES);
-	await expect(bySales).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
-	expect(offeredPaymentConcepts(await detail(id), MANAGER)).toContain('CANCELLATION_FEE');
-	expect(offeredPaymentConcepts(await detail(id), SALES)).not.toContain('CANCELLATION_FEE');
-	expect(offeredPaymentConcepts(await detail(confirmed), MANAGER)).not.toContain(
-		'CANCELLATION_FEE'
-	);
 });
 
 test('each half of a pair is offset on its own from Caja', async () => {
@@ -2322,22 +2086,9 @@ test('above the balance or what was paid saves; above the deposit held is refuse
 	const over = typedPayment(id, { concept: 'DEPOSIT_REFUND', amount: '100.000' });
 	expect(await recordOrderPayment(db, over, MANAGER)).toMatchObject({
 		ok: false,
-		errors: { amount: 'Devuelve más del depósito recibido ($0).' }
+		message: 'No hay depósito por devolver.'
 	});
 	expect(await money(id)).toMatchObject({ paid: -500000, depositReceived: 0 });
-});
-
-test("the payment entry pre-fills from the client's and each carrier's saved account", async () => {
-	await fixture.editContact(LUZ_MARINA, { bank_account: 'Cuenta Luz' });
-	await fixture.editContact(WILSON, { bank_account: 'Cuenta Wilson' });
-	const id = await create(withCarriers(ABURRA, WILSON));
-	expect(await getPaymentOptions(db, await read(id), MANAGER)).toEqual({
-		clientBankAccount: 'Cuenta Luz',
-		carriers: [
-			{ trip: 'DELIVERY', name: 'Transportes Aburrá', bankAccount: null },
-			{ trip: 'PICKUP', name: 'Wilson Muñoz', bankAccount: 'Cuenta Wilson' }
-		]
-	});
 });
 
 async function timeline(id: number, actor: Actor = SALES) {
@@ -2706,7 +2457,6 @@ test('a damage charge is refused while the order has no active incident, reverse
 		errors: {}
 	};
 	expect(await tryCharge()).toEqual(refused);
-	expect(offeredPaymentConcepts(await detail(id), SALES)).not.toContain('DAMAGE_CHARGE');
 	expect(await reportLost(id)).toMatchObject({ ok: true });
 	expect(await reverseOnlyIncident()).toMatchObject({ ok: true });
 	expect(await tryCharge()).toEqual(refused);
@@ -2716,10 +2466,6 @@ test('a damage charge is refused while the order has no active incident, reverse
 test('with an active incident, the office and the driver record a damage charge in new money', async () => {
 	const id = await deliveredWithDeposit();
 	expect(await reportLost(id)).toMatchObject({ ok: true });
-	for (const actor of [ADMIN, MANAGER, SALES]) {
-		expect(offeredPaymentConcepts(await detail(id), actor)).toContain('DAMAGE_CHARGE');
-	}
-	expect(getDespachosPaymentEntry(await detail(id), DRIVER).concepts).toContain('DAMAGE_CHARGE');
 	const transfer = { payment_method: 'TRANSFER' };
 	const other = { payment_method: 'OTHER', other_method: 'Trueque' };
 	await recordPayment(id, damage('NEW', '10.000', transfer), ADMIN);
@@ -2875,23 +2621,17 @@ const ALREADY_CANCELLED = 'El pedido ya está cancelado.';
 const NO_DESPACHOS = 'El pedido se canceló antes de salir.';
 const NO_RECEIVABLE = 'Un pedido cancelado no va en una cuenta de cobro.';
 
-const NOT_ON_THE_ROAD =
-	'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.';
-const REFUND_AT_PICKUP = 'Se registra solo con el pedido en ruta de recogida.';
-
 const OPEN: OrderAllows = {
 	edit: null,
 	extend: EXTEND_REFUSED,
 	cancel: null,
 	payment: null,
-	collect: NOT_ON_THE_ROAD,
-	refund: REFUND_AT_PICKUP,
 	receivable: null,
 	despachos: null,
 	clientLink: null
 };
 
-const ON_THE_ROAD_ALLOWS = { ...OPEN, collect: null };
+const ON_THE_ROAD_ALLOWS = OPEN;
 
 const ALLOWS_BY_STATUS: [OrderStatus, OrderAllows][] = [
 	['CONFIRMED', OPEN],
@@ -2903,8 +2643,7 @@ const ALLOWS_BY_STATUS: [OrderStatus, OrderAllows][] = [
 		{
 			...ON_THE_ROAD_ALLOWS,
 			edit: LATE_EDIT_REFUSED,
-			cancel: NOT_CANCELLABLE('en ruta de recogida'),
-			refund: 'No hay depósito por devolver.'
+			cancel: NOT_CANCELLABLE('en ruta de recogida')
 		}
 	],
 	['COMPLETED', { ...OPEN, edit: LATE_EDIT_REFUSED, cancel: NOT_CANCELLABLE('completado') }],
@@ -2936,11 +2675,11 @@ test('DRIVER and WAREHOUSE read the detail with every action refused by role', a
 			edit: refused,
 			extend: refused,
 			cancel: refused,
-			payment: refused,
 			receivable: refused,
 			clientLink: refused
 		});
 	}
+	expect((await getOrderDetail(db, id, WAREHOUSE))?.allows.payment).toBe(refused);
 });
 
 test('a cancelled order that was already on its way still opens in Despachos', async () => {
@@ -3152,7 +2891,7 @@ test('with nothing short it saves at once, and with $0 paid it offers «Registra
 	}
 	expect(detail.status).toBe('CONFIRMED');
 	expect(detail.money.rows.find((row) => 'paid' === row.kind)?.amount).toBe(0);
-	expect(offeredPaymentConcepts(detail, SALES)).toContain('INSTALLMENT');
+	expect(otherConcepts(detail, SALES)).toContain('INSTALLMENT');
 });
 
 test('a missing, converted or expired quote is refused with its message, and nothing is written', async () => {
@@ -3410,29 +3149,6 @@ test.each([
 test('an order with a next status allows «Marcar como …»', async () => {
 	const id = await create({ status: 'PICKED' });
 	expect(getDespachosAllows(await detail(id), DRIVER).status).toBeNull();
-});
-
-test('Despachos greys «Registrar pago» with the refusal the write returns, and hides it from a role that never records', async () => {
-	const early = await create({ status: 'CONFIRMED' });
-	const window =
-		'Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida.';
-	expect(getDespachosAllows(await detail(early), DRIVER).payment).toBe(window);
-	expect(await recordOrderPayment(db, typedPayment(early), DRIVER)).toMatchObject({
-		ok: false,
-		message: window
-	});
-	expect(getDespachosAllows(await detail(early), WAREHOUSE).payment).toBe(
-		'Tu rol no permite hacerlo'
-	);
-	const road = await create({ status: 'DELIVERED' });
-	expect(getDespachosAllows(await detail(road), DRIVER).payment).toBeNull();
-	const receivableId = await bill(road);
-	const billed = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
-	expect(getDespachosAllows(await detail(road), DRIVER).payment).toBe(billed);
-	expect(await recordOrderPayment(db, typedPayment(road), DRIVER)).toMatchObject({
-		ok: false,
-		message: billed
-	});
 });
 
 test('Despachos greys «Reportar novedad» with the refusal reporting returns', async () => {
@@ -3712,8 +3428,15 @@ const OFF_ROAD =
 const NOT_PICKUP = 'Se registra solo con el pedido en ruta de recogida.';
 
 function collected(id: number, fields: Record<string, string> = {}, actor: Actor = DRIVER) {
-	const input = { order_id: String(id), amount: '$1.373.600', payment_method: 'CASH', ...fields };
-	return recordCollected(db, input, actor);
+	const input = {
+		order_id: String(id),
+		mode: 'COLLECT',
+		amount: '$1.373.600',
+		payment_method: 'CASH',
+		movement_date: getTodaysDate(),
+		...fields
+	};
+	return recordOrderPayment(db, input, actor);
 }
 
 function orderMovements(id: number) {
@@ -3725,7 +3448,7 @@ function orderMovements(id: number) {
 		.all(id);
 }
 
-test('«Registrar lo cobrado» writes the Saldo as Abono and the rest as Depósito, in one save', async () => {
+test('«Cobrar» writes the Saldo as Pago and the rest as Depósito, in one save', async () => {
 	const id = await create({ status: 'DELIVERED' });
 	expect((await detail(id)).money.toCollect).toBe(1373600);
 	expect(await collected(id)).toMatchObject({ ok: true });
@@ -3762,13 +3485,13 @@ test('a partial amount fills the Saldo first, a method other than Efectivo or Tr
 		['INSTALLMENT', 673600],
 		['SECURITY_DEPOSIT', 26400]
 	]);
-	expect(await collected(id, { payment_method: 'OTHER' })).toMatchObject({
+	expect(await collected(id, { amount: '100.000', payment_method: 'OTHER' })).toMatchObject({
 		ok: false,
 		errors: { payment_method: 'Escoge «Efectivo» o «Transferencia»' }
 	});
 });
 
-test('«Registrar lo cobrado» refuses above the Por cobrar and a missing amount, writing nothing', async () => {
+test('«Cobrar» refuses above the Por cobrar and a missing amount, writing nothing', async () => {
 	const id = await create({ status: 'DELIVERED' });
 	expect(await collected(id, { amount: '1.373.601' })).toMatchObject({
 		ok: false,
@@ -3778,7 +3501,7 @@ test('«Registrar lo cobrado» refuses above the Por cobrar and a missing amount
 	expect(orderMovements(id)).toEqual([]);
 });
 
-test("the driver's cash from «Registrar lo cobrado» lands on their Efectivo por entregar, a transfer doesn't", async () => {
+test("the driver's cash from «Cobrar» lands on their Efectivo por entregar, a transfer doesn't", async () => {
 	const driver = await fixture.employee({ roles: ['DRIVER'] });
 	const id = await create({ status: 'DELIVERED' });
 	await collected(id, { amount: '300.000' }, driver);
@@ -3788,30 +3511,30 @@ test("the driver's cash from «Registrar lo cobrado» lands on their Efectivo po
 	expect((await getCashStatement(db, tab, MANAGER))?.closing).toBe(300000);
 });
 
-test('Despachos and Pedidos grey «Registrar lo cobrado» with the refusal the write returns', async () => {
+test('«Cobrar o devolver» greys with the refusal the write returns, in Despachos and Pedidos', async () => {
 	const early = await create({ status: 'CONFIRMED' });
-	expect(getDespachosAllows(await detail(early), DRIVER).collect).toBe(OFF_ROAD);
-	expect((await detail(early)).allows.collect).toBe(OFF_ROAD);
+	expect(getDespachosAllows(await detail(early), DRIVER).payment).toBe(OFF_ROAD);
+	expect((await detail(early)).allows.payment).toBeNull();
 	expect(await collected(early)).toMatchObject({ ok: false, message: OFF_ROAD });
 
 	const paid = await create({ status: 'DELIVERED', deposit_amount: 0 });
 	await recordPayment(paid, { amount: '1.173.600' });
-	const nothing = 'No hay nada por cobrar.';
-	expect(getDespachosAllows(await detail(paid), DRIVER).collect).toBe(nothing);
-	expect((await detail(paid)).allows.collect).toBe(nothing);
+	const nothing = 'Este pedido ya está pagado.';
+	expect(getDespachosAllows(await detail(paid), DRIVER).payment).toBe(nothing);
+	expect((await detail(paid)).allows.payment).toBe(nothing);
 	expect(await collected(paid, { amount: '1.000' })).toMatchObject({ ok: false, message: nothing });
 
 	const road = await create({ status: 'DELIVERED' });
 	const receivableId = await bill(road);
 	const billedMessage = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
-	expect(getDespachosAllows(await detail(road), DRIVER).collect).toBe(billedMessage);
-	expect((await detail(road)).allows.collect).toBe(billedMessage);
+	expect(getDespachosAllows(await detail(road), DRIVER).payment).toBe(billedMessage);
+	expect((await detail(road)).allows.payment).toBe(billedMessage);
 	expect(await collected(road)).toMatchObject({ ok: false, message: billedMessage });
 
 	const open = await create({ status: 'OUT_FOR_PICKUP' });
-	expect(getDespachosAllows(await detail(open), DRIVER).collect).toBeNull();
-	expect((await detail(open)).allows.collect).toBeNull();
-	expect(getDespachosAllows(await detail(open), WAREHOUSE).collect).toBe(
+	expect(getDespachosAllows(await detail(open), DRIVER).payment).toBeNull();
+	expect((await detail(open)).allows.payment).toBeNull();
+	expect(getDespachosAllows(await detail(open), WAREHOUSE).payment).toBe(
 		'Tu rol no permite hacerlo'
 	);
 	expect(await collected(open, {}, WAREHOUSE).catch((error: unknown) => error)).toSatisfy(
@@ -3820,11 +3543,18 @@ test('Despachos and Pedidos grey «Registrar lo cobrado» with the refusal the w
 });
 
 function refund(id: number, fields: Record<string, string> = {}, actor: Actor = DRIVER) {
-	const input = { order_id: String(id), amount: '$200.000', payment_method: 'CASH', ...fields };
-	return recordDepositRefund(db, input, actor);
+	const input = {
+		order_id: String(id),
+		mode: 'REFUND',
+		amount: '$200.000',
+		payment_method: 'CASH',
+		movement_date: getTodaysDate(),
+		...fields
+	};
+	return recordOrderPayment(db, input, actor);
 }
 
-test('«Registrar devolución» writes one DEPOSIT_REFUND movement, for the deposit received and not yet returned', async () => {
+test('«Devolver depósito» writes one DEPOSIT_REFUND movement, for the deposit received and not yet returned', async () => {
 	const id = await create({ status: 'OUT_FOR_PICKUP' });
 	await recordPayment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
 	expect((await detail(id)).money.depositToReturn).toBe(200000);
@@ -3842,23 +3572,21 @@ test('«Registrar devolución» writes one DEPOSIT_REFUND movement, for the depo
 	expect((await detail(id)).money.depositToReturn).toBe(0);
 });
 
-test('Despachos and Pedidos grey «Registrar devolución» with the refusal the write returns', async () => {
+test('«Devolver depósito» is refused with the reason the form would give', async () => {
 	const road = await create({ status: 'DELIVERED' });
-	expect(getDespachosAllows(await detail(road), DRIVER).refund).toBe(NOT_PICKUP);
-	expect((await detail(road)).allows.refund).toBe(NOT_PICKUP);
 	expect(await refund(road)).toMatchObject({ ok: false, message: NOT_PICKUP });
 
 	const empty = await create({ status: 'OUT_FOR_PICKUP' });
-	const none = 'No hay depósito por devolver.';
-	expect(getDespachosAllows(await detail(empty), DRIVER).refund).toBe(none);
-	expect((await detail(empty)).allows.refund).toBe(none);
-	expect(await refund(empty)).toMatchObject({ ok: false, message: none });
+	expect(await refund(empty)).toMatchObject({
+		ok: false,
+		message: 'No hay depósito por devolver.'
+	});
 
 	await recordPayment(empty, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
-	expect(getDespachosAllows(await detail(empty), DRIVER).refund).toBeNull();
-	expect((await detail(empty)).allows.refund).toBeNull();
-	const receivableId = await bill(empty);
+	expect(await refund(empty)).toMatchObject({ ok: true });
+	const full = await create({ status: 'OUT_FOR_PICKUP' });
+	await recordPayment(full, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	const receivableId = await bill(full);
 	const billedMessage = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
-	expect(getDespachosAllows(await detail(empty), DRIVER).refund).toBe(billedMessage);
-	expect(await refund(empty)).toMatchObject({ ok: false, message: billedMessage });
+	expect(await refund(full)).toMatchObject({ ok: false, message: billedMessage });
 });

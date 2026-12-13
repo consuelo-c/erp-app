@@ -4,6 +4,7 @@ import { nextOperationalStatus, type OperationalStatus } from '$lib/orders';
 import type { Role } from '$lib/roles';
 import type { Actor } from '../actor';
 import type { SaveResult } from '../result';
+import { recordLinkedMovement, type CashConcept } from '../services/cash';
 import { createContact, getContact, updateContact } from '../services/contacts';
 import { createEmployee } from '../services/employees';
 import { createLogin, getLogin } from '../services/logins';
@@ -12,9 +13,9 @@ import {
 	cancelOrder,
 	convertQuote,
 	getOrder,
-	recordOrderPayment,
 	type OrderStatus
 } from '../services/orders';
+import { recordPayment } from '../services/payments';
 import { createProduct, getProduct, updateProduct } from '../services/products';
 import { createQuote } from '../services/quotes';
 import { issueReceivable } from '../services/receivables';
@@ -233,15 +234,39 @@ async function editProduct({ db }: Context, { id, changes, actor }: Edit): Promi
 	savedId('editProduct', await updateProduct(db, { id, ...typed, ...changes }, actor));
 }
 
+const MODE_OF_CONCEPT: Record<string, string> = {
+	DEPOSIT_REFUND: 'REFUND',
+	DAMAGE_CHARGE: 'CHARGE_INCIDENT'
+};
+
 async function payment({ db }: Context, orderId: number, fields: Fields = {}): Promise<number> {
 	const defaults = {
-		order_id: String(orderId),
+		pedido: String(orderId),
 		concept: 'INSTALLMENT',
 		payment_method: 'CASH',
 		amount: '10.000',
 		movement_date: getTodaysDate()
 	};
-	return savedId('payment', await recordOrderPayment(db, { ...defaults, ...fields }, MANAGER));
+	const input: Record<string, unknown> = { ...defaults, ...fields };
+	input.mode = MODE_OF_CONCEPT[String(input.concept)] ?? 'OTHER';
+	return savedId('payment', await recordPayment(db, input, MANAGER));
+}
+
+/** An order payment written as the given actor, outside the payments' offer (for cash and statement tests). */
+async function paymentAs(
+	{ db }: Context,
+	{ orderId, actor }: { orderId: number; actor: Actor },
+	fields: Fields = {}
+): Promise<SaveResult<{ id: number }>> {
+	const form = {
+		payment_method: 'CASH',
+		amount: '10.000',
+		movement_date: getTodaysDate(),
+		...fields
+	};
+	const concept = String(fields.concept ?? 'INSTALLMENT') as CashConcept;
+	const link = { form, concept, entityType: 'ORDER', entityId: orderId, payee: 'Cliente' };
+	return recordLinkedMovement(db, link, actor);
 }
 
 async function receivable(
@@ -308,6 +333,8 @@ export function createFixture({ catalog = false }: { catalog?: boolean } = {}) {
 		editProduct: (id: number, changes: Fields, actor: Actor = MANAGER) =>
 			editProduct(context, { id, changes, actor }),
 		payment: (orderId: number, fields?: Fields) => payment(context, orderId, fields),
+		paymentAs: (orderId: number, actor: Actor, fields?: Fields) =>
+			paymentAs(context, { orderId, actor }, fields),
 		receivable: (orderIds: number[], fields?: Fields) => receivable(context, orderIds, fields),
 		employee: (fields: EmployeeFields) => employee(context, fields)
 	};

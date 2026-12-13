@@ -30,9 +30,9 @@ const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };
 
 const GREEN = 'Pedido guardado con éxito';
 const BLUE =
-	'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Registrar pago», en el menú «…», el pago del pedido y, aparte, el depósito de garantía.';
+	'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Cobrar o devolver», en el menú «…», el pago del pedido y el depósito de garantía.';
 const BLUE_WITHOUT_DEPOSIT =
-	'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Registrar pago», en el menú «…».';
+	'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Cobrar o devolver», en el menú «…».';
 
 let db: D1Database;
 let fixture: ReturnType<typeof createFixture>;
@@ -470,19 +470,20 @@ function menuOf(body: string): string {
 	return /<ul class="action-menu__list[^"]*"[\s\S]*?<\/ul>/.exec(body)?.[0] ?? '';
 }
 
-test('«Registrar pago» is in the «…» while a payment is offered, never a button by «Pagos»', async () => {
+test('«Cobrar o devolver» is in the «…» while a payment is offered, never a button by «Pagos»', async () => {
 	const id = await newOrder();
 	const body = withoutComments(await detailAt(id, ''));
+	const href = `/pagos\\?pedido=${id}&amp;volver=%2Fpedidos%2F${id}`;
 	expect(menuOf(body)).toMatch(
-		new RegExp(`<a[^>]*href="/pedidos/${id}/pago"[^>]*>[\\s\\S]*?Registrar pago`)
+		new RegExp(`<a[^>]*href="${href}"[^>]*>[\\s\\S]*?Cobrar o devolver`)
 	);
-	expect(body.match(new RegExp(`href="/pedidos/${id}/pago"`, 'g'))).toHaveLength(1);
+	expect(body.match(new RegExp(`href="${href}"`, 'g'))).toHaveLength(1);
 	const paid = await newOrder({ deposit_amount: 0 });
 	await fixture.payment(paid, { concept: 'INSTALLMENT', amount: '230.000' });
 	const greyed = menuOf(withoutComments(await detailAt(paid, '', SALES)));
-	expect(greyed).not.toContain(`/pedidos/${paid}/pago`);
+	expect(greyed).not.toContain('/pagos?pedido=');
 	expect(greyed).toMatch(
-		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar pago[\s\S]*?<small[^>]*>Este pedido ya está pagado\.<\/small>/
+		/<button[^>]*disabled[^>]*>[\s\S]*?Cobrar o devolver[\s\S]*?<small[^>]*>Este pedido ya está pagado\.<\/small>/
 	);
 });
 
@@ -561,20 +562,25 @@ test('a billed order reads only «Entregar cuenta de cobro Nº N»', async () =>
 	expect(body).not.toContain('money-line--return');
 });
 
-test('«Registrar lo cobrado» and «Registrar devolución» sit in the «…» before «Registrar pago», greyed with their reasons', async () => {
-	const road = await newOrder({ status: 'DELIVERED' });
-	const menu = menuOf(withoutComments(await detailAt(road, '')));
-	expect(menu).toMatch(
-		new RegExp(`<a[^>]*href="/pedidos/${road}/cobrado"[^>]*>[\\s\\S]*?Registrar lo cobrado`)
-	);
-	expect(menu.indexOf('Registrar lo cobrado')).toBeLessThan(menu.indexOf('Registrar pago'));
-	expect(menu).toMatch(
-		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar devolución[\s\S]*?<small[^>]*>Se registra solo con el pedido en ruta de recogida\.<\/small>/
-	);
+test('the old payment entries are gone: one «Cobrar o devolver» stands for the three', async () => {
+	const menu = menuOf(withoutComments(await detailAt(await newOrder({ status: 'DELIVERED' }), '')));
+	for (const label of ['Registrar pago', 'Registrar lo cobrado', 'Registrar devolución']) {
+		expect(menu).not.toContain(label);
+	}
+	expect(menu).not.toMatch(/href="\/pedidos\/\d+\/(pago|cobrado|devolucion)"/);
 	const early = menuOf(
 		withoutComments(await detailAt(await newOrder({ status: 'CONFIRMED' }), ''))
 	);
-	expect(early).toMatch(
-		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar lo cobrado[\s\S]*?<small[^>]*>Se registra solo con el pedido en ruta de entrega, entregado o en ruta de recogida\.<\/small>/
+	expect(early).toContain('Cobrar o devolver');
+});
+
+test('«Cobrar o devolver» on a billed order greys with the cuenta’s message', async () => {
+	const id = await newOrder();
+	const receivable = await fixture.receivable([id]);
+	const menu = menuOf(withoutComments(await detailAt(id, '')));
+	expect(menu).toMatch(
+		new RegExp(
+			`<button[^>]*disabled[^>]*>[\\s\\S]*?Cobrar o devolver[\\s\\S]*?<small[^>]*>El pago va en la cuenta de cobro Nº ${receivable}\\.</small>`
+		)
 	);
 });

@@ -3,11 +3,7 @@ import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
 import { listIncidents } from '$lib/server/services/incidents';
-import {
-	getDespachosAllows,
-	getDespachosPaymentEntry,
-	getOrderDetail
-} from '$lib/server/services/orders';
+import { getDespachosAllows, getOrderDetail } from '$lib/server/services/orders';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals, params, platform }) => {
@@ -18,7 +14,6 @@ export const GET: RequestHandler = async ({ locals, params, platform }) => {
 		error(404, 'Ese pedido no existe');
 	}
 	const incidents = await listIncidents(db, order.id, locals.user);
-	const paymentConcepts = getDespachosPaymentEntry(order, locals.user).concepts;
 	const allows = getDespachosAllows(order, locals.user);
-	return json({ order, incidents, paymentConcepts, allows });
+	return json({ order, incidents, allows });
 };
