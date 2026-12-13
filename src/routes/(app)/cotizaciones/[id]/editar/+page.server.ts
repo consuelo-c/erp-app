@@ -3,7 +3,6 @@ import { resolve } from '$app/paths';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
-import { isBannedClient } from '$lib/server/services/contacts';
 import { getQuoteDetail, getQuoteFormOptions, updateQuote } from '$lib/server/services/quotes';
 import { readPostedJson } from '$lib/server/posted-json';
 import type { Actions, PageServerLoad } from './$types';
@@ -21,8 +20,7 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	if (null !== quote.allows.edit) {
 		redirect(303, resolve('/(app)/cotizaciones/[id]', { id: String(quote.id) }));
 	}
-	const isClientBanned = await isBannedClient(db, quote.clientId, locals.user);
-	return { quote, options, isClientBanned };
+	return { quote, options };
 };
 
 export const actions: Actions = {

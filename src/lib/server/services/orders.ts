@@ -62,7 +62,13 @@ import {
 import { queryAvailability, type Availability } from './inventory';
 import { firstNoteStatements, hasNotesSql, noteStatements, readNotesOf, type Note } from './notes';
 import { listCatalogProducts, type CatalogProduct } from './products';
-import { listTransporters, readBankAccount, searchClause, type Transporter } from './contacts';
+import {
+	findBannedClients,
+	listTransporters,
+	readBankAccount,
+	searchClause,
+	type Transporter
+} from './contacts';
 import {
 	blankable,
 	clientAttributesSchema,
@@ -1303,6 +1309,7 @@ export const CANCELLED_FROM_SQL = `(select json_extract(cancelled.before, '$.sta
 	order by cancelled.id desc limit 1)`;
 
 export type OrderDetail = Order & {
+	isClientBanned: boolean;
 	depositHeld: number;
 	money: MoneyStatement;
 	payments: OrderPayment[];
@@ -1516,16 +1523,20 @@ export async function getOrderDetails(
 		readPrintedDetails(db, ids, actor),
 		readNotesOf(db, { subject: 'ORDER', ids }, actor)
 	]);
+	const banned = await findBannedClients(db, [
+		...new Set([...details.values()].map((detail) => detail.clientId))
+	]);
 	const entries = await Promise.all(
 		[...details].map(async ([id, detail]) => {
 			const shortages = await shortagesOfOrder(db, detail);
-			return [id, { ...detail, shortages, notes: notes.get(id) ?? [] }] as const;
+			const isClientBanned = banned.has(detail.clientId);
+			return [id, { ...detail, isClientBanned, shortages, notes: notes.get(id) ?? [] }] as const;
 		})
 	);
 	return new Map(entries);
 }
 
-type PrintedDetail = Omit<OrderDetail, 'notes' | 'shortages'>;
+type PrintedDetail = Omit<OrderDetail, 'notes' | 'shortages' | 'isClientBanned'>;
 
 async function readPrintedDetail(
 	db: D1Database,

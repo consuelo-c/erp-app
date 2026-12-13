@@ -3,7 +3,6 @@ import { resolve } from '$app/paths';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
-import { isBannedClient } from '$lib/server/services/contacts';
 import { getOrderRequote } from '$lib/server/services/orders';
 import { createQuote, getQuoteDuplicate, getQuoteFormOptions } from '$lib/server/services/quotes';
 import { readPostedJson } from '$lib/server/posted-json';
@@ -20,18 +19,16 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 		if (null === copy) {
 			error(404, 'Ese pedido no existe');
 		}
-		const isClientBanned = await isBannedClient(db, copy.draft.clientId, locals.user);
-		return { options, copy, isClientBanned };
+		return { options, copy };
 	}
 	if (null === from) {
-		return { options, copy: null, isClientBanned: false };
+		return { options, copy: null };
 	}
 	const copy = await getQuoteDuplicate(db, from, locals.user);
 	if (null === copy) {
 		error(404, 'Esa cotización no existe');
 	}
-	const isClientBanned = await isBannedClient(db, copy.draft.clientId, locals.user);
-	return { options, copy, isClientBanned };
+	return { options, copy };
 };
 
 export const actions: Actions = {

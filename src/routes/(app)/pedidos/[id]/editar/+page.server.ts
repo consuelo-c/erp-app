@@ -3,7 +3,6 @@ import { resolve } from '$app/paths';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
-import { isBannedClient } from '$lib/server/services/contacts';
 import {
 	getOrderBilling,
 	getOrderDetail,
@@ -26,11 +25,8 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	if (null !== order.allows.edit) {
 		redirect(303, resolve('/(app)/pedidos/[id]', { id: String(order.id) }));
 	}
-	const [billing, isClientBanned] = await Promise.all([
-		getOrderBilling(db, order, locals.user),
-		isBannedClient(db, order.clientId, locals.user)
-	]);
-	return { order, options, billing, isClientBanned };
+	const billing = await getOrderBilling(db, order, locals.user);
+	return { order, options, billing };
 };
 
 export const actions: Actions = {

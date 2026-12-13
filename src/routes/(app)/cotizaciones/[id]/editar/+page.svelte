@@ -22,7 +22,7 @@
 	<QuoteForm
 		options={data.options}
 		quote={data.quote}
-		isClientBanned={data.isClientBanned}
+		isClientBanned={data.quote.isClientBanned}
 		{form}
 	/>
 </Screen>

@@ -23,7 +23,7 @@
 		options={data.options}
 		order={null}
 		original={data.original}
-		isClientBanned={data.isClientBanned}
+		isClientBanned={data.original.isClientBanned}
 		{form}
 	/>
 </Screen>

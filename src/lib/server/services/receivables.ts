@@ -11,7 +11,9 @@ import { recordReceivableInstallments } from './cash';
 import { contactAttributesSchema, isAutoDocument, searchClause } from './contacts';
 import {
 	BALANCE_DUE_SQL,
+	BILLABLE_ORDER_SQL,
 	INSTALLMENT_CONCEPTS_SQL,
+	isBillable,
 	issueRefusal,
 	NET_INSTALLMENTS_SQL
 } from './order-money';
@@ -67,7 +69,7 @@ async function findEligibleOrders(
 		.prepare(
 			`select id, client_id, status, receivable_id, event_date, order_total from orders
 			where client_id = ?
-			and ((status <> 'CANCELLED' and receivable_id is null) or receivable_id = ?)
+			and (${BILLABLE_ORDER_SQL} or receivable_id = ?)
 			order by event_date, id`
 		)
 		.bind(clientId, receivableId)
@@ -77,7 +79,10 @@ async function findEligibleOrders(
 
 function canJoin(order: EligibleOrder, receivableId: number | null): boolean {
 	const isInThisCuenta = null !== receivableId && receivableId === order.receivable_id;
-	return isInThisCuenta || ('CANCELLED' !== order.status && null === order.receivable_id);
+	return (
+		isInThisCuenta ||
+		isBillable({ status: order.status as OrderStatus, receivableId: order.receivable_id })
+	);
 }
 
 function isEveryOrderEligible(

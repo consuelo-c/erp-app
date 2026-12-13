@@ -3,13 +3,14 @@ import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import { formatBalance } from '$lib/format';
 import { CASH_CONCEPT_LABELS } from '$lib/labels';
 import { parsePesos } from '$lib/payroll';
-import { hasCashTab, holdsAnyRole, POLICIES, type Role } from '$lib/roles';
+import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedInsert, type Row } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { optional, paginate } from '../query';
 import {
 	employeeHasTab,
+	hasCashEnvelope,
 	movementStatements,
 	parseRoles,
 	readMovementAttributes,
@@ -488,14 +489,6 @@ type EmployeeRow = {
 	last_handover_date: string | null;
 };
 
-function hasTab(row: EmployeeRow): boolean {
-	return null === row.roles || hasCashTab(parseRoles(row.roles));
-}
-
-function isActiveTab(row: EmployeeRow): boolean {
-	return null !== row.roles && 1 === row.active && hasCashTab(parseRoles(row.roles));
-}
-
 type PersonHolding = { row: EmployeeRow; balance: number };
 
 const EMPLOYEES_SQL = `select employees.id, contacts.full_name, users.roles, users.active,
@@ -509,7 +502,7 @@ function toHolding(row: EmployeeRow): PersonHolding {
 
 async function readPeopleWithTab(db: D1Database): Promise<PersonHolding[]> {
 	const { results } = await db.prepare(EMPLOYEES_SQL).all<EmployeeRow>();
-	const people = results.filter(hasTab).map(toHolding);
+	const people = results.filter((row) => hasCashEnvelope(row)).map(toHolding);
 	return people.sort((first, second) =>
 		first.row.full_name.localeCompare(second.row.full_name, 'es')
 	);
@@ -524,7 +517,7 @@ async function readHoldingPeople(db: D1Database): Promise<PersonHolding[]> {
 }
 
 function isChoosable(person: PersonHolding): boolean {
-	return isActiveTab(person.row) || isHolding(person);
+	return hasCashEnvelope(person.row, true) || isHolding(person);
 }
 
 function toPersonWithTab({ row, balance }: PersonHolding): PersonWithTab {
@@ -548,7 +541,7 @@ async function readPersonHolding(
 		.prepare(`${EMPLOYEES_SQL} where employees.id = ?`)
 		.bind(employeeId)
 		.first<EmployeeRow>();
-	return null === row || !hasTab(row) ? null : toHolding(row);
+	return null === row || !hasCashEnvelope(row) ? null : toHolding(row);
 }
 
 export async function getPersonWithTab(

@@ -3,7 +3,6 @@ import { resolve } from '$app/paths';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
-import { isBannedClient } from '$lib/server/services/contacts';
 import { createExtension, getOrderDetail, getOrderFormOptions } from '$lib/server/services/orders';
 import { readPostedJson } from '$lib/server/posted-json';
 import type { Actions, PageServerLoad } from './$types';
@@ -21,8 +20,7 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	if (null !== original.allows.extend) {
 		redirect(303, resolve('/(app)/pedidos/[id]', { id: String(original.id) }));
 	}
-	const isClientBanned = await isBannedClient(db, original.clientId, locals.user);
-	return { original, options, isClientBanned };
+	return { original, options };
 };
 
 export const actions: Actions = {

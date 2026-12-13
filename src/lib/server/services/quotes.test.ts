@@ -948,6 +948,15 @@ test('the conversion marks a client carrying Vetado, for the warning under «Cli
 	expect((await getQuoteConversion(db, id, SALES))?.client.isBanned).toBe(true);
 });
 
+test('getQuoteDetail and the duplicate say whether the client carries Vetado', async () => {
+	const id = await fixture.quote(quote1043);
+	expect((await getQuoteDetail(db, id, SALES))?.isClientBanned).toBe(false);
+	expect((await getQuoteDuplicate(db, id, SALES))?.isClientBanned).toBe(false);
+	await fixture.editContact(LUZ_MARINA, { labels: ['BANNED'] });
+	expect((await getQuoteDetail(db, id, SALES))?.isClientBanned).toBe(true);
+	expect((await getQuoteDuplicate(db, id, SALES))?.isClientBanned).toBe(true);
+});
+
 test('a client carrying Vetado saves a quote like any other, with no extra step', async () => {
 	await fixture.editContact(LUZ_MARINA, { labels: ['BANNED'] });
 	expect((await read(await fixture.quote(quote1043))).clientId).toBe(LUZ_MARINA);

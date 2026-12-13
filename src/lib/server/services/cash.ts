@@ -255,7 +255,22 @@ export async function employeeHasTab(db: D1Database, employeeId: number): Promis
 		)
 		.bind(employeeId)
 		.first<{ roles: string | null }>();
-	return null !== row && (null === row.roles || hasCashTab(parseRoles(row.roles)));
+	return null !== row && hasCashEnvelope(row);
+}
+
+/**
+ * The one rule for who has an «Efectivo por entregar»: a person without a login (no roles) or one
+ * whose roles carry a cash tab. `activeOnly` also asks for an active login, which the people
+ * offered for choosing need; a person still holding cash is listed whatever their login.
+ */
+export function hasCashEnvelope(
+	row: { roles: string | null; active?: number | null },
+	activeOnly = false
+): boolean {
+	if (null === row.roles) {
+		return !activeOnly;
+	}
+	return (!activeOnly || 1 === row.active) && hasCashTab(parseRoles(row.roles));
 }
 
 export function parseRoles(json: string): Role[] {

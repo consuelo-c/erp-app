@@ -230,6 +230,13 @@ test('creating stores the snapshots and works out the totals, ignoring any sent'
 	});
 });
 
+test('getOrderDetail says whether the client carries Vetado', async () => {
+	const id = await create();
+	expect((await getOrderDetail(db, id, SALES))?.isClientBanned).toBe(false);
+	await fixture.editContact(LUZ_MARINA, { labels: ['BANNED'] });
+	expect((await getOrderDetail(db, id, SALES))?.isClientBanned).toBe(true);
+});
+
 test('a client carrying Vetado saves an order like any other, with no extra step', async () => {
 	await fixture.editContact(LUZ_MARINA, { labels: ['BANNED'] });
 	expect((await read(await create())).clientId).toBe(LUZ_MARINA);
@@ -3218,6 +3225,7 @@ test('«Cotizar de nuevo» fills the quote from the order at today’s prices, i
 		expect(await getOrderRequote(db, String(id), SALES)).toEqual({
 			source: { kind: 'ORDER', id },
 			removed: ['Mesa redonda 10 puestos'],
+			isClientBanned: false,
 			draft: {
 				clientId: LUZ_MARINA,
 				client: { name: 'Luz Marina Restrepo', phone: '573104428890', whatsapp: null },

@@ -13,6 +13,7 @@ import {
 	updateOrder,
 	type OrderStatus
 } from './orders';
+import { isBillable, issueRefusal } from './order-money';
 import {
 	getReceivableDetail,
 	getReceivableEditForm,
@@ -1240,3 +1241,22 @@ test('the printout of a cuenta that does not exist is null, and WAREHOUSE is ref
 		isHttpError(thrown, 403)
 	);
 });
+
+const ELIGIBILITY_CASES: [OrderStatus, boolean, boolean][] = [
+	...BILLABLE_STATUSES.map((status): [OrderStatus, boolean, boolean] => [status, false, true]),
+	...BILLABLE_STATUSES.map((status): [OrderStatus, boolean, boolean] => [status, true, false]),
+	['CANCELLED', false, false]
+];
+
+test.each(ELIGIBILITY_CASES)(
+	'a %s order, already billed: %s; the list, canJoin and issueRefusal agree it is billable: %s',
+	async (status, isBilled, isBillableOrder) => {
+		const orderId = await orderFor({ status });
+		const receivableId = isBilled ? await issued([orderId]) : null;
+		const refusal = issueRefusal({ status, receivableId });
+		expect(isBillable({ status, receivableId })).toBe(isBillableOrder);
+		expect(null === refusal).toBe(isBillableOrder);
+		const offered = null !== (await getReceivableIssueForm(db, orderId, MANAGER));
+		expect(offered).toBe(isBillableOrder);
+	}
+);
