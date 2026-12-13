@@ -2,7 +2,7 @@ import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import { actorWith, createFixture, MANAGER, SALES } from '../db/fixture';
-import { getEmployee } from './employees';
+import { endEmployment, getEmployee, rehire, updateEmployee } from './employees';
 import {
 	capitalizeName,
 	contactAttributesSchema,
@@ -97,7 +97,8 @@ test('a contact saves its phone normalized and its optional fields in attributes
 		bankAccount: null,
 		notes: [],
 		hasAutoDocument: false,
-		isEmployee: false
+		isEmployee: false,
+		isEmployed: false
 	});
 	expect(database.prepare('select action, before from events').all()).toMatchObject([
 		{ action: 'CREATED', before: null }
@@ -489,7 +490,7 @@ test("an employee's document is Manager's and Admin's, and never left empty", as
 		{ fullName: 'Ana Pérez' }
 	]);
 	expect(await updateContact(db, { ...ana, document_id: '1', id }, SALES)).toEqual(LOCKED);
-	expect(await updateContact(db, { ...ana, full_name: 'Ana P.', id }, SALES)).toEqual({
+	expect(await updateContact(db, { ...ana, email: 'ana@b.co', id }, SALES)).toEqual({
 		ok: true,
 		id
 	});
@@ -799,4 +800,71 @@ test('only ADMIN and MANAGER read or change the etiquetas', async () => {
 		expect(await rejection(renameLabel(db, { key: 'CHEF', name: 'Cocinero' }, actor))).toBe(403);
 		expect(await rejection(deleteLabel(db, { key: 'CHEF' }, actor))).toBe(403);
 	}
+});
+
+test("an employed contact's name, phone and WhatsApp are Manager's and Admin's until the retirement, and again after a rehire", async () => {
+	const ana = { phone: '310 442 8890', full_name: 'Ana Pérez', document_id: '1036452118' };
+	const { employeeId } = await fixture.employee({ roles: ['WAREHOUSE'], ...ana });
+	const id = (await getEmployee(db, Number(employeeId), MANAGER))!.contactId;
+	const changes = [{ full_name: 'Ana P.' }, { phone: '311 000 0000' }, { whatsapp: '@ana.perez' }];
+	for (const change of changes) {
+		expect(await updateContact(db, { ...ana, ...change, id }, SALES)).toEqual(LOCKED);
+	}
+	expect(await getContact(db, id, SALES)).toMatchObject({ isEmployed: true });
+	expect(await updateContact(db, { ...ana, full_name: 'Ana P.', id }, MANAGER)).toEqual({
+		ok: true,
+		id
+	});
+	await endEmployment(db, { id: employeeId, end: '2026-01-31' }, MANAGER);
+	expect(await getContact(db, id, SALES)).toMatchObject({ isEmployed: false });
+	const retired = { ...ana, full_name: 'Ana Pérez R.', phone: '311 000 0000', id };
+	expect(await updateContact(db, retired, SALES)).toEqual({ ok: true, id });
+	await rehire(db, { id: employeeId, start: '2026-03-01' }, MANAGER);
+	expect(await updateContact(db, { ...retired, full_name: 'Ana', id }, SALES)).toEqual(LOCKED);
+});
+
+test('a contact has the same CREATED and EDITED fields from Contactos, Personal and an inline client', async () => {
+	const typed = { phone: '310 442 8890', full_name: 'Ana Pérez', document_id: '1036452118' };
+	const fromContactos = await fixture.contact({ ...typed, document_id: '1' });
+	await db.batch(
+		newClientStatements(db, SALES, {
+			phone: '573104428891',
+			whatsapp: null,
+			fullName: 'Luz Marina',
+			documentId: generateDocumentId()
+		})
+	);
+	const { employeeId } = await fixture.employee({ roles: ['WAREHOUSE'], ...typed });
+	const fromPersonal = (await getEmployee(db, Number(employeeId), MANAGER))!.contactId;
+	const created = database
+		.prepare(
+			"select entity_id, after from events where entity_type = 'CONTACT' and action = 'CREATED'"
+		)
+		.all();
+	expect(created).toHaveLength(3);
+	const shapes = created.map((row) => Object.keys(JSON.parse(String(row.after))).toSorted());
+	expect(new Set(shapes.map((keys) => keys.join()))).toEqual(
+		new Set(['attributes,document_id,full_name,labels,phone,whatsapp'])
+	);
+	await updateContact(
+		db,
+		{ ...typed, document_id: '1', phone: '311 000 0001', id: fromContactos },
+		MANAGER
+	);
+	await updateEmployee(
+		db,
+		{ ...typed, phone: '311 000 0002', monthly_salary: '1', position: 'x', id: employeeId },
+		MANAGER
+	);
+	const edited = database
+		.prepare(
+			"select entity_id, before, after from events where entity_type = 'CONTACT' and action = 'EDITED'"
+		)
+		.all();
+	expect(
+		edited.map((row) => [Number(row.entity_id), Object.keys(JSON.parse(String(row.after)))])
+	).toEqual([
+		[fromContactos, ['phone']],
+		[fromPersonal, ['phone']]
+	]);
 });

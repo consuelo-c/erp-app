@@ -6,14 +6,14 @@ import { invalid, messageRefusal, type Refusal, type SaveResult } from '../resul
 import { containing, type Clause } from '../query';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import {
-	capitalizeName,
+	contactFieldsSchema,
+	contactWrite,
+	DOCUMENT_REQUIRED,
 	documentIdSchema,
 	documentSearchClause,
-	documentTakenRefusal,
+	findContactRow,
 	isAutoDocument,
-	phoneSchema,
-	whatsappClause,
-	whatsappSchema
+	whatsappClause
 } from './contacts';
 
 const periodSchema = z
@@ -75,15 +75,8 @@ const EMPLOYEE_COLUMNS = `employees.id, employees.contact_id, contacts.phone, co
 const EMPLOYEES_JOINED = 'from employees join contacts on contacts.id = employees.contact_id';
 const EMPLOYEE_SELECT = `select ${EMPLOYEE_COLUMNS} ${EMPLOYEES_JOINED}`;
 
-const detailsSchema = z.object({
-	phone: phoneSchema,
-	whatsapp: whatsappSchema,
-	full_name: z.string().trim().min(1, 'Escribe el nombre completo'),
-	document_id: documentIdSchema.pipe(
-		z
-			.string('Escribe la cédula')
-			.refine((documentId) => !isAutoDocument(documentId), 'Escribe la cédula real')
-	),
+const detailsSchema = contactFieldsSchema.extend({
+	document_id: documentIdSchema.pipe(z.string(DOCUMENT_REQUIRED)),
 	monthly_salary: z
 		.string()
 		.transform((value) => value.replace(/\D/g, ''))
@@ -280,42 +273,22 @@ export async function createEmployee(
 	const { contact_id, phone, whatsapp, full_name, document_id, start, note, ...details } =
 		parsed.data;
 	const { picked, refusal } = await pickedContact(db, contact_id);
-	const taken = refusal ?? (await documentTakenRefusal(db, document_id, picked?.id ?? 0));
-	if (null !== taken) {
-		return taken;
+	if (null !== refusal) {
+		return refusal;
+	}
+	const current = null === picked ? null : await findContactRow(db, picked.id);
+	const fields = { phone, whatsapp, full_name, document_id };
+	const contact = await contactWrite(db, actor, { current, draft: { fields } });
+	if (!contact.ok) {
+		return contact;
 	}
 	const attributes = attributesJson({ ...details, employment: [{ start, end: null }] });
-	const contact = contactWrite(db, actor, {
-		picked,
-		contact: { phone, whatsapp, full_name, document_id }
-	});
 	const results = await db.batch([
-		...contact,
+		...contact.statements,
 		...employeeInsert(db, actor, { documentId: document_id, attributes }),
 		...firstNoteStatements(db, { subject: 'EMPLOYEE', text: note }, actor)
 	]);
-	return { ok: true, id: results[contact.length].meta.last_row_id };
-}
-
-type ContactColumns = {
-	phone: string | null;
-	whatsapp: string | null;
-	full_name: string;
-	document_id: string;
-};
-
-const CONTACT = { table: 'contacts', entityType: 'CONTACT' };
-
-function contactWrite(
-	db: D1Database,
-	actor: Actor,
-	{ picked, contact }: { picked: CandidateRow | null; contact: ContactColumns }
-) {
-	if (null === picked) {
-		const values = { ...contact, full_name: capitalizeName(contact.full_name) };
-		return auditedInsert(db, { ...CONTACT, actor, values });
-	}
-	return auditedUpdate(db, { ...CONTACT, actor, id: picked.id, current: picked, changes: contact });
+	return { ok: true, id: results[contact.statements.length].meta.last_row_id };
 }
 
 function employeeInsert(
@@ -377,20 +350,15 @@ export async function updateEmployee(
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	const refusal = await documentTakenRefusal(db, document_id, row.contact_id);
-	if (null !== refusal) {
-		return refusal;
+	const current = await findContactRow(db, row.contact_id);
+	const fields = { phone, whatsapp, full_name, document_id };
+	const contact = await contactWrite(db, actor, { current, draft: { fields } });
+	if (!contact.ok) {
+		return contact;
 	}
 	const { employment } = toEmployee(row);
-	const contact = auditedUpdate(db, {
-		...CONTACT,
-		actor,
-		id: row.contact_id,
-		current: row,
-		changes: { phone, whatsapp, full_name, document_id }
-	});
 	const attributes = { ...details, employment };
-	return run(db, [...contact, ...attributesUpdate(db, actor, { row, attributes })], id);
+	return run(db, [...contact.statements, ...attributesUpdate(db, actor, { row, attributes })], id);
 }
 
 async function changeEmployment(

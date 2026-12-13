@@ -7,16 +7,12 @@
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { formatCivilDate } from '$lib/datetime';
-	import { formatIdNumber, formatPesos } from '$lib/format';
-	import { formatPhone } from '$lib/phone';
-	import { formatWhatsapp } from '$lib/whatsapp';
 	import NoteThread from '../../NoteThread.svelte';
-	import WhatsappField from '../../WhatsappField.svelte';
+	import EmployeeForm from '../EmployeeForm.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { PageProps } from './$types';
 
@@ -37,12 +33,7 @@
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
 	]);
 
-	const value = (name: string, saved: string) => String(form?.values?.[name] ?? saved);
 	const errorOf = (name: string): string | undefined => form?.errors?.[name];
-
-	let whatsapp = $derived(
-		value('whatsapp', data.employee.whatsapp ? formatWhatsapp(data.employee.whatsapp) : '')
-	);
 
 	const keepValues: SubmitFunction = () => {
 		return ({ update }) => update({ reset: false });
@@ -76,72 +67,7 @@
 
 	<UnsavedChangesGuard form="save" />
 
-	<form id="save" class="form-stack" method="POST" action="?/save" use:enhance={keepValues}>
-		{#if form?.message}
-			<Notice tone="error">{form.message}</Notice>
-		{:else if form?.saved}
-			<Notice tone="success">Datos guardados con éxito</Notice>
-		{/if}
-		<Field label="Nombre completo" id="full_name" error={errorOf('full_name')}>
-			<Input
-				id="full_name"
-				name="full_name"
-				value={value('full_name', employee.fullName)}
-				aria-invalid={undefined !== errorOf('full_name')}
-				required
-			/>
-		</Field>
-		<Field label="Cédula" id="document_id" error={errorOf('document_id')}>
-			<Input
-				id="document_id"
-				name="document_id"
-				value={value('document_id', formatIdNumber(employee.idNumber))}
-				inputmode="numeric"
-				aria-invalid={undefined !== errorOf('document_id')}
-				required
-			/>
-		</Field>
-		<Field label="Teléfono (opcional)" id="phone" error={errorOf('phone')}>
-			<Input
-				id="phone"
-				name="phone"
-				type="tel"
-				inputmode="tel"
-				value={value('phone', formatPhone(employee.phone))}
-				aria-invalid={undefined !== errorOf('phone')}
-			/>
-		</Field>
-		<WhatsappField
-			bind:value={whatsapp}
-			exceptId={employee.contactId}
-			error={errorOf('whatsapp')}
-		/>
-		<Field label="Salario mensual" id="monthly_salary" error={errorOf('monthly_salary')}>
-			<Input
-				id="monthly_salary"
-				name="monthly_salary"
-				value={value('monthly_salary', formatPesos(employee.monthlySalary))}
-				inputmode="numeric"
-				required
-			/>
-		</Field>
-		<Field label="Cargo" id="position" error={errorOf('position')}>
-			<Input id="position" name="position" value={value('position', employee.position)} required />
-		</Field>
-		<Field
-			label="Cuenta para nómina"
-			id="salary_bank_account"
-			hint="Adonde se transfiere la nómina."
-			error={errorOf('salary_bank_account')}
-		>
-			<Input
-				id="salary_bank_account"
-				name="salary_bank_account"
-				value={value('salary_bank_account', employee.salaryBankAccount ?? '')}
-				placeholder="Ej. Bancolombia ahorros 123-456789-01"
-			/>
-		</Field>
-	</form>
+	<EmployeeForm id="save" action="?/save" {employee} {form} submit={keepValues} />
 
 	<section class="periods">
 		<div class="periods__head">

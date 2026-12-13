@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -8,14 +7,13 @@
 	import Input from '$lib/components/Input.svelte';
 	import SearchInput from '$lib/components/SearchInput.svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { formatIdNumber } from '$lib/format';
 	import { formatPhone } from '$lib/phone';
 	import { formatWhatsapp } from '$lib/whatsapp';
-	import WhatsappField from '../../WhatsappField.svelte';
+	import EmployeeForm from '../EmployeeForm.svelte';
 	import type { ContactCandidate } from '$lib/server/services/employees';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { PageProps } from './$types';
@@ -23,7 +21,6 @@
 	let { data, form }: PageProps = $props();
 
 	const value = (name: string) => String(form?.values[name] ?? '');
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
 
 	let phone = $state(value('phone'));
 	let whatsapp = $state(value('whatsapp'));
@@ -62,11 +59,11 @@
 		candidates = [];
 	}
 
-	let employeeForm: HTMLFormElement;
+	let employeeForm = $state<HTMLFormElement>();
 	let confirmOpen = $state(false);
 
 	function confirmCreate() {
-		if (employeeForm.reportValidity()) {
+		if (employeeForm?.reportValidity()) {
 			confirmOpen = true;
 		}
 	}
@@ -130,98 +127,31 @@
 		{/if}
 	</div>
 
-	<form
+	<EmployeeForm
 		id="employee"
-		class="form-stack"
-		method="POST"
-		use:enhance={closeConfirm}
-		bind:this={employeeForm}
+		{form}
+		submit={closeConfirm}
+		bind:element={employeeForm}
+		contactId={picked?.id ?? null}
+		bind:fullName
+		bind:documentId
+		bind:phone
+		bind:whatsapp
 	>
-		{#if form?.message}
-			<Notice tone="error">{form.message}</Notice>
-		{/if}
-		<input type="hidden" name="contact_id" value={picked?.id ?? ''} />
-		<Field label="Nombre completo" id="full_name" error={errorOf('full_name')}>
-			<Input
-				id="full_name"
-				name="full_name"
-				bind:value={fullName}
-				placeholder="Nombre y apellidos"
-				aria-invalid={undefined !== errorOf('full_name')}
-				required
-			/>
-		</Field>
-		<Field label="Cédula" id="document_id" error={errorOf('document_id')}>
-			<Input
-				id="document_id"
-				name="document_id"
-				bind:value={documentId}
-				placeholder="Número de cédula"
-				inputmode="numeric"
-				aria-invalid={undefined !== errorOf('document_id')}
-				required
-			/>
-		</Field>
-		<Field label="Teléfono (opcional)" id="phone" error={errorOf('phone')}>
-			<Input
-				id="phone"
-				name="phone"
-				type="tel"
-				inputmode="tel"
-				bind:value={phone}
-				placeholder="Ej. 310 442 8890"
-				aria-invalid={undefined !== errorOf('phone')}
-			/>
-		</Field>
-		<WhatsappField
-			bind:value={whatsapp}
-			exceptId={picked?.id ?? null}
-			error={errorOf('whatsapp')}
-		/>
-		<Field label="Salario mensual" id="monthly_salary" error={errorOf('monthly_salary')}>
-			<Input
-				id="monthly_salary"
-				name="monthly_salary"
-				value={value('monthly_salary')}
-				placeholder="$0"
-				inputmode="numeric"
-				required
-			/>
-		</Field>
-		<Field label="Cargo" id="position" error={errorOf('position')}>
-			<Input
-				id="position"
-				name="position"
-				value={value('position')}
-				placeholder="Ej. Bodega"
-				required
-			/>
-		</Field>
-		<Field
-			label="Cuenta para nómina"
-			id="salary_bank_account"
-			hint="Adonde se transfiere la nómina."
-			error={errorOf('salary_bank_account')}
-		>
-			<Input
-				id="salary_bank_account"
-				name="salary_bank_account"
-				value={value('salary_bank_account')}
-				placeholder="Ej. Bancolombia ahorros 123-456789-01"
-			/>
-		</Field>
-		<Field label="Fecha de ingreso" id="start" hint="Abre el primer período de trabajo.">
-			<Input id="start" name="start" type="date" value={value('start') || data.today} required />
-		</Field>
-		<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
-			<textarea
-				id="note"
-				name="note"
-				rows="3"
-				placeholder="Ej. Pide permiso los viernes en la tarde"
-				value={value('note')}></textarea>
-		</Field>
-	</form>
+		{#snippet extra()}
+			<Field label="Fecha de ingreso" id="start" hint="Abre el primer período de trabajo.">
+				<Input id="start" name="start" type="date" value={value('start') || data.today} required />
+			</Field>
+			<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
+				<textarea
+					id="note"
+					name="note"
+					rows="3"
+					placeholder="Ej. Pide permiso los viernes en la tarde"
+					value={value('note')}></textarea>
+			</Field>
+		{/snippet}
+	</EmployeeForm>
 
 	<div class="screen__action">
 		<Button type="button" onclick={confirmCreate}>Crear empleado</Button>
