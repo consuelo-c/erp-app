@@ -63,6 +63,22 @@
 	const menuActions: (MenuAction | false)[] = $derived([
 		item(
 			{
+				label: 'Imprimir',
+				icon: 'printer',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/impresion', { id }))
+			},
+			null
+		),
+		item(
+			{
+				label: 'Historial',
+				icon: 'file',
+				href: keepOrigin(resolve('/(app)/despachos/[id]/historial', { id }))
+			},
+			null
+		),
+		item(
+			{
 				label: nextStatus ? `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}` : 'Cambiar estado',
 				icon: 'check',
 				onclick: startAdvance
@@ -91,22 +107,6 @@
 		),
 		item(
 			{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
-			null
-		),
-		item(
-			{
-				label: 'Imprimir pedido',
-				icon: 'printer',
-				href: keepOrigin(resolve('/(app)/despachos/[id]/impresion', { id }))
-			},
-			null
-		),
-		item(
-			{
-				label: 'Historial',
-				icon: 'file',
-				href: keepOrigin(resolve('/(app)/despachos/[id]/historial', { id }))
-			},
 			null
 		)
 	]);

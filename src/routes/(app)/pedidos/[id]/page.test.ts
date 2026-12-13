@@ -618,3 +618,30 @@ test('«Cobrar o devolver» on a billed order greys with the cuenta’s message'
 		)
 	);
 });
+
+test.each([SALES, MANAGER])(
+	'the «…» menu opens with Imprimir and Historial and ends with «Cancelar pedido», for %#',
+	async (user) => {
+		const menu = menuOf(withoutComments(await detailAt(await newOrder(), '', user)));
+		const labels = [
+			'Imprimir',
+			'Historial',
+			'Copiar enlace del cliente',
+			'Ver en Despachos',
+			'Editar',
+			'Crear extensión',
+			'Cotizar de nuevo',
+			'Cobrar o devolver',
+			'Emitir cuenta de cobro',
+			'Agregar nota',
+			'Cancelar pedido'
+		];
+		const at = labels.map((label) => menu.indexOf(label));
+		expect(at.every((position) => 0 <= position)).toBe(true);
+		expect(at).toEqual([...at].sort((first, second) => first - second));
+		expect(menu).not.toContain('Duplicar');
+		expect(menu).toMatch(/printer[\s\S]*?Imprimir/);
+		expect(menu).toMatch(/repeat[\s\S]*?Cotizar de nuevo/);
+		expect(menu).toMatch(/wallet[\s\S]*?Cobrar o devolver/);
+	}
+);

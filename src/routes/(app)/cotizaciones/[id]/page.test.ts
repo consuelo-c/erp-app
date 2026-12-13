@@ -118,3 +118,22 @@ test('a converted cotización greys «Editar» and «Convertir en pedido» with 
 	expect(reasonOf('Convertir en pedido')).toBe('La cotización #1 ya se convirtió en pedido.');
 	expect(menu).toMatch(/<a[^>]*href="\/cotizaciones\/1\/impresion"/);
 });
+
+test('the menu lists Imprimir, Historial, the links, then the work, with «Cotizar de nuevo» for «Duplicar»', async () => {
+	const html = await detailOf(await fixture.quote());
+	const menu = /<ul class="action-menu__list[^"]*"[\s\S]*?<\/ul>/.exec(html)?.[0] ?? '';
+	const labels = [
+		'Imprimir',
+		'Historial',
+		'Editar',
+		'Cotizar de nuevo',
+		'Convertir en pedido',
+		'Agregar nota'
+	];
+	const at = labels.map((label) => menu.indexOf(label));
+	expect(at.every((position) => 0 <= position)).toBe(true);
+	expect(at).toEqual([...at].sort((first, second) => first - second));
+	expect(menu).not.toContain('Duplicar');
+	expect(menu).toMatch(/printer[\s\S]*?Imprimir/);
+	expect(menu).toMatch(/repeat[\s\S]*?Cotizar de nuevo/);
+});
