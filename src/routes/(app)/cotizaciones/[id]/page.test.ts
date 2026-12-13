@@ -17,8 +17,8 @@ beforeEach(() => {
 	({ db } = fixture);
 });
 
-async function detailOf(id: number): Promise<string> {
-	state.page.url = new URL(`http://localhost/cotizaciones/${id}`);
+async function detailOf(id: number, search = ''): Promise<string> {
+	state.page.url = new URL(`http://localhost/cotizaciones/${id}${search}`);
 	const event = {
 		locals: { user: SALES },
 		params: { id: String(id) },
@@ -136,4 +136,25 @@ test('the menu lists Imprimir, Historial, the links, then the work, with «Cotiz
 	expect(menu).not.toContain('Duplicar');
 	expect(menu).toMatch(/printer[\s\S]*?Imprimir/);
 	expect(menu).toMatch(/repeat[\s\S]*?Cotizar de nuevo/);
+});
+
+test('after a save, «Cotización guardada con éxito» carries a link to convert the quote', async () => {
+	const id = await fixture.quote();
+	const html = await detailOf(id, '?guardado');
+	expect(html).toMatch(
+		new RegExp(
+			`Cotización guardada con éxito\\.\\s*<a href="/pedidos/nuevo\\?cotizacion=${id}">Convertir en pedido</a>`
+		)
+	);
+	expect(await detailOf(id)).not.toContain('Cotización guardada');
+});
+
+test('a Vencida quote gets the plain notice, with no link in it', async () => {
+	const id = await fixture.quote({ valid_until: '2026-12-14' });
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date('2026-12-20T15:00:00Z'));
+	const html = await detailOf(id, '?guardado');
+	vi.useRealTimers();
+	expect(html).toContain('Cotización guardada con éxito');
+	expect(html).not.toMatch(/Cotización guardada con éxito\.\s*<a/);
 });

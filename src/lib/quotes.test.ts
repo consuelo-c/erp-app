@@ -47,20 +47,28 @@ test('«Duplicar» names the inactive products it left out: one, or how many, in
 	);
 });
 
-test('«Convertir en pedido» says the trips come from the event date, or that the dates are missing; the methods come from the quote', () => {
+test('«Convertir en pedido» headlines what is missing and details what was copied and where the trips come from', () => {
 	const dated = { eventDate: '2026-12-12', transportCost: 180000 };
-	expect(describeConversionGaps(dated)).toBe(
-		'el descuento, el transporte y las notas. La entrega y la recogida salen de la fecha del evento; faltan las horas.'
-	);
-	expect(describeConversionGaps({ ...dated, transportCost: null })).toBe(
-		'el descuento y las notas. La entrega y la recogida salen de la fecha del evento; faltan las horas y el transporte.'
-	);
-	expect(describeConversionGaps({ ...dated, eventDate: null })).toBe(
-		'el descuento, el transporte y las notas. Faltan las fechas.'
-	);
-	expect(describeConversionGaps({ eventDate: null, transportCost: null })).toBe(
-		'el descuento y las notas. Faltan las fechas y el transporte.'
-	);
+	expect(describeConversionGaps(dated)).toEqual({
+		headline: 'FALTAN LAS HORAS',
+		detail:
+			'Se copiaron el cliente, las líneas con sus precios, los días, el descuento, el transporte y las notas. La entrega y la recogida salen de la fecha del evento; faltan las horas.'
+	});
+	expect(describeConversionGaps({ ...dated, transportCost: null })).toEqual({
+		headline: 'FALTAN LAS HORAS Y EL TRANSPORTE',
+		detail:
+			'Se copiaron el cliente, las líneas con sus precios, los días, el descuento y las notas. La entrega y la recogida salen de la fecha del evento; faltan las horas y el transporte.'
+	});
+	expect(describeConversionGaps({ ...dated, eventDate: null })).toEqual({
+		headline: 'FALTAN LAS FECHAS',
+		detail:
+			'Se copiaron el cliente, las líneas con sus precios, los días, el descuento, el transporte y las notas. Faltan las fechas.'
+	});
+	expect(describeConversionGaps({ eventDate: null, transportCost: null })).toEqual({
+		headline: 'FALTAN LAS FECHAS Y EL TRANSPORTE',
+		detail:
+			'Se copiaron el cliente, las líneas con sus precios, los días, el descuento y las notas. Faltan las fechas y el transporte.'
+	});
 });
 
 test('«Convertir en pedido» fills both methods from who transports', () => {
