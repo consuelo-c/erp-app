@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import BottomSheet from '$lib/components/BottomSheet.svelte';
@@ -284,14 +285,13 @@
 				hint="Obligatoria."
 				error={errorOf('incident_description')}
 			>
-				<textarea
-					class="description"
+				<Textarea
 					id="incident_description"
 					name="incident_description"
-					rows="3"
 					required
 					value={incident?.description ?? ''}
-					aria-invalid={undefined !== errorOf('incident_description')}></textarea>
+					aria-invalid={undefined !== errorOf('incident_description')}
+				/>
 			</Field>
 		</div>
 
@@ -463,28 +463,6 @@
 	}
 
 	.stepper__qty[aria-invalid='true'] {
-		border-color: var(--error-fg);
-	}
-
-	.description {
-		box-sizing: border-box;
-		width: 100%;
-		padding: var(--space-6) var(--space-7);
-		margin: 0;
-		font: var(--type-input);
-		color: var(--text-body);
-		resize: vertical;
-		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
-	.description:focus-visible {
-		border-color: var(--border-strong);
-	}
-
-	.description[aria-invalid='true'] {
 		border-color: var(--error-fg);
 	}
 

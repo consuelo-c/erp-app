@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -813,26 +814,24 @@
 			<h2 class="section-title">
 				<label for="observations">Observaciones para el cliente (opcional)</label>
 			</h2>
-			<textarea
-				class="notes"
+			<Textarea
 				id="observations"
-				rows="3"
 				placeholder="Ej. Precios incluyen montaje y desmontaje"
 				aria-describedby="observations-hint"
-				bind:value={draft.observations}></textarea>
+				bind:value={draft.observations}
+			/>
 			<p class="note" id="observations-hint">Las ve el cliente en su enlace y en la impresión.</p>
 		</section>
 
 		{#if null === order}
 			<section class="section">
 				<h2 class="section-title"><label for="note">Nota (opcional)</label></h2>
-				<textarea
-					class="notes"
+				<Textarea
 					id="note"
-					rows="3"
 					placeholder="Ej. Entrar por el portón de servicio"
 					aria-describedby="note-hint"
-					bind:value={note}></textarea>
+					bind:value={note}
+				/>
 				<p class="note" id="note-hint">La ve todo el equipo, nunca el cliente.</p>
 			</section>
 		{/if}
@@ -1011,24 +1010,6 @@
 
 	.section .section-title {
 		margin: 0 0 calc(var(--space-5) - var(--space-9));
-	}
-
-	.notes {
-		box-sizing: border-box;
-		width: 100%;
-		padding: var(--space-6) var(--space-7);
-		margin: 0;
-		font: var(--type-input);
-		color: var(--text-body);
-		resize: vertical;
-		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
-	.notes:focus-visible {
-		border-color: var(--border-strong);
 	}
 
 	.detail-list .meta {

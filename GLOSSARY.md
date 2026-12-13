@@ -46,6 +46,10 @@ _Avoid_: Generic product, catalog item
 A carrier the company hires to move an order's products to or from the client. A carrier the client hires isn't one: that trip counts as the client's.
 _Avoid_: Carrier the client hires
 
+**Corrección de estado**:
+The manager or the admin setting an order's status by hand to any other status, back or forward, to fix a status set by mistake; unlike a status change, it follows no order of steps and moves no money.
+_Avoid_: Reversar estado, rollback
+
 **Franja**:
 The part of the day Ventas promises for an order's delivery or pickup: Mañana (8:00 a.m.) or Tarde (2:00 p.m.), never an exact time.
 _Avoid_: Jornada, turno, time slot
@@ -93,7 +97,7 @@ What a driver or Sales rep hands to a Sales rep or the manager in one go, out of
 _Avoid_: reconciliation, settlement
 
 **Efectivo por entregar**:
-The cash a driver or Sales rep holds, one envelope per person: the cash they've collected (payments and clients' deposits alike), plus what they received in entregas de efectivo, less what they gave back or paid out of it, less what they handed over. Shown as «Tiene». Their page opens on their latest entrega given or cuadre. The manager and admin don't have one: they are the drawer.
+The cash a driver or Sales rep holds, one envelope per person: the cash they've collected (payments and clients' deposits alike), plus what they received in entregas de efectivo, less what they gave back or paid out of it, less what they handed over, counting from their latest cuadre: what it counted, plus only what's dated after it. Cash recorded late with an earlier date stays out of every envelope: the count already saw it. Shown as «Tiene». Their page opens on their latest entrega given or cuadre, and lists whatever was recorded after it too, whatever its date. The manager and admin don't have one: they are the drawer.
 _Avoid_: cash on hand, running balance, Depósitos de clientes
 
 **Depósitos por devolver**:
@@ -101,7 +105,7 @@ The company's, one figure: the cash deposits of every order whose deposit hasn't
 _Avoid_: depósitos de clientes, depósitos en poder
 
 **Cuadre**:
-The manager or admin counting a person's cash. The difference with «Tiene» is recorded as an «Otro ingreso» or «Otro egreso» on their tab, and their page then opens on it, with what was counted. It isn't an entrega de efectivo.
+The manager or admin counting a person's cash. The difference with «Tiene» is recorded as an «Otro ingreso» or «Otro egreso» on their tab, and their page then opens on it, with what was counted. It settles everything dated before it, and on its own day what was recorded before it. It isn't an entrega de efectivo.
 _Avoid_: arqueo, conciliación
 
 **Vendido**:
@@ -169,6 +173,10 @@ _Avoid_: recargo
 **Anular pago**:
 Undoing a liquidación's payment, with a reason: Caja gets the payment's movimiento contrario on the payment's own day, and the liquidación goes back to borrador, to be corrected and paid again. It's the only way to correct a payroll payment.
 _Avoid_: Corregir, for a payroll payment
+
+**Semana**:
+A liquidación's week number, the company's own count: one more than the previous week paid, starting again at 1 each year. It is not the week of the calendar year.
+_Avoid_: week of the year
 
 ## Audit
 

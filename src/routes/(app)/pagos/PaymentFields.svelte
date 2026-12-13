@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Choice from '$lib/components/Choice.svelte';
 	import Field from '$lib/components/Field.svelte';
@@ -179,12 +180,12 @@
 			hint="Qué se cobra. Un cobro puede cubrir varias novedades."
 			error={errorOf('description')}
 		>
-			<textarea
+			<Textarea
 				id="description"
 				name="description"
-				rows="2"
 				required
-				aria-invalid={undefined !== errorOf('description')}></textarea>
+				aria-invalid={undefined !== errorOf('description')}
+			/>
 		</Field>
 	{/if}
 

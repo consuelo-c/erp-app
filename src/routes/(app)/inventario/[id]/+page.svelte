@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -265,14 +266,13 @@
 		{/if}
 		<div class="review-note">
 			<Field label="Nota (opcional)" id="approve-note">
-				<textarea
-					class="textarea"
+				<Textarea
 					id="approve-note"
 					name="note"
 					form="approve"
-					rows="2"
 					placeholder="Ej. Se contaron 700 sillas de menos"
-					bind:value={note}></textarea>
+					bind:value={note}
+				/>
 			</Field>
 		</div>
 		{#if approvalMessage}
@@ -408,13 +408,12 @@
 			use:enhance={closeOnSuccess(() => (isRejectOpen = false))}
 		>
 			<Field label="Nota (opcional)" id="reject-note">
-				<textarea
-					class="textarea"
+				<Textarea
 					id="reject-note"
 					name="note"
-					rows="2"
 					placeholder="Ej. Faltó sumar lo que está en alquiler"
-					bind:value={note}></textarea>
+					bind:value={note}
+				/>
 			</Field>
 			{#if form?.rejectMessage}
 				<Notice tone="error">{form.rejectMessage}</Notice>
@@ -454,15 +453,14 @@
 				</ul>
 			{/if}
 			<Field label="Motivo" id="reverse-reason" error={form?.reverseMessage}>
-				<textarea
-					class="textarea"
+				<Textarea
 					id="reverse-reason"
 					name="reason"
-					rows="3"
 					placeholder="Ej. Se contaron los platos de otra bodega"
 					aria-invalid={form?.reverseMessage ? 'true' : undefined}
 					required
-					bind:value={reason}></textarea>
+					bind:value={reason}
+				/>
 			</Field>
 		</form>
 		{#snippet actions()}
@@ -567,27 +565,5 @@
 	.table .num {
 		font-variant-numeric: tabular-nums;
 		text-align: right;
-	}
-
-	.textarea {
-		box-sizing: border-box;
-		width: 100%;
-		padding: var(--space-6) var(--space-7);
-		margin: 0;
-		font: var(--type-input);
-		color: var(--text-body);
-		resize: vertical;
-		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
-	.textarea:focus-visible {
-		border-color: var(--border-strong);
-	}
-
-	.textarea[aria-invalid='true'] {
-		border-color: var(--error-fg);
 	}
 </style>

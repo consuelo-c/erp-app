@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -218,15 +219,14 @@
 			{/if}
 			<input type="hidden" name="id" value={incident.id} />
 			<Field label="Motivo" id="reverse-reason" error={reverseMessage}>
-				<textarea
-					class="reason"
+				<Textarea
 					id="reverse-reason"
 					name="reason"
-					rows="3"
 					placeholder="Ej. Las sillas aparecieron en la bodega"
 					aria-invalid={reverseMessage ? 'true' : undefined}
 					required
-					bind:value={reversalReason}></textarea>
+					bind:value={reversalReason}
+				/>
 			</Field>
 		</form>
 		{#snippet actions()}
@@ -275,23 +275,5 @@
 	.given-back {
 		padding-left: var(--space-8);
 		margin: 0;
-	}
-
-	.reason {
-		box-sizing: border-box;
-		width: 100%;
-		padding: var(--space-6) var(--space-7);
-		margin: 0;
-		font: var(--type-input);
-		color: var(--text-body);
-		resize: vertical;
-		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
-	.reason:focus-visible {
-		border-color: var(--border-strong);
 	}
 </style>

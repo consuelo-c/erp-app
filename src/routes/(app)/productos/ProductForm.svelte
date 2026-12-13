@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import { resolve } from '$app/paths';
 	import Chip from '$lib/components/Chip.svelte';
 	import Choice from '$lib/components/Choice.svelte';
@@ -202,12 +203,12 @@
 		</Field>
 	{/if}
 	<Field label="Descripción (opcional)" id="description">
-		<textarea
+		<Textarea
 			id="description"
 			name="description"
-			rows="2"
 			placeholder="Ej. Algodón, para mesa redonda de 10 puestos"
-			value={fields.description}></textarea>
+			value={fields.description}
+		/>
 	</Field>
 	<Field
 		label="Página en consueloc.com (opcional)"
@@ -283,12 +284,12 @@
 	</Choice>
 	{#if null === product}
 		<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
-			<textarea
+			<Textarea
 				id="note"
 				name="note"
-				rows="3"
 				placeholder="Ej. Tres sillas del lote vienen despicadas"
-				value={fields.note}></textarea>
+				value={fields.note}
+			/>
 		</Field>
 	{/if}
 
@@ -317,23 +318,5 @@
 		.field-row {
 			flex-direction: row;
 		}
-	}
-
-	textarea {
-		box-sizing: border-box;
-		width: 100%;
-		padding: var(--space-6) var(--space-7);
-		margin: 0;
-		font: var(--type-input);
-		color: var(--text-body);
-		resize: vertical;
-		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
-	textarea:focus-visible {
-		border-color: var(--border-strong);
 	}
 </style>

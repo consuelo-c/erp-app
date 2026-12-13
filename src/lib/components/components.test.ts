@@ -12,6 +12,7 @@ import { getMenu } from '$lib/navigation';
 import { withoutComments } from '$lib/test-html';
 import Modal from './Modal.svelte';
 import SearchInput from './SearchInput.svelte';
+import Textarea from './Textarea.svelte';
 
 const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
 
@@ -279,4 +280,21 @@ test('ListAction: extra actions go in the «…» menu beside the button', () =>
 	});
 	expect(body).toContain('Más acciones');
 	expect(body).toContain('Ver todo');
+});
+
+test('Textarea is a styled textarea of 3 rows by default, and carries aria-invalid for its error style', () => {
+	const plain = withoutComments(
+		render(Textarea, { props: { id: 'nota', name: 'note', value: 'Hola' } }).body
+	);
+	const invalid = withoutComments(
+		render(Textarea, { props: { id: 'nota', 'aria-invalid': 'true' } }).body
+	);
+	const taller = withoutComments(render(Textarea, { props: { rows: 5 } }).body);
+	expect(plain).toMatch(
+		/<textarea(?=[^>]*class="textarea)(?=[^>]*name="note")[^>]*>Hola<\/textarea>/
+	);
+	expect(plain).toMatch(/<textarea[^>]*rows="3"/);
+	expect(plain).not.toContain('aria-invalid');
+	expect(invalid).toMatch(/<textarea[^>]*aria-invalid="true"/);
+	expect(taller).toMatch(/<textarea[^>]*rows="5"/);
 });
