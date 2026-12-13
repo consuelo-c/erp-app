@@ -35,6 +35,7 @@ export type EventEntityType = (typeof EVENT_ENTITY_TYPES)[number];
 export const EVENT_ACTIONS = [
 	'CREATED',
 	'EDITED',
+	'RESCHEDULED',
 	'STATUS_CHANGED',
 	'STATUS_CORRECTED',
 	'CANCELLED',

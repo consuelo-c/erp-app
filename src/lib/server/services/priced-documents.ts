@@ -593,7 +593,7 @@ async function readEdit<Fields>(
 	const row = await db
 		.prepare(
 			`select before, after from events
-			where id = ? and entity_type = ? and entity_id = ? and action = 'EDITED'`
+			where id = ? and entity_type = ? and entity_id = ? and action in ('EDITED', 'RESCHEDULED')`
 		)
 		.bind(eventId, entityType, documentId)
 		.first<{ before: string | null; after: string | null }>();

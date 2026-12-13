@@ -85,7 +85,7 @@
 		<Timeline>
 			{#each entries as entry (entry.id)}
 				<li>
-					{#if 'EDITED' === entry.action}
+					{#if 'EDITED' === entry.action || 'RESCHEDULED' === entry.action}
 						<details ontoggle={(event) => onToggle(event, entry.id)}>
 							<summary class="entry__summary">{@render entryHeading(entry, true)}</summary>
 							{@render editChanges(changes[entry.id])}

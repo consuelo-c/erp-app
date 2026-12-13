@@ -2414,6 +2414,22 @@ test('an edit before picking is no modification after staging; one after picking
 	expect(await modifiedAfterStagingAt(after)).toBe(Date.parse('2026-08-13T21:20:00Z') / 1000);
 });
 
+test('a save that only moves dates, money or transport after picking is no modification', async () => {
+	const id = await pickedOrder();
+	await updateOrder(db, { ...order1043, id, discount_percent: 20 }, SALES);
+	await updateOrder(db, { ...order1043, id, transport_cost: 30000 }, SALES);
+	expect(orderEvents().filter(({ action }) => 'EDITED' === action)).toHaveLength(2);
+	expect(await modifiedAfterStagingAt(id)).toBeNull();
+});
+
+test('a reschedule after picking is no modification, and a line edit after it still is', async () => {
+	const id = await pickedOrder();
+	await rescheduleTrips(db, { id, pickup_date: '2026-08-17', pickup_time: '10:30' }, DRIVER);
+	expect(await modifiedAfterStagingAt(id)).toBeNull();
+	await editOrder(id, 3);
+	expect(await modifiedAfterStagingAt(id)).toEqual(expect.any(Number));
+});
+
 test("a later status change with the driver's note, or an incident, isn't a modification after staging", async () => {
 	const id = await pickedOrder();
 	await advanceOrder(db, { id, status: 'OUT_FOR_DELIVERY' }, DRIVER);
@@ -3310,7 +3326,9 @@ test.each([
 		ok: false,
 		message: NO_CHANGE
 	});
-	expect(orderEvents().filter(({ action }) => 'EDITED' === action)).toHaveLength(0);
+	expect(
+		orderEvents().filter(({ action }) => ['EDITED', 'RESCHEDULED'].includes(String(action)))
+	).toHaveLength(0);
 });
 
 test('a changed trip needs its time', async () => {
@@ -3432,8 +3450,9 @@ test('an order that does not exist is refused', async () => {
 test('the reschedule shows in the timeline and the change diff', async () => {
 	const id = await create();
 	await rescheduleTrips(db, { id, pickup_date: '2026-08-17', pickup_time: '10:30' }, DRIVER);
-	const entry = (await timeline(id)).find(({ action }) => 'EDITED' === action);
+	const entry = (await timeline(id)).find(({ action }) => 'RESCHEDULED' === action);
 	expect(entry).toMatchObject({ actorUsername: 'driver' });
+	expect((await timeline(id)).some(({ action }) => 'EDITED' === action)).toBe(false);
 	expect(await getOrderChange(db, { order: id, event: entry?.id }, SALES)).toEqual([
 		{ label: 'Fecha de recogida', change: '16 ago 2026 → 17 ago 2026' },
 		{ label: 'Hora de recogida', change: '8:00 a.m. → 10:30 a.m.' }
