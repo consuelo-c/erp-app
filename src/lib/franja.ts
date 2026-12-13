@@ -4,7 +4,10 @@ export const FRANJAS = ['MORNING', 'AFTERNOON'] as const;
 
 export type Franja = (typeof FRANJAS)[number];
 
-export const FRANJA_LABELS: Record<Franja, string> = { MORNING: 'Mañana', AFTERNOON: 'Tarde' };
+export const FRANJA_LABELS: Record<Franja, string> = {
+	MORNING: 'Por la mañana',
+	AFTERNOON: 'Por la tarde'
+};
 
 const FRANJA_TIMES: Record<Franja, string> = { MORNING: '08:00', AFTERNOON: '14:00' };
 

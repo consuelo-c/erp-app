@@ -699,7 +699,7 @@ test('pedidos: an extension and its parent link to each other within this screen
 
 test('pedidos: a trip time that is still a franja is highlighted, a typed one is not', async () => {
 	const franja = withoutComments(await detailAt(await newOrder(), '', SALES));
-	expect(franja).toMatch(/class="franja[^"]*"[^>]*>\s*[^<]*Mañana/);
+	expect(franja).toMatch(/class="franja[^"]*"[^>]*>\s*[^<]*Por la mañana/);
 	const typed = await newOrder({
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '10:30', ...address }
 	});
