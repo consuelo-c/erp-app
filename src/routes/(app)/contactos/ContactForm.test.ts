@@ -26,7 +26,8 @@ const contact: Contact = {
 	address1: null,
 	address2: null,
 	bankAccount: null,
-	isEmployee: false
+	isEmployee: false,
+	isEmployed: false
 };
 
 function renderForm(props: { contact: Contact | null; canEditLockedFields: boolean }): string {
@@ -165,4 +166,18 @@ test("a new contact's «Nombre» and «Teléfono» post as before", () => {
 	expect(body).toMatch(/<input[^>]*name="full_name"[^>]*value="Carlos Ruiz"/);
 	expect(body).toMatch(/<input[^>]*name="phone"[^>]*value="310 442 8890"/);
 	expect(body).not.toContain(AFTER);
+});
+
+test('an employed contact reads name, phone and WhatsApp locked for Sales, open for the manager', () => {
+	const employed = { ...contact, isEmployee: true, isEmployed: true };
+	const locked = renderForm({ contact: employed, canEditLockedFields: false });
+	expect(locked).toContain('type="hidden" name="full_name" value="Carlos Ruiz"');
+	expect(locked).toContain('type="hidden" name="phone"');
+	expect(locked).toContain('type="hidden" name="whatsapp"');
+	const open = renderForm({ contact: employed, canEditLockedFields: true });
+	expect(open).not.toContain('type="hidden" name="full_name"');
+	const retired = { ...employed, isEmployed: false };
+	expect(renderForm({ contact: retired, canEditLockedFields: false })).not.toContain(
+		'type="hidden" name="full_name"'
+	);
 });

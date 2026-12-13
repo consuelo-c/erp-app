@@ -44,6 +44,7 @@ export type Contact = {
 	address2: string | null;
 	bankAccount: string | null;
 	isEmployee: boolean;
+	isEmployed: boolean;
 };
 
 type Columns = {
@@ -55,7 +56,12 @@ type Columns = {
 	attributes: string;
 };
 
-type ContactRow = Columns & { id: number; document_id: string; is_employee: number };
+export type ContactRow = Columns & {
+	id: number;
+	document_id: string;
+	is_employee: number;
+	is_employed: number;
+};
 
 export const INVALID_PHONE =
 	'Número no válido. Un número de Colombia tiene 10 dígitos; uno de otro país empieza con +.';
@@ -186,13 +192,16 @@ export function capitalizeName(name: string): string {
 	});
 }
 
-const DOCUMENT_REQUIRED = 'Escribe la cédula o NIT';
+export const DOCUMENT_REQUIRED = 'Escribe la cédula o NIT';
 
-const formSchema = z.object({
+export const contactFieldsSchema = z.object({
 	phone: phoneSchema,
 	whatsapp: whatsappSchema,
 	full_name: requiredText('Escribe el nombre'),
-	document_id: documentIdSchema,
+	document_id: documentIdSchema
+});
+
+const formSchema = contactFieldsSchema.extend({
 	email: blankable.pipe(z.email('Revisa el correo: le falta la @ o el dominio').optional()),
 	address_1: blankable,
 	address_2: blankable,
@@ -215,7 +224,7 @@ function attributesJson(attributes: Attributes): string {
 	return JSON.stringify({ email, address_1, address_2, bank_account });
 }
 
-function toColumns(form: Form): Columns {
+function toColumns(form: ContactFields & ContactDetails): Columns {
 	const { phone, whatsapp, full_name, document_id, labels, ...attributes } = form;
 	return {
 		phone,
@@ -241,7 +250,8 @@ function toContact(row: ContactRow): Contact {
 		address1: attributes.address_1 ?? null,
 		address2: attributes.address_2 ?? null,
 		bankAccount: attributes.bank_account ?? null,
-		isEmployee: 1 === row.is_employee
+		isEmployee: 1 === row.is_employee,
+		isEmployed: 1 === row.is_employed
 	};
 }
 
@@ -282,10 +292,40 @@ function changesLockedField(current: Columns, next: Columns): boolean {
 
 const LOCKED_FIELD = messageRefusal('Solo Gerente o Administrador cambian ese dato');
 
-function lockedFieldRefusal(actor: Actor, current: Columns, next: Columns): Refusal | null {
-	const isChangeAllowed =
-		hasAnyRole(actor, POLICIES.lockedContactFields) || !changesLockedField(current, next);
-	return isChangeAllowed ? null : LOCKED_FIELD;
+function changesEmploymentField(current: Columns, next: Columns): boolean {
+	return (
+		current.full_name !== next.full_name ||
+		current.phone !== next.phone ||
+		current.whatsapp !== next.whatsapp
+	);
+}
+
+async function isEmployed(db: D1Database, contactId: number): Promise<boolean> {
+	const row = await db
+		.prepare(
+			`select 1 as employed from employees where contact_id = ?
+			and json_extract(attributes, '$.employment[#-1].end') is null`
+		)
+		.bind(contactId)
+		.first();
+	return null !== row;
+}
+
+async function lockedFieldRefusal(
+	db: D1Database,
+	actor: Actor,
+	{ current, next }: { current: ContactRow | null; next: Columns }
+): Promise<Refusal | null> {
+	if (hasAnyRole(actor, POLICIES.lockedContactFields)) {
+		return null;
+	}
+	const before = current ?? NEW_CONTACT;
+	if (changesLockedField(before, next)) {
+		return LOCKED_FIELD;
+	}
+	const isLockedByEmployment =
+		null !== current && changesEmploymentField(current, next) && (await isEmployed(db, current.id));
+	return isLockedByEmployment ? LOCKED_FIELD : null;
 }
 
 function documentRefusal(message: string): Refusal {
@@ -349,11 +389,13 @@ async function unknownLabelRefusal(db: D1Database, labels: string[]): Promise<Re
 	return refusal('labels', 'Esa etiqueta ya no existe');
 }
 
-async function findRow(db: D1Database, id: number): Promise<ContactRow | null> {
+export async function findContactRow(db: D1Database, id: number): Promise<ContactRow | null> {
 	return db
 		.prepare(
 			`select id, phone, whatsapp, full_name, document_id, labels, attributes,
-			exists (select 1 from employees where contact_id = contacts.id) as is_employee
+			exists (select 1 from employees where contact_id = contacts.id) as is_employee,
+			exists (select 1 from employees where contact_id = contacts.id
+				and json_extract(attributes, '$.employment[#-1].end') is null) as is_employed
 			from contacts where id = ?`
 		)
 		.bind(id)
@@ -369,7 +411,7 @@ export async function getContact(
 ): Promise<ContactDetail | null> {
 	requireRole(actor, POLICIES.contacts);
 	const [row, notes] = await Promise.all([
-		findRow(db, id),
+		findContactRow(db, id),
 		readNotes(db, { subject: 'CONTACT', id }, actor)
 	]);
 	return null === row ? null : { ...toContact(row), notes };
@@ -379,12 +421,82 @@ export function readBankAccount(attributes: string): string | null {
 	return bankAccountOf({ ...NEW_CONTACT, attributes });
 }
 
-function newContactColumns(form: Form): Columns {
-	return toColumns({
-		...form,
-		full_name: capitalizeName(form.full_name),
-		document_id: form.document_id ?? generateDocumentId()
-	});
+export type ContactFields = Pick<Form, 'phone' | 'whatsapp' | 'full_name' | 'document_id'>;
+export type ContactDetails = Attributes & { labels: string[] };
+
+type ContactDraft = { fields: ContactFields; details?: ContactDetails };
+
+function detailsOf(row: ContactRow): ContactDetails {
+	const attributes = contactAttributesSchema.parse(JSON.parse(row.attributes));
+	return { ...attributes, labels: labelKeysSchema.parse(JSON.parse(row.labels)) };
+}
+
+function draftColumns(row: ContactRow | null, { fields, details }: ContactDraft): Columns | null {
+	if (null === row) {
+		return toColumns({
+			...fields,
+			...(details ?? { labels: [] }),
+			full_name: capitalizeName(fields.full_name),
+			document_id: fields.document_id ?? generateDocumentId()
+		});
+	}
+	const isBlankingReal = null === fields.document_id && !isAutoDocument(row.document_id);
+	return isBlankingReal
+		? null
+		: toColumns({
+				...fields,
+				...(details ?? detailsOf(row)),
+				document_id: fields.document_id ?? row.document_id
+			});
+}
+
+const DOCUMENT_BLANKED = documentRefusal(DOCUMENT_REQUIRED);
+
+async function writeRefusal(
+	db: D1Database,
+	actor: Actor,
+	{ current, columns, draft }: { current: ContactRow | null; columns: Columns; draft: ContactDraft }
+): Promise<Refusal | null> {
+	return (
+		(await lockedFieldRefusal(db, actor, { current, next: columns })) ??
+		(await unknownLabelRefusal(db, draft.details?.labels ?? [])) ??
+		(await documentRefusalOf(db, draft.fields.document_id, current?.id ?? 0))
+	);
+}
+
+export type ContactWrite = { ok: true; statements: D1PreparedStatement[] } | Refusal;
+
+export async function contactWrite(
+	db: D1Database,
+	actor: Actor,
+	{ current, draft }: { current: ContactRow | null; draft: ContactDraft }
+): Promise<ContactWrite> {
+	const columns = draftColumns(current, draft);
+	if (null === columns) {
+		return DOCUMENT_BLANKED;
+	}
+	const refusal = await writeRefusal(db, actor, { current, columns, draft });
+	if (null !== refusal) {
+		return refusal;
+	}
+	return { ok: true, statements: contactStatements(db, actor, { current, columns }) };
+}
+
+function contactStatements(
+	db: D1Database,
+	actor: Actor,
+	{ current, columns }: { current: ContactRow | null; columns: Columns }
+): D1PreparedStatement[] {
+	const write = { table: 'contacts', entityType: 'CONTACT', actor };
+	return null === current
+		? auditedInsert(db, { ...write, values: columns })
+		: auditedUpdate(db, {
+				...write,
+				id: current.id,
+				current,
+				changes: columns,
+				jsonColumns: ['attributes']
+			});
 }
 
 export async function createContact(
@@ -397,56 +509,18 @@ export async function createContact(
 	if (!parsed.success) {
 		return invalid(parsed.error);
 	}
-	const { note, ...form } = parsed.data;
-	const columns = newContactColumns(form);
-	const refusal =
-		lockedFieldRefusal(actor, NEW_CONTACT, columns) ??
-		(await unknownLabelRefusal(db, parsed.data.labels)) ??
-		(await documentRefusalOf(db, parsed.data.document_id, 0));
-	if (null !== refusal) {
-		return refusal;
+	const { note, phone, whatsapp, full_name, document_id, ...details } = parsed.data;
+	const fields = { phone, whatsapp, full_name, document_id };
+	const write = await contactWrite(db, actor, { current: null, draft: { fields, details } });
+	if (!write.ok) {
+		return write;
 	}
-	const statements = auditedInsert(db, {
-		table: 'contacts',
-		entityType: 'CONTACT',
-		actor,
-		values: columns
-	});
 	const firstNote = firstNoteStatements(db, { subject: 'CONTACT', text: note }, actor);
-	const [inserted] = await db.batch([...statements, ...firstNote]);
+	const [inserted] = await db.batch([...write.statements, ...firstNote]);
 	return { ok: true, id: inserted.meta.last_row_id };
 }
 
-async function applyEdit(
-	db: D1Database,
-	actor: Actor,
-	{ row, columns }: { row: ContactRow; columns: Columns }
-): Promise<SaveResult<{ id: number }>> {
-	const statements = auditedUpdate(db, {
-		table: 'contacts',
-		entityType: 'CONTACT',
-		actor,
-		id: row.id,
-		current: row,
-		changes: columns,
-		jsonColumns: ['attributes']
-	});
-	if (0 < statements.length) {
-		await db.batch(statements);
-	}
-	return { ok: true, id: row.id };
-}
-
 const NOT_FOUND = messageRefusal('Ese contacto no existe');
-
-const DOCUMENT_BLANKED = documentRefusal(DOCUMENT_REQUIRED);
-
-function editedColumns(row: ContactRow, form: Form): Columns | null {
-	const isBlankingReal = null === form.document_id && !isAutoDocument(row.document_id);
-	return isBlankingReal
-		? null
-		: toColumns({ ...form, document_id: form.document_id ?? row.document_id });
-}
 
 export async function updateContact(
 	db: D1Database,
@@ -458,20 +532,20 @@ export async function updateContact(
 	if (!parsed.success) {
 		return invalid(parsed.error);
 	}
-	const { id, ...form } = parsed.data;
-	const row = await findRow(db, id);
+	const { id, phone, whatsapp, full_name, document_id, ...details } = parsed.data;
+	const row = await findContactRow(db, id);
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	const columns = editedColumns(row, form);
-	if (null === columns) {
-		return DOCUMENT_BLANKED;
+	const fields = { phone, whatsapp, full_name, document_id };
+	const write = await contactWrite(db, actor, { current: row, draft: { fields, details } });
+	if (!write.ok) {
+		return write;
 	}
-	const refusal =
-		lockedFieldRefusal(actor, row, columns) ??
-		(await unknownLabelRefusal(db, form.labels)) ??
-		(await documentRefusalOf(db, form.document_id, id));
-	return refusal ?? applyEdit(db, actor, { row, columns });
+	if (0 < write.statements.length) {
+		await db.batch(write.statements);
+	}
+	return { ok: true, id };
 }
 
 export type ContactMatch = { id: number; fullName: string };
@@ -705,19 +779,11 @@ export function newClientStatements(
 	actor: Actor,
 	client: NewClient
 ): D1PreparedStatement[] {
-	return auditedInsert(db, {
-		table: 'contacts',
-		entityType: 'CONTACT',
-		actor,
-		values: {
-			phone: client.phone,
-			whatsapp: client.whatsapp,
-			full_name: client.fullName,
-			document_id: client.documentId,
-			labels: '[]',
-			attributes: '{}'
-		}
+	const { phone, whatsapp, fullName, documentId } = client;
+	const columns = draftColumns(null, {
+		fields: { phone, whatsapp, full_name: fullName, document_id: documentId }
 	});
+	return contactStatements(db, actor, { current: null, columns: columns! });
 }
 
 export type ClientCandidate = {
@@ -773,7 +839,7 @@ export async function searchClients(
 	}
 	const { results } = await db
 		.prepare(
-			`select id, phone, whatsapp, full_name, document_id, labels, attributes, 0 as is_employee
+			`select id, phone, whatsapp, full_name, document_id, labels, attributes, 0 as is_employee, 0 as is_employed
 			from contacts where (${clause.sql}) order by full_name collate nocase, id limit ?`
 		)
 		.bind(...clause.params, CLIENT_MATCHES)

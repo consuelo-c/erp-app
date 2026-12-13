@@ -191,7 +191,10 @@ test('the search finds a document by its number, its dígito de verificación ty
 
 test("an automatic document is not an employee's cédula", async () => {
 	const result = await createEmployee(db, { ...carlos, document_id: '@ABCDEFGH' }, MANAGER);
-	expect(result).toMatchObject({ ok: false, errors: { document_id: 'Escribe la cédula real' } });
+	expect(result).toMatchObject({
+		ok: false,
+		errors: { document_id: 'Escribe la cédula o NIT real: los que empiezan con @ son automáticos' }
+	});
 });
 
 test('an ID number another contact has is refused naming that contact', async () => {
@@ -218,8 +221,8 @@ test('name and ID number are required; the phone and the username are not', asyn
 		ok: false,
 		message: CHECK_FIELDS,
 		errors: {
-			full_name: 'Escribe el nombre completo',
-			document_id: 'Escribe la cédula'
+			full_name: 'Escribe el nombre',
+			document_id: 'Escribe la cédula o NIT'
 		}
 	});
 	const id = await hire({ ...carlos, phone: '', whatsapp: '' });

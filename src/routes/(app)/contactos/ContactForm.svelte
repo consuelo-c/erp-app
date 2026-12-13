@@ -54,6 +54,7 @@
 		desktop: Math.ceil(labels.length / 3)
 	});
 
+	const isEmploymentLocked = $derived(!canEditLockedFields && (contact?.isEmployed ?? false));
 	const isAccountLocked = $derived(!canEditLockedFields && null !== (contact?.bankAccount ?? null));
 	const hasRealDocument = $derived(null !== contact && !contact.hasAutoDocument);
 	const canTakeCheckDigit = $derived(hasRealDocument && /^\d+$/.test(contact?.documentId ?? ''));
@@ -102,13 +103,20 @@
 {/if}
 
 <form id="contact" class="form-stack" method="POST" {action}>
-	<NameField
-		bind:value={fullName}
-		name="full_name"
-		error={errorOf('full_name')}
-		required
-		checksSimilar={null === contact}
-	/>
+	{#if isEmploymentLocked}
+		<Field label="Nombre completo" id="full_name" hint={lockedHint}>
+			{@render locked('full_name', contact?.fullName ?? '')}
+			<input type="hidden" name="full_name" value={contact?.fullName} />
+		</Field>
+	{:else}
+		<NameField
+			bind:value={fullName}
+			name="full_name"
+			error={errorOf('full_name')}
+			required
+			checksSimilar={null === contact}
+		/>
+	{/if}
 	<Field label="Cédula o NIT" id="document_id" hint={documentHint} error={errorOf('document_id')}>
 		{#if isDocumentLocked}
 			{@render locked('document_id', shownDocument ?? '')}
@@ -123,20 +131,35 @@
 			/>
 		{/if}
 	</Field>
-	<PhoneField
-		bind:value={phone}
-		name="phone"
-		label="Teléfono (opcional)"
-		hint="Si es de otro país, escríbelo con + y el indicativo: +13055550142."
-		error={errorOf('phone')}
-		checksSimilar={null === contact}
-	/>
-	<WhatsappField
-		bind:value={whatsapp}
-		exceptId={contact?.id ?? null}
-		creating={null === contact}
-		error={errorOf('whatsapp')}
-	/>
+	{#if isEmploymentLocked}
+		<Field label="Teléfono (opcional)" id="phone" hint={lockedHint}>
+			{@render locked('phone', contact ? formatPhone(contact.phone) : '')}
+			<input type="hidden" name="phone" value={contact ? formatPhone(contact.phone) : ''} />
+		</Field>
+		<Field label="Usuario de WhatsApp (opcional)" id="whatsapp" hint={lockedHint}>
+			{@render locked('whatsapp', contact?.whatsapp ? formatWhatsapp(contact.whatsapp) : '')}
+			<input
+				type="hidden"
+				name="whatsapp"
+				value={contact?.whatsapp ? formatWhatsapp(contact.whatsapp) : ''}
+			/>
+		</Field>
+	{:else}
+		<PhoneField
+			bind:value={phone}
+			name="phone"
+			label="Teléfono (opcional)"
+			hint="Si es de otro país, escríbelo con + y el indicativo: +13055550142."
+			error={errorOf('phone')}
+			checksSimilar={null === contact}
+		/>
+		<WhatsappField
+			bind:value={whatsapp}
+			exceptId={contact?.id ?? null}
+			creating={null === contact}
+			error={errorOf('whatsapp')}
+		/>
+	{/if}
 	<Field label="Correo (opcional)" id="email" error={errorOf('email')}>
 		<Input
 			id="email"
