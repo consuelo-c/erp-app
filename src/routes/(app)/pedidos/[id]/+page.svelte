@@ -19,6 +19,7 @@
 	import { createMessageErrors } from '$lib/form-errors.svelte';
 	import { ORDER_STATUS_LABELS } from '$lib/labels';
 	import { holdsAnyRole, POLICIES } from '$lib/roles';
+	import CorrectStatusSheet from '../../CorrectStatusSheet.svelte';
 	import OrderDetail from '../../OrderDetail.svelte';
 	import type { PageProps } from './$types';
 
@@ -33,6 +34,7 @@
 
 	let isCancelOpen = $state(false);
 	let isAddNoteOpen = $state(false);
+	let isCorrectOpen = $state(false);
 	let reason = $state('');
 
 	let keptSave = $state<string | null>(null);
@@ -141,6 +143,10 @@
 		),
 		allowedAction({ label: 'Reportar novedad', icon: 'alert', href: reportHref }, allows.incident),
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
+		allowedAction(
+			{ label: 'Corregir estado', icon: 'edit', onclick: () => (isCorrectOpen = true) },
+			allows.correctStatus
+		),
 		allowedAction({ label: 'Cancelar pedido', icon: 'ban', onclick: startCancel }, allows.cancel)
 	]);
 
@@ -229,6 +235,15 @@
 		<p class="copy-notice" role="status">{copyNotice}</p>
 	{/if}
 </Screen>
+
+{#if null === allows.correctStatus}
+	<CorrectStatusSheet
+		bind:open={isCorrectOpen}
+		orderId={order.id}
+		status={order.status}
+		message={form?.correctMessage}
+	/>
+{/if}
 
 {#if null === allows.cancel}
 	<Modal

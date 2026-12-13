@@ -6,7 +6,14 @@ import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
 import { getContact, updateContact } from '$lib/server/services/contacts';
 import { reportIncident } from '$lib/server/services/incidents';
-import { createExtension, getOrderDetail, updateOrder } from '$lib/server/services/orders';
+import {
+	correctOrderStatus,
+	createExtension,
+	getOrderDetail,
+	getOrderTimeline,
+	updateOrder
+} from '$lib/server/services/orders';
+import OrderTimeline from '../OrderTimeline.svelte';
 import {
 	actions as quoteEditActions,
 	load as loadQuoteEdit
@@ -745,4 +752,54 @@ test('a note thread is novalidate, banner first, «Nota» outlined', async () =>
 	expect(add).toMatch(BANNER_FIRST);
 	expect(add).toMatch(/<textarea[^>]*aria-invalid="true"/);
 	expect(add).toContain('Escribe la nota</p>');
+});
+
+test('«Corregir estado» is in the «…» menu only for ADMIN and MANAGER, with its sheet', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	for (const user of [ADMIN, MANAGER]) {
+		const body = withoutComments(await detailAt(id, '', user));
+		expect(menuOf(body)).toContain('Corregir estado');
+		const sheet = /<form[^>]*id="correct-status"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
+		expect(sheet).toMatch(FORM_IS_NOVALIDATE);
+		expect(sheet).toContain('<option value="CONFIRMED">');
+		expect(sheet).not.toContain('<option value="CANCELLED">');
+		expect(sheet).not.toContain('<option value="DELIVERED">');
+	}
+	const body = withoutComments(await detailAt(id, '', SALES));
+	expect(body).not.toContain('Corregir estado');
+});
+
+test('the «Corregir estado» action corrects, and refuses with the select outlined under the banner', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const post = (user: Actor, fields: Record<string, string>) =>
+		detailActions.corregir({
+			locals: { user },
+			params: { id: String(id) },
+			platform: { env: { DB: db } },
+			request: new Request('http://localhost', {
+				method: 'POST',
+				body: new URLSearchParams(fields)
+			})
+		} as never);
+	await expect(post(SALES, { status: 'PICKED' })).rejects.toMatchObject({ status: 403 });
+	const refused = await post(MANAGER, { status: 'DELIVERED' });
+	expect(refused).toMatchObject({ status: 400, data: { correctMessage: expect.any(String) } });
+	const form = { correctMessage: 'Escoge el nuevo estado' };
+	const body = withoutComments(await detailWith(id, { query: '', user: MANAGER, form }));
+	const sheet = /<form[^>]*id="correct-status"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
+	expect(sheet).toMatch(BANNER_FIRST);
+	expect(sheet).toMatch(/<select[^>]*id="correct-status-to"[^>]*aria-invalid="true"/);
+	expect(await post(MANAGER, { status: 'PICKED', reason: 'Error' })).toEqual({ corrected: true });
+	expect((await getOrderDetail(db, id, MANAGER))?.status).toBe('PICKED');
+});
+
+test('Historial reads «Estado corregido» with from, to and motivo', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	await correctOrderStatus(db, { id, status: 'CONFIRMED', reason: 'Error de la bodega' }, MANAGER);
+	const entries = (await getOrderTimeline(db, id, MANAGER)) ?? [];
+	const body = withoutComments(
+		render(OrderTimeline, { props: { orderId: id, entries, backHref: '/pedidos' } }).body
+	);
+	expect(body).toContain('Estado corregido: de Entregado a Confirmado');
+	expect(body).toContain('Error de la bodega');
 });

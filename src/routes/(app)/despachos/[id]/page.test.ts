@@ -3,7 +3,7 @@ import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-htm
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import type { Role } from '$lib/roles';
-import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
+import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
 import { getTodaysDate } from '$lib/datetime';
 import { ROLE_REFUSED } from '$lib/allows';
 import {
@@ -198,7 +198,7 @@ test('the phone’s copy renders the rows without signal', async () => {
 });
 
 function postTo(
-	action: 'agregarNota' | 'cambiarNota' | 'avanzar',
+	action: 'agregarNota' | 'cambiarNota' | 'avanzar' | 'corregir',
 	actor: Actor,
 	{ id, ...fields }: { id: number; [field: string]: string | number }
 ) {
@@ -584,4 +584,61 @@ test('the «Marcar como» sheet is novalidate and its refusal is the banner, fir
 	expect(advance).toMatch(FORM_IS_NOVALIDATE);
 	expect(advance).toMatch(BANNER_FIRST);
 	expect(advance).toContain('El pedido ya cambió de estado');
+});
+
+test.each([ADMIN, MANAGER])(
+	'«Corregir estado» is in the menu, with its sheet, for %#',
+	async (user) => {
+		const id = await newOrder({ status: 'DELIVERED' });
+		const body = withoutComments(await detailAt(id, '', user));
+		expect(body).toContain('Corregir estado');
+		const sheet = /<form[^>]*id="correct-status"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
+		expect(sheet).toMatch(FORM_IS_NOVALIDATE);
+		expect(sheet).toContain('Nuevo estado');
+		expect(sheet).toContain('Motivo (opcional)');
+		expect(sheet).toContain('<option value="CONFIRMED">');
+		expect(sheet).not.toContain('<option value="DELIVERED">');
+		expect(sheet).not.toContain('<option value="CANCELLED">');
+	}
+);
+
+test.each([WAREHOUSE, DRIVER])('«Corregir estado» is not offered to %#', async (user) => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const body = withoutComments(await detailAt(id, '', user));
+	expect(body).not.toContain('Corregir estado');
+	await expect(postTo('corregir', user, { id, status: 'PICKED' })).rejects.toMatchObject({
+		status: 403
+	});
+});
+
+test('the «Corregir estado» sheet corrects, and its refusal is the banner with the select outlined', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const refused = await postTo('corregir', MANAGER, { id, status: '', reason: '' });
+	expect(refused).toMatchObject({
+		status: 400,
+		data: { correctMessage: 'Escoge el nuevo estado' }
+	});
+	const body = withoutComments(
+		await detailWith(id, {
+			query: '',
+			user: MANAGER,
+			form: { correctMessage: 'Escoge el nuevo estado' }
+		})
+	);
+	const sheet = /<form[^>]*id="correct-status"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
+	expect(sheet).toMatch(BANNER_FIRST);
+	expect(sheet).toMatch(/<select[^>]*id="correct-status-to"[^>]*aria-invalid="true"/);
+	expect(await postTo('corregir', MANAGER, { id, status: 'PICKED', reason: 'Error' })).toEqual({
+		corrected: true
+	});
+	expect((await getOrderDetail(db, id, MANAGER))?.status).toBe('PICKED');
+});
+
+test('offline, «Corregir estado» is greyed with «Sin conexión.»', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const order = await getOrderDetail(db, id, MANAGER);
+	const html = withoutComments(
+		renderPage({ order, incidents: null, allows: null, capturedAt: 1793020440 }, MANAGER.roles)
+	);
+	expect(html).toMatch(/<button[^>]*disabled[^>]*>[^]*?Corregir estado/);
 });

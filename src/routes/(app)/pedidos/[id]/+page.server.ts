@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { POLICIES } from '$lib/roles';
 import { hasAnyRole, requireRole } from '$lib/server/actor';
+import { correctStatusAction } from '$lib/server/correct-status-action';
 import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
 import { getDb } from '$lib/server/platform';
 import { listIncidents } from '$lib/server/services/incidents';
@@ -39,6 +40,10 @@ export const actions: Actions = {
 			return { cancelled: true };
 		}
 		return fail(400, { cancelMessage: result.errors.reason ?? result.message });
+	},
+	corregir: async (event) => {
+		requireRole(event.locals.user, POLICIES.orders);
+		return correctStatusAction(event);
 	},
 	agregarNota: async (event) => {
 		requireRole(event.locals.user, POLICIES.orders);

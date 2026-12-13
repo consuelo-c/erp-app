@@ -22,6 +22,7 @@
 	import { nextOperationalStatus } from '$lib/orders';
 	import { holdsAnyRole, POLICIES } from '$lib/roles';
 	import type { OrderDetail as OrderDetailData } from '$lib/server/services/orders';
+	import CorrectStatusSheet from '../../CorrectStatusSheet.svelte';
 	import OrderDetail from '../../OrderDetail.svelte';
 	import type { PageProps } from './$types';
 
@@ -103,6 +104,10 @@
 		item(
 			{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
 			null
+		),
+		item(
+			{ label: 'Corregir estado', icon: 'edit', onclick: () => (isCorrectOpen = true) },
+			order.allows.correctStatus
 		)
 	]);
 
@@ -125,6 +130,7 @@
 
 	let isAdvanceOpen = $state(false);
 	let isAddNoteOpen = $state(false);
+	let isCorrectOpen = $state(false);
 	let note = $state('');
 
 	function startAdvance() {
@@ -214,6 +220,15 @@
 		{/snippet}
 	</OrderDetail>
 </Screen>
+
+{#if null === order.allows.correctStatus}
+	<CorrectStatusSheet
+		bind:open={isCorrectOpen}
+		orderId={order.id}
+		status={order.status}
+		message={form?.correctMessage}
+	/>
+{/if}
 
 {#if nextStatus}
 	<Modal
