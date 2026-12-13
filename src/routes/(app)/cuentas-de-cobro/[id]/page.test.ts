@@ -28,7 +28,8 @@ async function detailOf(id: number, user: Actor = SALES) {
 	const event = {
 		locals: { user },
 		params: { id: String(id) },
-		platform: { env: { DB: fixture.db } }
+		platform: { env: { DB: fixture.db } },
+		url: state.page.url
 	};
 	const data = await load(event as never);
 	return { data, body: withoutComments(render(Page, { props: { data } as never }).body) };
@@ -42,9 +43,9 @@ test('«Registrar pago» is in the «…» while there is a balance, never a but
 	const id = await fixture.receivable([orderId]);
 	const { body } = await detailOf(id);
 	expect(menuOf(body)).toMatch(
-		new RegExp(`<a[^>]*href="/cuentas-de-cobro/${id}/pago"[^>]*>[\\s\\S]*?Registrar pago`)
+		new RegExp(`<a[^>]*href="/pagos\\?cuenta=${id}"[^>]*>[\\s\\S]*?Registrar pago`)
 	);
-	expect(body.match(new RegExp(`href="/cuentas-de-cobro/${id}/pago"`, 'g'))).toHaveLength(1);
+	expect(body.match(new RegExp(`href="/pagos\\?cuenta=${id}"`, 'g'))).toHaveLength(1);
 	const payment = {
 		id: String(id),
 		payment_method: 'CASH',
@@ -52,7 +53,7 @@ test('«Registrar pago» is in the «…» while there is a balance, never a but
 		movement_date: getTodaysDate()
 	};
 	expect(await recordReceivablePayment(fixture.db, payment, SALES)).toMatchObject({ ok: true });
-	expect((await detailOf(id)).body).not.toContain(`/cuentas-de-cobro/${id}/pago`);
+	expect((await detailOf(id)).body).not.toContain(`/pagos?cuenta=${id}`);
 });
 
 test('each payment links to its movement in Caja for every Caja reader, with no «Imprimir recibo»', async () => {
@@ -85,4 +86,26 @@ test('a paid cuenta greys «Registrar pago» with its reason, still in the «…
 	expect(menu).toMatch(
 		/<button[^>]*disabled[^>]*>[\s\S]*?Registrar pago[\s\S]*?<small[^>]*>Esta cuenta de cobro ya está pagada\.<\/small>/
 	);
+});
+
+test('the «Pago registrado» notice states the whole payment, plus «Tienes $X por entregar» for a Sales rep’s cash', async () => {
+	const id = await fixture.receivable([orderId]);
+	const sales = await fixture.employee({ roles: ['SALES'] });
+	const payment = {
+		id: String(id),
+		payment_method: 'CASH',
+		amount: '100.000',
+		movement_date: getTodaysDate()
+	};
+	const saved = await recordReceivablePayment(fixture.db, payment, sales);
+	if (!saved.ok) {
+		throw new Error(saved.message);
+	}
+	state.page.url = new URL(`http://localhost/cuentas-de-cobro/${id}?pago=${saved.id}`);
+	const { body } = await detailOf(id, sales);
+	expect(body).toMatch(/Pago registrado: \$100\.000 en efectivo · Recibo de caja # \d+\./);
+	expect(body).toMatch(/<a href="\/efectivo\/\d+">\s*Tienes \$100\.000 por entregar\s*<\/a>/);
+	const manager = await detailOf(id, MANAGER);
+	expect(manager.body).toContain('Pago registrado');
+	expect(manager.body).not.toContain('por entregar');
 });

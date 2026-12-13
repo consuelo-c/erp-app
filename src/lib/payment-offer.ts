@@ -297,3 +297,34 @@ export function checkPosted(
 	}
 	return methodRefusal(mode, posted);
 }
+
+/** What `receivablePaymentOffer` reads of a cuenta de cobro: its balance and why it takes no payment. */
+export type ReceivablePaymentTarget = { id: number; balance: number; refusal: string | null };
+
+/**
+ * The offer for a cuenta de cobro: one Cobrar for its whole balance, in the office's methods.
+ * Only a Sales rep, Manager or Admin pays it.
+ */
+export function receivablePaymentOffer(
+	actor: Actor,
+	target: ReceivablePaymentTarget | null
+): PaymentOffer {
+	if (null === target) {
+		return refused('Esa cuenta de cobro no existe.');
+	}
+	if (!holdsAnyRole(actor.roles, POLICIES.receivables)) {
+		return refused(ROLE_REFUSED);
+	}
+	if (null !== target.refusal) {
+		return refused(target.refusal);
+	}
+	const mode: ModeOffer = {
+		mode: 'COLLECT',
+		methods: OFFICE_METHODS,
+		isFutureDateAllowed: holdsAnyRole(actor.roles, POLICIES.postsFutureCash),
+		limit: target.balance,
+		limitMessage: `La cuenta de cobro se paga completa: ${formatBalance(target.balance)}.`,
+		owed: { installment: target.balance, deposit: 0 }
+	};
+	return { ok: true, modes: [mode], unavailable: {} };
+}

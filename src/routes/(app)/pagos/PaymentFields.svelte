@@ -28,7 +28,9 @@
 
 	type Props = {
 		mode: ModeOffer;
-		money: MoneyStatement;
+		/** Null for a cuenta de cobro, which has no order's statement. */
+		money: MoneyStatement | null;
+		isAmountLocked?: boolean;
 		clientName: string;
 		options: PaymentOptions;
 		today: string;
@@ -41,6 +43,7 @@
 	let {
 		mode,
 		money,
+		isAmountLocked = false,
 		clientName,
 		options,
 		today,
@@ -74,7 +77,7 @@
 	let lastConcept: OrderPaymentConcept = concept;
 
 	function initialAmount(offered: ModeOffer, of: OrderPaymentConcept): string {
-		const amount = offered.limit ?? money.concepts[of]?.pending ?? 0;
+		const amount = offered.limit ?? money?.concepts[of]?.pending ?? 0;
 		return 0 < amount ? formatInteger(amount) : '';
 	}
 
@@ -124,7 +127,7 @@
 		if (!isOther || isFee) {
 			return null;
 		}
-		const conceptMoney = money.concepts[concept];
+		const conceptMoney = money!.concepts[concept];
 		const limit = conceptMoney.limit;
 		return null !== limit && amount > limit ? conceptMoney.overLimitMessage : null;
 	});
@@ -136,10 +139,10 @@
 	});
 	const source = $derived.by(() => {
 		if (isFee && 'NEW' !== feeSource) {
-			return money.concepts.CANCELLATION_FEE.sources[feeSource];
+			return money!.concepts.CANCELLATION_FEE.sources[feeSource];
 		}
 		return isCharge && 'DEPOSIT' === feeSource
-			? money.concepts.DAMAGE_CHARGE.sources.DEPOSIT
+			? money!.concepts.DAMAGE_CHARGE.sources.DEPOSIT
 			: null;
 	});
 	const overSource = $derived(null !== source && amount > source.cap ? source.message : null);
@@ -278,13 +281,19 @@
 	{/if}
 
 	<div class="field-row">
-		<Field label="Valor" id="amount" error={hardLimitMessage ?? errorOf('amount')} {hint}>
+		<Field
+			label="Valor"
+			id="amount"
+			error={hardLimitMessage ?? errorOf('amount')}
+			hint={isAmountLocked ? 'La cuenta de cobro se paga completa.' : hint}
+		>
 			<Input
 				id="amount"
 				name="amount"
 				inputmode="numeric"
 				placeholder="$0"
 				required
+				readonly={isAmountLocked}
 				aria-invalid={null !== hardLimitMessage || undefined !== errorOf('amount')}
 				bind:value={typed}
 			/>

@@ -11,6 +11,7 @@ import {
 	type PostRefusal,
 	orderPaymentTarget,
 	paymentOffer,
+	receivablePaymentOffer,
 	PAYMENT_MODES,
 	splitCollected,
 	type ModeOffer,
@@ -32,6 +33,7 @@ import { listActiveIncidents, type ActiveIncident } from './incidents';
 import type { MoneyStatement } from './order-money';
 import { getOrderDetail, type Order, type OrderDetail, type TripKind } from './orders';
 import { blankable } from './priced-documents';
+import { getReceivableDetail, recordReceivablePayment, type ReceivableDetail } from './receivables';
 
 const pedidoSchema = z.coerce.number().int().positive();
 
@@ -130,6 +132,37 @@ export async function getPaymentForm(
 		offer: paymentOffer(actor, orderPaymentTarget(order)),
 		options,
 		activeIncidents,
+		today: getTodaysDate()
+	};
+}
+
+export type ReceivablePaymentForm = {
+	receivable: ReceivableDetail;
+	offer: PaymentOffer;
+	options: PaymentOptions;
+	today: string;
+};
+
+/** The offer for a cuenta de cobro and what the screen shows with it; null when it doesn't exist. */
+export async function getReceivablePaymentForm(
+	db: D1Database,
+	input: { cuenta: unknown },
+	actor: Actor | null
+): Promise<ReceivablePaymentForm | null> {
+	requireRole(actor, POLICIES.receivables);
+	const receivable = await getReceivableDetail(db, input.cuenta, actor);
+	if (null === receivable) {
+		return null;
+	}
+	const clientBankAccount = await findBankAccount(db, receivable.client.contactId);
+	return {
+		receivable,
+		offer: receivablePaymentOffer(actor, {
+			id: receivable.id,
+			balance: receivable.balance,
+			refusal: receivable.allows.payment
+		}),
+		options: { clientBankAccount, carriers: [] },
 		today: getTodaysDate()
 	};
 }
@@ -315,6 +348,44 @@ function checkAgainst(offer: Extract<PaymentOffer, { ok: true }>, posted: Posted
 	return null === refused ? null : refusalOf(refused);
 }
 
+/** A cuenta de cobro's payment: checked against its offer, then written on each of its orders. */
+async function recordReceivableCollection(
+	db: D1Database,
+	input: { cuenta: unknown },
+	actor: Actor
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.receivables);
+	const form = await getReceivablePaymentForm(db, input, actor);
+	if (null === form) {
+		return messageRefusal('Esa cuenta de cobro no existe.');
+	}
+	if (!form.offer.ok) {
+		return messageRefusal(form.offer.message);
+	}
+	const posted = input as Record<string, string | undefined>;
+	const refused = checkReceivable(form.offer, posted);
+	if (null !== refused) {
+		return refused;
+	}
+	return recordReceivablePayment(db, { ...input, id: form.receivable.id }, actor);
+}
+
+function checkReceivable(
+	offer: Extract<PaymentOffer, { ok: true }>,
+	posted: Record<string, string | undefined>
+) {
+	const method = PAYMENT_METHODS.find((each) => each === posted.payment_method);
+	const refused = checkPosted(offer, {
+		mode: 'COLLECT',
+		amount: parsePesos(posted.amount ?? ''),
+		method,
+		isRetained: false,
+		date: posted.movement_date || undefined,
+		today: getTodaysDate()
+	});
+	return null === refused ? null : refusalOf(refused);
+}
+
 /**
  * Records a payment on an order. The offer is recomputed from fresh data and the posted mode,
  * amount, method and date are checked against it, so a forged post gets the form's own message.
@@ -325,6 +396,9 @@ export async function recordPayment(
 	actor: Actor | null
 ): Promise<SaveResult<{ id: number }>> {
 	requireRole(actor, POLICIES.recordsPayments);
+	if (undefined !== (input as { cuenta?: unknown }).cuenta) {
+		return recordReceivableCollection(db, input as { cuenta: unknown }, actor);
+	}
 	const parsed = postedSchema.safeParse(input);
 	if (!parsed.success) {
 		return invalid(parsed.error);

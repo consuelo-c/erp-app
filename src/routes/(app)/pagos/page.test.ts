@@ -126,7 +126,7 @@ test('Cobrar novedad shows the novedad, the two-row textarea and the sources', a
 	const mode = modes.find((each) => 'CHARGE_INCIDENT' === each.mode);
 	const props = {
 		mode,
-		money: data.order.money,
+		money: data.order!.money,
 		clientName: 'Laura Restrepo',
 		options: data.options,
 		today: data.today,
@@ -148,7 +148,7 @@ test('a billed order explains itself, linking the cuenta for the office only', a
 	const message = `El pago va en la cuenta de cobro Nº ${receivable}.`;
 	const office = await formOf(id, SALES);
 	expect(office).toContain(message);
-	expect(office).toContain(`/cuentas-de-cobro/${receivable}/pago`);
+	expect(office).toContain(`/pagos?cuenta=${receivable}`);
 	const road = await formOf(id, DRIVER);
 	expect(road).toContain(message);
 	expect(road).not.toContain('/cuentas-de-cobro/');
@@ -255,4 +255,56 @@ test('an offline form disables its submit', async () => {
 	expect(body).toMatch(
 		/<button[^>]*disabled[^>]*type="submit"|<button[^>]*type="submit"[^>]*disabled/
 	);
+});
+
+async function cuentaOf(): Promise<number> {
+	const client = await fixture.contact({ full_name: 'Postobón S.A.' });
+	const seed = {
+		client_id: client,
+		status: 'CONFIRMED' as const,
+		order_items: [{ product_id: CHAIRS, qty: 10, unit_price: 2500 }]
+	};
+	const orders = [await fixture.order(seed), await fixture.order(seed)];
+	return fixture.receivable(orders);
+}
+
+function cuentaEvent(id: number, user: Actor, body: Record<string, string> = {}) {
+	const url = new URL(`http://localhost/pagos?cuenta=${id}`);
+	return {
+		locals: { user },
+		platform: { env: { DB: db } },
+		request: new Request(url, { method: 'POST', body: new URLSearchParams(body) }),
+		url
+	};
+}
+
+test('a cuenta de cobro opens the form on its whole balance, the amount locked', async () => {
+	const id = await cuentaOf();
+	const data = await load(cuentaEvent(id, SALES) as never);
+	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	expect(body).toContain(`Cuenta de cobro Nº ${id}`);
+	expect(inputOf(body, 'amount')).toContain('value="50.000"');
+	expect(inputOf(body, 'amount')).toContain('readonly');
+	expect((data as { volver: string }).volver).toBe(`/cuentas-de-cobro/${id}`);
+});
+
+test('a cuenta de cobro is a 403 for Driver and a 404 when missing', async () => {
+	const id = await cuentaOf();
+	const forbidden = await thrownBy(() => load(cuentaEvent(id, DRIVER) as never));
+	expect(isHttpError(forbidden) && 403 === forbidden.status).toBe(true);
+	const missing = await thrownBy(() => load(cuentaEvent(999, SALES) as never));
+	expect(isHttpError(missing) && 404 === missing.status).toBe(true);
+});
+
+test('saving a cuenta de cobro returns to its detail with the movement', async () => {
+	const id = await cuentaOf();
+	const fields = { mode: 'COLLECT', payment_method: 'CASH', movement_date: getTodaysDate() };
+	const body = { ...fields, amount: '$50.000' };
+	const thrown = await thrownBy(() => actions.default(cuentaEvent(id, SALES, body) as never));
+	expect(isRedirect(thrown) && thrown.location).toMatch(
+		new RegExp(`^/cuentas-de-cobro/${id}\\?pago=\\d+$`)
+	);
+	expect(database.prepare('select count(*) as count from cash_movements').get()).toEqual({
+		count: 2
+	});
 });
