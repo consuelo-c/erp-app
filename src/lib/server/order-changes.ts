@@ -150,6 +150,30 @@ export function describeOrderEdit(before: EditedFields, after: EditedFields): Or
 	];
 }
 
+const SCHEDULE_DATE_FIELDS: Fields<Pick<EditedFields, 'delivery_date' | 'pickup_date'>> = {
+	delivery_date: SCHEDULE_FIELDS.delivery_date,
+	pickup_date: SCHEDULE_FIELDS.pickup_date
+};
+
+export function describeOrderScheduleChanges(
+	before: EditedFields,
+	after: EditedFields
+): OrderChange[] {
+	return [
+		...changesOf(SCHEDULE_DATE_FIELDS, before, after),
+		...columnChanges<{ time: string | null }>(
+			{ time: DELIVERY_FIELDS.time },
+			before.delivery_attributes,
+			after.delivery_attributes
+		),
+		...columnChanges<{ time: string | null }>(
+			{ time: PICKUP_FIELDS.time },
+			before.pickup_attributes,
+			after.pickup_attributes
+		)
+	];
+}
+
 type QuoteSchedule = Pick<QuoteEditedFields, 'event_date' | 'valid_until' | 'rental_days'>;
 
 const QUOTE_SCHEDULE_FIELDS: Fields<QuoteSchedule> = {

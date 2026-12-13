@@ -2180,7 +2180,7 @@ test('a line added back reads as added, with its quantity and price', async () =
 	]);
 });
 
-test('only an edit of that order opens, and only for whoever sees edits', async () => {
+test('only an edit of that order opens, and only whoever sees edits sees them whole', async () => {
 	const id = await create();
 	const other = await create();
 	await updateOrder(db, { ...edited1043, id }, SALES);
@@ -2189,7 +2189,7 @@ test('only an edit of that order opens, and only for whoever sees edits', async 
 	expect(await getOrderChange(db, { order: other, event }, SALES)).toBeNull();
 	expect(await getOrderChange(db, { order: id, event: created }, SALES)).toBeNull();
 	expect(await getOrderChange(db, { order: id, event: 'x' }, SALES)).toBeNull();
-	expect(await getOrderChange(db, { order: id, event }, WAREHOUSE)).toBeNull();
+	expect(await getOrderChange(db, { order: id, event }, WAREHOUSE)).toHaveLength(1);
 	expect(await getOrderChange(db, { order: id, event }, MANAGER)).toHaveLength(11);
 });
 
@@ -2199,14 +2199,14 @@ test('the timeline names the cuenta billing the order', async () => {
 	expect(linked).toMatchObject({ action: 'RECEIVABLE_LINKED', receivableId, status: null });
 });
 
-test('the warehouse and the driver see only status changes and cancellations', async () => {
+test('the warehouse and the driver see status changes, cancellations and date changes', async () => {
 	const id = await create();
 	await updateOrder(db, { ...edited1043, id }, SALES);
 	await advanceOrder(db, { id, status: 'PICKED' }, WAREHOUSE);
 	await cancelOrder(db, { id, reason: 'El cliente aplazó el evento' }, SALES);
 	for (const actor of [WAREHOUSE, DRIVER]) {
 		const actions = (await timeline(id, actor)).map(({ action }) => action);
-		expect(actions).toEqual(['CANCELLED', 'STATUS_CHANGED']);
+		expect(actions).toEqual(['CANCELLED', 'STATUS_CHANGED', 'RESCHEDULED']);
 	}
 });
 
@@ -3859,3 +3859,41 @@ test('the sheet warns about an extension that is not cancelled, and the correcti
 function correctCancelling(id: number, productsLeft: string) {
 	return correctOrderStatus(db, { id, status: 'CANCELLED', productsLeft }, MANAGER);
 }
+
+test('drivers and Bodega see a reschedule as «Fechas cambiadas» with what changed', async () => {
+	const id = await create();
+	await rescheduleTrips(db, { id, pickup_date: '2026-08-17', pickup_time: '10:30' }, DRIVER);
+	for (const actor of [DRIVER, WAREHOUSE]) {
+		const entry = (await timeline(id, actor)).find(({ action }) => 'RESCHEDULED' === action);
+		expect(entry).toBeDefined();
+		const changes = await getOrderChange(db, { order: id, event: entry?.id }, actor);
+		expect(changes?.map(({ label }) => label)).toEqual(['Fecha de recogida', 'Hora de recogida']);
+	}
+});
+
+test('an edit that changed a date shows to drivers and Bodega as «Fechas cambiadas», date rows only', async () => {
+	const id = await create();
+	await updateOrder(db, { ...edited1043, id }, SALES);
+	const edit = await editId(id);
+	for (const actor of [DRIVER, WAREHOUSE]) {
+		const entries = await timeline(id, actor);
+		expect(entries.find(({ id: entry }) => entry === edit)?.action).toBe('RESCHEDULED');
+		expect(await getOrderChange(db, { order: id, event: edit }, actor)).toEqual([
+			{ label: 'Fecha de recogida', change: '16 ago 2026 → 17 ago 2026' }
+		]);
+	}
+	expect((await timeline(id, SALES)).find(({ id: entry }) => entry === edit)?.action).toBe(
+		'EDITED'
+	);
+});
+
+test('an edit that changed no date or time stays hidden from drivers and Bodega', async () => {
+	const id = await create();
+	await updateOrder(db, { ...order1043, id, discount_percent: 15 }, SALES);
+	const edit = await editId(id);
+	for (const actor of [DRIVER, WAREHOUSE]) {
+		expect((await timeline(id, actor)).map(({ action }) => action)).toEqual([]);
+		expect(await getOrderChange(db, { order: id, event: edit }, actor)).toBeNull();
+	}
+	expect(await getOrderChange(db, { order: id, event: edit }, SALES)).not.toBeNull();
+});
