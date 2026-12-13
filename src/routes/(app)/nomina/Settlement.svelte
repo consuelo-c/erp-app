@@ -6,6 +6,7 @@
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
@@ -15,6 +16,12 @@
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import WeekPicker from '$lib/components/WeekPicker.svelte';
 	import { addDays, formatLongDay, formatShortDay, getWeekStart } from '$lib/datetime';
+	import {
+		createFormErrors,
+		createMessageErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '$lib/form-errors.svelte';
 	import { formatInteger, formatPesos } from '$lib/format';
 	import { DEDUCTION_LABELS, EARNING_LABELS, PAYROLL_STATUS_LABELS } from '$lib/labels';
 	import {
@@ -98,7 +105,10 @@
 	}
 
 	const typed = (name: string, saved: string) => String(form?.values?.[name] ?? saved);
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
+	const annul = createMessageErrors('reason', 'annulMessage', () => form?.annulMessage);
 
 	const formatQuantity = (qty: number) => String(Math.round(qty * 100) / 100);
 	const isCorrected = (line: EarningRow) =>
@@ -173,7 +183,10 @@
 						null !== paymentMovementId && {
 							label: 'Anular pago',
 							icon: 'ban',
-							onclick: () => (isAnnulOpen = true)
+							onclick: () => {
+								annul.reopen();
+								isAnnulOpen = true;
+							}
 						}
 					]}
 				/>
@@ -239,9 +252,11 @@
 			id="settlement"
 			method="POST"
 			action="?/guardar"
-			use:enhance={keepValues}
+			novalidate
+			use:enhance={withBannerScroll(keepValues)}
 			oninput={(event) => (entered = new FormData(event.currentTarget))}
 		>
+			<FormBanner message={errors.banner} />
 			{#if form?.saved}
 				<div class="payroll__notice">
 					<Notice tone="success">Borrador guardado con éxito</Notice>
@@ -309,8 +324,10 @@
 													aria-label="Valor"
 													value={typed(line.concept, formatTypedPesos(line.amount))}
 													aria-invalid={undefined !== error}
+													oninput={() => errors.clear(line.concept)}
 												/>
 											</div>
+											{#if error}<p class="field__error">{error}</p>{/if}
 										</td>
 									{:else}
 										<td class="num">
@@ -321,6 +338,7 @@
 													aria-label="Cantidad"
 													value={typed(line.concept, formatQuantity(line.qty))}
 													aria-invalid={undefined !== error}
+													oninput={() => errors.clear(line.concept)}
 												/>
 												<span class="meta">{null === line.derivedQty ? 'd' : 'h'}</span>
 											</div>
@@ -369,6 +387,7 @@
 														: 'Descripción (opcional)'}
 													value={typed(name, line.description ?? '')}
 													aria-invalid={undefined !== error}
+													oninput={() => errors.clear(name)}
 												/>
 											</div>
 											{#if error}<p class="field__error">{error}</p>{/if}
@@ -403,12 +422,6 @@
 						<span>Neto a pagar</span><span>{formatPesos(shown.netPay)}</span>
 					</div>
 
-					{#if form?.message}
-						<div class="payroll__notice">
-							<Notice tone="error">{form.message}</Notice>
-						</div>
-					{/if}
-
 					<div class="screen__action payroll__actions">
 						<Button type="submit" variant="secondary">Guardar borrador</Button>
 						<Button type="submit" name="pagar" value="1">Pagar</Button>
@@ -436,13 +449,21 @@
 		title="Anular pago"
 		body="Se registra el movimiento contrario en Caja y la liquidación vuelve a borrador, para corregirla y pagarla de nuevo."
 	>
-		<form id="annul" method="POST" action="?/anularPago" use:enhance={closeAnnul}>
+		<form
+			id="annul"
+			method="POST"
+			action="?/anularPago"
+			novalidate
+			use:enhance={annul.submit(closeAnnul)}
+		>
+			<FormBanner message={annul.errors.banner} />
 			<input type="hidden" name="id" value={draft.runId} />
-			<Field label="Motivo" id="annul-reason" error={form?.annulMessage}>
+			<Field label="Motivo" id="annul-reason" error={annul.errors.of('reason')}>
 				<Textarea
 					id="annul-reason"
 					name="reason"
-					aria-invalid={form?.annulMessage ? 'true' : undefined}
+					aria-invalid={undefined !== annul.errors.of('reason')}
+					oninput={() => annul.errors.clear('reason')}
 					required
 					bind:value={annulReason}
 				/>

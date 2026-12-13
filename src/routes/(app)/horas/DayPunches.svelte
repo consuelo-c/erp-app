@@ -2,9 +2,10 @@
 	import { enhance } from '$app/forms';
 	import Button from '$lib/components/Button.svelte';
 	import ClockField from '$lib/components/ClockField.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
 	import PunchTile from '$lib/components/PunchTile.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatClockTime, formatDayRange, formatLongDay, toDialTime } from '$lib/datetime';
 	import { PUNCH_LABELS } from '$lib/labels';
 	import type { Punch, TimesheetDay } from '$lib/server/services/timesheets';
@@ -15,11 +16,13 @@
 		isToday: boolean;
 		employeeName?: string;
 		employeeId?: number;
-		message?: string;
+		form?: { message?: string; errors?: Record<string, string> } | null;
 	}
 
-	let { day, isToday, employeeName, employeeId, message }: Props = $props();
+	let { day, isToday, employeeName, employeeId, form }: Props = $props();
 
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
 	const punches = Object.keys(PUNCH_LABELS) as Punch[];
 	const formId = $props.id();
 	const clearFormId = `${formId}-clear`;
@@ -109,29 +112,24 @@
 		</div>
 	{/if}
 
-	<form id={formId} method="POST" action="?/marcar" use:enhance={closeOnSave} hidden>
-		<input type="hidden" name="work_date" value={day.workDate} />
-		<input type="hidden" name="punch" value={selected} />
-		{#if undefined !== employeeId}
-			<input type="hidden" name="employee_id" value={employeeId} />
-		{/if}
-	</form>
-
-	<form id={clearFormId} method="POST" action="?/borrar" use:enhance={closeOnSave} hidden>
-		<input type="hidden" name="work_date" value={day.workDate} />
-		{#if undefined !== employeeId}
-			<input type="hidden" name="employee_id" value={employeeId} />
-		{/if}
-	</form>
-
 	<Modal
 		bind:open={isClearing}
 		title="¿Borrar las marcas del {formatLongDay(day.workDate).toLowerCase()}?"
 		body="Las cuatro marcas quedan vacías. Puedes volver a marcarlas."
 	>
-		{#if message}
-			<Notice tone="error">{message}</Notice>
-		{/if}
+		<form
+			id={clearFormId}
+			method="POST"
+			action="?/borrar"
+			novalidate
+			use:enhance={withBannerScroll(closeOnSave)}
+		>
+			<FormBanner message={errors.banner} />
+			<input type="hidden" name="work_date" value={day.workDate} />
+			{#if undefined !== employeeId}
+				<input type="hidden" name="employee_id" value={employeeId} />
+			{/if}
+		</form>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (isClearing = false)}>
 				Cancelar
@@ -141,10 +139,28 @@
 	</Modal>
 
 	<Modal bind:open={() => null !== selected, closeUnless} {title} {body}>
-		{#if message}
-			<Notice tone="error">{message}</Notice>
-		{/if}
-		<ClockField legend="Hora" form={formId} {placeholder} bind:hour bind:minute bind:period />
+		<form
+			id={formId}
+			method="POST"
+			action="?/marcar"
+			novalidate
+			use:enhance={withBannerScroll(closeOnSave)}
+		>
+			<FormBanner message={errors.banner} />
+			<input type="hidden" name="work_date" value={day.workDate} />
+			<input type="hidden" name="punch" value={selected} />
+			{#if undefined !== employeeId}
+				<input type="hidden" name="employee_id" value={employeeId} />
+			{/if}
+			<ClockField
+				legend="Hora"
+				{placeholder}
+				error={errors.of('hour') ?? errors.of('minute') ?? errors.of('period')}
+				bind:hour
+				bind:minute
+				bind:period
+			/>
+		</form>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (selected = null)}>Cancelar</Button>
 			<Button type="submit" form={formId} size="md">Guardar</Button>

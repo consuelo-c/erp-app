@@ -12,10 +12,10 @@
 		href: (query: { dia?: string; semana?: string }) => string;
 		employeeName?: string;
 		employeeId?: number;
-		message?: string;
+		form?: { message?: string; errors?: Record<string, string> } | null;
 	}
 
-	let { hours, today, href, employeeName, employeeId, message }: Props = $props();
+	let { hours, today, href, employeeName, employeeId, form }: Props = $props();
 
 	const currentWeek = $derived(getWeekStart(today));
 	const weekStart = $derived(hours.week[0].workDate);
@@ -36,7 +36,7 @@
 		isToday={today === hours.day.workDate}
 		{employeeName}
 		{employeeId}
-		{message}
+		{form}
 	/>
 {:else}
 	{#if employeeName}

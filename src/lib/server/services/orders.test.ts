@@ -3207,6 +3207,24 @@ test('rescheduling saves only the trip the driver changed and marks it, the othe
 	expect(trips.delivery).not.toHaveProperty('driver_set');
 });
 
+test('a blank or garbled date or time on a reschedule is refused in Spanish, never the English default', async () => {
+	const id = await create();
+	expect(
+		await rescheduleTrips(
+			db,
+			{ id, delivery_date: '', pickup_date: '', delivery_time: 'x:y' },
+			MANAGER
+		)
+	).toMatchObject({
+		ok: false,
+		errors: {
+			delivery_date: 'Escoge la fecha de entrega',
+			pickup_date: 'Escoge la fecha de recogida',
+			delivery_time: 'Escribe la hora'
+		}
+	});
+});
+
 async function twoChairOrders() {
 	const items = [{ product_id: CHAIRS, qty: 400, unit_price: 2500 }];
 	const first = await create({ order_items: items });

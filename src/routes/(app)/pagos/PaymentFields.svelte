@@ -35,7 +35,7 @@
 		options: PaymentOptions;
 		today: string;
 		hasCashTab: boolean;
-		errors: Record<string, string>;
+		errorOf: (name: string) => string | undefined;
 		activeIncidents: ActiveIncident[];
 		isBlocked: boolean;
 	};
@@ -48,7 +48,7 @@
 		options,
 		today,
 		hasCashTab,
-		errors,
+		errorOf,
 		activeIncidents,
 		isBlocked = $bindable(false)
 	}: Props = $props();
@@ -100,7 +100,6 @@
 		`${1 < activeIncidents.length ? 'Novedades activas' : 'Novedad activa'}: ${activeIncidents.map(describeIncident).join('; ')}.`
 	);
 
-	const errorOf = (name: string): string | undefined => errors[name];
 	const amount = $derived(parsePesos(typed));
 	const isOther = $derived('OTHER' === mode.mode);
 	const isCharge = $derived('CHARGE_INCIDENT' === mode.mode);
@@ -156,7 +155,7 @@
 
 <div class="form-stack">
 	{#if isOther}
-		<Choice legend="Concepto" layout="scroll">
+		<Choice legend="Concepto" layout="scroll" error={errorOf('concept')}>
 			{#each mode.concepts ?? [] as option (option)}
 				<Chip
 					type="radio"
@@ -193,6 +192,7 @@
 		<Choice
 			legend="¿De dónde sale?"
 			layout="stack"
+			error={errorOf('fee_source')}
 			hint={isCharge && 'DEPOSIT' === feeSource
 				? `Se queda con parte del depósito recibido (${formatPesos(mode.retainCap ?? 0)}): el depósito baja y lo retenido pasa a ser ingreso.`
 				: undefined}
@@ -211,7 +211,7 @@
 	{/if}
 
 	{#if isCarrier && 1 < options.carriers.length}
-		<Choice legend="¿A cuál transportador?" layout="stack">
+		<Choice legend="¿A cuál transportador?" layout="stack" error={errorOf('trip')}>
 			{#each options.carriers as option (option.trip)}
 				<Chip
 					type="radio"
@@ -226,7 +226,11 @@
 	{/if}
 
 	{#if showsMethod}
-		<Choice legend="Método" hint={hasCashTab && 'CASH' === method ? CASH_TAB_HINT : undefined}>
+		<Choice
+			legend="Método"
+			error={errorOf('payment_method')}
+			hint={hasCashTab && 'CASH' === method ? CASH_TAB_HINT : undefined}
+		>
 			{#each mode.methods as value (value)}
 				<Chip
 					type="radio"
@@ -275,7 +279,13 @@
 	{#if isCarrier}
 		{#key trip}
 			<Field label="Pagado a" id="payee" error={errorOf('payee')}>
-				<Input id="payee" name="payee" value={payee} required />
+				<Input
+					id="payee"
+					name="payee"
+					value={payee}
+					required
+					aria-invalid={undefined !== errorOf('payee')}
+				/>
 			</Field>
 		{/key}
 	{/if}
@@ -316,7 +326,12 @@
 		<Notice tone="warning">⚠ {warning} Puedes continuar igual.</Notice>
 	{/if}
 
-	<Field label="Nota (opcional)" id="notes" hint="La ve todo el equipo, nunca el cliente.">
+	<Field
+		label="Nota (opcional)"
+		id="notes"
+		hint="La ve todo el equipo, nunca el cliente."
+		error={errorOf('notes')}
+	>
 		<Input id="notes" name="notes" />
 	</Field>
 </div>

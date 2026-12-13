@@ -4,9 +4,12 @@
 	import { enhance } from '$app/forms';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Timeline from '$lib/components/Timeline.svelte';
 	import { formatInstant } from '$lib/datetime';
+	import { createMessageErrors } from '$lib/form-errors.svelte';
+	import type { FormErrors } from '$lib/form-errors.svelte';
 	import type { Note } from '$lib/server/services/notes';
 
 	interface Props {
@@ -31,6 +34,9 @@
 	const addFormId = `${uid}-add-note`;
 	const changeFormId = `${uid}-change-note`;
 
+	const add = createMessageErrors('text', 'addNoteMessage', () => addMessage);
+	const change = createMessageErrors('text', 'changeNoteMessage', () => changeMessage);
+
 	let text = $state('');
 	let changing = $state<Note | null>(null);
 	let isChangeOpen = $state(false);
@@ -38,6 +44,7 @@
 	$effect.pre(() => {
 		if (isAddOpen) {
 			text = '';
+			add.reopen();
 		}
 	});
 
@@ -45,6 +52,7 @@
 		changing = note;
 		text = note.text;
 		isChangeOpen = true;
+		change.reopen();
 	}
 
 	function closeOnSuccess(close: () => void): SubmitFunction {
@@ -86,13 +94,14 @@
 	{/if}
 </section>
 
-{#snippet noteField(id: string, message: string | undefined)}
-	<Field label="Nota" {id} error={message}>
+{#snippet noteField(id: string, errors: FormErrors)}
+	<Field label="Nota" {id} error={errors.of('text')}>
 		<Textarea
 			{id}
 			name="text"
-			aria-invalid={message ? 'true' : undefined}
+			aria-invalid={undefined !== errors.of('text')}
 			required
+			oninput={() => errors.clear('text')}
 			bind:value={text}
 		/>
 	</Field>
@@ -107,12 +116,14 @@
 		id={addFormId}
 		method="POST"
 		action="?/agregarNota"
-		use:enhance={closeOnSuccess(() => (isAddOpen = false))}
+		novalidate
+		use:enhance={add.submit(closeOnSuccess(() => (isAddOpen = false)))}
 	>
+		<FormBanner message={add.errors.banner} />
 		{#if undefined !== recordId}
 			<input type="hidden" name="id" value={recordId} />
 		{/if}
-		{@render noteField(`${addFormId}-text`, addMessage)}
+		{@render noteField(`${addFormId}-text`, add.errors)}
 	</form>
 	{#snippet actions()}
 		<Button type="button" variant="secondary" onclick={() => (isAddOpen = false)}>Cancelar</Button>
@@ -130,10 +141,12 @@
 			id={changeFormId}
 			method="POST"
 			action="?/cambiarNota"
-			use:enhance={closeOnSuccess(() => (isChangeOpen = false))}
+			novalidate
+			use:enhance={change.submit(closeOnSuccess(() => (isChangeOpen = false)))}
 		>
+			<FormBanner message={change.errors.banner} />
 			<input type="hidden" name="note_id" value={changing.id} />
-			{@render noteField(`${changeFormId}-text`, changeMessage)}
+			{@render noteField(`${changeFormId}-text`, change.errors)}
 		</form>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (isChangeOpen = false)}>

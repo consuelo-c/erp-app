@@ -4,7 +4,9 @@ export type Refusal = { ok: false; message: string; errors: Record<string, strin
 
 export type SaveResult<Saved extends object = object> = ({ ok: true } & Saved) | Refusal;
 
-export const CHECK_FIELDS = 'Revisa los campos marcados en rojo antes de guardar.';
+import { CHECK_FIELDS } from '../check-fields';
+
+export { CHECK_FIELDS };
 
 export function refusal(field: string, message: string): Refusal {
 	return fieldsRefusal({ [field]: message });

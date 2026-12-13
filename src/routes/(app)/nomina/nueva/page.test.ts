@@ -1,5 +1,5 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
-import { withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
@@ -264,4 +264,17 @@ test('«Anular pago» is the last entry of a paid run, asks a reason, reopens th
 	expect(html).toContain('Cuenta equivocada');
 	expect(html).toContain(`href="/caja/${movementId}"`);
 	expect(html).toContain(`href="/caja/${movementId + 1}"`);
+});
+
+test('the settlement form is novalidate, banner first, with its wrong lines outlined', async () => {
+	const body = await screenOf({
+		message: CHECK_FIELDS,
+		errors: { week_number: 'Escribe la semana' },
+		values: {}
+	});
+	const settlement = /<form[^>]*id="settlement"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
+	expect(settlement).toMatch(FORM_IS_NOVALIDATE);
+	expect(settlement).toMatch(BANNER_FIRST);
+	expect(settlement).toMatch(/<input[^>]*id="week_number"[^>]*aria-invalid="true"/);
+	expect(settlement).toContain('Escribe la semana</p>');
 });

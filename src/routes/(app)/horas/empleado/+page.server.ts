@@ -59,7 +59,7 @@ export const actions: Actions = {
 		const input = Object.fromEntries(await request.formData());
 		const result = await saveEmployeePunch(db, input, locals.user);
 		if (!result.ok) {
-			return fail(400, { message: result.message });
+			return fail(400, { message: result.message, errors: result.errors });
 		}
 		return { saved: true };
 	},
@@ -69,7 +69,7 @@ export const actions: Actions = {
 		const input = Object.fromEntries(await request.formData());
 		const result = await clearEmployeeDay(db, input, locals.user);
 		if (!result.ok) {
-			return fail(400, { message: result.message });
+			return fail(400, { message: result.message, errors: result.errors });
 		}
 		return { cleared: true };
 	}

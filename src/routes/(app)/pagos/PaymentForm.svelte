@@ -5,11 +5,13 @@
 	import Button from '$lib/components/Button.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Choice from '$lib/components/Choice.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatBalance } from '$lib/format';
 	import { PAYMENT_MODE_LABELS } from '$lib/labels';
 	import { summarizeMoney } from '$lib/orders';
@@ -31,9 +33,13 @@
 	let chosen = $state<PaymentMode | null>(null);
 	let isBlocked = $state(false);
 
+	const OFFLINE = 'Sin conexión. Registra el pago cuando tengas señal.';
+
 	const modes = $derived(offer.ok ? offer.modes : []);
 	const mode = $derived(modes.find((each) => each.mode === chosen) ?? modes[0]);
 	const isOffline = $derived(false === online.current);
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
 	const lead = $derived(
 		null !== receivable
 			? `Cuenta de cobro Nº ${receivable.id} · ${receivable.client.name} · Saldo ${formatBalance(receivable.balance)}`
@@ -89,12 +95,16 @@
 			id="payment"
 			class="form-stack"
 			method="POST"
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
+			novalidate
+			use:enhance={withBannerScroll(
+				() =>
+					({ update }) =>
+						update({ reset: false })
+			)}
 		>
+			<FormBanner message={isOffline ? OFFLINE : errors.banner} />
 			{#if 1 < modes.length}
-				<Choice legend="¿Qué vas a registrar?" layout="scroll">
+				<Choice legend="¿Qué vas a registrar?" layout="scroll" error={errors.of('mode')}>
 					{#each modes as option (option.mode)}
 						<Chip
 							type="radio"
@@ -122,16 +132,10 @@
 					today={data.today}
 					hasCashTab={data.hasCashTab}
 					activeIncidents={data.activeIncidents}
-					errors={form?.errors ?? {}}
+					errorOf={errors.of}
 					bind:isBlocked
 				/>
 			{/key}
-
-			{#if isOffline}
-				<Notice tone="error">Sin conexión. Registra el pago cuando tengas señal.</Notice>
-			{:else if form?.message}
-				<Notice tone="error">{form.message}</Notice>
-			{/if}
 
 			<div class="screen__action">
 				<Button type="submit" disabled={isOffline || isBlocked}>Guardar pago</Button>

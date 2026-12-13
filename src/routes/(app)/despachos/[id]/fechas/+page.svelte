@@ -6,12 +6,14 @@
 	import Button from '$lib/components/Button.svelte';
 	import ClockField from '$lib/components/ClockField.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { toDialTime } from '$lib/datetime';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -37,9 +39,10 @@
 	/* svelte-ignore state_referenced_locally */
 	let pickupTime = $state(dialOf(order.pickup.time));
 
-	function errorOf(field: string): string | undefined {
-		return form?.errors?.[field];
-	}
+	const OFFLINE = 'Sin conexión. Guardar necesita señal.';
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 </script>
 
 <svelte:head>
@@ -53,11 +56,15 @@
 
 	<UnsavedChangesGuard form="reschedule" />
 
-	<form id="reschedule" class="form-stack" method="POST" use:enhance>
+	<form
+		id="reschedule"
+		class="form-stack"
+		method="POST"
+		novalidate
+		use:enhance={withBannerScroll()}
+	>
+		<FormBanner message={isOffline ? OFFLINE : errors.banner} />
 		<p class="meta">Pedido #{order.id} · {order.client.name}</p>
-		{#if isOffline}
-			<Notice tone="info">Sin conexión. Guardar necesita señal.</Notice>
-		{/if}
 
 		{#if data.trips.delivery}
 			<Field label="↑ Entrega" id="delivery_date" error={errorOf('delivery_date')}>
@@ -102,9 +109,6 @@
 			/>
 		{/if}
 
-		{#if form?.message}
-			<Notice tone="error">{form.message}</Notice>
-		{/if}
 		{#if form?.warning}
 			<Notice tone="warning">Se guardó. {form.warning}</Notice>
 			<Button href={backHref} variant="secondary">Volver al despacho</Button>

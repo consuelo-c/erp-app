@@ -3,7 +3,7 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
 import { getMovement, recordMovement, recordOffset } from '$lib/server/services/cash';
-import { withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -119,4 +119,15 @@ test('only MANAGER and ADMIN open or post the edit form; a missing movement is a
 		.catch((error: unknown) => error);
 	expect(isHttpError(missing, 404)).toBe(true);
 	expect((await getMovement(db, 1, MANAGER))?.amount).toBe(-485);
+});
+
+test('the edit form is novalidate and a refusal shows its banner first, outlining «Motivo»', async () => {
+	const body = await formOf('1', {
+		message: CHECK_FIELDS,
+		errors: { reason: 'Escribe el motivo', payment_method: 'Escoge el método' }
+	});
+	expect(body).toMatch(FORM_IS_NOVALIDATE);
+	expect(body).toMatch(BANNER_FIRST);
+	expect(inputOf(body, 'reason')).toContain('aria-invalid="true"');
+	expect(body).toMatch(/<fieldset[^>]*class="choice[^"]*choice--invalid/);
 });

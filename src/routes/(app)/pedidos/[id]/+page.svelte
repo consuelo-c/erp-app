@@ -10,11 +10,13 @@
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatInstant } from '$lib/datetime';
+	import { createMessageErrors } from '$lib/form-errors.svelte';
 	import { ORDER_STATUS_LABELS } from '$lib/labels';
 	import { holdsAnyRole, POLICIES } from '$lib/roles';
 	import OrderDetail from '../../OrderDetail.svelte';
@@ -26,6 +28,8 @@
 	const id = $derived(String(order.id));
 
 	const allows = $derived(order.allows);
+
+	const cancel = createMessageErrors('reason', 'cancelMessage', () => form?.cancelMessage);
 
 	let isCancelOpen = $state(false);
 	let isAddNoteOpen = $state(false);
@@ -64,6 +68,7 @@
 
 	function startCancel() {
 		reason = '';
+		cancel.reopen();
 		isCancelOpen = true;
 	}
 
@@ -235,15 +240,18 @@
 			id="cancel"
 			method="POST"
 			action="?/cancelar"
-			use:enhance={closeOnSuccess(() => (isCancelOpen = false))}
+			novalidate
+			use:enhance={cancel.submit(closeOnSuccess(() => (isCancelOpen = false)))}
 		>
-			<Field label="Motivo" id="cancel-reason" error={form?.cancelMessage}>
+			<FormBanner message={cancel.errors.banner} />
+			<Field label="Motivo" id="cancel-reason" error={cancel.errors.of('reason')}>
 				<Textarea
 					id="cancel-reason"
 					name="reason"
 					placeholder="Ej. El cliente aplazó el evento"
-					aria-invalid={form?.cancelMessage ? 'true' : undefined}
+					aria-invalid={undefined !== cancel.errors.of('reason')}
 					required
+					oninput={() => cancel.errors.clear('reason')}
 					bind:value={reason}
 				/>
 			</Field>

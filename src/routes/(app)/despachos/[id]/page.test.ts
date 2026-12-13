@@ -1,5 +1,5 @@
 import { render } from 'svelte/server';
-import { withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import type { Role } from '$lib/roles';
@@ -66,11 +66,22 @@ async function savedAs(id: number, actor: Actor, fields: Record<string, unknown>
 	return result.id;
 }
 
-function renderPage(data: object, roles: Role[] = DRIVER.roles): string {
-	return render(Page, { props: { data: { roles, ...data }, form: null } as never }).body;
+function renderPage(
+	data: object,
+	roles: Role[] = DRIVER.roles,
+	form: object | null = null
+): string {
+	return render(Page, { props: { data: { roles, ...data }, form } as never }).body;
 }
 
 async function detailAt(id: number, query = '', user: Actor = DRIVER): Promise<string> {
+	return detailWith(id, { query, user, form: null });
+}
+
+async function detailWith(
+	id: number,
+	{ query, user, form }: { query: string; user: Actor; form: object | null }
+): Promise<string> {
 	state.page.url = new URL(`http://localhost/despachos/${id}${query}`);
 	const event = {
 		locals: { user },
@@ -79,7 +90,7 @@ async function detailAt(id: number, query = '', user: Actor = DRIVER): Promise<s
 		url: state.page.url
 	};
 	const fetched: object = await (await GET(event as never)).json();
-	return renderPage({ ...fetched, capturedAt: null }, user.roles);
+	return renderPage({ ...fetched, capturedAt: null }, user.roles, form);
 }
 
 function moneyRows(rendered: string): string[] {
@@ -558,4 +569,19 @@ test('despachos: an order edited after it was picked shows «Modificado después
 	expect(withoutComments(await detailAt(id, '', SALES))).toContain(
 		'⚠ Modificado después de separado'
 	);
+});
+
+test('the «Marcar como» sheet is novalidate and its refusal is the banner, first in the form', async () => {
+	const id = await newOrder({ status: 'CONFIRMED' });
+	const body = withoutComments(
+		await detailWith(id, {
+			query: '',
+			user: DRIVER,
+			form: { advanceMessage: 'El pedido ya cambió de estado' }
+		})
+	);
+	const advance = /<form[^>]*id="advance"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
+	expect(advance).toMatch(FORM_IS_NOVALIDATE);
+	expect(advance).toMatch(BANNER_FIRST);
+	expect(advance).toContain('El pedido ya cambió de estado');
 });

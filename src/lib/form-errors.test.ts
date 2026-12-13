@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { createFormErrors, withBannerScroll } from './form-errors.svelte';
+import { createFormErrors, createMessageErrors, withBannerScroll } from './form-errors.svelte';
 
 const CHECK = 'Revisa los campos marcados en rojo antes de guardar.';
 
@@ -79,4 +79,51 @@ test('without its own callback the helper applies the result as the default does
 	const after = await withBannerScroll()({} as never);
 	await (after as (options: never) => Promise<void>)(options);
 	expect(update).toHaveBeenCalledOnce();
+});
+
+test('a form whose action returns one message marks its field and shows the banner', () => {
+	const refusal = createMessageErrors('text', 'addNoteMessage', () => 'Escribe la nota');
+	expect(refusal.errors.of('text')).toBe('Escribe la nota');
+	expect(refusal.errors.banner).toBe(CHECK);
+	refusal.errors.clear('text');
+	expect(refusal.errors.banner).toBeUndefined();
+});
+
+test('no message, no refusal', () => {
+	const refusal = createMessageErrors('text', 'addNoteMessage', () => undefined);
+	expect(refusal.errors.of('text')).toBeUndefined();
+	expect(refusal.errors.banner).toBeUndefined();
+});
+
+test('a refusal returned by the submit marks the field, a success clears it', async () => {
+	const refusal = createMessageErrors('text', 'addNoteMessage', () => undefined);
+	const failed = submission('failure');
+	(failed.options as { result: unknown }).result = {
+		type: 'failure',
+		status: 400,
+		data: { addNoteMessage: 'Escribe la nota' }
+	};
+	await ((await refusal.submit()({} as never)) as (options: never) => Promise<void>)(
+		failed.options
+	);
+	expect(refusal.errors.of('text')).toBe('Escribe la nota');
+	const saved = submission('success');
+	await ((await refusal.submit()({} as never)) as (options: never) => Promise<void>)(saved.options);
+	expect(refusal.errors.of('text')).toBeUndefined();
+});
+
+test('reopening the form forgets the last refusal', () => {
+	const refusal = createMessageErrors('text', 'addNoteMessage', () => 'Escribe la nota');
+	refusal.reopen();
+	expect(refusal.errors.of('text')).toBeUndefined();
+});
+
+test('a message with no field is the banner alone, kept until the next save', () => {
+	const refusal = createMessageErrors(
+		null,
+		'advanceMessage',
+		() => 'El pedido ya cambió de estado'
+	);
+	refusal.errors.clear('notes');
+	expect(refusal.errors.banner).toBe('El pedido ya cambió de estado');
 });

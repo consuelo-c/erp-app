@@ -6,10 +6,12 @@
 	import Button from '$lib/components/Button.svelte';
 	import Choice from '$lib/components/Choice.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { formatCivilDate } from '$lib/datetime';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatIdNumber, formatPesos } from '$lib/format';
 	import type { ReceivableForm } from '$lib/server/services/receivables';
 	import { singleReach } from '$lib/whatsapp';
@@ -25,8 +27,8 @@
 
 	const client = $derived(receivable.client);
 	const reach = $derived(singleReach(client.phone, client.whatsapp));
-	const paymentTermsError = $derived(failure?.errors.payment_terms);
-	const message = $derived(failure?.errors.orders ?? failure?.message);
+	const errors = createFormErrors(() => failure);
+	provideFormErrors(errors);
 
 	let checkedIds = $derived(receivable.checkedOrderIds);
 	const total = $derived(
@@ -44,7 +46,14 @@
 
 <UnsavedChangesGuard form="receivable" />
 
-<form id="receivable" class="form-stack" method="POST" use:enhance={keepValues}>
+<form
+	id="receivable"
+	class="form-stack"
+	method="POST"
+	novalidate
+	use:enhance={withBannerScroll(keepValues)}
+>
+	<FormBanner message={errors.banner} />
 	<div>
 		<span class="client-label">Cliente</span>
 		<div class="client-name">{client.name}</div>
@@ -64,7 +73,7 @@
 		</Notice>
 	{/if}
 
-	<Choice legend="Pedidos" layout="none" {hint}>
+	<Choice legend="Pedidos" layout="none" {hint} error={errors.of('orders')}>
 		<div class="clients__list">
 			{#each receivable.orders as order (order.id)}
 				{@const isLastChecked = 1 === checkedIds.length && order.id === checkedIds[0]}
@@ -95,23 +104,19 @@
 		</div>
 	</Choice>
 
-	<Field label="Forma de pago" id="payment_terms" error={paymentTermsError}>
+	<Field label="Forma de pago" id="payment_terms" error={errors.of('payment_terms')}>
 		<Input
 			id="payment_terms"
 			name="payment_terms"
 			value={receivable.paymentTerms}
 			required
-			aria-invalid={undefined !== paymentTermsError}
+			aria-invalid={undefined !== errors.of('payment_terms')}
 		/>
 	</Field>
 
 	<ul class="detail-list">
 		<li class="detail-list__row--strong"><span>Total</span><span>{formatPesos(total)}</span></li>
 	</ul>
-
-	{#if message}
-		<Notice tone="error">{message}</Notice>
-	{/if}
 
 	<div class="screen__action">
 		<Button type="submit">{submitLabel}</Button>

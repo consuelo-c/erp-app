@@ -4,9 +4,10 @@ import { beforeEach, expect, test } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
 import { listIncidents, reportIncident, setResponsibleParty } from '$lib/server/services/incidents';
-import { withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
 import IncidentCards from '../IncidentCards.svelte';
 import { actions as reportActions, load as reportLoad } from './nueva/+page.server';
+import ReportPage from './nueva/+page.svelte';
 import { actions as incidentActions, load as incidentLoad } from './[id]/+page.server';
 
 let db: D1Database;
@@ -232,4 +233,22 @@ test('the section offers only what the viewer’s rights allow, the same on eith
 	const frozen = await sectionFor(SALES, `/despachos/${orderId}`);
 	expect(frozen).not.toContain('>Corregir<');
 	expect(frozen).toContain('Revertir');
+});
+
+test('the report form is novalidate, banner first, with «Descripción» and each «Resultado» outlined', async () => {
+	const data = await reportLoad(
+		eventOf('/novedades/nueva', DRIVER, { pedido: String(orderId) }) as never
+	);
+	const form = {
+		message: CHECK_FIELDS,
+		errors: {
+			incident_description: 'Describe qué pasó',
+			'items.0.outcome': 'Escoge qué pasó con el producto'
+		}
+	};
+	const body = withoutComments(render(ReportPage, { props: { data, form } as never }).body);
+	expect(body).toMatch(FORM_IS_NOVALIDATE);
+	expect(body).toMatch(BANNER_FIRST);
+	expect(body).toMatch(/<textarea[^>]*id="incident_description"[^>]*aria-invalid="true"/);
+	expect(body).toContain('Describe qué pasó</p>');
 });

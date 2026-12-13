@@ -1261,3 +1261,10 @@ test.each(ELIGIBILITY_CASES)(
 		expect(offered).toBe(isBillableOrder);
 	}
 );
+
+test('an issue with no order ticked is refused in Spanish', async () => {
+	expect(await issueReceivable(db, { payment_terms: 'Contado' }, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { orders: 'Marca al menos un pedido' }
+	});
+});

@@ -135,7 +135,7 @@ test('Cobrar novedad shows the novedad, the two-row textarea and the sources', a
 		options: data.options,
 		today: data.today,
 		hasCashTab: true,
-		errors: {},
+		errorOf: () => undefined,
 		activeIncidents: data.activeIncidents
 	};
 	const body = withoutComments(render(PaymentFields, { props: props as never }).body);

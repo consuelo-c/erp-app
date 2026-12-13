@@ -7,9 +7,12 @@
 	import Button from '$lib/components/Button.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
+	import Choice from '$lib/components/Choice.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
+	import { createMessageErrors } from '$lib/form-errors.svelte';
 	import { formatInstant, formatInstantTime, formatShortDay, getInstantDate } from '$lib/datetime';
 	import {
 		INCIDENT_OUTCOME_LABELS,
@@ -32,8 +35,8 @@
 	let isReverseOpen = $state(false);
 	let isAssignOpen = $state(false);
 	let party = $state<ResponsibleParty>('UNDETERMINED');
-	let reverseMessage = $state<string | undefined>();
-	let assignMessage = $state<string | undefined>();
+	const reverse = createMessageErrors('reason', 'reverseMessage', () => undefined);
+	const assign = createMessageErrors('responsible_party', 'assignMessage', () => undefined);
 	const parties = Object.entries(RESPONSIBLE_PARTY_LABELS) as [ResponsibleParty, string][];
 
 	function incidentHref(incident: Incident, action = ''): string {
@@ -44,7 +47,7 @@
 	function startAssign(incident: Incident) {
 		selected = incident;
 		party = incident.responsibleParty;
-		assignMessage = undefined;
+		assign.reopen();
 		isAssignOpen = true;
 	}
 	let reversalReason = $state('');
@@ -55,7 +58,7 @@
 	function startReverse(incident: Incident) {
 		selected = incident;
 		reversalReason = '';
-		reverseMessage = undefined;
+		reverse.reopen();
 		isReverseOpen = true;
 	}
 
@@ -81,17 +84,13 @@
 		return incident.canCorrect || canAssign || canReverseNow;
 	}
 
-	function keepMessage(show: (message: string | undefined) => void): SubmitFunction {
-		return () => {
-			return async ({ result, update }) => {
-				if ('failure' === result.type) {
-					show(result.data?.reverseMessage ?? result.data?.assignMessage);
-					return;
-				}
+	const keepMessage: SubmitFunction = () => {
+		return async ({ result, update }) => {
+			if ('failure' !== result.type) {
 				await update({ reset: false });
-			};
+			}
 		};
-	}
+	};
 </script>
 
 {#each incidents as incident (incident.id)}
@@ -171,9 +170,11 @@
 			class="form-stack"
 			method="POST"
 			action={incidentHref(incident, '?/responsable')}
-			use:enhance={keepMessage((message) => (assignMessage = message))}
+			novalidate
+			use:enhance={assign.submit(keepMessage)}
 		>
-			<div class="chip-row" role="radiogroup" aria-label="Responsable">
+			<FormBanner message={assign.errors.banner} />
+			<Choice legend="Responsable" layout="scroll" error={assign.errors.of('responsible_party')}>
 				{#each parties as [value, label] (value)}
 					<Chip
 						type="radio"
@@ -181,13 +182,13 @@
 						{value}
 						{label}
 						checked={party === value}
-						onchange={() => (party = value)}
+						onchange={() => {
+							party = value;
+							assign.errors.clear('responsible_party');
+						}}
 					/>
 				{/each}
-			</div>
-			{#if assignMessage}
-				<Notice tone="error">{assignMessage}</Notice>
-			{/if}
+			</Choice>
 		</form>
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (isAssignOpen = false)}>
@@ -208,8 +209,10 @@
 			class="form-stack"
 			method="POST"
 			action={incidentHref(incident, '?/revertir')}
-			use:enhance={keepMessage((message) => (reverseMessage = message))}
+			novalidate
+			use:enhance={reverse.submit(keepMessage)}
 		>
+			<FormBanner message={reverse.errors.banner} />
 			{#if givenBack.length}
 				<ul class="given-back">
 					{#each givenBack as item (`${item.product_id}:${item.outcome}`)}
@@ -218,13 +221,14 @@
 				</ul>
 			{/if}
 			<input type="hidden" name="id" value={incident.id} />
-			<Field label="Motivo" id="reverse-reason" error={reverseMessage}>
+			<Field label="Motivo" id="reverse-reason" error={reverse.errors.of('reason')}>
 				<Textarea
 					id="reverse-reason"
 					name="reason"
 					placeholder="Ej. Las sillas aparecieron en la bodega"
-					aria-invalid={reverseMessage ? 'true' : undefined}
+					aria-invalid={undefined !== reverse.errors.of('reason')}
 					required
+					oninput={() => reverse.errors.clear('reason')}
 					bind:value={reversalReason}
 				/>
 			</Field>
