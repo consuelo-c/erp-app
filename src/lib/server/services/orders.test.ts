@@ -3801,8 +3801,8 @@ test('«Sí, salieron» cancels on its way: the detail, novedades and Despachos 
 	expect(await reportLost(id)).toMatchObject({ ok: true });
 	expect(orderEvents().at(-1)).toEqual({
 		action: 'STATUS_CORRECTED',
-		before: { status: 'OUT_FOR_DELIVERY' },
-		after: { status: 'CANCELLED' }
+		before: { status: 'DELIVERED' },
+		after: { status: 'CANCELLED', cancelledFrom: 'OUT_FOR_DELIVERY' }
 	});
 });
 
@@ -3813,6 +3813,8 @@ test('«No, no salieron» cancels before going out: no return, no novedades', as
 	expect(read.cancellation).toMatchObject({ cancelledFrom: 'CONFIRMED' });
 	expect(isIncidentReportable(read)).toBe(false);
 	expect(await reportLost(id)).toMatchObject({ ok: false });
+	const [entry] = await timeline(id, SALES);
+	expect(entry).toMatchObject({ fromStatus: 'DELIVERED', status: 'CANCELLED' });
 });
 
 test('a cancelled order corrected away and cancelled again reads the latest cancellation', async () => {

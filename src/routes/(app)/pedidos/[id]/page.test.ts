@@ -784,6 +784,10 @@ test('the «Corregir estado» action corrects, and refuses with the select outli
 	await expect(post(SALES, { status: 'PICKED' })).rejects.toMatchObject({ status: 403 });
 	const refused = await post(MANAGER, { status: 'DELIVERED' });
 	expect(refused).toMatchObject({ status: 400, data: { correctMessage: expect.any(String) } });
+	expect(await post(MANAGER, { status: 'CANCELLED' })).toMatchObject({
+		status: 400,
+		data: { productsMessage: 'Escoge si los productos salieron de la bodega' }
+	});
 	const form = { correctMessage: 'Escoge el nuevo estado' };
 	const body = withoutComments(await detailWith(id, { query: '', user: MANAGER, form }));
 	const sheet = /<form[^>]*id="correct-status"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
