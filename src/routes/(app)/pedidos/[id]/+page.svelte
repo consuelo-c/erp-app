@@ -1,6 +1,4 @@
 <script lang="ts">
-	import MoneyLines from '$lib/components/MoneyLines.svelte';
-	import MoneyRows from '$lib/components/MoneyRows.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { afterNavigate, replaceState } from '$app/navigation';
@@ -12,39 +10,22 @@
 	import Button from '$lib/components/Button.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Field from '$lib/components/Field.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
-	import { mapsHref } from '$lib/maps';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { readTripTime, type TripTime } from '$lib/franja';
-	import { formatInstant, formatLongDay, formatShortDay } from '$lib/datetime';
-	import { formatBalance, formatPesos } from '$lib/format';
-	import {
-		DELIVERY_METHOD_LABELS,
-		ORDER_STATUS_LABELS,
-		RESPONSIBLE_PARTY_LABELS,
-		RETURN_METHOD_LABELS
-	} from '$lib/labels';
-	import { discountLabel, sortLinesByName } from '$lib/orders';
+	import { formatInstant } from '$lib/datetime';
+	import { formatBalance } from '$lib/format';
+	import { ORDER_STATUS_LABELS, RESPONSIBLE_PARTY_LABELS } from '$lib/labels';
+	import { holdsAnyRole, POLICIES } from '$lib/roles';
 	import type { Incident, ResponsibleParty } from '$lib/server/services/incidents';
-	import type { Carrier } from '$lib/server/services/orders';
-	import { singleReach } from '$lib/whatsapp';
-	import IncidentCards from '../../IncidentCards.svelte';
-	import ClientObservations from '../../ClientObservations.svelte';
-	import NoteThread from '../../NoteThread.svelte';
-	import PaymentNotice from '../../PaymentNotice.svelte';
-	import PaymentList from '../../PaymentList.svelte';
-	import ReachLines from '../../ReachLines.svelte';
+	import OrderDetail from '../../OrderDetail.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const order = $derived(data.order);
 	const id = $derived(String(order.id));
-	const delivery = $derived(order.delivery);
-	const pickup = $derived(order.pickup);
 	const incidentMoney = $derived(
 		(['depositReceived', 'balance', 'owedToClient'] as const).flatMap((kind) =>
 			order.money.rows.filter((row) => kind === row.kind)
@@ -52,17 +33,10 @@
 	);
 
 	const allows = $derived(order.allows);
-	const isPickupElsewhere = $derived(
-		delivery.address_1 !== pickup.address_1 || delivery.address_2 !== pickup.address_2
-	);
 
 	let isCancelOpen = $state(false);
 	let isAddNoteOpen = $state(false);
 	let reason = $state('');
-
-	function tripWhen(date: string, trip: TripTime): string {
-		return `${formatShortDay(date)} · ${readTripTime(trip).text}`;
-	}
 
 	let keptSave = $state<string | null>(null);
 	afterNavigate(({ to }) => {
@@ -78,10 +52,6 @@
 		0 === order.depositAmount
 			? 'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Cobrar o devolver», en el menú «…».'
 			: 'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Cobrar o devolver», en el menú «…», el pago del pedido y el depósito de garantía.'
-	);
-
-	const recordedPayment = $derived(
-		order.payments.find((payment) => String(payment.id) === page.url.searchParams.get('pago'))
 	);
 
 	let selected = $state<Incident | null>(null);
@@ -194,40 +164,6 @@
 	<title>Pedido #{order.id} · Banquetes Consuelo C</title>
 </svelte:head>
 
-{#snippet carrierRow(carrier: Carrier)}
-	{@const reach = singleReach(carrier.phone, carrier.whatsapp)}
-	<li class="detail-list__row--plain">
-		<span>Transportador</span>
-		<span>
-			{carrier.name}{#if reach}
-				·
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an external wa.me link -->
-				<a href={reach.href}>{reach.text}</a>{/if}
-		</span>
-	</li>
-{/snippet}
-
-{#snippet address(line1: string, line2: string | null)}
-	<span class="address">
-		<span>
-			{line1}
-			{#if line2}<span class="meta">{line2}</span>{/if}
-		</span>
-		<IconButton
-			icon="pin"
-			size="lg"
-			label="Abrir en Google Maps"
-			href={mapsHref(line1)}
-			target="_blank"
-			rel="noopener"
-		/>
-	</span>
-{/snippet}
-
-{#snippet receivableLink(id: number, text: string)}
-	<a href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(id) })}>{text}</a>
-{/snippet}
-
 <Screen>
 	{#snippet header()}
 		<ScreenHeader title="Pedido #{order.id}" backHref={resolve('/pedidos')}>
@@ -243,191 +179,61 @@
 		</ScreenHeader>
 	{/snippet}
 
-	{#if null !== savedNotice}
-		<div class="lead-notice saved">
-			<Notice tone="success">Pedido guardado con éxito</Notice>
-			{#if isJustCreated}
-				<Notice tone="info">{amountsNotPayments}</Notice>
-			{/if}
-		</div>
-	{/if}
-
-	{#if recordedPayment}
-		<div class="lead-notice">
-			<PaymentNotice payment={recordedPayment} rows={order.money.rows} envelope={data.envelope} />
-		</div>
-	{/if}
-
-	{#each order.shortages as shortage (shortage.productId)}
-		<div class="lead-notice">
-			<Notice tone="warning">Faltan {shortage.short} {shortage.name} para estas fechas</Notice>
-		</div>
-	{/each}
-
-	{#if order.parentOrderId}
-		<div class="lead-notice">
-			<Notice tone="info">
-				Extensión del pedido
-				<a href={resolve('/(app)/pedidos/[id]', { id: String(order.parentOrderId) })}>
-					#{order.parentOrderId}
-				</a>
-			</Notice>
-		</div>
-	{/if}
-
-	{#if data.quoteId}
-		<div class="lead-notice">
-			<Notice tone="info">
-				Desde la cotización
-				<a href={resolve('/(app)/cotizaciones/[id]', { id: String(data.quoteId) })}>
-					#{data.quoteId}
-				</a>
-			</Notice>
-		</div>
-	{/if}
-
-	{#if null !== order.receivableId}
-		<div class="lead-notice">
-			<Notice tone="info">
-				{@render receivableLink(order.receivableId, `Cuenta de cobro Nº ${order.receivableId}`)}
-			</Notice>
-		</div>
-	{/if}
-
-	{#if order.cancellation}
-		<div class="lead-notice">
-			<Notice tone="info">
-				Cancelado el {formatInstant(order.cancellation.cancelledAt)} por {order.cancellation
-					.cancelledBy}: {order.cancellation.reason}. Se pueden seguir registrando pagos.
-			</Notice>
-		</div>
-	{/if}
-
-	<h2 class="section-title client">{order.client.name}</h2>
-	<div class="reach">
-		<ReachLines phone={order.client.phone} whatsapp={order.client.whatsapp} />
-	</div>
-	<div class="delivery-address">{@render address(delivery.address_1, delivery.address_2)}</div>
-
-	{#if order.extensions.length}
-		<h2 class="section-title">Extensiones</h2>
-		<ul class="detail-list">
-			{#each order.extensions as extension (extension.id)}
-				<li>
-					<a href={resolve('/(app)/pedidos/[id]', { id: String(extension.id) })}>
-						#{extension.id} · {formatShortDay(extension.deliveryDate)} – {formatShortDay(
-							extension.pickupDate
-						)}
-					</a>
-					<Badge tone={ORDER_STATUS_TONES[extension.status]}>
-						{ORDER_STATUS_LABELS[extension.status]}
-					</Badge>
-				</li>
-			{/each}
-		</ul>
-	{/if}
-
-	<h2 class="section-title">Entrega y recogida</h2>
-	<ul class="detail-list">
-		<li><span>↑ Entrega</span><span>{tripWhen(order.deliveryDate, delivery)}</span></li>
-		<li class="detail-list__row--plain">
-			<span>Método de entrega</span><span>{DELIVERY_METHOD_LABELS[delivery.method]}</span>
-		</li>
-		{#if delivery.carrier}
-			{@render carrierRow(delivery.carrier)}
-		{/if}
-		<li><span>↓ Recogida</span><span>{tripWhen(order.pickupDate, pickup)}</span></li>
-		<li class="detail-list__row--plain">
-			<span>Método de retorno</span><span>{RETURN_METHOD_LABELS[pickup.method]}</span>
-		</li>
-		{#if pickup.carrier}
-			{@render carrierRow(pickup.carrier)}
-		{/if}
-		{#if isPickupElsewhere}
-			<li class="detail-list__row--plain">
-				<span>Dirección de recogida</span>
-				{@render address(pickup.address_1, pickup.address_2)}
-			</li>
-		{/if}
-		<li class="detail-list__row--plain">
-			<span>Días cobrados</span><span>{order.rentalDays}</span>
-		</li>
-	</ul>
-
-	<h2 class="section-title">Evento</h2>
-	<ul class="detail-list">
-		<li><span>Fecha del evento</span><span>{formatLongDay(order.eventDate)}</span></li>
-	</ul>
-
-	<ClientObservations observations={order.observations} />
-
-	<h2 class="section-title">Productos ({order.items.length})</h2>
-	<ul class="detail-list">
-		{#each sortLinesByName(order.items) as item (item.product_id)}
-			<li class="detail-list__row--plain">
-				<span>
-					{item.name} <b>× {item.qty}</b>
-					<span class="meta">
-						Lista {formatPesos(item.list_price)} · Cobrado {formatPesos(item.unit_price)}
-					</span>
-				</span>
-				<span>{formatPesos(item.line_total)}</span>
-			</li>
-		{/each}
-	</ul>
-
-	<h2 class="section-title">Totales</h2>
-	<ul class="detail-list">
-		<li class="detail-list__row--plain">
-			<span>Subtotal</span><span>{formatPesos(order.itemsTotal)}</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>{discountLabel(order)}</span>
-			<span>{0 === order.discount ? formatPesos(0) : `−${formatPesos(order.discount)}`}</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
-		</li>
-		<MoneyRows rows={order.money.rows} linkedReceivableId={order.receivableId} />
-	</ul>
-	<MoneyLines
-		order={{
-			status: order.status,
-			receivableId: order.receivableId,
-			toCollect: order.money.toCollect,
-			depositToReturn: order.money.depositToReturn
-		}}
-	/>
-
-	{#if data.incidents.length}
-		<h2 class="section-title" id="novedades">Novedades ({data.incidents.length})</h2>
-		<p class="meta incidents__money">
-			{incidentMoney.map((row) => `${row.label} ${formatBalance(row.amount ?? 0)}`).join(' · ')}
-		</p>
-		<IncidentCards
-			incidents={data.incidents}
-			correctHref={(incident) =>
+	<OrderDetail
+		{order}
+		orderHref={(orderId) => resolve('/(app)/pedidos/[id]', { id: String(orderId) })}
+		canOpenReceivables={holdsAnyRole(data.roles, POLICIES.receivables)}
+		envelope={data.envelope}
+		incidents={data.incidents}
+		incidentCards={{
+			correctHref: (incident) =>
 				resolve('/(app)/despachos/[id]/novedad/[incidentId]', {
 					id: String(order.id),
 					incidentId: String(incident.id)
-				})}
-			reverseMessage={form?.reverseMessage}
-			buttonSize="sm"
-			onassign={startAssign}
-		/>
-	{/if}
+				}),
+			reverseMessage: form?.reverseMessage,
+			buttonSize: 'sm',
+			onassign: startAssign,
+			showMoney: true
+		}}
+		productSubline="list"
+		pedidos={{ readsCashBook: data.readsCashBook }}
+		bind:isAddNoteOpen
+		addNoteMessage={form?.addNoteMessage}
+		changeNoteMessage={form?.changeNoteMessage}
+	>
+		{#snippet leadNotices()}
+			{#if null !== savedNotice}
+				<div class="lead-notice saved">
+					<Notice tone="success">Pedido guardado con éxito</Notice>
+					{#if isJustCreated}
+						<Notice tone="info">{amountsNotPayments}</Notice>
+					{/if}
+				</div>
+			{/if}
+		{/snippet}
+		{#snippet trailingNotices()}
+			{#if data.quoteId}
+				<div class="lead-notice">
+					<Notice tone="info">
+						Desde la cotización
+						<a href={resolve('/(app)/cotizaciones/[id]', { id: String(data.quoteId) })}>
+							#{data.quoteId}
+						</a>
+					</Notice>
+				</div>
+			{/if}
 
-	<h2 class="section-title payments__heading">Pagos</h2>
-	<div class="payments">
-		<PaymentList payments={order.payments} readsCashBook={data.readsCashBook} />
-	</div>
-
-	<NoteThread
-		notes={order.notes}
-		bind:isAddOpen={isAddNoteOpen}
-		addMessage={form?.addNoteMessage}
-		changeMessage={form?.changeNoteMessage}
-	/>
+			{#if order.cancellation}
+				<div class="lead-notice">
+					<Notice tone="info">
+						Cancelado el {formatInstant(order.cancellation.cancelledAt)} por {order.cancellation
+							.cancelledBy}: {order.cancellation.reason}. Se pueden seguir registrando pagos.
+					</Notice>
+				</div>
+			{/if}
+		{/snippet}
+	</OrderDetail>
 
 	{#if copyNotice}
 		<p class="copy-notice" role="status">{copyNotice}</p>
@@ -512,59 +318,16 @@
 {/if}
 
 <style>
-	p {
-		margin: 0;
-	}
-
 	.badges {
 		display: flex;
 		flex: none;
 		gap: var(--space-3);
 	}
 
-	.lead-notice {
-		margin-bottom: var(--space-8);
-	}
-
 	.saved {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
-	}
-
-	.client {
-		margin-bottom: var(--space-2);
-	}
-
-	.address {
-		display: flex;
-		gap: var(--space-2);
-		align-items: center;
-		line-height: 1.35;
-		color: var(--link);
-		text-align: left;
-	}
-
-	.address > span {
-		color: var(--text-body);
-	}
-
-	.address .meta {
-		display: block;
-		font-weight: var(--weight-regular);
-	}
-
-	.delivery-address {
-		margin: var(--space-3) 0 var(--space-11);
-	}
-
-	.payments__heading {
-		padding-top: var(--space-11);
-		margin: 0 0 var(--space-5);
-	}
-
-	.payments {
-		padding-bottom: var(--space-11);
 	}
 
 	.copy-notice {
@@ -578,14 +341,6 @@
 		background: var(--text-body);
 		border-radius: var(--radius-input);
 		box-shadow: var(--shadow-dialog);
-	}
-
-	.detail-list .meta {
-		display: block;
-	}
-
-	.incidents__money {
-		margin-bottom: var(--space-6);
 	}
 
 	.reason {

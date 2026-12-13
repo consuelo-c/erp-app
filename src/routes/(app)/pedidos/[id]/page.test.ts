@@ -6,7 +6,7 @@ import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
 import { getContact, updateContact } from '$lib/server/services/contacts';
 import { reportIncident } from '$lib/server/services/incidents';
-import { getOrderDetail } from '$lib/server/services/orders';
+import { createExtension, getOrderDetail, updateOrder } from '$lib/server/services/orders';
 import {
 	actions as quoteEditActions,
 	load as loadQuoteEdit
@@ -82,7 +82,8 @@ async function detailAt(id: number, query: string, user: Actor = SALES): Promise
 		url: state.page.url
 	};
 	const data = await load(event as never);
-	return render(Page, { props: { data, form: null } as never }).body;
+	return render(Page, { props: { data: { roles: user.roles, ...data }, form: null } as never })
+		.body;
 }
 
 async function locationAfter(post: () => unknown): Promise<string> {
@@ -191,7 +192,9 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» with th
 	const body = withoutComments(await detailAt(await newOrder({ order_items: lines }), ''));
 	expect(
 		[
-			...body.matchAll(/<li class="detail-list__row--plain"><span>\s*([^<]+?) <b>× (\d+)<\/b>/g)
+			...body.matchAll(
+				/<li class="detail-list__row--plain[^"]*"><span[^>]*>\s*([^<]+?) <b>× (\d+)<\/b>/g
+			)
 		].map(([, name, qty]) => `${name} × ${qty}`)
 	).toEqual(['Árbol de luces × 1', 'mantel blanco × 4', 'Silla Tiffany dorada × 10']);
 	expect(body).toMatch(
@@ -568,7 +571,7 @@ test("a reader who doesn't open Caja reads each payment as plain text", async ()
 	};
 	const data = await load(event as never);
 	expect(data).toMatchObject({ readsCashBook: true });
-	const props = { data: { ...data, readsCashBook: false }, form: null };
+	const props = { data: { roles: SALES.roles, ...data, readsCashBook: false }, form: null };
 	const body = withoutComments(render(Page, { props } as never).body);
 	expect(body).not.toContain(`/caja/${paymentId}`);
 	expect(body).toContain('$100.000');
@@ -645,3 +648,71 @@ test.each([SALES, MANAGER])(
 		expect(menu).toMatch(/wallet[\s\S]*?Cobrar o devolver/);
 	}
 );
+
+async function extensionOf(parent: number): Promise<number> {
+	const lines = orderInput.order_items;
+	const result = await createExtension(
+		db,
+		{
+			...orderInput,
+			parent_order_id: String(parent),
+			delivery_date: '2026-08-16',
+			pickup_date: '2026-08-19',
+			pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
+			rental_days: 3,
+			order_items: lines,
+			discount_percent: 0,
+			transport_cost: 0,
+			deposit_amount: 0
+		},
+		SALES
+	);
+	if (!result.ok) {
+		throw new Error(JSON.stringify(result.errors));
+	}
+	return result.id;
+}
+
+test('pedidos: an extension and its parent link to each other within this screen', async () => {
+	const parent = await newOrder({ status: 'DELIVERED' });
+	const extension = await extensionOf(parent);
+	const asParent = withoutComments(await detailAt(parent, '', SALES));
+	expect(asParent).toContain('Extensiones');
+	expect(asParent).toContain(`href="/pedidos/${extension}${''}"`);
+	const asExtension = withoutComments(await detailAt(extension, '', SALES));
+	expect(asExtension).toContain('Extensión del pedido');
+	expect(asExtension).toContain(`href="/pedidos/${parent}${''}"`);
+});
+
+test('pedidos: a trip time that is still a franja is highlighted, a typed one is not', async () => {
+	const franja = withoutComments(await detailAt(await newOrder(), '', SALES));
+	expect(franja).toMatch(/class="franja[^"]*"[^>]*>\s*[^<]*Mañana/);
+	const typed = await newOrder({
+		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '10:30', ...address }
+	});
+	expect(withoutComments(await detailAt(typed, '', SALES))).not.toMatch(
+		/class="franja[^"]*"[^>]*>\s*[^<]*10:30/
+	);
+});
+
+test('pedidos: a billed order names its cuenta in a notice, linked for each role that opens it', async () => {
+	const id = await newOrder();
+	const receivableId = await fixture.receivable([id]);
+	const notice = `Cuenta de cobro Nº ${receivableId}`;
+	const link = `href="/cuentas-de-cobro/${receivableId}"`;
+	const asStaff = withoutComments(await detailAt(id, '', SALES));
+	expect(asStaff).toContain(link);
+	expect(asStaff.match(new RegExp(notice, 'g'))?.length).toBeGreaterThanOrEqual(2);
+});
+
+test('pedidos: an order edited after it was picked shows «Modificado después de separado»', async () => {
+	const id = await newOrder({ status: 'PICKED' });
+	expect(withoutComments(await detailAt(id, '', SALES))).not.toContain('Modificado después');
+	const [chairs] = orderInput.order_items as object[];
+	const edit = { ...orderInput, id, order_items: [{ ...chairs, qty: 4 }] };
+	const result = await updateOrder(db, edit as never, MANAGER);
+	expect(result).toEqual({ ok: true, id });
+	expect(withoutComments(await detailAt(id, '', SALES))).toContain(
+		'⚠ Modificado después de separado'
+	);
+});

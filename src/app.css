@@ -251,6 +251,10 @@ a:hover {
 	font-weight: var(--weight-bold);
 }
 
+.lead-notice {
+	margin-bottom: var(--space-8);
+}
+
 .detail-list {
 	padding: 0;
 	margin: 0;

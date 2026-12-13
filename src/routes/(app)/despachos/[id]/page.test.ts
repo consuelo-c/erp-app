@@ -2,10 +2,16 @@ import { render } from 'svelte/server';
 import { withoutComments } from '$lib/test-html';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
+import type { Role } from '$lib/roles';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
 import { getTodaysDate } from '$lib/datetime';
 import { ROLE_REFUSED } from '$lib/allows';
-import { getDespachosAllows, getOrderDetail } from '$lib/server/services/orders';
+import {
+	createExtension,
+	getDespachosAllows,
+	getOrderDetail,
+	updateOrder
+} from '$lib/server/services/orders';
 import { GET } from './detalle/+server';
 import { actions } from './+page.server';
 import { load } from './+page';
@@ -60,6 +66,10 @@ async function savedAs(id: number, actor: Actor, fields: Record<string, unknown>
 	return result.id;
 }
 
+function renderPage(data: object, roles: Role[] = DRIVER.roles): string {
+	return render(Page, { props: { data: { roles, ...data }, form: null } as never }).body;
+}
+
 async function detailAt(id: number, query = '', user: Actor = DRIVER): Promise<string> {
 	state.page.url = new URL(`http://localhost/despachos/${id}${query}`);
 	const event = {
@@ -69,8 +79,7 @@ async function detailAt(id: number, query = '', user: Actor = DRIVER): Promise<s
 		url: state.page.url
 	};
 	const fetched: object = await (await GET(event as never)).json();
-	const data = { ...fetched, capturedAt: null };
-	return render(Page, { props: { data, form: null } as never }).body;
+	return renderPage({ ...fetched, capturedAt: null }, user.roles);
 }
 
 function moneyRows(rendered: string): string[] {
@@ -166,7 +175,7 @@ test('the phone’s copy renders the rows without signal', async () => {
 	const order = await getOrderDetail(db, id, MANAGER);
 	const data = { order, incidents: null, capturedAt: 1793020440 };
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
-	const body = render(Page, { props: { data, form: null } as never }).body;
+	const body = renderPage(data);
 	expect(body).toContain('Sin señal');
 	expect(moneyRows(body)).toEqual([
 		'Total $230.000 (strong)',
@@ -236,7 +245,7 @@ test('the phone’s copy shows the thread, with «Agregar nota» and «Cambiar»
 	const order = await getOrderDetail(db, id, DRIVER);
 	const data = { order, incidents: null, capturedAt: 1793020440 };
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
-	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	const body = withoutComments(renderPage(data));
 	expect(body).toContain('Faltan copas');
 	expect(body).toMatch(
 		/<button[^>]*disabled[^>]*>\s*<svg[^]*?<\/svg>\s*(<span[^>]*>)?\s*Agregar nota/
@@ -249,7 +258,7 @@ test('the phone’s copy shows the observaciones after «Evento», read-only', a
 	const order = await getOrderDetail(db, id, DRIVER);
 	const data = { order, incidents: null, capturedAt: 1793020440 };
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
-	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	const body = withoutComments(renderPage(data));
 	expect(body.indexOf('Observaciones para el cliente')).toBeGreaterThan(
 		body.indexOf('Fecha del evento')
 	);
@@ -340,7 +349,7 @@ test('without signal every «…» item is greyed with «Sin conexión.», and t
 		capturedAt: 1793020440
 	};
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
-	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	const body = withoutComments(renderPage(data));
 	expect(body).toContain('Las acciones del menú «…» necesitan señal.');
 	expect(body.match(/Sin conexión\./g)?.length).toBeGreaterThanOrEqual(5);
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Marcar como En ruta de recogida/);
@@ -363,9 +372,7 @@ test('Ventas does not see «Cambiar fechas y horas»', async () => {
 		url: new URL('http://localhost/')
 	};
 	const fetched: object = await (await GET(event as never)).json();
-	const body = render(Page, {
-		props: { data: { ...fetched, capturedAt: null }, form: null } as never
-	}).body;
+	const body = renderPage({ ...fetched, capturedAt: null }, SALES.roles);
 	expect(body).not.toContain('Cambiar fechas y horas');
 });
 
@@ -380,10 +387,7 @@ test('without signal «Cambiar fechas y horas» is greyed with «Sin conexión.�
 		} as never)
 	).json();
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
-	const body = withoutComments(
-		render(Page, { props: { data: { ...fetched, capturedAt: 1793020440 }, form: null } as never })
-			.body
-	);
+	const body = withoutComments(renderPage({ ...fetched, capturedAt: 1793020440 }));
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cambiar fechas y horas[^]*?Sin conexión\./);
 });
 
@@ -427,10 +431,7 @@ test('without signal «Cobrar o devolver» reads «Sin conexión.»', async () =
 		} as never)
 	).json();
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
-	const body = withoutComments(
-		render(Page, { props: { data: { ...fetched, capturedAt: 1793020440 }, form: null } as never })
-			.body
-	);
+	const body = withoutComments(renderPage({ ...fetched, capturedAt: 1793020440 }));
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cobrar o devolver[^]*?Sin conexión\./);
 });
 
@@ -467,7 +468,7 @@ test('without signal the items the role gets are greyed with «Sin conexión.» 
 	const allows = { ...getDespachosAllows(order!, DRIVER), payment: ROLE_REFUSED };
 	const data = { order, incidents: null, allows, capturedAt: 1793020440 };
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
-	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	const body = withoutComments(renderPage(data));
 	for (const label of OFFLINE_ITEMS.slice(0, 1)) {
 		expect(body).toMatch(new RegExp(`<button[^>]*disabled[^>]*>[^]*?${label}[^]*?Sin conexión\\.`));
 	}
@@ -479,8 +480,82 @@ test('a phone copy without the allows greys the payment items instead of hiding 
 	const order = await getOrderDetail(db, id, DRIVER);
 	const data = { order, incidents: null, allows: null, capturedAt: 1 };
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
-	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	const body = withoutComments(renderPage(data));
 	for (const label of OFFLINE_ITEMS) {
 		expect(body).toMatch(new RegExp(`<button[^>]*disabled[^>]*>[^]*?${label}[^]*?Sin conexión\\.`));
 	}
+});
+
+const CLIENT_FIELDS = { client_name: 'Luz Marina Restrepo', client_phone: '310 442 8890' };
+
+async function extensionOf(parent: number): Promise<number> {
+	const lines = orderInput.order_items;
+	const result = await createExtension(
+		db,
+		{
+			...orderInput,
+			...CLIENT_FIELDS,
+			parent_order_id: String(parent),
+			delivery_date: '2026-08-16',
+			pickup_date: '2026-08-19',
+			pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
+			rental_days: 3,
+			order_items: lines,
+			discount_percent: 0,
+			transport_cost: 0,
+			deposit_amount: 0
+		},
+		SALES
+	);
+	if (!result.ok) {
+		throw new Error(JSON.stringify(result.errors));
+	}
+	return result.id;
+}
+
+test('despachos: an extension and its parent link to each other within this screen', async () => {
+	const parent = await newOrder({ status: 'DELIVERED' });
+	const extension = await extensionOf(parent);
+	const asParent = withoutComments(await detailAt(parent, '?q=mesa', SALES));
+	expect(asParent).toContain('Extensiones');
+	expect(asParent).toContain(`href="/despachos/${extension}${'?q=mesa'}"`);
+	const asExtension = withoutComments(await detailAt(extension, '?q=mesa', SALES));
+	expect(asExtension).toContain('Extensión del pedido');
+	expect(asExtension).toContain(`href="/despachos/${parent}${'?q=mesa'}"`);
+});
+
+test('despachos: a trip time that is still a franja is highlighted, a typed one is not', async () => {
+	const franja = withoutComments(await detailAt(await newOrder(), '', SALES));
+	expect(franja).toMatch(/class="franja[^"]*"[^>]*>\s*[^<]*Tarde/);
+	const typed = await newOrder({
+		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '10:30', ...address }
+	});
+	expect(withoutComments(await detailAt(typed, '', SALES))).not.toMatch(
+		/class="franja[^"]*"[^>]*>\s*[^<]*10:30/
+	);
+});
+
+test('despachos: a billed order names its cuenta in a notice, linked for each role that opens it', async () => {
+	const id = await newOrder();
+	const receivableId = await fixture.receivable([id]);
+	const notice = `Cuenta de cobro Nº ${receivableId}`;
+	const link = `href="/cuentas-de-cobro/${receivableId}"`;
+	const asStaff = withoutComments(await detailAt(id, '', SALES));
+	expect(asStaff).toContain(link);
+	expect(asStaff.match(new RegExp(notice, 'g'))?.length).toBeGreaterThanOrEqual(2);
+	const asDriver = withoutComments(await detailAt(id, '', DRIVER));
+	expect(asDriver).toContain(notice);
+	expect(asDriver).not.toContain(link);
+});
+
+test('despachos: an order edited after it was picked shows «Modificado después de separado»', async () => {
+	const id = await newOrder({ status: 'PICKED' });
+	expect(withoutComments(await detailAt(id, '', SALES))).not.toContain('Modificado después');
+	const [chairs] = orderInput.order_items as object[];
+	const edit = { ...orderInput, ...CLIENT_FIELDS, id, order_items: [{ ...chairs, qty: 4 }] };
+	const result = await updateOrder(db, edit as never, MANAGER);
+	expect(result).toEqual({ ok: true, id });
+	expect(withoutComments(await detailAt(id, '', SALES))).toContain(
+		'⚠ Modificado después de separado'
+	);
 });
