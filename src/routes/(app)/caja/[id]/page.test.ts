@@ -311,3 +311,19 @@ test('a Salida «pagado por» a driver says what they now hold, linked to their 
 	);
 	expect(await screenOf(null, MANAGER, '1')).not.toContain('por entregar');
 });
+
+test('a PAYROLL movement offers its liquidación to annul instead of «Corregir»', async () => {
+	const payroll = {
+		concept: 'PAYROLL',
+		payment_method: 'TRANSFER',
+		amount: -480000,
+		movement_date: '2026-10-17',
+		entity_type: 'PAYROLL_RUN',
+		entity_id: 1,
+		attributes: {}
+	} as const;
+	await db.batch(movementStatements(db, MANAGER, payroll));
+	const html = await screenOf(null, MANAGER, '2');
+	expect(html).not.toContain('modo=corregir');
+	expect(html).not.toContain('Registrar movimiento contrario');
+});

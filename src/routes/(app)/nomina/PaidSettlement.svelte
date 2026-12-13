@@ -26,7 +26,7 @@
 
 <Notice tone="success">
 	Pagada el {formatLongDay(payment.movementDate)} por {payment.recordedBy}. Esta liquidación está
-	cerrada y es definitiva.
+	cerrada; para corregirla, «Anular pago».
 </Notice>
 
 <ul class="detail-list paid__facts">

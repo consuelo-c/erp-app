@@ -35,12 +35,14 @@ import {
 import {
 	checkCashEntry,
 	linkedOutflowStatements,
+	movementStatements,
 	readMovementAttributes,
 	PAYMENT_METHODS,
+	type Movement,
 	type PaymentMethod
 } from './cash';
 import { getEmployee, listEmployees, type Employee } from './employees';
-import { readNotes, type Note } from './notes';
+import { firstNoteStatements, readNotes, type Note } from './notes';
 import {
 	COMPANY_SETTINGS,
 	readSettings,
@@ -563,12 +565,13 @@ type MovementRow = {
 	movement_date: string;
 	attributes: string;
 	created_by: string;
+	entity_id: number;
 };
 
 function findLiveMovement(db: D1Database, runId: number) {
 	return db
 		.prepare(
-			`select id, receipt_number, payment_method, amount, movement_date, attributes, created_by from cash_movements
+			`select id, receipt_number, payment_method, amount, movement_date, attributes, created_by, entity_id from cash_movements
 			where entity_type = 'PAYROLL_RUN' and entity_id = ? and concept = 'PAYROLL' and reverses_id is null
 				and not exists (select 1 from cash_movements as reversal where reversal.reverses_id = cash_movements.id)`
 		)
@@ -816,6 +819,135 @@ function runPaymentStatements(
 		action: 'PAID'
 	});
 	return [...movement, ...paid];
+}
+
+const annulSchema = z.object({
+	liquidacion: idSchema,
+	reason: z.string('Escribe el motivo').trim().min(1, 'Escribe el motivo de la anulación')
+});
+
+/**
+ * «Anular pago»: the contrario of the run's live PAYROLL movement (same method, account, other-method text and
+ * date, so the pair nets to zero that day), the reason as its first nota, and the run back in DRAFT with a
+ * «Pago anulado» event naming the annulled movement; all in one batch. Returns the contrario's id.
+ */
+export async function annulPayment(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.payroll);
+	const parsed = annulSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	const { liquidacion, reason } = parsed.data;
+	const row = await db
+		.prepare('select * from payroll_runs where id = ?')
+		.bind(liquidacion)
+		.first<RunRow>();
+	if (null === row) {
+		return messageRefusal('Esa liquidación no existe.');
+	}
+	const payment = 'PAID' === row.status ? await findLiveMovement(db, row.id) : null;
+	if (null === payment) {
+		return messageRefusal('Esta liquidación no tiene un pago para anular.');
+	}
+	const results = await db.batch(annulStatements(db, actor, { row, payment, reason }));
+	return { ok: true, id: results[0].meta.last_row_id };
+}
+
+function contraryOf(payment: MovementRow): Movement {
+	const { bank_account, other_method, holder_employee_id } = readMovementAttributes(
+		payment.attributes
+	);
+	return {
+		concept: 'PAYROLL',
+		payment_method: payment.payment_method,
+		amount: -payment.amount,
+		movement_date: payment.movement_date,
+		entity_type: 'PAYROLL_RUN',
+		entity_id: Number(payment.entity_id),
+		reverses_id: payment.id,
+		attributes: { bank_account, other_method, holder_employee_id }
+	};
+}
+
+function annulStatements(
+	db: D1Database,
+	actor: Actor,
+	{ row, payment, reason }: { row: RunRow; payment: MovementRow; reason: string }
+): D1PreparedStatement[] {
+	const contrary = movementStatements(db, actor, contraryOf(payment));
+	const note = firstNoteStatements(db, { subject: 'CASH_MOVEMENT', text: reason }, actor);
+	const reopened = auditedUpdate(db, {
+		table: 'payroll_runs',
+		entityType: 'PAYROLL_RUN',
+		actor,
+		id: row.id,
+		current: { status: row.status },
+		changes: { status: 'DRAFT' },
+		logged: { before: {}, after: { payment_movement: payment.id } },
+		action: 'PAYMENT_ANNULLED',
+		reason
+	});
+	return [...contrary, ...note, ...reopened];
+}
+
+export type RunTimelineEntry = {
+	id: number;
+	action: string;
+	createdAt: number;
+	actorUsername: string;
+	reason: string | null;
+	paymentId: number | null;
+	reversalId: number | null;
+};
+
+type TimelineRow = Omit<RunTimelineEntry, 'paymentId' | 'reversalId'> & { after: string | null };
+
+/** A run's events, oldest first; an annulment carries the ids of the payment and of its contrario. */
+export async function getRunTimeline(
+	db: D1Database,
+	id: unknown,
+	actor: Actor | null
+): Promise<RunTimelineEntry[] | null> {
+	requireRole(actor, POLICIES.payroll);
+	const runId = idSchema.safeParse(id);
+	if (!runId.success) {
+		return null;
+	}
+	const { results } = await db
+		.prepare(
+			`select id, action, created_at as createdAt, actor_username as actorUsername, reason, after
+			from events where entity_type = 'PAYROLL_RUN' and entity_id = ? order by id`
+		)
+		.bind(runId.data)
+		.all<TimelineRow>();
+	if (0 === results.length) {
+		return null;
+	}
+	return Promise.all(results.map(({ after, ...event }) => withMovements(db, event, after)));
+}
+
+async function withMovements(
+	db: D1Database,
+	event: Omit<TimelineRow, 'after'>,
+	after: string | null
+): Promise<RunTimelineEntry> {
+	const logged =
+		null === after
+			? null
+			: z.looseObject({ payment_movement: z.number().optional() }).parse(JSON.parse(after));
+	const paymentId = logged?.payment_movement ?? null;
+	if ('PAYMENT_ANNULLED' !== event.action || null === paymentId) {
+		return { ...event, paymentId: null, reversalId: null };
+	}
+	const reversal = await db
+		.prepare('select id from cash_movements where reverses_id = ?')
+		.bind(paymentId)
+		.first<{ id: number }>();
+	return { ...event, paymentId, reversalId: reversal?.id ?? null };
 }
 
 function paymentRefusal(refused: Refusal): Refusal {

@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES } from '../db/fixture';
 import { updateEmployee } from './employees';
-import { openWeek, recordPayment } from './payroll';
+import { annulPayment, openWeek, recordPayment } from './payroll';
 import {
 	hasCashEnvelope,
 	getCashBook,
@@ -325,11 +325,8 @@ test('SALES opens the cash book without its totals; the warehouse and the driver
 
 test('SALES never reads a PAYROLL movement nor its offset, whatever the concept asked', async () => {
 	await seedBook();
-	await recordOffset(
-		db,
-		{ reverses_id: '3', payment_method: 'TRANSFER', movement_date: '2026-10-21' },
-		MANAGER
-	);
+	const run = database.prepare('select entity_id from cash_movements where id = 3').get();
+	await annulPayment(db, { liquidacion: run?.entity_id, reason: 'Pagada dos veces' }, MANAGER);
 	expect((await getCashBook(db, {}, SALES)).entries.map((entry) => entry.id)).toEqual([5, 1]);
 	const asked = await getCashBook(db, { concepts: 'PAYROLL' }, SALES);
 	expect(asked.entries.map((entry) => entry.id)).toEqual([5, 1]);
@@ -643,25 +640,24 @@ test('a movement is offset once, and a correction never', async () => {
 	expect(await getOffsetOriginal(db, 9, MANAGER)).toBeNull();
 });
 
-test("a PAYROLL movement's offset keeps its link; the settlement stays PAID", async () => {
-	const { runId } = await paidSettlement({ full_name: 'Ana Pérez' }, '480.000');
+test('a PAYROLL movement is never offset in Caja: it is annulled from its liquidación', async () => {
+	await paidSettlement({ full_name: 'Ana Pérez' }, '480.000');
 	const correction = {
 		reverses_id: '1',
 		payment_method: 'TRANSFER',
 		bank_account: 'Bancolombia',
 		movement_date: '2026-10-21'
 	};
-	expect(await recordOffset(db, correction, MANAGER)).toEqual({ ok: true, id: 2 });
-	expect(storedMovement(2)).toMatchObject({
-		concept: 'PAYROLL',
-		amount: 480000,
-		entity_type: 'PAYROLL_RUN',
-		entity_id: runId,
-		payee: null,
-		reverses_id: 1
+	const refusal = {
+		ok: false,
+		message: 'Un pago de nómina se anula desde su liquidación'
+	};
+	expect(await recordOffset(db, correction, MANAGER)).toMatchObject(refusal);
+	expect(await getOffsetOriginal(db, 1, MANAGER)).toMatchObject(refusal);
+	expect((await getMovement(db, 1, MANAGER))?.allows.offset).toBe(refusal.message);
+	expect(database.prepare('select count(*) as total from cash_movements').get()).toEqual({
+		total: 1
 	});
-	const run = database.prepare('select status from payroll_runs where id = ?').get(runId);
-	expect(run).toMatchObject({ status: 'PAID' });
 });
 
 test('an original and its correction net to zero, both under their concept', async () => {
@@ -1096,7 +1092,7 @@ test("a movement's detail says who may edit it, what an edit can't change and wh
 	expect((await getMovement(db, 2, MANAGER))?.edited).toBeNull();
 });
 
-test("a PAYROLL payment's amount and a cuenta de cobro payment's amounts are locked; their date and method aren't", async () => {
+test("a PAYROLL payment's amount and date and a cuenta de cobro payment's amounts are locked; the method isn't", async () => {
 	const { runId } = await paidSettlement({ full_name: 'Ana Pérez' }, '480.000');
 	const payroll = Number(
 		database.prepare('select id from cash_movements where entity_id = ?').get(runId)?.id
@@ -1114,10 +1110,16 @@ test("a PAYROLL payment's amount and a cuenta de cobro payment's amounts are loc
 		errors: { amount: expect.stringMatching(/^Un pago de nómina/) }
 	});
 	expect((await getMovement(db, payroll, MANAGER))?.lockedFields).toEqual({
-		amount: expect.stringMatching(/^Un pago de nómina/)
+		amount: expect.stringMatching(/«Anular pago»/),
+		movement_date: expect.stringMatching(/«Anular pago»/)
 	});
 	const dated = { ...payrollEdit, movement_date: '2026-10-16' };
-	expect(await editMovement(db, dated, MANAGER)).toEqual({ ok: true, id: payroll });
+	expect(await editMovement(db, dated, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { movement_date: expect.stringMatching(/«Anular pago»/) }
+	});
+	const method = { ...payrollEdit, payment_method: 'CASH' };
+	expect(await editMovement(db, method, MANAGER)).toEqual({ ok: true, id: payroll });
 
 	const client = await fixture.contact();
 	const line = async () => [{ product_id: await fixture.product(), qty: 1, unit_price: 300_000 }];

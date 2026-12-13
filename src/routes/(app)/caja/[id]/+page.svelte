@@ -93,14 +93,21 @@
 				href: resolve('/(app)/nomina/[id]/comprobante', { id: String(movement.settlement.runId) })
 			},
 		undefined !== originHref && { label: 'Ver origen', icon: 'external-link', href: originHref },
-		allowedAction(
-			{
-				label: 'Registrar movimiento contrario',
-				icon: 'repeat',
-				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({ movimiento: id, modo: 'corregir' })}`
-			},
-			movement.allows.offset
-		),
+		'PAYROLL' === movement.concept
+			? null !== movement.settlement &&
+				data.canOpenPayroll && {
+					label: 'Anular pago en la liquidación',
+					icon: 'external-link',
+					href: resolve('/(app)/nomina/[id]', { id: String(movement.settlement.runId) })
+				}
+			: allowedAction(
+					{
+						label: 'Registrar movimiento contrario',
+						icon: 'repeat',
+						href: `${resolve('/(app)/pagos')}?${new URLSearchParams({ movimiento: id, modo: 'corregir' })}`
+					},
+					movement.allows.offset
+				),
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
 	]);
 </script>

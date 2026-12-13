@@ -10,7 +10,7 @@ import { createContact } from './contacts';
 import { reportIncident, reverseIncident, setResponsibleParty } from './incidents';
 import { submitCount } from './inventory';
 import { advanceOrder, cancelOrder, getAvailability, type OrderStatus } from './orders';
-import { openWeek, recordPayment } from './payroll';
+import { annulPayment, openWeek, recordPayment } from './payroll';
 import { createProduct } from './products';
 import { issueReceivable, recordReceivablePayment } from './receivables';
 import {
@@ -1241,7 +1241,10 @@ describe('getProfitAndLoss', () => {
 			paymentDate: '2026-11-21',
 			netPay: 390_000
 		});
-		await offset(undone, '2026-11-21');
+		const run = database
+			.prepare('select entity_id from cash_movements where id = ?')
+			.get(undone) as { entity_id: number };
+		await annulPayment(db, { liquidacion: run.entity_id, reason: 'Se pagó dos veces' }, MANAGER);
 
 		const report = await getProfitAndLoss(db, NOVEMBER, MANAGER);
 

@@ -6,6 +6,8 @@ import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db
 import { openWeek, payRun, type Draft } from '$lib/server/services/payroll';
 import * as receipt from '../[id]/comprobante/+page.server';
 import * as byId from '../[id]/+page.server';
+import * as history from '../[id]/historial/+page.server';
+import HistoryPage from '../[id]/historial/+page.svelte';
 import ByIdPage from '../[id]/+page.svelte';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
@@ -231,4 +233,35 @@ test('a paid run offers «Imprimir comprobante», «Agregar nota» and its Caja 
 	expect(paid).not.toContain('Pago registrado');
 	expect(paid).not.toContain('Medio de pago');
 	expect(await open({ pago: String(movementId) })).toContain('Pago registrado');
+});
+
+test('«Anular pago» is the last entry of a paid run, asks a reason, reopens the borrador and shows in Historial only', async () => {
+	const movementId = await pay();
+	const { runId } = await draft();
+	const params = { id: String(runId) };
+	const open = async () => {
+		const data = await byId.load({ ...eventFor(), params } as never);
+		return withoutComments(render(ByIdPage, { props: { data, form: null } as never }).body);
+	};
+	const paid = await open();
+	expect(paid.lastIndexOf('Anular pago')).toBeGreaterThan(paid.lastIndexOf('Agregar nota'));
+	expect(paid).toContain('action="?/anularPago"');
+	const refused = await actions.anularPago({
+		...eventFor({ id: String(runId), reason: ' ' })
+	} as never);
+	expect(refused).toMatchObject({ status: 400, data: { annulMessage: expect.any(String) } });
+	const annulled = await actions.anularPago(
+		eventFor({ id: String(runId), reason: 'Cuenta equivocada' }) as never
+	);
+	expect(annulled).toEqual({ annulled: true });
+	const reopened = await open();
+	expect(reopened).toContain('Guardar borrador');
+	expect(reopened).not.toContain('Anular pago');
+	expect(reopened).not.toContain('Pago anulado');
+	const data = await history.load({ ...eventFor(), params } as never);
+	const html = withoutComments(render(HistoryPage, { props: { data } as never }).body);
+	expect(html).toContain('Pago anulado');
+	expect(html).toContain('Cuenta equivocada');
+	expect(html).toContain(`href="/caja/${movementId}"`);
+	expect(html).toContain(`href="/caja/${movementId + 1}"`);
 });
