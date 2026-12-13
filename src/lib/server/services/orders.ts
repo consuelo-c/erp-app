@@ -20,7 +20,11 @@ import { transportedByOf } from '$lib/quotes';
 import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import { refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate, type Row } from '../audit';
-import { describeOrderEdit, type OrderChange } from '../order-changes';
+import {
+	describeOrderEdit,
+	describeOrderScheduleChanges,
+	type OrderChange
+} from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import {
 	foldedSql,
@@ -32,7 +36,7 @@ import {
 	withThisWeek,
 	type Clause
 } from '../query';
-import { filterTimelineForActor } from '../timeline';
+import { canSeeOrderEdits, filterTimelineForActor } from '../timeline';
 import { isRetentionPair, type CashConcept, type PaymentMethod } from './cash';
 import {
 	BALANCE_DUE_SQL,
@@ -1765,14 +1769,32 @@ export async function getOrderTimeline(
 ): Promise<TimelineEntry[] | null> {
 	requireRole(actor, POLICIES.anyLogin);
 	const timeline = await orders.readTimeline<TimelineEntry>(db, id);
-	return null === timeline ? null : filterTimelineForActor(timeline, actor);
+	if (null === timeline || canSeeOrderEdits(actor)) {
+		return timeline;
+	}
+	return filterTimelineForActor(await relabelScheduleEdits(db, id, timeline), actor);
+}
+
+async function relabelScheduleEdits(
+	db: D1Database,
+	orderId: unknown,
+	timeline: TimelineEntry[]
+): Promise<TimelineEntry[]> {
+	const documentId = orderIdSchema.parse(orderId);
+	return Promise.all(
+		timeline.map(async (entry) => {
+			if ('EDITED' !== entry.action) {
+				return entry;
+			}
+			const edit = await orders.readEdit(db, { documentId, eventId: entry.id });
+			const changesSchedule =
+				null !== edit && 0 < describeOrderScheduleChanges(edit.before, edit.after).length;
+			return changesSchedule ? { ...entry, action: 'RESCHEDULED' as const } : entry;
+		})
+	);
 }
 
 const changeInputSchema = z.object({ order: orderIdSchema, event: orderIdSchema });
-
-function canSeeEdits(actor: Actor): boolean {
-	return 0 < filterTimelineForActor([{ action: 'EDITED' }], actor).length;
-}
 
 export async function getOrderChange(
 	db: D1Database,
@@ -1781,10 +1803,17 @@ export async function getOrderChange(
 ): Promise<OrderChange[] | null> {
 	requireRole(actor, POLICIES.anyLogin);
 	const parsed = changeInputSchema.safeParse(input);
-	if (!parsed.success || !canSeeEdits(actor)) {
+	if (!parsed.success) {
 		return null;
 	}
 	const key = { documentId: parsed.data.order, eventId: parsed.data.event };
 	const edit = await orders.readEdit(db, key);
-	return null === edit ? null : describeOrderEdit(edit.before, edit.after);
+	if (null === edit) {
+		return null;
+	}
+	if (canSeeOrderEdits(actor)) {
+		return describeOrderEdit(edit.before, edit.after);
+	}
+	const changes = describeOrderScheduleChanges(edit.before, edit.after);
+	return 0 === changes.length ? null : changes;
 }

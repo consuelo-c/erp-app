@@ -3,9 +3,9 @@ import { hasAnyRole, type Actor } from './actor';
 
 export type TimelineEvent = { action: string };
 
-const STATUS_ACTIONS = ['STATUS_CHANGED', 'STATUS_CORRECTED', 'CANCELLED'];
+const LIMITED_ACTIONS = ['STATUS_CHANGED', 'STATUS_CORRECTED', 'CANCELLED', 'RESCHEDULED'];
 
-function canSeeOrderEdits(actor: Actor): boolean {
+export function canSeeOrderEdits(actor: Actor): boolean {
 	return hasAnyRole(actor, POLICIES.fullTimeline);
 }
 
@@ -13,5 +13,5 @@ export function filterTimelineForActor<T extends TimelineEvent>(events: T[], act
 	if (canSeeOrderEdits(actor)) {
 		return events;
 	}
-	return events.filter((event) => STATUS_ACTIONS.includes(event.action));
+	return events.filter((event) => LIMITED_ACTIONS.includes(event.action));
 }

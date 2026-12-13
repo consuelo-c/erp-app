@@ -67,3 +67,11 @@ test('WAREHOUSE and DRIVER see a status correction', () => {
 		expect(visible.map((event) => event.id)).toEqual([3, 4, 5]);
 	}
 });
+
+test('WAREHOUSE and DRIVER see a reschedule', () => {
+	const rescheduled = [...events, { id: 5, action: 'RESCHEDULED' }];
+	for (const role of ['WAREHOUSE', 'DRIVER'] as const) {
+		const visible = filterTimelineForActor(rescheduled, userWith([role]));
+		expect(visible.map((event) => event.id)).toEqual([3, 4, 5]);
+	}
+});
