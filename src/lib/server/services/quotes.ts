@@ -47,6 +47,7 @@ import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes'
 import { listCatalogProducts, type CatalogProduct } from './products';
 import {
 	getContact,
+	isBannedClient,
 	isAutoDocument,
 	searchClause,
 	toClientCandidate,
@@ -468,6 +469,7 @@ function allowsFor(actor: Actor, quote: Quote): QuoteAllows {
 }
 
 export type QuoteDetail = Quote & {
+	isClientBanned: boolean;
 	inactiveProductIds: number[];
 	allows: QuoteAllows;
 	notes: Note[];
@@ -483,17 +485,18 @@ export async function getQuoteDetail(
 	if (null === quote) {
 		return null;
 	}
-	const [{ results }, notes] = await Promise.all([
+	const [{ results }, notes, isClientBanned] = await Promise.all([
 		db
 			.prepare(
 				'select id from products where active = 0 and id in (select value from json_each(?))'
 			)
 			.bind(JSON.stringify(quote.items.map((item) => item.product_id)))
 			.all<{ id: number }>(),
-		readNotes(db, { subject: 'QUOTE', id: quote.id }, actor)
+		readNotes(db, { subject: 'QUOTE', id: quote.id }, actor),
+		isBannedClient(db, quote.clientId)
 	]);
 	const inactiveProductIds = results.map((row) => row.id);
-	return { ...quote, inactiveProductIds, allows: allowsFor(actor, quote), notes };
+	return { ...quote, isClientBanned, inactiveProductIds, allows: allowsFor(actor, quote), notes };
 }
 
 export type QuoteTimelineEntry = {
@@ -551,6 +554,7 @@ export type QuoteDuplicate = {
 	source: { kind: 'QUOTE' | 'ORDER'; id: number };
 	draft: QuoteDraft;
 	removed: string[];
+	isClientBanned: boolean;
 };
 
 type CatalogPrice = { id: number; name: string; rental_price: number };
@@ -586,10 +590,15 @@ function repriceLines(quote: QuoteDraft, prices: Map<number, CatalogPrice>) {
 export async function freshDraft(
 	db: D1Database,
 	terms: QuoteDraft
-): Promise<Pick<QuoteDuplicate, 'draft' | 'removed'>> {
+): Promise<Pick<QuoteDuplicate, 'draft' | 'removed' | 'isClientBanned'>> {
 	const productIds = terms.items.map((item) => item.product_id);
-	const { items, removed } = repriceLines(terms, await readActivePrices(db, productIds));
-	return { draft: { ...terms, items, discount: copiedDiscount(terms, items) }, removed };
+	const [prices, isClientBanned] = await Promise.all([
+		readActivePrices(db, productIds),
+		isBannedClient(db, terms.clientId)
+	]);
+	const { items, removed } = repriceLines(terms, prices);
+	const draft = { ...terms, items, discount: copiedDiscount(terms, items) };
+	return { draft, removed, isClientBanned };
 }
 
 function copiedDiscount(terms: QuoteDraft, items: OrderItem[]): number {

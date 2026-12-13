@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { dialTimeShape, formatLongDay, toClockTime } from '$lib/datetime';
-import { getExtraHoursRange } from '$lib/payroll';
 import {
 	getSettingInput,
 	holidaysSchema,
@@ -12,6 +11,7 @@ import { POLICIES } from '$lib/roles';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
 import { fieldsRefusal, messageRefusal, type SaveResult } from '../result';
+import { findFreezeLine, isFrozen } from './payroll-freeze';
 
 const OWN_EDITOR_KEYS = [
 	'PAYROLL_HOLIDAYS',
@@ -234,10 +234,6 @@ function toHoliday({ date, label }: Holiday): Holiday {
 	return { date, label };
 }
 
-function isFrozen(date: string, freezeLine: string | null): boolean {
-	return null !== freezeLine && date <= freezeLine;
-}
-
 function frozenMessage(holiday: Holiday): string {
 	return `El ${formatLongDay(holiday.date).toLowerCase()} está en una nómina pagada`;
 }
@@ -267,13 +263,6 @@ async function saveHolidays(db: D1Database, write: HolidaysWrite): Promise<SaveR
 
 async function findHolidays(db: D1Database): Promise<Holiday[]> {
 	return (await readSettings(db, ['PAYROLL_HOLIDAYS'])).PAYROLL_HOLIDAYS;
-}
-
-async function findFreezeLine(db: D1Database): Promise<string | null> {
-	const row = await db
-		.prepare(`select max(period_start) as periodStart from payroll_runs where status = 'PAID'`)
-		.first<{ periodStart: string | null }>();
-	return row?.periodStart ? getExtraHoursRange(row.periodStart).end : null;
 }
 
 export type Help = {

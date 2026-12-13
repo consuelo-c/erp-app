@@ -440,3 +440,15 @@ test('only ADMIN and MANAGER see the team week', async () => {
 	const forbidden = await getTeamWeek(db, {}, ana).catch((caught: unknown) => caught);
 	expect(isHttpError(forbidden, 403)).toBe(true);
 });
+
+test("hours lock under the employee's own PAID runs only, and a run back in DRAFT lifts it", async () => {
+	const other = await hire('2026-07-01');
+	await settle(ana.employeeId, '2026-07-27', 'PAID');
+	const punch = { work_date: TODAY, punch: 'morningIn', ...at('07:00') };
+	expect(await saveOwnPunch(db, punch, ana)).toMatchObject({ ok: false });
+	expect(await saveEmployeePunch(db, { ...punch, employee_id: String(other) }, MANAGER)).toEqual({
+		ok: true
+	});
+	database.prepare("update payroll_runs set status = 'DRAFT'").run();
+	expect(await saveOwnPunch(db, punch, ana)).toEqual({ ok: true });
+});

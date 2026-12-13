@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { addDays, dialTimeShape, getTodaysDate, getWeekStart, toClockTime } from '$lib/datetime';
-import { getExtraHoursRange, type HourConcept } from '$lib/payroll';
+import { type HourConcept } from '$lib/payroll';
 import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { messageRefusal, type SaveResult } from '../result';
 import { countWorkedMinutes, deriveOvertime, HOUR_ROW_SOURCES } from '../overtime';
 import { employmentSchema } from './employees';
+import { findPaidPeriod, findPaidPeriods, type PaidPeriod } from './payroll-freeze';
 import { readSettings, type SettingValues } from './settings';
 
 const PUNCH_COLUMNS = {
@@ -28,7 +29,7 @@ export type TimesheetDay = {
 	isEmployed: boolean;
 };
 
-export type PaidPeriod = { start: string; end: string };
+export type { PaidPeriod };
 
 type Period = z.infer<typeof employmentSchema>[number];
 type HoursEmployee = { id: number; fullName: string; employment: Period[] };
@@ -93,29 +94,6 @@ function isWithinEmployment(employment: Period[], date: string): boolean {
 	return employment.some(
 		(period) => period.start <= date && (null === period.end || date <= period.end)
 	);
-}
-
-async function findPaidPeriods(
-	db: D1Database,
-	employeeId: number,
-	dates: string[]
-): Promise<PaidPeriod[]> {
-	const { results } = await db
-		.prepare(
-			`select period_start as start, period_end as end from payroll_runs
-			where employee_id = ? and status = 'PAID' and period_start between ? and ?`
-		)
-		.bind(employeeId, addDays(dates[0], -4), addDays(dates.at(-1)!, 2))
-		.all<PaidPeriod>();
-	return results;
-}
-
-function findPaidPeriod(periods: PaidPeriod[], workDate: string): PaidPeriod | null {
-	const covers = ({ start }: PaidPeriod) => {
-		const range = getExtraHoursRange(start);
-		return range.start <= workDate && workDate <= range.end;
-	};
-	return periods.find(covers) ?? null;
 }
 
 const SELECT_ROWS = `select id, work_date as workDate, morning_in as morningIn, morning_out as morningOut,

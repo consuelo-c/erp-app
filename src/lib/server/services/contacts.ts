@@ -16,7 +16,7 @@ import { POLICIES } from '$lib/roles';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { containing, foldedSql, paginate, type Clause } from '../query';
+import { containing, foldedSql, IN_IDS_SQL, paginate, type Clause } from '../query';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { readSettings } from './settings';
 
@@ -735,13 +735,21 @@ export function toClientCandidate(contact: Contact): ClientCandidate {
 	return { id, fullName, phone, whatsapp, address1, address2, isBanned: labels.includes(BANNED) };
 }
 
-export async function isBannedClient(
-	db: D1Database,
-	id: number,
-	actor: Actor | null
-): Promise<boolean> {
-	const contact = await getContact(db, id, actor);
-	return contact?.labels.includes(BANNED) ?? false;
+/** Whether a client carries the built-in banned label; the one read every quote and order form warns from. No guard: it serves sibling services' guarded reads. */
+export async function isBannedClient(db: D1Database, id: number): Promise<boolean> {
+	return (await findBannedClients(db, [id])).has(id);
+}
+
+/** The banned ones among `ids`, in one statement. */
+export async function findBannedClients(db: D1Database, ids: number[]): Promise<Set<number>> {
+	const { results } = await db
+		.prepare(
+			`select id from contacts where id ${IN_IDS_SQL}
+			and exists (select 1 from json_each(contacts.labels) where value = ?)`
+		)
+		.bind(JSON.stringify(ids), BANNED)
+		.all<{ id: number }>();
+	return new Set(results.map((row) => row.id));
 }
 
 const CLIENT_TEXT_SQL = foldedSql(

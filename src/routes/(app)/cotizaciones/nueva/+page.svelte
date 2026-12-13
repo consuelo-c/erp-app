@@ -20,7 +20,7 @@
 		options={data.options}
 		quote={null}
 		copy={data.copy}
-		isClientBanned={data.isClientBanned}
+		isClientBanned={data.copy?.isClientBanned}
 		{form}
 	/>
 </Screen>

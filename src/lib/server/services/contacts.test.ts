@@ -621,8 +621,8 @@ test('a client carrying Vetado is found marked, for the formsâ€™ warning under Â
 		{ id: other, isBanned: false },
 		{ id, isBanned: true }
 	]);
-	expect(await isBannedClient(db, id, SALES)).toBe(true);
-	expect(await isBannedClient(db, other, SALES)).toBe(false);
+	expect(await isBannedClient(db, id)).toBe(true);
+	expect(await isBannedClient(db, other)).toBe(false);
 });
 
 test.each([

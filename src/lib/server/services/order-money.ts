@@ -155,6 +155,17 @@ export function billedPaymentMessage(receivableId: number): string {
 	return `El pago va en la cuenta de cobro Nº ${receivableId}.`;
 }
 
+/**
+ * The one rule for an order joining a cuenta de cobro: not cancelled and in no cuenta yet. The SQL
+ * and the function say the same thing; `receivables.ts` (the eligible list, `canJoin`) and
+ * `issueRefusal` all read them, so an order offered on the list can always be billed.
+ */
+export const BILLABLE_ORDER_SQL = `(status <> 'CANCELLED' and receivable_id is null)`;
+
+export function isBillable(order: { status: OrderStatus; receivableId: number | null }): boolean {
+	return 'CANCELLED' !== order.status && null === order.receivableId;
+}
+
 export function issueRefusal(order: {
 	status: OrderStatus;
 	receivableId: number | null;
@@ -162,7 +173,7 @@ export function issueRefusal(order: {
 	if (null !== order.receivableId) {
 		return `Este pedido ya está en la cuenta de cobro Nº ${order.receivableId}.`;
 	}
-	return 'CANCELLED' === order.status ? 'Un pedido cancelado no va en una cuenta de cobro.' : null;
+	return isBillable(order) ? null : 'Un pedido cancelado no va en una cuenta de cobro.';
 }
 
 const NO_LIMIT = { limit: null, overLimitMessage: null } as const;

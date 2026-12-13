@@ -490,3 +490,10 @@ test('the generic settings ignore the Bre-B keys', async () => {
 	expect(values).not.toHaveProperty('BREB_QR');
 	expect(values).not.toHaveProperty('BREB_KEY');
 });
+
+test('a PAID run sent back to DRAFT lifts the festivos freeze for everyone', async () => {
+	await settle('2026-10-05', 'PAID');
+	expect((await getHolidays(db, MANAGER)).freezeLine).toBe('2026-10-09');
+	database.prepare("update payroll_runs set status = 'DRAFT'").run();
+	expect((await getHolidays(db, MANAGER)).freezeLine).toBeNull();
+});

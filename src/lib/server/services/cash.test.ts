@@ -5,6 +5,7 @@ import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES } from '../db/f
 import { updateEmployee } from './employees';
 import { openWeek, recordPayment } from './payroll';
 import {
+	hasCashEnvelope,
 	getCashBook,
 	getMovement,
 	getReceipt,
@@ -1358,4 +1359,16 @@ test('movements in one batch each take their own number, worked out as each is i
 		{ amount: 120000, receipt_number: 1 },
 		{ amount: -45000, receipt_number: 2 }
 	]);
+});
+
+test('hasCashEnvelope: no login or a cash-tab role has it; activeOnly also asks for an active login', () => {
+	const warehouse = JSON.stringify(['WAREHOUSE']);
+	const sales = JSON.stringify(['SALES']);
+	expect(hasCashEnvelope({ roles: null })).toBe(true);
+	expect(hasCashEnvelope({ roles: null }, true)).toBe(false);
+	expect(hasCashEnvelope({ roles: sales, active: 1 })).toBe(true);
+	expect(hasCashEnvelope({ roles: warehouse, active: 1 })).toBe(false);
+	expect(hasCashEnvelope({ roles: sales, active: 0 })).toBe(true);
+	expect(hasCashEnvelope({ roles: sales, active: 0 }, true)).toBe(false);
+	expect(hasCashEnvelope({ roles: sales, active: 1 }, true)).toBe(true);
 });
