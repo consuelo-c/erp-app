@@ -39,12 +39,12 @@ const html = (breB: { qr: string; key: string }, terms = '<p>Términos</p>') =>
 
 test('Bre-B block: QR and llave, last on the page, after the answers and the terms', () => {
 	const body = html({ qr: QR, key: '@consuelo' });
-	expect(body).toContain('Paga con Bre-B');
+	expect(body).toContain('alt="Bre-B"');
 	expect(body).toMatch(new RegExp(`<img class="breb__qr[^"]*" src="${QR}"`));
 	expect(body).toContain('Llave: @consuelo');
 	expect(body).toContain('Copiar');
-	expect(body.indexOf('Paga con Bre-B')).toBeGreaterThan(body.indexOf('Términos'));
-	expect(body.indexOf('Paga con Bre-B')).toBeGreaterThan(body.indexOf('Confirmar cotización'));
+	expect(body.indexOf('alt="Bre-B"')).toBeGreaterThan(body.indexOf('Términos'));
+	expect(body.indexOf('alt="Bre-B"')).toBeGreaterThan(body.indexOf('Confirmar cotización'));
 });
 
 test('Bre-B block: llave without QR shows heading and llave only; no llave, no block', () => {
@@ -52,7 +52,7 @@ test('Bre-B block: llave without QR shows heading and llave only; no llave, no b
 	expect(keyOnly).toContain('Llave: @consuelo');
 	expect(keyOnly).not.toContain('breb__qr');
 	const none = html({ qr: QR, key: '' });
-	expect(none).not.toContain('Paga con Bre-B');
+	expect(none).not.toContain('alt="Bre-B"');
 	expect(none).not.toContain('breb__qr');
 });
 

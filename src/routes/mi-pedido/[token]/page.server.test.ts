@@ -312,12 +312,12 @@ test.each([
 		const body = withoutComments(
 			render(Page, { props: { data: await open(token) } as never }).body
 		);
-		expect(body.includes('Paga con Bre-B')).toBe(hasKey);
+		expect(body.includes('alt="Bre-B"')).toBe(hasKey);
 		expect(body.includes(`src="${QR}"`)).toBe(hasQr);
 		expect(body.includes('Llave: @consuelo')).toBe(hasKey);
 		if (hasKey) {
-			expect(body.lastIndexOf('Paga con Bre-B')).toBeGreaterThan(body.lastIndexOf('Totales'));
-			expect(body.indexOf('Paga con Bre-B')).toBeGreaterThan(body.lastIndexOf('</ul>') - 1);
+			expect(body.lastIndexOf('alt="Bre-B"')).toBeGreaterThan(body.lastIndexOf('Totales'));
+			expect(body.indexOf('alt="Bre-B"')).toBeGreaterThan(body.lastIndexOf('</ul>') - 1);
 		}
 	}
 });

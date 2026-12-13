@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import AccordionMenu from './AccordionMenu.svelte';
 import ActionMenu from './ActionMenu.svelte';
+import BreBBlock from './BreBBlock.svelte';
 import Button from './Button.svelte';
 import Choice from './Choice.svelte';
 import Field from './Field.svelte';
@@ -328,4 +329,20 @@ test('Select and Textarea carry aria-invalid, which outlines them in red', () =>
 	expect(select.body).toContain('aria-invalid="true"');
 	const area = render(Textarea, { props: { 'aria-invalid': true } });
 	expect(area.body).toContain('aria-invalid="true"');
+});
+
+test('BreBBlock: logo instead of the word, key and «Copiar» in one row, before the QR', () => {
+	const { body } = render(BreBBlock, {
+		props: { qr: 'data:image/png;base64,AAAA', llave: '@consuelo' }
+	});
+	expect(body).toMatch(/<img[^>]*src="[^"]*bre-b-logo\.svg"[^>]*alt="Bre-B"/);
+	expect(body).not.toContain('Paga con Bre-B');
+	const row = body.match(/<div class="breb__row[^"]*">(.*?)<\/div>/s)?.[1] ?? '';
+	expect(row).toContain('Llave: @consuelo');
+	expect(row).toMatch(/<button[^>]*type="button"[^>]*>[\s\S]*Copiar/);
+	expect(body.indexOf('breb__row')).toBeLessThan(body.indexOf('breb__qr'));
+});
+
+test('BreBBlock renders nothing without a llave', () => {
+	expect(render(BreBBlock, { props: { qr: 'x', llave: '' } }).body).not.toContain('breb');
 });
