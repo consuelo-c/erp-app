@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import ActionMenu from '$lib/components/ActionMenu.svelte';
@@ -438,14 +439,13 @@
 		<form id="annul" method="POST" action="?/anularPago" use:enhance={closeAnnul}>
 			<input type="hidden" name="id" value={draft.runId} />
 			<Field label="Motivo" id="annul-reason" error={form?.annulMessage}>
-				<textarea
-					class="payroll__reason"
+				<Textarea
 					id="annul-reason"
 					name="reason"
-					rows="3"
 					aria-invalid={form?.annulMessage ? 'true' : undefined}
 					required
-					bind:value={annulReason}></textarea>
+					bind:value={annulReason}
+				/>
 			</Field>
 		</form>
 		{#snippet actions()}
@@ -460,19 +460,6 @@
 {/if}
 
 <style>
-	.payroll__reason {
-		box-sizing: border-box;
-		width: 100%;
-		padding: var(--space-6) var(--space-7);
-		margin: 0;
-		font: var(--type-input);
-		color: var(--text-body);
-		resize: vertical;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
 	.payroll__selector {
 		margin-bottom: var(--section-gap);
 	}

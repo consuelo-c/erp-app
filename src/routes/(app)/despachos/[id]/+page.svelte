@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -218,14 +219,13 @@
 		<form id="advance" method="POST" action="?/avanzar" use:enhance={closeOnSuccess}>
 			<input type="hidden" name="status" value={nextStatus} />
 			<Field label="Nota (opcional)" id="advance-note" error={form?.advanceMessage}>
-				<textarea
-					class="note-input"
+				<Textarea
 					id="advance-note"
 					name="notes"
-					rows="3"
 					placeholder="Ej. Recibió el celador. Cobré $20.000"
 					aria-invalid={form?.advanceMessage ? 'true' : undefined}
-					bind:value={note}></textarea>
+					bind:value={note}
+				/>
 			</Field>
 		</form>
 		{#snippet actions()}
@@ -248,23 +248,5 @@
 		display: block;
 		margin-bottom: var(--space-1);
 		font-size: var(--text-base);
-	}
-
-	.note-input {
-		box-sizing: border-box;
-		width: 100%;
-		padding: var(--space-6) var(--space-7);
-		margin: 0;
-		font: var(--type-input);
-		color: var(--text-body);
-		resize: vertical;
-		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
-	.note-input:focus-visible {
-		border-color: var(--border-strong);
 	}
 </style>

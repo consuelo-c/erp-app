@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import Button from '$lib/components/Button.svelte';
@@ -87,14 +88,13 @@
 
 {#snippet noteField(id: string, message: string | undefined)}
 	<Field label="Nota" {id} error={message}>
-		<textarea
-			class="notes__input"
+		<Textarea
 			{id}
 			name="text"
-			rows="4"
 			aria-invalid={message ? 'true' : undefined}
 			required
-			bind:value={text}></textarea>
+			bind:value={text}
+		/>
 	</Field>
 {/snippet}
 
@@ -173,23 +173,5 @@
 	.notes__change:disabled {
 		color: var(--text-secondary);
 		cursor: not-allowed;
-	}
-
-	.notes__input {
-		box-sizing: border-box;
-		width: 100%;
-		padding: var(--space-6) var(--space-7);
-		margin: 0;
-		font: var(--type-input);
-		color: var(--text-body);
-		resize: vertical;
-		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
-	.notes__input:focus-visible {
-		border-color: var(--border-strong);
 	}
 </style>

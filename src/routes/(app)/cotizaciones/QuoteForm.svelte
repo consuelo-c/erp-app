@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -356,22 +357,16 @@
 			id="observations"
 			hint="Las ve el cliente en su enlace y en la impresión."
 		>
-			<textarea
-				class="notes"
+			<Textarea
 				id="observations"
-				rows="3"
 				placeholder="Ej. Precios incluyen montaje y desmontaje"
-				bind:value={draft.observations}></textarea>
+				bind:value={draft.observations}
+			/>
 		</Field>
 
 		{#if null === quote}
 			<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
-				<textarea
-					class="notes"
-					id="note"
-					rows="3"
-					placeholder="Ej. Pidió precio especial"
-					bind:value={note}></textarea>
+				<Textarea id="note" placeholder="Ej. Pidió precio especial" bind:value={note} />
 			</Field>
 		{/if}
 	</div>
@@ -446,24 +441,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
-	}
-
-	.notes {
-		box-sizing: border-box;
-		width: 100%;
-		padding: var(--space-6) var(--space-7);
-		margin: 0;
-		font: var(--type-input);
-		color: var(--text-body);
-		resize: vertical;
-		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
-	.notes:focus-visible {
-		border-color: var(--border-strong);
 	}
 
 	@container (width >= 1280px) {

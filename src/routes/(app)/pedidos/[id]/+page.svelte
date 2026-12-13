@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { afterNavigate, replaceState } from '$app/navigation';
@@ -237,15 +238,14 @@
 			use:enhance={closeOnSuccess(() => (isCancelOpen = false))}
 		>
 			<Field label="Motivo" id="cancel-reason" error={form?.cancelMessage}>
-				<textarea
-					class="reason"
+				<Textarea
 					id="cancel-reason"
 					name="reason"
-					rows="3"
 					placeholder="Ej. El cliente aplazó el evento"
 					aria-invalid={form?.cancelMessage ? 'true' : undefined}
 					required
-					bind:value={reason}></textarea>
+					bind:value={reason}
+				/>
 			</Field>
 		</form>
 		{#snippet actions()}
@@ -283,23 +283,5 @@
 		background: var(--text-body);
 		border-radius: var(--radius-input);
 		box-shadow: var(--shadow-dialog);
-	}
-
-	.reason {
-		box-sizing: border-box;
-		width: 100%;
-		padding: var(--space-6) var(--space-7);
-		margin: 0;
-		font: var(--type-input);
-		color: var(--text-body);
-		resize: vertical;
-		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
-	.reason:focus-visible {
-		border-color: var(--border-strong);
 	}
 </style>

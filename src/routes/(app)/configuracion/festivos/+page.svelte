@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import { enhance } from '$app/forms';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
@@ -400,14 +401,13 @@
 				id="override-reason"
 				hint="Queda en el historial de cambios, no en el festivo."
 			>
-				<textarea
-					class="holidays__reason"
+				<Textarea
 					id="override-reason"
 					name="reason"
-					rows="3"
 					placeholder="Escribe por qué cambias esta fecha"
 					required
-					bind:value={reason}></textarea>
+					bind:value={reason}
+				/>
 			</Field>
 			<Button type="submit" name="remove" value="true" variant="secondary" size="sm" inline>
 				Quitar festivo
@@ -540,23 +540,5 @@
 
 	.holidays__group {
 		margin-top: var(--space-12);
-	}
-
-	.holidays__reason {
-		box-sizing: border-box;
-		width: 100%;
-		padding: var(--space-6) var(--space-7);
-		margin: 0;
-		font: var(--type-input);
-		color: var(--text-body);
-		resize: vertical;
-		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
-	.holidays__reason:focus-visible {
-		border-color: var(--border-strong);
 	}
 </style>

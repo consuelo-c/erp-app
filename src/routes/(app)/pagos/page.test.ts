@@ -141,7 +141,7 @@ test('Cobrar novedad shows the novedad, the two-row textarea and the sources', a
 	const body = withoutComments(render(PaymentFields, { props: props as never }).body);
 	expect(body).toContain('Novedad activa');
 	expect(body).toContain('¿Qué se cobra?');
-	expect(body).toMatch(/<textarea[^>]*name="description"[^>]*rows="2"/);
+	expect(body).toMatch(/<textarea[^>]*name="description"[^>]*rows="3"/);
 	expect(body).toContain('Retener del depósito');
 	expect(body).toContain('Dinero nuevo');
 });

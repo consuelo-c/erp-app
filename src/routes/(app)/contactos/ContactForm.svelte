@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import Badge from '$lib/components/Badge.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Field from '$lib/components/Field.svelte';
@@ -237,12 +238,12 @@
 	</Field>
 	{#if null === contact}
 		<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
-			<textarea
+			<Textarea
 				id="note"
 				name="note"
-				rows="3"
 				placeholder="Ej. Llamar después de las 2:00 p.m."
-				value={value('note', null)}></textarea>
+				value={value('note', null)}
+			/>
 		</Field>
 	{/if}
 
@@ -297,35 +298,21 @@
 		}
 	}
 
-	textarea,
 	.locked {
 		box-sizing: border-box;
+		display: flex;
+		gap: var(--space-5);
+		align-items: flex-start;
 		width: 100%;
+		min-height: 48px;
 		padding: var(--space-6) var(--space-7);
 		margin: 0;
 		font: var(--type-input);
 		color: var(--text-body);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
-	}
-
-	textarea {
-		resize: vertical;
-		outline: none;
-		background: var(--surface-card);
-	}
-
-	textarea:focus-visible {
-		border-color: var(--border-strong);
-	}
-
-	.locked {
-		display: flex;
-		gap: var(--space-5);
-		align-items: flex-start;
-		min-height: 48px;
 		white-space: pre-line;
 		background: var(--surface-subtle);
+		border: var(--border-w) solid var(--border-default);
+		border-radius: var(--radius-input);
 	}
 
 	.locked > span {

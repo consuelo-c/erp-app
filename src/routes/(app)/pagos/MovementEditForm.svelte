@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Choice from '$lib/components/Choice.svelte';
@@ -152,13 +153,13 @@
 				hint="Se guarda como nota del movimiento."
 				error={errorOf('reason')}
 			>
-				<textarea
+				<Textarea
 					id="reason"
 					name="reason"
-					rows="3"
 					placeholder="Ej. El valor se digitó sin ceros"
 					required
-					aria-invalid={undefined !== errorOf('reason')}></textarea>
+					aria-invalid={undefined !== errorOf('reason')}
+				/>
 			</Field>
 		</div>
 

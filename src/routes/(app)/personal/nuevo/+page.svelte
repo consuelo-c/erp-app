@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Textarea from '$lib/components/Textarea.svelte';
 	import { resolve } from '$app/paths';
 	import Badge from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -143,12 +144,12 @@
 				<Input id="start" name="start" type="date" value={value('start') || data.today} required />
 			</Field>
 			<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
-				<textarea
+				<Textarea
 					id="note"
 					name="note"
-					rows="3"
 					placeholder="Ej. Pide permiso los viernes en la tarde"
-					value={value('note')}></textarea>
+					value={value('note')}
+				/>
 			</Field>
 		{/snippet}
 	</EmployeeForm>
