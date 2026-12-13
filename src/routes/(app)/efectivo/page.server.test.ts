@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, MANAGER } from '$lib/server/db/fixture';
+import { recordCount } from '$lib/server/services/cash-handovers';
 import { deactivateLogin } from '$lib/server/services/logins';
 import { load } from './+page.server';
 import Page from './+page.svelte';
@@ -431,4 +432,19 @@ test('the entrega and the cuadre forms are novalidate, banner first, with their 
 	expect(count).toMatch(FORM_IS_NOVALIDATE);
 	expect(count).toMatch(BANNER_FIRST);
 	expect(count).toMatch(/<input[^>]*id="counted"[^>]*aria-invalid="true"/);
+});
+
+test('the entrega form load brings the giver’s latest cuadre, and none when they have none', async () => {
+	await collect(driver, '100.000');
+	const load = async () =>
+		loadForm({
+			locals: { user: MANAGER },
+			platform: { env: { DB: db } },
+			url: new URL('http://localhost/efectivo/entrega')
+		} as never);
+	expect(await load()).toMatchObject({ countLines: {} });
+	await recordCount(db, { employee_id: String(driver.employeeId), counted: '100.000' }, MANAGER);
+	expect(Object.values(((await load()) as { countLines: object }).countLines)).toEqual([
+		{ name: 'Carlos Ospina', date: TODAY, sequence: expect.any(Number) }
+	]);
 });

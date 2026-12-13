@@ -160,7 +160,7 @@ export function getWeekStart(date: string): string {
 	return addDays(date, -daysSinceMonday);
 }
 
-function formatDayAndMonth(date: string): string {
+export function formatDayAndMonth(date: string): string {
 	const [, month, day] = date.split('-');
 	return `${Number(day)} ${MONTH_NAMES[Number(month) - 1].slice(0, 3)}`;
 }

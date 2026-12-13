@@ -15,6 +15,7 @@
 	import { formatInteger, formatReceiptNumber } from '$lib/format';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import { bankAccountField } from '$lib/orders';
+	import CountLineNotice from '../CountLineNotice.svelte';
 	import type { ActionData, PageData } from './$types';
 
 	type Props = {
@@ -31,6 +32,8 @@
 
 	let typedMethod = $state<string | null>(null);
 	const method = $derived(typedMethod ?? movement.method);
+	/* svelte-ignore state_referenced_locally */
+	let movementDate = $state(movement.movementDate);
 
 	const errors = createFormErrors(() => form);
 	provideFormErrors(errors);
@@ -154,13 +157,21 @@
 						name="movement_date"
 						type="date"
 						max={data.today}
-						value={movement.movementDate}
+						bind:value={movementDate}
 						required
 						disabled={undefined !== locked.movement_date}
 						aria-invalid={undefined !== errorOf('movement_date')}
 					/>
 				</Field>
 			</div>
+
+			{#if 'CASH' === method && undefined === locked.movement_date}
+				<CountLineNotice
+					line={data.countLine}
+					date={movementDate}
+					recordedSequence={data.recordedSequence}
+				/>
+			{/if}
 
 			<Field
 				label="Motivo"

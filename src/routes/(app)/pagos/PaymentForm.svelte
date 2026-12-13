@@ -131,6 +131,7 @@
 					options={data.options}
 					today={data.today}
 					hasCashTab={data.hasCashTab}
+					countLine={data.countLine}
 					activeIncidents={data.activeIncidents}
 					errorOf={errors.of}
 					bind:isBlocked

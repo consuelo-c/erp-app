@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
+import { recordCount } from '$lib/server/services/cash-handovers';
 import { reportIncident } from '$lib/server/services/incidents';
 import { openWeek, saveDraft } from '$lib/server/services/payroll';
 import type { OrderStatus } from '$lib/server/services/orders';
@@ -135,6 +136,7 @@ test('Cobrar novedad shows the novedad, the two-row textarea and the sources', a
 		options: data.options,
 		today: data.today,
 		hasCashTab: true,
+		countLine: null,
 		errorOf: () => undefined,
 		activeIncidents: data.activeIncidents
 	};
@@ -413,5 +415,23 @@ test('a liquidación whose Neto changed is refused with the form’s message, wr
 	});
 	expect(database.prepare('select count(*) as count from cash_movements').get()).toEqual({
 		count: 0
+	});
+});
+
+test('the order form load brings the actor’s latest cuadre for the date warning', async () => {
+	const driver = await fixture.employee({ roles: ['DRIVER'], full_name: 'Carlos Ospina' });
+	const id = await newOrder('OUT_FOR_DELIVERY');
+	const before = await load(eventOf(id, { user: driver }) as never);
+	expect(before).toMatchObject({ countLine: null });
+	await fixture.paymentAs(id, driver, {
+		concept: 'INSTALLMENT',
+		payment_method: 'CASH',
+		amount: '100.000',
+		movement_date: getTodaysDate()
+	});
+	await recordCount(db, { employee_id: String(driver.employeeId), counted: '100.000' }, MANAGER);
+	const after = await load(eventOf(id, { user: driver }) as never);
+	expect(after).toMatchObject({
+		countLine: { name: 'Carlos Ospina', date: getTodaysDate() }
 	});
 });
