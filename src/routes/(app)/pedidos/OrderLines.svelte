@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { useErrorClearing } from '$lib/form-errors.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
@@ -39,6 +40,16 @@
 		original = null,
 		field = 'order_items'
 	}: Props = $props();
+
+	const clear = useErrorClearing();
+	let lineCount = untrack(() => lines.length);
+
+	$effect(() => {
+		if (lines.length !== lineCount) {
+			lineCount = lines.length;
+			untrack(() => clear(errorOf(field)));
+		}
+	});
 
 	const showsAvailability = $derived(undefined !== availability);
 	const subtotal = $derived(lineTotals.reduce((sum, total) => sum + total, 0));
@@ -277,6 +288,7 @@
 							id="line-{line.productId}-name"
 							data-name={line.productId}
 							aria-invalid={undefined !== errorOf(`${field}.${index}.name`)}
+							oninput={() => clear(errorOf(`${field}.${index}.name`))}
 							bind:value={line.name}
 						/>
 					</div>
@@ -289,6 +301,7 @@
 							data-qty={line.productId}
 							inputmode="numeric"
 							aria-invalid={undefined !== errorOf(`${field}.${index}.qty`)}
+							oninput={() => clear(errorOf(`${field}.${index}.qty`))}
 							bind:value={line.qty}
 						/>
 					</div>
@@ -298,6 +311,7 @@
 							id="line-{line.productId}-price"
 							inputmode="numeric"
 							aria-invalid={undefined !== errorOf(`${field}.${index}.unit_price`)}
+							oninput={() => clear(errorOf(`${field}.${index}.unit_price`))}
 							bind:value={line.unitPrice}
 						/>
 					</div>
@@ -355,6 +369,7 @@
 								placeholder={OTHER_PRODUCT}
 								aria-label="Nombre del producto"
 								aria-invalid={undefined !== errorOf(`${field}.${index}.name`)}
+								oninput={() => clear(errorOf(`${field}.${index}.name`))}
 								bind:value={line.name}
 							/>
 							<span class="meta">Se cobra una vez</span>
@@ -372,6 +387,7 @@
 							inputmode="numeric"
 							aria-label="Cantidad de {line.name}"
 							aria-invalid={undefined !== errorOf(`${field}.${index}.qty`)}
+							oninput={() => clear(errorOf(`${field}.${index}.qty`))}
 							bind:value={line.qty}
 						/>
 					</td>
@@ -381,6 +397,7 @@
 							inputmode="numeric"
 							aria-label="Precio a cobrar de {line.name}"
 							aria-invalid={undefined !== errorOf(`${field}.${index}.unit_price`)}
+							oninput={() => clear(errorOf(`${field}.${index}.unit_price`))}
 							bind:value={line.unitPrice}
 						/>
 					</td>

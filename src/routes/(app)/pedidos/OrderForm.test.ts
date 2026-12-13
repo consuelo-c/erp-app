@@ -1,6 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import OrderForm from './OrderForm.svelte';
+import { withoutComments } from '$lib/test-html';
 
 const options = {
 	products: [],
@@ -54,4 +55,56 @@ test('«Dirección de entrega» shows the Google Maps pin, in a new tab, only on
 		/href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=Cra\+43A\+%2318-95"/
 	);
 	expect(body).toContain(PIN);
+});
+
+const CHECK = 'Revisa los campos marcados en rojo antes de guardar.';
+
+function renderRefused(errors: Record<string, string>, message = CHECK): string {
+	const form = { message, errors };
+	return withoutComments(render(OrderForm, { props: { options, order: null, form } }).body);
+}
+
+test('the browser validates nothing: the form is novalidate', () => {
+	const body = render(OrderForm, { props: { options, order: null, form: null } }).body;
+	expect(body).toMatch(/<form[^>]*\snovalidate/);
+});
+
+test('a refusal puts the banner first in the form, before any field', () => {
+	const body = renderRefused({ event_date: 'Escoge la fecha del evento' });
+	expect(body).toMatch(
+		/<form[^>]*>\s*<div[^>]*data-form-banner[^>]*>\s*<div class="notice notice--error[^"]*"[^>]*>Revisa los campos/
+	);
+});
+
+test('no refusal, no banner', () => {
+	const body = withoutComments(
+		render(OrderForm, { props: { options, order: null, form: null } }).body
+	);
+	expect(body).not.toContain('data-form-banner');
+});
+
+test('a wrong field is outlined with its message, a franja select and a clock field too', () => {
+	const body = renderRefused({
+		event_date: 'Escoge la fecha del evento',
+		'delivery_attributes.time': 'Escoge la franja: mañana o tarde'
+	});
+	expect(body).toMatch(/<input[^>]*id="event-date"[^>]*aria-invalid="true"/);
+	expect(body).toContain('Escoge la fecha del evento</p>');
+	expect(body).toMatch(/<select[^>]*id="delivery-franja"[^>]*aria-invalid="true"/);
+	expect(body).toContain('Escoge la franja: mañana o tarde</p>');
+	expect(body).not.toMatch(/<input[^>]*id="pickup-date"[^>]*aria-invalid="true"/);
+});
+
+test('the full clock outlines its fields and shows the message', () => {
+	const full = { ...options, hasFullClock: true };
+	const form = { message: CHECK, errors: { 'delivery_attributes.time': 'Escribe la hora' } };
+	const body = withoutComments(
+		render(OrderForm, { props: { options: full, order: null, form } }).body
+	);
+	expect(body).toMatch(/<input[^>]*name="delivery-hour"[^>]*aria-invalid="true"/);
+	expect(body).toContain('Escribe la hora</p>');
+});
+
+test('a message not tied to a field still gets its banner', () => {
+	expect(renderRefused({}, 'Sin conexión')).toMatch(/data-form-banner[^>]*>[\s\S]*Sin conexión/);
 });

@@ -1,6 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import QuoteForm from './QuoteForm.svelte';
+import { withoutComments } from '$lib/test-html';
 
 const options = { products: [], validUntil: '2026-12-15', validityDays: 7 };
 const AFTER = 'Si es el mismo cliente, ábrelo y edítalo en vez de crear otro.';
@@ -45,4 +46,35 @@ test('«Lugar del evento» shows the Google Maps pin, in a new tab, only once it
 		/href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=Hacienda\+Fizebad"/
 	);
 	expect(body).toContain(PIN);
+});
+
+const CHECK = 'Revisa los campos marcados en rojo antes de guardar.';
+
+function renderRefused(errors: Record<string, string>, message = CHECK): string {
+	const form = { message, errors };
+	return withoutComments(render(QuoteForm, { props: { options, quote: null, form } }).body);
+}
+
+test('the browser validates nothing: the form is novalidate, so its required controls raise no browser popup', () => {
+	const body = render(QuoteForm, { props: { options, quote: null, form: null } }).body;
+	expect(body).toMatch(/<form[^>]*\snovalidate/);
+	expect(body).toMatch(/<input[^>]*id="event-date"[^>]*required/);
+});
+
+test('a refusal puts the banner first in the form, before any field', () => {
+	const body = renderRefused({ event_date: 'Escoge la fecha del evento' });
+	expect(body).toMatch(
+		/<form[^>]*>\s*<div[^>]*data-form-banner[^>]*>\s*<div class="notice notice--error[^"]*"[^>]*>Revisa los campos/
+	);
+});
+
+test('a wrong field is outlined with its message, and the transport chips as a group', () => {
+	const body = renderRefused({
+		valid_until: 'Escoge hasta cuándo es válida',
+		transported_by: 'Escoge quién transporta'
+	});
+	expect(body).toMatch(/<input[^>]*id="valid-until"[^>]*aria-invalid="true"/);
+	expect(body).toContain('Escoge hasta cuándo es válida</p>');
+	expect(body).toMatch(/<fieldset[^>]*class="choice[^"]*choice--invalid/);
+	expect(body).toContain('Escoge quién transporta</p>');
 });

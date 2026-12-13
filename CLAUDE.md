@@ -49,6 +49,7 @@ Where things live and which helper to reuse. What a screen or service does is re
 - `src/lib/*.ts` — pure, outside `server/` so forms recalculate as they're typed:
   - `payment-offer.ts` — the one policy of payments: `paymentOffer` (what an actor may record on an order in its state, or why not), `checkPosted` (a posted payment against that offer), `receivablePaymentOffer`, `payrollPaymentOffer`, `splitCollected`, `PAYMENT_MODES`
   - `datetime.ts` — every Bogotá date and time: `getTodaysDate`, formatting, Monday-to-Sunday week and month arithmetic, the typed a.m./p.m. clock
+  - `form-errors.svelte.ts` — the one way forms show a refusal: `createFormErrors(() => form)` (`of`, `banner`, local clearing), `provideFormErrors`, `FormBanner` first in a `novalidate` form, `withBannerScroll` wrapping `use:enhance`; `Field`, `Choice` and `ClockField` clear their own error on edit
   - `phone.ts` — `normalizePhone`, the only normalizer, on save; `formatPhone`
   - `format.ts` — pesos, numbers, receipt numbers, `formatPesosInWords`; `fold`, accents and case off, for every search
   - `labels.ts` — every enum value's Spanish label

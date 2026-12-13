@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { clearOnEdit } from '$lib/form-errors.svelte';
 
 	interface Props {
 		label: string;
@@ -10,9 +11,11 @@
 	}
 
 	let { label, id, hint, error, children }: Props = $props();
+
+	const edit = clearOnEdit(() => error);
 </script>
 
-<div class="field">
+<div class={['field', error && 'field--invalid']} oninput={edit} onchange={edit}>
 	<label class="field__label" for={id}>{label}</label>
 	{@render children()}
 	{#if error}
@@ -30,6 +33,10 @@
 	.field {
 		flex: 1;
 		min-width: 0;
+	}
+
+	.field--invalid :global(:is(.input, .select, .textarea)) {
+		border-color: var(--error-fg);
 	}
 
 	.field__label {

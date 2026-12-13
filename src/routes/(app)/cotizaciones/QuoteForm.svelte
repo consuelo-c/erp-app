@@ -9,10 +9,12 @@
 	import Field from '$lib/components/Field.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { addDays, formatDayRange } from '$lib/datetime';
 	import { TRANSPORTED_BY_LABELS } from '$lib/labels';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { mapsHref } from '$lib/maps';
 	import { parseQuantity } from '$lib/payroll';
 	import {
@@ -107,7 +109,9 @@
 	let transportedBy = $state(fields.transportedBy);
 	let note = $state('');
 
-	const errorOf = (path: string): string | undefined => form?.errors[path];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 
 	const isTransportPending = $derived('' === draft.transport.trim());
 	const rentalDayCount = $derived(parseQuantity(draft.rentalDays) || 0);
@@ -173,21 +177,19 @@
 	id={FORM_ID}
 	class="quote"
 	method="POST"
+	novalidate
 	aria-busy={isSaving}
 	oninput={refreshAvailability}
-	use:enhance={() => {
+	use:enhance={withBannerScroll(() => {
 		isSaving = true;
 		return async ({ update }) => {
 			await update({ reset: false });
 			isSaving = false;
 		};
-	}}
+	})}
 >
+	<FormBanner message={errors.banner} />
 	<input type="hidden" name="quote" value={payload} />
-
-	{#if form}
-		<div class="quote__notice"><Notice tone="error">{form.message}</Notice></div>
-	{/if}
 
 	{#if copy}
 		{@const id = String(copy.source.id)}
@@ -311,6 +313,7 @@
 
 		<Choice
 			legend="Quién transporta"
+			error={errorOf('transported_by')}
 			hint="La empresa entrega y recoge en el evento. El cliente recoge y devuelve en la bodega."
 		>
 			{#each TRANSPORTED_BY as option (option)}
@@ -409,7 +412,8 @@
 		min-width: 0;
 	}
 
-	.quote__notice {
+	.quote__notice,
+	.quote > :global([data-form-banner]) {
 		margin-bottom: calc(-1 * var(--space-4));
 	}
 
@@ -451,7 +455,8 @@
 			align-items: start;
 		}
 
-		.quote__notice {
+		.quote__notice,
+		.quote > :global([data-form-banner]) {
 			grid-column: 1 / -1;
 			margin-bottom: 0;
 		}
