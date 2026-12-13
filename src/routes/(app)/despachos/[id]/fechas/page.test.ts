@@ -146,3 +146,39 @@ test('saving without a change fails with «No cambiaste nada»', async () => {
 	const result = await post(id, UNCHANGED);
 	expect(result).toMatchObject({ status: 400, data: { message: 'No cambiaste nada' } });
 });
+
+test('a save that leaves a product short stays on the form and shows the warning', async () => {
+	const client = await fixture.contact({ full_name: 'Luz Marina Restrepo' });
+	const product = await fixture.product({ name: 'Silla Tiffany dorada', total_quantity: '100' });
+	const base = {
+		client_id: client,
+		event_date: '2026-08-15',
+		rental_days: 2,
+		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
+		pickup_attributes: { method: 'COMPANY_PICKUP', time: '09:30', ...address },
+		order_items: [{ product_id: product, qty: 80, unit_price: 2500 }]
+	};
+	await fixture.order({ ...base, delivery_date: '2026-08-14', pickup_date: '2026-08-16' });
+	const second = await fixture.order({
+		...base,
+		delivery_date: '2026-09-14',
+		pickup_date: '2026-09-16'
+	});
+	const result = await post(second, {
+		delivery_date: '2026-08-14',
+		delivery_hour: '2',
+		delivery_minute: '00',
+		delivery_period: 'pm',
+		pickup_date: '2026-09-16',
+		pickup_hour: '9',
+		pickup_minute: '30',
+		pickup_period: 'am'
+	});
+	expect(result).toMatchObject({ warning: expect.stringContaining('Faltan') });
+	const body = withoutComments(
+		render(Page, {
+			props: { data: await load(eventOf(second) as never), form: result } as never
+		}).body
+	);
+	expect(body).toContain('Faltan');
+});

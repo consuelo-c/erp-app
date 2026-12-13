@@ -11,6 +11,8 @@ import {
 	isIncidentReportable,
 	isLegalTransition,
 	isEditableStatus,
+	isTripLocked,
+	settleTripTime,
 	nextOperationalStatus,
 	formatRemisiones,
 	splitIntoColumnPages,
@@ -449,4 +451,78 @@ test('sortLinesByName orders lines by product name in Spanish, ignoring accents 
 		'Sillas Adultos'
 	]);
 	expect(lines[0].name).toBe('Sillas Adultos');
+});
+
+const LOCKED_DELIVERY_FOR_SALES = ['OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP', 'COMPLETED'];
+
+test.each(['SALES', 'DRIVER'] as const)(
+	'%s: the delivery locks from En ruta de entrega, the pickup at Completado',
+	(role) => {
+		const locked = (trip: 'delivery' | 'pickup') =>
+			ORDER_STATUSES.filter((status) => isTripLocked(trip, status, [role]));
+		expect(locked('delivery')).toEqual([...LOCKED_DELIVERY_FOR_SALES, 'CANCELLED']);
+		expect(locked('pickup')).toEqual(['COMPLETED', 'CANCELLED']);
+	}
+);
+
+test.each(['ADMIN', 'MANAGER'] as const)('%s: either trip locks only when cancelled', (role) => {
+	for (const trip of ['delivery', 'pickup'] as const) {
+		expect(ORDER_STATUSES.filter((status) => isTripLocked(trip, status, [role]))).toEqual([
+			'CANCELLED'
+		]);
+	}
+});
+
+const FRESH = { date: '2026-08-14', was: null };
+const MARKED = { date: '2026-08-14', was: { time: '10:30', date: '2026-08-14', isMarked: true } };
+
+test('a Driver always marks the time; a time is always required', () => {
+	expect(settleTripTime({ roles: ['DRIVER'], time: '09:10', ...FRESH })).toEqual({
+		time: '09:10',
+		isMarked: true
+	});
+	expect(settleTripTime({ roles: ['DRIVER'], time: '08:00', ...FRESH })).toEqual({
+		time: '08:00',
+		isMarked: true
+	});
+	expect(settleTripTime({ roles: ['DRIVER'], time: null, ...FRESH })).toEqual({
+		message: 'Escribe la hora'
+	});
+});
+
+test.each(['ADMIN', 'MANAGER'] as const)('%s marks an exact time; a franja clears it', (role) => {
+	expect(settleTripTime({ roles: [role], time: '11:15', ...MARKED })).toEqual({
+		time: '11:15',
+		isMarked: true
+	});
+	expect(settleTripTime({ roles: [role], time: '14:00', ...MARKED })).toEqual({
+		time: '14:00',
+		isMarked: false
+	});
+	expect(settleTripTime({ roles: [role], time: null, ...FRESH })).toEqual({
+		message: 'Escribe la hora'
+	});
+});
+
+test('Sales picks a franja, never marks, and keeps a marked time only on the same date', () => {
+	const franja = 'Escoge la franja: mañana o tarde';
+	expect(settleTripTime({ roles: ['SALES'], time: '08:00', ...FRESH })).toEqual({
+		time: '08:00',
+		isMarked: false
+	});
+	expect(settleTripTime({ roles: ['SALES'], time: '09:00', ...FRESH })).toEqual({
+		message: franja
+	});
+	expect(settleTripTime({ roles: ['SALES'], time: null, ...FRESH })).toEqual({ message: franja });
+	expect(settleTripTime({ roles: ['SALES'], time: '10:30', ...MARKED })).toEqual({
+		time: '10:30',
+		isMarked: true
+	});
+	expect(settleTripTime({ roles: ['SALES'], time: '14:00', ...MARKED })).toHaveProperty('message');
+	expect(
+		settleTripTime({ roles: ['SALES'], time: '10:30', ...MARKED, date: '2026-08-17' })
+	).toEqual({ message: franja });
+	expect(
+		settleTripTime({ roles: ['SALES'], time: '14:00', ...MARKED, date: '2026-08-17' })
+	).toEqual({ time: '14:00', isMarked: false });
 });

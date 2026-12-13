@@ -11,7 +11,14 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { FRANJA_LABELS, FRANJAS, franjaOfTime, franjaTime, type Franja } from '$lib/franja';
+	import {
+		FRANJA_LABELS,
+		FRANJAS,
+		franjaOfTime,
+		franjaTime,
+		readTripTime,
+		type Franja
+	} from '$lib/franja';
 	import {
 		addDays,
 		formatClockTime,
@@ -74,6 +81,7 @@
 		conversion?: QuoteConversion | null;
 		billing?: Billing | null;
 		isClientBanned?: boolean;
+		locks?: { delivery: boolean; pickup: boolean };
 		form:
 			| { message: string; errors: Record<string, string>; shortages?: Shortage[] }
 			| null
@@ -87,6 +95,7 @@
 		conversion = null,
 		billing = null,
 		isClientBanned = false,
+		locks = { delivery: false, pickup: false },
 		form
 	}: Props = $props();
 
@@ -283,7 +292,11 @@
 		franja: Franja | '';
 		marked: boolean;
 		saved: string | null;
+		isLocked: boolean;
 	}): string | null {
+		if (trip.isLocked) {
+			return trip.saved;
+		}
 		if (options.hasFullClock) {
 			return typedClockTime(trip.dial);
 		}
@@ -351,6 +364,7 @@
 					dial: deliveryTime,
 					franja: deliveryFranja,
 					marked: isDeliveryMarked,
+					isLocked: locks.delivery,
 					saved: order?.delivery.time ?? null
 				}),
 				address_1: delivery.address1,
@@ -363,6 +377,7 @@
 					dial: pickupTime,
 					franja: pickupFranja,
 					marked: isPickupMarked,
+					isLocked: locks.pickup,
 					saved: order?.pickup.time ?? null
 				}),
 				address_1: pickupAddress.address1,
@@ -588,17 +603,24 @@
 						<Input
 							id="delivery-date"
 							type="date"
-							disabled={null !== original}
+							disabled={null !== original || locks.delivery}
 							aria-invalid={undefined !== errorOf('delivery_date')}
 							bind:value={deliveryDate}
 							oninput={() => (isDeliveryDateTyped = true)}
 						/>
 					</Field>
-					{#if options.hasFullClock}
+					{#if locks.delivery}
+						<Field label="Hora" id="delivery-locked-time">
+							<Input
+								id="delivery-locked-time"
+								value={readTripTime(order!.delivery).text}
+								readonly
+							/>
+						</Field>
+					{:else if options.hasFullClock}
 						<ClockField
 							legend="Hora"
 							prefix="delivery-"
-							optional
 							placeholder={null}
 							error={errorOf('delivery_attributes.time')}
 							bind:hour={deliveryTime.hour}
@@ -681,16 +703,20 @@
 						<Input
 							id="pickup-date"
 							type="date"
+							disabled={locks.pickup}
 							aria-invalid={undefined !== errorOf('pickup_date')}
 							bind:value={pickupDate}
 							oninput={() => (isPickupDateTyped = true)}
 						/>
 					</Field>
-					{#if options.hasFullClock}
+					{#if locks.pickup}
+						<Field label="Hora" id="pickup-locked-time">
+							<Input id="pickup-locked-time" value={readTripTime(order!.pickup).text} readonly />
+						</Field>
+					{:else if options.hasFullClock}
 						<ClockField
 							legend="Hora"
 							prefix="pickup-"
-							optional
 							placeholder={null}
 							error={errorOf('pickup_attributes.time')}
 							bind:hour={pickupTime.hour}

@@ -480,7 +480,7 @@ test("an offset of the payment's movement on an order reopens the cuenta's balan
 test('deposits and carrier payments stay out of the balance and the payments', async () => {
 	const carrier = await fixture.contact({ labels: ['TRANSPORTER'] });
 	const delivery = {
-		time: null,
+		time: '08:00',
 		address_1: ADDRESS,
 		method: 'EXTERNAL_CARRIER',
 		carrier_id: carrier
@@ -879,7 +879,7 @@ function readMovement(id: number) {
 }
 
 async function repriced(orderId: number, total: number) {
-	const trip = { time: null, address_1: ADDRESS };
+	const trip = { time: '08:00', address_1: ADDRESS };
 	const result = await updateOrder(
 		db,
 		{

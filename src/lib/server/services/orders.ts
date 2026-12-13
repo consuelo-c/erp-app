@@ -12,6 +12,8 @@ import {
 	incidentRefusal,
 	isCancelledOnItsWay,
 	isEditableStatus,
+	isTripLocked,
+	settleTripTime,
 	isLegalTransition,
 	isOtherProduct,
 	isOrderInflow,
@@ -23,7 +25,6 @@ import {
 } from '$lib/orders';
 import { ORDER_STATUS_LABELS } from '$lib/labels';
 import { transportedByOf } from '$lib/quotes';
-import { franjaOfTime } from '$lib/franja';
 import { hasCashTab, holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate, type Row } from '../audit';
@@ -122,6 +123,8 @@ function isExternalCarrier(method: string): boolean {
 	return 'EXTERNAL_CARRIER' === method;
 }
 
+const PICKUP_BEFORE_DELIVERY = 'La entrega no puede ser después de la recogida';
+
 const idSchema = z.number().int().positive();
 const pesosSchema = z.number().int().min(0);
 const textSchema = z.string().min(1);
@@ -213,7 +216,7 @@ const orderInputSchema = z
 		note: z.string().optional()
 	})
 	.refine((order) => order.delivery_date <= order.pickup_date, {
-		message: 'La entrega no puede ser después de la recogida',
+		message: PICKUP_BEFORE_DELIVERY,
 		path: ['delivery_date']
 	});
 
@@ -392,9 +395,6 @@ function ownColumns(order: OrderInput, resolved: OwnResolved): OwnColumns {
 	};
 }
 
-const FRANJA_MESSAGE = 'Escoge la franja: mañana o tarde';
-const DRIVER_TIME_MESSAGE = 'La hora la puso el conductor; solo cambia si cambias la fecha';
-
 type TimeBasis = { actor: Actor; before: Order | null };
 
 function creation(actor: Actor): TimeBasis {
@@ -403,55 +403,58 @@ function creation(actor: Actor): TimeBasis {
 
 type TripTime = Pick<Trip, 'time' | 'driver_set'>;
 
-type Slot = {
-	time: string | null;
-	date: string;
-	was: { time: string | null; date: string; isMarked: boolean } | null;
-};
+type TripKindName = 'delivery' | 'pickup';
 
-function slotOf(trip: TripInput, date: string, was: { trip: Trip; date: string } | null): Slot {
-	const before = null === was ? null : { ...was, time: was.trip.time };
-	const isMarked = true === was?.trip.driver_set;
-	return { time: trip.time, date, was: before && { ...before, isMarked } };
+function keptTrip(
+	kind: TripKindName,
+	{ order, before }: { order: OrderInput; before: Order }
+): TripTime | Refusal {
+	if (order[`${kind}_date`] !== before[`${kind}Date`]) {
+		return messageRefusal(TRIP_LOCKED[kind], `${kind}_date`);
+	}
+	const { time, driver_set: marked } = before[kind];
+	if (time !== order[`${kind}_attributes`].time) {
+		return refusal(`${kind}_attributes.time`, TRIP_LOCKED[kind]);
+	}
+	return withMark(time, true === marked);
 }
 
-function isTimeLocked({ date, was }: Slot): boolean {
-	return null !== was && was.isMarked && was.date === date;
+function withMark(time: string | null, isMarked: boolean): TripTime {
+	return isMarked ? { time, driver_set: true } : { time };
 }
 
-function settleSlot(isFullClock: boolean, slot: Slot): TripTime | string {
-	const mark = true === slot.was?.isMarked ? ({ driver_set: true } as const) : {};
-	if (isFullClock) {
-		return { time: slot.time, ...mark };
+function settleTrip(
+	kind: TripKindName,
+	order: OrderInput,
+	{ actor, before }: TimeBasis
+): TripTime | Refusal {
+	if (null !== before && isTripLocked(kind, before.status, actor.roles)) {
+		return keptTrip(kind, { order, before });
 	}
-	if (isTimeLocked(slot)) {
-		return slot.time === slot.was?.time ? { time: slot.time, ...mark } : DRIVER_TIME_MESSAGE;
+	const was = null === before ? null : { time: before[kind].time, date: before[`${kind}Date`] };
+	const isMarked = true === before?.[kind].driver_set;
+	const settled = settleTripTime({
+		roles: actor.roles,
+		time: order[`${kind}_attributes`].time,
+		date: order[`${kind}_date`],
+		was: null === was ? null : { ...was, isMarked }
+	});
+	if ('message' in settled) {
+		return refusal(`${kind}_attributes.time`, settled.message);
 	}
-	return null === franjaOfTime(slot.time) ? FRANJA_MESSAGE : { time: slot.time };
+	return withMark(settled.time, settled.isMarked);
 }
 
 function settleTrips(
 	order: OrderInput,
-	{ actor, before }: TimeBasis
+	basis: TimeBasis
 ): { delivery: TripTime; pickup: TripTime } | Refusal {
-	const isFullClock = holdsAnyRole(actor.roles, POLICIES.fullClockTimes);
-	const delivery = null === before ? null : { trip: before.delivery, date: before.deliveryDate };
-	const pickup = null === before ? null : { trip: before.pickup, date: before.pickupDate };
-	const deliveryTime = settleSlot(
-		isFullClock,
-		slotOf(order.delivery_attributes, order.delivery_date, delivery)
-	);
-	if ('string' === typeof deliveryTime) {
-		return refusal('delivery_attributes.time', deliveryTime);
+	const delivery = settleTrip('delivery', order, basis);
+	if ('ok' in delivery) {
+		return delivery;
 	}
-	const pickupTime = settleSlot(
-		isFullClock,
-		slotOf(order.pickup_attributes, order.pickup_date, pickup)
-	);
-	if ('string' === typeof pickupTime) {
-		return refusal('pickup_attributes.time', pickupTime);
-	}
-	return { delivery: deliveryTime, pickup: pickupTime };
+	const pickup = settleTrip('pickup', order, basis);
+	return 'ok' in pickup ? pickup : { delivery, pickup };
 }
 
 async function resolveTrips(
@@ -977,26 +980,20 @@ async function applyTransition(
 	return { ok: true, id: transition.id };
 }
 
-const DELIVERY_RESCHEDULABLE: readonly OrderStatus[] = ['CONFIRMED', 'PICKED'];
-
-const PICKUP_RESCHEDULABLE: readonly OrderStatus[] = [
-	...DELIVERY_RESCHEDULABLE,
-	'OUT_FOR_DELIVERY',
-	'DELIVERED',
-	'OUT_FOR_PICKUP'
-];
-
 const NO_TRIPS_LEFT = 'Ya no hay viajes por programar.';
 
-export function reschedulableTrips(status: OrderStatus): { delivery: boolean; pickup: boolean } {
+export function reschedulableTrips(
+	status: OrderStatus,
+	roles: readonly Role[]
+): { delivery: boolean; pickup: boolean } {
 	return {
-		delivery: DELIVERY_RESCHEDULABLE.includes(status),
-		pickup: PICKUP_RESCHEDULABLE.includes(status)
+		delivery: !isTripLocked('delivery', status, roles),
+		pickup: !isTripLocked('pickup', status, roles)
 	};
 }
 
-function rescheduleStateRefusal(status: OrderStatus): string | null {
-	const trips = reschedulableTrips(status);
+function rescheduleStateRefusal(status: OrderStatus, roles: readonly Role[]): string | null {
+	const trips = reschedulableTrips(status, roles);
 	return trips.delivery || trips.pickup ? null : NO_TRIPS_LEFT;
 }
 
@@ -1018,8 +1015,8 @@ type Reschedule = z.infer<typeof rescheduleSchema>;
 type TripChange = { date: string; trip: Trip };
 
 function tripChange(
-	kind: 'delivery' | 'pickup',
-	{ order, input }: { order: Order; input: Reschedule }
+	kind: TripKindName,
+	{ order, input, actor }: { order: Order; input: Reschedule; actor: Actor }
 ): TripChange | Refusal | null {
 	const was = { date: order[`${kind}Date`], trip: order[kind] };
 	const typedTime = input[`${kind}_time`];
@@ -1028,13 +1025,24 @@ function tripChange(
 	if (date === was.date && time === was.trip.time) {
 		return null;
 	}
-	if (!reschedulableTrips(order.status)[kind]) {
+	if (isTripLocked(kind, order.status, actor.roles)) {
 		return messageRefusal(TRIP_LOCKED[kind], `${kind}_date`);
 	}
-	if (null === time) {
-		return refusal(`${kind}_time`, 'Escribe la hora');
+	const isMarked = true === was.trip.driver_set;
+	const settled = settleTripTime({
+		roles: actor.roles,
+		time,
+		date,
+		was: { time: was.trip.time, date: was.date, isMarked }
+	});
+	if ('message' in settled) {
+		return refusal(`${kind}_time`, settled.message);
 	}
-	return { date, trip: { ...was.trip, time, driver_set: true } };
+	const trip = { ...was.trip, ...withMark(settled.time, settled.isMarked) };
+	if (!settled.isMarked) {
+		delete trip.driver_set;
+	}
+	return { date, trip };
 }
 
 function tripColumns(kind: 'delivery' | 'pickup', { date, trip }: TripChange): Row {
@@ -1042,14 +1050,24 @@ function tripColumns(kind: 'delivery' | 'pickup', { date, trip }: TripChange): R
 	return { [`${kind}_date`]: date, [`${kind}_attributes`]: JSON.stringify(schema.parse(trip)) };
 }
 
-function rescheduleColumns(order: Order, input: Reschedule): { columns: Row } | Refusal {
+function rescheduleColumns(
+	order: Order,
+	input: Reschedule,
+	actor: Actor
+): { columns: Row } | Refusal {
 	const changes = [
-		{ kind: 'delivery', change: tripChange('delivery', { order, input }) },
-		{ kind: 'pickup', change: tripChange('pickup', { order, input }) }
+		{ kind: 'delivery', change: tripChange('delivery', { order, input, actor }) },
+		{ kind: 'pickup', change: tripChange('pickup', { order, input, actor }) }
 	] as const;
 	const refused = changes.find(({ change }) => null !== change && 'ok' in change);
 	if (undefined !== refused) {
 		return refused.change as Refusal;
+	}
+	const [delivery, pickup] = changes.map(({ change }) => change as TripChange | null);
+	const deliveryDate = delivery?.date ?? order.deliveryDate;
+	const pickupDate = pickup?.date ?? order.pickupDate;
+	if (deliveryDate > pickupDate) {
+		return refusal('pickup_date', PICKUP_BEFORE_DELIVERY);
 	}
 	const columns = changes.flatMap(({ kind, change }) =>
 		null === change ? [] : [tripColumns(kind, change as TripChange)]
@@ -1073,7 +1091,7 @@ export async function rescheduleTrips(
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	const changed = rescheduleColumns(toOrder(row), parsed.data);
+	const changed = rescheduleColumns(toOrder(row), parsed.data, actor);
 	if ('ok' in changed) {
 		return changed;
 	}
@@ -2162,7 +2180,11 @@ function paymentStateReason(order: OrderDetail): string {
 export function getDespachosAllows(order: OrderDetail, actor: Actor): DespachosAllows {
 	return {
 		status: finishedRefusal(order.status),
-		reschedule: refusedFor(actor, POLICIES.reschedulesTrips, rescheduleStateRefusal(order.status)),
+		reschedule: refusedFor(
+			actor,
+			POLICIES.reschedulesTrips,
+			rescheduleStateRefusal(order.status, actor.roles)
+		),
 		payment: despachosPaymentRefusal(order, actor),
 		collect: collectRefusal(order, actor),
 		refund: refundRefusal(order, actor),

@@ -815,7 +815,7 @@ test('a marked trip is read-only for Ventas; changing its date clears the mark a
 	expect(pickupOf(id)).not.toHaveProperty('driver_set');
 });
 
-test('Gerente and Admin save any clock time and leave the mark as it was', async () => {
+test('Gerente and Admin save any clock time: an exact time marks it, a franja clears the mark', async () => {
 	const id = await create();
 	markPickup(id, '10:30');
 	const pickup = { pickup_attributes: { ...order1043.pickup_attributes, time: '11:15' } };
@@ -826,7 +826,11 @@ test('Gerente and Admin save any clock time and leave the mark as it was', async
 	const delivered = { delivery_attributes: { ...order1043.delivery_attributes, time: '07:20' } };
 	expect(await saveAs(MANAGER, id, { ...delivered, ...pickup })).toMatchObject({ ok: true });
 	const row = database.prepare('select delivery_attributes as a from orders where id = ?').get(id);
-	expect(JSON.parse(String(row?.a))).not.toHaveProperty('driver_set');
+	expect(JSON.parse(String(row?.a))).toMatchObject({ time: '07:20', driver_set: true });
+	const franja = { pickup_attributes: { ...order1043.pickup_attributes, time: '14:00' } };
+	expect(await saveAs(MANAGER, id, { ...delivered, ...franja })).toMatchObject({ ok: true });
+	expect(pickupOf(id)).toMatchObject({ time: '14:00' });
+	expect(pickupOf(id)).not.toHaveProperty('driver_set');
 });
 
 test('an order saves overbooked and on a holiday, all at once', async () => {
@@ -961,7 +965,7 @@ test('an illegal transition fails for every role, and writes nothing', async () 
 });
 
 test('a client pickup and return goes picked → delivered → completed', async () => {
-	const atWarehouse = { ...address, time: null };
+	const atWarehouse = { ...address, time: '08:00' };
 	const id = await create({
 		...order1043,
 		delivery_attributes: { ...atWarehouse, method: 'CLIENT_PICKUP' },
@@ -1021,7 +1025,12 @@ test('a pickup transition adds its note as a nota; a blank note adds none', asyn
 test('SALES marks DELIVERED on an external carrier order', async () => {
 	const id = await create({
 		...order1043,
-		delivery_attributes: { ...address, method: 'EXTERNAL_CARRIER', time: null, carrier_id: WILSON },
+		delivery_attributes: {
+			...address,
+			method: 'EXTERNAL_CARRIER',
+			time: '08:00',
+			carrier_id: WILSON
+		},
 		status: 'OUT_FOR_DELIVERY'
 	});
 	expect(await advanceOrder(db, { id, status: 'DELIVERED', notes: '' }, SALES)).toEqual({
@@ -3271,11 +3280,13 @@ test("converting carries the quote's percentage and works its pesos out from the
 
 test('«Cotizar de nuevo» reads who transports from the delivery method: a client pickup is the client', async () => {
 	const pickedUp = await create({
-		delivery_attributes: { ...address, method: 'CLIENT_PICKUP' },
-		pickup_attributes: { ...address, method: 'COMPANY_PICKUP' }
+		delivery_attributes: { ...address, time: '08:00', method: 'CLIENT_PICKUP' },
+		pickup_attributes: { ...address, time: '08:00', method: 'COMPANY_PICKUP' }
 	});
 	expect((await getOrderRequote(db, pickedUp, SALES))?.draft.transportedBy).toBe('CLIENT');
-	const mixed = await create({ pickup_attributes: { ...address, method: 'CLIENT_RETURN' } });
+	const mixed = await create({
+		pickup_attributes: { ...address, time: '08:00', method: 'CLIENT_RETURN' }
+	});
 	expect((await getOrderRequote(db, mixed, SALES))?.draft.transportedBy).toBe('COMPANY');
 });
 
@@ -3524,12 +3535,16 @@ test('the detail lists what is short while CONFIRMED or PICKED, and nothing afte
 	expect((await detail(second)).shortages).toEqual([]);
 });
 
-test('a date change alone marks the trip, and Gerente marks it too', async () => {
+test('a Driver marks any time; Gerente marks an exact time and a franja leaves it unmarked', async () => {
 	const id = await create();
-	await rescheduleTrips(db, { id, delivery_date: '2026-08-13', delivery_time: '14:00' }, MANAGER);
+	await rescheduleTrips(db, { id, delivery_date: '2026-08-13', delivery_time: '14:00' }, DRIVER);
 	const trips = tripsOf(id);
 	expect(trips.deliveryDate).toBe('2026-08-13');
 	expect(trips.delivery).toMatchObject({ time: '14:00', driver_set: true });
+	await rescheduleTrips(db, { id, delivery_time: '08:00' }, MANAGER);
+	expect(tripsOf(id).delivery).not.toHaveProperty('driver_set');
+	await rescheduleTrips(db, { id, delivery_time: '09:30' }, MANAGER);
+	expect(tripsOf(id).delivery).toMatchObject({ time: '09:30', driver_set: true });
 	expect(trips.pickupDate).toBe('2026-08-16');
 });
 
@@ -3592,6 +3607,65 @@ test.each([
 		);
 	}
 );
+
+test.each([
+	['MANAGER', MANAGER, 'COMPLETED', true],
+	['ADMIN', ADMIN, 'OUT_FOR_PICKUP', true],
+	['MANAGER', MANAGER, 'CANCELLED', false]
+] satisfies [string, Actor, OrderStatus, boolean][])(
+	'%s moves either trip of a %s order: %s',
+	async (...[, actor, status, isOpen]) => {
+		const id = await create({ status });
+		const moved = { id, delivery_date: '2026-08-13', pickup_date: '2026-08-17' };
+		const result = await rescheduleTrips(db, { ...moved, delivery_time: '09:00' }, actor);
+		expect(result.ok).toBe(isOpen);
+	}
+);
+
+test('a pickup before the delivery is refused in both forms', async () => {
+	const id = await create();
+	expect(
+		await rescheduleTrips(db, { id, pickup_date: '2026-08-12', pickup_time: '09:00' }, DRIVER)
+	).toMatchObject({ ok: false, errors: { pickup_date: expect.any(String) } });
+	expect(
+		await rescheduleTrips(db, { id, delivery_date: '2026-08-20', delivery_time: '09:00' }, ADMIN)
+	).toMatchObject({ ok: false, errors: { pickup_date: expect.any(String) } });
+	expect(await saveAs(SALES, id, { delivery_date: '2026-08-20' })).toMatchObject({ ok: false });
+});
+
+test('Ventas edits a trip of an order en route only on the pickup; the delivery stays as it was', async () => {
+	const id = await create({ status: 'OUT_FOR_DELIVERY' });
+	const delivery = { ...order1043.delivery_attributes, time: '08:00' };
+	expect(await saveAs(SALES, id, { delivery_date: '2026-08-13' })).toMatchObject({
+		ok: false,
+		errors: { delivery_date: DELIVERY_LOCKED }
+	});
+	expect(await saveAs(SALES, id, { delivery_attributes: delivery })).toMatchObject({
+		ok: false,
+		errors: { 'delivery_attributes.time': DELIVERY_LOCKED }
+	});
+	const pickup = {
+		pickup_date: '2026-08-17',
+		pickup_attributes: { ...order1043.pickup_attributes, time: '14:00' }
+	};
+	expect(await saveAs(SALES, id, pickup)).toMatchObject({ ok: true });
+	expect(tripsOf(id).pickupDate).toBe('2026-08-17');
+	expect(await saveAs(MANAGER, id, { delivery_date: '2026-08-13' })).toMatchObject({ ok: true });
+	expect(tripsOf(id).deliveryDate).toBe('2026-08-13');
+});
+
+test('a Driver marks even a franja time; a save without a time is refused in Editar for every role', async () => {
+	const id = await create();
+	await rescheduleTrips(db, { id, pickup_date: '2026-08-17', pickup_time: '14:00' }, DRIVER);
+	expect(tripsOf(id).pickup).toMatchObject({ time: '14:00', driver_set: true });
+	const noTime = { pickup_attributes: { ...order1043.pickup_attributes, time: null } };
+	for (const actor of [SALES, MANAGER, ADMIN]) {
+		expect(await saveAs(actor, id, noTime)).toMatchObject({
+			ok: false,
+			errors: { 'pickup_attributes.time': expect.any(String) }
+		});
+	}
+});
 
 test('only Driver, Gerente and Admin reschedule', async () => {
 	const id = await create();
