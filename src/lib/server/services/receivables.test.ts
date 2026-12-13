@@ -1045,7 +1045,7 @@ test("a payment takes the entry's checks, and a cuenta that exists", async () =>
 	expect(await recordReceivablePayment(db, typedPayment(99), MANAGER)).toMatchObject({ ok: false });
 });
 
-test('a payment needs its «Fecha», never after today in Bogotá', async () => {
+test('a payment needs its «Fecha»; only a Manager or Admin may date it after today in Bogotá', async () => {
 	const { id } = await billedPair();
 	const undated = typedPayment(id, { movement_date: '' });
 	expect(await recordReceivablePayment(db, undated, MANAGER)).toMatchObject({
@@ -1053,11 +1053,12 @@ test('a payment needs its «Fecha», never after today in Bogotá', async () => 
 		errors: { movement_date: 'Escribe la fecha' }
 	});
 	const tomorrow = typedPayment(id, { movement_date: '2026-11-02' });
-	expect(await recordReceivablePayment(db, tomorrow, MANAGER)).toMatchObject({
+	expect(await recordReceivablePayment(db, tomorrow, SALES)).toMatchObject({
 		ok: false,
 		errors: { movement_date: 'La fecha no puede ser futura' }
 	});
 	expect(movementsOf(id)).toEqual([]);
+	expect(await recordReceivablePayment(db, tomorrow, MANAGER)).toMatchObject({ ok: true });
 });
 
 test('SALES, MANAGER and ADMIN record a payment on a cuenta; WAREHOUSE and DRIVER get a 403', async () => {

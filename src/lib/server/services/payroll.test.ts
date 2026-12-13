@@ -448,7 +448,7 @@ test("a transfer keeps a copy of the account, pre-filled from the employee's", a
 	const transfer = { payment_method: 'TRANSFER', bank_account: '' };
 	expect(await recordPayment(db, { ...formOf(draft, WEEK), ...transfer }, MANAGER)).toMatchObject({
 		ok: false,
-		errors: { bank_account: 'Escribe la cuenta a la que se transfiere' }
+		errors: { bank_account: 'Escribe la cuenta de destino' }
 	});
 	expect(runRow()).toBeUndefined();
 	const otherAccount = { payment_method: 'TRANSFER', bank_account: 'Nequi 300 123 4567' };
@@ -465,9 +465,9 @@ test('with «Otro», recording fails without «¿Cuál medio de pago?», which l
 	const other = { payment_method: 'OTHER', bank_account: 'ignorada' };
 	expect(await recordPayment(db, { ...formOf(draft, WEEK), ...other }, MANAGER)).toMatchObject({
 		ok: false,
-		errors: { payment_method_other: 'Escribe cuál medio de pago se usó' }
+		errors: { other_method: 'Escribe el medio de pago' }
 	});
-	const described = { ...other, payment_method_other: 'Nequi' };
+	const described = { ...other, other_method: 'Nequi' };
 	expect(await recordPayment(db, { ...formOf(draft, WEEK), ...described }, MANAGER)).toEqual({
 		ok: true
 	});

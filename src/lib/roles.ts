@@ -41,7 +41,8 @@ export const POLICIES = {
 	reports: ['ADMIN', 'MANAGER'],
 	subrental: ['ADMIN', 'MANAGER', 'SALES'],
 	productsToReady: ['ADMIN', 'MANAGER', 'SALES', 'WAREHOUSE', 'DRIVER'],
-	cashBookLink: ['ADMIN', 'MANAGER']
+	cashBookLink: ['ADMIN', 'MANAGER'],
+	postsFutureCash: ['ADMIN', 'MANAGER']
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Policy = keyof typeof POLICIES;

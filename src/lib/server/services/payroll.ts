@@ -13,7 +13,7 @@ import {
 } from '../query';
 import { documentSearchClause, searchClause } from './contacts';
 import { auditedInsert, auditedUpdate, type Row } from '../audit';
-import { invalid, messageRefusal, type SaveResult } from '../result';
+import { fieldsRefusal, invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 import {
 	deriveOvertime,
 	HOUR_ROW_SOURCES,
@@ -33,10 +33,10 @@ import {
 	type QuantityConcept
 } from '$lib/payroll';
 import {
+	checkCashEntry,
+	linkedOutflowStatements,
 	readMovementAttributes,
-	movementStatements,
 	PAYMENT_METHODS,
-	type Movement,
 	type PaymentMethod
 } from './cash';
 import { getEmployee, listEmployees, type Employee } from './employees';
@@ -654,17 +654,9 @@ const paymentSchema = z
 		...draftShape,
 		payment_method: z.enum(PAYMENT_METHODS, 'Escoge el medio de pago'),
 		bank_account: descriptionSchema,
-		payment_method_other: descriptionSchema
+		other_method: descriptionSchema
 	})
-	.refine(OTHER_DESCRIBED.check, OTHER_DESCRIBED.params)
-	.refine((form) => 'TRANSFER' !== form.payment_method || null !== form.bank_account, {
-		path: ['bank_account'],
-		message: 'Escribe la cuenta a la que se transfiere'
-	})
-	.refine((form) => 'OTHER' !== form.payment_method || null !== form.payment_method_other, {
-		path: ['payment_method_other'],
-		message: 'Escribe cuál medio de pago se usó'
-	});
+	.refine(OTHER_DESCRIBED.check, OTHER_DESCRIBED.params);
 type PaymentForm = z.infer<typeof paymentSchema> & SaveForm;
 
 function readForm(form: SaveForm): Entries {
@@ -714,20 +706,51 @@ export async function recordPayment(
 		return invalid(parsed.error);
 	}
 	const form = parsed.data as PaymentForm;
+	const refused = checkCashEntry(actor, 'PAYROLL', entryOf(form));
+	if (null !== refused) {
+		return paymentRefusal(refused);
+	}
 	const saved = await writeDraft(db, form, actor);
 	if (!saved.ok) {
 		return saved;
 	}
 	const row = (await findRun(db, form.employee_id, form.period_start))!;
-	await db.batch(payStatements(db, actor, { form, row }));
+	const statements = payStatements(db, actor, { form, row });
+	if (!Array.isArray(statements)) {
+		return paymentRefusal(statements);
+	}
+	await db.batch(statements);
 	return { ok: true };
+}
+
+function entryOf(form: PaymentForm) {
+	return {
+		payment_method: form.payment_method,
+		other_method: form.other_method ?? undefined,
+		bank_account: form.bank_account ?? undefined,
+		movement_date: form.payment_date
+	};
+}
+
+function paymentRefusal(refused: Refusal): Refusal {
+	const { movement_date: date, ...errors } = refused.errors;
+	return fieldsRefusal(undefined === date ? errors : { ...errors, payment_date: date });
 }
 
 function payStatements(
 	db: D1Database,
 	actor: Actor,
 	{ form, row }: { form: PaymentForm; row: RunRow }
-) {
+): Refusal | D1PreparedStatement[] {
+	const movement = linkedOutflowStatements(db, actor, {
+		form: entryOf(form),
+		concept: 'PAYROLL',
+		entity: { type: 'PAYROLL_RUN', id: row.id },
+		amount: Number(row.net_pay)
+	});
+	if (!Array.isArray(movement)) {
+		return movement;
+	}
 	const paid = auditedUpdate(db, {
 		table: 'payroll_runs',
 		entityType: 'PAYROLL_RUN',
@@ -737,27 +760,7 @@ function payStatements(
 		changes: { status: 'PAID' },
 		action: 'PAID'
 	});
-	return [...paid, ...movementStatements(db, actor, toMovement(form, row))];
-}
-
-function toMovement(form: PaymentForm, row: RunRow): Movement {
-	return {
-		concept: 'PAYROLL',
-		payment_method: form.payment_method,
-		amount: -Number(row.net_pay),
-		movement_date: String(row.payment_date),
-		entity_type: 'PAYROLL_RUN',
-		entity_id: row.id,
-		attributes: toMovementAttributes(form)
-	};
-}
-
-function toMovementAttributes(form: PaymentForm): Movement['attributes'] {
-	const attributes = {
-		bank_account: 'TRANSFER' === form.payment_method ? form.bank_account : null,
-		other_method: 'OTHER' === form.payment_method ? form.payment_method_other : null
-	};
-	return Object.fromEntries(Object.entries(attributes).filter(([, value]) => null !== value));
+	return [...paid, ...movement];
 }
 
 async function writeDraft(db: D1Database, form: SaveForm, actor: Actor): Promise<SaveResult> {

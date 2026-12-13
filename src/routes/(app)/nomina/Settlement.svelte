@@ -120,7 +120,7 @@
 	const methods = Object.entries(PAYMENT_METHOD_LABELS);
 	const methodLabel = $derived(
 		'OTHER' === method
-			? enteredText('payment_method_other', '') || PAYMENT_METHOD_LABELS.OTHER
+			? enteredText('other_method', '') || PAYMENT_METHOD_LABELS.OTHER
 			: PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS]
 	);
 	const employeeName = $derived(
@@ -416,16 +416,12 @@
 								/>
 							</Field>
 						{:else if 'OTHER' === method}
-							<Field
-								label="¿Cuál medio de pago?"
-								id="payment_method_other"
-								error={errorOf('payment_method_other')}
-							>
+							<Field label="¿Cuál medio de pago?" id="other_method" error={errorOf('other_method')}>
 								<Input
-									id="payment_method_other"
-									name="payment_method_other"
-									value={typed('payment_method_other', '')}
-									aria-invalid={undefined !== errorOf('payment_method_other')}
+									id="other_method"
+									name="other_method"
+									value={typed('other_method', '')}
+									aria-invalid={undefined !== errorOf('other_method')}
 								/>
 							</Field>
 						{/if}

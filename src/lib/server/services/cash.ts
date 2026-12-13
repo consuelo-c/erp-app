@@ -151,20 +151,27 @@ function partyShape(isInflow: boolean) {
 }
 
 const DATE_MESSAGE = 'Escribe la fecha';
-const typedDateSchema = z
-	.string(DATE_MESSAGE)
-	.pipe(z.iso.date(DATE_MESSAGE))
-	.refine((date) => date <= getTodaysDate(), 'La fecha no puede ser futura');
 
-const entryBase = z.object({
-	payment_method: z.enum(PAYMENT_METHODS, 'Escoge el método'),
-	other_method: optionalText,
-	bank_account: optionalText,
-	movement_date: typedDateSchema,
-	notes: optionalText
-});
+/** The one date rule of a cash entry: only a Manager or Admin may post a future «Fecha». */
+function typedDateSchema(actor: Actor) {
+	const isFutureAllowed = hasAnyRole(actor, POLICIES.postsFutureCash);
+	return z
+		.string(DATE_MESSAGE)
+		.pipe(z.iso.date(DATE_MESSAGE))
+		.refine((date) => isFutureAllowed || date <= getTodaysDate(), 'La fecha no puede ser futura');
+}
 
-type EntryForm = z.infer<typeof entryBase>;
+function entryBase(actor: Actor) {
+	return z.object({
+		payment_method: z.enum(PAYMENT_METHODS, 'Escoge el método'),
+		other_method: optionalText,
+		bank_account: optionalText,
+		movement_date: typedDateSchema(actor),
+		notes: optionalText
+	});
+}
+
+type EntryForm = z.infer<ReturnType<typeof entryBase>>;
 
 function checkMethod<T extends z.ZodType<EntryForm>>(isAccountRequired: boolean, schema: T): T {
 	return schema
@@ -221,31 +228,33 @@ const paidBySchema = z.preprocess(
 	z.coerce.number().int().positive().optional()
 );
 
-const inflowSchema = checkMethod(
-	false,
-	entryBase.extend({
-		concept: z.literal('OTHER_INCOME', CONCEPT_MESSAGE).default('OTHER_INCOME'),
-		...partyShape(true),
-		amount: amountSchema,
-		paid_by_employee_id: paidBySchema
-	})
-).refine((form) => undefined === form.paid_by_employee_id, {
-	path: ['paid_by_employee_id'],
-	message: PAID_BY_MESSAGE
-});
+const inflowSchema = (actor: Actor) =>
+	checkMethod(
+		false,
+		entryBase(actor).extend({
+			concept: z.literal('OTHER_INCOME', CONCEPT_MESSAGE).default('OTHER_INCOME'),
+			...partyShape(true),
+			amount: amountSchema,
+			paid_by_employee_id: paidBySchema
+		})
+	).refine((form) => undefined === form.paid_by_employee_id, {
+		path: ['paid_by_employee_id'],
+		message: PAID_BY_MESSAGE
+	});
 
-const outflowSchema = checkMethod(
-	true,
-	entryBase.extend({
-		concept: z.enum(EXPENSE_CONCEPTS, CONCEPT_MESSAGE).default('OTHER_EXPENSE'),
-		...partyShape(false),
-		amount: amountSchema,
-		paid_by_employee_id: paidBySchema
-	})
-).refine((form) => undefined === form.paid_by_employee_id || 'CASH' === form.payment_method, {
-	path: ['paid_by_employee_id'],
-	message: PAID_BY_MESSAGE
-});
+const outflowSchema = (actor: Actor) =>
+	checkMethod(
+		true,
+		entryBase(actor).extend({
+			concept: z.enum(EXPENSE_CONCEPTS, CONCEPT_MESSAGE).default('OTHER_EXPENSE'),
+			...partyShape(false),
+			amount: amountSchema,
+			paid_by_employee_id: paidBySchema
+		})
+	).refine((form) => undefined === form.paid_by_employee_id || 'CASH' === form.payment_method, {
+		path: ['paid_by_employee_id'],
+		message: PAID_BY_MESSAGE
+	});
 
 export async function employeeHasTab(db: D1Database, employeeId: number): Promise<boolean> {
 	const row = await db
@@ -292,7 +301,7 @@ export async function recordMovement(
 		return invalid(direction.error);
 	}
 	const isInflow = 'IN' === direction.data.direction;
-	const form = (isInflow ? inflowSchema : outflowSchema).safeParse(input);
+	const form = (isInflow ? inflowSchema : outflowSchema)(actor).safeParse(input);
 	if (!form.success) {
 		return invalid(form.error);
 	}
@@ -358,7 +367,7 @@ export async function recordLinkedMovement(
 	const isInflow = INFLOW_CONCEPTS.includes(movement.concept);
 	const schema = checkMethod(
 		requiresAccount(isInflow, movement.concept),
-		entryBase.extend({ amount: amountSchema })
+		entryBase(actor).extend({ amount: amountSchema })
 	);
 	const form = schema.safeParse(movement.form);
 	if (!form.success) {
@@ -371,6 +380,42 @@ export async function recordLinkedMovement(
 	const [refund, statements] = linkedStatements(db, actor, { movement, form: form.data });
 	const results = await db.batch([...refund, ...statements]);
 	return { ok: true, id: results[refund.length].meta.last_row_id };
+}
+
+function outflowEntrySchema(actor: Actor, concept: CashConcept) {
+	return checkMethod(requiresAccount(false, concept), entryBase(actor));
+}
+
+/** Validates the method, account, other-method text and date of a cash entry, like Caja does. */
+export function checkCashEntry(actor: Actor, concept: CashConcept, form: unknown): Refusal | null {
+	const parsed = outflowEntrySchema(actor, concept).safeParse(form);
+	return parsed.success ? null : invalid(parsed.error);
+}
+
+/** The statements of an outflow linked to an entity (a payroll run), after Caja's entry rules. */
+export function linkedOutflowStatements(
+	db: D1Database,
+	actor: Actor,
+	linked: {
+		form: unknown;
+		concept: CashConcept;
+		entity: { type: string; id: number };
+		amount: number;
+	}
+): Refusal | D1PreparedStatement[] {
+	const parsed = outflowEntrySchema(actor, linked.concept).safeParse(linked.form);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	return movementStatements(db, actor, {
+		concept: linked.concept,
+		payment_method: parsed.data.payment_method,
+		amount: -linked.amount,
+		movement_date: parsed.data.movement_date,
+		entity_type: linked.entity.type,
+		entity_id: linked.entity.id,
+		attributes: toAttributes(parsed.data)
+	});
 }
 
 export type ReceivableInstallments = {
@@ -411,7 +456,7 @@ export async function recordReceivableInstallments(
 	payment: ReceivableInstallments,
 	actor: Actor
 ): Promise<SaveResult<{ id: number }>> {
-	const form = checkMethod(false, entryBase).safeParse(payment.form);
+	const form = checkMethod(false, entryBase(actor)).safeParse(payment.form);
 	if (!form.success) {
 		return invalid(form.error);
 	}
@@ -497,11 +542,11 @@ function sumAmounts(movements: { amount: number }[]): number {
 	return movements.reduce((total, movement) => total + movement.amount, 0);
 }
 
-function offsetSchema(isInflow: boolean, original: OriginalRow) {
+function offsetSchema(actor: Actor, isInflow: boolean, original: OriginalRow) {
 	const isStandalone = null === original.entity_type;
 	return checkMethod(
 		requiresAccount(isInflow, original.concept),
-		entryBase.extend(isStandalone ? partyShape(isInflow) : {})
+		entryBase(actor).extend(isStandalone ? partyShape(isInflow) : {})
 	);
 }
 
@@ -525,7 +570,7 @@ export async function recordOffset(
 		return messageRefusal(refusal);
 	}
 	const isInflow = payment[0].amount < 0;
-	const form = offsetSchema(isInflow, payment[0]).safeParse(input);
+	const form = offsetSchema(actor, isInflow, payment[0]).safeParse(input);
 	if (!form.success) {
 		return invalid(form.error);
 	}
@@ -741,12 +786,12 @@ function withLockedValues(
 	return filled;
 }
 
-function editSchema(movement: MovementDetail) {
+function editSchema(actor: Actor, movement: MovementDetail) {
 	const isInflow = 0 < movement.amount;
 	const isStandalone = STANDALONE_CONCEPTS.includes(movement.concept);
 	return checkMethod(
 		requiresAccount(isInflow, movement.concept),
-		entryBase.extend({
+		entryBase(actor).extend({
 			amount: amountSchema,
 			...(isStandalone ? partyShape(isInflow) : { description: optionalText, payee: optionalText }),
 			reason: requiredText('Escribe el motivo')
@@ -820,10 +865,12 @@ function editedColumns(
 
 function checkedEdit(
 	posted: Record<string, unknown>,
-	{ movement, limits }: { movement: MovementDetail; limits: EditLimits }
+	{ actor, movement, limits }: { actor: Actor; movement: MovementDetail; limits: EditLimits }
 ): SaveResult<{ form: EditForm }> {
 	const { locked } = limits;
-	const form = editSchema(movement).safeParse(withLockedValues(posted, { movement, locked }));
+	const form = editSchema(actor, movement).safeParse(
+		withLockedValues(posted, { movement, locked })
+	);
 	if (!form.success) {
 		return invalid(form.error);
 	}
@@ -899,7 +946,7 @@ export async function editMovement(
 		return messageRefusal(MISSING_MOVEMENT);
 	}
 	const limits = await readEditLimits(db, movement);
-	const checked = checkedEdit(posted, { movement, limits });
+	const checked = checkedEdit(posted, { actor, movement, limits });
 	if (!checked.ok) {
 		return checked;
 	}
