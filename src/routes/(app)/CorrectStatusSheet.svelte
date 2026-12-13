@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Button from '$lib/components/Button.svelte';
+	import Choice from '$lib/components/Choice.svelte';
+	import Chip from '$lib/components/Chip.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -8,6 +10,7 @@
 	import Textarea from '$lib/components/Textarea.svelte';
 	import { createMessageErrors } from '$lib/form-errors.svelte';
 	import { ORDER_STATUS_LABELS } from '$lib/labels';
+	import { hasActiveExtension } from '$lib/orders';
 	import type { OrderStatus } from '$lib/server/services/orders';
 
 	interface Props {
@@ -15,26 +18,38 @@
 		orderId: number;
 		status: OrderStatus;
 		message: string | undefined;
+		productsMessage: string | undefined;
+		extensions: readonly { status: OrderStatus }[];
 	}
 
-	let { open = $bindable(), orderId, status, message }: Props = $props();
+	let {
+		open = $bindable(),
+		orderId,
+		status,
+		message,
+		productsMessage,
+		extensions
+	}: Props = $props();
 
 	const correction = createMessageErrors('status', 'correctMessage', () => message);
 
+	const left = createMessageErrors('productsLeft', 'productsMessage', () => productsMessage);
+
 	let chosen = $state('');
+	let productsLeft = $state('');
 	let reason = $state('');
 
 	const options = $derived(
-		(Object.keys(ORDER_STATUS_LABELS) as OrderStatus[]).filter(
-			(each) => each !== status && 'CANCELLED' !== each
-		)
+		(Object.keys(ORDER_STATUS_LABELS) as OrderStatus[]).filter((each) => each !== status)
 	);
 
 	$effect(() => {
 		if (open) {
 			chosen = '';
+			productsLeft = '';
 			reason = '';
 			correction.reopen();
+			left.reopen();
 		}
 	});
 </script>
@@ -49,14 +64,16 @@
 		method="POST"
 		action="?/corregir"
 		novalidate
-		use:enhance={correction.submit(() => async ({ result, update }) => {
-			if ('success' === result.type) {
-				open = false;
-			}
-			await update({ reset: false });
-		})}
+		use:enhance={correction.submit(
+			left.submit(() => async ({ result, update }) => {
+				if ('success' === result.type) {
+					open = false;
+				}
+				await update({ reset: false });
+			})
+		)}
 	>
-		<FormBanner message={correction.errors.banner} />
+		<FormBanner message={correction.errors.banner ?? left.errors.banner} />
 		<Field label="Nuevo estado" id="correct-status-to" error={correction.errors.of('status')}>
 			<Select
 				id="correct-status-to"
@@ -70,6 +87,31 @@
 				{/each}
 			</Select>
 		</Field>
+		{#if 'CANCELLED' === chosen}
+			<Choice legend="¿Los productos salieron de la bodega?" error={left.errors.of('productsLeft')}>
+				<Chip
+					type="radio"
+					name="productsLeft"
+					value="yes"
+					label="Sí"
+					checked={'yes' === productsLeft}
+					onchange={() => (productsLeft = 'yes')}
+				/>
+				<Chip
+					type="radio"
+					name="productsLeft"
+					value="no"
+					label="No"
+					checked={'no' === productsLeft}
+					onchange={() => (productsLeft = 'no')}
+				/>
+			</Choice>
+			{#if hasActiveExtension(extensions)}
+				<p class="warning" role="status">
+					El pedido tiene una extensión sin cancelar. Al cancelarlo, la extensión sigue como está.
+				</p>
+			{/if}
+		{/if}
 		<Field label="Motivo (opcional)" id="correct-status-reason">
 			<Textarea
 				id="correct-status-reason"
@@ -84,3 +126,12 @@
 		<Button type="submit" form="correct-status" size="md">Corregir estado</Button>
 	{/snippet}
 </Modal>
+
+<style>
+	.warning {
+		margin: 0;
+		font-size: var(--text-label);
+		font-weight: var(--weight-semibold);
+		color: var(--text-body);
+	}
+</style>

@@ -762,7 +762,7 @@ test('«Corregir estado» is in the «…» menu only for ADMIN and MANAGER, wit
 		const sheet = /<form[^>]*id="correct-status"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
 		expect(sheet).toMatch(FORM_IS_NOVALIDATE);
 		expect(sheet).toContain('<option value="CONFIRMED">');
-		expect(sheet).not.toContain('<option value="CANCELLED">');
+		expect(sheet).toContain('<option value="CANCELLED">');
 		expect(sheet).not.toContain('<option value="DELIVERED">');
 	}
 	const body = withoutComments(await detailAt(id, '', SALES));

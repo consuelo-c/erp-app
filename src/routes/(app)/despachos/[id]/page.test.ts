@@ -598,7 +598,7 @@ test.each([ADMIN, MANAGER])(
 		expect(sheet).toContain('Motivo (opcional)');
 		expect(sheet).toContain('<option value="CONFIRMED">');
 		expect(sheet).not.toContain('<option value="DELIVERED">');
-		expect(sheet).not.toContain('<option value="CANCELLED">');
+		expect(sheet).toContain('<option value="CANCELLED">');
 	}
 );
 

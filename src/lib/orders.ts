@@ -265,6 +265,10 @@ export function isCancelledOnItsWay(cancellation: CancelledFrom): boolean {
 	return 'OUT_FOR_DELIVERY' === cancellation?.cancelledFrom;
 }
 
+export function hasActiveExtension(extensions: readonly { status: OrderStatus }[]): boolean {
+	return extensions.some(({ status }) => 'CANCELLED' !== status);
+}
+
 const REPORTABLE: readonly OrderStatus[] = ['DELIVERED', 'OUT_FOR_PICKUP', 'COMPLETED'];
 
 export function isIncidentReportable(order: {
