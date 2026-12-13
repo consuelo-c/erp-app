@@ -1,11 +1,23 @@
 import type { Cookies } from '@sveltejs/kit';
 
-export const RESCHEDULE_WARNING_COOKIE = 'reschedule_warning';
+const COOKIE = 'reschedule_warning';
 
-export function rescheduleWarningOptions(detailPath: string) {
+function optionsFor(detailPath: string) {
 	return { httpOnly: true, secure: true, sameSite: 'lax', path: detailPath, maxAge: 60 } as const;
 }
 
+export function rememberRescheduleWarning(
+	cookies: Cookies,
+	detailPath: string,
+	warning: string
+): void {
+	cookies.set(COOKIE, warning, optionsFor(detailPath));
+}
+
 export function readRescheduleWarning(cookies: Cookies): string | null {
-	return cookies.get(RESCHEDULE_WARNING_COOKIE) ?? null;
+	return cookies.get(COOKIE) ?? null;
+}
+
+export function forgetRescheduleWarning(cookies: Cookies, detailPath: string): void {
+	cookies.delete(COOKIE, optionsFor(detailPath));
 }

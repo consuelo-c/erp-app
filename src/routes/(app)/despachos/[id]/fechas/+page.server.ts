@@ -4,10 +4,7 @@ import { typedClockTime } from '$lib/datetime';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
-import {
-	RESCHEDULE_WARNING_COOKIE,
-	rescheduleWarningOptions
-} from '$lib/server/reschedule-warning';
+import { rememberRescheduleWarning } from '$lib/server/reschedule-warning';
 import {
 	getDespachosAllows,
 	getOrderDetail,
@@ -59,7 +56,7 @@ export const actions: Actions = {
 		}
 		const detail = resolve('/(app)/despachos/[id]', { id: params.id });
 		if (undefined !== result.warning) {
-			cookies.set(RESCHEDULE_WARNING_COOKIE, result.warning, rescheduleWarningOptions(detail));
+			rememberRescheduleWarning(cookies, detail, result.warning);
 		}
 		redirect(303, `${detail}${url.search}`);
 	}
