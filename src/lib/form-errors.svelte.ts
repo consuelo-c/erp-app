@@ -1,7 +1,8 @@
 import { getContext, setContext, tick } from 'svelte';
 import type { SubmitFunction } from '@sveltejs/kit';
+import { CHECK_FIELDS } from './check-fields';
 
-type Refused = { message: string; errors: Record<string, string> } | null | undefined;
+type Refused = { message?: string; errors?: Record<string, string> } | null | undefined;
 
 /**
  * A form's refused field errors, kept locally so a field's first edit clears its own.
@@ -73,5 +74,48 @@ export function withBannerScroll(callback?: SubmitFunction): SubmitFunction {
 				.querySelector('[data-form-banner]')
 				?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 		};
+	};
+}
+
+function refusalOf(field: string | null, message: unknown): Refused {
+	if ('string' !== typeof message) {
+		return null;
+	}
+	return null === field
+		? { message, errors: {} }
+		: { message: CHECK_FIELDS, errors: { [field]: message } };
+}
+
+/**
+ * For a form whose action refuses with one message (`fail(400, { [key]: message })`), for one field,
+ * or with none (`field` null): the message is then the banner alone.
+ * Kept locally, so the same message refused again after an edit marks the field again.
+ */
+export function createMessageErrors(
+	field: string | null,
+	key: string,
+	initial: () => string | undefined
+) {
+	let refused = $state<Refused>(undefined);
+	const errors = createFormErrors(() =>
+		undefined === refused ? refusalOf(field, initial()) : refused
+	);
+
+	return {
+		errors,
+		/** The form opens clean, whatever its last refusal was. */
+		reopen() {
+			refused = null;
+		},
+		submit(callback?: SubmitFunction): SubmitFunction {
+			return withBannerScroll(async (input) => {
+				const after = await callback?.(input);
+				return async (options) => {
+					const { result } = options;
+					refused = 'failure' === result.type ? refusalOf(field, result.data?.[key]) : null;
+					await (after ? after(options) : options.update());
+				};
+			});
+		}
 	};
 }

@@ -8,6 +8,7 @@
 	import Chip from '$lib/components/Chip.svelte';
 	import Choice from '$lib/components/Choice.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -15,6 +16,7 @@
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatInstantTime, formatShortDay, getInstantDate } from '$lib/datetime';
 	import { INCIDENT_OUTCOME_LABELS } from '$lib/labels';
 	import { rentedLines } from '$lib/orders';
@@ -161,7 +163,7 @@
 		const incidentForm = (event.currentTarget as HTMLButtonElement).form;
 		if (0 === rows.length) {
 			incidentForm?.requestSubmit();
-		} else if (incidentForm?.reportValidity()) {
+		} else {
 			isConfirmOpen = true;
 		}
 	}
@@ -173,7 +175,9 @@
 		};
 	};
 
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 </script>
 
 <svelte:head>
@@ -193,7 +197,14 @@
 
 	<UnsavedChangesGuard form="incident" />
 
-	<form id="incident" class="incident" method="POST" use:enhance={keepValues}>
+	<form
+		id="incident"
+		class="incident"
+		method="POST"
+		novalidate
+		use:enhance={withBannerScroll(keepValues)}
+	>
+		<FormBanner message={errors.banner} />
 		<p class="meta incident__lead">{lead}</p>
 		<div class="incident__notice">
 			{#if incident}
@@ -236,6 +247,7 @@
 						max={room(row)}
 						required
 						aria-invalid={undefined !== errorOf(`items.${index}.qty`)}
+						oninput={() => errors.clear(`items.${index}.qty`)}
 						bind:value={row.qty}
 					/>
 					<Button
@@ -250,7 +262,12 @@
 					</Button>
 					<span class="meta">de {row.line.qty} en el pedido</span>
 				</div>
-				<Choice legend="Resultado" hint={resultHint(row)} strongHint={isResultHintStrong(row)}>
+				<Choice
+					legend="Resultado"
+					hint={resultHint(row)}
+					strongHint={isResultHintStrong(row)}
+					error={errorOf(`items.${index}.outcome`)}
+				>
 					{#each OUTCOMES as outcome (outcome)}
 						<Chip
 							type="radio"
@@ -263,7 +280,7 @@
 						/>
 					{/each}
 				</Choice>
-				{#each ['product_id', 'qty', 'outcome'] as key (key)}
+				{#each ['product_id', 'qty'] as key (key)}
 					{@const message = errorOf(`items.${index}.${key}`)}
 					{#if message}
 						<p class="item__error">{message}</p>
@@ -305,12 +322,6 @@
 				<p class="note incident__responsible">
 					Lo define Ventas, un Gerente o Administrador desde el pedido.
 				</p>
-			</div>
-		{/if}
-
-		{#if form?.message}
-			<div class="incident__section">
-				<Notice tone="error">{form.message}</Notice>
 			</div>
 		{/if}
 

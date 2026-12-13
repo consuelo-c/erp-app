@@ -1,5 +1,5 @@
 import { isRedirect } from '@sveltejs/kit';
-import { withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
@@ -73,7 +73,14 @@ async function savedAs(id: number, actor: Actor, fields: Record<string, unknown>
 	return result.id;
 }
 
-async function detailAt(id: number, query: string, user: Actor = SALES): Promise<string> {
+async function detailAt(id: number, query = '', user: Actor = SALES): Promise<string> {
+	return detailWith(id, { query, user, form: null });
+}
+
+async function detailWith(
+	id: number,
+	{ query, user, form }: { query: string; user: Actor; form: object | null }
+): Promise<string> {
 	state.page.url = new URL(`http://localhost/pedidos/${id}${query}`);
 	const event = {
 		locals: { user },
@@ -82,8 +89,7 @@ async function detailAt(id: number, query: string, user: Actor = SALES): Promise
 		url: state.page.url
 	};
 	const data = await load(event as never);
-	return render(Page, { props: { data: { roles: user.roles, ...data }, form: null } as never })
-		.body;
+	return render(Page, { props: { data: { roles: user.roles, ...data }, form } as never }).body;
 }
 
 async function locationAfter(post: () => unknown): Promise<string> {
@@ -715,4 +721,28 @@ test('pedidos: an order edited after it was picked shows «Modificado después d
 	expect(withoutComments(await detailAt(id, '', SALES))).toContain(
 		'⚠ Modificado después de separado'
 	);
+});
+
+test('the «Cancelar pedido» sheet is novalidate, banner first, «Motivo» outlined', async () => {
+	const id = await newOrder({ status: 'CONFIRMED' });
+	const body = withoutComments(
+		await detailWith(id, { query: '', user: SALES, form: { cancelMessage: 'Escribe el motivo' } })
+	);
+	const cancel = /<form[^>]*id="cancel"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
+	expect(cancel).toMatch(FORM_IS_NOVALIDATE);
+	expect(cancel).toMatch(BANNER_FIRST);
+	expect(cancel).toMatch(/<textarea[^>]*id="cancel-reason"[^>]*aria-invalid="true"/);
+	expect(cancel).toContain('Escribe el motivo</p>');
+});
+
+test('a note thread is novalidate, banner first, «Nota» outlined', async () => {
+	const id = await newOrder({ status: 'CONFIRMED' });
+	const body = withoutComments(
+		await detailWith(id, { query: '', user: SALES, form: { addNoteMessage: 'Escribe la nota' } })
+	);
+	const add = /<form[^>]*action="\?\/agregarNota"[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
+	expect(add).toMatch(FORM_IS_NOVALIDATE);
+	expect(add).toMatch(BANNER_FIRST);
+	expect(add).toMatch(/<textarea[^>]*aria-invalid="true"/);
+	expect(add).toContain('Escribe la nota</p>');
 });

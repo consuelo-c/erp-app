@@ -3,11 +3,12 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatBalance, formatPesos } from '$lib/format';
 	import { parsePesos } from '$lib/payroll';
 	import type { PersonWithTab, Receiver } from '$lib/server/services/cash-handovers';
@@ -34,7 +35,9 @@
 		form
 	}: Props = $props();
 
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 
 	let receiverId = $derived(String(defaultReceiver ?? ''));
 	const receiver = $derived(receivers?.find(({ employeeId }) => String(employeeId) === receiverId));
@@ -46,10 +49,8 @@
 
 	let isConfirmOpen = $state(false);
 
-	function askToConfirm(event: MouseEvent) {
-		if ((event.currentTarget as HTMLButtonElement).form?.reportValidity()) {
-			isConfirmOpen = true;
-		}
+	function askToConfirm() {
+		isConfirmOpen = true;
 	}
 
 	const keepValues: SubmitFunction = () => {
@@ -87,7 +88,8 @@
 		</li>
 	</ul>
 
-	<form id="handover" method="POST" use:enhance={keepValues}>
+	<form id="handover" method="POST" novalidate use:enhance={withBannerScroll(keepValues)}>
+		<FormBanner message={errors.banner} />
 		{#if null !== back}
 			<input type="hidden" name="volver" value={back} />
 		{/if}
@@ -142,16 +144,10 @@
 				Queda con {formatBalance(giver.balance - amount)}
 			</p>
 
-			<Field label="Nota (opcional)" id="note">
+			<Field label="Nota (opcional)" id="note" error={errorOf('note')}>
 				<Input id="note" name="note" placeholder="Ej. Viene con el sobre del #1061" />
 			</Field>
 		</div>
-
-		{#if form?.message}
-			<div class="handover__notice">
-				<Notice tone="error">{form.message}</Notice>
-			</div>
-		{/if}
 
 		<div class="screen__action">
 			<Button type="button" onclick={askToConfirm}>Guardar entrega</Button>
@@ -194,9 +190,5 @@
 	.field-row {
 		display: flex;
 		gap: var(--control-gap);
-	}
-
-	.handover__notice {
-		margin-top: var(--space-8);
 	}
 </style>

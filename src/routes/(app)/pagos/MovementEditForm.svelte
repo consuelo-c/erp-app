@@ -3,12 +3,15 @@
 	import Button from '$lib/components/Button.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Choice from '$lib/components/Choice.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { enhance } from '$app/forms';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatInteger, formatReceiptNumber } from '$lib/format';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
 	import { bankAccountField } from '$lib/orders';
@@ -29,7 +32,9 @@
 	let typedMethod = $state<string | null>(null);
 	const method = $derived(typedMethod ?? movement.method);
 
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 	const METHOD_OPTIONS = Object.entries(PAYMENT_METHOD_LABELS);
 
 	const receipt = $derived(
@@ -49,7 +54,17 @@
 
 	<UnsavedChangesGuard form="movement-edit" />
 
-	<form id="movement-edit" method="POST">
+	<form
+		id="movement-edit"
+		method="POST"
+		novalidate
+		use:enhance={withBannerScroll(
+			() =>
+				({ update }) =>
+					update({ reset: false })
+		)}
+	>
+		<FormBanner message={errors.banner} />
 		<div class="movement-edit__summary">
 			<Notice tone="info">
 				{[CASH_CONCEPT_LABELS[movement.concept], isInflow ? 'Entrada' : 'Salida', receipt].join(
@@ -76,7 +91,7 @@
 				/>
 			</Field>
 
-			<Choice legend="Método" hint={errorOf('payment_method') ?? locked.payment_method}>
+			<Choice legend="Método" error={errorOf('payment_method')} hint={locked.payment_method}>
 				{#each METHOD_OPTIONS as [value, label] (value)}
 					<Chip
 						type="radio"
@@ -163,12 +178,6 @@
 			</Field>
 		</div>
 
-		{#if form?.message}
-			<div class="movement-edit__notice">
-				<Notice tone="error">{form.message}</Notice>
-			</div>
-		{/if}
-
 		<div class="screen__action">
 			<Button type="submit">Guardar cambios</Button>
 		</div>
@@ -183,9 +192,5 @@
 	.field-row {
 		display: flex;
 		gap: var(--control-gap);
-	}
-
-	.movement-edit__notice {
-		margin-top: var(--space-8);
 	}
 </style>

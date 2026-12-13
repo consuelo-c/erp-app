@@ -8,10 +8,11 @@ import { load } from './+page.server';
 import Page from './+page.svelte';
 import { load as loadStatement } from './[persona]/+page.server';
 import { actions as countActions, load as loadCount } from './[persona]/cuadre/+page.server';
+import CountPage from './[persona]/cuadre/+page.svelte';
 import StatementPage from './[persona]/+page.svelte';
 import { actions, load as loadForm } from './entrega/+page.server';
 import FormPage from './entrega/+page.svelte';
-import { withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
 
 const text = (body: string) => withoutComments(body).replace(/\s+/g, ' ');
 
@@ -393,4 +394,41 @@ test('only the drawer opens or saves a cuadre', async () => {
 	await expect(loadCount(event(MANAGER) as never)).resolves.toMatchObject({
 		person: { employeeId: driver.employeeId }
 	});
+});
+
+test('the entrega and the cuadre forms are novalidate, banner first, with their wrong fields outlined', async () => {
+	await collect(driver, '680.000');
+	const entrega = withoutComments(
+		render(FormPage, {
+			props: {
+				data: await loadForm({
+					locals: { user: MANAGER },
+					platform: { env: { DB: db } },
+					url: new URL('http://localhost/efectivo/entrega')
+				} as never),
+				form: { message: CHECK_FIELDS, errors: { amount: 'Escribe el valor recibido' } }
+			} as never
+		}).body
+	);
+	const handover = /<form[^>]*id="handover"[\s\S]*?<\/form>/.exec(entrega)?.[0] ?? '';
+	expect(handover).toMatch(FORM_IS_NOVALIDATE);
+	expect(handover).toMatch(BANNER_FIRST);
+	expect(handover).toMatch(/<input[^>]*id="amount"[^>]*aria-invalid="true"/);
+	expect(handover).toContain('Escribe el valor recibido</p>');
+
+	const count = withoutComments(
+		render(CountPage, {
+			props: {
+				data: await loadCount({
+					locals: { user: MANAGER },
+					params: { persona: String(driver.employeeId) },
+					platform: { env: { DB: db } }
+				} as never),
+				form: { message: CHECK_FIELDS, errors: { counted: 'Escribe el efectivo contado' } }
+			} as never
+		}).body
+	);
+	expect(count).toMatch(FORM_IS_NOVALIDATE);
+	expect(count).toMatch(BANNER_FIRST);
+	expect(count).toMatch(/<input[^>]*id="counted"[^>]*aria-invalid="true"/);
 });

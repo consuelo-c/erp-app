@@ -1,5 +1,5 @@
 import { render } from 'svelte/server';
-import { withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
 import { beforeEach, expect, test } from 'vitest';
 import { createFixture, SALES } from '$lib/server/db/fixture';
 import type { ReceivableForm } from '$lib/server/services/receivables';
@@ -59,4 +59,19 @@ test('the form saves from the shared action row', async () => {
 	const orderId = await fixture.order();
 	const { body } = await issueForm(orderId);
 	expect(body).toMatch(/<div class="screen__action"><button type="submit" class="btn[^"]*">/);
+});
+
+test('a refusal shows the banner first and outlines the wrong control and group', async () => {
+	const orderId = await fixture.order();
+	const { data } = await issueForm(orderId);
+	const form = {
+		message: CHECK_FIELDS,
+		errors: { payment_terms: 'Escribe la forma de pago', orders: 'Marca al menos un pedido' }
+	};
+	const body = withoutComments(render(Page, { props: { data, form } as never }).body);
+	expect(body).toMatch(FORM_IS_NOVALIDATE);
+	expect(body).toMatch(BANNER_FIRST);
+	expect(body).toMatch(/<input[^>]*id="payment_terms"[^>]*aria-invalid="true"/);
+	expect(body).toContain('Escribe la forma de pago</p>');
+	expect(body).toMatch(/<fieldset[^>]*class="choice[^"]*choice--invalid/);
 });

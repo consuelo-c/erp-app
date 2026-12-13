@@ -9,11 +9,13 @@
 	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatInstantTime } from '$lib/datetime';
+	import { createMessageErrors } from '$lib/form-errors.svelte';
 	import { allowedAction, OFFLINE_REASON } from '$lib/allows';
 	import { ORDER_STATUS_LABELS } from '$lib/labels';
 	import { lineMark, loadChecklist, saveChecklist } from '$lib/offline';
@@ -119,12 +121,15 @@
 		saveChecklist(id, order.status, ticked);
 	}
 
+	const advance = createMessageErrors(null, 'advanceMessage', () => form?.advanceMessage);
+
 	let isAdvanceOpen = $state(false);
 	let isAddNoteOpen = $state(false);
 	let note = $state('');
 
 	function startAdvance() {
 		note = '';
+		advance.reopen();
 		isAdvanceOpen = true;
 	}
 
@@ -216,14 +221,20 @@
 		title="¿Marcar el pedido #{order.id} como {ORDER_STATUS_LABELS[nextStatus]}?"
 		body="No se puede deshacer."
 	>
-		<form id="advance" method="POST" action="?/avanzar" use:enhance={closeOnSuccess}>
+		<form
+			id="advance"
+			method="POST"
+			action="?/avanzar"
+			novalidate
+			use:enhance={advance.submit(closeOnSuccess)}
+		>
+			<FormBanner message={advance.errors.banner} />
 			<input type="hidden" name="status" value={nextStatus} />
-			<Field label="Nota (opcional)" id="advance-note" error={form?.advanceMessage}>
+			<Field label="Nota (opcional)" id="advance-note">
 				<Textarea
 					id="advance-note"
 					name="notes"
 					placeholder="Ej. Recibió el celador. Cobré $20.000"
-					aria-invalid={form?.advanceMessage ? 'true' : undefined}
 					bind:value={note}
 				/>
 			</Field>

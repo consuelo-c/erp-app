@@ -4,6 +4,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Choice from '$lib/components/Choice.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -12,6 +13,7 @@
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import {
 		formatBalance,
 		formatInteger,
@@ -43,7 +45,9 @@
 
 	let entered = $state<FormData | null>(null);
 	const typed = (name: string, initial: string) => String(entered?.get(name) ?? initial);
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 
 	const lockedDirection = $derived(original ? oppositeDirection(original.amount) : null);
 	const isInflow = $derived('IN' === (lockedDirection ?? typed('direction', 'OUT')));
@@ -104,10 +108,8 @@
 
 	let isConfirmOpen = $state(false);
 
-	function askToConfirm(event: MouseEvent) {
-		if ((event.currentTarget as HTMLButtonElement).form?.reportValidity()) {
-			isConfirmOpen = true;
-		}
+	function askToConfirm() {
+		isConfirmOpen = true;
 	}
 
 	const keepValues: SubmitFunction = () => {
@@ -135,9 +137,11 @@
 		id="movement"
 		class="movement"
 		method="POST"
-		use:enhance={keepValues}
+		novalidate
+		use:enhance={withBannerScroll(keepValues)}
 		oninput={(event) => (entered = new FormData(event.currentTarget))}
 	>
+		<FormBanner message={errors.banner} />
 		{#if original}
 			<div class="movement__correction">
 				<Notice tone="info">{correctionNote(original)}</Notice>
@@ -146,6 +150,7 @@
 		<div class="form-stack">
 			<Choice
 				legend="Tipo"
+				error={errorOf('direction')}
 				hint={isConceptPicked
 					? undefined
 					: `Concepto: ${concept}${original ? ' · el tipo es el contrario del original' : ''}`}
@@ -164,7 +169,12 @@
 
 			{#if isConceptPicked}
 				<Field label="Concepto" id="concept" error={errorOf('concept')}>
-					<Select id="concept" name="concept" value={conceptKey}>
+					<Select
+						id="concept"
+						name="concept"
+						value={conceptKey}
+						aria-invalid={undefined !== errorOf('concept')}
+					>
 						{#each EXPENSE_CONCEPTS as value (value)}
 							<option {value}>{CASH_CONCEPT_LABELS[value]}</option>
 						{/each}
@@ -203,7 +213,7 @@
 				</Field>
 			{/if}
 
-			<Choice legend="Método">
+			<Choice legend="Método" error={errorOf('payment_method')}>
 				{#each METHOD_OPTIONS as [value, label] (value)}
 					<Chip type="radio" name="payment_method" {value} {label} checked={value === method} />
 				{/each}
@@ -220,6 +230,7 @@
 						id="paid_by_employee_id"
 						name="paid_by_employee_id"
 						value={payer ? String(payer.employeeId) : ''}
+						aria-invalid={undefined !== errorOf('paid_by_employee_id')}
 					>
 						<option value="">La caja</option>
 						{#each data.people as person (person.employeeId)}
@@ -295,12 +306,6 @@
 			</div>
 		</div>
 
-		{#if form?.message}
-			<div class="movement__notice">
-				<Notice tone="error">{form.message}</Notice>
-			</div>
-		{/if}
-
 		<div class="screen__action">
 			<Button type="button" onclick={askToConfirm}>Guardar movimiento</Button>
 		</div>
@@ -332,10 +337,6 @@
 	.field-row {
 		display: flex;
 		gap: var(--control-gap);
-	}
-
-	.movement__notice {
-		margin-top: var(--space-8);
 	}
 
 	.movement__question {

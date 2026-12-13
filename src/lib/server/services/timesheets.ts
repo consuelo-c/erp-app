@@ -4,7 +4,7 @@ import { type HourConcept } from '$lib/payroll';
 import { POLICIES } from '$lib/roles';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
-import { messageRefusal, type SaveResult } from '../result';
+import { invalid, messageRefusal, type SaveResult } from '../result';
 import { countWorkedMinutes, deriveOvertime, HOUR_ROW_SOURCES } from '../overtime';
 import { employmentSchema } from './employees';
 import { findPaidPeriod, findOwnPaidPeriods, type PaidPeriod } from './payroll-freeze';
@@ -274,7 +274,7 @@ export async function saveOwnPunch(
 	requireRole(actor, POLICIES.anyLogin);
 	const parsed = saveSchema.safeParse(input);
 	if (!parsed.success) {
-		return messageRefusal(parsed.error.issues[0].message);
+		return invalid(parsed.error);
 	}
 	const employee = await findEmployee(db, actor.employeeId);
 	if (null === employee) {
@@ -292,7 +292,7 @@ export async function saveEmployeePunch(
 	requireRole(actor, POLICIES.everyonesHours);
 	const parsed = saveSchema.safeParse(input);
 	if (!parsed.success) {
-		return messageRefusal(parsed.error.issues[0].message);
+		return invalid(parsed.error);
 	}
 	const choice = employeeChoiceSchema.safeParse(input);
 	const employee = choice.success ? await findEmployee(db, choice.data.employee_id) : null;
@@ -343,7 +343,7 @@ export async function clearOwnDay(
 	requireRole(actor, POLICIES.anyLogin);
 	const parsed = clearSchema.safeParse(input);
 	if (!parsed.success) {
-		return messageRefusal(parsed.error.issues[0].message);
+		return invalid(parsed.error);
 	}
 	const employee = await findEmployee(db, actor.employeeId);
 	if (null === employee) {
@@ -360,7 +360,7 @@ export async function clearEmployeeDay(
 	requireRole(actor, POLICIES.everyonesHours);
 	const parsed = clearSchema.safeParse(input);
 	if (!parsed.success) {
-		return messageRefusal(parsed.error.issues[0].message);
+		return invalid(parsed.error);
 	}
 	const choice = employeeChoiceSchema.safeParse(input);
 	const employee = choice.success ? await findEmployee(db, choice.data.employee_id) : null;

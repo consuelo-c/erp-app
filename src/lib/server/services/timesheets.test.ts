@@ -176,10 +176,11 @@ test('each field out of range is refused with its own message', async () => {
 		[{ period: undefined }, 'Escoge a.m. o p.m.']
 	] as const;
 	for (const [change, message] of cases) {
+		const [field] = Object.keys(change);
 		expect(await saveOwnPunch(db, { ...base, ...change }, ana)).toEqual({
 			ok: false,
-			message,
-			errors: {}
+			message: 'Revisa los campos marcados en rojo antes de guardar.',
+			errors: { [field]: message }
 		});
 	}
 });

@@ -32,7 +32,7 @@
 			today={data.today}
 			{href}
 			employeeName={data.hours.employeeName}
-			message={form?.message}
+			{form}
 		/>
 	{/if}
 </Screen>

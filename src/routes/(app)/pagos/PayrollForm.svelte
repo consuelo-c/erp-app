@@ -5,12 +5,14 @@
 	import Chip from '$lib/components/Chip.svelte';
 	import Choice from '$lib/components/Choice.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatLongDay, formatShortDay } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
@@ -27,7 +29,10 @@
 	const run = $derived(data.run);
 	const offer = $derived(data.offer);
 	const isOffline = $derived(false === online.current);
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
+	const OFFLINE = 'Sin conexión. Registra el pago cuando tengas señal.';
 
 	/* svelte-ignore state_referenced_locally */
 	let method = $state<PaymentMethod>(run.bankAccount ? 'TRANSFER' : 'CASH');
@@ -60,10 +65,14 @@
 			id="payment"
 			class="form-stack payroll-payment"
 			method="POST"
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
+			novalidate
+			use:enhance={withBannerScroll(
+				() =>
+					({ update }) =>
+						update({ reset: false })
+			)}
 		>
+			<FormBanner message={isOffline ? OFFLINE : errors.banner} />
 			<input type="hidden" name="net_pay" value={run.netPay} />
 
 			<div class="field-row">
@@ -75,7 +84,7 @@
 				</Field>
 			</div>
 
-			<Choice legend="Método">
+			<Choice legend="Método" error={errorOf('payment_method')}>
 				{#each offer.methods as value (value)}
 					<Chip
 						type="radio"
@@ -137,15 +146,14 @@
 				</Field>
 			</div>
 
-			<Field label="Nota (opcional)" id="notes" hint="La ve todo el equipo, nunca el empleado.">
+			<Field
+				label="Nota (opcional)"
+				id="notes"
+				hint="La ve todo el equipo, nunca el empleado."
+				error={errorOf('notes')}
+			>
 				<Input id="notes" name="notes" />
 			</Field>
-
-			{#if isOffline}
-				<Notice tone="error">Sin conexión. Registra el pago cuando tengas señal.</Notice>
-			{:else if form?.message}
-				<Notice tone="error">{form.message}</Notice>
-			{/if}
 
 			<p class="note">Al registrar el pago la liquidación queda congelada.</p>
 

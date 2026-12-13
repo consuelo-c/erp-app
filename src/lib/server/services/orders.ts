@@ -971,12 +971,14 @@ const TRIP_LOCKED = {
 	pickup: 'La recogida ya no se puede reprogramar.'
 };
 
+const typedTimeSchema = z.iso.time({ precision: -1, error: 'Escribe la hora' });
+
 const rescheduleSchema = z.object({
 	id: idSchema,
-	delivery_date: z.iso.date().optional(),
-	delivery_time: clockTimeSchema.nullable().optional(),
-	pickup_date: z.iso.date().optional(),
-	pickup_time: clockTimeSchema.nullable().optional()
+	delivery_date: z.iso.date('Escoge la fecha de entrega').optional(),
+	delivery_time: typedTimeSchema.nullable().optional(),
+	pickup_date: z.iso.date('Escoge la fecha de recogida').optional(),
+	pickup_time: typedTimeSchema.nullable().optional()
 });
 
 type Reschedule = z.infer<typeof rescheduleSchema>;

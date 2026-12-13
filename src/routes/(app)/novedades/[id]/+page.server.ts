@@ -75,7 +75,7 @@ export const actions: Actions = {
 		const input = { id: params.id, responsible_party };
 		const result = await setResponsibleParty(getDb(platform), input, locals.user);
 		if (!result.ok) {
-			return fail(400, { assignMessage: result.message });
+			return fail(400, { assignMessage: result.errors.responsible_party ?? result.message });
 		}
 		redirect(303, returnHref(event, orderId, locals.user));
 	}

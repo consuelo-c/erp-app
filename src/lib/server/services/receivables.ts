@@ -35,7 +35,7 @@ const idSchema = z.coerce.number().int().positive();
 
 const issueInputSchema = z.object({
 	orders: z
-		.array(idSchema)
+		.array(idSchema, 'Marca al menos un pedido')
 		.min(1, 'Marca al menos un pedido')
 		.transform((ids) => [...new Set(ids)]),
 	payment_terms: paymentTermsSchema

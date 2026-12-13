@@ -3,11 +3,12 @@
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { formatBalance, formatSignedPesos } from '$lib/format';
 	import { CASH_CONCEPT_LABELS } from '$lib/labels';
 	import { parsePesos } from '$lib/payroll';
@@ -24,7 +25,9 @@
 
 	const difference = $derived(parsePesos(countedText) - person.balance);
 
-	const errorOf = (name: string): string | undefined => form?.errors?.[name];
+	const errors = createFormErrors(() => form);
+	provideFormErrors(errors);
+	const errorOf = errors.of;
 </script>
 
 <svelte:head>
@@ -45,7 +48,8 @@
 		</li>
 	</ul>
 
-	<form id="count" method="POST" use:enhance>
+	<form id="count" method="POST" novalidate use:enhance={withBannerScroll()}>
+		<FormBanner message={errors.banner} />
 		<div class="form-stack">
 			<Field label="Efectivo contado" id="counted" error={errorOf('counted')}>
 				<Input
@@ -76,12 +80,6 @@
 			</Field>
 		</div>
 
-		{#if form?.message}
-			<div class="count__notice">
-				<Notice tone="error">{form.message}</Notice>
-			</div>
-		{/if}
-
 		<div class="screen__action">
 			<Button type="submit">Guardar cuadre</Button>
 		</div>
@@ -91,9 +89,5 @@
 <style>
 	.figures {
 		margin-bottom: var(--space-9);
-	}
-
-	.count__notice {
-		margin-top: var(--space-8);
 	}
 </style>

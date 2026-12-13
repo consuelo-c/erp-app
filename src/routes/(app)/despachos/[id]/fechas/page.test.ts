@@ -1,6 +1,6 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
-import { withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { createFixture, DRIVER, SALES } from '$lib/server/db/fixture';
@@ -181,4 +181,19 @@ test('a save that leaves a product short stays on the form and shows the warning
 		}).body
 	);
 	expect(body).toContain('Faltan');
+});
+
+test('a refusal shows the banner first, outlines «Entrega» and its clock, and offline shows through the banner', async () => {
+	const id = await newOrder('CONFIRMED');
+	const data = await load(eventOf(id) as never);
+	const form = {
+		message: CHECK_FIELDS,
+		errors: { delivery_date: 'Escoge la fecha de entrega', delivery_time: 'Escribe la hora' }
+	};
+	const body = withoutComments(render(Page, { props: { data, form } as never }).body);
+	expect(body).toMatch(FORM_IS_NOVALIDATE);
+	expect(body).toMatch(BANNER_FIRST);
+	expect(body).toMatch(/<input[^>]*id="delivery_date"[^>]*aria-invalid="true"/);
+	expect(body).toContain('Escoge la fecha de entrega</p>');
+	expect(body).toContain('Escribe la hora</p>');
 });
