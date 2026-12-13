@@ -15,6 +15,7 @@
 	const ACTION_TITLES: Record<TimelineEntry['action'], string> = {
 		CREATED: 'Creado',
 		EDITED: 'Editado',
+		RESCHEDULED: 'Fechas cambiadas',
 		STATUS_CHANGED: 'Cambio de estado',
 		STATUS_CORRECTED: 'Estado corregido',
 		CANCELLED: 'Cancelado',

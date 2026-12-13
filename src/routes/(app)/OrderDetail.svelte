@@ -153,8 +153,8 @@
 	<div class="lead-notice">
 		<Notice tone="warning">
 			<strong class="notice__title">⚠ Modificado después de separado</strong>
-			Ventas lo cambió el {formatInstant(order.modifiedAfterStagingAt)}, después de separarlo.
-			Revisa las líneas contra lo separado; el cambio está en Historial.
+			Se cambió el {formatInstant(order.modifiedAfterStagingAt)}, después de separarlo. Revisa las
+			líneas contra lo separado; el cambio está en Historial.
 		</Notice>
 	</div>
 {/if}

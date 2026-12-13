@@ -1072,7 +1072,7 @@ export async function rescheduleTrips(
 	}
 	const { columns: changes } = changed;
 	const write = { table: 'orders', entityType: 'ORDER', actor, id: row.id, current: row, changes };
-	await db.batch(auditedUpdate(db, write));
+	await db.batch(auditedUpdate(db, { ...write, action: 'RESCHEDULED' }));
 	const moved = toOrder((await findRow(db, row.id)) ?? row);
 	const warning = shortageWarning(await shortagesOfOrder(db, moved));
 	return undefined === warning ? { ok: true, id: row.id } : { ok: true, id: row.id, warning };
@@ -1362,6 +1362,7 @@ const STAGED = ['PICKED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP', 'CO
 export const MODIFIED_AFTER_STAGING_AT = `(select edit.created_at from events edit
 	where orders.status in (${STAGED.map((status) => `'${status}'`).join(', ')})
 	and edit.entity_type = 'ORDER' and edit.entity_id = orders.id and edit.action = 'EDITED'
+	and json_extract(edit.after, '$.order_items') is not null
 	and edit.id > (select max(picked.id) from events picked
 		where picked.entity_type = 'ORDER' and picked.entity_id = orders.id
 		and picked.action in ('STATUS_CHANGED', 'STATUS_CORRECTED') and json_extract(picked.after, '$.status') = 'PICKED')
@@ -1741,6 +1742,7 @@ export type TimelineEntry = {
 	action:
 		| 'CREATED'
 		| 'EDITED'
+		| 'RESCHEDULED'
 		| 'STATUS_CHANGED'
 		| 'STATUS_CORRECTED'
 		| 'CANCELLED'
