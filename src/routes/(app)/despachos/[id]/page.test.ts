@@ -537,7 +537,7 @@ test('despachos: an extension and its parent link to each other within this scre
 
 test('despachos: a trip time that is still a franja is highlighted, a typed one is not', async () => {
 	const franja = withoutComments(await detailAt(await newOrder(), '', SALES));
-	expect(franja).toMatch(/class="franja[^"]*"[^>]*>\s*[^<]*Tarde/);
+	expect(franja).toMatch(/class="franja[^"]*"[^>]*>\s*[^<]*Por la tarde/);
 	const typed = await newOrder({
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '10:30', ...address }
 	});
@@ -584,6 +584,18 @@ test('the «Marcar como» sheet is novalidate and its refusal is the banner, fir
 	expect(advance).toMatch(FORM_IS_NOVALIDATE);
 	expect(advance).toMatch(BANNER_FIRST);
 	expect(advance).toContain('El pedido ya cambió de estado');
+});
+
+test('«Marcar como separado» suggests a staging note, other moves a delivery one', async () => {
+	const staging = withoutComments(
+		await detailAt(await newOrder({ status: 'CONFIRMED' }), '', WAREHOUSE)
+	);
+	expect(staging).toContain('Ej. Está ya en el camión. Está marcado como Sandra');
+	expect(staging).not.toContain('Cobré $20.000');
+	const delivery = withoutComments(
+		await detailAt(await newOrder({ status: 'OUT_FOR_DELIVERY' }), '', DRIVER)
+	);
+	expect(delivery).toContain('Ej. Recibió el celador. Cobré $20.000');
 });
 
 test.each([ADMIN, MANAGER])(

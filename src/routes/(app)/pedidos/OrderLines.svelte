@@ -589,6 +589,7 @@
 		position: absolute;
 		top: 50%;
 		left: var(--input-icon-inset);
+		z-index: 1;
 		color: var(--text-disabled);
 		pointer-events: none;
 		translate: 0 -50%;
@@ -695,6 +696,11 @@
 		background: var(--surface-card);
 		border: 0;
 		border-bottom: var(--border-w-hair) solid var(--border-default);
+	}
+
+	.result:hover,
+	.result:focus-visible {
+		background: var(--surface-highlight);
 	}
 
 	.result__text {

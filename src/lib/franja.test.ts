@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { franjaOfTime, franjaTime, readTripTime } from './franja';
+import { FRANJA_LABELS, franjaOfTime, franjaTime, readTripTime } from './franja';
 
 test('Mañana saves 08:00 and Tarde 14:00', () => {
 	expect(franjaTime('MORNING')).toBe('08:00');
@@ -14,9 +14,9 @@ test('a time is a Franja only when it is exactly 08:00 or 14:00', () => {
 });
 
 test('an unmarked 08:00 or 14:00 reads as its Franja, to highlight', () => {
-	expect(readTripTime({ time: '08:00' })).toEqual({ text: 'Mañana', isFranja: true });
+	expect(readTripTime({ time: '08:00' })).toEqual({ text: 'Por la mañana', isFranja: true });
 	expect(readTripTime({ time: '14:00', driver_set: undefined })).toEqual({
-		text: 'Tarde',
+		text: 'Por la tarde',
 		isFranja: true
 	});
 });
@@ -35,4 +35,8 @@ test('a marked trip reads its exact time, even at 08:00 or 14:00', () => {
 test('any other time reads its clock and none reads Sin hora', () => {
 	expect(readTripTime({ time: '09:00' })).toEqual({ text: '9:00 a.m.', isFranja: false });
 	expect(readTripTime({ time: null })).toEqual({ text: 'Sin hora', isFranja: false });
+});
+
+test('the Franja labels read «Por la mañana» and «Por la tarde», never a bare «Mañana»', () => {
+	expect(FRANJA_LABELS).toEqual({ MORNING: 'Por la mañana', AFTERNOON: 'Por la tarde' });
 });

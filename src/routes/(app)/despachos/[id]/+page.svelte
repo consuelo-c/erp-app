@@ -251,7 +251,9 @@
 				<Textarea
 					id="advance-note"
 					name="notes"
-					placeholder="Ej. Recibió el celador. Cobré $20.000"
+					placeholder={'PICKED' === nextStatus
+						? 'Ej. Está ya en el camión. Está marcado como Sandra'
+						: 'Ej. Recibió el celador. Cobré $20.000'}
 					bind:value={note}
 				/>
 			</Field>

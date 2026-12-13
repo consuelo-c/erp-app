@@ -191,6 +191,7 @@
 		position: absolute;
 		top: 50%;
 		left: var(--input-icon-inset);
+		z-index: 1;
 		color: var(--text-disabled);
 		pointer-events: none;
 		translate: 0 -50%;
