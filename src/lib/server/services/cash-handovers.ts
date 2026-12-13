@@ -50,13 +50,38 @@ const handoverAttributesSchema = z.object({
 
 const newHandoverAttributesSchema = handoverAttributesSchema.omit({ deposits: true }).strict();
 
+function latestCountSql(employeeIdSql: string, column: string): string {
+	return `(select ${column} from cash_handovers as line where line.employee_id = ${employeeIdSql}
+		and 'COUNT' is json_extract(line.attributes, '$.kind')
+		order by line.handover_date desc, ${sequenceSql('CASH_HANDOVER', 'line.id')} desc limit 1)`;
+}
+
+// The latest cuadre is the line: only what is dated after it, or on its date and recorded after it, counts.
+function pastCountSql(employeeIdSql: string, dateSql: string, rowSequenceSql: string): string {
+	const countDate = latestCountSql(employeeIdSql, 'line.handover_date');
+	const countSequence = latestCountSql(employeeIdSql, sequenceSql('CASH_HANDOVER', 'line.id'));
+	return `(${countDate} is null or ${dateSql} > ${countDate}
+		or (${dateSql} = ${countDate} and ${rowSequenceSql} > ${countSequence}))`;
+}
+
+const MOVEMENT_SEQUENCE_SQL = sequenceSql('CASH_MOVEMENT', 'cash_movements.id');
+const HANDOVER_SEQUENCE_SQL = sequenceSql('CASH_HANDOVER', 'cash_handovers.id');
+
 function balanceSql(employeeIdSql: string): string {
-	return `((select coalesce(sum(amount), 0) from cash_movements
-			where ${HOLDER_SQL} = ${employeeIdSql} and payment_method = 'CASH')
+	const past = pastCountSql(employeeIdSql, 'cash_movements.movement_date', MOVEMENT_SEQUENCE_SQL);
+	const pastHandover = pastCountSql(
+		employeeIdSql,
+		'cash_handovers.handover_date',
+		HANDOVER_SEQUENCE_SQL
+	);
+	return `(coalesce(${latestCountSql(employeeIdSql, "json_extract(line.attributes, '$.counted')")}, 0)
+		+ (select coalesce(sum(amount), 0) from cash_movements
+			where ${HOLDER_SQL} = ${employeeIdSql} and payment_method = 'CASH' and ${past})
 		+ (select coalesce(sum(${HANDOVER_VALUE_SQL}), 0) from cash_handovers
-			where ${RECEIVER_SQL} = ${employeeIdSql})
+			where ${RECEIVER_SQL} = ${employeeIdSql} and ${pastHandover})
 		- (select coalesce(sum(${HANDOVER_VALUE_SQL}), 0) from cash_handovers
-			where cash_handovers.employee_id = ${employeeIdSql} and not ${IS_COUNT_SQL}))`;
+			where cash_handovers.employee_id = ${employeeIdSql} and not ${IS_COUNT_SQL}
+			and ${pastHandover}))`;
 }
 
 async function sumBalance(db: D1Database, employeeId: number): Promise<number> {
@@ -239,10 +264,11 @@ async function listRowsSince(
 					${sequenceSql('CASH_HANDOVER', 'cash_handovers.id')}
 				from cash_handovers where ${RECEIVER_SQL} = ?1
 			)
-			where (?2 is null and sequence > ?3) or row_date > ?2 or (row_date = ?2 and sequence > ?3)
+			where ${pastCountSql('?1', 'row_date', 'sequence')}
+				and (?2 is null or row_date > ?2 or sequence > ?3)
 			order by row_date, sequence`
 		)
-		.bind(employeeId, null === since ? '' : since.date, since?.sequence ?? 0)
+		.bind(employeeId, since?.date ?? null, since?.sequence ?? 0)
 		.all<SourceRow>();
 	return results;
 }

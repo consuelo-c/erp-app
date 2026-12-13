@@ -171,14 +171,17 @@ test('the page opens on the latest entrega given: quedó con what was left, then
 	expect(payments).toMatchObject({ total: 50000, rows: [{ date: '2026-11-06', amount: 50000 }] });
 });
 
-test("on the anchor's day, rows go by the order they were recorded in: a back-dated entrega closes its day", async () => {
+test('after an entrega, rows dated after it or recorded after it are listed, a late back-dated one with its date', async () => {
 	await collect(driver, await onTheRoad(), { movement_date: '2026-11-19' });
 	await addHandover({ person: driver, amount: 680000, date: '2026-11-19' });
 	await collect(driver, await onTheRoad(), { amount: '30.000', movement_date: '2026-11-19' });
 	await collect(driver, await onTheRoad(), { amount: '10.000', movement_date: '2026-11-18' });
 	const statement = await statementOf(driver);
-	expect(statement).toMatchObject({ opening: 10000, closing: 40000 });
-	expect(statement?.lines[0].rows.map(({ amount }) => amount)).toEqual([30000]);
+	expect(statement).toMatchObject({ opening: 0, closing: 40000 });
+	expect(statement?.lines[0].rows.map(({ amount, date }) => [amount, date])).toEqual([
+		[10000, '2026-11-18'],
+		[30000, '2026-11-19']
+	]);
 });
 
 const totalsOf = (statement: CashStatement | null) =>
@@ -577,13 +580,80 @@ test('a cuadre writes the difference on the tab and the page then opens on it, q
 	]);
 });
 
-test('after a cuadre, quedó con stays the counted cash: a payment recorded later, dated before, shows as a row', async () => {
+test('after a cuadre, a payment recorded later but dated before it is already counted: it is not in Tiene', async () => {
 	await collect(driver, await onTheRoad());
 	await count(driver, '680.000');
 	await collect(driver, await onTheRoad(), { amount: '10.000', movement_date: '2026-11-19' });
 	const statement = await statementOf(driver);
-	expect(statement).toMatchObject({ opening: 680000, closing: 690000 });
-	expect(statement?.lines[0]).toMatchObject({ kind: 'ORDER_PAYMENTS', total: 10000 });
+	expect(statement).toMatchObject({ opening: 680000, closing: 680000 });
+	expect(statement?.lines.flatMap((line) => line.rows)).toEqual([]);
+});
+
+test('after a cuadre, Tiene adds what is dated after it, or on its date and recorded after it', async () => {
+	vi.setSystemTime(new Date('2026-11-19T17:00:00Z'));
+	await collect(driver, await onTheRoad(), { movement_date: '2026-11-19' });
+	await count(driver, '680.000');
+	await collect(driver, await onTheRoad(), { amount: '10.000', movement_date: '2026-11-19' });
+	vi.setSystemTime(new Date('2026-11-20T17:00:00Z'));
+	await collect(driver, await onTheRoad(), { amount: '20.000', movement_date: '2026-11-20' });
+	await collect(driver, await onTheRoad(), { amount: '40.000', movement_date: '2026-11-18' });
+	const statement = await statementOf(driver);
+	expect(statement).toMatchObject({ opening: 680000, closing: 710000 });
+	expect(statement?.lines[0]?.rows.map((row) => row.amount)).toEqual([10000, 20000]);
+	expect(await listPeopleWithTab(db, MANAGER)).toMatchObject([{ balance: 710000 }]);
+});
+
+test('a payment dated before the latest entrega but after the cuadre still enters Tiene, listed with its date', async () => {
+	vi.setSystemTime(new Date('2026-11-12T17:00:00Z'));
+	await collect(driver, await onTheRoad(), { movement_date: '2026-11-10' });
+	await count(driver, '680.000');
+	vi.setSystemTime(new Date('2026-11-20T17:00:00Z'));
+	await addHandover({ person: driver, amount: 100000, date: '2026-11-18' });
+	await collect(driver, await onTheRoad(), { amount: '10.000', movement_date: '2026-11-15' });
+	await collect(driver, await onTheRoad(), { amount: '30.000', movement_date: '2026-11-20' });
+	const statement = await statementOf(driver);
+	expect(statement).toMatchObject({
+		anchor: { kind: 'HANDOVER' },
+		opening: 580000,
+		closing: 620000
+	});
+	const rows = statement?.lines.flatMap((line) => line.rows);
+	expect(rows?.map(({ amount, date }) => [amount, date])).toEqual([
+		[10000, '2026-11-15'],
+		[30000, '2026-11-20']
+	]);
+});
+
+test('a person whose only cash was counted already holds nothing new: a late back-dated payment makes no envelope', async () => {
+	await collect(driver, await onTheRoad());
+	await count(driver, '0');
+	await collect(driver, await onTheRoad(), { amount: '10.000', movement_date: '2026-11-19' });
+	expect(await tieneOf(driver)).toBe(0);
+	expect((await listHoldingPeople(db, MANAGER)).people).toEqual([]);
+});
+
+test('a new cuadre compares the count with the same Tiene, and stored differences stay', async () => {
+	await collect(driver, await onTheRoad());
+	await count(driver, '650.000');
+	await collect(driver, await onTheRoad(), { amount: '10.000', movement_date: '2026-11-19' });
+	await count(driver, '650.000');
+	const book = database
+		.prepare('select concept, amount from cash_movements where concept like ?')
+		.all('OTHER_%');
+	expect(book).toEqual([{ concept: 'OTHER_EXPENSE', amount: -30000 }]);
+});
+
+test('back-dated cash still counts in the order and in Caja', async () => {
+	const orderId = await onTheRoad();
+	await collect(driver, orderId);
+	await count(driver, '680.000');
+	await collect(driver, orderId, { amount: '10.000', movement_date: '2026-11-19' });
+	const row = database
+		.prepare(
+			"select sum(amount) as total from cash_movements where entity_id = ? and concept = 'INSTALLMENT'"
+		)
+		.get(orderId);
+	expect(row).toEqual({ total: 690000 });
 });
 
 test('a cuadre with no difference writes no movement, only the marker', async () => {
