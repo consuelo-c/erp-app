@@ -171,6 +171,8 @@ export type Payment = {
 	employeeIdNumber: string;
 	employeePosition: string | null;
 	preparedBy: string;
+	movementId: number;
+	receiptNumber: number;
 };
 
 type Period = {
@@ -554,6 +556,8 @@ async function readRunState(db: D1Database, row: RunRow): Promise<RunState> {
 }
 
 type MovementRow = {
+	id: number;
+	receipt_number: number;
 	payment_method: PaymentMethod;
 	amount: number;
 	movement_date: string;
@@ -561,17 +565,22 @@ type MovementRow = {
 	created_by: string;
 };
 
+function findLiveMovement(db: D1Database, runId: number) {
+	return db
+		.prepare(
+			`select id, receipt_number, payment_method, amount, movement_date, attributes, created_by from cash_movements
+			where entity_type = 'PAYROLL_RUN' and entity_id = ? and concept = 'PAYROLL' and reverses_id is null
+				and not exists (select 1 from cash_movements as reversal where reversal.reverses_id = cash_movements.id)`
+		)
+		.bind(runId)
+		.first<MovementRow>();
+}
+
 async function findPayment(db: D1Database, row: RunRow): Promise<Payment | null> {
 	if ('PAID' !== row.status) {
 		return null;
 	}
-	const movement = await db
-		.prepare(
-			`select payment_method, amount, movement_date, attributes, created_by from cash_movements
-			where entity_type = 'PAYROLL_RUN' and entity_id = ? and concept = 'PAYROLL'`
-		)
-		.bind(row.id)
-		.first<MovementRow>();
+	const movement = await findLiveMovement(db, row.id);
 	if (null === movement) {
 		throw new Error(`Paid settlement ${row.id} has no PAYROLL movement`);
 	}
@@ -587,7 +596,9 @@ async function findPayment(db: D1Database, row: RunRow): Promise<Payment | null>
 		employeeName: employee.full_name,
 		employeeIdNumber: employee.id_number,
 		employeePosition: employee.position,
-		preparedBy: String(row.prepared_by)
+		preparedBy: String(row.prepared_by),
+		movementId: movement.id,
+		receiptNumber: movement.receipt_number
 	};
 }
 
@@ -730,6 +741,81 @@ function entryOf(form: PaymentForm) {
 		bank_account: form.bank_account ?? undefined,
 		movement_date: form.payment_date
 	};
+}
+
+const STALE_RUN = 'La liquidación cambió; revísala y paga de nuevo';
+
+const payRunSchema = z.object({
+	liquidacion: idSchema,
+	net_pay: z.coerce.number().int(),
+	payment_method: z.enum(PAYMENT_METHODS, 'Escoge el medio de pago').optional(),
+	bank_account: z.string().optional(),
+	other_method: z.string().optional(),
+	movement_date: z.string().optional(),
+	notes: z.string().optional()
+});
+
+type RunPaymentForm = Omit<z.output<typeof payRunSchema>, 'liquidacion' | 'net_pay'>;
+
+/**
+ * Pays a saved borrador from the one payment form: refused when the run is no longer DRAFT or its Neto is not the
+ * posted one, checked by Caja's cash-entry rules, and written (movement, nota, PAID status and the date on both) in
+ * one batch. Returns the movement's id.
+ */
+export async function payRun(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.payroll);
+	const parsed = payRunSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	const { liquidacion, net_pay: netPay, ...form } = parsed.data;
+	const row = await db
+		.prepare('select * from payroll_runs where id = ?')
+		.bind(liquidacion)
+		.first<RunRow>();
+	if (null === row) {
+		return messageRefusal('Esa liquidación no existe.');
+	}
+	if ('DRAFT' !== row.status || Number(row.net_pay) !== netPay) {
+		return messageRefusal(STALE_RUN);
+	}
+	const statements = runPaymentStatements(db, actor, { row, form, netPay });
+	if (!Array.isArray(statements)) {
+		return statements;
+	}
+	const results = await db.batch(statements);
+	return { ok: true, id: results[0].meta.last_row_id };
+}
+
+/** The movement (and its nota) first, so its id is the first result of the batch; then the run's PAID. */
+function runPaymentStatements(
+	db: D1Database,
+	actor: Actor,
+	{ row, form, netPay }: { row: RunRow; form: RunPaymentForm; netPay: number }
+): Refusal | D1PreparedStatement[] {
+	const movement = linkedOutflowStatements(db, actor, {
+		form,
+		concept: 'PAYROLL',
+		entity: { type: 'PAYROLL_RUN', id: row.id },
+		amount: netPay
+	});
+	if (!Array.isArray(movement)) {
+		return movement;
+	}
+	const paid = auditedUpdate(db, {
+		table: 'payroll_runs',
+		entityType: 'PAYROLL_RUN',
+		actor,
+		id: row.id,
+		current: { status: row.status, payment_date: row.payment_date },
+		changes: { status: 'PAID', payment_date: form.movement_date! },
+		action: 'PAID'
+	});
+	return [...movement, ...paid];
 }
 
 function paymentRefusal(refused: Refusal): Refusal {

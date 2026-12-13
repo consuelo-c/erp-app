@@ -11,11 +11,13 @@ import {
 	type PostRefusal,
 	orderPaymentTarget,
 	paymentOffer,
+	payrollPaymentOffer,
 	receivablePaymentOffer,
 	PAYMENT_MODES,
 	splitCollected,
 	type ModeOffer,
-	type PaymentOffer
+	type PaymentOffer,
+	type PayrollPaymentOffer
 } from '$lib/payment-offer';
 import { parsePesos } from '$lib/payroll';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
@@ -31,6 +33,7 @@ import { getCashStatement } from './cash-handovers';
 import { readBankAccount } from './contacts';
 import { listActiveIncidents, type ActiveIncident } from './incidents';
 import type { MoneyStatement } from './order-money';
+import { getPayrollRun, openWeek, payRun, type Draft, type PayrollWeek } from './payroll';
 import { getOrderDetail, type Order, type OrderDetail, type TripKind } from './orders';
 import { blankable } from './priced-documents';
 import { getReceivableDetail, recordReceivablePayment, type ReceivableDetail } from './receivables';
@@ -164,6 +167,60 @@ export async function getReceivablePaymentForm(
 		}),
 		options: { clientBankAccount, carriers: [] },
 		today: getTodaysDate()
+	};
+}
+
+export type PayrollPaymentForm = {
+	run: {
+		id: number;
+		status: 'DRAFT' | 'PAID';
+		employeeName: string;
+		weekNumber: number;
+		periodStart: string;
+		periodEnd: string;
+		netPay: number;
+		paymentDate: string;
+		bankAccount: string | null;
+	};
+	offer: PayrollPaymentOffer;
+	today: string;
+};
+
+/** The offer for a liquidación and what the screen shows with it; null when it doesn't exist. */
+export async function getPayrollPaymentForm(
+	db: D1Database,
+	input: { liquidacion: unknown },
+	actor: Actor | null
+): Promise<PayrollPaymentForm | null> {
+	requireRole(actor, POLICIES.payroll);
+	const found = await getPayrollRun(db, input.liquidacion, actor);
+	if (null === found) {
+		return null;
+	}
+	const week = await openWeek(db, { employeeId: found.employeeId, week: found.periodStart }, actor);
+	if (null === week || null === week.draft) {
+		return null;
+	}
+	return {
+		run: describeRun(found.id, week as WeekWithDraft),
+		offer: payrollPaymentOffer(actor, { status: week.draft.status }),
+		today: getTodaysDate()
+	};
+}
+
+type WeekWithDraft = PayrollWeek & { draft: Draft };
+
+function describeRun(id: number, { draft, employees, periodStart, periodEnd }: WeekWithDraft) {
+	return {
+		id,
+		status: draft.status,
+		employeeName: employees.find((employee) => employee.id === draft.employeeId)?.fullName ?? '',
+		weekNumber: draft.weekNumber,
+		periodStart,
+		periodEnd,
+		netPay: draft.netPay,
+		paymentDate: draft.paymentDate,
+		bankAccount: draft.employeeBankAccount
 	};
 }
 
@@ -386,6 +443,19 @@ function checkReceivable(
 	return null === refused ? null : refusalOf(refused);
 }
 
+/** A cuenta de cobro's or a liquidación's payment, null when the input names an order. */
+function recordOnLinkedTarget(
+	db: D1Database,
+	input: unknown,
+	actor: Actor
+): Promise<SaveResult<{ id: number }>> | null {
+	const { cuenta, liquidacion } = input as { cuenta?: unknown; liquidacion?: unknown };
+	if (undefined !== cuenta) {
+		return recordReceivableCollection(db, input as { cuenta: unknown }, actor);
+	}
+	return undefined === liquidacion ? null : payRun(db, input, actor);
+}
+
 /**
  * Records a payment on an order. The offer is recomputed from fresh data and the posted mode,
  * amount, method and date are checked against it, so a forged post gets the form's own message.
@@ -396,8 +466,9 @@ export async function recordPayment(
 	actor: Actor | null
 ): Promise<SaveResult<{ id: number }>> {
 	requireRole(actor, POLICIES.recordsPayments);
-	if (undefined !== (input as { cuenta?: unknown }).cuenta) {
-		return recordReceivableCollection(db, input as { cuenta: unknown }, actor);
+	const linked = recordOnLinkedTarget(db, input, actor);
+	if (null !== linked) {
+		return linked;
 	}
 	const parsed = postedSchema.safeParse(input);
 	if (!parsed.success) {

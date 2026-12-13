@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import { formatLongDay, formatShortDay } from '$lib/datetime';
-	import { formatIdNumber, formatPesos } from '$lib/format';
+	import { formatIdNumber, formatPesos, formatReceiptNumber } from '$lib/format';
 	import { formatPhone } from '$lib/phone';
 	import { DEDUCTION_LABELS, EARNING_LABELS } from '$lib/labels';
 	import type { PageProps } from './$types';
@@ -65,6 +65,11 @@
 			<div>
 				<div class="print-row">
 					<span>Fecha de pago</span><span>{formatLongDay(draft.paymentDate)}</span>
+				</div>
+				<div class="print-row">
+					<span>Comprobante de egreso #</span><span>
+						{formatReceiptNumber(payment.receiptNumber)}
+					</span>
 				</div>
 				<div class="print-row print-row--strong">
 					<span>Periodo</span>

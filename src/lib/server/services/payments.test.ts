@@ -1,13 +1,19 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import { getTodaysDate } from '$lib/datetime';
+import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import type { Actor } from '../actor';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { getMovement } from './cash';
 import { reportIncident } from './incidents';
 import type { OrderStatus } from './orders';
-import { getPaymentForm, getReceivablePaymentForm, recordPayment } from './payments';
+import { openWeek, saveDraft } from './payroll';
+import {
+	getPaymentForm,
+	getPayrollPaymentForm,
+	getReceivablePaymentForm,
+	recordPayment
+} from './payments';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -437,4 +443,74 @@ test('a cuenta de cobro takes only its whole balance and its own checks', async 
 		message: 'Esta cuenta de cobro ya está pagada.'
 	});
 	expect(await getReceivablePaymentForm(db, { cuenta: 999 }, SALES)).toBeNull();
+});
+
+async function savedRun() {
+	const { employeeId } = await fixture.employee({
+		roles: ['WAREHOUSE'],
+		full_name: 'Ana Pérez',
+		start: '2026-07-01'
+	});
+	const week = getWeekStart(getTodaysDate());
+	const { draft } = (await openWeek(
+		db,
+		{ employeeId: Number(employeeId), week: addDays(week, -7) },
+		MANAGER
+	))!;
+	const form = {
+		employee_id: String(employeeId),
+		period_start: addDays(week, -7),
+		week_number: String(draft!.weekNumber),
+		payment_date: draft!.paymentDate,
+		NON_SALARY_BONUS: '0',
+		LOANS: '0',
+		OTHER: '0',
+		...Object.fromEntries(
+			draft!.earnings
+				.filter(({ qty }) => null !== qty)
+				.map(({ concept, qty }) => [concept, String(qty)])
+		)
+	};
+	await saveDraft(db, form, MANAGER);
+	const saved = (await openWeek(
+		db,
+		{ employeeId: Number(employeeId), week: form.period_start },
+		MANAGER
+	))!.draft!;
+	return { id: saved.runId!, netPay: saved.netPay, paymentDate: saved.paymentDate };
+}
+
+test("a payroll run's form names the employee and period, fixes the Neto and offers the employee's account", async () => {
+	const run = await savedRun();
+	const form = await getPayrollPaymentForm(db, { liquidacion: run.id }, MANAGER);
+	expect(form).toMatchObject({
+		run: {
+			id: run.id,
+			employeeName: 'Ana Pérez',
+			netPay: run.netPay,
+			paymentDate: run.paymentDate
+		},
+		offer: { ok: true, methods: ['CASH', 'TRANSFER', 'OTHER'] },
+		today: getTodaysDate()
+	});
+	expect(await getPayrollPaymentForm(db, { liquidacion: 99 }, MANAGER)).toBeNull();
+	await expect(getPayrollPaymentForm(db, { liquidacion: run.id }, SALES)).rejects.toSatisfy(
+		(thrown) => isHttpError(thrown, 403)
+	);
+});
+
+test('a paid run offers no payment', async () => {
+	const run = await savedRun();
+	await recordPayment(
+		db,
+		{
+			liquidacion: run.id,
+			net_pay: run.netPay,
+			payment_method: 'CASH',
+			movement_date: run.paymentDate
+		},
+		MANAGER
+	);
+	const form = await getPayrollPaymentForm(db, { liquidacion: run.id }, MANAGER);
+	expect(form?.offer).toMatchObject({ ok: false, message: 'Esta liquidación ya se pagó.' });
 });

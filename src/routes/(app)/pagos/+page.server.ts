@@ -14,11 +14,30 @@ import {
 import { listPeopleWithTab } from '$lib/server/services/cash-handovers';
 import {
 	getPaymentForm,
+	getPayrollPaymentForm,
 	getReceivablePaymentForm,
 	recordPayment
 } from '$lib/server/services/payments';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
-import { getReceivableReturnHref, getReturnHref, withPayment } from './volver';
+import {
+	getPayrollReturnHref,
+	getReceivableReturnHref,
+	getReturnHref,
+	withPayment
+} from './volver';
+
+async function loadPayroll(db: D1Database, liquidacion: string, user: Actor) {
+	requireRole(user, POLICIES.payroll);
+	const form = await getPayrollPaymentForm(db, { liquidacion }, user);
+	if (null === form) {
+		error(404, 'Esa liquidación no existe');
+	}
+	return {
+		movementMode: 'liquidacion',
+		volver: getPayrollReturnHref(form.run.id),
+		...form
+	} as const;
+}
 
 async function loadReceivable(db: D1Database, cuenta: string, user: Actor) {
 	const form = await getReceivablePaymentForm(db, { cuenta }, user);
@@ -38,9 +57,11 @@ async function loadReceivable(db: D1Database, cuenta: string, user: Actor) {
 	};
 }
 
-/** Caja's own movements: no order or cuenta, a free movement or one `movimiento` in `modo`. */
+/** Caja's own movements: no order, cuenta or liquidación, a free movement or one `movimiento` in `modo`. */
 function isCajaVisit(url: URL): boolean {
-	return null === url.searchParams.get('pedido') && null === url.searchParams.get('cuenta');
+	return ['pedido', 'cuenta', 'liquidacion'].every(
+		(target) => null === url.searchParams.get(target)
+	);
 }
 
 function movementModeOf(url: URL): 'registrar' | 'corregir' | 'editar' {
@@ -100,34 +121,42 @@ async function loadMovement(platform: App.Platform | undefined, url: URL, user: 
 	} as const;
 }
 
-export const load: PageServerLoad = async ({ locals, platform, url }) => {
-	requireRole(locals.user, POLICIES.anyLogin);
-	if (isCajaVisit(url)) {
-		return loadMovement(platform, url, locals.user);
-	}
-	const cuenta = url.searchParams.get('cuenta');
-	if (null !== cuenta) {
-		return loadReceivable(getDb(platform), cuenta, locals.user);
-	}
+async function loadOrder(db: D1Database, url: URL, user: Actor) {
 	const pedido = url.searchParams.get('pedido');
 	if (null === pedido) {
 		error(404, 'Falta el pedido');
 	}
-	const form = await getPaymentForm(getDb(platform), { pedido }, locals.user);
+	const form = await getPaymentForm(db, { pedido }, user);
 	if (null === form) {
 		error(404, 'Ese pedido no existe');
 	}
 	const volver = getReturnHref(url.searchParams.get('volver'), {
 		orderId: form.order.id,
-		roles: locals.user.roles
+		roles: user.roles
 	});
 	return {
 		...form,
 		movementMode: null,
 		receivable: null,
 		volver,
-		hasCashTab: hasCashTab(locals.user.roles)
+		hasCashTab: hasCashTab(user.roles)
 	};
+}
+
+export const load: PageServerLoad = async ({ locals, platform, url }) => {
+	requireRole(locals.user, POLICIES.anyLogin);
+	if (isCajaVisit(url)) {
+		return loadMovement(platform, url, locals.user);
+	}
+	const liquidacion = url.searchParams.get('liquidacion');
+	if (null !== liquidacion) {
+		return loadPayroll(getDb(platform), liquidacion, locals.user);
+	}
+	const cuenta = url.searchParams.get('cuenta');
+	if (null !== cuenta) {
+		return loadReceivable(getDb(platform), cuenta, locals.user);
+	}
+	return loadOrder(getDb(platform), url, locals.user);
 };
 
 async function saveMovement(
@@ -154,23 +183,43 @@ async function saveMovement(
 	redirect(303, `${cajaHref(String(result.id))}?aviso=${notice}`);
 }
 
+type LinkedTarget = { key: 'cuenta' | 'liquidacion'; id: string; volver: string };
+
+/** A cuenta de cobro's or a liquidación's payment: saved, then back to its own detail with the movement. */
+async function saveLinked(
+	{ platform, request }: Pick<RequestEvent, 'platform' | 'request'>,
+	user: Actor,
+	{ key, id, volver }: LinkedTarget
+) {
+	const values = { ...Object.fromEntries(await request.formData()), [key]: id };
+	const result = await recordPayment(getDb(platform), values, user);
+	if (!result.ok) {
+		return fail(400, { message: result.message, errors: result.errors });
+	}
+	redirect(303, withPayment(volver, result.id));
+}
+
+function linkedTargetOf(url: URL): LinkedTarget | null {
+	const liquidacion = url.searchParams.get('liquidacion');
+	if (null !== liquidacion) {
+		const volver = getPayrollReturnHref(Number(liquidacion));
+		return { key: 'liquidacion', id: liquidacion, volver };
+	}
+	const cuenta = url.searchParams.get('cuenta');
+	const volver = getReceivableReturnHref(Number(cuenta));
+	return null === cuenta ? null : { key: 'cuenta', id: cuenta, volver };
+}
+
 export const actions: Actions = {
-	default: async ({ locals, platform, request, url }) => {
+	default: async (event) => {
+		const { locals, platform, request, url } = event;
 		requireRole(locals.user, POLICIES.anyLogin);
 		if (isCajaVisit(url)) {
 			return saveMovement({ platform, request, url }, locals.user);
 		}
-		const cuenta = url.searchParams.get('cuenta');
-		if (null !== cuenta) {
-			const result = await recordPayment(
-				getDb(platform),
-				{ ...Object.fromEntries(await request.formData()), cuenta },
-				locals.user
-			);
-			if (!result.ok) {
-				return fail(400, { message: result.message, errors: result.errors });
-			}
-			redirect(303, withPayment(getReceivableReturnHref(Number(cuenta)), result.id));
+		const target = linkedTargetOf(url);
+		if (null !== target) {
+			return saveLinked(event, locals.user, target);
 		}
 		const pedido = url.searchParams.get('pedido');
 		const values = { ...Object.fromEntries(await request.formData()), pedido };

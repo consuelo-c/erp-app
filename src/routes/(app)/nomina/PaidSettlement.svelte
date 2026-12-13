@@ -2,22 +2,27 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import { formatLongDay, formatShortDay } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
-	import { DEDUCTION_LABELS, EARNING_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
+	import { DEDUCTION_LABELS, EARNING_LABELS } from '$lib/labels';
 	import type { Draft, Payment, PayrollWeek } from '$lib/server/services/payroll';
 
 	interface Props {
 		week: PayrollWeek;
 		draft: Draft;
 		payment: Payment;
+		isRegistered: boolean;
 	}
 
-	let { week, draft, payment }: Props = $props();
+	let { week, draft, payment, isRegistered }: Props = $props();
 
 	const formatQuantity = (qty: number) => String(Math.round(qty * 100) / 100);
 	const isCorrected = (qty: number | null, derivedQty: number | null) =>
 		null !== derivedQty && qty !== derivedQty;
 	const isContribution = (concept: string) => 'PENSION' === concept || 'HEALTH' === concept;
 </script>
+
+{#if isRegistered}
+	<Notice tone="success">Pago registrado</Notice>
+{/if}
 
 <Notice tone="success">
 	Pagada el {formatLongDay(payment.movementDate)} por {payment.recordedBy}. Esta liquidación está
@@ -27,11 +32,9 @@
 <ul class="detail-list paid__facts">
 	<li>
 		<span>Empleado</span>
-		<span
-			>{payment.employeeName}{payment.employeePosition
-				? ` — ${payment.employeePosition}`
-				: ''}</span
-		>
+		<span>
+			{payment.employeeName}{payment.employeePosition ? ` — ${payment.employeePosition}` : ''}
+		</span>
 	</li>
 	<li><span>Semana</span><span>{draft.weekNumber}</span></li>
 	<li>
@@ -110,29 +113,9 @@
 	<span>Neto a pagar</span><span>{formatPesos(draft.netPay)}</span>
 </div>
 
-<h2 class="section-title paid__title">Pago</h2>
-<ul class="detail-list">
-	<li>
-		<span>Medio de pago</span>
-		<span
-			>{PAYMENT_METHOD_LABELS[payment.method]}{payment.otherMethod
-				? ` — ${payment.otherMethod}`
-				: ''}</span
-		>
-	</li>
-	{#if payment.bankAccount}
-		<li><span>Cuenta</span><span>{payment.bankAccount}</span></li>
-	{/if}
-	<li><span>Valor pagado</span><span>{formatPesos(payment.amount)}</span></li>
-</ul>
-
 <style>
 	.paid__facts {
 		margin-top: var(--space-8);
-	}
-
-	.paid__title {
-		margin: var(--space-12) 0 var(--space-6);
 	}
 
 	.table {

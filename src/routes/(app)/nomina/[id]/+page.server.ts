@@ -7,7 +7,7 @@ import { getPayrollRun, openWeek } from '$lib/server/services/payroll';
 import { settlementActions } from '../actions';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform }) => {
+export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
 	requireRole(locals.user, POLICIES.payroll);
 	const db = getDb(platform);
 	const run = await getPayrollRun(db, params.id, locals.user);
@@ -22,7 +22,10 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	if (null === week) {
 		error(404, 'Esa liquidación no existe');
 	}
-	return { today: getTodaysDate(), week };
+	const isPaymentRegistered =
+		null !== week.draft?.payment &&
+		String(week.draft?.payment.movementId) === url.searchParams.get('pago');
+	return { today: getTodaysDate(), week, isPaymentRegistered };
 };
 
 export const actions: Actions = settlementActions;

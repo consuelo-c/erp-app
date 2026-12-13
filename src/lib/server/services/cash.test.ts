@@ -244,6 +244,23 @@ test("SALES prints an order movement's receipt, never a standalone one's", async
 	}
 });
 
+test('a PAYROLL movement has no comprobante here: its slip in Nómina is the only receipt', async () => {
+	const payroll = {
+		concept: 'PAYROLL',
+		payment_method: 'CASH',
+		amount: -480000,
+		movement_date: '2026-10-17',
+		entity_type: 'PAYROLL_RUN',
+		entity_id: 1,
+		attributes: {}
+	} as const;
+	await db.batch(movementStatements(db, MANAGER, payroll));
+	expect(await getReceipt(db, 1, MANAGER)).toBeNull();
+	expect((await getMovement(db, 1, MANAGER))?.allows.print).toBe(
+		'El comprobante de un pago de nómina es su colilla en Nómina.'
+	);
+});
+
 test('a tampered filter is ignored, not an error', async () => {
 	await seedBook();
 	expect(await bookIds({ concepts: 'BOGUS', from: 'ayer' })).toEqual([4, 3, 5, 1]);

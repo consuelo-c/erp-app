@@ -2,10 +2,11 @@ import { isHttpError, isRedirect } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { getTodaysDate } from '$lib/datetime';
+import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
 import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
 import { reportIncident } from '$lib/server/services/incidents';
+import { openWeek, saveDraft } from '$lib/server/services/payroll';
 import type { OrderStatus } from '$lib/server/services/orders';
 import { withoutComments } from '$lib/test-html';
 import { actions, load } from './+page.server';
@@ -309,5 +310,108 @@ test('saving a cuenta de cobro returns to its detail with the movement', async (
 	);
 	expect(database.prepare('select count(*) as count from cash_movements').get()).toEqual({
 		count: 2
+	});
+});
+
+async function payrollRun() {
+	const { employeeId } = await fixture.employee({
+		roles: ['WAREHOUSE'],
+		full_name: 'Ana Pérez',
+		start: '2026-07-01',
+		salary_bank_account: 'Bancolombia ahorros 0123-456789-01'
+	});
+	const week = addDays(getWeekStart(getTodaysDate()), -7);
+	const { draft } = (await openWeek(db, { employeeId: Number(employeeId), week }, MANAGER))!;
+	await saveDraft(
+		db,
+		{
+			employee_id: String(employeeId),
+			period_start: week,
+			week_number: String(draft!.weekNumber),
+			payment_date: draft!.paymentDate,
+			NON_SALARY_BONUS: '0',
+			LOANS: '0',
+			OTHER: '0',
+			...Object.fromEntries(
+				draft!.earnings
+					.filter(({ qty }) => null !== qty)
+					.map(({ concept, qty }) => [concept, String(qty)])
+			)
+		},
+		MANAGER
+	);
+	const saved = (await openWeek(db, { employeeId: Number(employeeId), week }, MANAGER))!.draft!;
+	return { id: saved.runId!, netPay: saved.netPay, paymentDate: saved.paymentDate, week };
+}
+
+function inputWithId(body: string, id: string): string {
+	return new RegExp(`<input[^>]*id="${id}"[^>]*>`).exec(body)?.[0] ?? '';
+}
+
+function payrollEvent(id: number | string, user: Actor, body: Record<string, string> = {}) {
+	const url = new URL(`http://localhost/pagos?liquidacion=${id}`);
+	return {
+		locals: { user },
+		platform: { env: { DB: db } },
+		request: new Request(url, { method: 'POST', body: new URLSearchParams(body) }),
+		url
+	};
+}
+
+test('a liquidación opens the form: employee and period, Neto fixed, Nómina fixed, account and date pre-filled', async () => {
+	const run = await payrollRun();
+	const data = await load(payrollEvent(run.id, MANAGER) as never);
+	const body = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	expect(body).toContain('Ana Pérez');
+	expect(body).toContain(`semana`);
+	expect(inputWithId(body, 'concept')).toContain('value="Pago de nómina"');
+	expect(inputWithId(body, 'concept')).toContain('readonly');
+	expect(inputWithId(body, 'payee')).toContain('value="Ana Pérez"');
+	expect(inputWithId(body, 'payee')).toContain('readonly');
+	expect(inputWithId(body, 'amount')).toContain('readonly');
+	expect(body).toContain(`name="net_pay" value="${run.netPay}"`);
+	expect(inputOf(body, 'bank_account')).toContain('value="Bancolombia ahorros 0123-456789-01"');
+	expect(inputOf(body, 'movement_date')).toContain(`value="${run.paymentDate}"`);
+	expect((data as { volver: string }).volver).toBe(`/nomina/${run.id}`);
+});
+
+test('a liquidación is a 403 for Sales and a 404 when missing', async () => {
+	const run = await payrollRun();
+	const forbidden = await thrownBy(() => load(payrollEvent(run.id, SALES) as never));
+	expect(isHttpError(forbidden) && 403 === forbidden.status).toBe(true);
+	const missing = await thrownBy(() => load(payrollEvent(999, MANAGER) as never));
+	expect(isHttpError(missing) && 404 === missing.status).toBe(true);
+});
+
+test('saving a liquidación pays it and returns to it, with the movement for «Pago registrado»', async () => {
+	const run = await payrollRun();
+	const body = {
+		net_pay: String(run.netPay),
+		payment_method: 'TRANSFER',
+		bank_account: 'Nequi 300 123 4567',
+		movement_date: run.paymentDate,
+		notes: 'Pagado hoy'
+	};
+	const thrown = await thrownBy(() =>
+		actions.default(payrollEvent(run.id, MANAGER, body) as never)
+	);
+	expect(isRedirect(thrown) && thrown.location).toBe(`/nomina/${run.id}?pago=1`);
+	expect(database.prepare('select status from payroll_runs').get()).toEqual({ status: 'PAID' });
+});
+
+test('a liquidación whose Neto changed is refused with the form’s message, writing nothing', async () => {
+	const run = await payrollRun();
+	const body = {
+		net_pay: String(run.netPay + 1),
+		payment_method: 'CASH',
+		movement_date: run.paymentDate
+	};
+	const result = await actions.default(payrollEvent(run.id, MANAGER, body) as never);
+	expect(result).toMatchObject({
+		status: 400,
+		data: { message: 'La liquidación cambió; revísala y paga de nuevo' }
+	});
+	expect(database.prepare('select count(*) as count from cash_movements').get()).toEqual({
+		count: 0
 	});
 });

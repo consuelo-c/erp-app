@@ -11,6 +11,7 @@ import {
 	getReceipt,
 	listPayrollRuns,
 	openWeek,
+	payRun,
 	recordPayment,
 	saveDraft,
 	type Draft,
@@ -644,4 +645,86 @@ test('a run is read by its id with its employee, week and status; a missing one 
 	});
 	expect(await getPayrollRun(db, '9999', MANAGER)).toBeNull();
 	expect(await getPayrollRun(db, 'abc', MANAGER)).toBeNull();
+});
+
+async function savedRun(overrides: Record<string, string> = {}) {
+	await saveDraft(db, formOf(await openDraft(), WEEK, overrides), MANAGER);
+	const draft = await openDraft();
+	return { id: draft.runId!, netPay: draft.netPay };
+}
+
+function payForm(run: { id: number; netPay: number }, overrides: Record<string, string> = {}) {
+	return {
+		liquidacion: String(run.id),
+		net_pay: String(run.netPay),
+		payment_method: 'CASH',
+		movement_date: TODAY,
+		...overrides
+	};
+}
+
+test('paying a saved run writes its PAYROLL movement, the PAID status and the date on both, in one go', async () => {
+	const run = await savedRun();
+	const result = await payRun(db, payForm(run, { movement_date: '2026-10-14' }), MANAGER);
+	expect(result).toMatchObject({ ok: true, id: 1 });
+	expect(runRow()).toMatchObject({ status: 'PAID', payment_date: '2026-10-14' });
+	expect(movements()).toMatchObject([
+		{ concept: 'PAYROLL', amount: -run.netPay, movement_date: '2026-10-14', entity_id: run.id }
+	]);
+});
+
+test('a run no longer in borrador, or whose Neto changed since the form opened, is refused', async () => {
+	const run = await savedRun();
+	const stale = 'La liquidación cambió; revísala y paga de nuevo';
+	expect(
+		await payRun(db, payForm(run, { net_pay: String(run.netPay + 1) }), MANAGER)
+	).toMatchObject({
+		ok: false,
+		message: stale
+	});
+	expect(runRow().status).toBe('DRAFT');
+	await payRun(db, payForm(run), MANAGER);
+	expect(await payRun(db, payForm(run), MANAGER)).toMatchObject({ ok: false, message: stale });
+	expect(movements()).toHaveLength(1);
+});
+
+test("a payroll payment gets Caja's cash-entry rules and messages", async () => {
+	const run = await savedRun();
+	const refusals = [
+		[{ movement_date: '' }, { movement_date: expect.any(String) }],
+		[
+			{ payment_method: 'TRANSFER', bank_account: '' },
+			{ bank_account: 'Escribe la cuenta de destino' }
+		],
+		[{ payment_method: 'OTHER', other_method: '' }, { other_method: 'Escribe el medio de pago' }]
+	] as const;
+	for (const [overrides, errors] of refusals) {
+		const result = await payRun(db, payForm(run, overrides), MANAGER);
+		expect(result).toMatchObject({ ok: false, errors });
+	}
+	expect(movements()).toHaveLength(0);
+	expect(runRow().status).toBe('DRAFT');
+});
+
+test("the account of a transfer is this payment's, and the optional nota lands on the movement", async () => {
+	const run = await savedRun();
+	const form = payForm(run, {
+		payment_method: 'TRANSFER',
+		bank_account: 'Nequi 300 123 4567',
+		notes: 'Pagado por la mañana'
+	});
+	await payRun(db, form, MANAGER);
+	expect(movements()).toMatchObject([{ attributes: '{"bank_account":"Nequi 300 123 4567"}' }]);
+	const notes = database.prepare('select entity_type, body from notes').all();
+	expect(notes).toEqual([{ entity_type: 'CASH_MOVEMENT', body: 'Pagado por la mañana' }]);
+});
+
+test("the slip carries the live PAYROLL movement's comprobante de egreso number", async () => {
+	const run = await savedRun();
+	await payRun(db, payForm(run), MANAGER);
+	const receipt = await getReceipt(db, { employeeId: anaId, week: WEEK }, MANAGER);
+	expect('payment' in receipt && receipt.payment).toMatchObject({
+		receiptNumber: 1,
+		movementId: 1
+	});
 });

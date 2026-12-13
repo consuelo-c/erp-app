@@ -3,7 +3,7 @@ import { withoutComments } from '$lib/test-html';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
-import { openWeek, type Draft } from '$lib/server/services/payroll';
+import { openWeek, payRun, type Draft } from '$lib/server/services/payroll';
 import * as receipt from '../[id]/comprobante/+page.server';
 import * as byId from '../[id]/+page.server';
 import ByIdPage from '../[id]/+page.svelte';
@@ -34,9 +34,9 @@ afterEach(() => {
 
 const cookies = { get: () => undefined, set: () => {}, delete: () => {} };
 
-function eventFor(fields: object = {}, user = MANAGER) {
+function eventFor(fields: object = {}, user = MANAGER, extra: Record<string, string> = {}) {
 	const body = new URLSearchParams(fields as Record<string, string>);
-	const query = new URLSearchParams({ empleado: String(employeeId), semana: WEEK });
+	const query = new URLSearchParams({ empleado: String(employeeId), semana: WEEK, ...extra });
 	return {
 		cookies,
 		locals: { user },
@@ -78,6 +78,25 @@ async function settlementForm(): Promise<Record<string, string>> {
 	return values;
 }
 
+async function pay(): Promise<number> {
+	await actions.guardar(eventFor(await settlementForm()) as never);
+	const saved = await draft();
+	const paid = await payRun(
+		db,
+		{
+			liquidacion: saved.runId,
+			net_pay: saved.netPay,
+			payment_method: 'CASH',
+			movement_date: saved.paymentDate
+		},
+		MANAGER
+	);
+	if (!paid.ok) {
+		throw new Error(paid.message);
+	}
+	return paid.id;
+}
+
 test('«Notas internas» and «Agregar nota» show only once the week has its payroll run', async () => {
 	const unsaved = await screenOf();
 	expect(unsaved).not.toContain('Notas internas');
@@ -90,7 +109,7 @@ test('«Notas internas» and «Agregar nota» show only once the week has its pa
 });
 
 test('a paid payroll takes notas, and its author may change one', async () => {
-	expect(await actions.pagar(eventFor(await settlementForm()) as never)).toEqual({ paid: true });
+	await pay();
 	const { runId } = await draft();
 	const added = await actions.agregarNota(
 		eventFor({ id: String(runId), text: 'Se le prestaron $50.000' }) as never
@@ -141,7 +160,7 @@ test('/nomina/[id] shows the form to finish a draft and the paid view for a paid
 	const drafted = await open();
 	expect(drafted).toContain('Guardar borrador');
 	expect(drafted).not.toContain('Imprimir comprobante');
-	await actions.pagar(eventFor(await settlementForm()) as never);
+	await pay();
 	const paid = await open();
 	expect(paid).not.toContain('Guardar borrador');
 	expect(paid).toContain('Esta liquidación está');
@@ -163,8 +182,53 @@ test('the comprobante loads for a paid run only, at /nomina/[id]/comprobante', a
 			receipt: { payment: { employeeName: string } };
 		}>;
 	expect(isHttpError(await open().catch((error: unknown) => error), 404)).toBe(true);
-	await actions.pagar(eventFor(await settlementForm()) as never);
+	await pay();
 	expect((await open()).receipt.payment.employeeName).toBe('Ana Pérez');
 	const missing = Promise.resolve(receipt.load({ ...eventFor(), params: { id: '9999' } } as never));
 	expect(isHttpError(await missing.catch((error: unknown) => error), 404)).toBe(true);
+});
+
+test('«Pagar» saves the draft with its validation and opens /pagos only if the save succeeds', async () => {
+	const form = await settlementForm();
+	const refused = await actions.guardar(
+		eventFor({ ...form, week_number: '', pagar: '1' }) as never
+	);
+	expect(refused).toMatchObject({ status: 400 });
+	expect((await draft()).runId).toBeNull();
+	const thrown = await Promise.resolve(
+		actions.guardar(eventFor({ ...form, pagar: '1' }) as never)
+	).catch((error: unknown) => error);
+	expect(isRedirect(thrown)).toBe(true);
+	const { runId } = await draft();
+	expect((thrown as { location: string }).location).toBe(`/pagos?liquidacion=${runId}`);
+	expect(await actions.guardar(eventFor(form) as never)).toEqual({ saved: true });
+});
+
+test('the borrador has «Guardar borrador» and «Pagar», no «Pago» section and no ?/pagar action', async () => {
+	await actions.guardar(eventFor(await settlementForm()) as never);
+	const html = await screenOf();
+	expect(html).toContain('Neto a pagar');
+	expect(html).toContain('Guardar borrador');
+	expect(html).toMatch(/<button[^>]*name="pagar"[^>]*>\s*Pagar\s*</);
+	expect(html).toContain('queda congelada');
+	expect(html).not.toContain('Medio de pago');
+	expect(html).not.toContain('?/pagar');
+	expect(actions).not.toHaveProperty('pagar');
+});
+
+test('a paid run offers «Imprimir comprobante», «Agregar nota» and its Caja movement, and says «Pago registrado» after paying', async () => {
+	const movementId = await pay();
+	const { runId } = await draft();
+	const params = { id: String(runId) };
+	const open = async (extra: Record<string, string> = {}) => {
+		const data = await byId.load({ ...eventFor({}, MANAGER, extra), params } as never);
+		return withoutComments(render(ByIdPage, { props: { data, form: null } as never }).body);
+	};
+	const paid = await open();
+	expect(paid).toContain('Imprimir comprobante');
+	expect(paid).toContain('Agregar nota');
+	expect(paid).toContain(`href="/caja/${movementId}"`);
+	expect(paid).not.toContain('Pago registrado');
+	expect(paid).not.toContain('Medio de pago');
+	expect(await open({ pago: String(movementId) })).toContain('Pago registrado');
 });
