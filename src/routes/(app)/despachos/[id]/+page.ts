@@ -12,10 +12,13 @@ type Detail = {
 	order: OrderDetail;
 	incidents: Incident[] | null;
 	allows: DespachosAllows;
+	envelope: { amount: number; employeeId: number } | null;
 };
 
-export const load: PageLoad = async ({ fetch, params }) => {
-	const href = resolve('/(app)/despachos/[id]/detalle', { id: params.id });
+export const load: PageLoad = async ({ fetch, params, url }) => {
+	const pago = url.searchParams.get('pago');
+	const detail = resolve('/(app)/despachos/[id]/detalle', { id: params.id });
+	const href = null === pago ? detail : `${detail}?${new URLSearchParams({ pago })}`;
 	const fetched = await fetchJson<Detail>(fetch, href);
 	if (null !== fetched) {
 		return { ...fetched, capturedAt: null };
@@ -28,6 +31,7 @@ export const load: PageLoad = async ({ fetch, params }) => {
 	return {
 		order,
 		incidents: null,
+		envelope: null,
 		allows: cache.allows?.[params.id] ?? null,
 		capturedAt: cache.capturedAt
 	};

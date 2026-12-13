@@ -22,7 +22,6 @@
 	import { formatInstant, formatLongDay, formatShortDay } from '$lib/datetime';
 	import { formatBalance, formatPesos } from '$lib/format';
 	import {
-		CASH_CONCEPT_LABELS,
 		DELIVERY_METHOD_LABELS,
 		ORDER_STATUS_LABELS,
 		RESPONSIBLE_PARTY_LABELS,
@@ -35,6 +34,7 @@
 	import IncidentCards from '../../IncidentCards.svelte';
 	import ClientObservations from '../../ClientObservations.svelte';
 	import NoteThread from '../../NoteThread.svelte';
+	import PaymentNotice from '../../PaymentNotice.svelte';
 	import PaymentList from '../../PaymentList.svelte';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
@@ -254,11 +254,7 @@
 
 	{#if recordedPayment}
 		<div class="lead-notice">
-			<Notice tone="success">
-				Pago registrado: {CASH_CONCEPT_LABELS[recordedPayment.concept]} · {formatPesos(
-					Math.abs(recordedPayment.amount)
-				)}
-			</Notice>
+			<PaymentNotice payment={recordedPayment} rows={order.money.rows} envelope={data.envelope} />
 		</div>
 	{/if}
 

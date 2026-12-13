@@ -19,7 +19,7 @@
 	import { readTripTime, type TripTime } from '$lib/franja';
 	import { formatInstant, formatInstantTime, formatLongDay, formatShortDay } from '$lib/datetime';
 	import { allowedAction, OFFLINE_REASON } from '$lib/allows';
-	import { formatBalance, formatPesos, formatReceiptNumber } from '$lib/format';
+	import { formatPesos } from '$lib/format';
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, RETURN_METHOD_LABELS } from '$lib/labels';
 	import { lineMark, loadChecklist, saveChecklist } from '$lib/offline';
 	import {
@@ -28,11 +28,12 @@
 		nextOperationalStatus,
 		sortLinesByName
 	} from '$lib/orders';
-	import type { Carrier, OrderDetail, OrderPayment } from '$lib/server/services/orders';
+	import type { Carrier, OrderDetail } from '$lib/server/services/orders';
 	import { singleReach } from '$lib/whatsapp';
 	import ClientObservations from '../../ClientObservations.svelte';
 	import IncidentCards from '../../IncidentCards.svelte';
 	import NoteThread from '../../NoteThread.svelte';
+	import PaymentNotice from '../../PaymentNotice.svelte';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
 
@@ -151,16 +152,6 @@
 		order.payments.find((payment) => String(payment.id) === page.url.searchParams.get('pago'))
 	);
 
-	function describePayment(payment: OrderPayment): string {
-		const method = 'CASH' === payment.method ? 'en efectivo' : 'por transferencia';
-		const receipt = 0 < payment.amount ? 'Recibo de caja' : 'Comprobante de egreso';
-		const amount = formatPesos(Math.abs(payment.amount));
-		const number = formatReceiptNumber(payment.receiptNumber);
-		const standing = order.money.rows.find((row) => ['balance', 'owedToClient'].includes(row.kind));
-		const after = standing ? ` ${standing.label} ${formatBalance(standing.amount ?? 0)}.` : '';
-		return `Pago registrado: ${amount} ${method} · ${receipt} # ${number}.${after}`;
-	}
-
 	const originSearch = $derived.by(() => {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pago' !== name);
 		return 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
@@ -263,7 +254,7 @@
 
 	{#if recordedPayment}
 		<div class="lead-notice">
-			<Notice tone="success">{describePayment(recordedPayment)}</Notice>
+			<PaymentNotice payment={recordedPayment} rows={order.money.rows} envelope={data.envelope} />
 		</div>
 	{/if}
 

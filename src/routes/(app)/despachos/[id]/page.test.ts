@@ -52,12 +52,21 @@ function newOrder(overrides: object = {}): Promise<number> {
 	return fixture.order({ ...orderInput, ...overrides });
 }
 
-async function detailAt(id: number, query = ''): Promise<string> {
+async function savedAs(id: number, actor: Actor, fields: Record<string, unknown>): Promise<number> {
+	const result = await fixture.paymentAs(id, actor, fields);
+	if (!result.ok) {
+		throw new Error(`Payment not saved: ${result.message}`);
+	}
+	return result.id;
+}
+
+async function detailAt(id: number, query = '', user: Actor = DRIVER): Promise<string> {
 	state.page.url = new URL(`http://localhost/despachos/${id}${query}`);
 	const event = {
-		locals: { user: DRIVER },
+		locals: { user },
 		params: { id: String(id) },
-		platform: { env: { DB: db } }
+		platform: { env: { DB: db } },
+		url: state.page.url
 	};
 	const fetched: object = await (await GET(event as never)).json();
 	const data = { ...fetched, capturedAt: null };
@@ -128,6 +137,27 @@ test('the saved-payment toast reads the Saldo row', async () => {
 	expect(await detailAt(id, `?pago=${payment}`)).toMatch(
 		/Pago registrado: \$100\.000 en efectivo · Recibo de caja # \d+\. Saldo \$130\.000\./
 	);
+});
+
+test('the saved-payment toast adds «Tienes $X por entregar» for the Driver who saved cash, not for a transfer or a Manager', async () => {
+	const id = await newOrder();
+	const driver = await fixture.employee({ roles: ['DRIVER'] });
+	const manager = await fixture.employee({ roles: ['MANAGER'] });
+	const cash = await savedAs(id, driver, { concept: 'INSTALLMENT', amount: '100.000' });
+	const body = await detailAt(id, `?pago=${cash}`, driver);
+	expect(body).toMatch(/<a href="\/efectivo\/\d+">\s*Tienes \$100\.000 por entregar\s*<\/a>/);
+	const transfer = await savedAs(id, driver, {
+		concept: 'INSTALLMENT',
+		amount: '30.000',
+		payment_method: 'TRANSFER'
+	});
+	const byTransfer = await detailAt(id, `?pago=${transfer}`, driver);
+	expect(byTransfer).toContain('por transferencia');
+	expect(byTransfer).not.toContain('por entregar');
+	const office = await savedAs(id, manager, { concept: 'INSTALLMENT', amount: '20.000' });
+	const asManager = await detailAt(id, `?pago=${office}`, manager);
+	expect(asManager).toContain('Pago registrado');
+	expect(asManager).not.toContain('por entregar');
 });
 
 test('the phone’s copy renders the rows without signal', async () => {
@@ -323,7 +353,8 @@ test('Ventas does not see «Cambiar fechas y horas»', async () => {
 	const event = {
 		locals: { user: SALES },
 		params: { id: String(id) },
-		platform: { env: { DB: db } }
+		platform: { env: { DB: db } },
+		url: new URL('http://localhost/')
 	};
 	const fetched: object = await (await GET(event as never)).json();
 	const body = render(Page, {
@@ -338,7 +369,8 @@ test('without signal «Cambiar fechas y horas» is greyed with «Sin conexión.�
 		await GET({
 			locals: { user: DRIVER },
 			params: { id: String(id) },
-			platform: { env: { DB: db } }
+			platform: { env: { DB: db } },
+			url: new URL('http://localhost/')
 		} as never)
 	).json();
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
@@ -384,7 +416,8 @@ test('without signal «Cobrar o devolver» reads «Sin conexión.»', async () =
 		await GET({
 			locals: { user: DRIVER },
 			params: { id: String(id) },
-			platform: { env: { DB: db } }
+			platform: { env: { DB: db } },
+			url: new URL('http://localhost/')
 		} as never)
 	).json();
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
@@ -413,7 +446,11 @@ test('the phone’s copy keeps what the role was allowed, and the load hands it 
 	const offline = async () => {
 		throw new Error('offline');
 	};
-	const data = await load({ fetch: offline, params: { id: String(id) } } as never);
+	const data = await load({
+		fetch: offline,
+		params: { id: String(id) },
+		url: new URL('http://localhost/')
+	} as never);
 	vi.unstubAllGlobals();
 	expect(data).toMatchObject({ allows, capturedAt: 1793020440 });
 });

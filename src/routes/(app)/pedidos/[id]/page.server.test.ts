@@ -22,7 +22,12 @@ async function billableOrder() {
 }
 
 function loadAs(db: D1Database, id: number, user: Actor) {
-	const event = { locals: { user }, params: { id: String(id) }, platform: { env: { DB: db } } };
+	const event = {
+		locals: { user },
+		params: { id: String(id) },
+		platform: { env: { DB: db } },
+		url: new URL('http://localhost/')
+	};
 	return load(event as never) as Promise<{ order: { allows: { receivable: string | null } } }>;
 }
 

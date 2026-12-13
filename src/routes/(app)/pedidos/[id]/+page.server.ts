@@ -8,11 +8,12 @@ import {
 	reverseIncident,
 	setResponsibleParty
 } from '$lib/server/services/incidents';
+import { getEnvelopeAfterPayment } from '$lib/server/services/payments';
 import { cancelOrder, getOrderDetail, getPublicToken } from '$lib/server/services/orders';
 import { getSourceQuoteId } from '$lib/server/services/quotes';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform }) => {
+export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
 	requireRole(locals.user, POLICIES.orders);
 	const db = getDb(platform);
 	const order = await getOrderDetail(db, params.id, locals.user);
@@ -23,7 +24,12 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	const publicToken = await getPublicToken(db, order.id, locals.user);
 	const quoteId = await getSourceQuoteId(db, order.id, locals.user);
 	const readsCashBook = hasAnyRole(locals.user, POLICIES.readsCashBook);
-	return { order, incidents, publicToken, quoteId, readsCashBook };
+	const envelope = await getEnvelopeAfterPayment(
+		db,
+		{ order, movementId: url.searchParams.get('pago') },
+		locals.user
+	);
+	return { order, incidents, publicToken, quoteId, readsCashBook, envelope };
 };
 
 export const actions: Actions = {

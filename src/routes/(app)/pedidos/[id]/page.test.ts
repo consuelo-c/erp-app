@@ -65,12 +65,21 @@ function newOrder(overrides: object = {}): Promise<number> {
 	return fixture.order({ ...orderInput, ...overrides });
 }
 
+async function savedAs(id: number, actor: Actor, fields: Record<string, unknown>): Promise<number> {
+	const result = await fixture.paymentAs(id, actor, fields);
+	if (!result.ok) {
+		throw new Error(`Payment not saved: ${result.message}`);
+	}
+	return result.id;
+}
+
 async function detailAt(id: number, query: string, user: Actor = SALES): Promise<string> {
 	state.page.url = new URL(`http://localhost/pedidos/${id}${query}`);
 	const event = {
 		locals: { user },
 		params: { id: String(id) },
-		platform: { env: { DB: db } }
+		platform: { env: { DB: db } },
+		url: state.page.url
 	};
 	const data = await load(event as never);
 	return render(Page, { props: { data, form: null } as never }).body;
@@ -114,6 +123,30 @@ test('with an agreed deposit of $0 the blue notice leaves the deposit out', asyn
 	const body = await detailAt(await newOrder({ deposit_amount: 0 }), '?guardado=nuevo');
 	expect(body).toContain(BLUE_WITHOUT_DEPOSIT);
 	expect(body).not.toContain(BLUE);
+});
+
+test('the saved-payment notice names amount, method, receipt and Saldo, plus «Tienes $X por entregar» for a Sales rep’s cash', async () => {
+	const id = await newOrder();
+	const sales = await fixture.employee({ roles: ['SALES'] });
+	const manager = await fixture.employee({ roles: ['MANAGER'] });
+	const cash = await savedAs(id, sales, { concept: 'INSTALLMENT', amount: '100.000' });
+	const body = await detailAt(id, `?pago=${cash}`, sales);
+	expect(body).toMatch(
+		/Pago registrado: \$100\.000 en efectivo · Recibo de caja # \d+\. Saldo \$[\d.]+\./
+	);
+	expect(body).toMatch(/<a href="\/efectivo\/\d+">\s*Tienes \$100\.000 por entregar\s*<\/a>/);
+	const transfer = await savedAs(id, sales, {
+		concept: 'INSTALLMENT',
+		amount: '30.000',
+		payment_method: 'TRANSFER'
+	});
+	const byTransfer = await detailAt(id, `?pago=${transfer}`, sales);
+	expect(byTransfer).toContain('por transferencia');
+	expect(byTransfer).not.toContain('por entregar');
+	const office = await savedAs(id, manager, { concept: 'INSTALLMENT', amount: '20.000' });
+	const asManager = await detailAt(id, `?pago=${office}`, manager);
+	expect(asManager).toContain('Pago registrado');
+	expect(asManager).not.toContain('por entregar');
 });
 
 test('a saved edit shows only the green notice; a later visit or a payment, neither', async () => {
@@ -530,7 +563,8 @@ test("a reader who doesn't open Caja reads each payment as plain text", async ()
 	const event = {
 		locals: { user: SALES },
 		params: { id: String(id) },
-		platform: { env: { DB: db } }
+		platform: { env: { DB: db } },
+		url: new URL('http://localhost/')
 	};
 	const data = await load(event as never);
 	expect(data).toMatchObject({ readsCashBook: true });
