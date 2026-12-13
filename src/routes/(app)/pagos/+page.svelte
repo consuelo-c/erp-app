@@ -20,6 +20,7 @@
 	let { data, form }: PageProps = $props();
 
 	const order = $derived(data.order);
+	const receivable = $derived(data.receivable);
 	const offer = $derived(data.offer);
 
 	let chosen = $state<PaymentMode | null>(null);
@@ -29,21 +30,27 @@
 	const mode = $derived(modes.find((each) => each.mode === chosen) ?? modes[0]);
 	const isOffline = $derived(false === online.current);
 	const lead = $derived(
-		[
-			`Pedido #${order.id}`,
-			order.client.name,
-			...summarizeMoney(
-				order.money.rows,
-				null === order.receivableId
-					? ['balance', 'owedToClient', 'depositReceived']
-					: ['receivable']
-			)
-		].join(' · ')
+		null !== receivable
+			? `Cuenta de cobro Nº ${receivable.id} · ${receivable.client.name} · Saldo ${formatBalance(receivable.balance)}`
+			: [
+					`Pedido #${order!.id}`,
+					order!.client.name,
+					...summarizeMoney(
+						order!.money.rows,
+						null === order!.receivableId
+							? ['balance', 'owedToClient', 'depositReceived']
+							: ['receivable']
+					)
+				].join(' · ')
 	);
 </script>
 
 <svelte:head>
-	<title>Cobrar o devolver · Pedido #{order.id} · Banquetes Consuelo C</title>
+	<title
+		>Cobrar o devolver · {null !== receivable
+			? `Cuenta de cobro Nº ${receivable.id}`
+			: `Pedido #${order?.id}`} · Banquetes Consuelo C</title
+	>
 </svelte:head>
 
 <Screen>
@@ -60,7 +67,9 @@
 		{#if null !== offer.receivableLink}
 			<p>
 				<a
-					href={resolve('/(app)/cuentas-de-cobro/[id]/pago', { id: String(offer.receivableLink) })}
+					href="{resolve('/(app)/pagos')}?{new URLSearchParams({
+						cuenta: String(offer.receivableLink)
+					})}"
 				>
 					Pagar la cuenta de cobro Nº {offer.receivableLink}
 				</a>
@@ -94,15 +103,16 @@
 				</Choice>
 			{/if}
 
-			{#if 'REFUND' === mode.mode}
+			{#if 'REFUND' === mode.mode && null !== order}
 				<p class="meta">Depósito por devolver {formatBalance(order.money.depositToReturn)}</p>
 			{/if}
 
 			{#key mode.mode}
 				<PaymentFields
 					{mode}
-					money={order.money}
-					clientName={order.client.name}
+					money={order?.money ?? null}
+					isAmountLocked={null !== receivable}
+					clientName={receivable?.client.name ?? order!.client.name}
 					options={data.options}
 					today={data.today}
 					hasCashTab={data.hasCashTab}

@@ -7,7 +7,6 @@ import { load as loadList } from './+page.server';
 import { load as loadDetail } from './[id]/+page.server';
 import { actions as editActions, load as loadEdit } from './[id]/editar/+page.server';
 import { load as loadPrintout } from './[id]/impresion/+page.server';
-import { actions as paymentActions, load as loadPayment } from './[id]/pago/+page.server';
 import { actions as issueActions, load as loadIssue } from './nueva/+page.server';
 
 const HANDLERS = [
@@ -15,11 +14,9 @@ const HANDLERS = [
 	loadDetail,
 	loadIssue,
 	loadEdit,
-	loadPayment,
 	loadPrintout,
 	issueActions.default,
-	editActions.default,
-	paymentActions.default
+	editActions.default
 ];
 
 function eventFor(role: Role) {

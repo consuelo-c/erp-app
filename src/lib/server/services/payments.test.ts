@@ -7,7 +7,7 @@ import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/f
 import { getMovement } from './cash';
 import { reportIncident } from './incidents';
 import type { OrderStatus } from './orders';
-import { getPaymentForm, recordPayment } from './payments';
+import { getPaymentForm, getReceivablePaymentForm, recordPayment } from './payments';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -353,4 +353,88 @@ test('the form brings the saved accounts of the client and each carrier', async 
 	expect(form?.options.carriers).toEqual([
 		{ trip: 'PICKUP', name: 'Wilson Muñoz', bankAccount: 'Cuenta Wilson' }
 	]);
+});
+
+async function billedPair() {
+	const client = await fixture.contact({ full_name: 'Laura Restrepo' });
+	const orders = [
+		await fixture.order({
+			client_id: client,
+			order_items: [{ product_id: CHAIRS, qty: 10, unit_price: 2500 }]
+		}),
+		await fixture.order({
+			client_id: client,
+			order_items: [{ product_id: CHAIRS, qty: 20, unit_price: 2500 }]
+		})
+	];
+	return { orders, id: await fixture.receivable(orders) };
+}
+
+function postCuenta(id: number, fields: Record<string, string>, actor: Actor = SALES) {
+	return recordPayment(
+		db,
+		{
+			cuenta: String(id),
+			mode: 'COLLECT',
+			payment_method: 'CASH',
+			amount: '$75.000',
+			movement_date: getTodaysDate(),
+			...fields
+		},
+		actor
+	);
+}
+
+test('a cuenta de cobro is paid by Sales, Manager and Admin, one Pago on each order', async () => {
+	for (const actor of [SALES, MANAGER, ADMIN]) {
+		const { orders, id } = await billedPair();
+		const result = await postCuenta(id, {}, actor);
+		expect(result, actor.username).toMatchObject({ ok: true });
+		const rows = database
+			.prepare("select entity_id, amount from cash_movements where concept = 'INSTALLMENT'")
+			.all()
+			.filter((row) => orders.includes(Number(row.entity_id)));
+		expect(rows).toEqual([
+			{ entity_id: orders[0], amount: 25_000 },
+			{ entity_id: orders[1], amount: 50_000 }
+		]);
+	}
+});
+
+test('a cuenta de cobro is refused to Driver and Warehouse by the service', async () => {
+	const { id } = await billedPair();
+	for (const actor of [DRIVER, WAREHOUSE]) {
+		await expect(postCuenta(id, {}, actor)).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
+		await expect(getReceivablePaymentForm(db, { cuenta: id }, actor)).rejects.toSatisfy((thrown) =>
+			isHttpError(thrown, 403)
+		);
+	}
+	expect(database.prepare('select count(*) as count from cash_movements').get()).toEqual({
+		count: 0
+	});
+});
+
+test('a cuenta de cobro takes only its whole balance and its own checks', async () => {
+	const { id } = await billedPair();
+	expect(await postCuenta(id, { amount: '$10.000' })).toMatchObject({
+		ok: false,
+		message: 'La cuenta de cobro se paga completa: $75.000.'
+	});
+	expect(await postCuenta(id, { amount: '$75.001' })).toMatchObject({
+		ok: false,
+		errors: { amount: 'La cuenta de cobro se paga completa: $75.000.' }
+	});
+	expect(await postCuenta(id, { movement_date: '2999-01-01' })).toMatchObject({
+		ok: false,
+		errors: { movement_date: 'La fecha no puede ser futura' }
+	});
+	expect(await postCuenta(999, {})).toMatchObject({ ok: false });
+	const form = await getReceivablePaymentForm(db, { cuenta: id }, SALES);
+	expect(form?.offer).toMatchObject({ ok: true, modes: [{ mode: 'COLLECT', limit: 75_000 }] });
+	await postCuenta(id, {});
+	expect((await getReceivablePaymentForm(db, { cuenta: id }, SALES))?.offer).toMatchObject({
+		ok: false,
+		message: 'Esta cuenta de cobro ya está pagada.'
+	});
+	expect(await getReceivablePaymentForm(db, { cuenta: 999 }, SALES)).toBeNull();
 });

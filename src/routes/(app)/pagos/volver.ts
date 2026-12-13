@@ -33,3 +33,8 @@ export function withPayment(href: string, movementId: number): string {
 	query.set('pago', String(movementId));
 	return `${path}?${query}`;
 }
+
+/** A cuenta de cobro's payment goes back to its own detail, the only address it accepts. */
+export function getReceivableReturnHref(receivableId: number): string {
+	return resolve('/(app)/cuentas-de-cobro/[id]', { id: String(receivableId) });
+}

@@ -4,12 +4,11 @@
 	import { allowedAction } from '$lib/allows';
 	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge from '$lib/components/Badge.svelte';
-	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatLongDay } from '$lib/datetime';
 	import { formatIdNumber, formatPesos } from '$lib/format';
-	import { CASH_CONCEPT_LABELS } from '$lib/labels';
+	import PaymentNotice from '../../PaymentNotice.svelte';
 	import PaymentList from '../../PaymentList.svelte';
 	import ReachLines from '../../ReachLines.svelte';
 	import type { PageProps } from './$types';
@@ -34,7 +33,7 @@
 			{
 				label: 'Registrar pago',
 				icon: 'wallet',
-				href: resolve('/(app)/cuentas-de-cobro/[id]/pago', { id })
+				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({ cuenta: id })}`
 			},
 			receivable.allows.payment
 		)
@@ -42,6 +41,22 @@
 
 	const recordedPayment = $derived(
 		receivable.payments.find(({ id }) => String(id) === page.url.searchParams.get('pago'))
+	);
+	/** One payment writes a movement on each order: the notice states the whole of it. */
+	const recordedTotal = $derived(
+		undefined === recordedPayment
+			? undefined
+			: {
+					...recordedPayment,
+					amount: receivable.payments
+						.filter(
+							(each) =>
+								each.id >= recordedPayment.id &&
+								each.method === recordedPayment.method &&
+								each.movementDate === recordedPayment.movementDate
+						)
+						.reduce((sum, each) => sum + each.amount, 0)
+				}
 	);
 </script>
 
@@ -61,13 +76,9 @@
 		</ScreenHeader>
 	{/snippet}
 
-	{#if recordedPayment}
+	{#if recordedTotal}
 		<div class="lead-notice">
-			<Notice tone="success">
-				Pago registrado: {CASH_CONCEPT_LABELS[recordedPayment.concept]} · {formatPesos(
-					recordedPayment.amount
-				)}
-			</Notice>
+			<PaymentNotice payment={recordedTotal} rows={[]} envelope={data.envelope} />
 		</div>
 	{/if}
 
