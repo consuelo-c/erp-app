@@ -205,7 +205,17 @@ test('Ventas editing an in-season saved order sees neither refusal nor notice', 
 	const body = render(OrderForm, {
 		props: { options: seasonOptions, order: saved as never, form: null }
 	}).body;
-	expect(body).not.toContain('temporada de vacaciones');
+	expect(body).not.toContain(REFUSAL);
+	expect(body).not.toContain(NOTICE);
+	expect(body).not.toMatch(/<button[^>]*disabled[^>]*>\s*Guardar pedido/);
+});
+
+test('an in-season trip date shows the season warning and «Guardar» stays enabled', () => {
+	const body = render(OrderForm, {
+		props: { options: seasonOptions, order: saved as never, form: null }
+	}).body;
+	expect(body).toContain('⚠ La entrega, Mar 29 dic, es en temporada de vacaciones.');
+	expect(body).toContain('⚠ La recogida, Jue 31 dic, es en temporada de vacaciones.');
 	expect(body).not.toMatch(/<button[^>]*disabled[^>]*>\s*Guardar pedido/);
 });
 
@@ -213,5 +223,6 @@ test("an extension keeps its order's event date with no season error", () => {
 	const body = render(OrderForm, {
 		props: { options: seasonOptions, order: null, original: saved as never, form: null }
 	}).body;
-	expect(body).not.toContain('temporada de vacaciones');
+	expect(body).not.toContain(REFUSAL);
+	expect(body).not.toContain(NOTICE);
 });

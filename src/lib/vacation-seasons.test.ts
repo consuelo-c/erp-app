@@ -3,6 +3,7 @@ import {
 	eventDateSeasonCheck,
 	findVacationSeason,
 	nextVacationSeason,
+	tripSeasonWarnings,
 	type VacationSeason
 } from './vacation-seasons';
 
@@ -99,4 +100,25 @@ test('who may book gets a notice instead', () => {
 test('the loaded event date is not refused, a changed one is', () => {
 	expect(check({ loadedEventDate: '2026-12-30' })).toBeNull();
 	expect(check({ loadedEventDate: '2026-12-31' })?.kind).toBe('REFUSAL');
+});
+
+test.each([
+	{
+		trips: { deliveryDate: '2026-12-24', pickupDate: '2027-01-19' },
+		lines: ['La entrega, Jue 24 dic']
+	},
+	{
+		trips: { deliveryDate: '2026-12-22', pickupDate: '2027-01-18' },
+		lines: ['La recogida, Lun 18 ene']
+	},
+	{
+		trips: { deliveryDate: '2026-12-23', pickupDate: '2026-12-30' },
+		lines: ['La entrega, Mié 23 dic', 'La recogida, Mié 30 dic']
+	},
+	{ trips: { deliveryDate: '2026-12-22', pickupDate: '2027-01-19' }, lines: [] },
+	{ trips: { deliveryDate: '', pickupDate: '' }, lines: [] }
+])('trip warnings for $trips', ({ trips, lines }) => {
+	expect(tripSeasonWarnings(trips, [season])).toEqual(
+		lines.map((line) => `⚠ ${line}, es en temporada de vacaciones.`)
+	);
 });

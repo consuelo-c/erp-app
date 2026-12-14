@@ -64,3 +64,16 @@ export function eventDateSeasonCheck(input: {
 	}
 	return { kind: 'REFUSAL', message: refusalFor(input.document, range) };
 }
+
+export function tripSeasonWarnings(
+	trips: { deliveryDate: string; pickupDate: string },
+	seasons: readonly VacationSeason[]
+): string[] {
+	const labelled = [
+		['La entrega', trips.deliveryDate],
+		['La recogida', trips.pickupDate]
+	];
+	return labelled
+		.filter(([, date]) => '' !== date && null !== findVacationSeason(date, seasons))
+		.map(([label, date]) => `⚠ ${label}, ${formatShortDay(date)}, es en temporada de vacaciones.`);
+}

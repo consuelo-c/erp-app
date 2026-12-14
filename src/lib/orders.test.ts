@@ -320,12 +320,17 @@ test.each([
 	}
 ])('an event on $day December gets its default delivery and pickup', ({ event, ...expected }) => {
 	const { deliveryDate, pickupDate } = expected;
-	expect(followEventDate(event, UNTYPED, HOLIDAYS)).toEqual({ deliveryDate, pickupDate });
+	expect(followEventDate(event, UNTYPED, { holidayDates: HOLIDAYS, seasons: [] })).toEqual({
+		deliveryDate,
+		pickupDate
+	});
 });
 
 test('moving the event moves both dates; one typed by hand stays while the other follows', () => {
-	const first = followEventDate('2026-12-05', UNTYPED, HOLIDAYS);
-	expect(followEventDate('2026-12-04', { ...UNTYPED, ...first }, HOLIDAYS)).toEqual({
+	const first = followEventDate('2026-12-05', UNTYPED, { holidayDates: HOLIDAYS, seasons: [] });
+	expect(
+		followEventDate('2026-12-04', { ...UNTYPED, ...first }, { holidayDates: HOLIDAYS, seasons: [] })
+	).toEqual({
 		deliveryDate: '2026-12-04',
 		pickupDate: '2026-12-07'
 	});
@@ -335,15 +340,18 @@ test('moving the event moves both dates; one typed by hand stays while the other
 		isDeliveryDateTyped: false,
 		isPickupDateTyped: true
 	};
-	expect(followEventDate('2026-12-07', typed, HOLIDAYS)).toEqual({
+	expect(followEventDate('2026-12-07', typed, { holidayDates: HOLIDAYS, seasons: [] })).toEqual({
 		deliveryDate: '2026-12-07',
 		pickupDate: '2026-12-10'
 	});
 });
 
 test('no event date leaves both dates empty, and typing one fills them', () => {
-	expect(followEventDate('', UNTYPED, HOLIDAYS)).toEqual({ deliveryDate: '', pickupDate: '' });
-	expect(followEventDate('2026-12-06', UNTYPED, HOLIDAYS)).toEqual({
+	expect(followEventDate('', UNTYPED, { holidayDates: HOLIDAYS, seasons: [] })).toEqual({
+		deliveryDate: '',
+		pickupDate: ''
+	});
+	expect(followEventDate('2026-12-06', UNTYPED, { holidayDates: HOLIDAYS, seasons: [] })).toEqual({
 		deliveryDate: '2026-12-05',
 		pickupDate: '2026-12-07'
 	});
@@ -356,7 +364,7 @@ test('a saved order counts its dates as typed: moving its event leaves them as s
 		isDeliveryDateTyped: true,
 		isPickupDateTyped: true
 	};
-	expect(followEventDate('2026-08-22', saved, HOLIDAYS)).toEqual({
+	expect(followEventDate('2026-08-22', saved, { holidayDates: HOLIDAYS, seasons: [] })).toEqual({
 		deliveryDate: '2026-08-14',
 		pickupDate: '2026-08-17'
 	});
@@ -525,4 +533,40 @@ test('Sales picks a franja, never marks, and keeps a marked time only on the sam
 	expect(
 		settleTripTime({ roles: ['SALES'], time: '14:00', ...MARKED, date: '2026-08-17' })
 	).toEqual({ time: '14:00', isMarked: false });
+});
+
+const SEASONS = [{ from: '2026-12-23', to: '2027-01-18' }];
+
+test.each([
+	{ event: '2026-12-22', pickupDate: '2027-01-19' },
+	{ event: '2027-01-05', pickupDate: '2027-01-19' },
+	{ event: '2027-01-18', pickupDate: '2027-01-19' }
+])('an event on $event picks up after the season, on $pickupDate', ({ event, pickupDate }) => {
+	expect(followEventDate(event, UNTYPED, { holidayDates: [], seasons: SEASONS }).pickupDate).toBe(
+		pickupDate
+	);
+});
+
+test('a pickup landing on a festivo right after the season moves past it', () => {
+	expect(
+		followEventDate('2027-01-05', UNTYPED, {
+			holidayDates: ['2027-01-19'],
+			seasons: SEASONS
+		}).pickupDate
+	).toBe('2027-01-20');
+});
+
+test('a pickup lands outside two adjacent ranges', () => {
+	const adjacent = [...SEASONS, { from: '2027-01-19', to: '2027-01-22' }];
+	expect(
+		followEventDate('2027-01-05', UNTYPED, { holidayDates: [], seasons: adjacent }).pickupDate
+	).toBe('2027-01-25');
+});
+
+test('the default delivery inside a season is unchanged, and a typed pickup is untouched', () => {
+	const typed = { ...UNTYPED, pickupDate: '2027-01-02', isPickupDateTyped: true };
+	expect(followEventDate('2026-12-30', typed, { holidayDates: [], seasons: SEASONS })).toEqual({
+		deliveryDate: '2026-12-30',
+		pickupDate: '2027-01-02'
+	});
 });

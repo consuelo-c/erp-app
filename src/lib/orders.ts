@@ -4,6 +4,7 @@ import { franjaOfTime } from '$lib/franja';
 import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
 import type { CashConcept } from '$lib/server/services/cash';
 import type { MoneyRow, MoneyRowKind } from '$lib/server/services/order-money';
+import { findVacationSeason, type VacationSeason } from '$lib/vacation-seasons';
 import type { DeliveryMethod, OrderStatus, ReturnMethod } from '$lib/server/services/orders';
 
 export type PricedLine = { product_id: number; qty: number; unit_price: number };
@@ -89,12 +90,22 @@ function defaultDeliveryDate(eventDate: string, holidayDates: string[]): string 
 	return date;
 }
 
-function defaultPickupDate(eventDate: string, holidayDates: string[]): string {
+function defaultPickupDate(
+	eventDate: string,
+	holidayDates: string[],
+	seasons: readonly VacationSeason[]
+): string {
 	let date = addDays(eventDate, 1);
-	while ([SATURDAY, SUNDAY].includes(getDayOfWeek(date)) || holidayDates.includes(date)) {
-		date = addDays(date, 1);
+	for (;;) {
+		const season = findVacationSeason(date, seasons);
+		if (null !== season) {
+			date = addDays(season.to, 1);
+		} else if ([SATURDAY, SUNDAY].includes(getDayOfWeek(date)) || holidayDates.includes(date)) {
+			date = addDays(date, 1);
+		} else {
+			return date;
+		}
 	}
-	return date;
 }
 
 export type TripDates = { deliveryDate: string; pickupDate: string };
@@ -107,9 +118,10 @@ export type FollowingTrips = TripDates & {
 export function followEventDate(
 	eventDate: string,
 	trips: FollowingTrips,
-	holidayDates: string[]
+	calendar: { holidayDates: string[]; seasons: readonly VacationSeason[] }
 ): TripDates {
 	const { deliveryDate, pickupDate } = trips;
+	const { holidayDates, seasons } = calendar;
 	if ('' === eventDate) {
 		return { deliveryDate, pickupDate };
 	}
@@ -117,7 +129,9 @@ export function followEventDate(
 		deliveryDate: trips.isDeliveryDateTyped
 			? deliveryDate
 			: defaultDeliveryDate(eventDate, holidayDates),
-		pickupDate: trips.isPickupDateTyped ? pickupDate : defaultPickupDate(eventDate, holidayDates)
+		pickupDate: trips.isPickupDateTyped
+			? pickupDate
+			: defaultPickupDate(eventDate, holidayDates, seasons)
 	};
 }
 
