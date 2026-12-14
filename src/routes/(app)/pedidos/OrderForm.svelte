@@ -73,7 +73,7 @@
 	import NameField from '../NameField.svelte';
 	import PhoneField from '../PhoneField.svelte';
 	import WhatsappField from '../WhatsappField.svelte';
-	import { eventDateSeasonCheck } from '$lib/vacation-seasons';
+	import { eventDateSeasonCheck, tripSeasonWarnings } from '$lib/vacation-seasons';
 	import ClientSearch from './ClientSearch.svelte';
 	import OrderLines from './OrderLines.svelte';
 	import OrderTotals from './OrderTotals.svelte';
@@ -254,7 +254,10 @@
 			draft: { ...draftFrom(quote, client.isBanned), ...asToday },
 			eventDate,
 			...UNTYPED_DATES,
-			...followEventDate(eventDate, UNTYPED_DATES, holidayDates),
+			...followEventDate(eventDate, UNTYPED_DATES, {
+				holidayDates,
+				seasons: options.vacationSeasons
+			}),
 			...methods,
 			...quotedTrips(address, methods)
 		};
@@ -348,6 +351,9 @@
 			document: 'ORDER'
 		})
 	);
+	const seasonWarnings = $derived(
+		tripSeasonWarnings({ deliveryDate, pickupDate }, options.vacationSeasons)
+	);
 	const isSeasonRefused = $derived('REFUSAL' === seasonCheck?.kind);
 	const eventDateWarnings = $derived(
 		null === original ? findEventDateWarnings({ eventDate, deliveryDate, pickupDate }) : []
@@ -358,7 +364,10 @@
 			return;
 		}
 		const trips = { deliveryDate, pickupDate, isDeliveryDateTyped, isPickupDateTyped };
-		({ deliveryDate, pickupDate } = followEventDate(eventDate, trips, conversion.holidayDates));
+		({ deliveryDate, pickupDate } = followEventDate(eventDate, trips, {
+			holidayDates: conversion.holidayDates,
+			seasons: options.vacationSeasons
+		}));
 	}
 
 	const rangeLabel = $derived(
@@ -826,7 +835,7 @@
 				</div>
 			</div>
 
-			{#if schedule || eventDateWarnings.length}
+			{#if schedule || eventDateWarnings.length || seasonWarnings.length}
 				<div class="warnings">
 					{#each schedule?.warnings.holidays ?? [] as holiday (holiday.trip)}
 						<Notice tone="warning">
@@ -836,6 +845,9 @@
 					{/each}
 					{#each eventDateWarnings as warning (warning)}
 						<Notice tone="warning">⚠ {warning}. Puedes continuar igual.</Notice>
+					{/each}
+					{#each seasonWarnings as warning (warning)}
+						<Notice tone="warning">{warning}</Notice>
 					{/each}
 				</div>
 			{/if}
