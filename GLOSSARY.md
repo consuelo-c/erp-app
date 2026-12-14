@@ -58,6 +58,10 @@ _Avoid_: Jornada, turno, time slot
 The exact time set for an order's delivery or pickup by a driver, the manager or the admin, replacing its **Franja**; Ventas sees it but can't change it, and it lapses when Ventas moves that trip to another date, where Ventas picks a **Franja** again.
 _Avoid_: Hora fija, driver time
 
+**Temporada de vacaciones**:
+The yearly break, around Christmas and New Year, when Ventas takes no orders or quotes whose event falls inside it; only the manager or the admin books an event there.
+_Avoid_: Vacaciones colectivas, cierre de temporada, vacation period
+
 ## Contacts
 
 **Documento**:

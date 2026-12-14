@@ -3,7 +3,7 @@ import { contactLabelsSchema } from './contact-labels';
 import { normalizePhone } from './phone';
 
 export type SettingModule =
-	'BREB' | 'COMPANY' | 'CONTACTS' | 'HELP' | 'PAYROLL' | 'QUOTES' | 'TERMS';
+	'BREB' | 'COMPANY' | 'CONTACTS' | 'HELP' | 'ORDERS' | 'PAYROLL' | 'QUOTES' | 'TERMS';
 
 type SettingDefinition = {
 	module: SettingModule;
@@ -40,6 +40,16 @@ export const holidaysSchema = z
 	.refine(
 		(holidays) => holidays.every((holiday, i) => 0 === i || holiday.date > holidays[i - 1].date),
 		'Holidays must be sorted by date with no duplicates'
+	);
+
+export const vacationSeasonsSchema = z
+	.array(z.object({ from: z.iso.date(), to: z.iso.date() }))
+	.refine(
+		(seasons) =>
+			seasons.every(
+				(season, i) => season.from <= season.to && (0 === i || season.from > seasons[i - 1].to)
+			),
+		'Vacation seasons must be sorted by start, each ending after it starts, with no overlap'
 	);
 
 const jsonTextSchema = z.string().transform((value, context) => {
@@ -224,6 +234,12 @@ export const SETTINGS = {
 		label: 'Festivos',
 		unit: null,
 		schema: jsonTextSchema.pipe(holidaysSchema)
+	},
+	ORDERS_VACATION_SEASONS: {
+		module: 'ORDERS',
+		label: 'Temporada de vacaciones',
+		unit: null,
+		schema: jsonTextSchema.pipe(vacationSeasonsSchema)
 	},
 	CONTACTS_LABELS: {
 		module: 'CONTACTS',

@@ -5,6 +5,7 @@ import { toDialTime } from '$lib/datetime';
 import { getSettingInput, type SettingModule } from '$lib/settings';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE, payPayroll } from '../db/fixture';
 import { CHECK_FIELDS } from '../../check-fields';
+import type { VacationSeason } from '$lib/vacation-seasons';
 import { openWeek, saveDraft } from './payroll';
 import {
 	getBreB,
@@ -12,12 +13,14 @@ import {
 	getHolidays,
 	getSystemSettings,
 	getTerms,
+	getVacationSeasons,
 	overrideFrozenHoliday,
 	updateBreB,
 	updateHelp,
 	updateHolidays,
 	updateSystemSettings,
 	updateTerms,
+	updateVacationSeasons,
 	type Holiday,
 	type SystemSettingKey,
 	type SystemSettings
@@ -496,4 +499,91 @@ test('a PAID run sent back to DRAFT lifts the festivos freeze for everyone', asy
 	expect((await getHolidays(db, MANAGER)).freezeLine).toBe('2026-10-09');
 	database.prepare("update payroll_runs set status = 'DRAFT'").run();
 	expect((await getHolidays(db, MANAGER)).freezeLine).toBeNull();
+});
+
+function readSeasons(): VacationSeason[] {
+	return JSON.parse(String(readValue('ORDERS_VACATION_SEASONS')?.value));
+}
+
+function postSeasons(seasons: unknown) {
+	return { seasons: JSON.stringify(seasons) };
+}
+
+test('the vacation seasons start empty, and only ADMIN and MANAGER read or save them', async () => {
+	expect(await getVacationSeasons(db, MANAGER)).toEqual([]);
+	expect(await getVacationSeasons(db, ADMIN)).toEqual([]);
+	const refusals = [
+		getVacationSeasons(db, SALES).catch((caught: unknown) => caught),
+		updateVacationSeasons(db, postSeasons([]), SALES).catch((caught: unknown) => caught)
+	];
+	for (const refusal of await Promise.all(refusals)) {
+		expect(isHttpError(refusal, 403)).toBe(true);
+	}
+});
+
+test('saving the vacation seasons sorts them by start and logs a SETTINGS event by key', async () => {
+	const later = { from: '2027-12-23', to: '2028-01-17' };
+	const earlier = { from: '2026-12-23', to: '2027-01-18' };
+	expect(await updateVacationSeasons(db, postSeasons([later, earlier]), ADMIN)).toEqual({
+		ok: true
+	});
+	expect(readSeasons()).toEqual([earlier, later]);
+	expect(await getVacationSeasons(db, MANAGER)).toEqual([earlier, later]);
+	expect(readEvents()).toEqual([
+		expect.objectContaining({
+			entity_type: 'SETTINGS',
+			entity_key: 'ORDERS_VACATION_SEASONS',
+			action: 'EDITED'
+		})
+	]);
+});
+
+test('an empty list of vacation seasons saves, and removes the saved ones', async () => {
+	await updateVacationSeasons(db, postSeasons([{ from: '2026-12-23', to: '2027-01-18' }]), ADMIN);
+	expect(await updateVacationSeasons(db, postSeasons([]), MANAGER)).toEqual({ ok: true });
+	expect(readSeasons()).toEqual([]);
+});
+
+test('a vacation season ending before it starts is refused under its index', async () => {
+	const input = postSeasons([
+		{ from: '2026-12-23', to: '2027-01-18' },
+		{ from: '2027-06-10', to: '2027-06-09' }
+	]);
+	expect(await updateVacationSeasons(db, input, ADMIN)).toEqual({
+		ok: false,
+		message: CHECK_FIELDS,
+		errors: { 1: 'La fecha final no puede ser anterior a la inicial' }
+	});
+	expect(readSeasons()).toEqual([]);
+});
+
+test('an overlap is refused on the later range of the pair, sharing a day included', async () => {
+	const overlapping = postSeasons([
+		{ from: '2026-12-23', to: '2027-01-18' },
+		{ from: '2027-01-18', to: '2027-02-01' }
+	]);
+	expect(await updateVacationSeasons(db, overlapping, ADMIN)).toEqual({
+		ok: false,
+		message: CHECK_FIELDS,
+		errors: { 1: 'Se cruza con otra temporada' }
+	});
+	const unsorted = postSeasons([
+		{ from: '2027-01-18', to: '2027-02-01' },
+		{ from: '2026-12-23', to: '2027-01-18' }
+	]);
+	expect(await updateVacationSeasons(db, unsorted, ADMIN)).toEqual({
+		ok: false,
+		message: CHECK_FIELDS,
+		errors: { 0: 'Se cruza con otra temporada' }
+	});
+	expect(readSeasons()).toEqual([]);
+});
+
+test('a vacation season missing a date is refused under its index', async () => {
+	const input = postSeasons([{ from: '', to: '2027-01-18' }]);
+	expect(await updateVacationSeasons(db, input, ADMIN)).toEqual({
+		ok: false,
+		message: CHECK_FIELDS,
+		errors: { 0: 'Escoge la fecha' }
+	});
 });
