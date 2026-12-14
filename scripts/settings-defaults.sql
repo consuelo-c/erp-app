@@ -35,6 +35,7 @@ FROM (VALUES
 		{"key": "BANNED", "name": "Vetado"},
 		{"key": "WEDDING_PLANNER", "name": "Wedding planner"}
 	]')),
+	('ORDERS_VACATION_SEASONS', json('[]')),
 	('PAYROLL_HOLIDAYS', json('[
 		{"date": "2026-01-01", "label": "Año Nuevo"},
 		{"date": "2026-01-12", "label": "Día de los Reyes Magos"},

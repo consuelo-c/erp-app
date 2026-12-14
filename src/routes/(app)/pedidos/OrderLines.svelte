@@ -58,7 +58,6 @@
 	const DIALOG_SEARCH_ID = 'product-search-dialog';
 
 	let query = $state('');
-	let openId = $state<number | null>(null);
 
 	const isSearching = $derived('' !== query.trim());
 	const found = $derived(
@@ -117,7 +116,6 @@
 				unitPrice
 			});
 		}
-		openId = product.id;
 		query = '';
 	}
 
@@ -183,11 +181,23 @@
 		moveThroughResults(event, document.getElementById(searchId), resultButtons(searchId));
 	}
 
+	// The browser owns each line's open state; code only opens the line just picked,
+	// so the `lineas` group closes the previous one.
+	function openLineOf(inputs: NodeListOf<HTMLInputElement>) {
+		for (const input of inputs) {
+			const details = input.closest('details');
+			if (details) {
+				details.open = true;
+			}
+		}
+	}
+
 	async function pick(product: CatalogProduct) {
 		dialog?.close();
 		add(product);
 		await tick();
 		const inputs = document.querySelectorAll<HTMLInputElement>(`[data-qty="${product.id}"]`);
+		openLineOf(inputs);
 		const shown = [...inputs].find((input) => null !== input.offsetParent);
 		shown?.focus();
 		shown?.select();
@@ -197,10 +207,10 @@
 		dialog?.close();
 		lines = addOtherProduct(lines);
 		const added = lines[lines.length - 1].productId;
-		openId = added;
 		query = '';
 		await tick();
 		const inputs = document.querySelectorAll<HTMLInputElement>(`[data-name="${added}"]`);
+		openLineOf(inputs);
 		[...inputs].find((input) => null !== input.offsetParent)?.focus();
 	}
 
@@ -269,7 +279,7 @@
 
 <div class="phone-only">
 	{#each lines as line, index (line.productId)}
-		<details class="order-line" name="lineas" open={line.productId === openId}>
+		<details class="order-line" name="lineas">
 			<summary>
 				<span>{line.qty} × {line.name || OTHER_PRODUCT}</span>
 				<span class="order-line__total">

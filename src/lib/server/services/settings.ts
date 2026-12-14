@@ -4,6 +4,7 @@ import {
 	getSettingInput,
 	holidaysSchema,
 	SETTINGS,
+	vacationSeasonsSchema,
 	type SettingKey,
 	type SettingModule
 } from '$lib/settings';
@@ -15,6 +16,7 @@ import { findLatestPaidRunEnd, isFrozen } from './payroll-freeze';
 
 const OWN_EDITOR_KEYS = [
 	'PAYROLL_HOLIDAYS',
+	'ORDERS_VACATION_SEASONS',
 	'HELP_FAQ',
 	'TERMS_CONDITIONS',
 	'CONTACTS_LABELS',
@@ -263,6 +265,99 @@ async function saveHolidays(db: D1Database, write: HolidaysWrite): Promise<SaveR
 
 async function findHolidays(db: D1Database): Promise<Holiday[]> {
 	return (await readSettings(db, ['PAYROLL_HOLIDAYS'])).PAYROLL_HOLIDAYS;
+}
+
+export type VacationSeasons = z.output<typeof vacationSeasonsSchema>;
+
+const MISSING_DATE_MESSAGE = 'Escoge la fecha';
+
+const postedSeasonsSchema = z.object({
+	seasons: z
+		.string()
+		.transform((value, context) => {
+			try {
+				return JSON.parse(value) as unknown;
+			} catch {
+				context.addIssue({ code: 'custom', message: 'Revisa la lista de temporadas' });
+				return z.NEVER;
+			}
+		})
+		.pipe(
+			z.array(
+				z.object({
+					from: z.iso.date(MISSING_DATE_MESSAGE),
+					to: z.iso.date(MISSING_DATE_MESSAGE)
+				})
+			)
+		)
+});
+
+export async function getVacationSeasons(
+	db: D1Database,
+	actor: Actor | null
+): Promise<VacationSeasons> {
+	requireRole(actor, POLICIES.settings);
+	return (await readSettings(db, ['ORDERS_VACATION_SEASONS'])).ORDERS_VACATION_SEASONS;
+}
+
+function findSeasonErrors(posted: VacationSeasons): Record<string, string> {
+	const errors: Record<string, string> = {};
+	posted.forEach((season, index) => {
+		if (season.to < season.from) {
+			errors[index] = 'La fecha final no puede ser anterior a la inicial';
+		}
+	});
+	const byStart = posted
+		.map((season, index) => ({ season, index }))
+		.sort((first, second) => first.season.from.localeCompare(second.season.from));
+	byStart.forEach(({ season, index }, position) => {
+		const before = byStart[position - 1];
+		if (undefined !== before && season.from <= before.season.to && !(index in errors)) {
+			errors[index] = 'Se cruza con otra temporada';
+		}
+	});
+	return errors;
+}
+
+function sortedByStart(seasons: VacationSeasons): VacationSeasons {
+	return seasons.toSorted((first, second) => first.from.localeCompare(second.from));
+}
+
+function parseRefusal(error: z.ZodError): SaveResult {
+	const [issue] = error.issues;
+	const [, index] = issue.path;
+	return 'number' === typeof index
+		? fieldsRefusal({ [index]: issue.message })
+		: messageRefusal(issue.message);
+}
+
+export async function updateVacationSeasons(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult> {
+	requireRole(actor, POLICIES.settings);
+	const parsed = postedSeasonsSchema.safeParse(input);
+	if (!parsed.success) {
+		return parseRefusal(parsed.error);
+	}
+	const errors = findSeasonErrors(parsed.data.seasons);
+	if (Object.keys(errors).length > 0) {
+		return fieldsRefusal(errors);
+	}
+	const statements = auditedUpdate(db, {
+		table: 'settings',
+		entityType: 'SETTINGS',
+		actor,
+		idColumn: 'key',
+		id: 'ORDERS_VACATION_SEASONS',
+		current: { value: JSON.stringify(await getVacationSeasons(db, actor)) },
+		changes: { value: JSON.stringify(sortedByStart(parsed.data.seasons)) }
+	});
+	if (statements.length > 0) {
+		await db.batch(statements);
+	}
+	return { ok: true };
 }
 
 export type Help = {

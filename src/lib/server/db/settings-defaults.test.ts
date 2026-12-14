@@ -35,6 +35,13 @@ test('loads the 2026 and 2027 holidays', () => {
 	expect(holidays.filter((holiday) => holiday.date.startsWith('2027'))).toHaveLength(18);
 });
 
+test('seeds no vacation seasons', () => {
+	const { value } = database
+		.prepare("select value from settings where key = 'ORDERS_VACATION_SEASONS'")
+		.get() as { value: string };
+	expect(SETTINGS.ORDERS_VACATION_SEASONS.schema.parse(value)).toEqual([]);
+});
+
 test('the help is a first draft: an intro, at least ten questions and no images', () => {
 	const { value } = database.prepare("select value from settings where key = 'HELP_FAQ'").get() as {
 		value: string;
