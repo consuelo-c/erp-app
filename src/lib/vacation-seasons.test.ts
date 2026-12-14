@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest';
-import { findVacationSeason, nextVacationSeason, type VacationSeason } from './vacation-seasons';
+import {
+	eventDateSeasonCheck,
+	findVacationSeason,
+	nextVacationSeason,
+	type VacationSeason
+} from './vacation-seasons';
 
 const season: VacationSeason = { from: '2026-12-23', to: '2027-01-18' };
 const other: VacationSeason = { from: '2027-03-01', to: '2027-03-05' };
@@ -50,4 +55,48 @@ test('the third Monday of January across years', () => {
 	expect(third(2027)).toBe('2028-01-17');
 	expect(third(2029)).toBe('2030-01-21');
 	expect(third(2030)).toBe('2031-01-20');
+});
+
+const check = (over: Partial<Parameters<typeof eventDateSeasonCheck>[0]> = {}) =>
+	eventDateSeasonCheck({
+		eventDate: '2026-12-30',
+		loadedEventDate: '',
+		seasons: [season],
+		canBook: false,
+		document: 'ORDER',
+		...over
+	});
+
+test('no check without an event date or outside every season', () => {
+	expect(check({ eventDate: '' })).toBeNull();
+	expect(check({ eventDate: '2027-01-19' })).toBeNull();
+	expect(check({ seasons: [] })).toBeNull();
+});
+
+test('an order inside a season is refused, with the range', () => {
+	expect(check()).toEqual({
+		kind: 'REFUSAL',
+		message:
+			'No se toman pedidos en temporada de vacaciones (Mié 23 dic – Lun 18 ene). Pide a un gerente que lo cree.'
+	});
+});
+
+test('a quote inside a season is refused, in its own words', () => {
+	expect(check({ document: 'QUOTE' })).toEqual({
+		kind: 'REFUSAL',
+		message:
+			'No se toman cotizaciones en temporada de vacaciones (Mié 23 dic – Lun 18 ene). Pide a un gerente que la cree.'
+	});
+});
+
+test('who may book gets a notice instead', () => {
+	expect(check({ canBook: true })).toEqual({
+		kind: 'NOTICE',
+		message: 'Esta fecha está en temporada de vacaciones (Mié 23 dic – Lun 18 ene).'
+	});
+});
+
+test('the loaded event date is not refused, a changed one is', () => {
+	expect(check({ loadedEventDate: '2026-12-30' })).toBeNull();
+	expect(check({ loadedEventDate: '2026-12-31' })?.kind).toBe('REFUSAL');
 });

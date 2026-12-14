@@ -18,6 +18,7 @@ import {
 import { ORDER_STATUS_LABELS } from '$lib/labels';
 import { transportedByOf } from '$lib/quotes';
 import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
+import type { VacationSeason } from '$lib/vacation-seasons';
 import { refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate, type Row } from '../audit';
 import {
@@ -1724,6 +1725,8 @@ export type OrderFormOptions = {
 	transporters: Transporter[];
 	company: { name: string; address: string };
 	hasFullClock: boolean;
+	vacationSeasons: VacationSeason[];
+	canBookVacationSeason: boolean;
 };
 
 export async function getOrderFormOptions(
@@ -1734,11 +1737,13 @@ export async function getOrderFormOptions(
 	const [products, transporters, settings] = await Promise.all([
 		listCatalogProducts(db, actor),
 		listTransporters(db, actor),
-		readSettings(db, ['COMPANY_NAME', 'COMPANY_ADDRESS'])
+		readSettings(db, ['COMPANY_NAME', 'COMPANY_ADDRESS', 'ORDERS_VACATION_SEASONS'])
 	]);
 	const company = { name: settings.COMPANY_NAME, address: settings.COMPANY_ADDRESS };
 	const hasFullClock = holdsAnyRole(actor.roles, POLICIES.fullClockTimes);
-	return { products, transporters, company, hasFullClock };
+	const canBookVacationSeason = holdsAnyRole(actor.roles, POLICIES.bookVacationSeason);
+	const vacationSeasons = settings.ORDERS_VACATION_SEASONS;
+	return { products, transporters, company, hasFullClock, vacationSeasons, canBookVacationSeason };
 }
 
 export type TimelineEntry = {

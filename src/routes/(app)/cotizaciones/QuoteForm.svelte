@@ -13,6 +13,7 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { addDays, formatDayRange } from '$lib/datetime';
+	import { eventDateSeasonCheck } from '$lib/vacation-seasons';
 	import { TRANSPORTED_BY_LABELS } from '$lib/labels';
 	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import { mapsHref } from '$lib/maps';
@@ -112,6 +113,17 @@
 	const errors = createFormErrors(() => form);
 	provideFormErrors(errors);
 	const errorOf = errors.of;
+
+	const seasonCheck = $derived(
+		eventDateSeasonCheck({
+			eventDate,
+			loadedEventDate: quote?.eventDate ?? '',
+			seasons: options.vacationSeasons,
+			canBook: options.canBookVacationSeason,
+			document: 'QUOTE'
+		})
+	);
+	const isSeasonRefused = $derived('REFUSAL' === seasonCheck?.kind);
 
 	const isTransportPending = $derived('' === draft.transport.trim());
 	const rentalDayCount = $derived(parseQuantity(draft.rentalDays) || 0);
@@ -251,12 +263,17 @@
 		</div>
 
 		<div class="field-row">
-			<Field label="Fecha del evento" id="event-date" error={errorOf('event_date')}>
+			<Field
+				label="Fecha del evento"
+				id="event-date"
+				error={errorOf('event_date') ?? (isSeasonRefused ? seasonCheck?.message : undefined)}
+				hint={'NOTICE' === seasonCheck?.kind ? seasonCheck.message : ''}
+			>
 				<Input
 					id="event-date"
 					type="date"
 					required
-					aria-invalid={undefined !== errorOf('event_date')}
+					aria-invalid={undefined !== errorOf('event_date') || isSeasonRefused}
 					bind:value={eventDate}
 				/>
 			</Field>
@@ -390,7 +407,7 @@
 		/>
 
 		<div class="screen__action">
-			<Button type="submit" disabled={isSaving}>Guardar cotización</Button>
+			<Button type="submit" disabled={isSaving || isSeasonRefused}>Guardar cotización</Button>
 		</div>
 	</div>
 </form>

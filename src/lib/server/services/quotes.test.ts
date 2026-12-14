@@ -1,7 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
+import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { addDays } from '$lib/datetime';
 import { POLICIES } from '$lib/roles';
 import { messageRefusal } from '../result';
@@ -28,7 +28,7 @@ import {
 	type QuoteAllows,
 	type QuoteDraft
 } from './quotes';
-import { getSystemSettings, updateSystemSettings } from './settings';
+import { getSystemSettings, updateSystemSettings, updateVacationSeasons } from './settings';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -1182,5 +1182,21 @@ test('an empty quote form refuses every required field in Spanish, telling what 
 	]);
 	for (const message of Object.values(errors)) {
 		expect(message).toMatch(/^(Escribe|Escoge|Agrega)/);
+	}
+});
+
+const FORM_SEASON = { from: '2026-12-23', to: '2027-01-18' };
+
+test('the quote form options carry the vacation seasons, and who may book in them', async () => {
+	await updateVacationSeasons(db, { seasons: JSON.stringify([FORM_SEASON]) }, ADMIN);
+	for (const [actor, canBook] of [
+		[SALES, false],
+		[MANAGER, true],
+		[ADMIN, true]
+	] as const) {
+		expect(await getQuoteFormOptions(db, actor)).toMatchObject({
+			vacationSeasons: [FORM_SEASON],
+			canBookVacationSeason: canBook
+		});
 	}
 });
