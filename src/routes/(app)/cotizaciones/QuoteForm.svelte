@@ -124,6 +124,10 @@
 		})
 	);
 	const isSeasonRefused = $derived('REFUSAL' === seasonCheck?.kind);
+	const eventDateError = $derived(
+		errorOf('event_date') ?? (isSeasonRefused ? seasonCheck?.message : undefined)
+	);
+	const eventDateHint = $derived('NOTICE' === seasonCheck?.kind ? seasonCheck.message : '');
 
 	const isTransportPending = $derived('' === draft.transport.trim());
 	const rentalDayCount = $derived(parseQuantity(draft.rentalDays) || 0);
@@ -263,12 +267,7 @@
 		</div>
 
 		<div class="field-row">
-			<Field
-				label="Fecha del evento"
-				id="event-date"
-				error={errorOf('event_date') ?? (isSeasonRefused ? seasonCheck?.message : undefined)}
-				hint={'NOTICE' === seasonCheck?.kind ? seasonCheck.message : ''}
-			>
+			<Field label="Fecha del evento" id="event-date" error={eventDateError} hint={eventDateHint}>
 				<Input
 					id="event-date"
 					type="date"

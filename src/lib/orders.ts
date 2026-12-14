@@ -90,22 +90,22 @@ function defaultDeliveryDate(eventDate: string, holidayDates: string[]): string 
 	return date;
 }
 
+function isNonWorkingDay(date: string, holidayDates: string[]): boolean {
+	return [SATURDAY, SUNDAY].includes(getDayOfWeek(date)) || holidayDates.includes(date);
+}
+
 function defaultPickupDate(
 	eventDate: string,
 	holidayDates: string[],
 	seasons: readonly VacationSeason[]
 ): string {
 	let date = addDays(eventDate, 1);
-	for (;;) {
-		const season = findVacationSeason(date, seasons);
-		if (null !== season) {
-			date = addDays(season.to, 1);
-		} else if ([SATURDAY, SUNDAY].includes(getDayOfWeek(date)) || holidayDates.includes(date)) {
-			date = addDays(date, 1);
-		} else {
-			return date;
-		}
+	let season = findVacationSeason(date, seasons);
+	while (null !== season || isNonWorkingDay(date, holidayDates)) {
+		date = addDays(null !== season ? season.to : date, 1);
+		season = findVacationSeason(date, seasons);
 	}
+	return date;
 }
 
 export type TripDates = { deliveryDate: string; pickupDate: string };
