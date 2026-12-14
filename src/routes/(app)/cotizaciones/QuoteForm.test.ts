@@ -3,7 +3,13 @@ import { expect, test } from 'vitest';
 import QuoteForm from './QuoteForm.svelte';
 import { withoutComments } from '$lib/test-html';
 
-const options = { products: [], validUntil: '2026-12-15', validityDays: 7 };
+const options = {
+	products: [],
+	validUntil: '2026-12-15',
+	validityDays: 7,
+	vacationSeasons: [],
+	canBookVacationSeason: false
+};
 const AFTER = 'Si es el mismo cliente, ábrelo y edítalo en vez de crear otro.';
 
 test("«Nombre» and «Teléfono» are the shared fields, posted in the form's own payload, with no warning yet", () => {
@@ -77,4 +83,53 @@ test('a wrong field is outlined with its message, and the transport chips as a g
 	expect(body).toContain('Escoge hasta cuándo es válida</p>');
 	expect(body).toMatch(/<fieldset[^>]*class="choice[^"]*choice--invalid/);
 	expect(body).toContain('Escoge quién transporta</p>');
+});
+
+const SEASON = { from: '2026-12-23', to: '2027-01-18' };
+const seasonOptions = { ...options, vacationSeasons: [SEASON] };
+const NOTICE = 'Esta fecha está en temporada de vacaciones (Mié 23 dic – Lun 18 ene).';
+const SAVE_DISABLED = /<button[^>]*disabled[^>]*>\s*Guardar cotización/;
+
+const savedQuote = {
+	id: 5,
+	clientId: null,
+	client: { name: 'Luz', phone: '3104428890', whatsapp: null },
+	address1: null,
+	address2: null,
+	eventDate: '2026-12-30',
+	validUntil: '2027-01-05',
+	rentalDays: 1,
+	items: [],
+	discount: 0,
+	discountPercent: null,
+	transportCost: 0,
+	transportedBy: 'COMPANY',
+	observations: null,
+	notes: [],
+	allows: {}
+};
+
+test('Ventas on a new quote with no date sees no season message', () => {
+	const body = render(QuoteForm, { props: { options: seasonOptions, quote: null, form: null } });
+	expect(body.body).not.toContain('temporada de vacaciones');
+	expect(body.body).not.toMatch(SAVE_DISABLED);
+});
+
+test('a manager editing in the season sees the notice and an enabled «Guardar»', () => {
+	const managerOptions = { ...seasonOptions, canBookVacationSeason: true };
+	const body = withoutComments(
+		render(QuoteForm, {
+			props: { options: managerOptions, quote: savedQuote as never, form: null }
+		}).body
+	);
+	expect(body).toContain(`${NOTICE}</p>`);
+	expect(body).not.toMatch(SAVE_DISABLED);
+});
+
+test('Ventas editing an in-season saved quote sees neither', () => {
+	const body = render(QuoteForm, {
+		props: { options: seasonOptions, quote: savedQuote as never, form: null }
+	}).body;
+	expect(body).not.toContain('temporada de vacaciones');
+	expect(body).not.toMatch(SAVE_DISABLED);
 });

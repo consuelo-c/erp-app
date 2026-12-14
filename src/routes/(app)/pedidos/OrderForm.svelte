@@ -73,6 +73,7 @@
 	import NameField from '../NameField.svelte';
 	import PhoneField from '../PhoneField.svelte';
 	import WhatsappField from '../WhatsappField.svelte';
+	import { eventDateSeasonCheck } from '$lib/vacation-seasons';
 	import ClientSearch from './ClientSearch.svelte';
 	import OrderLines from './OrderLines.svelte';
 	import OrderTotals from './OrderTotals.svelte';
@@ -338,6 +339,16 @@
 			? null
 			: new Map(schedule.availability.map((each) => [each.productId, each.available]))
 	);
+	const seasonCheck = $derived(
+		eventDateSeasonCheck({
+			eventDate,
+			loadedEventDate: original?.eventDate ?? order?.eventDate ?? '',
+			seasons: options.vacationSeasons,
+			canBook: options.canBookVacationSeason,
+			document: 'ORDER'
+		})
+	);
+	const isSeasonRefused = $derived('REFUSAL' === seasonCheck?.kind);
 	const eventDateWarnings = $derived(
 		null === original ? findEventDateWarnings({ eventDate, deliveryDate, pickupDate }) : []
 	);
@@ -590,11 +601,16 @@
 		<section class="section">
 			<h2 class="section-title">Información del evento</h2>
 			<div class="field-row">
-				<Field label="Fecha del evento" id="event-date" error={errorOf('event_date')}>
+				<Field
+					label="Fecha del evento"
+					id="event-date"
+					error={errorOf('event_date') ?? (isSeasonRefused ? seasonCheck?.message : undefined)}
+					hint={'NOTICE' === seasonCheck?.kind ? seasonCheck.message : ''}
+				>
 					<Input
 						id="event-date"
 						type="date"
-						aria-invalid={undefined !== errorOf('event_date')}
+						aria-invalid={undefined !== errorOf('event_date') || isSeasonRefused}
 						bind:value={eventDate}
 						oninput={changeEventDate}
 					/>
@@ -924,7 +940,7 @@
 		{/if}
 
 		<div class="screen__action">
-			<Button type="submit" disabled={isSaving}>
+			<Button type="submit" disabled={isSaving || isSeasonRefused}>
 				{original ? 'Guardar extensión' : 'Guardar pedido'}
 			</Button>
 		</div>
@@ -945,7 +961,14 @@
 			<Button type="button" variant="secondary" onclick={() => (isShortageOpen = false)}>
 				Volver
 			</Button>
-			<Button type="submit" form={FORM_ID} name="force" value="1" size="md" disabled={isSaving}>
+			<Button
+				type="submit"
+				form={FORM_ID}
+				name="force"
+				value="1"
+				size="md"
+				disabled={isSaving || isSeasonRefused}
+			>
 				Guardar de todos modos
 			</Button>
 		{/snippet}

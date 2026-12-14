@@ -7,7 +7,9 @@ const options = {
 	products: [],
 	transporters: [],
 	company: { name: 'Consuelo C', address: 'Cra. 1' },
-	hasFullClock: false
+	hasFullClock: false,
+	vacationSeasons: [],
+	canBookVacationSeason: false
 };
 const AFTER = 'Si es el mismo cliente, ábrelo y edítalo en vez de crear otro.';
 
@@ -25,7 +27,8 @@ const PIN = 'aria-label="Abrir en Google Maps"';
 
 function renderQuoted(
 	address1: string | null,
-	gaps: { eventDate?: string | null; transportCost?: number | null } = {}
+	gaps: { eventDate?: string | null; transportCost?: number | null } = {},
+	formOptions: object = options
 ): string {
 	const quote = {
 		clientId: null,
@@ -47,7 +50,12 @@ function renderQuoted(
 	const methods = { deliveryMethod: 'COMPANY_DELIVERY', returnMethod: 'COMPANY_PICKUP' };
 	const conversion = { quote, client, methods, holidayDates: [], allows: { convert: true } };
 	return render(OrderForm, {
-		props: { options, order: null, conversion: conversion as never, form: null }
+		props: {
+			options: formOptions as never,
+			order: null,
+			conversion: conversion as never,
+			form: null
+		}
 	}).body;
 }
 
@@ -136,4 +144,74 @@ test('the ⓘ opens a native popover holding the detail text, inside the info no
 		new RegExp(`<div[^>]*id="${target}"[^>]*popover[^>]*>[^<]*Se copiaron el cliente`)
 	);
 	expect(body).toMatch(/class="notice notice--info[^"]*"[^>]*>\s*Desde la cotización/);
+});
+
+const SEASON = { from: '2026-12-23', to: '2027-01-18' };
+const IN_SEASON = '2026-12-30';
+const seasonOptions = { ...options, vacationSeasons: [SEASON] };
+const REFUSAL =
+	'No se toman pedidos en temporada de vacaciones (Mié 23 dic – Lun 18 ene). Pide a un gerente que lo cree.';
+const NOTICE = 'Esta fecha está en temporada de vacaciones (Mié 23 dic – Lun 18 ene).';
+const SAVE = /<button[^>]*type="submit"[^>]*>\s*Guardar pedido/;
+
+test('Ventas converting an in-season quote sees the refusal under «Fecha del evento» and a disabled «Guardar»', () => {
+	const body = withoutComments(renderQuoted(null, { eventDate: IN_SEASON }, seasonOptions));
+	expect(body).toContain(`${REFUSAL}</p>`);
+	expect(body).toMatch(/<input[^>]*id="event-date"[^>]*aria-invalid="true"/);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>\s*Guardar pedido/);
+});
+
+test('a quote outside every season converts with no season message', () => {
+	const body = renderQuoted(null, { eventDate: '2027-01-19' }, seasonOptions);
+	expect(body).not.toContain('temporada de vacaciones');
+	expect(body).not.toMatch(/<button[^>]*disabled[^>]*>\s*Guardar pedido/);
+});
+
+test('a manager converting an in-season quote gets the notice and an enabled «Guardar»', () => {
+	const managerOptions = { ...seasonOptions, canBookVacationSeason: true };
+	const body = withoutComments(renderQuoted(null, { eventDate: IN_SEASON }, managerOptions));
+	expect(body).toContain(`${NOTICE}</p>`);
+	expect(body).not.toContain('No se toman pedidos');
+	expect(body).toMatch(SAVE);
+	expect(body).not.toMatch(/<button[^>]*disabled[^>]*>\s*Guardar pedido/);
+});
+
+const saved = {
+	id: 3,
+	eventDate: IN_SEASON,
+	deliveryDate: '2026-12-29',
+	pickupDate: '2026-12-31',
+	items: [],
+	discount: 0,
+	discountPercent: null,
+	transportCost: 0,
+	rentalDays: 1,
+	observations: null,
+	clientId: null,
+	client: { name: 'Luz', phone: '3104428890', whatsapp: null },
+	delivery: {
+		time: null,
+		carrier: null,
+		method: 'COMPANY_DELIVERY',
+		address_1: 'A',
+		address_2: ''
+	},
+	pickup: { time: null, carrier: null, method: 'COMPANY_PICKUP', address_1: 'A', address_2: '' },
+	depositAmount: 0,
+	payments: []
+};
+
+test('Ventas editing an in-season saved order sees neither refusal nor notice', () => {
+	const body = render(OrderForm, {
+		props: { options: seasonOptions, order: saved as never, form: null }
+	}).body;
+	expect(body).not.toContain('temporada de vacaciones');
+	expect(body).not.toMatch(/<button[^>]*disabled[^>]*>\s*Guardar pedido/);
+});
+
+test("an extension keeps its order's event date with no season error", () => {
+	const body = render(OrderForm, {
+		props: { options: seasonOptions, order: null, original: saved as never, form: null }
+	}).body;
+	expect(body).not.toContain('temporada de vacaciones');
 });

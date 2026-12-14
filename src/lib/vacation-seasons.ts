@@ -1,4 +1,4 @@
-import { addDays, getDayOfWeek } from './datetime';
+import { addDays, formatShortDay, getDayOfWeek } from './datetime';
 
 export type VacationSeason = { from: string; to: string };
 
@@ -34,4 +34,33 @@ export function nextVacationSeason(
 	}
 	const year = Number(today.slice(0, 4));
 	return seasonStartingIn(today <= `${year}-12-23` ? year : year + 1);
+}
+
+export type SeasonCheck = { kind: 'REFUSAL' | 'NOTICE'; message: string };
+
+function refusalFor(document: 'ORDER' | 'QUOTE', range: string): string {
+	return 'ORDER' === document
+		? `No se toman pedidos en temporada de vacaciones (${range}). Pide a un gerente que lo cree.`
+		: `No se toman cotizaciones en temporada de vacaciones (${range}). Pide a un gerente que la cree.`;
+}
+
+export function eventDateSeasonCheck(input: {
+	eventDate: string;
+	loadedEventDate: string;
+	seasons: readonly VacationSeason[];
+	canBook: boolean;
+	document: 'ORDER' | 'QUOTE';
+}): SeasonCheck | null {
+	const season = '' === input.eventDate ? null : findVacationSeason(input.eventDate, input.seasons);
+	if (null === season) {
+		return null;
+	}
+	const range = `${formatShortDay(season.from)} – ${formatShortDay(season.to)}`;
+	if (input.canBook) {
+		return { kind: 'NOTICE', message: `Esta fecha está en temporada de vacaciones (${range}).` };
+	}
+	if (input.eventDate === input.loadedEventDate) {
+		return null;
+	}
+	return { kind: 'REFUSAL', message: refusalFor(input.document, range) };
 }

@@ -9,7 +9,8 @@ import {
 	type QuoteState,
 	type TransportedBy
 } from '$lib/quotes';
-import { POLICIES } from '$lib/roles';
+import { holdsAnyRole, POLICIES } from '$lib/roles';
+import type { VacationSeason } from '$lib/vacation-seasons';
 import { refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
 import { describeQuoteEdit, type OrderChange } from '../order-changes';
@@ -220,6 +221,8 @@ export type QuoteFormOptions = {
 	products: CatalogProduct[];
 	validUntil: string;
 	validityDays: number;
+	vacationSeasons: VacationSeason[];
+	canBookVacationSeason: boolean;
 };
 
 export async function getQuoteFormOptions(
@@ -229,10 +232,16 @@ export async function getQuoteFormOptions(
 	requireRole(actor, POLICIES.quotes);
 	const [products, settings] = await Promise.all([
 		listCatalogProducts(db, actor),
-		readSettings(db, ['QUOTES_VALIDITY_DAYS'])
+		readSettings(db, ['QUOTES_VALIDITY_DAYS', 'ORDERS_VACATION_SEASONS'])
 	]);
 	const validityDays = settings.QUOTES_VALIDITY_DAYS;
-	return { products, validUntil: addDays(getTodaysDate(), validityDays), validityDays };
+	return {
+		products,
+		validUntil: addDays(getTodaysDate(), validityDays),
+		validityDays,
+		vacationSeasons: settings.ORDERS_VACATION_SEASONS,
+		canBookVacationSeason: holdsAnyRole(actor.roles, POLICIES.bookVacationSeason)
+	};
 }
 
 const availabilitySchema = z.object({ event_date: z.iso.date() });

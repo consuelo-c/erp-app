@@ -10,6 +10,7 @@ import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } fr
 import { countStatements } from '../db/memory-d1';
 import { getMovement, recordLinkedMovement, recordOffset, type CashConcept } from './cash';
 import { getContact } from './contacts';
+import { updateVacationSeasons } from './settings';
 import {
 	advanceOrder,
 	cancelOrder,
@@ -25,6 +26,7 @@ import {
 	getOrderChange,
 	getOrderDetail,
 	getOrderDetails,
+	getOrderFormOptions,
 	getOrderPrintout,
 	getOrderRequote,
 	getOrderTimeline,
@@ -3936,4 +3938,20 @@ test('an edit that changed no date or time stays hidden from drivers and Bodega'
 		expect(await getOrderChange(db, { order: id, event: edit }, actor)).toBeNull();
 	}
 	expect(await getOrderChange(db, { order: id, event: edit }, SALES)).not.toBeNull();
+});
+
+const FORM_SEASON = { from: '2026-12-23', to: '2027-01-18' };
+
+test('the order form options carry the vacation seasons, and who may book in them', async () => {
+	await updateVacationSeasons(db, { seasons: JSON.stringify([FORM_SEASON]) }, ADMIN);
+	for (const [actor, canBook] of [
+		[SALES, false],
+		[MANAGER, true],
+		[ADMIN, true]
+	] as const) {
+		expect(await getOrderFormOptions(db, actor)).toMatchObject({
+			vacationSeasons: [FORM_SEASON],
+			canBookVacationSeason: canBook
+		});
+	}
 });
