@@ -909,6 +909,7 @@ function orderInput(overrides: object = {}) {
 		order_items: quote1043.quote_items,
 		discount_percent: 10,
 		transport_cost: 180000,
+		deposit_amount: 0,
 		observations: quote1043.observations,
 		...overrides
 	};

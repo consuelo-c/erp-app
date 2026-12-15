@@ -123,10 +123,6 @@
 		};
 	}
 
-	function pesosOf(amount: number): string {
-		return 0 === amount ? '' : formatPesos(amount);
-	}
-
 	type Fields = {
 		draft: PricedDraft;
 		eventDate: string;
@@ -168,7 +164,7 @@
 		return {
 			draft: {
 				...draftFrom(saved, isClientBanned),
-				transport: pesosOf(saved.transportCost)
+				transport: formatPesos(saved.transportCost)
 			},
 			eventDate: saved.eventDate,
 			deliveryDate: saved.deliveryDate,
@@ -182,7 +178,7 @@
 			delivery: tripOf(trip),
 			pickup: tripOf(back),
 			isPickupTyped: trip.address_1 !== back.address_1 || trip.address_2 !== back.address_2,
-			deposit: pesosOf(saved.depositAmount)
+			deposit: formatPesos(saved.depositAmount)
 		};
 	}
 
@@ -765,7 +761,7 @@
 			bind:transport={draft.transport}
 			total={totals.orderTotal}
 			{errorOf}
-			transportPlaceholder={isTransportPending ? 'Por acordar' : '$0'}
+			transportPlaceholder={isTransportPending ? 'Por acordar' : ''}
 		/>
 
 		<div class="deposit">
@@ -778,7 +774,6 @@
 				<Input
 					id="deposit"
 					inputmode="numeric"
-					placeholder="$0"
 					aria-invalid={undefined !== errorOf('deposit_amount')}
 					bind:value={deposit}
 				/>

@@ -165,7 +165,8 @@ async function convert(context: Context, { order: input, force }: Conversion): P
 		delivery_attributes: { ...DEFAULT_TRIP, method: 'COMPANY_DELIVERY' },
 		pickup_attributes: { ...DEFAULT_TRIP, method: 'COMPANY_PICKUP' },
 		order_items: lines,
-		transport_cost: 0
+		transport_cost: 0,
+		deposit_amount: 0
 	};
 	const order = { ...defaults, ...input };
 	const quoteId = await quoteFor(context, order);

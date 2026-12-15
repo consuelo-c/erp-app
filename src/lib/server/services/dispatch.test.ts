@@ -48,7 +48,9 @@ function orderInput(trips: Trips = {}) {
 			...trips.delivery
 		},
 		pickup_attributes: { method: 'COMPANY_PICKUP', time: '09:00', ...address, ...trips.pickup },
-		order_items: [{ product_id: CHAIRS, qty: 10, unit_price: 2500 }]
+		order_items: [{ product_id: CHAIRS, qty: 10, unit_price: 2500 }],
+		transport_cost: 0,
+		deposit_amount: 0
 	};
 }
 
@@ -124,7 +126,8 @@ test("an extension is never a delivery: it's a pickup on its own date, named by 
 			delivery_attributes: { method: 'COMPANY_DELIVERY', time: '08:00', ...address },
 			pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
 			order_items: [{ product_id: CHAIRS, qty: 4, unit_price: 2500 }],
-			transport_cost: 0
+			transport_cost: 0,
+			deposit_amount: 0
 		},
 		SALES
 	);

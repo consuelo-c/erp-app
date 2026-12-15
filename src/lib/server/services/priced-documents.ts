@@ -83,8 +83,8 @@ export const discountInputSchema = z
 	.max(100, 'Es máximo el 100 %')
 	.default(0);
 
-export function pesosInputSchema(message: string) {
-	return z.number(message).int(message).min(0, 'No puede ser negativo').default(0);
+export function pesosInputSchema(blank: string, notWhole: string) {
+	return z.number(blank).int(notWhole).min(0, 'No puede ser negativo');
 }
 
 export const blankable = z
