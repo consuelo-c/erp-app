@@ -55,7 +55,7 @@ The part of the day promised for an order's delivery or pickup when the order is
 _Avoid_: Jornada, turno, time slot
 
 **Hora del conductor**:
-The exact time set for an order's delivery or pickup in Despachos by a driver, the manager or the admin, replacing its **Franja**; Pedidos shows it but no role changes it there, and it stays when the trip moves to another date.
+The exact time set for an order's delivery or pickup in Despachos by a driver, the manager or the admin, replacing its **Franja**. Pedidos shows it but no role changes it there, and it stays when the trip moves to another date.
 _Avoid_: Hora fija, driver time
 
 **Temporada de vacaciones**:

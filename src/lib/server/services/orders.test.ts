@@ -3291,17 +3291,7 @@ function tripsOf(id: number) {
 
 test('rescheduling saves only the trip the driver changed and marks it, the other keeps its franja', async () => {
 	const id = await create();
-	const result = await rescheduleTrips(
-		db,
-		{
-			id,
-			delivery_date: '2026-08-14',
-			delivery_time: '14:00',
-			pickup_date: '2026-08-16',
-			pickup_time: '10:30'
-		},
-		DRIVER
-	);
+	const result = await rescheduleTrips(db, { id, pickup_time: '10:30' }, DRIVER);
 	expect(result).toEqual({ ok: true, id });
 	const trips = tripsOf(id);
 	expect(trips.pickup).toMatchObject({ time: '10:30', driver_set: true });
@@ -3380,42 +3370,75 @@ test('the detail lists what is short while CONFIRMED or PICKED, and nothing afte
 	expect((await detail(second)).shortages).toEqual([]);
 });
 
-test('a Driver marks any time; Gerente marks an exact time and a franja leaves it unmarked', async () => {
-	const id = await create();
-	await rescheduleTrips(db, { id, delivery_date: '2026-08-13', delivery_time: '14:00' }, DRIVER);
-	const trips = tripsOf(id);
-	expect(trips.deliveryDate).toBe('2026-08-13');
-	expect(trips.delivery).toMatchObject({ time: '14:00', driver_set: true });
-	await rescheduleTrips(db, { id, delivery_time: '08:00' }, MANAGER);
-	expect(tripsOf(id).delivery).not.toHaveProperty('driver_set');
-	await rescheduleTrips(db, { id, delivery_time: '09:30' }, MANAGER);
-	expect(tripsOf(id).delivery).toMatchObject({ time: '09:30', driver_set: true });
-	expect(trips.pickupDate).toBe('2026-08-16');
-});
-
 test.each([
-	[{}],
-	[
-		{
-			delivery_date: '2026-08-14',
-			delivery_time: '14:00',
-			pickup_date: '2026-08-16',
-			pickup_time: '08:00'
-		}
-	]
-])('saving without a change is refused with «No cambiaste nada»', async (fields) => {
+	['DRIVER', DRIVER],
+	['MANAGER', MANAGER],
+	['ADMIN', ADMIN]
+] satisfies [string, Actor][])(
+	'%s saves a typed time exact and marked, 8:00 over a morning franja and 2:00 p.m. over an afternoon one included',
+	async (...[, actor]) => {
+		const id = await create();
+		await rescheduleTrips(db, { id, delivery_date: '2026-08-13', delivery_time: '09:30' }, actor);
+		expect(tripsOf(id).deliveryDate).toBe('2026-08-13');
+		expect(tripsOf(id).delivery).toMatchObject({ time: '09:30', driver_set: true });
+		await rescheduleTrips(db, { id, pickup_time: '08:00' }, actor);
+		expect(tripsOf(id).pickup).toMatchObject({ time: '08:00', driver_set: true });
+		const afternoon = await create();
+		await rescheduleTrips(db, { id: afternoon, delivery_time: '14:00' }, actor);
+		expect(tripsOf(afternoon).delivery).toMatchObject({ time: '14:00', driver_set: true });
+		expect(tripsOf(id).pickupDate).toBe('2026-08-16');
+	}
+);
+
+test('an empty clock keeps a franja, with and without a date change', async () => {
 	const id = await create();
-	expect(await rescheduleTrips(db, { id, ...fields }, DRIVER)).toMatchObject({
-		ok: false,
-		message: NO_CHANGE
-	});
-	expect(
-		orderEvents().filter(({ action }) => ['EDITED', 'RESCHEDULED'].includes(String(action)))
-	).toHaveLength(0);
+	await rescheduleTrips(db, { id, delivery_date: '2026-08-13', delivery_time: null }, MANAGER);
+	expect(tripsOf(id).deliveryDate).toBe('2026-08-13');
+	expect(tripsOf(id).delivery).toMatchObject({ time: '14:00' });
+	expect(tripsOf(id).delivery).not.toHaveProperty('driver_set');
+	const result = await rescheduleTrips(db, { id, pickup_time: null }, MANAGER);
+	expect(result).toMatchObject({ ok: false, message: NO_CHANGE });
 });
 
-test('a changed trip needs its time', async () => {
+test.each([[{}], [{ delivery_date: '2026-08-14', pickup_date: '2026-08-16' }]])(
+	'saving without a change is refused with «No cambiaste nada»',
+	async (fields) => {
+		const id = await create();
+		expect(await rescheduleTrips(db, { id, ...fields }, DRIVER)).toMatchObject({
+			ok: false,
+			message: NO_CHANGE
+		});
+		expect(
+			orderEvents().filter(({ action }) => ['EDITED', 'RESCHEDULED'].includes(String(action)))
+		).toHaveLength(0);
+	}
+);
+
+test('the same exact time on the same date records no change, and 2:00 p.m. over the franja does', async () => {
 	const id = await create();
+	await rescheduleTrips(db, { id, pickup_time: '10:30' }, DRIVER);
+	const again = { id, pickup_date: '2026-08-16', pickup_time: '10:30' };
+	expect(await rescheduleTrips(db, again, MANAGER)).toMatchObject({ message: NO_CHANGE });
+	const afternoon = await rescheduleTrips(db, { id, delivery_time: '14:00' }, MANAGER);
+	expect(afternoon).toMatchObject({ ok: true });
+});
+
+test('a half-typed clock is refused on a franja and on an exact time', async () => {
+	const exactId = await create();
+	await rescheduleTrips(db, { id: exactId, delivery_time: '10:30' }, DRIVER);
+	for (const id of [await create(), exactId]) {
+		for (const half of [':15', '2:75', ':']) {
+			expect(await rescheduleTrips(db, { id, delivery_time: half }, MANAGER)).toMatchObject({
+				ok: false,
+				errors: { delivery_time: 'Escribe la hora' }
+			});
+		}
+	}
+});
+
+test('an exact time cannot be cleared', async () => {
+	const id = await create();
+	await rescheduleTrips(db, { id, pickup_time: '10:30' }, DRIVER);
 	expect(
 		await rescheduleTrips(db, { id, pickup_date: '2026-08-17', pickup_time: null }, DRIVER)
 	).toMatchObject({ ok: false, errors: { pickup_time: 'Escribe la hora' } });

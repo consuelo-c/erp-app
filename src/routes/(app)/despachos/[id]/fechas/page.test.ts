@@ -99,15 +99,17 @@ function inputOf(body: string, name: string): string {
 	return new RegExp(`<input[^>]*name="${name}"[^>]*>`).exec(body)?.[0] ?? '';
 }
 
-test('each editable trip shows its date and exact time, prefilled', async () => {
+test('a franja trip opens with an empty clock and its hint, an exact one prefilled with no hint', async () => {
 	const body = await formOf(await newOrder());
 	expect(inputOf(body, 'delivery_date')).toContain('value="2026-08-14"');
-	expect(inputOf(body, 'delivery_hour')).toContain('value="2"');
-	expect(inputOf(body, 'delivery_minute')).toContain('value="00"');
-	expect(body).toMatch(/name="delivery_period"[^>]*value="pm"[^>]*checked/);
+	expect(inputOf(body, 'delivery_hour')).toContain('value=""');
+	expect(inputOf(body, 'delivery_minute')).toContain('value=""');
+	expect(body).not.toMatch(/name="delivery_period"[^>]*checked/);
+	expect(body).toContain('Franja: Por la tarde');
 	expect(inputOf(body, 'pickup_date')).toContain('value="2026-08-16"');
 	expect(inputOf(body, 'pickup_hour')).toContain('value="9"');
 	expect(inputOf(body, 'pickup_minute')).toContain('value="30"');
+	expect(body.match(/Franja:/g)).toHaveLength(1);
 });
 
 test('a trip out of its status window is not offered', async () => {
@@ -146,9 +148,9 @@ function post(id: number, fields: Record<string, string>, search = '') {
 
 const UNCHANGED = {
 	delivery_date: '2026-08-14',
-	delivery_hour: '2',
-	delivery_minute: '00',
-	delivery_period: 'pm',
+	delivery_hour: '',
+	delivery_minute: '',
+	delivery_period: '',
 	pickup_date: '2026-08-16',
 	pickup_hour: '9',
 	pickup_minute: '30',
@@ -173,6 +175,27 @@ test('saving without a change fails with «No cambiaste nada»', async () => {
 	const id = await newOrder();
 	const result = await post(id, UNCHANGED);
 	expect(result).toMatchObject({ status: 400, data: { message: 'No cambiaste nada' } });
+});
+
+test('an empty clock keeps the franja, 8:00 typed over it is saved exact, a half-typed clock is refused', async () => {
+	const id = await newOrder();
+	const moved = { ...UNCHANGED, delivery_date: '2026-08-13' };
+	expect(isRedirect(await thrownBy(() => post(id, moved)))).toBe(true);
+	const saved = await (db as unknown as Queryable)
+		.prepare('select pickup_attributes as pickup, delivery_attributes as delivery from orders')
+		.first();
+	expect(JSON.parse(saved.delivery)).toMatchObject({ time: '14:00' });
+	expect(JSON.parse(saved.delivery)).not.toHaveProperty('driver_set');
+	const half = { ...UNCHANGED, delivery_minute: '15' };
+	expect(await post(id, half)).toMatchObject({
+		status: 400,
+		data: { errors: { delivery_time: 'Escribe la hora' } }
+	});
+	const cleared = { ...UNCHANGED, pickup_hour: '', pickup_minute: '', pickup_period: '' };
+	expect(await post(id, cleared)).toMatchObject({
+		status: 400,
+		data: { errors: { pickup_time: 'Escribe la hora' } }
+	});
 });
 
 test('a save that leaves a product short goes back to the order, whose detail shows the warning once', async () => {

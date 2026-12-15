@@ -994,34 +994,42 @@ type Reschedule = z.infer<typeof rescheduleSchema>;
 
 type TripChange = { date: string; trip: Trip };
 
+type TypedTime = { settled: { time: string; isMarked: boolean } | null; isChanged: boolean };
+
+function typedTripTime(
+	kind: TripKindName,
+	typedTime: string | null | undefined,
+	was: Trip
+): TypedTime | Refusal {
+	const isMarked = true === was.driver_set;
+	const settled =
+		undefined === typedTime
+			? null
+			: settleDespachosTime({ time: typedTime, was: { time: was.time, isMarked } });
+	if (null !== settled && 'message' in settled) {
+		return refusal(`${kind}_time`, settled.message);
+	}
+	return { settled, isChanged: null !== settled && (settled.time !== was.time || !isMarked) };
+}
+
 function tripChange(
 	kind: TripKindName,
 	{ order, input, actor }: { order: Order; input: Reschedule; actor: Actor }
 ): TripChange | Refusal | null {
 	const was = { date: order[`${kind}Date`], trip: order[kind] };
-	const typedTime = input[`${kind}_time`];
 	const date = input[`${kind}_date`] ?? was.date;
-	const time = undefined === typedTime ? was.trip.time : typedTime;
-	if (date === was.date && time === was.trip.time) {
+	const time = typedTripTime(kind, input[`${kind}_time`], was.trip);
+	if ('ok' in time) {
+		return time;
+	}
+	if (date === was.date && !time.isChanged) {
 		return null;
 	}
 	if (isTripLocked(kind, order.status, actor.roles)) {
 		return messageRefusal(TRIP_LOCKED[kind], `${kind}_date`);
 	}
-	const isMarked = true === was.trip.driver_set;
-	const settled = settleDespachosTime({
-		roles: actor.roles,
-		time,
-		date,
-		was: { time: was.trip.time, date: was.date, isMarked }
-	});
-	if ('message' in settled) {
-		return refusal(`${kind}_time`, settled.message);
-	}
-	const trip = { ...was.trip, ...withMark(settled.time, settled.isMarked) };
-	if (!settled.isMarked) {
-		delete trip.driver_set;
-	}
+	const trip =
+		null === time.settled ? was.trip : { ...was.trip, ...withMark(time.settled.time, true) };
 	return { date, trip };
 }
 
