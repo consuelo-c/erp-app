@@ -14,6 +14,7 @@ import {
 	cancelOrder,
 	convertQuote,
 	getOrder,
+	rescheduleTrips,
 	type OrderStatus
 } from '../services/orders';
 import { recordPayment } from '../services/payments';
@@ -192,17 +193,12 @@ function withFranjaTimes(order: Fields): Fields {
 }
 
 async function setExactTimes(db: D1Database, id: number, order: Fields): Promise<void> {
-	for (const key of TRIP_KEYS) {
-		const time = exactTimeOf(order, key);
-		if (null !== time) {
-			await db
-				.prepare(
-					`update orders set ${key} = json_set(${key}, '$.time', ?, '$.driver_set', json('true')) where id = ?`
-				)
-				.bind(time, id)
-				.run();
-		}
+	const [delivery, pickup] = TRIP_KEYS.map((key) => exactTimeOf(order, key));
+	if (null === delivery && null === pickup) {
+		return;
 	}
+	const times = { id, delivery_time: delivery ?? undefined, pickup_time: pickup ?? undefined };
+	savedId('setExactTimes', await rescheduleTrips(db, times, MANAGER));
 }
 
 async function order(context: Context, fields: OrderFields = {}): Promise<number> {
