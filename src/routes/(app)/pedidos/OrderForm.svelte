@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Textarea from '$lib/components/Textarea.svelte';
 	import { onMount } from 'svelte';
+	import PrototypeCallout from './PrototypeCallout.svelte';
+	import PrototypeSwitcher from './PrototypeSwitcher.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
@@ -263,7 +265,6 @@
 		};
 	}
 
-	const formId = $props.id();
 	// svelte-ignore state_referenced_locally
 	const conversionNotice = conversion
 		? describeConversionGaps(conversion.quote)
@@ -548,14 +549,8 @@
 				Desde la cotización
 				<a href={resolve('/(app)/cotizaciones/[id]', { id: String(quote.id) })}>#{quote.id}</a>.
 				{conversionNotice.headline}
-				<IconButton
-					icon="info"
-					label="Qué se copió"
-					popovertarget="{formId}-conversion"
-					style="display: inline-flex; vertical-align: middle"
-				/>
+				<PrototypeCallout label="Qué se copió">{conversionNotice.detail}</PrototypeCallout>
 			</Notice>
-			<div id="{formId}-conversion" class="order__popover" popover>{conversionNotice.detail}</div>
 		</div>
 	{/if}
 
@@ -684,18 +679,28 @@
 							/>
 						</Field>
 					{:else}
-						<Field label="Franja" id="delivery-franja" error={errorOf('delivery_attributes.time')}>
-							<Select
+						<div class="proto-franja">
+							<Field
+								label="Franja"
 								id="delivery-franja"
-								aria-invalid={undefined !== errorOf('delivery_attributes.time')}
-								bind:value={deliveryFranja}
+								error={errorOf('delivery_attributes.time')}
 							>
-								<option value="">Escoge la franja</option>
-								{#each FRANJAS as franja (franja)}
-									<option value={franja}>{FRANJA_LABELS[franja]}</option>
-								{/each}
-							</Select>
-						</Field>
+								<Select
+									id="delivery-franja"
+									aria-invalid={undefined !== errorOf('delivery_attributes.time')}
+									bind:value={deliveryFranja}
+								>
+									<option value="">Escoge la franja</option>
+									{#each FRANJAS as franja (franja)}
+										<option value={franja}>{FRANJA_LABELS[franja]}</option>
+									{/each}
+								</Select>
+							</Field>
+							<PrototypeCallout label="La franja">
+								La hora exacta la pone el conductor en Despachos. Aquí solo se escoge si es por la
+								mañana o por la tarde.
+							</PrototypeCallout>
+						</div>
 					{/if}
 					<Field label="Método de entrega" id="delivery-method">
 						<Select
@@ -784,18 +789,24 @@
 							/>
 						</Field>
 					{:else}
-						<Field label="Franja" id="pickup-franja" error={errorOf('pickup_attributes.time')}>
-							<Select
-								id="pickup-franja"
-								aria-invalid={undefined !== errorOf('pickup_attributes.time')}
-								bind:value={pickupFranja}
-							>
-								<option value="">Escoge la franja</option>
-								{#each FRANJAS as franja (franja)}
-									<option value={franja}>{FRANJA_LABELS[franja]}</option>
-								{/each}
-							</Select>
-						</Field>
+						<div class="proto-franja">
+							<Field label="Franja" id="pickup-franja" error={errorOf('pickup_attributes.time')}>
+								<Select
+									id="pickup-franja"
+									aria-invalid={undefined !== errorOf('pickup_attributes.time')}
+									bind:value={pickupFranja}
+								>
+									<option value="">Escoge la franja</option>
+									{#each FRANJAS as franja (franja)}
+										<option value={franja}>{FRANJA_LABELS[franja]}</option>
+									{/each}
+								</Select>
+							</Field>
+							<PrototypeCallout label="La franja">
+								La hora exacta la pone el conductor en Despachos. Aquí solo se escoge si es por la
+								mañana o por la tarde.
+							</PrototypeCallout>
+						</div>
 					{/if}
 					<Field label="Método de retorno" id="return-method">
 						<Select id="return-method" bind:value={returnMethod} onchange={changeReturnMethod}>
@@ -986,6 +997,8 @@
 	</Modal>
 {/if}
 
+<PrototypeSwitcher />
+
 <style>
 	p {
 		margin: 0;
@@ -995,6 +1008,18 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-11);
+	}
+
+	.proto-franja {
+		position: relative;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.proto-franja > :global([data-proto-anchor]) {
+		position: absolute;
+		top: -4px;
+		left: 46px;
 	}
 
 	.order__main,
