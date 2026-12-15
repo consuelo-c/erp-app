@@ -774,13 +774,29 @@ describe('getProductsToReady', () => {
 							key: `${glasses}`,
 							name: 'Copa para vino tinto',
 							qty: 100,
-							orders: [{ orderId: friday, clientName: 'Laura Gómez', time: '09:00', qty: 100 }]
+							orders: [
+								{
+									orderId: friday,
+									clientName: 'Laura Gómez',
+									time: '09:00',
+									isMarked: true,
+									qty: 100
+								}
+							]
 						},
 						{
 							key: `${chairs}`,
 							name: 'Silla Tiffany dorada',
 							qty: 70,
-							orders: [{ orderId: friday, clientName: 'Laura Gómez', time: '09:00', qty: 70 }]
+							orders: [
+								{
+									orderId: friday,
+									clientName: 'Laura Gómez',
+									time: '09:00',
+									isMarked: true,
+									qty: 70
+								}
+							]
 						}
 					]
 				},
@@ -792,7 +808,13 @@ describe('getProductsToReady', () => {
 							name: 'Silla Tiffany dorada',
 							qty: 50,
 							orders: [
-								{ orderId: saturday, clientName: 'Luz Marina Restrepo', time: null, qty: 50 }
+								{
+									orderId: saturday,
+									clientName: 'Luz Marina Restrepo',
+									time: null,
+									isMarked: false,
+									qty: 50
+								}
 							]
 						}
 					]

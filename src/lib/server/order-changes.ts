@@ -1,4 +1,5 @@
-import { formatCivilDate, formatClockTime } from '$lib/datetime';
+import { formatCivilDate } from '$lib/datetime';
+import { readTripTime, type TripTime } from '$lib/franja';
 import { formatInteger, formatPesos } from '$lib/format';
 import { DELIVERY_METHOD_LABELS, RETURN_METHOD_LABELS, TRANSPORTED_BY_LABELS } from '$lib/labels';
 import { formatPhone } from '$lib/phone';
@@ -25,7 +26,6 @@ function orBlank<T>(format: (value: T) => string) {
 const text = orBlank((value: string) => value);
 const date = orBlank(formatCivilDate);
 const pesos = orBlank(formatPesos);
-const clockTime = orBlank(formatClockTime);
 const carrier = orBlank((value: Carrier) => value.name);
 
 const CLIENT_FIELDS: Fields<ClientAttributes> = {
@@ -43,11 +43,20 @@ const SCHEDULE_FIELDS: Fields<Schedule> = {
 	rental_days: { label: 'Días cobrados', format: orBlank(formatInteger) }
 };
 
-type EditedTrip<Trip> = Omit<Trip, 'driver_set'> & { notes?: string | null };
+type EditedTrip<Trip> = Omit<Trip, 'driver_set' | 'time'> & { notes?: string | null };
+
+type TripAttributes = TripTime & { time: string | null };
+
+function tripTimeChanges(label: string, before?: TripAttributes, after?: TripAttributes) {
+	if (undefined === before || undefined === after) {
+		return [];
+	}
+	const [old, current] = [readTripTime(before).text, readTripTime(after).text];
+	return old === current ? [] : [{ label, change: `${old} → ${current}` }];
+}
 
 const DELIVERY_FIELDS: Fields<EditedTrip<DeliveryAttributes>> = {
 	method: { label: 'Método de entrega', format: (method) => DELIVERY_METHOD_LABELS[method] },
-	time: { label: 'Hora de entrega', format: clockTime },
 	address_1: { label: 'Dirección de entrega', format: text },
 	address_2: { label: 'Dirección de entrega, segunda línea', format: text },
 	carrier: { label: 'Transportador de la entrega', format: carrier },
@@ -56,7 +65,6 @@ const DELIVERY_FIELDS: Fields<EditedTrip<DeliveryAttributes>> = {
 
 const PICKUP_FIELDS: Fields<EditedTrip<PickupAttributes>> = {
 	method: { label: 'Método de retorno', format: (method) => RETURN_METHOD_LABELS[method] },
-	time: { label: 'Hora de recogida', format: clockTime },
 	address_1: { label: 'Dirección de recogida', format: text },
 	address_2: { label: 'Dirección de recogida, segunda línea', format: text },
 	carrier: { label: 'Transportador del retorno', format: carrier },
@@ -142,7 +150,9 @@ export function describeOrderEdit(before: EditedFields, after: EditedFields): Or
 		...columnChanges(CLIENT_FIELDS, before.client_attributes, after.client_attributes),
 		...changesOf(SCHEDULE_FIELDS, before, after),
 		...columnChanges(DELIVERY_FIELDS, before.delivery_attributes, after.delivery_attributes),
+		...tripTimeChanges('Hora de entrega', before.delivery_attributes, after.delivery_attributes),
 		...columnChanges(PICKUP_FIELDS, before.pickup_attributes, after.pickup_attributes),
+		...tripTimeChanges('Hora de recogida', before.pickup_attributes, after.pickup_attributes),
 		...lineChanges(before.order_items, after.order_items),
 		...changesOf(MONEY_FIELDS, before, after),
 		...discountChanges(before.attributes, after.attributes),
@@ -161,16 +171,8 @@ export function describeOrderScheduleChanges(
 ): OrderChange[] {
 	return [
 		...changesOf(SCHEDULE_DATE_FIELDS, before, after),
-		...columnChanges<{ time: string | null }>(
-			{ time: DELIVERY_FIELDS.time },
-			before.delivery_attributes,
-			after.delivery_attributes
-		),
-		...columnChanges<{ time: string | null }>(
-			{ time: PICKUP_FIELDS.time },
-			before.pickup_attributes,
-			after.pickup_attributes
-		)
+		...tripTimeChanges('Hora de entrega', before.delivery_attributes, after.delivery_attributes),
+		...tripTimeChanges('Hora de recogida', before.pickup_attributes, after.pickup_attributes)
 	];
 }
 

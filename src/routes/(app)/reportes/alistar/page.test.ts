@@ -20,8 +20,8 @@ const report: ProductsToReady = {
 					name: 'Silla Tiffany dorada',
 					qty: 120,
 					orders: [
-						{ orderId: 123, clientName: 'Laura Gómez', time: '09:00', qty: 70 },
-						{ orderId: 130, clientName: 'Postobón S.A.', time: null, qty: 50 }
+						{ orderId: 123, clientName: 'Laura Gómez', time: '09:00', isMarked: true, qty: 70 },
+						{ orderId: 130, clientName: 'Postobón S.A.', time: null, isMarked: false, qty: 50 }
 					]
 				}
 			]
@@ -33,7 +33,15 @@ const report: ProductsToReady = {
 					key: '7',
 					name: 'Mantel blanco 3×3',
 					qty: 12,
-					orders: [{ orderId: 131, clientName: 'Luz Marina Restrepo', time: '15:30', qty: 12 }]
+					orders: [
+						{
+							orderId: 131,
+							clientName: 'Luz Marina Restrepo',
+							time: '08:00',
+							isMarked: false,
+							qty: 12
+						}
+					]
 				}
 			]
 		}
@@ -111,4 +119,23 @@ test('«Producto» filters totals and days by name, accents and case off; a day 
 test('a filter matching nothing is said', () => {
 	const body = pageOf({ ...ONLINE, text: 'vajilla' });
 	expect(body).toContain('Ningún producto coincide');
+});
+
+test('a Franja reads in words and an exact time as its hour, even 8:00 a.m.', () => {
+	const body = pageOf(ONLINE);
+	expect(body).toContain('Por la mañana');
+	expect(body).toContain('9:00 a.m.');
+	const exact = structuredClone(report);
+	exact.days[1].products[0].orders[0].isMarked = true;
+	expect(pageOf({ ...ONLINE, report: exact })).toContain('8:00 a.m.');
+});
+
+test('an offline copy saved before the mark opens, its Franja read as the hour', () => {
+	const old = structuredClone(report) as never as { days: { products: { orders: object[] }[] }[] };
+	for (const order of old.days.flatMap((day) =>
+		day.products.flatMap((product) => product.orders)
+	)) {
+		delete (order as { isMarked?: boolean }).isMarked;
+	}
+	expect(pageOf({ ...ONLINE, report: old as never as ProductsToReady })).toContain('Laura Gómez');
 });
