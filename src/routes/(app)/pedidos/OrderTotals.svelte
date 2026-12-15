@@ -23,7 +23,7 @@
 		total,
 		errorOf,
 		totalLabel = 'Total',
-		transportPlaceholder = '$0',
+		transportPlaceholder = '',
 		transportHint
 	}: Props = $props();
 </script>

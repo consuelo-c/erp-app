@@ -191,8 +191,14 @@ const orderInputSchema = z
 		pickup_attributes: tripInputSchema(RETURN_METHODS, 'Escoge cómo se recoge'),
 		order_items: linesInputSchema,
 		discount_percent: discountInputSchema,
-		transport_cost: pesosInputSchema('Escribe el transporte en pesos'),
-		deposit_amount: pesosInputSchema('Escribe el depósito en pesos'),
+		transport_cost: pesosInputSchema(
+			'Escribe el transporte: 0 si no se cobra',
+			'Escribe el transporte en pesos'
+		),
+		deposit_amount: pesosInputSchema(
+			'Escribe el depósito: 0 si no se pide',
+			'Escribe el depósito en pesos'
+		),
 		observations: blankable,
 		note: z.string().optional()
 	})
@@ -512,13 +518,6 @@ async function insertOrder(
 	return { ok: true, id };
 }
 
-const quotedOrderInputSchema = orderInputSchema.safeExtend({
-	transport_cost: z
-		.number('Escribe el transporte: 0 si no se cobra')
-		.int('Escribe el transporte en pesos')
-		.min(0, 'No puede ser negativo')
-});
-
 export type ShortageWarning = Refusal & { shortages: Shortage[] };
 
 const conversionInputSchema = z.object({
@@ -543,7 +542,7 @@ export async function convertQuote(
 	if ('ok' in quote) {
 		return quote;
 	}
-	const order = quotedOrderInputSchema.safeParse(form);
+	const order = orderInputSchema.safeParse(form);
 	if (!order.success) {
 		return invalid(order.error);
 	}

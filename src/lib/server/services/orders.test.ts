@@ -176,7 +176,11 @@ function create(fields: Record<string, unknown> = {}): Promise<number> {
 
 async function convert(input: object, actor: Actor = SALES) {
 	const quote = await fixture.quote();
-	return convertQuote(db, { quote, order: { transport_cost: 0, ...input }, force: true }, actor);
+	return convertQuote(
+		db,
+		{ quote, order: { transport_cost: 0, deposit_amount: 0, ...input }, force: true },
+		actor
+	);
 }
 
 async function read(id: number) {
@@ -360,6 +364,54 @@ test('the discount is a whole percentage of the items only, 0 to 100, with no su
 	for (const field of ['transport_cost', 'deposit_amount']) {
 		const result = await convert({ ...order1043, [field]: -1 });
 		expect(result).toMatchObject({ ok: false, errors: { [field]: expect.any(String) } });
+	}
+});
+
+test('a blank transport or deposit is refused on conversion, edit and extension; a typed 0 saves', async () => {
+	const messages = {
+		transport_cost: 'Escribe el transporte: 0 si no se cobra',
+		deposit_amount: 'Escribe el depósito: 0 si no se pide'
+	};
+	const parent = await create({ status: 'DELIVERED' });
+	const id = await create();
+	const attempts = async (blank: object) => [
+		await convert({ ...order1043, ...blank }),
+		await updateOrder(db, { ...edited1043, id, ...blank }, SALES),
+		await extend(parent, { ...extension, ...blank })
+	];
+	for (const [field, message] of Object.entries(messages)) {
+		const refused = [
+			...(await attempts({ [field]: undefined })),
+			...(await attempts({ [field]: null }))
+		];
+		expect(refused).toHaveLength(6);
+		for (const result of refused) {
+			expect(result).toMatchObject({ ok: false, errors: { [field]: message } });
+		}
+	}
+	const zeros = { transport_cost: 0, deposit_amount: 0 };
+	for (const result of await attempts(zeros)) {
+		expect(result).toMatchObject({ ok: true });
+	}
+	expect(await read(id)).toMatchObject({ transportCost: 0, depositAmount: 0 });
+});
+
+test('a non-whole transport or deposit keeps its message on all three', async () => {
+	const parent = await create({ status: 'DELIVERED' });
+	const id = await create();
+	const whole = {
+		transport_cost: 'Escribe el transporte en pesos',
+		deposit_amount: 'Escribe el depósito en pesos'
+	};
+	for (const [field, message] of Object.entries(whole)) {
+		const bad = { [field]: 1000.5 };
+		for (const result of [
+			await convert({ ...order1043, ...bad }),
+			await updateOrder(db, { ...edited1043, id, ...bad }, SALES),
+			await extend(parent, { ...extension, ...bad })
+		]) {
+			expect(result).toMatchObject({ ok: false, errors: { [field]: message } });
+		}
 	}
 });
 
@@ -3784,6 +3836,7 @@ test('an empty order form refuses every required field in Spanish, telling what 
 		'client_name',
 		'delivery_attributes.address_1',
 		'delivery_date',
+		'deposit_amount',
 		'event_date',
 		'order_items',
 		'pickup_attributes.address_1',

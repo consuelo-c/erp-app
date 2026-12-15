@@ -893,7 +893,8 @@ async function repriced(orderId: number, total: number) {
 			delivery_attributes: { ...trip, method: 'COMPANY_DELIVERY' },
 			pickup_attributes: { ...trip, method: 'COMPANY_PICKUP' },
 			order_items: [{ product_id: await fixture.product(), qty: 1, unit_price: total }],
-			transport_cost: 0
+			transport_cost: 0,
+			deposit_amount: 0
 		},
 		MANAGER
 	);

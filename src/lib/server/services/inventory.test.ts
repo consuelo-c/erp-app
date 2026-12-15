@@ -178,7 +178,8 @@ function chairsOrder(qty: number) {
 		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
 		pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
 		order_items: [{ product_id: CHAIR, qty, unit_price: 2500 }],
-		transport_cost: 0
+		transport_cost: 0,
+		deposit_amount: 0
 	};
 }
 

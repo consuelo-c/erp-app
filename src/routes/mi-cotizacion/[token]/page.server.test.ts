@@ -237,7 +237,8 @@ test("a converted quote's link goes to its order's page, whatever the order's st
 		},
 		pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', address_1: 'Hacienda Fizebad' },
 		order_items: [{ product_id: TIFFANY, qty: 200, unit_price: 2200 }],
-		transport_cost: 0
+		transport_cost: 0,
+		deposit_amount: 0
 	};
 	const converted = await convertQuote(db, { quote: id, order, force: true }, SALES);
 	vi.setSystemTime(OCTOBER_28);

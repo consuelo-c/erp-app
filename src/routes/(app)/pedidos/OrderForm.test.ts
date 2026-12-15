@@ -310,3 +310,44 @@ test('the ⓘ link is a plain link, so the unsaved-changes guard asks before lea
 		/<a[^>]*href="\/despachos\/42"[^>]*(target|download|data-sveltekit-reload)/
 	);
 });
+
+function inputOf(body: string, id: string): string {
+	return body.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0] ?? '';
+}
+
+test('editing an order saved with 0 shows «$0» in transport and deposit, with no placeholder', () => {
+	const body = renderSaved({ delivery: trip('08:00'), pickup: trip('14:00') });
+	for (const id of ['transport', 'deposit']) {
+		expect(inputOf(body, id)).toContain('value="$0"');
+		expect(inputOf(body, id)).not.toContain('placeholder="$0"');
+	}
+});
+
+test('an extension starts with transport and deposit blank, even from an order saved with 0', () => {
+	const body = withoutComments(
+		render(OrderForm, {
+			props: { options: manager, order: null, original: saved as never, form: null }
+		}).body
+	);
+	for (const id of ['transport', 'deposit']) {
+		expect(inputOf(body, id)).not.toContain('value="$0"');
+		expect(inputOf(body, id)).not.toContain('placeholder="$0"');
+	}
+});
+
+test('a conversion brings the quoted transport, 0 included, and a blank deposit', () => {
+	const body = renderQuoted(null, { transportCost: 0 });
+	expect(inputOf(body, 'transport')).toContain('value="$0"');
+	expect(inputOf(body, 'deposit')).not.toContain('value="$0"');
+	expect(inputOf(body, 'deposit')).not.toContain('placeholder');
+});
+
+test('a conversion without a quoted transport says «Por acordar»; a new order has no «$0» placeholder', () => {
+	expect(inputOf(renderQuoted(null, { transportCost: null }), 'transport')).toContain(
+		'placeholder="Por acordar"'
+	);
+	const fresh = render(OrderForm, { props: { options, order: null, form: null } }).body;
+	for (const id of ['transport', 'deposit']) {
+		expect(inputOf(fresh, id)).not.toContain('placeholder="$0"');
+	}
+});
