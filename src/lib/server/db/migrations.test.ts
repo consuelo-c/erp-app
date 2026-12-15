@@ -1560,3 +1560,40 @@ test("observaciones' migration turns each order's notes into a nota and each quo
 		{ label: 'Observaciones para el cliente', change: 'Con montaje → Incluye montaje' }
 	]);
 });
+
+test('an order whose trips hold an unmarked exact time still saves for Ventas, the time kept as it is', async () => {
+	const fixture = createFixture();
+	const clientId = await fixture.contact({ full_name: 'Luz Marina Restrepo' });
+	const productId = await fixture.product();
+	const trip = (method: string, time: string) => ({ method, time, address_1: 'Calle 10' });
+	const brief = {
+		client_id: clientId,
+		client_name: 'Luz Marina Restrepo',
+		client_phone: '310 442 8890',
+		event_date: '2030-06-15',
+		delivery_date: '2030-06-14',
+		pickup_date: '2030-06-16',
+		rental_days: 1,
+		order_items: [{ product_id: productId, qty: 1, unit_price: 10000 }],
+		transport_cost: 0,
+		deposit_amount: 0
+	};
+	const id = await fixture.order(brief);
+	fixture.database
+		.prepare(
+			"update orders set delivery_attributes = json_set(delivery_attributes, '$.time', '09:15'), pickup_attributes = json_set(pickup_attributes, '$.time', '16:45')"
+		)
+		.run();
+	const edited = {
+		...brief,
+		id,
+		rental_days: 2,
+		delivery_attributes: trip('COMPANY_DELIVERY', '09:15'),
+		pickup_attributes: trip('COMPANY_PICKUP', '16:45')
+	};
+	expect(await updateOrder(fixture.db, edited, SALES)).toMatchObject({ ok: true });
+	const after = await getOrderDetail(fixture.db, id, SALES);
+	expect(after?.delivery).toMatchObject({ time: '09:15' });
+	expect(after?.pickup).toMatchObject({ time: '16:45' });
+	expect(after?.delivery).not.toHaveProperty('driver_set');
+});

@@ -51,11 +51,11 @@ The manager or the admin setting an order's status by hand to any other status, 
 _Avoid_: Reversar estado, rollback
 
 **Franja**:
-The part of the day Ventas promises for an order's delivery or pickup: Mañana (8:00 a.m.) or Tarde (2:00 p.m.), never an exact time.
+The part of the day promised for an order's delivery or pickup when the order is taken: Mañana (8:00 a.m.) or Tarde (2:00 p.m.), never an exact time. Every role picks it in Pedidos; it's never set in Despachos.
 _Avoid_: Jornada, turno, time slot
 
 **Hora del conductor**:
-The exact time set for an order's delivery or pickup by a driver, the manager or the admin, replacing its **Franja**; Ventas sees it but can't change it, and it lapses when Ventas moves that trip to another date, where Ventas picks a **Franja** again.
+The exact time set for an order's delivery or pickup in Despachos by a driver, the manager or the admin, replacing its **Franja**; Pedidos shows it but no role changes it there, and it stays when the trip moves to another date.
 _Avoid_: Hora fija, driver time
 
 **Temporada de vacaciones**:

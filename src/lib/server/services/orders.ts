@@ -9,7 +9,8 @@ import {
 	isCancelledOnItsWay,
 	isEditableStatus,
 	isTripLocked,
-	settleTripTime,
+	settleDespachosTime,
+	settleOrderFormTime,
 	isLegalTransition,
 	isOtherProduct,
 	OPERATIONAL_STATUSES,
@@ -412,13 +413,12 @@ function settleTrip(
 	if (null !== before && isTripLocked(kind, before.status, actor.roles)) {
 		return keptTrip(kind, { order, before });
 	}
-	const was = null === before ? null : { time: before[kind].time, date: before[`${kind}Date`] };
-	const isMarked = true === before?.[kind].driver_set;
-	const settled = settleTripTime({
-		roles: actor.roles,
+	const settled = settleOrderFormTime({
 		time: order[`${kind}_attributes`].time,
-		date: order[`${kind}_date`],
-		was: null === was ? null : { ...was, isMarked }
+		was:
+			null === before
+				? null
+				: { time: before[kind].time, isMarked: true === before[kind].driver_set }
 	});
 	if ('message' in settled) {
 		return refusal(`${kind}_attributes.time`, settled.message);
@@ -1009,7 +1009,7 @@ function tripChange(
 		return messageRefusal(TRIP_LOCKED[kind], `${kind}_date`);
 	}
 	const isMarked = true === was.trip.driver_set;
-	const settled = settleTripTime({
+	const settled = settleDespachosTime({
 		roles: actor.roles,
 		time,
 		date,
@@ -1724,7 +1724,7 @@ export type OrderFormOptions = {
 	products: CatalogProduct[];
 	transporters: Transporter[];
 	company: { name: string; address: string };
-	hasFullClock: boolean;
+	canSpecifyExactTime: boolean;
 	vacationSeasons: VacationSeason[];
 	canBookVacationSeason: boolean;
 };
@@ -1740,10 +1740,17 @@ export async function getOrderFormOptions(
 		readSettings(db, ['COMPANY_NAME', 'COMPANY_ADDRESS', 'ORDERS_VACATION_SEASONS'])
 	]);
 	const company = { name: settings.COMPANY_NAME, address: settings.COMPANY_ADDRESS };
-	const hasFullClock = holdsAnyRole(actor.roles, POLICIES.fullClockTimes);
+	const canSpecifyExactTime = holdsAnyRole(actor.roles, POLICIES.reschedulesTrips);
 	const canBookVacationSeason = holdsAnyRole(actor.roles, POLICIES.bookVacationSeason);
 	const vacationSeasons = settings.ORDERS_VACATION_SEASONS;
-	return { products, transporters, company, hasFullClock, vacationSeasons, canBookVacationSeason };
+	return {
+		products,
+		transporters,
+		company,
+		canSpecifyExactTime,
+		vacationSeasons,
+		canBookVacationSeason
+	};
 }
 
 export type TimelineEntry = {
