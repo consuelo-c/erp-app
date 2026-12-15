@@ -962,6 +962,11 @@
 	@container (width >= 1024px) {
 		.trigger--d {
 			width: 50%;
+			margin-inline: auto;
+		}
+
+		.trigger--d + .search__hint {
+			text-align: center;
 		}
 	}
 
@@ -1015,9 +1020,9 @@
 		}
 
 		.picker--d {
-			top: calc(var(--vv-top) + 12px);
-			width: calc(100% - 24px);
-			height: calc(var(--vv-height) - 24px);
+			top: calc(var(--vv-top) + 6px);
+			width: calc(100% - 12px);
+			height: calc(var(--vv-height) - 12px);
 			margin: 0 auto;
 		}
 
