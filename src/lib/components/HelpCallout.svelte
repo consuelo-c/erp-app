@@ -129,7 +129,7 @@
 		position: fixed;
 		inset: auto;
 		box-sizing: border-box;
-		width: min(22rem, calc(100vw - 24px));
+		width: min(22rem, calc(100% - 24px));
 		padding: var(--space-4) var(--space-8) var(--space-8);
 		margin: 0;
 		overflow: visible;
