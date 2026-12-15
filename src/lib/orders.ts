@@ -236,43 +236,24 @@ export function isTripLocked(
 }
 
 export const FRANJA_MESSAGE = 'Escoge la franja: mañana o tarde';
-export const DRIVER_TIME_MESSAGE = 'La hora la puso el conductor; solo cambia si cambias la fecha';
 export const TIME_REQUIRED_MESSAGE = 'Escribe la hora';
 
 export const EXACT_TIME_MESSAGE = 'La hora exacta solo se cambia en despachos';
 
 export type SettledTime = { time: string; isMarked: boolean } | { message: string };
 
-type TripTimeInput = {
-	roles: readonly Role[];
+type DespachosTimeInput = {
 	time: string | null;
-	date: string;
-	was: { time: string | null; date: string; isMarked: boolean } | null;
+	was: { time: string | null; isMarked: boolean };
 };
 
-function settleOfficeTime({ roles, time }: TripTimeInput): SettledTime {
-	if (null === time) {
-		return { message: TIME_REQUIRED_MESSAGE };
+export function settleDespachosTime({ time, was }: DespachosTimeInput): SettledTime | null {
+	if (null !== time) {
+		return { time, isMarked: true };
 	}
-	const isFullClock = holdsAnyRole(roles, POLICIES.tripLockExempt);
-	return { time, isMarked: !isFullClock || null === franjaOfTime(time) };
-}
-
-function settleSalesTime({ time, date, was }: TripTimeInput): SettledTime {
-	if (true === was?.isMarked && was.date === date) {
-		return null !== time && time === was.time
-			? { time, isMarked: true }
-			: { message: DRIVER_TIME_MESSAGE };
-	}
-	return null === time || null === franjaOfTime(time)
-		? { message: FRANJA_MESSAGE }
-		: { time, isMarked: false };
-}
-
-export function settleDespachosTime(trip: TripTimeInput): SettledTime {
-	const marksTimes =
-		holdsAnyRole(trip.roles, POLICIES.tripLockExempt) || trip.roles.includes('DRIVER');
-	return marksTimes ? settleOfficeTime(trip) : settleSalesTime(trip);
+	return 'EXACT' === readTripTimeKind({ time: was.time, driver_set: was.isMarked })
+		? { message: TIME_REQUIRED_MESSAGE }
+		: null;
 }
 
 type FormTimeInput = {

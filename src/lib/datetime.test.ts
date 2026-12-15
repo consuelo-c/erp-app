@@ -111,7 +111,9 @@ test('an optional typed time: HH:MM, null when the hour is blank, the text when 
 	expect(typedClockTime({ hour: '2', minute: '', period: 'pm' })).toBe('14:00');
 	expect(typedClockTime({ hour: '9', minute: '30', period: 'am' })).toBe('09:30');
 	expect(typedClockTime({ hour: '12', minute: '05', period: 'am' })).toBe('00:05');
-	expect(typedClockTime({ hour: ' ', minute: '15', period: 'pm' })).toBeNull();
+	expect(typedClockTime({ hour: ' ', minute: '', period: '' })).toBeNull();
+	expect(typedClockTime({ hour: ' ', minute: '15', period: 'pm' })).toBe(':15');
+	expect(typedClockTime({ hour: '', minute: '', period: 'am' })).toBe(':');
 	expect(typedClockTime({ hour: '13', minute: '00', period: 'pm' })).toBe('13:00');
 	expect(typedClockTime({ hour: '2', minute: '75', period: 'pm' })).toBe('2:75');
 });

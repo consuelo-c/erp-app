@@ -481,62 +481,29 @@ test.each(['ADMIN', 'MANAGER'] as const)('%s: either trip locks only when cancel
 	}
 });
 
-const FRESH = { date: '2026-08-14', was: null };
-const MARKED = { date: '2026-08-14', was: { time: '10:30', date: '2026-08-14', isMarked: true } };
+const franja = { time: '08:00', isMarked: false };
+const exact = { time: '10:30', isMarked: true };
+const none = { time: null, isMarked: false };
 
-test('a Driver always marks the time; a time is always required', () => {
-	expect(settleDespachosTime({ roles: ['DRIVER'], time: '09:10', ...FRESH })).toEqual({
+test('a typed time is saved exact and marked, 8:00 and 2:00 p.m. included', () => {
+	expect(settleDespachosTime({ time: '09:10', was: none })).toEqual({
 		time: '09:10',
 		isMarked: true
 	});
-	expect(settleDespachosTime({ roles: ['DRIVER'], time: '08:00', ...FRESH })).toEqual({
+	expect(settleDespachosTime({ time: '08:00', was: franja })).toEqual({
 		time: '08:00',
 		isMarked: true
 	});
-	expect(settleDespachosTime({ roles: ['DRIVER'], time: null, ...FRESH })).toEqual({
-		message: 'Escribe la hora'
-	});
-});
-
-test.each(['ADMIN', 'MANAGER'] as const)('%s marks an exact time; a franja clears it', (role) => {
-	expect(settleDespachosTime({ roles: [role], time: '11:15', ...MARKED })).toEqual({
-		time: '11:15',
-		isMarked: true
-	});
-	expect(settleDespachosTime({ roles: [role], time: '14:00', ...MARKED })).toEqual({
+	expect(settleDespachosTime({ time: '14:00', was: exact })).toEqual({
 		time: '14:00',
-		isMarked: false
-	});
-	expect(settleDespachosTime({ roles: [role], time: null, ...FRESH })).toEqual({
-		message: 'Escribe la hora'
+		isMarked: true
 	});
 });
 
-test('Sales picks a franja, never marks, and keeps a marked time only on the same date', () => {
-	const franja = 'Escoge la franja: mañana o tarde';
-	expect(settleDespachosTime({ roles: ['SALES'], time: '08:00', ...FRESH })).toEqual({
-		time: '08:00',
-		isMarked: false
-	});
-	expect(settleDespachosTime({ roles: ['SALES'], time: '09:00', ...FRESH })).toEqual({
-		message: franja
-	});
-	expect(settleDespachosTime({ roles: ['SALES'], time: null, ...FRESH })).toEqual({
-		message: franja
-	});
-	expect(settleDespachosTime({ roles: ['SALES'], time: '10:30', ...MARKED })).toEqual({
-		time: '10:30',
-		isMarked: true
-	});
-	expect(settleDespachosTime({ roles: ['SALES'], time: '14:00', ...MARKED })).toHaveProperty(
-		'message'
-	);
-	expect(
-		settleDespachosTime({ roles: ['SALES'], time: '10:30', ...MARKED, date: '2026-08-17' })
-	).toEqual({ message: franja });
-	expect(
-		settleDespachosTime({ roles: ['SALES'], time: '14:00', ...MARKED, date: '2026-08-17' })
-	).toEqual({ time: '14:00', isMarked: false });
+test('an empty clock keeps a franja or a missing time, and is refused on an exact time', () => {
+	expect(settleDespachosTime({ time: null, was: franja })).toBeNull();
+	expect(settleDespachosTime({ time: null, was: none })).toBeNull();
+	expect(settleDespachosTime({ time: null, was: exact })).toEqual({ message: 'Escribe la hora' });
 });
 
 const SEASONS = [{ from: '2026-12-23', to: '2027-01-18' }];

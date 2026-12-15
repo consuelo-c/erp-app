@@ -108,7 +108,7 @@ export function typedClockTime(typed: {
 }): string | null {
 	const { hour, minute, period } = typed;
 	if ('' === hour.trim()) {
-		return null;
+		return '' === minute.trim() && '' === period ? null : `:${minute}`;
 	}
 	const parsed = z.object(dialTimeShape).safeParse({ hour, minute: minute.trim() || '0', period });
 	return parsed.success ? toClockTime(parsed.data) : `${hour}:${minute}`;

@@ -12,6 +12,7 @@
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
 	import { toDialTime } from '$lib/datetime';
+	import { FRANJA_LABELS, franjaOfTime, readTripTimeKind, type TripTime } from '$lib/franja';
 	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
 	import type { PageProps } from './$types';
 
@@ -25,18 +26,25 @@
 
 	const empty = { hour: '', minute: '', period: '' as 'am' | 'pm' | '' };
 
-	function dialOf(time: string | null) {
-		return null === time ? empty : toDialTime(time);
+	function dialOf(trip: TripTime) {
+		return 'EXACT' === readTripTimeKind(trip) && null !== trip.time
+			? toDialTime(trip.time)
+			: { ...empty };
+	}
+
+	function franjaHintOf(trip: TripTime): string | null {
+		const franja = 'FRANJA' === readTripTimeKind(trip) ? franjaOfTime(trip.time) : null;
+		return null === franja ? null : `Franja: ${FRANJA_LABELS[franja]}`;
 	}
 
 	/* svelte-ignore state_referenced_locally */
 	let deliveryDate = $state(order.deliveryDate);
 	/* svelte-ignore state_referenced_locally */
-	let deliveryTime = $state(dialOf(order.delivery.time));
+	let deliveryTime = $state(dialOf(order.delivery));
 	/* svelte-ignore state_referenced_locally */
 	let pickupDate = $state(order.pickupDate);
 	/* svelte-ignore state_referenced_locally */
-	let pickupTime = $state(dialOf(order.pickup.time));
+	let pickupTime = $state(dialOf(order.pickup));
 
 	const OFFLINE = 'Sin conexión. Guardar necesita señal.';
 	const errors = createFormErrors(() => form);
@@ -85,6 +93,9 @@
 				bind:minute={deliveryTime.minute}
 				bind:period={deliveryTime.period}
 			/>
+			{#if franjaHintOf(order.delivery)}
+				<p class="meta">{franjaHintOf(order.delivery)}</p>
+			{/if}
 		{/if}
 		{#if data.trips.pickup}
 			<Field label="↓ Recogida" id="pickup_date" error={errorOf('pickup_date')}>
@@ -106,6 +117,9 @@
 				bind:minute={pickupTime.minute}
 				bind:period={pickupTime.period}
 			/>
+			{#if franjaHintOf(order.pickup)}
+				<p class="meta">{franjaHintOf(order.pickup)}</p>
+			{/if}
 		{/if}
 
 		<div class="screen__action">

@@ -14,6 +14,7 @@ import {
 	getOrderChange,
 	getOrderDetail,
 	getOrderRequote,
+	rescheduleTrips,
 	updateOrder
 } from '../services/orders';
 import {
@@ -1596,4 +1597,23 @@ test('an order whose trips hold an unmarked exact time still saves for Ventas, t
 	expect(after?.delivery).toMatchObject({ time: '09:15' });
 	expect(after?.pickup).toMatchObject({ time: '16:45' });
 	expect(after?.delivery).not.toHaveProperty('driver_set');
+});
+
+test('an old order with no trip time keeps it when Despachos saves an empty clock, and refuses a half-typed one', async () => {
+	const fixture = createFixture();
+	const id = await fixture.order();
+	fixture.database
+		.prepare(
+			"update orders set delivery_attributes = json_set(delivery_attributes, '$.time', json('null')), pickup_attributes = json_set(pickup_attributes, '$.time', json('null'))"
+		)
+		.run();
+	const moved = { id, delivery_date: '2030-06-13', delivery_time: null };
+	expect(await rescheduleTrips(fixture.db, moved, MANAGER)).toMatchObject({ ok: true });
+	const after = await getOrderDetail(fixture.db, id, MANAGER);
+	expect(after?.deliveryDate).toBe('2030-06-13');
+	expect(after?.delivery.time ?? null).toBeNull();
+	expect(await rescheduleTrips(fixture.db, { id, delivery_time: ':15' }, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { delivery_time: 'Escribe la hora' }
+	});
 });
