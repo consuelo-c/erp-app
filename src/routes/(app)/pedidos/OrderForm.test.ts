@@ -7,7 +7,7 @@ const options = {
 	products: [],
 	transporters: [],
 	company: { name: 'Consuelo C', address: 'Cra. 1' },
-	hasFullClock: false,
+	canSpecifyExactTime: false,
 	vacationSeasons: [],
 	canBookVacationSeason: false
 };
@@ -106,16 +106,6 @@ test('a wrong field is outlined with its message, a franja select and a clock fi
 	expect(body).toMatch(/<select[^>]*id="delivery-franja"[^>]*aria-invalid="true"/);
 	expect(body).toContain('Escoge la franja: mañana o tarde</p>');
 	expect(body).not.toMatch(/<input[^>]*id="pickup-date"[^>]*aria-invalid="true"/);
-});
-
-test('the full clock outlines its fields and shows the message', () => {
-	const full = { ...options, hasFullClock: true };
-	const form = { message: CHECK, errors: { 'delivery_attributes.time': 'Escribe la hora' } };
-	const body = withoutComments(
-		render(OrderForm, { props: { options: full, order: null, form } }).body
-	);
-	expect(body).toMatch(/<input[^>]*name="delivery-hour"[^>]*aria-invalid="true"/);
-	expect(body).toContain('Escribe la hora</p>');
 });
 
 test('a message not tied to a field still gets its banner', () => {
@@ -221,4 +211,102 @@ test("an extension keeps its order's event date with no season error", () => {
 	}).body;
 	expect(body).not.toContain(REFUSAL);
 	expect(body).not.toContain(NOTICE);
+});
+
+const manager = { ...options, canSpecifyExactTime: true };
+
+function trip(time: string | null, isMarked = false) {
+	const base = { time, carrier: null, method: 'COMPANY_PICKUP', address_1: 'A', address_2: '' };
+	return isMarked ? { ...base, driver_set: true } : base;
+}
+
+function renderSaved(
+	trips: { delivery: object; pickup: object },
+	formOptions: object = manager,
+	extra: object = {}
+): string {
+	const order = { ...saved, id: 42, ...trips };
+	return withoutComments(
+		render(OrderForm, {
+			props: { options: formOptions as never, order: order as never, form: null, ...extra }
+		}).body
+	);
+}
+
+test('a manager sees a Franja and no clock, on a new order', () => {
+	const body = withoutComments(
+		render(OrderForm, { props: { options: manager, order: null, form: null } }).body
+	);
+	expect(body).toMatch(/<select[^>]*id="delivery-franja"/);
+	expect(body).toMatch(/<select[^>]*id="pickup-franja"/);
+	expect(body).not.toContain('-hour');
+	expect(body).not.toContain('Cambia si cambias la fecha.');
+});
+
+test('an exact time shows read-only, «Hora del conductor» when marked and «Hora» when not', () => {
+	const marked = renderSaved({ delivery: trip('10:30', true), pickup: trip('09:00') });
+	expect(marked).toMatch(/<label[^>]*for="delivery-read-only-time"[^>]*>Hora del conductor</);
+	expect(marked).toMatch(
+		/<input[^>]*id="delivery-read-only-time"[^>]*readonly[^>]*value="10:30 a\.m\."/
+	);
+	expect(marked).toMatch(/<label[^>]*for="pickup-read-only-time"[^>]*>Hora</);
+	expect(marked).not.toContain('id="delivery-franja"');
+});
+
+test('a Franja trip keeps its selector with the saved Franja picked', () => {
+	const body = renderSaved({ delivery: trip('08:00'), pickup: trip('14:00') });
+	expect(body).toMatch(/<option[^>]*value="MORNING"[^>]*selected/);
+	expect(body).not.toContain('read-only-time');
+});
+
+test('an extension starts with the original Franja, and empty when it had an exact time', () => {
+	const extend = (original: object) =>
+		withoutComments(
+			render(OrderForm, {
+				props: { options: manager, order: null, original: original as never, form: null }
+			}).body
+		);
+	const withFranja = extend({ ...saved, delivery: trip('14:00'), pickup: trip('09:00') });
+	expect(withFranja).toMatch(/<option[^>]*value="AFTERNOON"[^>]*selected/);
+	expect(withFranja).not.toContain('read-only-time');
+	const withExact = extend({ ...saved, delivery: trip('08:00', true), pickup: trip('09:00') });
+	expect(withExact).toMatch(/<option value="" selected[^>]*>Escoge la franja/);
+	expect(withExact).not.toMatch(/<option[^>]*value="(MORNING|AFTERNOON)"[^>]*selected/);
+});
+
+const SAVED_CAN = 'Para especificar la hora exacta vaya a <a href="/despachos/42">despachos</a>';
+const UNSAVED_CAN = 'Para especificar la hora exacta, guarde el pedido y vaya a despachos';
+const SALES_TEXT = 'La hora exacta la pone el conductor o el gerente en';
+
+test('the ⓘ says it per case: saved and allowed, not saved and allowed, Ventas saved and not saved', () => {
+	const franjaTrips = { delivery: trip('08:00'), pickup: trip('14:00') };
+	const savedAllowed = renderSaved(franjaTrips);
+	expect(savedAllowed).toContain(SAVED_CAN);
+	expect(savedAllowed).toMatch(/aria-label="Hora exacta"/);
+	const exactAllowed = renderSaved({ delivery: trip('10:30', true), pickup: trip('09:00') });
+	expect(exactAllowed).toContain(SAVED_CAN);
+
+	const unsaved = (formOptions: object) =>
+		withoutComments(
+			render(OrderForm, { props: { options: formOptions as never, order: null, form: null } }).body
+		);
+	expect(unsaved(manager)).toContain(UNSAVED_CAN);
+	expect(unsaved(manager)).not.toContain('/despachos/');
+
+	const salesSaved = renderSaved(franjaTrips, options);
+	expect(salesSaved).toMatch(
+		/La hora exacta la pone el conductor o el gerente en\s*<a href="\/despachos\/42">despachos<\/a>/
+	);
+	expect(salesSaved).not.toContain('Para especificar');
+	const salesUnsaved = unsaved(options);
+	expect(salesUnsaved).toContain(`${SALES_TEXT} despachos`);
+	expect(salesUnsaved).not.toContain('/despachos/');
+});
+
+test('the ⓘ link is a plain link, so the unsaved-changes guard asks before leaving', () => {
+	const body = renderSaved({ delivery: trip('08:00'), pickup: trip('14:00') });
+	expect(body).toMatch(/<a href="\/despachos\/42">despachos<\/a>/);
+	expect(body).not.toMatch(
+		/<a[^>]*href="\/despachos\/42"[^>]*(target|download|data-sveltekit-reload)/
+	);
 });

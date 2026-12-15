@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { FRANJA_LABELS, franjaOfTime, franjaTime, readTripTime } from './franja';
+import { FRANJA_LABELS, franjaOfTime, franjaTime, readTripTime, readTripTimeKind } from './franja';
 
 test('Mañana saves 08:00 and Tarde 14:00', () => {
 	expect(franjaTime('MORNING')).toBe('08:00');
@@ -39,4 +39,14 @@ test('any other time reads its clock and none reads Sin hora', () => {
 
 test('the Franja labels read «Por la mañana» and «Por la tarde», never a bare «Mañana»', () => {
 	expect(FRANJA_LABELS).toEqual({ MORNING: 'Por la mañana', AFTERNOON: 'Por la tarde' });
+});
+
+test('a trip time is a Franja, an exact time or none', () => {
+	expect(readTripTimeKind({ time: '08:00' })).toBe('FRANJA');
+	expect(readTripTimeKind({ time: '14:00', driver_set: undefined })).toBe('FRANJA');
+	expect(readTripTimeKind({ time: '08:00', driver_set: true })).toBe('EXACT');
+	expect(readTripTimeKind({ time: '14:00', driver_set: true })).toBe('EXACT');
+	expect(readTripTimeKind({ time: '09:00' })).toBe('EXACT');
+	expect(readTripTimeKind({ time: '09:00', driver_set: true })).toBe('EXACT');
+	expect(readTripTimeKind({ time: null })).toBe('NONE');
 });

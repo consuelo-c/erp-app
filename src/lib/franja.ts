@@ -21,6 +21,15 @@ export function franjaOfTime(time: string | null): Franja | null {
 
 export type TripTime = { time: string | null; driver_set?: boolean | undefined };
 
+export type TripTimeKind = 'FRANJA' | 'EXACT' | 'NONE';
+
+export function readTripTimeKind(trip: TripTime): TripTimeKind {
+	if (null === trip.time) {
+		return 'NONE';
+	}
+	return true !== trip.driver_set && null !== franjaOfTime(trip.time) ? 'FRANJA' : 'EXACT';
+}
+
 export function readTripTime(trip: TripTime): { text: string; isFranja: boolean } {
 	if (null === trip.time) {
 		return { text: 'Sin hora', isFranja: false };

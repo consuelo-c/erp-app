@@ -1,6 +1,6 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
-import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { ROLE_REFUSED } from '$lib/allows';
 import { hasActiveExtension, INCIDENT_REFUSAL, isIncidentReportable } from '$lib/orders';
 import type { Role } from '$lib/roles';
@@ -755,83 +755,128 @@ async function saveAs(actor: Actor, id: number | null, fields: Record<string, un
 	return updateOrder(db, { ...brief, id }, actor);
 }
 
-function markPickup(id: number, time: string) {
-	database
-		.prepare(
-			"update orders set pickup_attributes = json_set(pickup_attributes, '$.time', ?, '$.driver_set', json('true')) where id = ?"
-		)
-		.run(time, id);
-}
-
 function pickupOf(id: number) {
 	const row = database.prepare('select pickup_attributes as a from orders where id = ?').get(id);
 	return JSON.parse(String(row?.a));
 }
 
-test('Ventas needs a Franja on each trip: a field refusal on new, edited and converted orders', async () => {
-	const noFranja = { pickup_attributes: { ...order1043.pickup_attributes, time: '09:00' } };
-	expect(await saveAs(SALES, null, noFranja)).toMatchObject({
-		ok: false,
-		errors: { 'pickup_attributes.time': FRANJA_MESSAGE }
-	});
-	const empty = { delivery_attributes: { ...order1043.delivery_attributes, time: null } };
-	expect(await saveAs(SALES, null, empty)).toMatchObject({
-		ok: false,
-		errors: { 'delivery_attributes.time': FRANJA_MESSAGE }
-	});
-	const id = await create();
-	expect(await saveAs(SALES, id, noFranja)).toMatchObject({
-		ok: false,
-		errors: { 'pickup_attributes.time': FRANJA_MESSAGE }
-	});
-	const franjas = {
-		delivery_attributes: { ...order1043.delivery_attributes, time: '08:00' },
-		pickup_attributes: { ...order1043.pickup_attributes, time: '14:00' }
+const EXACT_MESSAGE = 'La hora exacta solo se cambia en despachos';
+
+const BOTH_ROLES = [
+	['a manager', MANAGER],
+	['Ventas', SALES]
+] as const;
+
+function setPickupTime(id: number, time: string, isMarked: boolean) {
+	const attributes = isMarked
+		? "json_set(pickup_attributes, '$.time', ?, '$.driver_set', json('true'))"
+		: "json_remove(json_set(pickup_attributes, '$.time', ?), '$.driver_set')";
+	database
+		.prepare(`update orders set pickup_attributes = ${attributes} where id = ?`)
+		.run(time, id);
+}
+
+function tripsAt(delivery: string | null, pickup: string | null) {
+	return {
+		delivery_attributes: { ...order1043.delivery_attributes, time: delivery },
+		pickup_attributes: { ...order1043.pickup_attributes, time: pickup }
 	};
-	expect(await saveAs(SALES, null, franjas)).toMatchObject({ ok: true });
-	expect(await saveAs(SALES, id, franjas)).toMatchObject({ ok: true });
+}
+
+async function extensionSaver(actor: Actor, trips: Record<string, unknown>) {
+	const parent = await create({ status: 'DELIVERED' });
+	return extend(parent, { ...extension, ...trips }, actor);
+}
+
+const FORM_SAVERS = {
+	conversion: (actor: Actor, trips: Record<string, unknown>) => saveAs(actor, null, trips),
+	edit: async (actor: Actor, trips: Record<string, unknown>) =>
+		saveAs(actor, await create(), trips),
+	extension: extensionSaver
+};
+
+describe.each(Object.entries(FORM_SAVERS))('the order form on %s', (_, save) => {
+	test.each(BOTH_ROLES)('%s needs a Franja on each trip, with no clock time', async (_, actor) => {
+		const clock = await save(actor, tripsAt('08:00', '09:00'));
+		expect(clock).toMatchObject({
+			ok: false,
+			errors: { 'pickup_attributes.time': FRANJA_MESSAGE }
+		});
+		const empty = await save(actor, tripsAt(null, '14:00'));
+		expect(empty).toMatchObject({
+			ok: false,
+			errors: { 'delivery_attributes.time': FRANJA_MESSAGE }
+		});
+	});
+
+	test.each(BOTH_ROLES)('%s saves a Franja unmarked', async (_, actor) => {
+		const saved = await save(actor, tripsAt('08:00', '14:00'));
+		expect(saved).toMatchObject({ ok: true });
+		const id = (saved as { id: number }).id;
+		expect(pickupOf(id)).toMatchObject({ time: '14:00' });
+		expect(pickupOf(id)).not.toHaveProperty('driver_set');
+	});
 });
 
-test('a marked trip is read-only for Ventas; changing its date clears the mark and asks for a Franja', async () => {
-	const id = await create();
-	markPickup(id, '10:30');
-	const pickup = (fields: object) => ({
-		pickup_attributes: { ...order1043.pickup_attributes, ...fields }
+describe.each(BOTH_ROLES)('an exact time saved on an order, edited by %s', (_, actor) => {
+	test.each([true, false])(
+		'is kept with its mark (marked: %s) across any edit, a date change included',
+		async (isMarked) => {
+			const id = await create();
+			setPickupTime(id, '10:30', isMarked);
+			const same = tripsAt('14:00', '10:30');
+			expect(await saveAs(actor, id, same)).toMatchObject({ ok: true });
+			expect(pickupOf(id)).toMatchObject({ time: '10:30' });
+			const moved = { ...same, pickup_date: '2026-08-17' };
+			expect(await saveAs(actor, id, moved)).toMatchObject({ ok: true });
+			expect(pickupOf(id)).toMatchObject({ time: '10:30' });
+			expect('driver_set' in pickupOf(id)).toBe(isMarked);
+		}
+	);
+
+	test('refuses any other time, a Franja included, with or without a date change', async () => {
+		const id = await create();
+		setPickupTime(id, '10:30', true);
+		for (const time of ['14:00', '11:15', null]) {
+			for (const extra of [{}, { pickup_date: '2026-08-17' }]) {
+				expect(await saveAs(actor, id, { ...tripsAt('14:00', time), ...extra })).toMatchObject({
+					ok: false,
+					errors: { 'pickup_attributes.time': EXACT_MESSAGE }
+				});
+			}
+		}
+		expect(pickupOf(id)).toMatchObject({ time: '10:30', driver_set: true });
 	});
-	expect(await saveAs(SALES, id, pickup({ time: '10:30' }))).toMatchObject({ ok: true });
-	expect(pickupOf(id)).toMatchObject({ time: '10:30', driver_set: true });
-	expect(await saveAs(SALES, id, pickup({ time: '14:00' }))).toMatchObject({
-		ok: false,
-		errors: { 'pickup_attributes.time': expect.any(String) }
-	});
-	const moved = { pickup_date: '2026-08-17' };
-	expect(await saveAs(SALES, id, { ...moved, ...pickup({ time: '10:30' }) })).toMatchObject({
-		ok: false,
-		errors: { 'pickup_attributes.time': FRANJA_MESSAGE }
-	});
-	expect(await saveAs(SALES, id, { ...moved, ...pickup({ time: '14:00' }) })).toMatchObject({
-		ok: true
-	});
-	expect(pickupOf(id)).toMatchObject({ time: '14:00' });
-	expect(pickupOf(id)).not.toHaveProperty('driver_set');
 });
 
-test('Gerente and Admin save any clock time: an exact time marks it, a franja clears the mark', async () => {
+test("a stale form's Franja never overwrites the time a driver set meanwhile", async () => {
 	const id = await create();
-	markPickup(id, '10:30');
-	const pickup = { pickup_attributes: { ...order1043.pickup_attributes, time: '11:15' } };
-	for (const actor of [MANAGER, ADMIN]) {
-		expect(await saveAs(actor, id, pickup)).toMatchObject({ ok: true });
-		expect(pickupOf(id)).toMatchObject({ time: '11:15', driver_set: true });
+	const staleForm = tripsAt('14:00', '14:00');
+	await rescheduleTrips(db, { id, pickup_date: '2026-08-16', pickup_time: '10:30' }, DRIVER);
+	for (const actor of [MANAGER, SALES]) {
+		expect(await saveAs(actor, id, staleForm)).toMatchObject({
+			ok: false,
+			errors: { 'pickup_attributes.time': EXACT_MESSAGE }
+		});
 	}
-	const delivered = { delivery_attributes: { ...order1043.delivery_attributes, time: '07:20' } };
-	expect(await saveAs(MANAGER, id, { ...delivered, ...pickup })).toMatchObject({ ok: true });
-	const row = database.prepare('select delivery_attributes as a from orders where id = ?').get(id);
-	expect(JSON.parse(String(row?.a))).toMatchObject({ time: '07:20', driver_set: true });
-	const franja = { pickup_attributes: { ...order1043.pickup_attributes, time: '14:00' } };
-	expect(await saveAs(MANAGER, id, { ...delivered, ...franja })).toMatchObject({ ok: true });
-	expect(pickupOf(id)).toMatchObject({ time: '14:00' });
-	expect(pickupOf(id)).not.toHaveProperty('driver_set');
+	expect(pickupOf(id)).toMatchObject({ time: '10:30', driver_set: true });
+});
+
+test('a marked 8:00 a.m. is an exact time too: a Franja cannot replace it', async () => {
+	const id = await create();
+	setPickupTime(id, '08:00', true);
+	expect(await saveAs(SALES, id, tripsAt('14:00', '14:00'))).toMatchObject({
+		ok: false,
+		errors: { 'pickup_attributes.time': EXACT_MESSAGE }
+	});
+	expect(await saveAs(SALES, id, tripsAt('14:00', '08:00'))).toMatchObject({ ok: true });
+	expect(pickupOf(id)).toMatchObject({ time: '08:00', driver_set: true });
+});
+
+test('a locked trip keeps its time for every role, as before', async () => {
+	const id = await create({ status: 'COMPLETED' });
+	expect(await saveAs(SALES, id, tripsAt('08:00', '14:00'))).toMatchObject({ ok: false });
+	expect(await saveAs(MANAGER, id, tripsAt('08:00', '14:00'))).toMatchObject({ ok: true });
 });
 
 test('an order saves overbooked and on a holiday, all at once', async () => {
@@ -2462,7 +2507,8 @@ test('a reschedule after picking is no modification, and a line edit after it st
 	const id = await pickedOrder();
 	await rescheduleTrips(db, { id, pickup_date: '2026-08-17', pickup_time: '10:30' }, DRIVER);
 	expect(await modifiedAfterStagingAt(id)).toBeNull();
-	await editOrder(id, 3);
+	const kept = { ...order1043, id, rental_days: 3, ...tripsAt('14:00', '10:30') };
+	await updateOrder(db, kept, SALES);
 	expect(await modifiedAfterStagingAt(id)).toEqual(expect.any(Number));
 });
 
@@ -3953,5 +3999,15 @@ test('the order form options carry the vacation seasons, and who may book in the
 			vacationSeasons: [FORM_SEASON],
 			canBookVacationSeason: canBook
 		});
+	}
+});
+
+test('the form options say which roles can specify an exact time in Despachos', async () => {
+	for (const [actor, canSpecifyExactTime] of [
+		[MANAGER, true],
+		[ADMIN, true],
+		[SALES, false]
+	] as const) {
+		expect(await getOrderFormOptions(db, actor)).toMatchObject({ canSpecifyExactTime });
 	}
 });

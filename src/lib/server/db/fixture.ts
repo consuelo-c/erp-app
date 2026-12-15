@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { getTodaysDate } from '$lib/datetime';
+import { readTripTimeKind } from '$lib/franja';
 import { nextOperationalStatus, type OperationalStatus } from '$lib/orders';
 import type { Role } from '$lib/roles';
 import type { Actor } from '../actor';
@@ -167,8 +168,41 @@ async function convert(context: Context, { order: input, force }: Conversion): P
 	};
 	const order = { ...defaults, ...input };
 	const quoteId = await quoteFor(context, order);
-	const conversion = { quote: quoteId, order, force };
-	return savedId('order', await convertQuote(context.db, conversion, MANAGER));
+	const conversion = { quote: quoteId, order: withFranjaTimes(order), force };
+	const id = savedId('order', await convertQuote(context.db, conversion, MANAGER));
+	await setExactTimes(context.db, id, order);
+	return id;
+}
+
+type TripKey = 'delivery_attributes' | 'pickup_attributes';
+
+const TRIP_KEYS: TripKey[] = ['delivery_attributes', 'pickup_attributes'];
+
+function exactTimeOf(order: Fields, key: TripKey): string | null {
+	const time = (order[key] as Fields | undefined)?.time;
+	const trip = { time: 'string' === typeof time ? time : null };
+	return 'EXACT' === readTripTimeKind(trip) ? trip.time : null;
+}
+
+function withFranjaTimes(order: Fields): Fields {
+	const franjaTrips = TRIP_KEYS.map((key) =>
+		null === exactTimeOf(order, key) ? {} : { [key]: { ...(order[key] as Fields), time: '08:00' } }
+	);
+	return Object.assign({}, order, ...franjaTrips);
+}
+
+async function setExactTimes(db: D1Database, id: number, order: Fields): Promise<void> {
+	for (const key of TRIP_KEYS) {
+		const time = exactTimeOf(order, key);
+		if (null !== time) {
+			await db
+				.prepare(
+					`update orders set ${key} = json_set(${key}, '$.time', ?, '$.driver_set', json('true')) where id = ?`
+				)
+				.bind(time, id)
+				.run();
+		}
+	}
 }
 
 async function order(context: Context, fields: OrderFields = {}): Promise<number> {
