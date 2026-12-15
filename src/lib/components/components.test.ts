@@ -14,6 +14,7 @@ import { withoutComments } from '$lib/test-html';
 import Modal from './Modal.svelte';
 import SearchInput from './SearchInput.svelte';
 import FormBanner from './FormBanner.svelte';
+import HelpCallout from './HelpCallout.svelte';
 import Select from './Select.svelte';
 import Textarea from './Textarea.svelte';
 
@@ -353,4 +354,12 @@ test('BreBBlock: «Copiar» works with no hydration, through an inline script', 
 
 test('BreBBlock renders nothing without a llave', () => {
 	expect(render(BreBBlock, { props: { qr: 'x', llave: '' } }).body).not.toContain('breb');
+});
+
+test('HelpCallout is a button named by its label, with the content, link included', () => {
+	const { body } = render(HelpCallout, {
+		props: { label: 'Qué se copió', children: text('Ver <a href="/x">la cotización</a>') }
+	});
+	expect(body).toMatch(/<button[^>]*aria-label="Qué se copió"/);
+	expect(body).toContain('<a href="/x">la cotización</a>');
 });

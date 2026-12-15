@@ -135,14 +135,10 @@ test('the order from a quote shows a headline per gap, «#N» linking to the quo
 	expect(headlineOf({ transportCost: null })).toBe('FALTAN LAS FECHAS Y EL TRANSPORTE');
 });
 
-test('the ⓘ opens a native popover holding the detail text, inside the info notice', () => {
+test('the ⓘ is a help callout holding the detail text, inside the info notice', () => {
 	const body = withoutComments(renderQuoted(null));
-	const button = body.match(/<button[^>]*aria-label="Qué se copió"[^>]*>/)?.[0] ?? '';
-	const target = button.match(/popovertarget="([^"]+)"/)?.[1];
-	expect(target).toBeTruthy();
-	expect(body).toMatch(
-		new RegExp(`<div[^>]*id="${target}"[^>]*popover[^>]*>[^<]*Se copiaron el cliente`)
-	);
+	expect(body).toMatch(/<button[^>]*aria-label="Qué se copió"/);
+	expect(body).toMatch(/<div[^>]*popover[^>]*>[\s\S]*Se copiaron el cliente/);
 	expect(body).toMatch(/class="notice notice--info[^"]*"[^>]*>\s*Desde la cotización/);
 });
 

@@ -6,6 +6,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import ClockField from '$lib/components/ClockField.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import HelpCallout from '$lib/components/HelpCallout.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -263,7 +264,6 @@
 		};
 	}
 
-	const formId = $props.id();
 	// svelte-ignore state_referenced_locally
 	const conversionNotice = conversion
 		? describeConversionGaps(conversion.quote)
@@ -548,14 +548,8 @@
 				Desde la cotización
 				<a href={resolve('/(app)/cotizaciones/[id]', { id: String(quote.id) })}>#{quote.id}</a>.
 				{conversionNotice.headline}
-				<IconButton
-					icon="info"
-					label="Qué se copió"
-					popovertarget="{formId}-conversion"
-					style="display: inline-flex; vertical-align: middle"
-				/>
+				<HelpCallout label="Qué se copió">{conversionNotice.detail}</HelpCallout>
 			</Notice>
-			<div id="{formId}-conversion" class="order__popover" popover>{conversionNotice.detail}</div>
 		</div>
 	{/if}
 
@@ -1003,17 +997,6 @@
 		flex-direction: column;
 		gap: var(--space-9);
 		min-width: 0;
-	}
-
-	.order__popover {
-		max-width: min(24rem, calc(100vw - 2 * var(--space-6)));
-		padding: var(--space-5) var(--space-6);
-		font: var(--text-sm) / 1.4 var(--font-sans);
-		color: var(--text-body);
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-md);
-		box-shadow: var(--shadow-dialog);
 	}
 
 	.order__notice,
