@@ -344,6 +344,7 @@ export type ProductToReadyOrder = {
 	orderId: number;
 	clientName: string;
 	time: string | null;
+	isMarked: boolean;
 	qty: number;
 };
 
@@ -368,6 +369,7 @@ const TO_READY_STATUSES = [
 const TO_READY_SQL = `select orders.delivery_date as date, orders.id as orderId,
 		json_extract(orders.client_attributes, '$.name') as clientName,
 		json_extract(orders.delivery_attributes, '$.time') as time,
+		json_extract(orders.delivery_attributes, '$.driver_set') is not null as isMarked,
 		json_extract(item.value, '$.product_id') as productId,
 		json_extract(item.value, '$.name') as name,
 		cast(json_extract(item.value, '$.qty') as integer) as qty
@@ -377,7 +379,12 @@ const TO_READY_SQL = `select orders.delivery_date as date, orders.id as orderId,
 		and orders.status in (${TO_READY_STATUSES.map((status) => `'${status}'`).join(', ')})
 	order by orders.delivery_date, time is null, time, orders.id`;
 
-type ToReadyRow = ProductToReadyOrder & { date: string; productId: number; name: string };
+type ToReadyRow = Omit<ProductToReadyOrder, 'isMarked'> & {
+	isMarked: number;
+	date: string;
+	productId: number;
+	name: string;
+};
 
 function productKey(row: ToReadyRow): string {
 	return isOtherProduct({ product_id: row.productId }) ? `otro:${row.name}` : `${row.productId}`;
@@ -395,6 +402,7 @@ function groupProducts(rows: ToReadyRow[]) {
 					orderId: orderRows[0].orderId,
 					clientName: orderRows[0].clientName,
 					time: orderRows[0].time,
+					isMarked: 1 === orderRows[0].isMarked,
 					qty: orderRows.reduce((sum, row) => sum + row.qty, 0)
 				})
 			);

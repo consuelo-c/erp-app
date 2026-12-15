@@ -119,6 +119,29 @@ test("Alistar's copy is returned whatever its range or date: the last one is all
 	expect(readProductsToReadyCache(JSON.stringify(toReady))).toEqual(toReady);
 });
 
+test("Alistar's copy saved before the mark on its orders still opens", () => {
+	const old = {
+		...toReady,
+		report: {
+			...toReady.report,
+			days: [
+				{
+					date: '2026-11-24',
+					products: [
+						{
+							key: '3',
+							name: 'Silla',
+							qty: 2,
+							orders: [{ orderId: 1, clientName: 'Laura', time: '08:00', qty: 2 }]
+						}
+					]
+				}
+			]
+		}
+	};
+	expect(readProductsToReadyCache(JSON.stringify(old))).toEqual(old);
+});
+
 test("a missing or malformed copy of Alistar's is nothing", () => {
 	expect(readProductsToReadyCache(null)).toBeNull();
 	expect(readProductsToReadyCache('{"from":')).toBeNull();

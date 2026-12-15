@@ -3561,7 +3561,7 @@ test('the reschedule shows in the timeline and the change diff', async () => {
 	expect((await timeline(id)).some(({ action }) => 'EDITED' === action)).toBe(false);
 	expect(await getOrderChange(db, { order: id, event: entry?.id }, SALES)).toEqual([
 		{ label: 'Fecha de recogida', change: '16 ago 2026 → 17 ago 2026' },
-		{ label: 'Hora de recogida', change: '8:00 a.m. → 10:30 a.m.' }
+		{ label: 'Hora de recogida', change: 'Por la mañana → 10:30 a.m.' }
 	]);
 });
 

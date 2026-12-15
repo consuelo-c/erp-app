@@ -4,7 +4,8 @@
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatClockTime, formatInstant, formatShortDay } from '$lib/datetime';
+	import { formatInstant, formatShortDay } from '$lib/datetime';
+	import { readTripTime } from '$lib/franja';
 	import { matchesEveryWord } from '$lib/format';
 	import type { ProductToReadyOrder } from '$lib/server/services/reports';
 	import type { PageProps } from './$types';
@@ -26,7 +27,10 @@
 	}
 
 	function clientAndTime(order: ProductToReadyOrder): string {
-		const time = null === order.time ? [] : [formatClockTime(order.time)];
+		const time =
+			null === order.time
+				? []
+				: [readTripTime({ time: order.time, driver_set: order.isMarked }).text];
 		return [order.clientName, ...time].map((part) => ` · ${part}`).join('');
 	}
 </script>
