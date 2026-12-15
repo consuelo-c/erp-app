@@ -41,6 +41,7 @@
 	import WhatsappField from '../WhatsappField.svelte';
 	import ClientSearch from '../pedidos/ClientSearch.svelte';
 	import OrderLines from '../pedidos/OrderLines.svelte';
+	import SelectorSwitcher from '../pedidos/SelectorSwitcher.svelte';
 	import OrderTotals from '../pedidos/OrderTotals.svelte';
 
 	interface Props {
@@ -359,6 +360,7 @@
 			<Notice tone="info">{describeRemovedProducts(copy.removed)}</Notice>
 		{/if}
 
+		<SelectorSwitcher />
 		<OrderLines
 			bind:lines={draft.lines}
 			products={options.products}

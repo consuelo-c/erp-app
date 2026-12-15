@@ -76,6 +76,7 @@
 	import { eventDateSeasonCheck, tripSeasonWarnings } from '$lib/vacation-seasons';
 	import ClientSearch from './ClientSearch.svelte';
 	import OrderLines from './OrderLines.svelte';
+	import SelectorSwitcher from './SelectorSwitcher.svelte';
 	import OrderTotals from './OrderTotals.svelte';
 
 	interface Props {
@@ -852,6 +853,7 @@
 			{/if}
 		</section>
 
+		<SelectorSwitcher />
 		<OrderLines
 			bind:lines={draft.lines}
 			products={options.products}

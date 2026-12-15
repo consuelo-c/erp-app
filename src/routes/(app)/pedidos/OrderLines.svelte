@@ -1,5 +1,7 @@
 <script lang="ts">
+	// PROTOTYPE (#1097), throwaway: never merge. The phone's product selector in three variants.
 	import { tick, untrack } from 'svelte';
+	import { prototype } from './selector-variant.svelte';
 	import { useErrorClearing } from '$lib/form-errors.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
@@ -54,7 +56,6 @@
 	const showsAvailability = $derived(undefined !== availability);
 	const subtotal = $derived(lineTotals.reduce((sum, total) => sum + total, 0));
 
-	const SEARCH_ID = 'product-search';
 	const DIALOG_SEARCH_ID = 'product-search-dialog';
 
 	let query = $state('');
@@ -177,8 +178,11 @@
 			choose();
 			return;
 		}
-		const searchId = dialog?.open ? DIALOG_SEARCH_ID : SEARCH_ID;
-		moveThroughResults(event, document.getElementById(searchId), resultButtons(searchId));
+		moveThroughResults(
+			event,
+			document.getElementById(DIALOG_SEARCH_ID),
+			resultButtons(DIALOG_SEARCH_ID)
+		);
 	}
 
 	// The browser owns each line's open state; code only opens the line just picked,
@@ -224,25 +228,29 @@
 			return;
 		}
 		event.preventDefault();
-		const field = document.getElementById(SEARCH_ID);
-		if (null !== field?.offsetParent) {
-			field?.focus();
-		} else {
-			openDialog();
-		}
+		openDialog();
 	}
 
-	function climb(list: HTMLElement) {
-		const area = list.closest<HTMLElement>('.search-area');
-		area?.scrollIntoView({ block: 'start' });
+	const FAKE_KEYBOARD = 300;
+
+	// The keyboard only shrinks the visual viewport, so the popup copies its height and offset.
+	function followViewport(node: HTMLDialogElement) {
+		const viewport = window.visualViewport;
+		const keyboard = prototype.fakeKeyboard ? FAKE_KEYBOARD : 0;
 		const fit = () => {
-			const viewport = window.visualViewport;
-			const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
-			list.style.maxHeight = `${Math.max(160, bottom - list.getBoundingClientRect().top - 8)}px`;
+			node.style.setProperty(
+				'--vv-height',
+				`${(viewport?.height ?? window.innerHeight) - keyboard}px`
+			);
+			node.style.setProperty('--vv-top', `${viewport?.offsetTop ?? 0}px`);
 		};
 		fit();
-		window.visualViewport?.addEventListener('resize', fit);
-		return () => window.visualViewport?.removeEventListener('resize', fit);
+		viewport?.addEventListener('resize', fit);
+		viewport?.addEventListener('scroll', fit);
+		return () => {
+			viewport?.removeEventListener('resize', fit);
+			viewport?.removeEventListener('scroll', fit);
+		};
 	}
 </script>
 
@@ -490,28 +498,9 @@
 {/snippet}
 
 {#if !original}
-	<div class="search-area phone-only">
-		<label class="search">
-			<Icon name="search" />
-			<SearchInput
-				id={SEARCH_ID}
-				placeholder="Buscar producto para agregar…"
-				aria-label="Buscar producto"
-				bind:value={query}
-				onkeydown={keyInSearch}
-			/>
-		</label>
-		{#if isSearching}
-			<div class="results">
-				{@render count()}
-				<div class="results__list" {@attach climb}>{@render results()}</div>
-			</div>
-		{/if}
-	</div>
-
-	<div class="desktop-only">
+	<div>
 		<button
-			class="search search--trigger"
+			class="search search--trigger trigger--{prototype.variant.toLowerCase()}"
 			type="button"
 			aria-keyshortcuts="Control+K"
 			aria-describedby="product-search-hint"
@@ -520,13 +509,14 @@
 			<Icon name="search" />
 			<span>Buscar producto para agregar…</span>
 		</button>
-		<p class="meta search__hint" id="product-search-hint">
+		<p class="meta search__hint desktop-only" id="product-search-hint">
 			Ctrl+K abre esta búsqueda desde cualquier campo.
 		</p>
 	</div>
 
 	<dialog
-		class="picker search-area"
+		class="picker search-area picker--{prototype.variant.toLowerCase()}"
+		{@attach followViewport}
 		aria-label="Buscar producto"
 		bind:this={dialog}
 		onclose={() => (query = '')}
@@ -551,6 +541,7 @@
 		{:else}
 			<p class="meta results__count">{products.length} productos en el catálogo</p>
 		{/if}
+		{#if prototype.fakeKeyboard}<div class="fake-keyboard">teclado simulado</div>{/if}
 	</dialog>
 {/if}
 
@@ -609,21 +600,9 @@
 		padding-left: var(--input-icon-pad);
 	}
 
-	.results {
-		margin: 0 0 var(--space-7);
-		overflow: hidden;
-		border: var(--border-w-strong) solid var(--border-strong);
-		border-radius: var(--radius-card);
-	}
-
 	.results__count {
 		padding: var(--space-4) var(--space-7);
 		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.results__list {
-		overflow: auto;
-		overscroll-behavior: contain;
 	}
 
 	.search--trigger {
@@ -948,8 +927,122 @@
 			display: table;
 		}
 
-		div.desktop-only {
+		p.desktop-only {
 			display: block;
+		}
+	}
+
+	.fake-keyboard {
+		position: fixed;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: grid;
+		place-items: center;
+		height: 300px;
+		color: #555;
+		background: #c9ccd3;
+	}
+
+	.trigger--d {
+		justify-content: center;
+		min-height: 56px;
+		margin: var(--space-6) 0;
+		font-weight: var(--weight-semibold);
+		color: var(--text-body);
+		cursor: pointer;
+		border-color: var(--action-secondary-border);
+		border-radius: var(--radius-card);
+	}
+
+	.trigger--d > :global(.icon) {
+		color: inherit;
+	}
+
+	@container (width >= 1024px) {
+		.trigger--d {
+			width: 50%;
+		}
+	}
+
+	@media (hover: hover) {
+		.trigger--d:hover {
+			background: var(--surface-subtle);
+		}
+	}
+
+	@container (width < 1024px) {
+		.search--trigger {
+			margin: var(--space-6) 0;
+			cursor: pointer;
+		}
+
+		.trigger--b,
+		.trigger--c {
+			justify-content: center;
+			min-height: 56px;
+			font-weight: var(--weight-semibold);
+			border-radius: var(--radius-card);
+		}
+
+		.trigger--b {
+			color: var(--text-body);
+			border-color: var(--action-secondary-border);
+		}
+
+		.trigger--c {
+			color: var(--action-primary-fg);
+			background: var(--action-primary-bg);
+			border-color: var(--action-primary-bg);
+		}
+
+		.trigger--b > :global(.icon),
+		.trigger--c > :global(.icon) {
+			color: inherit;
+		}
+
+		.picker {
+			inset: var(--vv-top) 0 auto;
+			max-width: none;
+			max-height: none;
+		}
+
+		.picker--a {
+			top: calc(var(--vv-top) + 12px);
+			width: calc(100% - 24px);
+			height: min(640px, calc(var(--vv-height) - 24px));
+			margin: 0 auto;
+		}
+
+		.picker--d {
+			top: calc(var(--vv-top) + 12px);
+			width: calc(100% - 24px);
+			height: calc(var(--vv-height) - 24px);
+			margin: 0 auto;
+		}
+
+		.picker--b {
+			width: 100%;
+			height: var(--vv-height);
+			margin: 0;
+			border: 0;
+			border-radius: 0;
+		}
+
+		.picker--c {
+			top: calc(var(--vv-top) + var(--vv-height) * 0.12);
+			width: 100%;
+			height: calc(var(--vv-height) * 0.88);
+			margin: 0;
+			border-width: var(--border-w-strong) 0 0;
+			border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+		}
+
+		.picker--c .picker__head {
+			order: 1;
+			margin-top: auto;
+			border-top: var(--border-w-hair) solid var(--border-default);
+			border-bottom: 0;
 		}
 	}
 </style>
