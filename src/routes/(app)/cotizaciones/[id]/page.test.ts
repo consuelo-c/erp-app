@@ -150,8 +150,9 @@ test('after a save, «Cotización guardada con éxito» carries a link to conver
 });
 
 test('a Vencida quote gets the plain notice, with no link in it', async () => {
-	const id = await fixture.quote({ valid_until: '2026-12-14' });
 	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date('2026-12-10T15:00:00Z'));
+	const id = await fixture.quote({ valid_until: '2026-12-14' });
 	vi.setSystemTime(new Date('2026-12-20T15:00:00Z'));
 	const html = await detailOf(id, '?guardado');
 	vi.useRealTimers();
