@@ -947,6 +947,10 @@
 		align-items: flex-end;
 	}
 
+	.trip__time :global(.icon-btn) {
+		margin-bottom: 0;
+	}
+
 	.trips {
 		display: grid;
 		gap: var(--space-8);
