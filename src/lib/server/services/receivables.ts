@@ -384,7 +384,7 @@ export type ReceivableDetail = {
 	id: number;
 	issueDate: string;
 	paymentTerms: string;
-	client: ReceivableClient;
+	client: ReceivableClient & { address: string };
 	orders: ReceivableOrder[];
 	payments: ReceivablePayment[];
 	total: number;
@@ -469,7 +469,7 @@ function toDetail(row: DetailRow): Omit<ReceivableDetail, 'orders' | 'payments' 
 		id: row.id,
 		issueDate: row.issue_date,
 		paymentTerms: attributes.payment_terms,
-		client: toClient(row),
+		client: { ...toClient(row), address: toAddress(row.contact_attributes) },
 		total: row.total,
 		paid: row.paid,
 		balance: row.balance,
@@ -567,15 +567,15 @@ export async function getReceivablePrintout(
 	if (null === row) {
 		return null;
 	}
-	const detail = toDetail(row);
-	const client = { ...detail.client, address: toAddress(row.contact_attributes) };
-	return { ...detail, client, orders, company };
+	return { ...toDetail(row), orders, company };
 }
 
 export type ReceivableForm = {
 	client: ReceivableClient;
 	orders: ReceivableOrder[];
 	checkedOrderIds: number[];
+	/** Every order linked to the cuenta, cancelled ones included; empty when issuing. */
+	linkedOrderIds: number[];
 	paymentTerms: string;
 };
 
@@ -625,6 +625,7 @@ export async function getReceivableIssueForm(
 		client: await findClient(db, clientId),
 		orders: eligible.map(toFormOrder),
 		checkedOrderIds: [parsedId.data],
+		linkedOrderIds: [],
 		paymentTerms: 'Contado'
 	};
 }
@@ -647,12 +648,14 @@ export async function getReceivableEditForm(
 		clientId: row.client_id,
 		receivableId: row.id
 	});
+	const linked = eligible.filter((order) => row.id === order.receivable_id);
 	return {
 		client: await findClient(db, row.client_id),
 		orders: eligible.map(toFormOrder),
 		checkedOrderIds: eligible
 			.filter((order) => row.id === order.receivable_id)
 			.map(({ id: orderId }) => orderId),
+		linkedOrderIds: linked.map(({ id: orderId }) => orderId),
 		paymentTerms: receivableAttributesSchema.parse(JSON.parse(row.attributes)).payment_terms
 	};
 }

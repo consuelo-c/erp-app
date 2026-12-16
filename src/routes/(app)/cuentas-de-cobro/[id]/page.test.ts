@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
 import { getTodaysDate } from '$lib/datetime';
-import { recordReceivablePayment } from '$lib/server/services/receivables';
+import { getReceivablePrintout, recordReceivablePayment } from '$lib/server/services/receivables';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -108,4 +108,14 @@ test('the «Pago registrado» notice states the whole payment, plus «Tienes $X 
 	const manager = await detailOf(id, MANAGER);
 	expect(manager.body).toContain('Pago registrado');
 	expect(manager.body).not.toContain('por entregar');
+});
+
+test("the cuenta's page shows the client's address, the one its printout shows", async () => {
+	const clientId = await fixture.contact({ address_1: 'Calle 52 #47-42', address_2: 'Apto 301' });
+	const order = await fixture.order({ client_id: clientId });
+	const id = await fixture.receivable([order]);
+	const { body } = await detailOf(id);
+	expect(body).toContain('Calle 52 #47-42, Apto 301');
+	const printout = await getReceivablePrintout(fixture.db, id, SALES);
+	expect(printout?.client.address).toBe('Calle 52 #47-42, Apto 301');
 });
