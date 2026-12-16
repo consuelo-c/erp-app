@@ -255,7 +255,7 @@
 		body="El pedido queda cancelado y solo de lectura; se pueden seguir registrando pagos. Para reservarlo otra vez, «Cotizar de nuevo»."
 	>
 		{#if null !== data.accountantNotice}
-			<Notice tone="warning">{data.accountantNotice}</Notice>
+			<div class="accountant"><Notice tone="warning">{data.accountantNotice}</Notice></div>
 		{/if}
 		<form
 			id="cancel"
@@ -289,6 +289,10 @@
 {/if}
 
 <style>
+	.accountant {
+		margin-bottom: var(--field-gap);
+	}
+
 	.badges {
 		display: flex;
 		flex: none;

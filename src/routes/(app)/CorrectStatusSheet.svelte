@@ -118,7 +118,7 @@
 			</Choice>
 		{/if}
 		{#if null !== accountantNotice && changesCancellation(status, newStatus as OrderStatus | '')}
-			<Notice tone="warning">{accountantNotice}</Notice>
+			<div class="accountant"><Notice tone="warning">{accountantNotice}</Notice></div>
 		{/if}
 		{#if hasActiveExtension(extensions)}
 			<p class="warning" role="status">
@@ -141,6 +141,10 @@
 </Modal>
 
 <style>
+	.accountant {
+		margin-block: var(--field-gap);
+	}
+
 	.warning {
 		margin: 0;
 		font-size: var(--text-label);
