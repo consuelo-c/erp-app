@@ -583,14 +583,15 @@ totalled AS (
 	SELECT summed.*, (summed.items_total * summed.discount_percent + 50) / 100 AS discount
 	FROM summed
 )
-INSERT INTO quotes (id, public_token, client_id, order_id, event_date, valid_until, rental_days, client_attributes, quote_items, items_total, transport_cost, quote_total, attributes, created_at, created_by, updated_at, updated_by)
+INSERT INTO quotes (id, public_token, client_id, order_id, event_date, rental_days, client_attributes, quote_items, items_total, transport_cost, quote_total, attributes, created_at, created_by, updated_at, updated_by)
 SELECT
-	totalled.id, printf('q%012d', totalled.id), contacts.id, totalled.order_id, totalled.event_date, totalled.valid_until, totalled.rental_days,
+	totalled.id, printf('q%012d', totalled.id), contacts.id, totalled.order_id, totalled.event_date, totalled.rental_days,
 	json_object('name', contacts.full_name, 'phone', contacts.phone, 'whatsapp', contacts.whatsapp),
 	totalled.quote_items, totalled.items_total, totalled.transport_cost,
 	totalled.items_total - totalled.discount + coalesce(totalled.transport_cost, 0),
 	json_patch(totalled.attributes, json_object('discount_percent',
-		nullif(totalled.discount_percent, 0), 'discount', nullif(totalled.discount, 0))),
+		nullif(totalled.discount_percent, 0), 'discount', nullif(totalled.discount, 0),
+		'transported_by', 'COMPANY', 'valid_until', totalled.valid_until)),
 	unixepoch(totalled.created_at), 'system', unixepoch(totalled.created_at), 'system'
 FROM totalled
 JOIN contacts ON contacts.document_id = totalled.document_id

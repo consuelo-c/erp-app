@@ -245,24 +245,17 @@ export const quotes = sqliteTable(
 		orderId: integer('order_id')
 			.unique()
 			.references(() => orders.id),
-		cancelledAt: integer('cancelled_at'),
 		eventDate: text('event_date'),
-		validUntil: text('valid_until').notNull(),
 		rentalDays: integer('rental_days').notNull(),
 		clientAttributes: text('client_attributes').notNull(),
 		quoteItems: text('quote_items').notNull(),
 		itemsTotal: integer('items_total').notNull(),
 		transportCost: integer('transport_cost'),
-		transportedBy: text('transported_by').notNull().default('COMPANY'),
 		quoteTotal: integer('quote_total').notNull(),
 		attributes: text('attributes').notNull().default('{}'),
 		...auditColumns
 	},
-	(table) => [
-		index('quotes_client_id').on(table.clientId),
-		index('quotes_valid_until').on(table.validUntil),
-		check('quotes_transported_by', sql`${table.transportedBy} IN ('COMPANY', 'CLIENT')`)
-	]
+	(table) => [index('quotes_client_id').on(table.clientId)]
 );
 
 export const incidents = sqliteTable(

@@ -214,10 +214,20 @@ const QUOTE_OBSERVATIONS_FIELDS: Fields<Pick<QuoteAttributes, 'observations'>> =
 	observations: { label: 'Observaciones para el cliente', format: text }
 };
 
+function withAttributeTerms(fields: QuoteEditedFields): QuoteEditedFields {
+	const { attributes } = fields;
+	return {
+		...fields,
+		valid_until: fields.valid_until ?? attributes?.valid_until,
+		transported_by: fields.transported_by ?? attributes?.transported_by
+	};
+}
+
 export function describeQuoteEdit(
-	before: QuoteEditedFields,
-	after: QuoteEditedFields
+	recordedBefore: QuoteEditedFields,
+	recordedAfter: QuoteEditedFields
 ): OrderChange[] {
+	const [before, after] = [withAttributeTerms(recordedBefore), withAttributeTerms(recordedAfter)];
 	return [
 		...columnChanges(CLIENT_FIELDS, before.client_attributes, after.client_attributes),
 		...changesOf(QUOTE_SCHEDULE_FIELDS, before, after),

@@ -125,14 +125,32 @@ function errorsOf(result: Awaited<ReturnType<typeof createQuote>>) {
 
 test('attributes take the event address and the observaciones, every key optional, and nothing else', () => {
 	const accepts = (attributes: unknown) => quoteAttributesSchema.safeParse(attributes).success;
-	expect(accepts({})).toBe(true);
-	expect(accepts({ observations: 'Precios incluyen montaje y desmontaje' })).toBe(true);
-	expect(accepts({ address_1: 'Hacienda Fizebad, km 38 vía Las Palmas' })).toBe(true);
+	const terms = { transported_by: 'COMPANY', valid_until: '2026-12-01' };
+	expect(accepts(terms)).toBe(true);
+	expect(accepts({ ...terms, observations: 'Precios incluyen montaje y desmontaje' })).toBe(true);
+	expect(accepts({ ...terms, address_1: 'Hacienda Fizebad, km 38 vía Las Palmas' })).toBe(true);
 	expect(
-		accepts({ address_1: 'Hacienda Fizebad, km 38 vía Las Palmas', address_2: 'Salón principal' })
+		accepts({
+			...terms,
+			address_1: 'Hacienda Fizebad, km 38 vía Las Palmas',
+			address_2: 'Salón principal'
+		})
 	).toBe(true);
-	expect(accepts({ address_2: 'Salón principal' })).toBe(false);
-	expect(accepts({ observations: 'x', status: 'REJECTED' })).toBe(false);
+	expect(accepts({ ...terms, address_2: 'Salón principal' })).toBe(false);
+	expect(accepts({ ...terms, observations: 'x', status: 'REJECTED' })).toBe(false);
+});
+
+test('attributes need who transports and the validity, and only a cancelled quote has cancelled_at', () => {
+	const accepts = (attributes: unknown) => quoteAttributesSchema.safeParse(attributes).success;
+	const terms = { transported_by: 'CLIENT', valid_until: '2026-12-01' };
+	expect(accepts({})).toBe(false);
+	expect(accepts({ valid_until: terms.valid_until })).toBe(false);
+	expect(accepts({ transported_by: terms.transported_by })).toBe(false);
+	expect(accepts({ ...terms, transported_by: 'EXTERNAL_CARRIER' })).toBe(false);
+	expect(accepts({ ...terms, valid_until: 'soon' })).toBe(false);
+	expect(accepts(terms)).toBe(true);
+	expect(accepts({ ...terms, cancelled_at: 1793545200 })).toBe(true);
+	expect(accepts({ ...terms, cancelled_at: 'yesterday' })).toBe(false);
 	expect(accepts({ notes: 'Precios incluyen montaje' })).toBe(false);
 	expect(accepts({ observations: '' })).toBe(false);
 });
@@ -244,7 +262,9 @@ test('«Lugar del evento» is optional; a second line needs the first', async ()
 	};
 	const quote = await read(await fixture.quote(bare));
 	expect([quote.address1, quote.address2, quote.observations]).toEqual([null, null, null]);
-	expect(database.prepare('select attributes from quotes').get()).toEqual({ attributes: '{}' });
+	expect(database.prepare('select attributes from quotes').get()).toEqual({
+		attributes: '{"transported_by":"COMPANY","valid_until":"2026-12-01"}'
+	});
 	const result = await createQuote(db, { ...bare, address_2: 'Salón principal' }, SALES);
 	expect(errorsOf(result)).toEqual({ address_1: 'Escribe la primera línea de la dirección' });
 });
@@ -1264,13 +1284,38 @@ test.each([ADMIN, MANAGER, SALES])(
 		const [, event] = quoteEvents();
 		expect(event).toEqual({
 			action: 'CANCELLED',
-			before: { cancelled_at: null },
-			after: { cancelled_at: expect.any(Number) }
+			before: { 'attributes.cancelled_at': null },
+			after: { 'attributes.cancelled_at': expect.any(Number) }
 		});
 		const entries = await getQuoteTimeline(db, id, SALES);
 		expect(entries?.[0]).toMatchObject({ action: 'CANCELLED', actorUsername: actor.username });
 	}
 );
+
+test('cancelling a quote keeps its address, observations, discount, validity and transport', async () => {
+	const id = await fixture.quote({
+		...quote1043,
+		address_1: 'Calle 10',
+		address_2: 'Piso 2',
+		observations: 'Con montaje',
+		discount_percent: 10,
+		transported_by: 'CLIENT'
+	});
+	const before = await read(id);
+	expect(await cancelQuote(db, { id }, SALES)).toEqual({ ok: true, id });
+	expect(await read(id)).toEqual({ ...before, state: 'CANCELLED' });
+	expect(before).toMatchObject({
+		address1: 'Calle 10',
+		address2: 'Piso 2',
+		observations: 'Con montaje',
+		discountPercent: 10,
+		transportedBy: 'CLIENT'
+	});
+	const cancelledAt = database
+		.prepare("select json_extract(attributes, '$.cancelled_at') as at from quotes where id = ?")
+		.get(id);
+	expect(cancelledAt).toEqual({ at: expect.any(Number) });
+});
 
 test.each(['EXPIRED', 'CONVERTED', 'CANCELLED'] as const)(
 	'cancelling a %s quote is refused and writes nothing',
