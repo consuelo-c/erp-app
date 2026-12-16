@@ -2,7 +2,7 @@ import { withoutComments } from '$lib/test-html';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
-import { getQuoteDetail } from '$lib/server/services/quotes';
+import { cancelQuote, getQuoteDetail } from '$lib/server/services/quotes';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -159,3 +159,46 @@ test('a Vencida quote gets the plain notice, with no link in it', async () => {
 	expect(html).toContain('Cotización guardada con éxito');
 	expect(html).not.toMatch(/Cotización guardada con éxito\.\s*<a/);
 });
+
+test('«Cancelar cotización» is in the menu of a Vigente quote only, with its confirmation', async () => {
+	const html = await detailOf(await fixture.quote());
+	const menu = /<ul class="action-menu__list[^"]*"[\s\S]*?<\/ul>/.exec(html)?.[0] ?? '';
+	expect(menu).toContain('Cancelar cotización');
+	expect(html).toContain('La cotización queda cancelada y no se puede reactivar.');
+	expect(html).toContain('Para retomarla, «Cotizar de nuevo».');
+	expect(html).not.toContain('Motivo');
+});
+
+test('a cancelled quote reads Cancelada, offers no edit, convert or cancel, and keeps the rest', async () => {
+	const id = await fixture.quote();
+	expect(await cancelFrom(id)).toEqual({ cancelled: true });
+	const html = await detailOf(id);
+	const menu = /<ul class="action-menu__list[^"]*"[\s\S]*?<\/ul>/.exec(html)?.[0] ?? '';
+	expect(html).toContain('Cancelada');
+	expect(menu).not.toContain('Cancelar cotización');
+	for (const label of ['Imprimir', 'Historial', 'Cotizar de nuevo', 'Agregar nota']) {
+		expect(menu).toContain(label);
+	}
+	expect(menu).toContain('Copiar enlace del cliente');
+	expect(menu).toMatch(
+		/<button[^>]*disabled[^>]*>[\s\S]*?Editar[\s\S]*?<small[^>]*>Esta cotización está cancelada: no se puede editar\./
+	);
+});
+
+test('cancelling twice is the second refusal, as a message', async () => {
+	const id = await fixture.quote();
+	await cancelQuote(db, { id }, SALES);
+	expect(await cancelFrom(id)).toMatchObject({
+		status: 400,
+		data: { cancelMessage: `La cotización #${id} ya está cancelada.` }
+	});
+});
+
+function cancelFrom(id: number) {
+	const event = {
+		locals: { user: SALES },
+		params: { id: String(id) },
+		platform: { env: { DB: db } }
+	};
+	return actions.cancelar(event as never);
+}

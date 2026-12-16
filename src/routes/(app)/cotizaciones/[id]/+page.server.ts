@@ -1,9 +1,9 @@
-import { error } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
 import { getDb } from '$lib/server/platform';
-import { getQuoteDetail, getQuotePublicToken } from '$lib/server/services/quotes';
+import { cancelQuote, getQuoteDetail, getQuotePublicToken } from '$lib/server/services/quotes';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
@@ -17,6 +17,14 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 };
 
 export const actions: Actions = {
+	cancelar: async ({ locals, params, platform }) => {
+		requireRole(locals.user, POLICIES.quotes);
+		const result = await cancelQuote(getDb(platform), { id: params.id }, locals.user);
+		if (result.ok) {
+			return { cancelled: true };
+		}
+		return fail(400, { cancelMessage: result.message });
+	},
 	agregarNota: async (event) => {
 		requireRole(event.locals.user, POLICIES.quotes);
 		return addNoteAction(event, { subject: 'QUOTE', id: event.params.id });

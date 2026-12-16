@@ -38,7 +38,8 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 export const QUOTE_STATE_LABELS: Record<QuoteState, string> = {
 	VALID: 'Vigente',
 	EXPIRED: 'Vencida',
-	CONVERTED: 'Convertida'
+	CONVERTED: 'Convertida',
+	CANCELLED: 'Cancelada'
 };
 
 export const CASH_CONCEPT_LABELS: Record<CashConcept, string> = {

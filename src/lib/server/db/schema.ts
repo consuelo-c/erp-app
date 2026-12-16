@@ -245,6 +245,7 @@ export const quotes = sqliteTable(
 		orderId: integer('order_id')
 			.unique()
 			.references(() => orders.id),
+		cancelledAt: integer('cancelled_at'),
 		eventDate: text('event_date'),
 		validUntil: text('valid_until').notNull(),
 		rentalDays: integer('rental_days').notNull(),

@@ -23,11 +23,13 @@
 		CANCELLED: 'cancelled'
 	};
 
-	export const QUOTE_STATE_TONES: Record<QuoteState, 'success' | 'warning' | 'info'> = {
-		VALID: 'success',
-		EXPIRED: 'warning',
-		CONVERTED: 'info'
-	};
+	export const QUOTE_STATE_TONES: Record<QuoteState, 'success' | 'warning' | 'info' | 'cancelled'> =
+		{
+			VALID: 'success',
+			EXPIRED: 'warning',
+			CONVERTED: 'info',
+			CANCELLED: 'cancelled'
+		};
 
 	export const INVENTORY_COUNT_STATUS_TONES: Record<
 		InventoryCountStatus,

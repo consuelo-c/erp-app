@@ -11,7 +11,8 @@
 	const ACTION_TITLES: Record<QuoteTimelineEntry['action'], string> = {
 		CREATED: 'Creada',
 		EDITED: 'Editada',
-		CONVERTED: 'Convertida en el pedido'
+		CONVERTED: 'Convertida en el pedido',
+		CANCELLED: 'Cancelada'
 	};
 
 	function changesHref(eventId: number): string {

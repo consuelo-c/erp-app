@@ -46,6 +46,10 @@ _Avoid_: Generic product, catalog item
 A carrier the company hires to move an order's products to or from the client. A carrier the client hires isn't one: that trip counts as the client's.
 _Avoid_: Carrier the client hires
 
+**Cotización cancelada**:
+A quote closed because its client said they won't take the service. It's final: it can't be edited or become an order, only quoted again as a new quote. Not the same as one whose validity ran out (Vencida).
+_Avoid_: anulada, rechazada
+
 **Corrección de estado**:
 The manager or the admin setting an order's status by hand to any other status, back or forward, to fix a status set by mistake; unlike a status change, it follows no order of steps and moves no money.
 _Avoid_: Reversar estado, rollback

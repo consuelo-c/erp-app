@@ -12,7 +12,7 @@ import {
 import { holdsAnyRole, POLICIES } from '$lib/roles';
 import type { VacationSeason } from '$lib/vacation-seasons';
 import { refusedFor, requireRole, type Actor } from '../actor';
-import { auditedUpdate } from '../audit';
+import { auditedUpdate, nowInSeconds } from '../audit';
 import { describeQuoteEdit, type OrderChange } from '../order-changes';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import {
@@ -125,6 +125,7 @@ type QuoteRow = {
 	id: number;
 	client_id: number;
 	order_id: number | null;
+	cancelled_at: number | null;
 	event_date: string | null;
 	valid_until: string;
 	rental_days: number;
@@ -138,14 +139,18 @@ type QuoteRow = {
 	created_at: number;
 };
 
-const SELECT_QUOTE = `select id, client_id, order_id, event_date, valid_until, rental_days,
+const SELECT_QUOTE = `select id, client_id, order_id, cancelled_at, event_date, valid_until, rental_days,
 	client_attributes, quote_items, items_total, transport_cost, transported_by, quote_total,
 	attributes,
 	created_at from quotes`;
 
 function toQuote(row: QuoteRow): Quote {
 	const attributes = quoteAttributesSchema.parse(JSON.parse(row.attributes));
-	const validity = { orderId: row.order_id, validUntil: row.valid_until };
+	const validity = {
+		orderId: row.order_id,
+		cancelledAt: row.cancelled_at,
+		validUntil: row.valid_until
+	};
 	return {
 		id: row.id,
 		state: getQuoteState(validity, getTodaysDate()),
@@ -320,12 +325,58 @@ export async function createQuote(
 	return { ok: true, id };
 }
 
-function editRefusal(actor: Actor, quote: Pick<Quote, 'orderId'>): string | null {
-	return refusedFor(
-		actor,
-		POLICIES.quotes,
-		null === quote.orderId ? null : 'Esta cotización ya se convirtió en pedido: no se puede editar.'
+function editStateRefusal(quote: Pick<Quote, 'state'>): string | null {
+	if ('CONVERTED' === quote.state) {
+		return 'Esta cotización ya se convirtió en pedido: no se puede editar.';
+	}
+	return 'CANCELLED' === quote.state ? 'Esta cotización está cancelada: no se puede editar.' : null;
+}
+
+function editRefusal(actor: Actor, quote: Pick<Quote, 'state'>): string | null {
+	return refusedFor(actor, POLICIES.quotes, editStateRefusal(quote));
+}
+
+function cancelStateRefusal(quote: Pick<Quote, 'id' | 'state'>): string | null {
+	const refusals = {
+		VALID: null,
+		EXPIRED: `La cotización #${quote.id} está vencida: no se puede cancelar.`,
+		CONVERTED: `La cotización #${quote.id} ya se convirtió en pedido: no se puede cancelar.`,
+		CANCELLED: `La cotización #${quote.id} ya está cancelada.`
+	};
+	return refusals[quote.state];
+}
+
+function cancelRefusal(actor: Actor, quote: Pick<Quote, 'id' | 'state'>): string | null {
+	return refusedFor(actor, POLICIES.quotes, cancelStateRefusal(quote));
+}
+
+export async function cancelQuote(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.quotes);
+	const parsedId = quoteIdSchema.safeParse((input as { id?: unknown } | null)?.id);
+	const quote = parsedId.success ? await quotes.read(db, parsedId.data) : null;
+	if (null === quote) {
+		return NOT_FOUND;
+	}
+	const notCancellable = cancelRefusal(actor, quote);
+	if (null !== notCancellable) {
+		return messageRefusal(notCancellable);
+	}
+	await db.batch(
+		auditedUpdate(db, {
+			table: 'quotes',
+			entityType: 'QUOTE',
+			actor,
+			id: quote.id,
+			current: { cancelled_at: null },
+			changes: { cancelled_at: nowInSeconds() },
+			action: 'CANCELLED'
+		})
 	);
+	return { ok: true, id: quote.id };
 }
 
 type EditedQuote = { row: QuoteRow; document: Quote };
@@ -407,6 +458,7 @@ type SummaryRow = {
 	event_date: string | null;
 	valid_until: string;
 	order_id: number | null;
+	cancelled_at: number | null;
 	quote_total: number;
 	transport_cost: number | null;
 	has_notes: number;
@@ -418,7 +470,10 @@ function toSummary(row: SummaryRow, today: string): QuoteSummary {
 		clientName: row.client_name,
 		eventDate: row.event_date,
 		validUntil: row.valid_until,
-		state: getQuoteState({ orderId: row.order_id, validUntil: row.valid_until }, today),
+		state: getQuoteState(
+			{ orderId: row.order_id, cancelledAt: row.cancelled_at, validUntil: row.valid_until },
+			today
+		),
 		quoteTotal: row.quote_total,
 		isTransportPending: null === row.transport_cost,
 		hasNotes: 1 === row.has_notes
@@ -453,7 +508,7 @@ export async function listQuotes(
 	const { results } = await db
 		.prepare(
 			`select id, json_extract(client_attributes, '$.name') as client_name, event_date,
-			valid_until, order_id, quote_total, transport_cost,
+			valid_until, order_id, cancelled_at, quote_total, transport_cost,
 			${hasNotesSql('QUOTE')} as has_notes
 			from quotes where ${where} order by id desc limit ? offset ?`
 		)
@@ -466,6 +521,7 @@ export async function listQuotes(
 export type QuoteAllows = {
 	edit: string | null;
 	convert: string | null;
+	cancel: string | null;
 	clientLink: string | null;
 };
 
@@ -473,6 +529,7 @@ function allowsFor(actor: Actor, quote: Quote): QuoteAllows {
 	return {
 		edit: editRefusal(actor, quote),
 		convert: convertRefusal(actor, quote),
+		cancel: cancelRefusal(actor, quote),
 		clientLink: refusedFor(actor, POLICIES.quotes, null)
 	};
 }
@@ -510,7 +567,7 @@ export async function getQuoteDetail(
 
 export type QuoteTimelineEntry = {
 	id: number;
-	action: 'CREATED' | 'EDITED' | 'CONVERTED';
+	action: 'CREATED' | 'EDITED' | 'CONVERTED' | 'CANCELLED';
 	orderId: number | null;
 	actorUsername: string;
 	createdAt: number;
@@ -661,6 +718,9 @@ function convertRefusal(actor: Actor, quote: Quote): string | null {
 function convertStateRefusal(quote: Quote): string | null {
 	if ('CONVERTED' === quote.state) {
 		return `La cotización #${quote.id} ya se convirtió en pedido.`;
+	}
+	if ('CANCELLED' === quote.state) {
+		return `La cotización #${quote.id} está cancelada: no se puede convertir en pedido.`;
 	}
 	if ('EXPIRED' === quote.state) {
 		return `La cotización #${quote.id} está vencida: edítala con una nueva fecha de vigencia para convertirla.`;
