@@ -227,7 +227,8 @@ export function describeQuoteEdit(
 	recordedBefore: QuoteEditedFields,
 	recordedAfter: QuoteEditedFields
 ): OrderChange[] {
-	const [before, after] = [withAttributeTerms(recordedBefore), withAttributeTerms(recordedAfter)];
+	const before = withAttributeTerms(recordedBefore);
+	const after = withAttributeTerms(recordedAfter);
 	return [
 		...columnChanges(CLIENT_FIELDS, before.client_attributes, after.client_attributes),
 		...changesOf(QUOTE_SCHEDULE_FIELDS, before, after),
