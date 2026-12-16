@@ -351,3 +351,17 @@ test('a conversion without a quoted transport says «Por acordar»; a new order 
 		expect(inputOf(fresh, id)).not.toContain('placeholder="$0"');
 	}
 });
+
+const selectorButtons = (body: string) => body.match(/<button[^>]*aria-keyshortcuts="Control\+K"/g);
+const searchFields = (body: string) => body.match(/<input[^>]*aria-label="Buscar producto"/g);
+
+test('the order form has one product selector button and one search field, an extension none', () => {
+	const fresh = render(OrderForm, { props: { options, order: null, form: null } }).body;
+	expect(selectorButtons(fresh)).toHaveLength(1);
+	expect(searchFields(fresh)).toHaveLength(1);
+	const extension = render(OrderForm, {
+		props: { options: manager, order: null, original: saved as never, form: null }
+	}).body;
+	expect(selectorButtons(extension)).toBeNull();
+	expect(searchFields(extension)).toBeNull();
+});

@@ -133,3 +133,9 @@ test('Ventas editing an in-season saved quote sees neither', () => {
 	expect(body).not.toContain('temporada de vacaciones');
 	expect(body).not.toMatch(SAVE_DISABLED);
 });
+
+test('the quote form has one product selector button and one search field', () => {
+	const body = render(QuoteForm, { props: { options, quote: null, form: null } }).body;
+	expect(body.match(/<button[^>]*aria-keyshortcuts="Control\+K"/g)).toHaveLength(1);
+	expect(body.match(/<input[^>]*aria-label="Buscar producto"/g)).toHaveLength(1);
+});
