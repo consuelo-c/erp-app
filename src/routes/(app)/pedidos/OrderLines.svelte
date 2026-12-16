@@ -54,7 +54,6 @@
 	const showsAvailability = $derived(undefined !== availability);
 	const subtotal = $derived(lineTotals.reduce((sum, total) => sum + total, 0));
 
-	const SEARCH_ID = 'product-search';
 	const DIALOG_SEARCH_ID = 'product-search-dialog';
 
 	let query = $state('');
@@ -177,8 +176,11 @@
 			choose();
 			return;
 		}
-		const searchId = dialog?.open ? DIALOG_SEARCH_ID : SEARCH_ID;
-		moveThroughResults(event, document.getElementById(searchId), resultButtons(searchId));
+		moveThroughResults(
+			event,
+			document.getElementById(DIALOG_SEARCH_ID),
+			resultButtons(DIALOG_SEARCH_ID)
+		);
 	}
 
 	// The browser owns each line's open state; code only opens the line just picked,
@@ -224,25 +226,27 @@
 			return;
 		}
 		event.preventDefault();
-		const field = document.getElementById(SEARCH_ID);
-		if (null !== field?.offsetParent) {
-			field?.focus();
-		} else {
-			openDialog();
-		}
+		openDialog();
 	}
 
-	function climb(list: HTMLElement) {
-		const area = list.closest<HTMLElement>('.search-area');
-		area?.scrollIntoView({ block: 'start' });
+	// The keyboard only shrinks the visual viewport, so the phone's popup copies its height and
+	// offset; without the API the CSS falls back to the dynamic viewport height.
+	function followViewport(node: HTMLDialogElement) {
+		const viewport = window.visualViewport;
+		if (!viewport) {
+			return;
+		}
 		const fit = () => {
-			const viewport = window.visualViewport;
-			const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
-			list.style.maxHeight = `${Math.max(160, bottom - list.getBoundingClientRect().top - 8)}px`;
+			node.style.setProperty('--vv-height', `${viewport.height}px`);
+			node.style.setProperty('--vv-top', `${viewport.offsetTop}px`);
 		};
 		fit();
-		window.visualViewport?.addEventListener('resize', fit);
-		return () => window.visualViewport?.removeEventListener('resize', fit);
+		viewport.addEventListener('resize', fit);
+		viewport.addEventListener('scroll', fit);
+		return () => {
+			viewport.removeEventListener('resize', fit);
+			viewport.removeEventListener('scroll', fit);
+		};
 	}
 </script>
 
@@ -490,26 +494,7 @@
 {/snippet}
 
 {#if !original}
-	<div class="search-area phone-only">
-		<label class="search">
-			<Icon name="search" />
-			<SearchInput
-				id={SEARCH_ID}
-				placeholder="Buscar producto para agregar…"
-				aria-label="Buscar producto"
-				bind:value={query}
-				onkeydown={keyInSearch}
-			/>
-		</label>
-		{#if isSearching}
-			<div class="results">
-				{@render count()}
-				<div class="results__list" {@attach climb}>{@render results()}</div>
-			</div>
-		{/if}
-	</div>
-
-	<div class="desktop-only">
+	<div>
 		<button
 			class="search search--trigger"
 			type="button"
@@ -520,13 +505,14 @@
 			<Icon name="search" />
 			<span>Buscar producto para agregar…</span>
 		</button>
-		<p class="meta search__hint" id="product-search-hint">
+		<p class="meta search__hint hint" id="product-search-hint">
 			Ctrl+K abre esta búsqueda desde cualquier campo.
 		</p>
 	</div>
 
 	<dialog
 		class="picker search-area"
+		{@attach followViewport}
 		aria-label="Buscar producto"
 		bind:this={dialog}
 		onclose={() => (query = '')}
@@ -609,21 +595,9 @@
 		padding-left: var(--input-icon-pad);
 	}
 
-	.results {
-		margin: 0 0 var(--space-7);
-		overflow: hidden;
-		border: var(--border-w-strong) solid var(--border-strong);
-		border-radius: var(--radius-card);
-	}
-
 	.results__count {
 		padding: var(--space-4) var(--space-7);
 		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.results__list {
-		overflow: auto;
-		overscroll-behavior: contain;
 	}
 
 	.search--trigger {
@@ -631,21 +605,34 @@
 		display: flex;
 		gap: var(--space-5);
 		align-items: center;
+		justify-content: center;
 		width: 100%;
-		min-height: 48px;
+		min-height: 56px;
 		padding: 0 var(--space-7);
+		margin: var(--space-6) 0;
 		font: var(--type-input);
-		color: var(--text-disabled);
-		text-align: left;
-		cursor: text;
+		font-weight: var(--weight-semibold);
+		color: var(--text-body);
+		cursor: pointer;
 		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-input);
+		border: var(--border-w) solid var(--action-secondary-border);
+		border-radius: var(--radius-card);
 	}
 
 	.search--trigger :global(.icon) {
 		position: static;
+		color: inherit;
 		translate: none;
+	}
+
+	@media (hover: hover) {
+		.search--trigger:hover {
+			background: var(--surface-subtle);
+		}
+	}
+
+	.hint {
+		display: none;
 	}
 
 	.picker {
@@ -670,6 +657,17 @@
 
 	.picker::backdrop {
 		background: var(--scrim);
+	}
+
+	@container (width < 1024px) {
+		.picker {
+			inset: var(--vv-top, 0) 0 auto;
+			width: calc(100% - 12px);
+			max-width: none;
+			height: calc(var(--vv-height, 100dvh) - 12px);
+			max-height: none;
+			margin: 6px auto;
+		}
 	}
 
 	.picker__head {
@@ -948,8 +946,14 @@
 			display: table;
 		}
 
-		div.desktop-only {
+		.search--trigger {
+			width: 50%;
+			margin-inline: auto;
+		}
+
+		.hint {
 			display: block;
+			text-align: center;
 		}
 	}
 </style>
