@@ -1662,3 +1662,22 @@ test('an old order with no trip time keeps it when Despachos saves an empty cloc
 		errors: { delivery_time: 'Escribe la hora' }
 	});
 });
+
+test('an old unmarked exact time retyped on the same date is no change, and a new date saves it marked', async () => {
+	const fixture = createFixture();
+	const id = await fixture.order();
+	fixture.database
+		.prepare(
+			"update orders set pickup_attributes = json_remove(json_set(pickup_attributes, '$.time', '10:30'), '$.driver_set')"
+		)
+		.run();
+	const same = { id, pickup_time: '10:30' };
+	expect(await rescheduleTrips(fixture.db, same, MANAGER)).toMatchObject({
+		ok: false,
+		message: 'No cambiaste nada'
+	});
+	const moved = { id, pickup_date: '2030-06-17', pickup_time: '10:30' };
+	expect(await rescheduleTrips(fixture.db, moved, MANAGER)).toMatchObject({ ok: true });
+	const after = await getOrderDetail(fixture.db, id, MANAGER);
+	expect(after?.pickup).toMatchObject({ time: '10:30', driver_set: true });
+});

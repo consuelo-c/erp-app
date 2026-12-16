@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { TRANSPORTER } from '$lib/contact-labels';
 import { addDays } from '$lib/datetime';
+import { readTripTimeKind } from '$lib/franja';
 import { orderPaymentTarget, paymentOffer } from '$lib/payment-offer';
 import { accountingMessage, getLastOpenDay, isInAccounting } from '$lib/receivable-freeze';
 import {
@@ -1125,15 +1126,18 @@ function typedTripTime(
 	typedTime: string | null | undefined,
 	was: Trip
 ): TypedTime | Refusal {
-	const isMarked = true === was.driver_set;
 	const settled =
 		undefined === typedTime
 			? null
-			: settleDespachosTime({ time: typedTime, was: { time: was.time, isMarked } });
+			: settleDespachosTime({
+					time: typedTime,
+					was: { time: was.time, isMarked: true === was.driver_set }
+				});
 	if (null !== settled && 'message' in settled) {
 		return refusal(`${kind}_time`, settled.message);
 	}
-	return { settled, isChanged: null !== settled && (settled.time !== was.time || !isMarked) };
+	const isRetypedFranja = 'FRANJA' === readTripTimeKind(was);
+	return { settled, isChanged: null !== settled && (settled.time !== was.time || isRetypedFranja) };
 }
 
 function tripChange(
