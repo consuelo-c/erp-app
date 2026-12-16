@@ -76,7 +76,7 @@
 		),
 		item(
 			{
-				label: 'Cambiar fechas y horas',
+				label: 'Programar despacho/recogida',
 				icon: 'clock',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/fechas', { id }))
 			},

@@ -3709,7 +3709,7 @@ test('the reschedule shows in the timeline and the change diff', async () => {
 	]);
 });
 
-test('Despachos greys «Cambiar fechas y horas» when no trip is left, and hides it from Ventas', async () => {
+test('Despachos greys «Programar despacho/recogida» when no trip is left, and hides it from Ventas', async () => {
 	const reason = 'Ya no hay viajes por programar.';
 	const open = await create({ status: 'DELIVERED' });
 	expect(getDespachosAllows(await detail(open), DRIVER).reschedule).toBeNull();

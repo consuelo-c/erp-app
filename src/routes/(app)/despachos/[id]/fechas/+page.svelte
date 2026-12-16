@@ -53,12 +53,12 @@
 </script>
 
 <svelte:head>
-	<title>Cambiar fechas y horas · Pedido #{order.id} · Despachos · Banquetes Consuelo C</title>
+	<title>Programar despacho/recogida · Pedido #{order.id} · Despachos · Banquetes Consuelo C</title>
 </svelte:head>
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Cambiar fechas y horas" {backHref} />
+		<ScreenHeader title="Programar despacho/recogida" {backHref} />
 	{/snippet}
 
 	<UnsavedChangesGuard form="reschedule" />
