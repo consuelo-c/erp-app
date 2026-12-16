@@ -18,9 +18,11 @@ import {
 	updateOrder
 } from '../services/orders';
 import {
+	cancelQuote,
 	getQuote,
 	getQuoteChange,
 	getQuoteDuplicate,
+	getQuoteTimeline,
 	listQuotes,
 	updateQuote
 } from '../services/quotes';
@@ -280,13 +282,15 @@ test('orders are indexed by its three dates, status and client_id', () => {
 
 let quoteToken = 0;
 
+const QUOTE_ATTRIBUTES = '{"transported_by":"COMPANY","valid_until":"2026-12-01"}';
+
 function insertQuote(transportCost: number | null, orderId: number | null = null) {
 	quoteToken += 1;
 	const columns =
-		'public_token, client_id, order_id, valid_until, rental_days, client_attributes, quote_items, items_total, transport_cost, quote_total, created_at, created_by, updated_at, updated_by';
+		'public_token, client_id, order_id, rental_days, client_attributes, quote_items, items_total, transport_cost, quote_total, attributes, created_at, created_by, updated_at, updated_by';
 	return database
 		.prepare(
-			`insert into quotes (${columns}) values (?, 1, ?, '2026-12-01', 1, '{}', '[]', 0, ?, 0, ${AUDIT})`
+			`insert into quotes (${columns}) values (?, 1, ?, 1, '{}', '[]', 0, ?, 0, '${QUOTE_ATTRIBUTES}', ${AUDIT})`
 		)
 		.run(String(quoteToken), orderId, transportCost);
 }
@@ -297,8 +301,8 @@ test('quotes: numbered from 1, transport NULL is «por acordar» and 0 stays 0',
 	insertQuote(0);
 	const rows = database.prepare('select transport_cost, attributes from quotes').all();
 	expect(rows).toEqual([
-		{ transport_cost: null, attributes: '{}' },
-		{ transport_cost: 0, attributes: '{}' }
+		{ transport_cost: null, attributes: QUOTE_ATTRIBUTES },
+		{ transport_cost: 0, attributes: QUOTE_ATTRIBUTES }
 	]);
 });
 
@@ -310,7 +314,7 @@ test('quotes: order_id is optional, a real order, and comes from one quote at mo
 	expect(() => insertQuote(null, 99)).toThrow(/FOREIGN KEY/);
 	expect(() =>
 		database.exec(
-			`insert into quotes (public_token, client_id, valid_until, rental_days, client_attributes, quote_items, items_total, quote_total, created_at, created_by, updated_at, updated_by) values ('t', 99, '2026-12-01', 1, '{}', '[]', 0, 0, ${AUDIT})`
+			`insert into quotes (public_token, client_id, rental_days, client_attributes, quote_items, items_total, quote_total, created_at, created_by, updated_at, updated_by) values ('t', 99, 1, '{}', '[]', 0, 0, ${AUDIT})`
 		)
 	).toThrow(/FOREIGN KEY/);
 });
@@ -322,7 +326,7 @@ test('quotes: public_token is required and unique', () => {
 	expect(() => insertQuote(null)).toThrow(/UNIQUE/);
 	expect(() =>
 		database.exec(
-			`insert into quotes (client_id, valid_until, rental_days, client_attributes, quote_items, items_total, quote_total, created_at, created_by, updated_at, updated_by) values (1, '2026-12-01', 1, '{}', '[]', 0, 0, ${AUDIT})`
+			`insert into quotes (client_id, rental_days, client_attributes, quote_items, items_total, quote_total, created_at, created_by, updated_at, updated_by) values (1, 1, '{}', '[]', 0, 0, ${AUDIT})`
 		)
 	).toThrow(/NOT NULL/);
 });
@@ -333,34 +337,27 @@ test("quotes has no status, incident, deposit or trip: it isn't an order", () =>
 	expect(columns.filter((column) => forbidden.includes(column))).toEqual([]);
 	expect(columns.filter((column) => /delivery|pickup/.test(column))).toEqual([]);
 	expect(columns).toEqual(
-		expect.arrayContaining(['client_id', 'order_id', 'event_date', 'valid_until', 'quote_items'])
+		expect.arrayContaining(['client_id', 'order_id', 'event_date', 'quote_items'])
 	);
+	expect(columns).not.toEqual(
+		expect.arrayContaining(['valid_until', 'transported_by', 'cancelled_at'])
+	);
+	expect(
+		columns.filter((column) => ['valid_until', 'transported_by', 'cancelled_at'].includes(column))
+	).toEqual([]);
 });
 
-test('quotes: «Quién transporta» is the company or the client, and quotes saved before it are the company', () => {
-	database = new DatabaseSync(':memory:');
-	const [first, ...later] = MIGRATION_FILES;
-	applyMigrations([first]);
-	insertContact('8909039395');
-	insertOrder({});
-	insertQuote(180000, 1);
-	applyMigrations(later);
-	const row = database.prepare('select order_id, transport_cost, transported_by from quotes').get();
-	expect(row).toEqual({ order_id: 1, transport_cost: 180000, transported_by: 'COMPANY' });
-	expect(() => database.exec("update quotes set transported_by = 'EXTERNAL_CARRIER'")).toThrow(
-		/CHECK/
-	);
-	database.exec("update quotes set transported_by = 'CLIENT'");
-});
-
-test('quotes are indexed by client_id, valid_until and the unique order_id', () => {
+test('quotes are indexed by client_id and the unique order_id, with no CHECK of their own', () => {
 	const indexedColumns = database
 		.prepare(
 			"select info.name from pragma_index_list('quotes') as list, pragma_index_info(list.name) as info"
 		)
 		.all()
 		.map((row) => row.name);
-	expect(indexedColumns).toEqual(expect.arrayContaining(['client_id', 'valid_until', 'order_id']));
+	expect(indexedColumns).toEqual(expect.arrayContaining(['client_id', 'order_id']));
+	expect(indexedColumns).not.toContain('valid_until');
+	const definition = database.prepare("select sql from sqlite_master where name = 'quotes'").get();
+	expect(String(definition?.sql)).not.toMatch(/CHECK/);
 });
 
 type MovementInsert = {
@@ -711,12 +708,12 @@ test('a quote saved before «Quién transporta» existed reads as the company', 
 	});
 	const productId = await fixture.product({ name: 'Silla Tiffany dorada' });
 	fixture.database.exec(
-		`insert into quotes (public_token, client_id, valid_until, rental_days, client_attributes,
-		quote_items, items_total, quote_total, created_at, created_by, updated_at, updated_by)
-		values ('legacyquote01', ${clientId}, '2026-12-01', 1,
+		`insert into quotes (public_token, client_id, rental_days, client_attributes,
+		quote_items, items_total, quote_total, attributes, created_at, created_by, updated_at, updated_by)
+		values ('legacyquote01', ${clientId}, 1,
 		'{"name":"Luz Marina Restrepo","phone":"573104428890","whatsapp":null}',
 		'[{"product_id":${productId},"name":"Silla Tiffany dorada","qty":10,"list_price":2500,"unit_price":2500,"line_total":25000}]',
-		25000, 25000, 0, 'admin', 0, 'admin')`
+		25000, 25000, '{"transported_by":"COMPANY","valid_until":"2026-12-01"}', 0, 'admin', 0, 'admin')`
 	);
 	const { id } = fixture.database
 		.prepare("select id from quotes where public_token = 'legacyquote01'")
@@ -728,10 +725,11 @@ test('a quote saved before the event date was required lists only with both date
 	const fixture = createFixture();
 	const clientId = await fixture.contact({ full_name: 'Luz Marina Restrepo' });
 	fixture.database.exec(
-		`insert into quotes (public_token, client_id, valid_until, rental_days, client_attributes,
-		quote_items, items_total, quote_total, created_at, created_by, updated_at, updated_by)
-		values ('legacyquote02', ${clientId}, '2026-12-01', 1,
-		'{"name":"Luz Marina Restrepo","phone":"573104428890","whatsapp":null}', '[]', 0, 0, 0, 'admin', 0, 'admin')`
+		`insert into quotes (public_token, client_id, rental_days, client_attributes,
+		quote_items, items_total, quote_total, attributes, created_at, created_by, updated_at, updated_by)
+		values ('legacyquote02', ${clientId}, 1,
+		'{"name":"Luz Marina Restrepo","phone":"573104428890","whatsapp":null}', '[]', 0, 0,
+		'{"transported_by":"COMPANY","valid_until":"2026-12-01"}', 0, 'admin', 0, 'admin')`
 	);
 	const listed = async (input: object) =>
 		(await listQuotes(fixture.db, input, SALES)).quotes.map(({ eventDate }) => eventDate);
@@ -1685,4 +1683,302 @@ test('an old unmarked exact time retyped on the same date is no change, and a ne
 	expect(await rescheduleTrips(fixture.db, moved, MANAGER)).toMatchObject({ ok: true });
 	const after = await getOrderDetail(fixture.db, id, MANAGER);
 	expect(after?.pickup).toMatchObject({ time: '10:30', driver_set: true });
+});
+
+const QUOTE_CLIENT = '{"name":"Carlos Ospina","phone":"573104428890","whatsapp":null}';
+const QUOTE_LINES =
+	'[{"product_id":1,"name":"Silla Tiffany dorada","qty":10,"list_price":2500,"unit_price":2500,"line_total":25000}]';
+
+type OldQuote = {
+	token: string;
+	orderId: number | null;
+	validUntil: string;
+	transportedBy: 'COMPANY' | 'CLIENT';
+	cancelledAt: number | null;
+	attributes: string;
+};
+
+function seedOldQuotes(stored: DatabaseSync) {
+	seedTripNotes(stored);
+	stored.exec(
+		`insert into products (name, category, rental_price, total_quantity, created_at, created_by, updated_at, updated_by) values ('Silla Tiffany dorada', 'CHAIRS_TABLES', 2500, 500, ${AUDIT})`
+	);
+	stored.exec(readFileSync('scripts/settings-defaults.sql', 'utf8'));
+	const insert = stored.prepare(
+		`insert into quotes (public_token, client_id, order_id, cancelled_at, event_date, valid_until, rental_days, client_attributes, quote_items, items_total, transport_cost, transported_by, quote_total, attributes, created_at, created_by, updated_at, updated_by) values (?, 1, ?, ?, '2026-12-12', ?, 1, ?, ?, 25000, 5000, ?, 30000, ?, 1786000000, 'ana', 1786100000, 'jefe')`
+	);
+	const quotes: OldQuote[] = [
+		{
+			token: 'oldquote000a',
+			orderId: null,
+			validUntil: '2026-12-01',
+			transportedBy: 'COMPANY',
+			cancelledAt: null,
+			attributes: '{}'
+		},
+		{
+			token: 'oldquote000b',
+			orderId: 1,
+			validUntil: '2026-11-20',
+			transportedBy: 'CLIENT',
+			cancelledAt: null,
+			attributes: '{"address_1":"Calle 10","observations":"Con montaje","discount_percent":10}'
+		},
+		{
+			token: 'oldquote000c',
+			orderId: null,
+			validUntil: '2026-11-25',
+			transportedBy: 'CLIENT',
+			cancelledAt: 1793545200,
+			attributes: '{"address_1":"Calle 10","address_2":"Piso 2","discount":2000}'
+		},
+		{
+			token: 'oldquote000d',
+			orderId: null,
+			validUntil: '2027-01-31',
+			transportedBy: 'COMPANY',
+			cancelledAt: null,
+			attributes: '{"observations":"Sin cambios"}'
+		}
+	];
+	for (const quote of quotes) {
+		insert.run(
+			quote.token,
+			quote.orderId,
+			quote.cancelledAt,
+			quote.validUntil,
+			QUOTE_CLIENT,
+			QUOTE_LINES,
+			quote.transportedBy,
+			quote.attributes
+		);
+	}
+	const insertEvent = stored.prepare(
+		`insert into events (entity_type, entity_id, action, actor_username, actor_kind, before, after, created_at) values ('QUOTE', ?, ?, 'jefe', 'user', ?, ?, ?)`
+	);
+	insertEvent.run(
+		1,
+		'CREATED',
+		null,
+		'{"valid_until":"2026-12-01","transported_by":"COMPANY","attributes":"{}"}',
+		1
+	);
+	insertEvent.run(
+		1,
+		'EDITED',
+		'{"valid_until":"2026-12-01","transported_by":"COMPANY"}',
+		'{"valid_until":"2026-12-15","transported_by":"CLIENT"}',
+		2
+	);
+	insertEvent.run(
+		2,
+		'EDITED',
+		'{"attributes":"{\\"observations\\":\\"Sin montaje\\"}"}',
+		'{"attributes":"{\\"observations\\":\\"Con montaje\\"}"}',
+		3
+	);
+	insertEvent.run(3, 'CANCELLED', '{"cancelled_at":null}', '{"cancelled_at":1793545200}', 4);
+}
+
+function migrateInsideTransaction(stored: DatabaseSync, file: string) {
+	stored.exec('begin');
+	stored.exec(readFileSync(`migrations/${file}`, 'utf8'));
+	stored.exec('commit');
+}
+
+function countRows(stored: DatabaseSync): Record<string, number> {
+	const tables = stored
+		.prepare("select name from sqlite_master where type = 'table' and name not glob 'sqlite_*'")
+		.all()
+		.map((row) => String(row.name))
+		.filter((name) => 'quotes' !== name);
+	return Object.fromEntries(
+		tables.map((name) => [
+			name,
+			Number(stored.prepare(`select count(*) as total from ${name}`).get()?.total)
+		])
+	);
+}
+
+test("quotes' attributes migration keeps every quote, its columns and its keys, with foreign keys on", async () => {
+	const file = MIGRATION_FILES.find((each) => each.startsWith('0010_'))!;
+	const { db, database: stored } = createMemoryD1({ before: '0010_' });
+	seedOldQuotes(stored);
+	const columnsKept = (
+		await Promise.all(
+			[1, 2, 3, 4].map(async (id) =>
+				stored
+					.prepare(
+						`select id, public_token, client_id, order_id, event_date, rental_days, client_attributes, quote_items, items_total, transport_cost, quote_total, created_at, created_by, updated_at, updated_by from quotes where id = ${id}`
+					)
+					.get()
+			)
+		)
+	).map((row) => JSON.stringify(row));
+	const rowsBefore = countRows(stored);
+	const eventsBefore = stored.prepare('select * from events order by id').all();
+	stored.exec('pragma foreign_keys = on');
+	migrateInsideTransaction(stored, file);
+	expect(stored.prepare('pragma foreign_keys').get()).toEqual({ foreign_keys: 1 });
+	expect(stored.prepare('pragma foreign_key_check').all()).toEqual([]);
+	const referencing = stored
+		.prepare(
+			`select m.name from sqlite_master as m, pragma_foreign_key_list(m.name) as fk where m.type = 'table' and fk."table" = 'quotes'`
+		)
+		.all();
+	expect(referencing).toEqual([]);
+	expect(countRows(stored)).toEqual(rowsBefore);
+	expect(stored.prepare('select * from events order by id').all()).toEqual(eventsBefore);
+	expect(listColumnsOf(stored, 'quotes')).toEqual([
+		'id',
+		'public_token',
+		'client_id',
+		'order_id',
+		'event_date',
+		'rental_days',
+		'client_attributes',
+		'quote_items',
+		'items_total',
+		'transport_cost',
+		'quote_total',
+		'attributes',
+		'created_at',
+		'created_by',
+		'updated_at',
+		'updated_by'
+	]);
+	const columnsAfter = [1, 2, 3, 4].map((id) =>
+		JSON.stringify(
+			stored
+				.prepare(
+					`select id, public_token, client_id, order_id, event_date, rental_days, client_attributes, quote_items, items_total, transport_cost, quote_total, created_at, created_by, updated_at, updated_by from quotes where id = ${id}`
+				)
+				.get()
+		)
+	);
+	expect(columnsAfter).toEqual(columnsKept);
+	const attributes = stored
+		.prepare('select attributes from quotes order by id')
+		.all()
+		.map((row) => JSON.parse(String(row.attributes)));
+	expect(attributes).toEqual([
+		{ transported_by: 'COMPANY', valid_until: '2026-12-01' },
+		{
+			address_1: 'Calle 10',
+			observations: 'Con montaje',
+			discount_percent: 10,
+			transported_by: 'CLIENT',
+			valid_until: '2026-11-20'
+		},
+		{
+			address_1: 'Calle 10',
+			address_2: 'Piso 2',
+			discount: 2000,
+			transported_by: 'CLIENT',
+			valid_until: '2026-11-25',
+			cancelled_at: 1793545200
+		},
+		{ observations: 'Sin cambios', transported_by: 'COMPANY', valid_until: '2027-01-31' }
+	]);
+	expect(attributes.filter((each) => 'cancelled_at' in each)).toHaveLength(1);
+	const indexes = stored
+		.prepare("select name from pragma_index_list('quotes') order by name")
+		.all()
+		.map((row) => row.name);
+	expect(indexes).toEqual([
+		'quotes_client_id',
+		'quotes_order_id_unique',
+		'quotes_public_token_unique'
+	]);
+	expect(await getQuote(db, 1, SALES)).toMatchObject({
+		state: 'EXPIRED',
+		validUntil: '2026-12-01',
+		transportedBy: 'COMPANY'
+	});
+	expect(await getQuote(db, 2, SALES)).toMatchObject({
+		state: 'CONVERTED',
+		orderId: 1,
+		validUntil: '2026-11-20',
+		transportedBy: 'CLIENT',
+		address1: 'Calle 10',
+		observations: 'Con montaje',
+		discountPercent: 10
+	});
+	expect(await getQuote(db, 3, SALES)).toMatchObject({
+		state: 'CANCELLED',
+		validUntil: '2026-11-25',
+		transportedBy: 'CLIENT',
+		address2: 'Piso 2',
+		discount: 2000
+	});
+	const states = (await listQuotes(db, { from: '', to: '' }, SALES)).quotes.map(
+		({ id, state, validUntil }) => [id, state, validUntil]
+	);
+	expect(states).toEqual([
+		[4, 'VALID', '2027-01-31'],
+		[3, 'CANCELLED', '2026-11-25'],
+		[2, 'CONVERTED', '2026-11-20'],
+		[1, 'EXPIRED', '2026-12-01']
+	]);
+});
+
+test("events before and after quotes' attributes migration show the same changes, and cancelling keeps the terms", async () => {
+	const { db, database: stored } = createMemoryD1({ before: '0010_' });
+	seedOldQuotes(stored);
+	migrateInsideTransaction(
+		stored,
+		MIGRATION_FILES.find((each) => each.startsWith('0010_'))!
+	);
+	const oldTerms = [
+		{ label: 'Válida hasta', change: '1 dic 2026 → 15 dic 2026' },
+		{ label: 'Quién transporta', change: 'La empresa → El cliente' }
+	];
+	expect(await getQuoteChange(db, { quote: 1, event: 2 }, SALES)).toEqual(oldTerms);
+	expect(await getQuoteChange(db, { quote: 2, event: 3 }, SALES)).toEqual([
+		{ label: 'Observaciones para el cliente', change: 'Sin montaje → Con montaje' }
+	]);
+	const form = {
+		id: 4,
+		client_id: 1,
+		client_name: 'Carlos Ospina',
+		event_date: '2026-12-12',
+		valid_until: '2027-02-10',
+		rental_days: 1,
+		quote_items: [{ product_id: 1, qty: 10, unit_price: 2500 }],
+		transport_cost: 5000,
+		transported_by: 'CLIENT',
+		observations: 'Sin cambios'
+	};
+	expect(await updateQuote(db, form, SALES)).toEqual({ ok: true, id: 4 });
+	const edit = stored
+		.prepare(
+			"select id from events where entity_type = 'QUOTE' and entity_id = 4 and action = 'EDITED'"
+		)
+		.get() as { id: number };
+	expect(await getQuoteChange(db, { quote: 4, event: edit.id }, SALES)).toEqual([
+		{ label: 'Válida hasta', change: '31 ene 2027 → 10 feb 2027' },
+		{ label: 'Quién transporta', change: 'La empresa → El cliente' }
+	]);
+	const editedAgain = { ...form, observations: 'Con otra nota', valid_until: '2027-02-10' };
+	expect(await updateQuote(db, editedAgain, SALES)).toEqual({ ok: true, id: 4 });
+	const second = stored
+		.prepare(
+			"select id from events where entity_type = 'QUOTE' and entity_id = 4 and action = 'EDITED' order by id desc"
+		)
+		.get() as { id: number };
+	expect(await getQuoteChange(db, { quote: 4, event: second.id }, SALES)).toEqual([
+		{ label: 'Observaciones para el cliente', change: 'Sin cambios → Con otra nota' }
+	]);
+	const before = await getQuote(db, 4, SALES);
+	expect(await cancelQuote(db, { id: 4 }, SALES)).toEqual({ ok: true, id: 4 });
+	expect(await getQuote(db, 4, SALES)).toEqual({ ...before, state: 'CANCELLED' });
+	const timeline = await getQuoteTimeline(db, 4, SALES);
+	expect(timeline?.map(({ action }) => action)).toEqual(['CANCELLED', 'EDITED', 'EDITED']);
+	expect((await getQuoteTimeline(db, 3, SALES))?.map(({ action }) => action)).toEqual([
+		'CANCELLED'
+	]);
+	expect((await getQuoteTimeline(db, 1, SALES))?.map(({ action }) => action)).toEqual([
+		'EDITED',
+		'CREATED'
+	]);
 });

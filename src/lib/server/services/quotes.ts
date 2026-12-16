@@ -63,12 +63,28 @@ function hasFirstAddressLine(attributes: { address_1?: string; address_2?: strin
 	return undefined === attributes.address_2 || undefined !== attributes.address_1;
 }
 
+const ownAttributesShape = {
+	address_1: textSchema.optional(),
+	address_2: textSchema.optional(),
+	observations: textSchema.optional(),
+	...discountAttributesShape
+};
+
 export const quoteAttributesSchema = z
 	.strictObject({
-		address_1: textSchema.optional(),
-		address_2: textSchema.optional(),
-		observations: textSchema.optional(),
-		...discountAttributesShape
+		...ownAttributesShape,
+		transported_by: z.enum(TRANSPORTED_BY),
+		valid_until: z.iso.date(),
+		cancelled_at: z.number().int().optional()
+	})
+	.refine(hasFirstAddressLine, 'The second address line needs the first');
+
+const editedAttributesSchema = z
+	.strictObject({
+		...ownAttributesShape,
+		transported_by: z.enum(TRANSPORTED_BY).optional(),
+		valid_until: z.iso.date().optional(),
+		cancelled_at: z.number().int().optional()
 	})
 	.refine(hasFirstAddressLine, 'The second address line needs the first');
 
@@ -125,22 +141,19 @@ type QuoteRow = {
 	id: number;
 	client_id: number;
 	order_id: number | null;
-	cancelled_at: number | null;
 	event_date: string | null;
-	valid_until: string;
 	rental_days: number;
 	client_attributes: string;
 	quote_items: string;
 	items_total: number;
 	transport_cost: number | null;
-	transported_by: TransportedBy;
 	quote_total: number;
 	attributes: string;
 	created_at: number;
 };
 
-const SELECT_QUOTE = `select id, client_id, order_id, cancelled_at, event_date, valid_until, rental_days,
-	client_attributes, quote_items, items_total, transport_cost, transported_by, quote_total,
+const SELECT_QUOTE = `select id, client_id, order_id, event_date, rental_days,
+	client_attributes, quote_items, items_total, transport_cost, quote_total,
 	attributes,
 	created_at from quotes`;
 
@@ -148,8 +161,8 @@ function toQuote(row: QuoteRow): Quote {
 	const attributes = quoteAttributesSchema.parse(JSON.parse(row.attributes));
 	const validity = {
 		orderId: row.order_id,
-		cancelledAt: row.cancelled_at,
-		validUntil: row.valid_until
+		cancelledAt: attributes.cancelled_at ?? null,
+		validUntil: attributes.valid_until
 	};
 	return {
 		id: row.id,
@@ -158,13 +171,13 @@ function toQuote(row: QuoteRow): Quote {
 		orderId: row.order_id,
 		client: clientAttributesSchema.parse(JSON.parse(row.client_attributes)),
 		eventDate: row.event_date,
-		validUntil: row.valid_until,
+		validUntil: attributes.valid_until,
 		rentalDays: row.rental_days,
 		items: orderItemsSchema.parse(JSON.parse(row.quote_items)),
 		itemsTotal: row.items_total,
 		...readDiscount(attributes),
 		transportCost: row.transport_cost,
-		transportedBy: z.enum(TRANSPORTED_BY).parse(row.transported_by),
+		transportedBy: attributes.transported_by,
 		quoteTotal: row.quote_total,
 		address1: attributes.address_1 ?? null,
 		address2: attributes.address_2 ?? null,
@@ -192,7 +205,7 @@ const QUOTE_EDITED_FIELDS = {
 	discount: z.number().int().optional(),
 	transport_cost: z.number().int().nullable().optional(),
 	transported_by: z.enum(TRANSPORTED_BY).optional(),
-	attributes: jsonColumn(z.preprocess(renameLegacyNotes, quoteAttributesSchema))
+	attributes: jsonColumn(z.preprocess(renameLegacyNotes, editedAttributesSchema))
 };
 
 export type QuoteEditedFields = EditedFieldsOf<'quote_items', typeof QUOTE_EDITED_FIELDS>;
@@ -282,12 +295,12 @@ function ownColumns(quote: QuoteInput, discount: DiscountAttributes) {
 		address_1: quote.address_1 ?? undefined,
 		address_2: quote.address_2 ?? undefined,
 		observations: quote.observations ?? undefined,
-		...discount
+		...discount,
+		transported_by: quote.transported_by,
+		valid_until: quote.valid_until
 	};
 	return {
 		event_date: quote.event_date,
-		valid_until: quote.valid_until,
-		transported_by: quote.transported_by,
 		attributes: JSON.stringify(quoteAttributesSchema.parse(attributes))
 	};
 }
@@ -350,6 +363,11 @@ function cancelRefusal(actor: Actor, quote: Pick<Quote, 'id' | 'state'>): string
 	return refusedFor(actor, POLICIES.quotes, cancelStateRefusal(quote));
 }
 
+function cancelledAttributes(attributes: string): string {
+	const parsed = quoteAttributesSchema.parse(JSON.parse(attributes));
+	return JSON.stringify(quoteAttributesSchema.parse({ ...parsed, cancelled_at: nowInSeconds() }));
+}
+
 const cancelInputSchema = z.object({ id: quoteIdSchema });
 
 export async function cancelQuote(
@@ -359,10 +377,11 @@ export async function cancelQuote(
 ): Promise<SaveResult<{ id: number }>> {
 	requireRole(actor, POLICIES.quotes);
 	const parsedInput = cancelInputSchema.safeParse(input);
-	const quote = parsedInput.success ? await quotes.read(db, parsedInput.data.id) : null;
-	if (null === quote) {
+	const row = parsedInput.success ? await quotes.findRow(db, parsedInput.data.id) : null;
+	if (null === row) {
 		return NOT_FOUND;
 	}
+	const quote = toQuote(row);
 	const notCancellable = cancelRefusal(actor, quote);
 	if (null !== notCancellable) {
 		return messageRefusal(notCancellable);
@@ -373,8 +392,9 @@ export async function cancelQuote(
 			entityType: 'QUOTE',
 			actor,
 			id: quote.id,
-			current: { cancelled_at: null },
-			changes: { cancelled_at: nowInSeconds() },
+			current: { attributes: row.attributes },
+			changes: { attributes: cancelledAttributes(row.attributes) },
+			jsonColumns: ['attributes'],
 			action: 'CANCELLED'
 		})
 	);
@@ -510,7 +530,8 @@ export async function listQuotes(
 	const { results } = await db
 		.prepare(
 			`select id, json_extract(client_attributes, '$.name') as client_name, event_date,
-			valid_until, order_id, cancelled_at, quote_total, transport_cost,
+			json_extract(attributes, '$.valid_until') as valid_until, order_id,
+			json_extract(attributes, '$.cancelled_at') as cancelled_at, quote_total, transport_cost,
 			${hasNotesSql('QUOTE')} as has_notes
 			from quotes where ${where} order by id desc limit ? offset ?`
 		)

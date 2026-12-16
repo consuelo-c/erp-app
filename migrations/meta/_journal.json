@@ -71,6 +71,13 @@
       "when": 1797382473653,
       "tag": "0009_magenta_joystick",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797390706607,
+      "tag": "0010_quotes_attributes",
+      "breakpoints": true
     }
   ]
 }

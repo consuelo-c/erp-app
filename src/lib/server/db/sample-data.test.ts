@@ -175,7 +175,9 @@ test("orders' remarks load as their notas, never in their attributes; quotes' as
 	expect(withNotes).toEqual([]);
 	const quote = database.prepare('select attributes from quotes where id = 2').get();
 	expect(JSON.parse(String(quote?.attributes))).toEqual({
-		observations: 'Llevar a la portería 3; preguntar por Juliana Ríos.'
+		observations: 'Llevar a la portería 3; preguntar por Juliana Ríos.',
+		transported_by: 'COMPANY',
+		valid_until: '2026-10-10'
 	});
 });
 
@@ -535,13 +537,11 @@ test("loads Postobón's open #1 and expired #2, and #3 converted into #1043 with
 		.get();
 	expect(isAutoDocument(String(postobon?.document_id))).toBe(false);
 	expect([first.client_id, second.client_id]).toEqual([postobon?.id, postobon?.id]);
-	expect(first).toMatchObject({
-		order_id: null,
-		valid_until: '2027-12-31',
-		event_date: '2026-12-12'
-	});
+	expect(first).toMatchObject({ order_id: null, event_date: '2026-12-12' });
+	expect(parseQuote(first).attributes.valid_until).toBe('2027-12-31');
 	expect(parseQuote(first).attributes.address_1).toBeDefined();
-	expect(second).toMatchObject({ order_id: null, valid_until: '2026-10-10', event_date: null });
+	expect(second).toMatchObject({ order_id: null, event_date: null });
+	expect(parseQuote(second).attributes.valid_until).toBe('2026-10-10');
 	expect(second.transport_cost).toBeNull();
 	const secondItems = parseQuote(second).items;
 	expect(secondItems.map((item) => item.name)).toContain('Silla Rimax');

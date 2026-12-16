@@ -154,7 +154,11 @@ test("changing a quote's validity moves no existing quote's «Válida hasta»", 
 	await fixture.quote();
 	await fixture.quote({ valid_until: '2030-01-31' });
 	const readValidity = () =>
-		database.prepare('select id, valid_until from quotes order by id').all();
+		database
+			.prepare(
+				"select id, json_extract(attributes, '$.valid_until') as valid_until from quotes order by id"
+			)
+			.all();
 	const before = readValidity();
 	const form = {
 		...toForm(await getSystemSettings(db, modules, MANAGER)),
