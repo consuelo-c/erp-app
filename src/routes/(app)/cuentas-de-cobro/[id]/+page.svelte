@@ -85,6 +85,9 @@
 	{#if null !== client.documentId}
 		<p class="meta document">NIT/C.C. {formatIdNumber(client.documentId)}</p>
 	{/if}
+	{#if client.address}
+		<p class="meta address">{client.address}</p>
+	{/if}
 	<div class="reach"><ReachLines phone={client.phone} whatsapp={client.whatsapp} /></div>
 
 	<h2 class="section-title">Cuenta de cobro</h2>
@@ -152,7 +155,8 @@
 		margin-bottom: var(--space-2);
 	}
 
-	.document {
+	.document,
+	.address {
 		margin: 0;
 	}
 

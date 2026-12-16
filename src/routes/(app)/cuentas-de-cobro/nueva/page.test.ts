@@ -1,11 +1,15 @@
 import { render } from 'svelte/server';
 import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, SALES } from '$lib/server/db/fixture';
+import { cancelOrder } from '$lib/server/services/orders';
 import type { ReceivableForm } from '$lib/server/services/receivables';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 import { load as loadEdit } from '../[id]/editar/+page.server';
+import EditPage from '../[id]/editar/+page.svelte';
+
+vi.mock('$app/state', () => ({ page: { params: { id: '1' } } }));
 
 let fixture: ReturnType<typeof createFixture>;
 
@@ -74,4 +78,58 @@ test('a refusal shows the banner first and outlines the wrong control and group'
 	expect(body).toMatch(/<input[^>]*id="payment_terms"[^>]*aria-invalid="true"/);
 	expect(body).toContain('Escribe la forma de pago</p>');
 	expect(body).toMatch(/<fieldset[^>]*class="choice[^"]*choice--invalid/);
+});
+
+async function editBody(id: number): Promise<string> {
+	const event = {
+		locals: { user: SALES },
+		params: { id: String(id) },
+		platform: { env: { DB: fixture.db } }
+	};
+	const data = await loadEdit(event as never);
+	const body = withoutComments(render(EditPage, { props: { data, form: null } as never }).body);
+	return body.replace(/\s+/g, ' ');
+}
+
+test("«Editar» of a cuenta with one order says where the client is changed, linking to that order's edit form", async () => {
+	const orderId = await fixture.order();
+	const id = await fixture.receivable([orderId]);
+	const body = await editBody(id);
+	expect(body).toMatch(
+		new RegExp(
+			`Para cambiar el cliente, edite el <a[^>]*href="/pedidos/${orderId}/editar"[^>]*>pedido #${orderId}</a>`
+		)
+	);
+	expect(body).not.toContain('deje un solo pedido');
+});
+
+test('«Editar» of a cuenta with several orders shows the steps', async () => {
+	const clientId = await fixture.contact();
+	const first = await fixture.order({ client_id: clientId });
+	const second = await fixture.order({ client_id: clientId });
+	const id = await fixture.receivable([first, second]);
+	const body = await editBody(id);
+	expect(body).toContain(
+		'Para cambiar el cliente: deje un solo pedido en esta cuenta, cambie el cliente de ese pedido (la cuenta lo sigue), corrija los demás pedidos y vuelva a agregarlos.'
+	);
+	expect(body).not.toContain('Para cambiar el cliente, edite');
+});
+
+test('a cancelled order still counts: one active and one cancelled make several', async () => {
+	const clientId = await fixture.contact();
+	const first = await fixture.order({ client_id: clientId });
+	const second = await fixture.order({ client_id: clientId });
+	const id = await fixture.receivable([first, second]);
+	expect(
+		await cancelOrder(fixture.db, { id: second, reason: 'El cliente canceló' }, SALES)
+	).toMatchObject({ ok: true });
+	const body = await editBody(id);
+	expect(body).toContain('deje un solo pedido');
+	expect(body).not.toContain('Para cambiar el cliente, edite');
+});
+
+test('issuing a new cuenta shows neither text', async () => {
+	const orderId = await fixture.order();
+	const { body } = await issueForm(orderId);
+	expect(body).not.toContain('Para cambiar el cliente');
 });

@@ -26,6 +26,7 @@
 	let { receivable, hint, submitLabel, failure }: Props = $props();
 
 	const client = $derived(receivable.client);
+	const linkedOrderIds = $derived(receivable.linkedOrderIds);
 	const reach = $derived(singleReach(client.phone, client.whatsapp));
 	const errors = createFormErrors(() => failure);
 	provideFormErrors(errors);
@@ -62,6 +63,20 @@
 		{/if}
 		{#if reach}
 			<p class="meta client-line">{reach.text}</p>
+		{/if}
+		{#if 1 === linkedOrderIds.length}
+			<p class="meta client-help">
+				Para cambiar el cliente, edite el <a
+					href={resolve('/(app)/pedidos/[id]/editar', { id: String(linkedOrderIds[0]) })}
+				>
+					pedido #{linkedOrderIds[0]}
+				</a>
+			</p>
+		{:else if 1 < linkedOrderIds.length}
+			<p class="meta client-help">
+				Para cambiar el cliente: deje un solo pedido en esta cuenta, cambie el cliente de ese pedido
+				(la cuenta lo sigue), corrija los demás pedidos y vuelva a agregarlos.
+			</p>
 		{/if}
 	</div>
 
@@ -138,5 +153,9 @@
 
 	.client-line {
 		margin: 0;
+	}
+
+	.client-help {
+		margin: var(--space-3) 0 0;
 	}
 </style>
