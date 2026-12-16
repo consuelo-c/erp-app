@@ -405,7 +405,14 @@ type TripKindName = 'delivery' | 'pickup';
 
 type TripForm = { date: string | null; time: string | null };
 
-function tripFormOf(order: OrderInput, kind: TripKindName): TripForm {
+type TripFields = {
+	delivery_date: string | null;
+	pickup_date: string | null;
+	delivery_attributes: { time: string | null };
+	pickup_attributes: { time: string | null };
+};
+
+function tripFormOf(order: TripFields, kind: TripKindName): TripForm {
 	return { date: order[`${kind}_date`], time: order[`${kind}_attributes`].time };
 }
 
@@ -463,12 +470,12 @@ function settleTrips(
 	return 'ok' in pickup ? pickup : { delivery, pickup };
 }
 
-const looseTimeSchema = z.string().nullable().catch(null);
-const looseTripSchema = z.object({ time: looseTimeSchema }).catch({ time: null });
+const looseTextSchema = z.string().nullable().catch(null);
+const looseTripSchema = z.object({ time: looseTextSchema }).catch({ time: null });
 const looseFormSchema = z
 	.object({
-		delivery_date: looseTimeSchema,
-		pickup_date: looseTimeSchema,
+		delivery_date: looseTextSchema,
+		pickup_date: looseTextSchema,
 		delivery_attributes: looseTripSchema,
 		pickup_attributes: looseTripSchema
 	})
@@ -481,13 +488,12 @@ const looseFormSchema = z
 
 function invalidOrder(error: z.ZodError, form: unknown, basis: TimeBasis): Refusal {
 	const loose = looseFormSchema.parse(form);
-	const trips = {
-		delivery: { date: loose.delivery_date, time: loose.delivery_attributes.time },
-		pickup: { date: loose.pickup_date, time: loose.pickup_attributes.time }
-	};
+	const trips = { delivery: tripFormOf(loose, 'delivery'), pickup: tripFormOf(loose, 'pickup') };
 	const times = settleTrips(trips, basis);
-	const schema = invalid(error);
-	return 'ok' in times ? fieldsRefusal({ ...times.errors, ...schema.errors }) : schema;
+	const schemaRefusal = invalid(error);
+	return 'ok' in times
+		? fieldsRefusal({ ...times.errors, ...schemaRefusal.errors })
+		: schemaRefusal;
 }
 
 async function resolveTrips(
@@ -923,12 +929,12 @@ export async function updateOrder(
 	requireRole(actor, POLICIES.orders);
 	const prepare = (order: OrderInput, edited: EditedOrder) =>
 		prepareEdit(db, actor, { order, edited });
-	const invalid = (error: z.ZodError, { document }: EditedOrder) =>
+	const refuseUnparsed = (error: z.ZodError, { document }: EditedOrder) =>
 		invalidEdit(error, { input, actor, document });
 	return orders.update(db, {
 		input,
 		actor,
-		edit: { inputSchema: orderInputSchema, invalid, prepare }
+		edit: { inputSchema: orderInputSchema, invalid: refuseUnparsed, prepare }
 	});
 }
 

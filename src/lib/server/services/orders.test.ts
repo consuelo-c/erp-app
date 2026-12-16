@@ -1017,6 +1017,53 @@ test('a form with blank fields keeps the missing and not-editable refusals', asy
 	});
 });
 
+test('a form with blank fields keeps the missing and unconvertible quote refusals', async () => {
+	const blank = { ...order1043, ...tripsAt(null, null), ...BLANKS };
+	expect(await convertQuote(db, { quote: 9999, order: blank }, SALES)).toMatchObject({
+		ok: false,
+		errors: {}
+	});
+	const quote = await fixture.quote();
+	await convertQuote(db, { quote, order: order1043, force: true }, SALES);
+	expect(await convertQuote(db, { quote, order: blank }, SALES)).toMatchObject({
+		ok: false,
+		errors: {}
+	});
+});
+
+describe.each(Object.entries(FORM_SAVERS))('a malformed form on %s', (_, save) => {
+	const malformed = [
+		['a null trip', () => ({ delivery_attributes: null, pickup_attributes: null })],
+		[
+			'a non-string time',
+			() => ({
+				delivery_attributes: { ...order1043.delivery_attributes, time: 8 },
+				pickup_attributes: { ...order1043.pickup_attributes, time: { at: '8' } }
+			})
+		],
+		['a non-string date', () => ({ delivery_date: 5, pickup_date: ['2026-08-10'] })],
+		['a string for the trips', () => ({ delivery_attributes: 'x', pickup_attributes: 'y' })]
+	] as const;
+
+	test.each(malformed)('%s comes back as a refusal', async (_, fields) => {
+		expect(await save(SALES, fields())).toMatchObject({ ok: false });
+	});
+
+	test('missing trip attributes come back as a refusal', async () => {
+		const missing = { delivery_attributes: undefined, pickup_attributes: undefined };
+		expect(await save(SALES, missing)).toMatchObject({ ok: false });
+	});
+});
+
+test('a form that is null or not an object comes back as a refusal', async () => {
+	const quote = await fixture.quote();
+	for (const form of [null, 'text', 7, []]) {
+		expect(await convertQuote(db, { quote, order: form }, SALES)).toMatchObject({ ok: false });
+		expect(await updateOrder(db, form, SALES)).toMatchObject({ ok: false });
+		expect(await createExtension(db, form, SALES)).toMatchObject({ ok: false });
+	}
+});
+
 test('a locked trip keeps its time for every role, as before', async () => {
 	const id = await create({ status: 'COMPLETED' });
 	expect(await saveAs(SALES, id, tripsAt('08:00', '14:00'))).toMatchObject({ ok: false });
