@@ -170,6 +170,7 @@ export const PUNCH_LABELS: Record<Punch, string> = {
 export const SETTING_MODULE_LABELS = {
 	COMPANY: 'Empresa',
 	QUOTES: 'Cotizaciones',
+	RECEIVABLES: 'Cuentas de cobro',
 	PAYROLL: 'Nómina'
 };
 

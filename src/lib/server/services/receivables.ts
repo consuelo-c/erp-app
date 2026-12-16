@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { getTodaysDate } from '$lib/datetime';
+import { getLastOpenDay, isInAccounting } from '$lib/receivable-freeze';
 import { formatPesos } from '$lib/format';
 import { parsePesos } from '$lib/payroll';
 import { POLICIES } from '$lib/roles';
@@ -52,7 +53,7 @@ type EligibleOrder = {
 	order_total: number;
 };
 
-type ReceivableRow = { id: number; client_id: number; attributes: string };
+type ReceivableRow = { id: number; client_id: number; issue_date: string; attributes: string };
 
 const NOT_FOUND: Refusal = messageRefusal('Esa cuenta de cobro no existe.');
 
@@ -182,9 +183,20 @@ export async function issueReceivable(
 	return { ok: true, id: results[0].meta.last_row_id };
 }
 
+async function readLastOpenDay(db: D1Database, issueDate: string): Promise<string> {
+	const { RECEIVABLES_FREEZE_DAY: freezeDay } = await readSettings(db, ['RECEIVABLES_FREEZE_DAY']);
+	return getLastOpenDay(issueDate, freezeDay);
+}
+
+function accountingRefusal(id: number, lastOpenDay: string): Refusal | null {
+	return isInAccounting(lastOpenDay)
+		? messageRefusal(`La cuenta de cobro Nº ${id} ya está en contabilidad`)
+		: null;
+}
+
 async function findRow(db: D1Database, id: number): Promise<ReceivableRow | null> {
 	const row = await db
-		.prepare('select id, client_id, attributes from receivables where id = ?')
+		.prepare('select id, client_id, issue_date, attributes from receivables where id = ?')
 		.bind(id)
 		.first<ReceivableRow>();
 	if (null !== row) {
@@ -271,6 +283,10 @@ export async function updateReceivable(
 	const eligible = await findEligibleOrders(db, { clientId: row.client_id, receivableId: id });
 	if (!isEveryOrderEligible(orderIds, eligible, id)) {
 		return NOT_ELIGIBLE;
+	}
+	const frozen = accountingRefusal(id, await readLastOpenDay(db, row.issue_date));
+	if (null !== frozen) {
+		return frozen;
 	}
 	const edit = planEdit(row, { orderIds, paymentTerms, eligible });
 	const statements = editStatements(db, actor, edit);
@@ -391,7 +407,9 @@ export type ReceivableDetail = {
 	paid: number;
 	balance: number;
 	isVoid: boolean;
-	allows: { payment: string | null };
+	/** The last date the cuenta can change; the day after, it is in accounting. */
+	lastOpenDay: string;
+	allows: { payment: string | null; edit: string | null };
 };
 
 type ClientRow = {
@@ -463,7 +481,9 @@ function toClient(row: ClientRow): ReceivableClient {
 	};
 }
 
-function toDetail(row: DetailRow): Omit<ReceivableDetail, 'orders' | 'payments' | 'allows'> {
+function toDetail(
+	row: DetailRow
+): Omit<ReceivableDetail, 'orders' | 'payments' | 'allows' | 'lastOpenDay'> {
 	const attributes = receivableAttributesSchema.parse(JSON.parse(row.attributes));
 	return {
 		id: row.id,
@@ -487,17 +507,24 @@ export async function getReceivableDetail(
 	if (!parsedId.success) {
 		return null;
 	}
-	const [row, orders, payments, shares] = await Promise.all([
+	const [row, orders, payments, shares, settings] = await Promise.all([
 		findDetailRow(db, parsedId.data),
 		findOrders(db, parsedId.data),
 		findPayments(db, parsedId.data),
-		findShares(db, parsedId.data)
+		findShares(db, parsedId.data),
+		readSettings(db, ['RECEIVABLES_FREEZE_DAY'])
 	]);
 	if (null === row) {
 		return null;
 	}
-	const allows = { payment: settlementRefusal(shares) };
-	return { ...toDetail(row), orders, payments, allows };
+	const lastOpenDay = getLastOpenDay(row.issue_date, settings.RECEIVABLES_FREEZE_DAY);
+	const allows = {
+		payment: settlementRefusal(shares),
+		edit: isInAccounting(lastOpenDay)
+			? `La cuenta de cobro Nº ${row.id} ya está en contabilidad`
+			: null
+	};
+	return { ...toDetail(row), orders, payments, lastOpenDay, allows };
 }
 
 export type PrintedOrder = {

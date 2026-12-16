@@ -3,15 +3,25 @@ import { resolve } from '$app/paths';
 import { POLICIES } from '$lib/roles';
 import { requireRole } from '$lib/server/actor';
 import { getDb } from '$lib/server/platform';
-import { getReceivableEditForm, updateReceivable } from '$lib/server/services/receivables';
+import {
+	getReceivableDetail,
+	getReceivableEditForm,
+	updateReceivable
+} from '$lib/server/services/receivables';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, platform }) => {
 	requireRole(locals.user, POLICIES.receivables);
 	const db = getDb(platform);
-	const receivable = await getReceivableEditForm(db, params.id, locals.user);
-	if (null === receivable) {
+	const [receivable, detail] = await Promise.all([
+		getReceivableEditForm(db, params.id, locals.user),
+		getReceivableDetail(db, params.id, locals.user)
+	]);
+	if (null === receivable || null === detail) {
 		error(404, 'Esa cuenta de cobro no existe');
+	}
+	if (null !== detail.allows.edit) {
+		redirect(303, resolve('/(app)/cuentas-de-cobro/[id]', { id: String(detail.id) }));
 	}
 	return { receivable };
 };

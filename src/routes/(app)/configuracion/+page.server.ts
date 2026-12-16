@@ -6,7 +6,7 @@ import { getSystemSettings, updateSystemSettings } from '$lib/server/services/se
 import type { SettingModule } from '$lib/settings';
 import type { Actions, PageServerLoad } from './$types';
 
-const MODULES: SettingModule[] = ['COMPANY', 'QUOTES'];
+const MODULES: SettingModule[] = ['COMPANY', 'QUOTES', 'RECEIVABLES'];
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
 	requireRole(locals.user, POLICIES.settings);
