@@ -1293,6 +1293,16 @@ test('a cuenta issued on 1 November saves on 10 December, for every role, and is
 	expect(readReceivable(id)?.attributes).toContain('sales');
 });
 
+test("a stale form on a frozen cuenta reads that it is in contabilidad, not that an order can't join", async () => {
+	const id = await issued([ORDER_A]);
+	const cancelled = await orderFor({ status: 'CANCELLED' });
+	vi.setSystemTime(FROZEN_FIRST_DAY);
+	expect(await edit(id, [ORDER_A, cancelled])).toMatchObject({
+		ok: false,
+		message: `La cuenta de cobro Nº ${id} ya está en contabilidad`
+	});
+});
+
 test("changing the setting moves a cuenta's freeze, in either direction", async () => {
 	const id = await issued([ORDER_A]);
 	vi.setSystemTime(FROZEN_FIRST_DAY);

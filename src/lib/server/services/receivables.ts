@@ -278,13 +278,13 @@ export async function updateReceivable(
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	const eligible = await findEligibleOrders(db, { clientId: row.client_id, receivableId: id });
-	if (!isEveryOrderEligible(orderIds, eligible, id)) {
-		return NOT_ELIGIBLE;
-	}
 	const frozen = accountingRefusal(id, await readLastOpenDay(db, row.issue_date));
 	if (null !== frozen) {
 		return frozen;
+	}
+	const eligible = await findEligibleOrders(db, { clientId: row.client_id, receivableId: id });
+	if (!isEveryOrderEligible(orderIds, eligible, id)) {
+		return NOT_ELIGIBLE;
 	}
 	const edit = planEdit(row, { orderIds, paymentTerms, eligible });
 	const statements = editStatements(db, actor, edit);
