@@ -10,3 +10,7 @@ export function getLastOpenDay(issueDate: string, freezeDay: number): string {
 export function isInAccounting(lastOpenDay: string): boolean {
 	return getTodaysDate() > lastOpenDay;
 }
+
+export function accountingMessage(receivableId: number): string {
+	return `La cuenta de cobro Nº ${receivableId} ya está en contabilidad`;
+}

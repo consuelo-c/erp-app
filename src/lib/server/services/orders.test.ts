@@ -669,7 +669,7 @@ test("the order form's billing: the cuenta's number, and whether it bills other 
 	const alone = await create();
 	expect(await getOrderBilling(db, await read(alone), SALES)).toBeNull();
 	const [id, receivableId] = await billed();
-	expect(await getOrderBilling(db, await read(id), SALES)).toEqual({
+	expect(await getOrderBilling(db, await read(id), SALES)).toMatchObject({
 		receivableId,
 		clientId: LUZ_MARINA,
 		hasOtherOrders: false
@@ -4086,4 +4086,199 @@ test('the form options say which roles can specify an exact time in Despachos', 
 	] as const) {
 		expect(await getOrderFormOptions(db, actor)).toMatchObject({ canSpecifyExactTime });
 	}
+});
+
+const ISSUED_ON = new Date('2026-12-05T15:00:00Z');
+const LAST_OPEN_DAY = new Date('2027-01-10T22:00:00Z');
+const FIRST_FROZEN_DAY = new Date('2027-01-11T05:00:00Z');
+
+async function billedIssuedOnDecember5(
+	status: OrderStatus = 'CONFIRMED'
+): Promise<[number, number]> {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+	vi.setSystemTime(ISSUED_ON);
+	return billed(status);
+}
+
+const billedChanges: [string, () => object][] = [
+	['client_id', () => ({ ...jorgeAsClient() })],
+	[
+		'order_items.0.product_id',
+		() => ({
+			order_items: [...order1043.order_items].reverse()
+		})
+	],
+	[
+		'order_items.0.qty',
+		() => ({
+			order_items: [{ ...order1043.order_items[0], qty: 100 }, ...order1043.order_items.slice(1)]
+		})
+	],
+	[
+		'order_items.0.unit_price',
+		() => ({
+			order_items: [
+				{ ...order1043.order_items[0], unit_price: 2000 },
+				...order1043.order_items.slice(1)
+			]
+		})
+	],
+	['order_items', () => ({ order_items: [...order1043.order_items, aguardiente] })],
+	['discount_percent', () => ({ discount_percent: 20 })],
+	['transport_cost', () => ({ transport_cost: 1 })],
+	['rental_days', () => ({ rental_days: 3 })]
+];
+const changeOf = (field: string) => billedChanges.find(([name]) => field === name)![1]();
+
+describe.each(billedChanges.map(([field]) => field))(
+	'a cuenta issued on 5 December, its order changing %s',
+	(field) => {
+		test('saves on 10 January, the last open day', async () => {
+			const [id] = await billedIssuedOnDecember5();
+			vi.setSystemTime(LAST_OPEN_DAY);
+			const changed = { ...order1043, id, ...changeOf(field) };
+			expect(await updateOrder(db, changed, SALES)).toEqual({
+				ok: true,
+				id
+			});
+		});
+
+		test('is refused from 11 January for every role, the message on that field', async () => {
+			const [id, receivableId] = await billedIssuedOnDecember5();
+			vi.setSystemTime(FIRST_FROZEN_DAY);
+			const message = `La cuenta de cobro Nº ${receivableId} ya está en contabilidad`;
+			const before = orderRow(id);
+			for (const actor of [ADMIN, MANAGER, SALES]) {
+				const changed = { ...order1043, id, ...changeOf(field) };
+				expect(await updateOrder(db, changed, actor), actor.username).toMatchObject({
+					ok: false,
+					message,
+					errors: { [field]: message }
+				});
+			}
+			expect(orderRow(id)).toEqual(before);
+		});
+	}
+);
+
+test('a frozen order still saves its dates, addresses, observations, deposit and typed name, its billed columns identical', async () => {
+	const [id] = await billedIssuedOnDecember5();
+	vi.setSystemTime(FIRST_FROZEN_DAY);
+	const before = await read(id);
+	const typed = {
+		event_date: '2026-08-20',
+		delivery_date: '2026-08-19',
+		pickup_date: '2026-08-21',
+		client_name: 'Luz M. Restrepo',
+		observations: 'Portón blanco',
+		deposit_amount: 50000,
+		delivery_attributes: { ...order1043.delivery_attributes, address_1: 'Carrera 70 # 1-1' },
+		pickup_attributes: { ...order1043.pickup_attributes, address_1: 'Carrera 70 # 1-1' }
+	};
+	expect(await updateOrder(db, { ...order1043, id, ...typed }, MANAGER)).toEqual({ ok: true, id });
+	const after = await read(id);
+	expect(after).toMatchObject({
+		eventDate: '2026-08-20',
+		deliveryDate: '2026-08-19',
+		pickupDate: '2026-08-21',
+		observations: 'Portón blanco',
+		depositAmount: 50000,
+		client: { name: 'Luz M. Restrepo' },
+		delivery: { address_1: 'Carrera 70 # 1-1' }
+	});
+	const billedColumns = (order: typeof before) => [
+		order.clientId,
+		order.items,
+		order.itemsTotal,
+		order.rentalDays,
+		order.discount,
+		order.discountPercent,
+		order.transportCost,
+		order.orderTotal
+	];
+	expect(billedColumns(after)).toEqual(billedColumns(before));
+	expect(Object.keys(orderEvents().at(-1)!.after)).not.toEqual(
+		expect.arrayContaining(['order_items'])
+	);
+});
+
+test("a frozen order's notes, status, extension, incident and payments still work", async () => {
+	const [id, receivableId] = await billedIssuedOnDecember5('DELIVERED');
+	vi.setSystemTime(FIRST_FROZEN_DAY);
+	expect(
+		await addNote(db, { subject: 'ORDER', id, text: 'Llamó el cliente' }, SALES)
+	).toMatchObject({
+		ok: true
+	});
+	expect(await reportLost(id)).toMatchObject({ ok: true });
+	await recordPayment(id, { amount: '$100.000' });
+	expect((await money(id)).paid).toBe(100000);
+	expect(await extend(id)).toMatchObject({ ok: true });
+	expect(await advanceOrder(db, { id, status: 'OUT_FOR_PICKUP' }, ADMIN)).toEqual({ ok: true, id });
+	expect(receivableClient(receivableId)).toBe(LUZ_MARINA);
+});
+
+test('the freeze refusal comes before «Retire el pedido de la cuenta de cobro…»', async () => {
+	const other = await create();
+	vi.useFakeTimers({ toFake: ['Date'] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+	vi.setSystemTime(ISSUED_ON);
+	const issued = await issueReceivable(
+		db,
+		{ orders: [await create(), other], payment_terms: 'Contado' },
+		SALES
+	);
+	if (!issued.ok) {
+		throw new Error(issued.message);
+	}
+	const { id: receivableId } = issued;
+	const id = Number(
+		database.prepare('select id from orders where receivable_id = ? order by id').get(receivableId)
+			?.id
+	);
+	vi.setSystemTime(FIRST_FROZEN_DAY);
+	expect(await updateOrder(db, { ...order1043, id, ...jorgeAsClient() }, SALES)).toMatchObject({
+		ok: false,
+		message: `La cuenta de cobro Nº ${receivableId} ya está en contabilidad`,
+		errors: { client_id: `La cuenta de cobro Nº ${receivableId} ya está en contabilidad` }
+	});
+});
+
+test('an order on no cuenta reads neither receivables nor settings when it saves', async () => {
+	const id = await create();
+	const statements: string[] = [];
+	const prepare = db.prepare;
+	db.prepare = (sql: string) => {
+		statements.push(sql);
+		return prepare.call(db, sql);
+	};
+	onTestFinished(() => {
+		db.prepare = prepare;
+	});
+	expect(await updateOrder(db, { ...order1043, id, rental_days: 3 }, SALES)).toEqual({
+		ok: true,
+		id
+	});
+	expect(statements.filter((sql) => /receivables|from settings/.test(sql))).toEqual([]);
+});
+
+test("the order form's billing carries the issue date and the freeze", async () => {
+	const [id, receivableId] = await billedIssuedOnDecember5();
+	const billingOf = async () => getOrderBilling(db, await read(id), SALES);
+	vi.setSystemTime(LAST_OPEN_DAY);
+	expect(await billingOf()).toEqual({
+		receivableId,
+		clientId: LUZ_MARINA,
+		hasOtherOrders: false,
+		issueDate: '2026-12-05',
+		lastOpenDay: '2027-01-10',
+		isInAccounting: false
+	});
+	vi.setSystemTime(FIRST_FROZEN_DAY);
+	expect(await billingOf()).toMatchObject({ isInAccounting: true });
 });

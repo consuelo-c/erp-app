@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { hashPassword, PASSWORD_ITERATIONS } from '../password';
 import { logIn } from '../services/auth';
 import { correctIncident, reportIncident, reverseIncident } from '../services/incidents';
@@ -939,6 +939,51 @@ test("a peso discount's first percentage reads from its pesos, on an order and a
 	const quoteEdit = { quote: 1, event: await editedEventId(db, 'QUOTE') };
 	const datedNow = { label: 'Fecha del evento', change: 'Sin fecha → 12 dic 2026' };
 	expect(await getQuoteChange(db, quoteEdit, SALES)).toEqual([datedNow, ...percentFromPesos]);
+});
+
+test('a frozen order with a peso discount keeps its discount and total when it saves, read back through the service', async () => {
+	const db = migratedPesoDiscounts();
+	vi.useFakeTimers({ toFake: ['Date'] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+	vi.setSystemTime(new Date('2026-08-20T15:00:00Z'));
+	expect(await issueReceivable(db, { orders: [1], payment_terms: 'Contado' }, SALES)).toMatchObject(
+		{
+			ok: true
+		}
+	);
+	vi.setSystemTime(new Date('2026-09-11T05:00:00Z'));
+	const trip = (method: string) => ({ method, time: '08:00', address_1: 'Calle 10' });
+	const order = {
+		id: 1,
+		client_id: 1,
+		client_name: 'Luz Marina Restrepo',
+		client_phone: '310 442 8890',
+		event_date: '2026-08-15',
+		delivery_date: '2026-08-14',
+		pickup_date: '2026-08-16',
+		rental_days: 1,
+		delivery_attributes: trip('COMPANY_DELIVERY'),
+		pickup_attributes: trip('COMPANY_PICKUP'),
+		order_items: [{ product_id: 1, qty: 172, unit_price: 2500 }],
+		discount_percent: 12,
+		transport_cost: 0,
+		deposit_amount: 0,
+		observations: 'Portería 3'
+	};
+	expect(await updateOrder(db, { ...order, discount_percent: 20 }, MANAGER)).toMatchObject({
+		ok: false,
+		errors: { discount_percent: 'La cuenta de cobro Nº 1 ya está en contabilidad' }
+	});
+	expect(await updateOrder(db, order, MANAGER)).toEqual({ ok: true, id: 1 });
+	expect(await getOrder(db, 1, SALES)).toMatchObject({
+		discount: 50000,
+		discountPercent: null,
+		itemsTotal: 430000,
+		orderTotal: 380000,
+		observations: 'Portería 3'
+	});
 });
 
 test('a past edit of the peso discount still reads', async () => {

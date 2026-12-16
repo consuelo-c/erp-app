@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { TRANSPORTER } from '$lib/contact-labels';
 import { addDays } from '$lib/datetime';
 import { orderPaymentTarget, paymentOffer } from '$lib/payment-offer';
+import { accountingMessage, getLastOpenDay, isInAccounting } from '$lib/receivable-freeze';
 import {
 	clientLockedMessage,
 	finishedRefusal,
@@ -14,7 +15,8 @@ import {
 	isLegalTransition,
 	isOtherProduct,
 	OPERATIONAL_STATUSES,
-	RETAINED_FROM_DEPOSIT
+	RETAINED_FROM_DEPOSIT,
+	roundedDiscountPercent
 } from '$lib/orders';
 import { ORDER_STATUS_LABELS } from '$lib/labels';
 import { transportedByOf } from '$lib/quotes';
@@ -664,7 +666,14 @@ function allowsFor(actor: Actor, order: OrderDetailParts): OrderAllows {
 	};
 }
 
-export type Billing = { receivableId: number; clientId: number; hasOtherOrders: boolean };
+export type Billing = {
+	receivableId: number;
+	clientId: number;
+	hasOtherOrders: boolean;
+	issueDate: string;
+	lastOpenDay: string;
+	isInAccounting: boolean;
+};
 
 async function findBilling(
 	db: D1Database,
@@ -673,15 +682,28 @@ async function findBilling(
 	if (null === receivableId) {
 		return null;
 	}
-	const row = await db
-		.prepare(
-			`select client_id as clientId, exists (select 1 from orders
-			where receivable_id = receivables.id and id <> ?) as hasOtherOrders
-			from receivables where id = ?`
-		)
-		.bind(id, receivableId)
-		.first<{ clientId: number; hasOtherOrders: number }>();
-	return null === row ? null : { receivableId, ...row, hasOtherOrders: 1 === row.hasOtherOrders };
+	const [row, settings] = await Promise.all([
+		db
+			.prepare(
+				`select client_id as clientId, issue_date as issueDate, exists (select 1 from orders
+				where receivable_id = receivables.id and id <> ?) as hasOtherOrders
+				from receivables where id = ?`
+			)
+			.bind(id, receivableId)
+			.first<{ clientId: number; issueDate: string; hasOtherOrders: number }>(),
+		readSettings(db, ['RECEIVABLES_FREEZE_DAY'])
+	]);
+	if (null === row) {
+		return null;
+	}
+	const lastOpenDay = getLastOpenDay(row.issueDate, settings.RECEIVABLES_FREEZE_DAY);
+	return {
+		receivableId,
+		...row,
+		hasOtherOrders: 1 === row.hasOtherOrders,
+		lastOpenDay,
+		isInAccounting: isInAccounting(lastOpenDay)
+	};
 }
 
 export async function getOrderBilling(
@@ -712,18 +734,118 @@ function billingStatements(
 	return auditedUpdate(db, { ...write, changes: { client_id: edit.values.client_id ?? null } });
 }
 
-async function clientChangeBilling(
-	db: D1Database,
-	row: OrderRow,
-	clientId: number | null
-): Promise<Billing | Refusal | null> {
-	const billing = clientId === row.client_id ? null : await findBilling(db, row);
-	return billing?.hasOtherOrders
+function clientChangeRefusal(
+	billing: Billing | null,
+	{ row, order }: { row: OrderRow; order: OrderInput }
+): Refusal | null {
+	return null !== billing && billing.hasOtherOrders && order.client_id !== row.client_id
 		? refusal('client_id', clientLockedMessage(billing.receivableId))
-		: billing;
+		: null;
+}
+
+function changedLines(posted: LineInput[], saved: OrderItem[]): string[] {
+	if (posted.length !== saved.length) {
+		return ['order_items'];
+	}
+	return posted.flatMap((line, index) => {
+		const item = saved[index];
+		const field = (name: string) => `order_items.${index}.${name}`;
+		if (line.product_id !== item.product_id) {
+			return [field('product_id')];
+		}
+		const changed: string[] = [];
+		if (isOtherProduct(line) && line.name !== item.name) {
+			changed.push(field('name'));
+		}
+		if (line.qty !== item.qty) {
+			changed.push(field('qty'));
+		}
+		if (line.unit_price !== item.unit_price) {
+			changed.push(field('unit_price'));
+		}
+		return changed;
+	});
+}
+
+function shownDiscountPercent(saved: Order): number {
+	const itemsTotal = saved.items.reduce((sum, item) => sum + item.line_total, 0);
+	return saved.discountPercent ?? roundedDiscountPercent(saved.discount, itemsTotal);
+}
+
+function changedBilledFields(order: OrderInput, saved: Order): string[] {
+	const changed = changedLines(order.order_items, saved.items);
+	const scalars = [
+		['client_id', order.client_id, saved.clientId],
+		['rental_days', order.rental_days, saved.rentalDays],
+		['transport_cost', order.transport_cost, saved.transportCost],
+		['discount_percent', order.discount_percent, shownDiscountPercent(saved)]
+	] as const;
+	return [
+		...scalars.filter(([, posted, kept]) => posted !== kept).map(([name]) => name),
+		...changed
+	];
+}
+
+function accountingRefusal(billing: Billing, fields: string[]): Refusal {
+	const message = accountingMessage(billing.receivableId);
+	return {
+		ok: false,
+		message,
+		errors: Object.fromEntries(fields.map((field) => [field, message]))
+	};
+}
+
+function keepBilled(resolved: ResolvedOrder, { row, document }: EditedOrder): ResolvedOrder {
+	const attributes = orderAttributesSchema.parse(JSON.parse(resolved.columns.attributes));
+	const kept = {
+		...attributes,
+		discount_percent: document.discountPercent ?? undefined,
+		discount: 0 === document.discount ? undefined : document.discount
+	};
+	const billed = {
+		client_id: row.client_id,
+		order_items: row.order_items,
+		rental_days: row.rental_days,
+		items_total: row.items_total,
+		transport_cost: row.transport_cost,
+		order_total: row.order_total,
+		attributes: JSON.stringify(orderAttributesSchema.parse(kept))
+	};
+	return { ...resolved, columns: { ...resolved.columns, ...billed } };
 }
 
 type EditedOrder = { row: OrderRow; document: Order };
+
+function withBillingFollowUps(
+	db: D1Database,
+	actor: Actor,
+	{
+		resolved,
+		billing,
+		changesClient
+	}: {
+		resolved: ResolvedOrder;
+		billing: Billing | null;
+		changesClient: boolean;
+	}
+) {
+	if (null === billing || !changesClient) {
+		return resolved;
+	}
+	const followUps = (edit: ClientWrite) => billingStatements(db, actor, { billing, edit });
+	return { ...resolved, followUps };
+}
+
+function frozenRefusal(
+	billing: Billing | null,
+	{ order, current }: { order: OrderInput; current: Order }
+): Refusal | null {
+	if (null === billing || !billing.isInAccounting) {
+		return null;
+	}
+	const changed = changedBilledFields(order, current);
+	return 0 < changed.length ? accountingRefusal(billing, changed) : null;
+}
 
 async function prepareEdit(
 	db: D1Database,
@@ -735,17 +857,20 @@ async function prepareEdit(
 	if (null !== notEditable) {
 		return messageRefusal(notEditable);
 	}
-	const billing = await clientChangeBilling(db, row, order.client_id);
-	if (null !== billing && 'ok' in billing) {
-		return billing;
+	const billing = await findBilling(db, row);
+	const changesClient = order.client_id !== row.client_id;
+	const refused =
+		frozenRefusal(billing, { order, current }) ?? clientChangeRefusal(billing, { row, order });
+	if (null !== refused) {
+		return refused;
 	}
 	const time = { actor, before: current };
 	const resolved = await resolveColumns(db, order, { current, frozenItems: current.items, time });
-	if ('ok' in resolved || null === billing) {
+	if ('ok' in resolved) {
 		return resolved;
 	}
-	const followUps = (edit: ClientWrite) => billingStatements(db, actor, { billing, edit });
-	return { ...resolved, followUps };
+	const kept = billing?.isInAccounting ? keepBilled(resolved, edited) : resolved;
+	return withBillingFollowUps(db, actor, { resolved: kept, billing, changesClient });
 }
 
 export async function updateOrder(
