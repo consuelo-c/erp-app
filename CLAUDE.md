@@ -25,7 +25,7 @@ SvelteKit app for Banquetes Consuelo C, a party rental business in Medellín, de
 
 ## When to read what
 
-- **Sessions** — every one is launched with `claude --permission-mode auto` (project settings can't turn it on; without it, `defaultMode` is `default` and a startup hook warns). Grilling asks with AskUserQuestion, one question per call, the recommended option first. The archive is read-only: the guard hook denies any write to a local `erp-planning` clone
+- **Sessions** — every one is launched with `caffeinate -i claude --permission-mode auto` (`caffeinate -i` keeps the Mac from idle sleep mid-run, but it still sleeps with its lid closed; project settings can't turn it on; without it, `defaultMode` is `default` and a startup hook warns). Grilling asks with AskUserQuestion, one question per call, the recommended option first. The archive is read-only: the guard hook denies any write to a local `erp-planning` clone
 - **Building a phase** — the workflow in [Agent skills](#agent-skills): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement-spec`. Asked to build a phase any other way, suggest it
 - **Starting a ticket** — its spec (the parent issue) and the decisions on the phase map; extending a frozen phase's code, its `erp-planning:phase-NN/planning.md` (the phase found through its `Phase NN` milestone), after the code
 - **Building a screen** — only the canvas pages (`project/<page>`, read with the Artifact tool) of the screens its issue names; ask before reading another of the same phase (in an `/implement-spec` run, build without it and say so)
@@ -73,6 +73,8 @@ Where things live and which helper to reuse. What a screen or service does is re
 
 Per phase: `/wayfinder` (the phase map and its decisions, canvas included) → `/to-spec` (the spec issue) → `/to-tickets` (its tickets) → `/implement-spec` (AFK) → the developer merges. One-off work: `/triage` → `/implement`.
 
+- **Ticket size.** Tickets that touch the same screen or service, and only make sense together, are one ticket.
+
 ### Issue tracker
 
 GitHub Issues in `consuelo-c/erp-app`; phase specs and tickets hang from the phase map. See `docs/agents/issue-tracker.md`.
@@ -91,6 +93,7 @@ These override the skill's defaults:
 
 - **Sequential, in this tree.** One ticket at a time, each in a fresh implementer subagent using `/tdd`, working in this tree on the integration branch: no worktrees, no merger subagents.
 - **Gaps.** A ticket that hits a gap, ambiguity or contradiction in the planning stops without committing, posts the question as a comment on the spec issue, and sends a push notification; it and the tickets it blocks wait, the rest go on. The developer's answer is recorded on the spec issue.
+- **Checks.** Each ticket runs the full `npm run test` and `npm run typecheck` before its commit; the pre-commit hook lints its files. The full `npm run lint` and the browser checks run once, after the last ticket and before `/code-review`'s fixes; each ticket lists the screens it leaves for that pass.
 - **Finishing.** After `/code-review` and its fixes, the PR body is written with `/pr`, closing the spec and every ticket; push, open the PR, and watch CI until it's green. The developer merges.
 
 ## Hard rules

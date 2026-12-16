@@ -464,10 +464,10 @@ Every session runs in this repository with Claude Code, using [Matt Pocock's ski
 Every session runs in auto mode; project settings can't turn it on, so it goes on the command line:
 
 ```sh
-claude --permission-mode auto
+caffeinate -i claude --permission-mode auto
 ```
 
-A shell alias for each saves the typing. A session started without the flag runs in `default` mode, asking before anything outside the allow list, and a startup hook reminds you to restart.
+`caffeinate -i` keeps the Mac from idle sleep during a long run; it still sleeps if its lid is closed. A shell alias saves the typing. A session started without the flag runs in `default` mode, asking before anything outside the allow list, and a startup hook reminds you to restart.
 
 ### A phase (milestone)
 
