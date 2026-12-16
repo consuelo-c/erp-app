@@ -3,6 +3,7 @@ import type { Role } from '$lib/roles';
 import { ORDER_STATUSES, type OrderStatus } from '$lib/server/services/orders';
 import {
 	calculateOrderTotals,
+	changesCancellation,
 	findEventDateWarnings,
 	followEventDate,
 	isCancelledOnItsWay,
@@ -540,4 +541,12 @@ test('the default delivery inside a season is unchanged, and a typed pickup is u
 		deliveryDate: '2026-12-30',
 		pickupDate: '2027-01-02'
 	});
+});
+
+test('a correction changes the cancellation only into or out of «Cancelado»', () => {
+	expect(changesCancellation('CONFIRMED', 'CANCELLED')).toBe(true);
+	expect(changesCancellation('CANCELLED', 'CONFIRMED')).toBe(true);
+	expect(changesCancellation('CONFIRMED', 'DELIVERED')).toBe(false);
+	expect(changesCancellation('CONFIRMED', '')).toBe(false);
+	expect(changesCancellation('CANCELLED', '')).toBe(true);
 });

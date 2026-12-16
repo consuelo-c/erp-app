@@ -244,6 +244,7 @@
 		message={form?.correctMessage}
 		productsMessage={form?.productsMessage}
 		extensions={order.extensions}
+		accountantNotice={data.accountantNotice}
 	/>
 {/if}
 
@@ -253,6 +254,9 @@
 		title="Cancelar pedido #{order.id}"
 		body="El pedido queda cancelado y solo de lectura; se pueden seguir registrando pagos. Para reservarlo otra vez, «Cotizar de nuevo»."
 	>
+		{#if null !== data.accountantNotice}
+			<Notice tone="warning">{data.accountantNotice}</Notice>
+		{/if}
 		<form
 			id="cancel"
 			method="POST"
