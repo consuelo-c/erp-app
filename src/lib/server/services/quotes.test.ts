@@ -8,6 +8,7 @@ import { messageRefusal } from '../result';
 import { addNote } from './notes';
 import { cancelOrder, convertQuote, getOrder } from './orders';
 import {
+	cancelQuote,
 	createQuote,
 	getConvertibleQuote,
 	getQuoteConversion,
@@ -1082,15 +1083,30 @@ test("WAREHOUSE and DRIVER get a 403 asking for the quote form's availability", 
 
 const NOT_EDITABLE = 'Esta cotización ya se convirtió en pedido: no se puede editar.';
 const converted = (id: number) => `La cotización #${id} ya se convirtió en pedido.`;
+const cancelled = (id: number) =>
+	`La cotización #${id} está cancelada: no se puede convertir en pedido.`;
+const NOT_EDITABLE_CANCELLED = 'Esta cotización está cancelada: no se puede editar.';
+const cannotCancel = (state: StateName, id: number) =>
+	({
+		VALID: null,
+		EXPIRED: `La cotización #${id} está vencida: no se puede cancelar.`,
+		CONVERTED: `La cotización #${id} ya se convirtió en pedido: no se puede cancelar.`,
+		CANCELLED: `La cotización #${id} ya está cancelada.`
+	})[state];
 const expired = (id: number) =>
 	`La cotización #${id} está vencida: edítala con una nueva fecha de vigencia para convertirla.`;
 
-async function quotesIn(state: 'VALID' | 'EXPIRED' | 'CONVERTED', count = 1): Promise<number[]> {
+type StateName = 'VALID' | 'EXPIRED' | 'CONVERTED' | 'CANCELLED';
+
+async function quotesIn(state: StateName, count = 1): Promise<number[]> {
 	const ids: number[] = [];
 	for (let i = 0; i < count; i++) {
 		const id = await fixture.quote(quote1043);
 		if ('CONVERTED' === state) {
 			await convert(id);
+		}
+		if ('CANCELLED' === state) {
+			await cancelQuote(db, { id }, SALES);
 		}
 		ids.push(id);
 	}
@@ -1113,10 +1129,35 @@ test('the convertible read returns the quote, or why it can’t be converted', a
 	expect(await getConvertibleQuote(db, old, SALES)).toEqual(messageRefusal(expired(old)));
 });
 
-const QUOTE_ALLOWS: ['VALID' | 'EXPIRED' | 'CONVERTED', (id: number) => QuoteAllows][] = [
-	['VALID', () => ({ edit: null, convert: null, clientLink: null })],
-	['EXPIRED', (id) => ({ edit: null, convert: expired(id), clientLink: null })],
-	['CONVERTED', (id) => ({ edit: NOT_EDITABLE, convert: converted(id), clientLink: null })]
+const QUOTE_ALLOWS: [StateName, (id: number) => QuoteAllows][] = [
+	['VALID', () => ({ edit: null, convert: null, cancel: null, clientLink: null })],
+	[
+		'EXPIRED',
+		(id) => ({
+			edit: null,
+			convert: expired(id),
+			cancel: cannotCancel('EXPIRED', id),
+			clientLink: null
+		})
+	],
+	[
+		'CONVERTED',
+		(id) => ({
+			edit: NOT_EDITABLE,
+			convert: converted(id),
+			cancel: cannotCancel('CONVERTED', id),
+			clientLink: null
+		})
+	],
+	[
+		'CANCELLED',
+		(id) => ({
+			edit: NOT_EDITABLE_CANCELLED,
+			convert: cancelled(id),
+			cancel: cannotCancel('CANCELLED', id),
+			clientLink: null
+		})
+	]
 ];
 
 test.each(QUOTE_ALLOWS)(
@@ -1133,9 +1174,14 @@ test.each(QUOTE_ALLOWS)(
 test.each(QUOTE_ALLOWS)(
 	'on a %s quote the edit and the conversion agree with its allows',
 	async (state) => {
-		const [editedId, convertedId] = await quotesIn(state, 2);
+		const [editedId, convertedId, cancelledId] = await quotesIn(state, 3);
 		const { edit } = (await getQuoteDetail(db, editedId, SALES))!.allows;
 		const { convert } = (await getQuoteDetail(db, convertedId, SALES))!.allows;
+		const { cancel } = (await getQuoteDetail(db, cancelledId, SALES))!.allows;
+		const cancellation = await cancelQuote(db, { id: cancelledId }, SALES);
+		expect(cancellation).toMatchObject(
+			null === cancel ? { ok: true } : { ok: false, message: cancel }
+		);
 		const result = await updateQuote(db, { ...quote1043, id: editedId }, SALES);
 		expect(result).toMatchObject(null === edit ? { ok: true } : { ok: false, message: edit });
 		const conversion = await convertQuote(db, { quote: convertedId, order: orderInput() }, SALES);
@@ -1153,6 +1199,7 @@ test("a role a key doesn't hold reads that action refused", async () => {
 	expect((await getQuoteDetail(db, id, SALES))?.allows).toEqual({
 		edit: null,
 		convert: 'Tu rol no permite hacerlo',
+		cancel: null,
 		clientLink: null
 	});
 });
@@ -1200,4 +1247,72 @@ test('the quote form options carry the vacation seasons, and who may book in the
 			canBookVacationSeason: canBook
 		});
 	}
+});
+
+test.each([ADMIN, MANAGER, SALES])(
+	'%s cancels a valid quote, and the event says who',
+	async (actor) => {
+		const [id] = await quotesIn('VALID');
+		const before = await read(id);
+		expect(await cancelQuote(db, { id }, actor)).toEqual({ ok: true, id });
+		const after = await read(id);
+		expect(after).toMatchObject({
+			state: 'CANCELLED',
+			validUntil: before.validUntil,
+			orderId: null
+		});
+		const [, event] = quoteEvents();
+		expect(event).toEqual({
+			action: 'CANCELLED',
+			before: { cancelled_at: null },
+			after: { cancelled_at: expect.any(Number) }
+		});
+		const entries = await getQuoteTimeline(db, id, SALES);
+		expect(entries?.[0]).toMatchObject({ action: 'CANCELLED', actorUsername: actor.username });
+	}
+);
+
+test.each(['EXPIRED', 'CONVERTED', 'CANCELLED'] as const)(
+	'cancelling a %s quote is refused and writes nothing',
+	async (state) => {
+		const [id] = await quotesIn(state);
+		const events = quoteEvents().length;
+		expect(await cancelQuote(db, { id }, SALES)).toEqual(
+			messageRefusal(String(cannotCancel(state, id)))
+		);
+		expect(quoteEvents()).toHaveLength(events);
+	}
+);
+
+test('cancelling a quote that does not exist is refused', async () => {
+	expect(await cancelQuote(db, { id: 99 }, SALES)).toEqual(
+		messageRefusal('Esa cotización no existe')
+	);
+});
+
+test('WAREHOUSE and DRIVER get a 403 cancelling', async () => {
+	const [id] = await quotesIn('VALID');
+	for (const actor of [WAREHOUSE, DRIVER]) {
+		const refusal = await cancelQuote(db, { id }, actor).catch((caught: unknown) => caught);
+		expect(isHttpError(refusal, 403)).toBe(true);
+	}
+});
+
+test('a cancelled quote stays Cancelada after its validity passes, in the read and the list', async () => {
+	const [id] = await quotesIn('CANCELLED');
+	vi.setSystemTime(new Date('2027-03-01T15:00:00Z'));
+	expect((await read(id)).state).toBe('CANCELLED');
+	const page = await listQuotes(db, { from: '2026-01-01', to: '2027-12-31' }, SALES);
+	expect(page.quotes.find((row) => id === row.id)?.state).toBe('CANCELLED');
+});
+
+test('a cancelled quote keeps its notes, token and printout, and is quoted again at today prices', async () => {
+	const [id] = await quotesIn('VALID');
+	const token = await getQuotePublicToken(db, id, SALES);
+	await addNote(db, { subject: 'QUOTE', id, text: 'Pidió precio especial' }, SALES);
+	await cancelQuote(db, { id }, SALES);
+	expect(await getQuotePublicToken(db, id, SALES)).toBe(token);
+	expect((await getQuoteDetail(db, id, SALES))?.notes).toHaveLength(1);
+	expect((await getQuotePrintout(db, id, SALES))?.quote.id).toBe(id);
+	expect(await getQuoteDuplicate(db, id, SALES)).toMatchObject({ source: { kind: 'QUOTE', id } });
 });

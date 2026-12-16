@@ -1,19 +1,25 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { allowedAction } from '$lib/allows';
 	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
 	import Badge, { QUOTE_STATE_TONES } from '$lib/components/Badge.svelte';
+	import Button from '$lib/components/Button.svelte';
+	import FormBanner from '$lib/components/FormBanner.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import Notice from '$lib/components/Notice.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
 	import { formatLongDay, getInstantDate } from '$lib/datetime';
 	import { formatPesos } from '$lib/format';
 	import { discountLabel, sortLinesByName } from '$lib/orders';
+	import { createMessageErrors } from '$lib/form-errors.svelte';
 	import { QUOTE_STATE_LABELS, TRANSPORTED_BY_LABELS } from '$lib/labels';
 	import ClientObservations from '../../ClientObservations.svelte';
 	import NoteThread from '../../NoteThread.svelte';
 	import ReachLines from '../../ReachLines.svelte';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -21,7 +27,25 @@
 	const quote = $derived(data.quote);
 	const id = $derived(String(quote.id));
 
+	const cancel = createMessageErrors(null, 'cancelMessage', () => form?.cancelMessage);
+
 	let isAddNoteOpen = $state(false);
+	let isCancelOpen = $state(false);
+
+	function startCancel() {
+		cancel.reset();
+		isCancelOpen = true;
+	}
+
+	function closeOnSuccess(): SubmitFunction {
+		return () =>
+			async ({ result, update }) => {
+				if ('success' === result.type) {
+					isCancelOpen = false;
+				}
+				await update({ reset: false });
+			};
+	}
 
 	let copyNotice = $state<string | null>(null);
 	let copyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -75,6 +99,11 @@
 			},
 			quote.allows.convert
 		),
+		null === quote.allows.cancel && {
+			label: 'Cancelar cotización',
+			icon: 'ban',
+			onclick: startCancel
+		},
 		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
 	]);
 </script>
@@ -205,6 +234,30 @@
 		<p class="copy-notice" role="status">{copyNotice}</p>
 	{/if}
 </Screen>
+
+{#if null === quote.allows.cancel}
+	<Modal
+		bind:open={isCancelOpen}
+		title="Cancelar cotización #{quote.id}"
+		body="La cotización queda cancelada y no se puede reactivar. Para retomarla, «Cotizar de nuevo»."
+	>
+		<form
+			id="cancel"
+			method="POST"
+			action="?/cancelar"
+			novalidate
+			use:enhance={cancel.submit(closeOnSuccess())}
+		>
+			<FormBanner message={cancel.errors.banner} />
+		</form>
+		{#snippet actions()}
+			<Button type="button" variant="secondary" onclick={() => (isCancelOpen = false)}>
+				Volver
+			</Button>
+			<Button type="submit" form="cancel" size="md">Cancelar cotización</Button>
+		{/snippet}
+	</Modal>
+{/if}
 
 <style>
 	p {

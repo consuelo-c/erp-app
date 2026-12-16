@@ -141,7 +141,7 @@
 								{/if}
 							</td>
 							<td class="num edit">
-								{#if 'CONVERTED' !== quote.state}
+								{#if 'CONVERTED' !== quote.state && 'CANCELLED' !== quote.state}
 									<IconButton
 										icon="edit"
 										label="Editar cotización #{quote.id}"

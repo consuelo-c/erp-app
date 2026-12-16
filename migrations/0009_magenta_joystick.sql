@@ -1,0 +1,1 @@
+ALTER TABLE `quotes` ADD `cancelled_at` integer;

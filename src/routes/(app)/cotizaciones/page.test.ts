@@ -42,6 +42,13 @@ test('rows still show their state', () => {
 	expect(listOf([quote], THIS_WEEK)).toContain('Vencida');
 });
 
+test('a cancelled row shows Cancelada and no edit pencil, a valid one keeps it', () => {
+	const cancelled = listOf([{ ...quote, state: 'CANCELLED' }], THIS_WEEK);
+	expect(cancelled).toContain('Cancelada');
+	expect(cancelled).not.toContain('Editar cotización #1043');
+	expect(listOf([{ ...quote, state: 'VALID' }], THIS_WEEK)).toContain('Editar cotización #1043');
+});
+
 test('cleared dates are posted empty, and «Ver todas» clears them', () => {
 	expect(listOf([quote], NO_FILTERS)).toMatch(/name="desde"[^>]*value=""/);
 	expect(listOf([], THIS_WEEK)).toContain('href="/cotizaciones?desde=&amp;hasta="');

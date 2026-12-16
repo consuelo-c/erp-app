@@ -1,14 +1,21 @@
 import type { DeliveryMethod, ReturnMethod } from '$lib/server/services/orders';
 
-export const QUOTE_STATES = ['VALID', 'EXPIRED', 'CONVERTED'] as const;
+export const QUOTE_STATES = ['VALID', 'EXPIRED', 'CONVERTED', 'CANCELLED'] as const;
 
 export type QuoteState = (typeof QUOTE_STATES)[number];
 
-export type QuoteValidity = { orderId: number | null; validUntil: string };
+export type QuoteValidity = {
+	orderId: number | null;
+	cancelledAt: number | null;
+	validUntil: string;
+};
 
 export function getQuoteState(quote: QuoteValidity, today: string): QuoteState {
 	if (null !== quote.orderId) {
 		return 'CONVERTED';
+	}
+	if (null !== quote.cancelledAt) {
+		return 'CANCELLED';
 	}
 	return quote.validUntil >= today ? 'VALID' : 'EXPIRED';
 }
