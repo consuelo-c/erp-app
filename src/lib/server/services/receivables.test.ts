@@ -14,6 +14,7 @@ import {
 	type OrderStatus
 } from './orders';
 import { isBillable, issueRefusal } from './order-money';
+import { updateSystemSettings } from './settings';
 import {
 	getReceivableDetail,
 	getReceivableEditForm,
@@ -811,17 +812,17 @@ test('a cuenta whose orders are all cancelled reads «Anulada» and takes no pay
 
 test("a cuenta's detail allows its payment with the refusal the payment write gives", async () => {
 	const { id, first, second } = await billedPair();
-	expect((await detailOf(id)).allows).toEqual({ payment: null });
+	expect((await detailOf(id)).allows).toEqual({ payment: null, edit: null });
 	await paid(id);
 	const settled = 'Esta cuenta de cobro ya está pagada.';
-	expect((await detailOf(id)).allows).toEqual({ payment: settled });
+	expect((await detailOf(id)).allows).toEqual({ payment: settled, edit: null });
 	expect(await recordReceivablePayment(db, typedPayment(id), MANAGER)).toMatchObject({
 		message: settled
 	});
 	await cancel(first);
 	await cancel(second);
 	const voided = 'Esta cuenta de cobro está anulada.';
-	expect((await detailOf(id)).allows).toEqual({ payment: voided });
+	expect((await detailOf(id)).allows).toEqual({ payment: voided, edit: null });
 	expect(await recordReceivablePayment(db, typedPayment(id), MANAGER)).toMatchObject({
 		message: voided
 	});
@@ -1268,4 +1269,67 @@ test('an issue with no order ticked is refused in Spanish', async () => {
 		ok: false,
 		errors: { orders: 'Marca al menos un pedido' }
 	});
+});
+
+const OPEN_LAST_DAY = new Date('2026-12-10T22:00:00Z');
+const FROZEN_FIRST_DAY = new Date('2026-12-11T05:00:00Z');
+
+test('a cuenta issued on 1 November saves on 10 December, for every role, and is refused from the 11th', async () => {
+	const id = await issued([ORDER_A, ORDER_B]);
+	vi.setSystemTime(OPEN_LAST_DAY);
+	for (const actor of [ADMIN, MANAGER, SALES]) {
+		const input = { id, orders: [ORDER_A], payment_terms: actor.username };
+		expect(await updateReceivable(db, input, actor), actor.username).toEqual({ ok: true, id });
+	}
+	vi.setSystemTime(FROZEN_FIRST_DAY);
+	for (const actor of [ADMIN, MANAGER, SALES]) {
+		const input = { id, orders: [ORDER_A, ORDER_B], payment_terms: 'Crédito' };
+		expect(await updateReceivable(db, input, actor), actor.username).toMatchObject({
+			ok: false,
+			message: `La cuenta de cobro Nº ${id} ya está en contabilidad`
+		});
+	}
+	expect(linkOf(ORDER_B)).toBeNull();
+	expect(readReceivable(id)?.attributes).toContain('sales');
+});
+
+test("changing the setting moves a cuenta's freeze, in either direction", async () => {
+	const id = await issued([ORDER_A]);
+	vi.setSystemTime(FROZEN_FIRST_DAY);
+	expect(await detailOf(id)).toMatchObject({
+		lastOpenDay: '2026-12-10',
+		allows: { edit: `La cuenta de cobro Nº ${id} ya está en contabilidad` }
+	});
+	await updateSystemSettings(
+		db,
+		{ modules: ['RECEIVABLES'], values: { RECEIVABLES_FREEZE_DAY: '15' } },
+		ADMIN
+	);
+	expect(await detailOf(id)).toMatchObject({ lastOpenDay: '2026-12-15', allows: { edit: null } });
+	expect(await edit(id, [ORDER_A])).toEqual({ ok: true, id });
+	await updateSystemSettings(
+		db,
+		{ modules: ['RECEIVABLES'], values: { RECEIVABLES_FREEZE_DAY: '5' } },
+		ADMIN
+	);
+	expect(await edit(id, [ORDER_A])).toMatchObject({ ok: false });
+});
+
+test("a frozen cuenta's payment is recorded as always", async () => {
+	const id = await issued([ORDER_A]);
+	vi.setSystemTime(FROZEN_FIRST_DAY);
+	expect((await detailOf(id)).allows).toMatchObject({ payment: null });
+	await paid(id, { amount: '$10.000' });
+	expect(await detailOf(id)).toMatchObject({ paid: 10000, balance: 0 });
+});
+
+test('the setting takes a whole number from 1 to 28', async () => {
+	for (const value of ['0', '29', '10.5', 'x', '']) {
+		const result = await updateSystemSettings(
+			db,
+			{ modules: ['RECEIVABLES'], values: { RECEIVABLES_FREEZE_DAY: value } },
+			ADMIN
+		);
+		expect(result, value).toMatchObject({ ok: false });
+	}
 });

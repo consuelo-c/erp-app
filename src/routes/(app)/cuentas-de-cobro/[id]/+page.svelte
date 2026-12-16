@@ -6,7 +6,7 @@
 	import Badge from '$lib/components/Badge.svelte';
 	import Screen from '$lib/components/Screen.svelte';
 	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatLongDay } from '$lib/datetime';
+	import { addDays, formatLongDay } from '$lib/datetime';
 	import { formatIdNumber, formatPesos } from '$lib/format';
 	import PaymentNotice from '../../PaymentNotice.svelte';
 	import PaymentList from '../../PaymentList.svelte';
@@ -28,7 +28,11 @@
 			href: resolve('/(app)/cuentas-de-cobro/[id]/impresion', { id }),
 			reload: true
 		},
-		{ label: 'Editar', icon: 'edit', href: resolve('/(app)/cuentas-de-cobro/[id]/editar', { id }) },
+		null === receivable.allows.edit && {
+			label: 'Editar',
+			icon: 'edit',
+			href: resolve('/(app)/cuentas-de-cobro/[id]/editar', { id })
+		},
 		allowedAction(
 			{
 				label: 'Registrar pago',
@@ -97,6 +101,17 @@
 		</li>
 		<li class="detail-list__row--plain">
 			<span>Forma de pago</span><span>{receivable.paymentTerms}</span>
+		</li>
+		<li class="detail-list__row--plain">
+			<span>Contabilidad</span>
+			<span>
+				{#if null === receivable.allows.edit}
+					Se puede cambiar hasta el {formatLongDay(receivable.lastOpenDay)}
+				{:else}
+					En contabilidad desde el {formatLongDay(addDays(receivable.lastOpenDay, 1))}: ya no se
+					puede cambiar
+				{/if}
+			</span>
 		</li>
 	</ul>
 

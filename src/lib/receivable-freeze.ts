@@ -1,0 +1,12 @@
+import { addDays, getTodaysDate } from './datetime';
+
+/** The last date a cuenta de cobro issued on `issueDate` can change: `freezeDay` of the next month. */
+export function getLastOpenDay(issueDate: string, freezeDay: number): string {
+	const firstOfIssueMonth = `${issueDate.slice(0, 7)}-01`;
+	const nextMonth = addDays(firstOfIssueMonth, 31).slice(0, 7);
+	return `${nextMonth}-${String(freezeDay).padStart(2, '0')}`;
+}
+
+export function isInAccounting(lastOpenDay: string): boolean {
+	return getTodaysDate() > lastOpenDay;
+}

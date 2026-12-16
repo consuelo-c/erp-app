@@ -5,6 +5,7 @@ import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
 import { getTodaysDate } from '$lib/datetime';
 import { getReceivablePrintout, recordReceivablePayment } from '$lib/server/services/receivables';
+import { load as loadEdit } from './editar/+page.server';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -118,4 +119,46 @@ test("the cuenta's page shows the client's address, the one its printout shows",
 	expect(body).toContain('Calle 52 #47-42, Apto 301');
 	const printout = await getReceivablePrintout(fixture.db, id, SALES);
 	expect(printout?.client.address).toBe('Calle 52 #47-42, Apto 301');
+});
+
+test('the page says until when the cuenta can change, then since when it is in accounting', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	try {
+		vi.setSystemTime(new Date('2026-12-15T15:00:00Z'));
+		const id = await fixture.receivable([orderId]);
+		vi.setSystemTime(new Date('2027-01-10T15:00:00Z'));
+		const open = (await detailOf(id)).body;
+		expect(open).toContain('Se puede cambiar hasta el');
+		expect(open).toContain('/editar"');
+		vi.setSystemTime(new Date('2027-01-11T15:00:00Z'));
+		const frozen = (await detailOf(id)).body;
+		expect(frozen).toMatch(/En contabilidad desde el[\s\S]*?11[\s\S]*?ya no se\s+puede cambiar/);
+		expect(frozen).not.toContain('Se puede cambiar hasta');
+		expect(frozen).not.toContain(`/cuentas-de-cobro/${id}/editar`);
+		expect(frozen).toContain(`/pagos?cuenta=${id}`);
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+test("a frozen cuenta's edit URL redirects to its detail", async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	try {
+		const id = await fixture.receivable([orderId]);
+		const event = (user: Actor) => ({
+			locals: { user },
+			params: { id: String(id) },
+			platform: { env: { DB: fixture.db } }
+		});
+		expect(await loadEdit(event(ADMIN) as never)).toMatchObject({
+			receivable: { checkedOrderIds: [orderId] }
+		});
+		vi.setSystemTime(new Date('2027-03-01T15:00:00Z'));
+		const caught = await Promise.resolve(loadEdit(event(ADMIN) as never)).catch(
+			(error: unknown) => error
+		);
+		expect(caught).toMatchObject({ status: 303, location: `/cuentas-de-cobro/${id}` });
+	} finally {
+		vi.useRealTimers();
+	}
 });

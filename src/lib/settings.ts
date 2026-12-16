@@ -3,7 +3,15 @@ import { contactLabelsSchema } from './contact-labels';
 import { normalizePhone } from './phone';
 
 export type SettingModule =
-	'BREB' | 'COMPANY' | 'CONTACTS' | 'HELP' | 'ORDERS' | 'PAYROLL' | 'QUOTES' | 'TERMS';
+	| 'BREB'
+	| 'COMPANY'
+	| 'CONTACTS'
+	| 'HELP'
+	| 'ORDERS'
+	| 'PAYROLL'
+	| 'QUOTES'
+	| 'RECEIVABLES'
+	| 'TERMS';
 
 type SettingDefinition = {
 	module: SettingModule;
@@ -16,6 +24,7 @@ type SettingDefinition = {
 
 const POSITIVE_INTEGER_MESSAGE = 'Escribe un número entero mayor que cero';
 const VALIDITY_DAYS_MESSAGE = 'Escribe un número entero de 1 a 365';
+const FREEZE_DAY_MESSAGE = 'Escribe un número entero de 1 a 28';
 
 export const HELP_MAX_LENGTH = 50_000;
 
@@ -116,6 +125,18 @@ export const SETTINGS = {
 			.int(VALIDITY_DAYS_MESSAGE)
 			.min(1, VALIDITY_DAYS_MESSAGE)
 			.max(365, VALIDITY_DAYS_MESSAGE)
+	},
+	RECEIVABLES_FREEZE_DAY: {
+		module: 'RECEIVABLES',
+		label: 'Último día para cambiar una cuenta de cobro',
+		unit: null,
+		placeholder: '10',
+		hint: 'De 1 a 28. Es el día del mes siguiente a su emisión: desde el día siguiente, la cuenta de cobro ya no se puede cambiar.',
+		schema: z.coerce
+			.number(FREEZE_DAY_MESSAGE)
+			.int(FREEZE_DAY_MESSAGE)
+			.min(1, FREEZE_DAY_MESSAGE)
+			.max(28, FREEZE_DAY_MESSAGE)
 	},
 	PAYROLL_MINIMUM_WAGE: {
 		module: 'PAYROLL',
