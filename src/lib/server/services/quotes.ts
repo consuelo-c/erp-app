@@ -70,21 +70,22 @@ const ownAttributesShape = {
 	...discountAttributesShape
 };
 
-export const quoteAttributesSchema = z
-	.strictObject({
-		...ownAttributesShape,
-		transported_by: z.enum(TRANSPORTED_BY),
-		valid_until: z.iso.date(),
-		cancelled_at: z.number().int().optional()
-	})
-	.refine(hasFirstAddressLine, 'The second address line needs the first');
+const quoteAttributesObject = z.strictObject({
+	...ownAttributesShape,
+	transported_by: z.enum(TRANSPORTED_BY),
+	valid_until: z.iso.date(),
+	cancelled_at: z.number().int().optional()
+});
 
-const editedAttributesSchema = z
-	.strictObject({
-		...ownAttributesShape,
-		transported_by: z.enum(TRANSPORTED_BY).optional(),
-		valid_until: z.iso.date().optional(),
-		cancelled_at: z.number().int().optional()
+export const quoteAttributesSchema = quoteAttributesObject.refine(
+	hasFirstAddressLine,
+	'The second address line needs the first'
+);
+
+const editedAttributesSchema = quoteAttributesObject
+	.extend({
+		transported_by: quoteAttributesObject.shape.transported_by.optional(),
+		valid_until: quoteAttributesObject.shape.valid_until.optional()
 	})
 	.refine(hasFirstAddressLine, 'The second address line needs the first');
 
@@ -364,8 +365,9 @@ function cancelRefusal(actor: Actor, quote: Pick<Quote, 'id' | 'state'>): string
 }
 
 function cancelledAttributes(attributes: string): string {
-	const parsed = quoteAttributesSchema.parse(JSON.parse(attributes));
-	return JSON.stringify(quoteAttributesSchema.parse({ ...parsed, cancelled_at: nowInSeconds() }));
+	return JSON.stringify(
+		quoteAttributesSchema.parse({ ...JSON.parse(attributes), cancelled_at: nowInSeconds() })
+	);
 }
 
 const cancelInputSchema = z.object({ id: quoteIdSchema });

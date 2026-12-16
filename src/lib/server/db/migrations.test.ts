@@ -1982,3 +1982,44 @@ test("events before and after quotes' attributes migration show the same changes
 		'CREATED'
 	]);
 });
+
+test("a quote migrated by quotes' attributes migration and saved again unchanged records no change", async () => {
+	const { db, database: stored } = createMemoryD1({ before: '0010_' });
+	seedOldQuotes(stored);
+	stored
+		.prepare(
+			`insert into quotes (public_token, client_id, event_date, valid_until, rental_days, client_attributes, quote_items, items_total, transport_cost, transported_by, quote_total, attributes, created_at, created_by, updated_at, updated_by) values ('oldquote000e', 1, '2026-12-12', '2027-01-31', 1, ?, ?, 25000, 5000, 'CLIENT', 27500, ?, 1786000000, 'ana', 1786100000, 'jefe')`
+		)
+		.run(
+			QUOTE_CLIENT,
+			QUOTE_LINES,
+			'{"address_1":"Calle 10","observations":"Con montaje","discount_percent":10,"discount":2500}'
+		);
+	migrateInsideTransaction(
+		stored,
+		MIGRATION_FILES.find((each) => each.startsWith('0010_'))!
+	);
+	const form = {
+		id: 5,
+		client_id: 1,
+		client_name: 'Carlos Ospina',
+		event_date: '2026-12-12',
+		valid_until: '2027-01-31',
+		rental_days: 1,
+		quote_items: [{ product_id: 1, qty: 10, unit_price: 2500 }],
+		transport_cost: 5000,
+		transported_by: 'CLIENT',
+		address_1: 'Calle 10',
+		observations: 'Con montaje',
+		discount_percent: 10
+	};
+	const attributesBefore = stored.prepare('select attributes from quotes where id = 5').get();
+	expect(await updateQuote(db, form, SALES)).toEqual({ ok: true, id: 5 });
+	expect(stored.prepare('select attributes from quotes where id = 5').get()).toEqual(
+		attributesBefore
+	);
+	const events = stored
+		.prepare("select action from events where entity_type = 'QUOTE' and entity_id = 5")
+		.all();
+	expect(events).toEqual([]);
+});
