@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getTodaysDate } from '$lib/datetime';
-import { getLastOpenDay, isInAccounting } from '$lib/receivable-freeze';
+import { accountingMessage, getLastOpenDay, isInAccounting } from '$lib/receivable-freeze';
 import { formatPesos } from '$lib/format';
 import { parsePesos } from '$lib/payroll';
 import { POLICIES } from '$lib/roles';
@@ -189,9 +189,7 @@ async function readLastOpenDay(db: D1Database, issueDate: string): Promise<strin
 }
 
 function accountingRefusal(id: number, lastOpenDay: string): Refusal | null {
-	return isInAccounting(lastOpenDay)
-		? messageRefusal(`La cuenta de cobro Nº ${id} ya está en contabilidad`)
-		: null;
+	return isInAccounting(lastOpenDay) ? messageRefusal(accountingMessage(id)) : null;
 }
 
 async function findRow(db: D1Database, id: number): Promise<ReceivableRow | null> {
@@ -520,9 +518,7 @@ export async function getReceivableDetail(
 	const lastOpenDay = getLastOpenDay(row.issue_date, settings.RECEIVABLES_FREEZE_DAY);
 	const allows = {
 		payment: settlementRefusal(shares),
-		edit: isInAccounting(lastOpenDay)
-			? `La cuenta de cobro Nº ${row.id} ya está en contabilidad`
-			: null
+		edit: isInAccounting(lastOpenDay) ? accountingMessage(row.id) : null
 	};
 	return { ...toDetail(row), orders, payments, lastOpenDay, allows };
 }

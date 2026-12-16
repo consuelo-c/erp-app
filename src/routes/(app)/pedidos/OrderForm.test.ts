@@ -365,3 +365,53 @@ test('the order form has one product selector button and one search field, an ex
 	expect(selectorButtons(extension)).toBeNull();
 	expect(searchFields(extension)).toBeNull();
 });
+
+const line = {
+	product_id: 5,
+	name: 'Silla',
+	qty: 4,
+	list_price: 2500,
+	unit_price: 2500,
+	line_total: 10000
+};
+
+function renderBilled(isInAccounting: boolean): string {
+	const billing = {
+		receivableId: 9,
+		clientId: 1,
+		hasOtherOrders: false,
+		issueDate: '2026-12-05',
+		lastOpenDay: '2027-01-10',
+		isInAccounting
+	};
+	const order = { ...saved, id: 42, items: [line], clientId: 1, transportCost: 5000 };
+	return withoutComments(
+		render(OrderForm, {
+			props: { options: manager, order: order as never, billing, form: null }
+		}).body
+	);
+}
+
+test('a frozen order shows its billed fields read-only, no product selector, and the notice naming the cuenta', () => {
+	const body = renderBilled(true);
+	expect(body).toMatch(/<input[^>]*id="rental-days"[^>]*readonly/);
+	expect(body).toMatch(/<input[^>]*id="discount"[^>]*readonly/);
+	expect(body).toMatch(/<input[^>]*id="transport"[^>]*readonly/);
+	expect(body).toMatch(/<input[^>]*aria-label="Cantidad de Silla"[^>]*readonly/);
+	expect(body).toMatch(/<input[^>]*aria-label="Precio a cobrar de Silla"[^>]*readonly/);
+	expect(body).not.toContain('Quitar Silla');
+	expect(body).not.toContain('Buscar producto para agregar');
+	expect(body).toContain('La cuenta de cobro Nº 9 ya está en contabilidad');
+	expect(body).not.toContain('reimprímala');
+	expect(body).not.toMatch(/<input[^>]*id="client-name"[^>]*readonly/);
+	expect(body).not.toMatch(/<input[^>]*id="deposit"[^>]*readonly/);
+});
+
+test('before the freeze, the billed order form and its notice are as always', () => {
+	const body = renderBilled(false);
+	expect(body).not.toMatch(/<input[^>]*id="rental-days"[^>]*readonly/);
+	expect(body).toContain('Quitar Silla');
+	expect(body).toContain('Buscar producto para agregar');
+	expect(body).toContain('Este pedido está en la cuenta de cobro Nº 9: reimprímala si ya la');
+	expect(body).not.toContain('ya está en contabilidad');
+});

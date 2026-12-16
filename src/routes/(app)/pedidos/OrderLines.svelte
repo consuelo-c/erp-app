@@ -26,6 +26,7 @@
 		lineTotals: number[];
 		errorOf: (path: string) => string | undefined;
 		original?: Pick<OrderDetail, 'id' | 'items'> | null;
+		isFrozen?: boolean;
 	}
 
 	let {
@@ -38,6 +39,7 @@
 		lineTotals,
 		errorOf,
 		original = null,
+		isFrozen = false,
 		field = 'order_items'
 	}: Props = $props();
 
@@ -303,6 +305,7 @@
 							data-name={line.productId}
 							aria-invalid={undefined !== errorOf(`${field}.${index}.name`)}
 							oninput={() => clear(errorOf(`${field}.${index}.name`))}
+							readonly={isFrozen}
 							bind:value={line.name}
 						/>
 					</div>
@@ -316,6 +319,7 @@
 							inputmode="numeric"
 							aria-invalid={undefined !== errorOf(`${field}.${index}.qty`)}
 							oninput={() => clear(errorOf(`${field}.${index}.qty`))}
+							readonly={isFrozen}
 							bind:value={line.qty}
 						/>
 					</div>
@@ -326,6 +330,7 @@
 							inputmode="numeric"
 							aria-invalid={undefined !== errorOf(`${field}.${index}.unit_price`)}
 							oninput={() => clear(errorOf(`${field}.${index}.unit_price`))}
+							readonly={isFrozen}
 							bind:value={line.unitPrice}
 						/>
 					</div>
@@ -347,11 +352,13 @@
 							{formatPesos(lineTotals[index])}
 						{/if}
 					</span>
-					<IconButton
-						icon="trash"
-						label="Quitar {line.name}"
-						onclick={() => remove(line.productId)}
-					/>
+					{#if !isFrozen}
+						<IconButton
+							icon="trash"
+							label="Quitar {line.name}"
+							onclick={() => remove(line.productId)}
+						/>
+					{/if}
 				</div>
 				{#if showsAvailabilityOf(line)}
 					<p class="meta">{availabilityText(line.productId)}</p>
@@ -384,6 +391,7 @@
 								aria-label="Nombre del producto"
 								aria-invalid={undefined !== errorOf(`${field}.${index}.name`)}
 								oninput={() => clear(errorOf(`${field}.${index}.name`))}
+								readonly={isFrozen}
 								bind:value={line.name}
 							/>
 							<span class="meta">Se cobra una vez</span>
@@ -402,6 +410,7 @@
 							aria-label="Cantidad de {line.name}"
 							aria-invalid={undefined !== errorOf(`${field}.${index}.qty`)}
 							oninput={() => clear(errorOf(`${field}.${index}.qty`))}
+							readonly={isFrozen}
 							bind:value={line.qty}
 						/>
 					</td>
@@ -412,16 +421,19 @@
 							aria-label="Precio a cobrar de {line.name}"
 							aria-invalid={undefined !== errorOf(`${field}.${index}.unit_price`)}
 							oninput={() => clear(errorOf(`${field}.${index}.unit_price`))}
+							readonly={isFrozen}
 							bind:value={line.unitPrice}
 						/>
 					</td>
 					<td class="num"><b>{formatPesos(lineTotals[index])}</b></td>
 					<td class="num">
-						<IconButton
-							icon="trash"
-							label="Quitar {line.name}"
-							onclick={() => remove(line.productId)}
-						/>
+						{#if !isFrozen}
+							<IconButton
+								icon="trash"
+								label="Quitar {line.name}"
+								onclick={() => remove(line.productId)}
+							/>
+						{/if}
 					</td>
 				</tr>
 				{#if isNoted(line, index)}
@@ -493,7 +505,7 @@
 	</p>
 {/snippet}
 
-{#if !original}
+{#if !original && !isFrozen}
 	<div>
 		<button
 			class="search search--trigger"

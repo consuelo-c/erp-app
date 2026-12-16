@@ -13,6 +13,7 @@
 		totalLabel?: string;
 		transportPlaceholder?: string;
 		transportHint?: string;
+		isFrozen?: boolean;
 	}
 
 	let {
@@ -24,7 +25,8 @@
 		errorOf,
 		totalLabel = 'Total',
 		transportPlaceholder = '',
-		transportHint
+		transportHint,
+		isFrozen = false
 	}: Props = $props();
 </script>
 
@@ -42,6 +44,7 @@
 				inputmode="numeric"
 				placeholder="0"
 				aria-invalid={undefined !== errorOf('discount_percent')}
+				readonly={isFrozen}
 				bind:value={discountPercent}
 			/>
 			<span class="discount__pesos">{0 === discount ? '' : `−${formatPesos(discount)}`}</span>
@@ -53,6 +56,7 @@
 			inputmode="numeric"
 			placeholder={transportPlaceholder}
 			aria-invalid={undefined !== errorOf('transport_cost')}
+			readonly={isFrozen}
 			bind:value={transport}
 		/>
 	</Field>

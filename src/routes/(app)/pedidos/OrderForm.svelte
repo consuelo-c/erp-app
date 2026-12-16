@@ -63,6 +63,7 @@
 		Shortage
 	} from '$lib/server/services/orders';
 	import type { QuoteConversion } from '$lib/server/services/quotes';
+	import { accountingMessage } from '$lib/receivable-freeze';
 	import NameField from '../NameField.svelte';
 	import PhoneField from '../PhoneField.svelte';
 	import WhatsappField from '../WhatsappField.svelte';
@@ -247,6 +248,16 @@
 	const conversionNotice = conversion
 		? describeConversionGaps(conversion.quote)
 		: { headline: '', detail: '' };
+	const isFrozen = $derived(true === billing?.isInAccounting);
+	const clientLockedNote = $derived.by(() => {
+		if (null === billing) {
+			return '';
+		}
+		if (billing.isInAccounting) {
+			return accountingMessage(billing.receivableId);
+		}
+		return billing.hasOtherOrders ? clientLockedMessage(billing.receivableId) : '';
+	});
 	const isTransportPending = $derived(null === conversion?.quote.transportCost);
 
 	function readFields(): Fields {
@@ -520,7 +531,7 @@
 			bind:picked={draft.picked}
 			onpick={(candidate) => apply(pickClient(draft, candidate, place))}
 			onnew={() => apply(pickNewClient(draft, place))}
-			lockedNote={billing?.hasOtherOrders ? clientLockedMessage(billing.receivableId) : ''}
+			lockedNote={clientLockedNote}
 			error={errorOf('client_id')}
 		/>
 
@@ -572,6 +583,7 @@
 						id="rental-days"
 						inputmode="numeric"
 						aria-invalid={undefined !== errorOf('rental_days')}
+						readonly={isFrozen}
 						bind:value={draft.rentalDays}
 					/>
 				</Field>
@@ -724,6 +736,7 @@
 			lineTotals={totals.lineTotals}
 			{errorOf}
 			{original}
+			{isFrozen}
 		/>
 
 		<section class="section">
@@ -762,6 +775,7 @@
 			total={totals.orderTotal}
 			{errorOf}
 			transportPlaceholder={isTransportPending ? 'Por acordar' : ''}
+			{isFrozen}
 		/>
 
 		<div class="deposit">
@@ -805,8 +819,14 @@
 		{#if billing}
 			<div class="order__billed">
 				<Notice tone="warning">
-					Este pedido está en la cuenta de cobro Nº {billing.receivableId}: reimprímala si ya la
-					entregó.
+					{#if billing.isInAccounting}
+						{accountingMessage(billing.receivableId)}: el cliente, los productos, los precios, el
+						descuento, el transporte y los días cobrados ya no se pueden cambiar. Si falta algo,
+						hazlo en otro pedido.
+					{:else}
+						Este pedido está en la cuenta de cobro Nº {billing.receivableId}: reimprímala si ya la
+						entregó.
+					{/if}
 				</Notice>
 			</div>
 		{/if}
