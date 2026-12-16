@@ -916,6 +916,107 @@ test('a marked 8:00 a.m. is an exact time too: a Franja cannot replace it', asyn
 	expect(pickupOf(id)).toMatchObject({ time: '08:00', driver_set: true });
 });
 
+const BLANKS = { transport_cost: undefined, deposit_amount: undefined };
+const DEPOSIT_MESSAGE = 'Escribe el depósito: 0 si no se pide';
+const TRANSPORT_MESSAGE = 'Escribe el transporte: 0 si no se cobra';
+
+describe.each(Object.entries(FORM_SAVERS))('one save on %s reports every error', (_, save) => {
+	test('both Franjas, the transport and the deposit blank return the four errors', async () => {
+		const result = await save(SALES, { ...tripsAt(null, null), ...BLANKS });
+		expect(result).toMatchObject({
+			ok: false,
+			errors: {
+				'delivery_attributes.time': FRANJA_MESSAGE,
+				'pickup_attributes.time': FRANJA_MESSAGE,
+				transport_cost: TRANSPORT_MESSAGE,
+				deposit_amount: DEPOSIT_MESSAGE
+			}
+		});
+	});
+
+	test('only the two Franjas blank return both errors', async () => {
+		expect(await save(SALES, tripsAt(null, null))).toMatchObject({
+			ok: false,
+			errors: {
+				'delivery_attributes.time': FRANJA_MESSAGE,
+				'pickup_attributes.time': FRANJA_MESSAGE
+			}
+		});
+	});
+
+	test('a blank deposit with a Franja picked refuses only the deposit', async () => {
+		const result = await save(SALES, {
+			...tripsAt('08:00', '14:00'),
+			deposit_amount: undefined
+		});
+		expect(result).toMatchObject({ ok: false, errors: { deposit_amount: DEPOSIT_MESSAGE } });
+		expect(Object.keys((result as { errors: object }).errors)).toEqual(['deposit_amount']);
+	});
+
+	test('a malformed time keeps its own message', async () => {
+		const result = await save(SALES, tripsAt('8 am', null));
+		expect(result).toMatchObject({
+			ok: false,
+			errors: {
+				'delivery_attributes.time': 'Escribe la hora como 2:30 p.m.',
+				'pickup_attributes.time': FRANJA_MESSAGE
+			}
+		});
+	});
+});
+
+test('a stale form over an exact time with a blank deposit returns both errors, the time stays', async () => {
+	const id = await create();
+	await setPickupTime(id, '10:30');
+	const result = await saveAs(SALES, id, {
+		...tripsAt('14:00', '14:00'),
+		deposit_amount: undefined
+	});
+	expect(result).toMatchObject({
+		ok: false,
+		errors: { 'pickup_attributes.time': EXACT_MESSAGE, deposit_amount: DEPOSIT_MESSAGE }
+	});
+	expect(pickupOf(id)).toMatchObject({ time: '10:30', driver_set: true });
+});
+
+test('an edit of a locked trip with a blank deposit reports its date change next to the deposit', async () => {
+	const id = await create({ status: 'DELIVERED' });
+	const result = await saveAs(SALES, id, {
+		...tripsAt('14:00', '14:00'),
+		delivery_date: '2026-08-12',
+		deposit_amount: undefined
+	});
+	expect(result).toMatchObject({
+		ok: false,
+		errors: { deposit_amount: DEPOSIT_MESSAGE, delivery_date: expect.any(String) }
+	});
+});
+
+test('a form with blank fields keeps the missing and not-editable refusals', async () => {
+	const blank = { ...order1043, ...tripsAt(null, null), ...BLANKS };
+	expect(await updateOrder(db, { ...blank, id: 9999 }, SALES)).toMatchObject({
+		ok: false,
+		message: 'Ese pedido no existe',
+		errors: {}
+	});
+	const cancelled = await create({ status: 'CANCELLED' });
+	expect(await updateOrder(db, { ...blank, id: cancelled }, SALES)).toMatchObject({
+		ok: false,
+		errors: {}
+	});
+	const original = await create({ status: 'CONFIRMED' });
+	expect(
+		await createExtension(db, { ...blank, parent_order_id: String(original) }, SALES)
+	).toMatchObject({
+		ok: false,
+		errors: {}
+	});
+	expect(await createExtension(db, { ...blank, parent_order_id: '9999' }, SALES)).toMatchObject({
+		ok: false,
+		errors: {}
+	});
+});
+
 test('a locked trip keeps its time for every role, as before', async () => {
 	const id = await create({ status: 'COMPLETED' });
 	expect(await saveAs(SALES, id, tripsAt('08:00', '14:00'))).toMatchObject({ ok: false });
@@ -3826,11 +3927,13 @@ test('an empty order form refuses every required field in Spanish, telling what 
 		'client_id',
 		'client_name',
 		'delivery_attributes.address_1',
+		'delivery_attributes.time',
 		'delivery_date',
 		'deposit_amount',
 		'event_date',
 		'order_items',
 		'pickup_attributes.address_1',
+		'pickup_attributes.time',
 		'pickup_date',
 		'rental_days',
 		'transport_cost'

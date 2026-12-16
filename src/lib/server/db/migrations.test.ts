@@ -1666,6 +1666,46 @@ test('an old order with no trip time keeps it when Despachos saves an empty cloc
 	});
 });
 
+test('an old order whose locked trip has no time refuses only a blank deposit, and saves with it typed', async () => {
+	const fixture = createFixture();
+	const brief = { transport_cost: 0, deposit_amount: 0 };
+	const id = await fixture.order({ ...brief, status: 'DELIVERED' });
+	fixture.database
+		.prepare(
+			"update orders set delivery_attributes = json_set(delivery_attributes, '$.time', json('null'))"
+		)
+		.run();
+	const old = await getOrderDetail(fixture.db, id, SALES);
+	const trip = (kind: 'delivery' | 'pickup') => ({
+		method: old![kind].method,
+		time: old![kind].time ?? null,
+		address_1: old![kind].address_1
+	});
+	const form = {
+		client_id: old!.clientId,
+		client_name: old!.client.name,
+		event_date: old!.eventDate,
+		delivery_date: old!.deliveryDate,
+		pickup_date: old!.pickupDate,
+		rental_days: old!.rentalDays,
+		order_items: old!.items.map((item) => ({
+			product_id: item.product_id,
+			qty: item.qty,
+			unit_price: item.unit_price
+		})),
+		transport_cost: 0,
+		delivery_attributes: trip('delivery'),
+		pickup_attributes: trip('pickup'),
+		id
+	};
+	const blank = await updateOrder(fixture.db, { ...form, deposit_amount: undefined }, SALES);
+	expect(blank).toMatchObject({ ok: false });
+	expect(Object.keys((blank as { errors: object }).errors)).toEqual(['deposit_amount']);
+	expect(await updateOrder(fixture.db, { ...form, deposit_amount: 0 }, SALES)).toMatchObject({
+		ok: true
+	});
+});
+
 test('an old unmarked exact time retyped on the same date is no change, and a new date saves it marked', async () => {
 	const fixture = createFixture();
 	const id = await fixture.order();

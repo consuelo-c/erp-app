@@ -326,6 +326,7 @@ type EditedDocument<DocumentRow, Document> = { row: DocumentRow; document: Docum
 
 type Edit<Input, DocumentRow, Document> = {
 	inputSchema: z.ZodType<Input>;
+	invalid?: (error: z.ZodError, current: EditedDocument<DocumentRow, Document>) => Refusal;
 	prepare: (
 		input: Input,
 		current: EditedDocument<DocumentRow, Document>
@@ -528,6 +529,13 @@ type Update<Input, DocumentRow, Document> = {
 	edit: Edit<Input, DocumentRow, Document>;
 };
 
+function refuseInvalid<Input, DocumentRow, Document>(
+	edit: Edit<Input, DocumentRow, Document>,
+	{ error, current }: { error: z.ZodError; current: EditedDocument<DocumentRow, Document> }
+): Refusal {
+	return edit.invalid?.(error, current) ?? invalid(error);
+}
+
 async function update<Input, DocumentRow extends Row & { id: number }, Document>(
 	db: D1Database,
 	config: Table & Reader<DocumentRow, Document> & { notFound: Refusal },
@@ -538,14 +546,18 @@ async function update<Input, DocumentRow extends Row & { id: number }, Document>
 	if (!parsedId.success) {
 		return invalid(parsedId.error);
 	}
-	if (!parsed.success) {
+	if (!parsed.success && undefined === edit.invalid) {
 		return invalid(parsed.error);
 	}
 	const row = await findRow<DocumentRow>(db, { select: config.select, id: parsedId.data.id });
 	if (null === row) {
 		return config.notFound;
 	}
-	const prepared = await edit.prepare(parsed.data, { row, document: config.toDocument(row) });
+	const current = { row, document: config.toDocument(row) };
+	if (!parsed.success) {
+		return refuseInvalid(edit, { error: parsed.error, current });
+	}
+	const prepared = await edit.prepare(parsed.data, current);
 	if ('ok' in prepared) {
 		return prepared;
 	}
