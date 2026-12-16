@@ -6,7 +6,13 @@ import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
 import { getDb } from '$lib/server/platform';
 import { listIncidents } from '$lib/server/services/incidents';
 import { getEnvelopeAfterPayment } from '$lib/server/services/payments';
-import { cancelOrder, getOrderDetail, getPublicToken } from '$lib/server/services/orders';
+import { accountantWarning } from '$lib/receivable-freeze';
+import {
+	cancelOrder,
+	getOrderBilling,
+	getOrderDetail,
+	getPublicToken
+} from '$lib/server/services/orders';
 import { getSourceQuoteId } from '$lib/server/services/quotes';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -20,13 +26,15 @@ export const load: PageServerLoad = async ({ locals, params, platform, url }) =>
 	const incidents = await listIncidents(db, order.id, locals.user);
 	const publicToken = await getPublicToken(db, order.id, locals.user);
 	const quoteId = await getSourceQuoteId(db, order.id, locals.user);
+	const billing = await getOrderBilling(db, order, locals.user);
+	const accountantNotice = billing?.isInAccounting ? accountantWarning(billing.receivableId) : null;
 	const readsCashBook = hasAnyRole(locals.user, POLICIES.readsCashBook);
 	const envelope = await getEnvelopeAfterPayment(
 		db,
 		{ order, movementId: url.searchParams.get('pago') },
 		locals.user
 	);
-	return { order, incidents, publicToken, quoteId, readsCashBook, envelope };
+	return { order, incidents, publicToken, quoteId, readsCashBook, envelope, accountantNotice };
 };
 
 export const actions: Actions = {

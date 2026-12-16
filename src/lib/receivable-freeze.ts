@@ -14,3 +14,8 @@ export function isInAccounting(lastOpenDay: string): boolean {
 export function accountingMessage(receivableId: number): string {
 	return `La cuenta de cobro Nº ${receivableId} ya está en contabilidad`;
 }
+
+/** The warning a cancellation on a frozen cuenta shows: it still goes through, the accountant must know. */
+export function accountantWarning(receivableId: number): string {
+	return `${accountingMessage(receivableId)}: avísele al contador`;
+}

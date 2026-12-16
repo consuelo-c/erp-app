@@ -4,13 +4,14 @@
 	import Choice from '$lib/components/Choice.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Field from '$lib/components/Field.svelte';
+	import Notice from '$lib/components/Notice.svelte';
 	import FormBanner from '$lib/components/FormBanner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Select from '$lib/components/Select.svelte';
 	import Textarea from '$lib/components/Textarea.svelte';
 	import { createMessageErrors } from '$lib/form-errors.svelte';
 	import { ORDER_STATUS_LABELS } from '$lib/labels';
-	import { hasActiveExtension } from '$lib/orders';
+	import { changesCancellation, hasActiveExtension } from '$lib/orders';
 	import type { OrderStatus } from '$lib/server/services/orders';
 
 	interface Props {
@@ -20,6 +21,7 @@
 		message: string | undefined;
 		productsMessage: string | undefined;
 		extensions: readonly { status: OrderStatus }[];
+		accountantNotice: string | null;
 	}
 
 	let {
@@ -28,7 +30,8 @@
 		status,
 		message,
 		productsMessage,
-		extensions
+		extensions,
+		accountantNotice
 	}: Props = $props();
 
 	const statusErrors = createMessageErrors('status', 'correctMessage', () => message);
@@ -113,6 +116,9 @@
 					onchange={() => (productsLeft = 'no')}
 				/>
 			</Choice>
+		{/if}
+		{#if null !== accountantNotice && changesCancellation(status, newStatus as OrderStatus | '')}
+			<Notice tone="warning">{accountantNotice}</Notice>
 		{/if}
 		{#if hasActiveExtension(extensions)}
 			<p class="warning" role="status">

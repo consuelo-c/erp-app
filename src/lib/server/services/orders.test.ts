@@ -4221,6 +4221,23 @@ test("a frozen order's notes, status, extension, incident and payments still wor
 	expect(receivableClient(receivableId)).toBe(LUZ_MARINA);
 });
 
+test('an order on a frozen cuenta can still be cancelled, and corrected into and out of «Cancelado»', async () => {
+	const [id] = await billedIssuedOnDecember5();
+	vi.setSystemTime(FIRST_FROZEN_DAY);
+	expect(await cancelOrder(db, { id, reason: 'El cliente desistió' }, SALES)).toEqual({
+		ok: true,
+		id
+	});
+	expect((await read(id)).status).toBe('CANCELLED');
+	expect(await correctOrderStatus(db, { id, status: 'CONFIRMED' }, MANAGER)).toEqual({
+		ok: true,
+		id
+	});
+	expect(
+		await correctOrderStatus(db, { id, status: 'CANCELLED', productsLeft: 'no' }, MANAGER)
+	).toEqual({ ok: true, id });
+});
+
 test('the freeze refusal comes before «Retire el pedido de la cuenta de cobro…»', async () => {
 	const other = await create();
 	vi.useFakeTimers({ toFake: ['Date'] });

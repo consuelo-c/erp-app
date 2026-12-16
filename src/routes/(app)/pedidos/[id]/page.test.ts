@@ -1,12 +1,13 @@
 import { isRedirect } from '@sveltejs/kit';
 import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
 import { render } from 'svelte/server';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
 import { getContact, updateContact } from '$lib/server/services/contacts';
 import { reportIncident } from '$lib/server/services/incidents';
 import {
+	cancelOrder,
 	correctOrderStatus,
 	createExtension,
 	getOrderDetail,
@@ -749,6 +750,53 @@ test('the «Cancelar pedido» sheet is novalidate, banner first, «Motivo» outl
 	expect(cancel).toMatch(BANNER_FIRST);
 	expect(cancel).toMatch(/<textarea[^>]*id="cancel-reason"[^>]*aria-invalid="true"/);
 	expect(cancel).toContain('Escribe el motivo</p>');
+});
+
+async function orderOnCuentaFrozenAt(
+	frozen: boolean,
+	status = 'CONFIRMED'
+): Promise<[number, number]> {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+	vi.setSystemTime(new Date('2026-12-05T15:00:00Z'));
+	const id = await newOrder({ status: 'CANCELLED' === status ? 'CONFIRMED' : status });
+	const receivableId = await fixture.receivable([id]);
+	if ('CANCELLED' === status) {
+		await cancelOrder(db, { id, reason: 'El cliente desistió' }, SALES);
+	}
+	vi.setSystemTime(new Date(frozen ? '2027-01-11T05:00:00Z' : '2027-01-10T22:00:00Z'));
+	return [id, receivableId];
+}
+
+const ASK_THE_ACCOUNTANT = (receivableId: number) =>
+	`La cuenta de cobro Nº ${receivableId} ya está en contabilidad: avísele al contador`;
+
+const sheetOf = (body: string, id: string) =>
+	new RegExp(`<form[^>]*id="${id}"[\\s\\S]*?</form>`).exec(body)?.[0] ?? '';
+
+test('the «Cancelar pedido» dialog of an order on a frozen cuenta warns to tell the accountant', async () => {
+	const [id, receivableId] = await orderOnCuentaFrozenAt(true);
+	const body = withoutComments(await detailAt(id, '', SALES));
+	expect(body).toContain(ASK_THE_ACCOUNTANT(receivableId));
+	expect(body).toContain('Cancelar pedido #');
+});
+
+test('no accountant warning for an order on no cuenta or on one not frozen yet', async () => {
+	const alone = await newOrder();
+	expect(withoutComments(await detailAt(alone, '', SALES))).not.toContain('avísele al contador');
+	const [open] = await orderOnCuentaFrozenAt(false);
+	expect(withoutComments(await detailAt(open, '', SALES))).not.toContain('avísele al contador');
+});
+
+test('«Corregir estado» of a cancelled order on a frozen cuenta warns, one of another status does not', async () => {
+	const [id] = await orderOnCuentaFrozenAt(true, 'DELIVERED');
+	const delivered = withoutComments(await detailAt(id, '', MANAGER));
+	expect(sheetOf(delivered, 'correct-status')).not.toContain('avísele al contador');
+	const [other, receivableId] = await orderOnCuentaFrozenAt(true, 'CANCELLED');
+	const cancelled = withoutComments(await detailAt(other, '', MANAGER));
+	expect(sheetOf(cancelled, 'correct-status')).toContain(ASK_THE_ACCOUNTANT(receivableId));
 });
 
 test('a note thread is novalidate, banner first, «Nota» outlined', async () => {
