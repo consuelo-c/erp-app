@@ -781,6 +781,7 @@ test('the «Cancelar pedido» dialog of an order on a frozen cuenta warns to tel
 	const body = withoutComments(await detailAt(id, '', SALES));
 	expect(body).toContain(ASK_THE_ACCOUNTANT(receivableId));
 	expect(body).toContain('Cancelar pedido #');
+	expect(body).toMatch(/<div class="accountant[^"]*"><div class="notice/);
 });
 
 test('no accountant warning for an order on no cuenta or on one not frozen yet', async () => {
@@ -797,6 +798,9 @@ test('«Corregir estado» of a cancelled order on a frozen cuenta warns, one of 
 	const [other, receivableId] = await orderOnCuentaFrozenAt(true, 'CANCELLED');
 	const cancelled = withoutComments(await detailAt(other, '', MANAGER));
 	expect(sheetOf(cancelled, 'correct-status')).toContain(ASK_THE_ACCOUNTANT(receivableId));
+	expect(sheetOf(cancelled, 'correct-status')).toMatch(
+		/<div class="accountant[^"]*"><div class="notice/
+	);
 });
 
 test('a note thread is novalidate, banner first, «Nota» outlined', async () => {
