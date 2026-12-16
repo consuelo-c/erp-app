@@ -231,8 +231,6 @@
 		openDialog();
 	}
 
-	// The keyboard only shrinks the visual viewport, so the phone's popup copies its height and
-	// offset; without the API the CSS falls back to the dynamic viewport height.
 	function followViewport(node: HTMLDialogElement) {
 		const viewport = window.visualViewport;
 		if (!viewport) {

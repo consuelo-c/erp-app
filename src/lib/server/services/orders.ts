@@ -3,7 +3,6 @@ import { TRANSPORTER } from '$lib/contact-labels';
 import { addDays } from '$lib/datetime';
 import { readTripTimeKind } from '$lib/franja';
 import { orderPaymentTarget, paymentOffer } from '$lib/payment-offer';
-import { accountingMessage, getLastOpenDay, isInAccounting } from '$lib/receivable-freeze';
 import {
 	clientLockedMessage,
 	finishedRefusal,
@@ -83,6 +82,7 @@ import {
 	quoteLinkStatements,
 	type QuoteDuplicate
 } from './quotes';
+import { accountingRefusal, readFreeze } from './billing-freeze';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
 export const ORDER_STATUSES = [
@@ -683,27 +683,22 @@ async function findBilling(
 	if (null === receivableId) {
 		return null;
 	}
-	const [row, settings] = await Promise.all([
-		db
-			.prepare(
-				`select client_id as clientId, issue_date as issueDate, exists (select 1 from orders
-				where receivable_id = receivables.id and id <> ?) as hasOtherOrders
-				from receivables where id = ?`
-			)
-			.bind(id, receivableId)
-			.first<{ clientId: number; issueDate: string; hasOtherOrders: number }>(),
-		readSettings(db, ['RECEIVABLES_FREEZE_DAY'])
-	]);
+	const row = await db
+		.prepare(
+			`select client_id as clientId, issue_date as issueDate, exists (select 1 from orders
+			where receivable_id = receivables.id and id <> ?) as hasOtherOrders
+			from receivables where id = ?`
+		)
+		.bind(id, receivableId)
+		.first<{ clientId: number; issueDate: string; hasOtherOrders: number }>();
 	if (null === row) {
 		return null;
 	}
-	const lastOpenDay = getLastOpenDay(row.issueDate, settings.RECEIVABLES_FREEZE_DAY);
 	return {
 		receivableId,
 		...row,
 		hasOtherOrders: 1 === row.hasOtherOrders,
-		lastOpenDay,
-		isInAccounting: isInAccounting(lastOpenDay)
+		...(await readFreeze(db, row.issueDate))
 	};
 }
 
@@ -787,15 +782,6 @@ function changedBilledFields(order: OrderInput, saved: Order): string[] {
 	];
 }
 
-function accountingRefusal(billing: Billing, fields: string[]): Refusal {
-	const message = accountingMessage(billing.receivableId);
-	return {
-		ok: false,
-		message,
-		errors: Object.fromEntries(fields.map((field) => [field, message]))
-	};
-}
-
 function keepBilled(resolved: ResolvedOrder, { row, document }: EditedOrder): ResolvedOrder {
 	const attributes = orderAttributesSchema.parse(JSON.parse(resolved.columns.attributes));
 	const kept = {
@@ -845,7 +831,7 @@ function frozenRefusal(
 		return null;
 	}
 	const changed = changedBilledFields(order, current);
-	return 0 < changed.length ? accountingRefusal(billing, changed) : null;
+	return 0 < changed.length ? accountingRefusal(billing.receivableId, changed) : null;
 }
 
 async function prepareEdit(

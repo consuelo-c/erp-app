@@ -350,14 +350,16 @@ function cancelRefusal(actor: Actor, quote: Pick<Quote, 'id' | 'state'>): string
 	return refusedFor(actor, POLICIES.quotes, cancelStateRefusal(quote));
 }
 
+const cancelInputSchema = z.object({ id: quoteIdSchema });
+
 export async function cancelQuote(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
 ): Promise<SaveResult<{ id: number }>> {
 	requireRole(actor, POLICIES.quotes);
-	const parsedId = quoteIdSchema.safeParse((input as { id?: unknown } | null)?.id);
-	const quote = parsedId.success ? await quotes.read(db, parsedId.data) : null;
+	const parsedInput = cancelInputSchema.safeParse(input);
+	const quote = parsedInput.success ? await quotes.read(db, parsedInput.data.id) : null;
 	if (null === quote) {
 		return NOT_FOUND;
 	}
