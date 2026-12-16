@@ -29,7 +29,14 @@ import {
 	describeOrderScheduleChanges,
 	type OrderChange
 } from '../order-changes';
-import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
+import {
+	fieldsRefusal,
+	invalid,
+	messageRefusal,
+	refusal,
+	type Refusal,
+	type SaveResult
+} from '../result';
 import {
 	foldedSql,
 	IN_IDS_SQL,
@@ -396,15 +403,21 @@ type TripTime = Pick<Trip, 'time' | 'driver_set'>;
 
 type TripKindName = 'delivery' | 'pickup';
 
+type TripForm = { date: string | null; time: string | null };
+
+function tripFormOf(order: OrderInput, kind: TripKindName): TripForm {
+	return { date: order[`${kind}_date`], time: order[`${kind}_attributes`].time };
+}
+
 function keptTrip(
 	kind: TripKindName,
-	{ order, before }: { order: OrderInput; before: Order }
+	{ form, before }: { form: TripForm; before: Order }
 ): TripTime | Refusal {
-	if (order[`${kind}_date`] !== before[`${kind}Date`]) {
+	if (form.date !== before[`${kind}Date`]) {
 		return messageRefusal(TRIP_LOCKED[kind], `${kind}_date`);
 	}
 	const { time, driver_set: marked } = before[kind];
-	if (time !== order[`${kind}_attributes`].time) {
+	if (time !== form.time) {
 		return refusal(`${kind}_attributes.time`, TRIP_LOCKED[kind]);
 	}
 	return withMark(time, true === marked);
@@ -416,14 +429,14 @@ function withMark(time: string | null, isMarked: boolean): TripTime {
 
 function settleTrip(
 	kind: TripKindName,
-	order: OrderInput,
+	form: TripForm,
 	{ actor, before }: TimeBasis
 ): TripTime | Refusal {
 	if (null !== before && isTripLocked(kind, before.status, actor.roles)) {
-		return keptTrip(kind, { order, before });
+		return keptTrip(kind, { form, before });
 	}
 	const settled = settleOrderFormTime({
-		time: order[`${kind}_attributes`].time,
+		time: form.time,
 		was:
 			null === before
 				? null
@@ -436,15 +449,45 @@ function settleTrip(
 }
 
 function settleTrips(
-	order: OrderInput,
+	forms: { delivery: TripForm; pickup: TripForm },
 	basis: TimeBasis
 ): { delivery: TripTime; pickup: TripTime } | Refusal {
-	const delivery = settleTrip('delivery', order, basis);
+	const delivery = settleTrip('delivery', forms.delivery, basis);
+	const pickup = settleTrip('pickup', forms.pickup, basis);
+	if ('ok' in delivery && 'ok' in pickup) {
+		return fieldsRefusal({ ...delivery.errors, ...pickup.errors });
+	}
 	if ('ok' in delivery) {
 		return delivery;
 	}
-	const pickup = settleTrip('pickup', order, basis);
 	return 'ok' in pickup ? pickup : { delivery, pickup };
+}
+
+const looseTimeSchema = z.string().nullable().catch(null);
+const looseTripSchema = z.object({ time: looseTimeSchema }).catch({ time: null });
+const looseFormSchema = z
+	.object({
+		delivery_date: looseTimeSchema,
+		pickup_date: looseTimeSchema,
+		delivery_attributes: looseTripSchema,
+		pickup_attributes: looseTripSchema
+	})
+	.catch({
+		delivery_date: null,
+		pickup_date: null,
+		delivery_attributes: { time: null },
+		pickup_attributes: { time: null }
+	});
+
+function invalidOrder(error: z.ZodError, form: unknown, basis: TimeBasis): Refusal {
+	const loose = looseFormSchema.parse(form);
+	const trips = {
+		delivery: { date: loose.delivery_date, time: loose.delivery_attributes.time },
+		pickup: { date: loose.pickup_date, time: loose.pickup_attributes.time }
+	};
+	const times = settleTrips(trips, basis);
+	const schema = invalid(error);
+	return 'ok' in times ? fieldsRefusal({ ...times.errors, ...schema.errors }) : schema;
 }
 
 async function resolveTrips(
@@ -461,7 +504,8 @@ async function resolveTrips(
 	if (null === pickup) {
 		return refusal('pickup_attributes.carrier_id', NOT_A_CARRIER);
 	}
-	const times = settleTrips(order, basis.time);
+	const forms = { delivery: tripFormOf(order, 'delivery'), pickup: tripFormOf(order, 'pickup') };
+	const times = settleTrips(forms, basis.time);
 	if ('ok' in times) {
 		return times;
 	}
@@ -547,7 +591,7 @@ export async function convertQuote(
 	}
 	const order = orderInputSchema.safeParse(form);
 	if (!order.success) {
-		return invalid(order.error);
+		return invalidOrder(order.error, form, creation(actor));
 	}
 	const basis = { current: null, frozenItems: quote.items, time: creation(actor) };
 	const resolved = await resolveColumns(db, order.data, basis);
@@ -860,6 +904,17 @@ async function prepareEdit(
 	return withBillingFollowUps(db, actor, { resolved: kept, billing, changesClient });
 }
 
+function invalidEdit(
+	error: z.ZodError,
+	{ input, actor, document }: { input: unknown; actor: Actor; document: Order }
+): Refusal {
+	const notEditable = editRefusal(actor, document);
+	if (null !== notEditable) {
+		return messageRefusal(notEditable);
+	}
+	return invalidOrder(error, input, { actor, before: document });
+}
+
 export async function updateOrder(
 	db: D1Database,
 	input: unknown,
@@ -868,7 +923,13 @@ export async function updateOrder(
 	requireRole(actor, POLICIES.orders);
 	const prepare = (order: OrderInput, edited: EditedOrder) =>
 		prepareEdit(db, actor, { order, edited });
-	return orders.update(db, { input, actor, edit: { inputSchema: orderInputSchema, prepare } });
+	const invalid = (error: z.ZodError, { document }: EditedOrder) =>
+		invalidEdit(error, { input, actor, document });
+	return orders.update(db, {
+		input,
+		actor,
+		edit: { inputSchema: orderInputSchema, invalid, prepare }
+	});
 }
 
 const extensionInputSchema = z.object({ parent_order_id: z.coerce.number().int().positive() });
@@ -922,9 +983,10 @@ export async function createExtension(
 		return original;
 	}
 	const deliveryDate = addDays(original.pickupDate, 1);
-	const parsed = orderInputSchema.safeParse({ ...(input as object), delivery_date: deliveryDate });
+	const form = { ...(input as object), delivery_date: deliveryDate };
+	const parsed = orderInputSchema.safeParse(form);
 	if (!parsed.success) {
-		return invalid(parsed.error);
+		return invalidOrder(parsed.error, form, creation(actor));
 	}
 	const exceeded = exceedsOriginal(parsed.data.order_items, original);
 	if (null !== exceeded) {
