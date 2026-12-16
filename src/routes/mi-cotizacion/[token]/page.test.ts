@@ -4,6 +4,7 @@ import Page from './+page.svelte';
 
 const quote = {
 	id: 7,
+	state: 'VALID',
 	clientName: 'Luz Marina',
 	createdOn: '2026-10-14',
 	validUntil: '2026-10-28',
@@ -60,4 +61,24 @@ test('the answers row holds only the two buttons, not the Bre-B block', () => {
 	const row =
 		html({ qr: QR, key: '@c' }).match(/<div class="answers[^"]*">(.*?)<\/div>/s)?.[1] ?? '';
 	expect(row).not.toContain('Bre-B');
+});
+
+const cancelled = (breB = { qr: QR, key: '@c' }) =>
+	render(Page, {
+		props: {
+			data: { ...data, terms: '<p>Términos</p>', quote: { ...quote, state: 'CANCELLED', breB } }
+		}
+	} as never).body;
+
+test('a cancelled quote says so, keeps the terms, and has no answers nor Bre-B', () => {
+	const body = cancelled();
+	expect(body).toContain('Esta cotización fue cancelada');
+	expect(body).toContain('Términos');
+	expect(body).not.toContain('Confirmar cotización');
+	expect(body).not.toContain('Solicitar cambios');
+	expect(body).not.toContain('Bre-B');
+});
+
+test("a valid quote's page has no cancelled notice", () => {
+	expect(html({ qr: QR, key: '@c' })).not.toContain('fue cancelada');
 });
