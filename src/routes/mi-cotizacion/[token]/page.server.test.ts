@@ -5,7 +5,12 @@ import type { Actor } from '$lib/server/actor';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
 import { createPublicToken } from '$lib/server/public-token';
 import { convertQuote, getPublicToken } from '$lib/server/services/orders';
-import { getQuotePublicToken, getSourceQuoteId, updateQuote } from '$lib/server/services/quotes';
+import {
+	cancelQuote,
+	getQuotePublicToken,
+	getSourceQuoteId,
+	updateQuote
+} from '$lib/server/services/quotes';
 import {
 	getSystemSettings,
 	updateSystemSettings,
@@ -121,6 +126,7 @@ test('a valid quote shows, with no session, built for the client: no phone, docu
 	const data = await open(token);
 	expect(data.quote).toEqual({
 		id,
+		state: 'VALID',
 		createdOn: '2026-10-14',
 		validUntil: '2026-11-30',
 		clientName: 'Postobón S.A.',
@@ -163,6 +169,7 @@ test("the load sends neither the client's phone nor username: its keys, listed",
 	expect(Object.keys(data.quote).sort()).toEqual(
 		[
 			'id',
+			'state',
 			'createdOn',
 			'validUntil',
 			'clientName',
@@ -206,6 +213,23 @@ test('expired, unknown, or a quote id: the same 404, «ya no está disponible»'
 	for (const token of [expired.token, createPublicToken(), ...ids]) {
 		await expect(open(token)).rejects.toSatisfy(isUnavailable);
 	}
+});
+
+test('a cancelled quote opens, past its validity too, with the terms and the WhatsApp contact', async () => {
+	const { id, token } = await saveQuote({ validUntil: '2026-10-30' });
+	await cancelQuote(db, { id }, SALES);
+	vi.setSystemTime(new Date('2026-11-02T15:00:00Z'));
+	const data = await open(token);
+	expect(data.quote.state).toBe('CANCELLED');
+	expect(data.terms).toContain('Depósito');
+	const url = new URL(`${ORIGIN}/mi-cotizacion/${token}`);
+	const layout = await loadLayout({ platform: { env: { DB: db } }, url } as never);
+	expect(layout?.whatsAppHref).toContain('573105550142');
+});
+
+test('a converted quote is never reachable as cancelled: it redirects first', async () => {
+	const { quoteToken, orderToken } = await convertedQuote();
+	expect(await redirectOf(quoteToken)).toBe(`/mi-pedido/${orderToken}`);
 });
 
 test('an expired quote renewed to a later «Válida hasta» opens again at the same link', async () => {

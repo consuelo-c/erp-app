@@ -10,6 +10,7 @@
 	let { data }: PageProps = $props();
 
 	const quote = $derived(data.quote);
+	const isCancelled = $derived('CANCELLED' === quote.state);
 	const isTransportPending = $derived(null === quote.transportCost);
 </script>
 
@@ -89,12 +90,16 @@
 	<p class="observations">{quote.observations}</p>
 {/if}
 
-<div class="answers">
-	<Button variant="secondary" href={data.changesHref} target="_blank" rel="noopener">
-		Solicitar cambios
-	</Button>
-	<Button href={data.confirmHref} target="_blank" rel="noopener">Confirmar cotización</Button>
-</div>
+{#if isCancelled}
+	<p class="cancelled" role="status">Esta cotización fue cancelada</p>
+{:else}
+	<div class="answers">
+		<Button variant="secondary" href={data.changesHref} target="_blank" rel="noopener">
+			Solicitar cambios
+		</Button>
+		<Button href={data.confirmHref} target="_blank" rel="noopener">Confirmar cotización</Button>
+	</div>
+{/if}
 
 {#if data.terms}
 	<h2 class="section-title terms-title">Términos y condiciones</h2>
@@ -102,7 +107,9 @@
 	<div class="prose terms">{@html data.terms}</div>
 {/if}
 
-<BreBBlock qr={quote.breB.qr} llave={quote.breB.key} />
+{#if !isCancelled}
+	<BreBBlock qr={quote.breB.qr} llave={quote.breB.key} />
+{/if}
 
 <style>
 	.quote-title {
@@ -130,6 +137,13 @@
 		font-size: var(--text-base);
 		line-height: 1.4;
 		white-space: pre-line;
+	}
+
+	.cancelled {
+		margin: var(--space-11) 0 0;
+		font-size: var(--text-lg);
+		font-weight: var(--weight-bold);
+		text-align: center;
 	}
 
 	.answers {

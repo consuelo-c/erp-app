@@ -98,6 +98,7 @@ export async function findOrderIdByToken(db: D1Database, token: unknown): Promis
 
 export type PublicQuote = {
 	id: number;
+	state: 'VALID' | 'CANCELLED';
 	createdOn: string;
 	validUntil: string;
 	clientName: string;
@@ -117,14 +118,16 @@ export type PublicQuote = {
 
 export async function getPublicQuote(db: D1Database, token: unknown): Promise<PublicQuote | null> {
 	const quote = await getQuoteByToken(db, token);
-	if (null === quote || 'VALID' !== quote.state) {
+	if (null === quote || !('VALID' === quote.state || 'CANCELLED' === quote.state)) {
 		return null;
 	}
+	const { state } = quote;
 	const breB = await readBreB(db);
 	const { id, validUntil, eventDate, address1, address2, rentalDays, observations } = quote;
 	const { itemsTotal, discount, transportCost, transportedBy, quoteTotal } = quote;
 	return {
 		id,
+		state,
 		createdOn: getInstantDate(quote.createdAt),
 		validUntil,
 		clientName: quote.client.name,

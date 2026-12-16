@@ -13,7 +13,7 @@ import {
 	getPublicQuote,
 	getWhatsAppHref
 } from './public-orders';
-import { getQuotePublicToken, getSourceQuoteId } from './quotes';
+import { cancelQuote, getQuotePublicToken, getSourceQuoteId } from './quotes';
 import { issueReceivable, recordReceivablePayment } from './receivables';
 import { getSystemSettings, updateBreB, updateSystemSettings, updateTerms } from './settings';
 
@@ -274,6 +274,7 @@ test('«Su cotización»: exactly the fields the client sees, no list price on a
 	const shown = await getPublicQuote(db, token);
 	expect(shown).toEqual({
 		id,
+		state: 'VALID',
 		createdOn: '2026-10-17',
 		validUntil: '2026-10-31',
 		clientName: 'Luz Marina Restrepo',
@@ -320,6 +321,20 @@ test("an expired quote has no page, but the staff's link still finds it", async 
 	vi.setSystemTime(new Date('2026-10-21T14:00:00Z'));
 	expect(await getPublicQuote(db, token)).toBeNull();
 	expect(await findQuoteIdByToken(db, token)).toBe(id);
+	expect(await findConvertedOrderToken(db, token)).toBeNull();
+});
+
+test('a cancelled quote still has its page, with its state, also past its validity', async () => {
+	const { id, token } = await quote('2026-10-20');
+	await cancelQuote(db, { id }, SALES);
+	expect((await getPublicQuote(db, token))?.state).toBe('CANCELLED');
+	vi.setSystemTime(new Date('2026-10-21T14:00:00Z'));
+	expect((await getPublicQuote(db, token))?.state).toBe('CANCELLED');
+});
+
+test('a cancelled quote is not mistaken for a converted one', async () => {
+	const { id, token } = await quote();
+	await cancelQuote(db, { id }, SALES);
 	expect(await findConvertedOrderToken(db, token)).toBeNull();
 });
 
