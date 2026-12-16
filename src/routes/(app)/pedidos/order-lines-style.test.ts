@@ -48,3 +48,9 @@ test('product lines render closed in the `lineas` group, with no code-driven ope
 		expect(tag).not.toMatch(/\sopen/);
 	}
 });
+
+test("the picker's result list keeps its scroll from chaining to the page behind", () => {
+	expect(rule(style('./OrderLines.svelte'), '.picker__list')).toContain(
+		'overscroll-behavior: contain'
+	);
+});
