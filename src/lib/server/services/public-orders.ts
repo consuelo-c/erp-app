@@ -1,5 +1,5 @@
 import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
-import type { TransportedBy } from '$lib/quotes';
+import type { QuoteState, TransportedBy } from '$lib/quotes';
 import { publicTokenSchema } from '../public-token';
 import { buildMoneyStatement, readMoneyFigures, type MoneyStatement } from './order-money';
 import {
@@ -98,7 +98,7 @@ export async function findOrderIdByToken(db: D1Database, token: unknown): Promis
 
 export type PublicQuote = {
 	id: number;
-	state: 'VALID' | 'CANCELLED';
+	state: Extract<QuoteState, 'VALID' | 'CANCELLED'>;
 	createdOn: string;
 	validUntil: string;
 	clientName: string;

@@ -819,13 +819,8 @@ const BOTH_ROLES = [
 	['Ventas', SALES]
 ] as const;
 
-function setPickupTime(id: number, time: string, isMarked: boolean) {
-	const attributes = isMarked
-		? "json_set(pickup_attributes, '$.time', ?, '$.driver_set', json('true'))"
-		: "json_remove(json_set(pickup_attributes, '$.time', ?), '$.driver_set')";
-	database
-		.prepare(`update orders set pickup_attributes = ${attributes} where id = ?`)
-		.run(time, id);
+async function setPickupTime(id: number, time: string) {
+	await rescheduleTrips(db, { id, pickup_time: time }, DRIVER);
 }
 
 function tripsAt(delivery: string | null, pickup: string | null) {
@@ -871,24 +866,20 @@ describe.each(Object.entries(FORM_SAVERS))('the order form on %s', (_, save) => 
 });
 
 describe.each(BOTH_ROLES)('an exact time saved on an order, edited by %s', (_, actor) => {
-	test.each([true, false])(
-		'is kept with its mark (marked: %s) across any edit, a date change included',
-		async (isMarked) => {
-			const id = await create();
-			setPickupTime(id, '10:30', isMarked);
-			const same = tripsAt('14:00', '10:30');
-			expect(await saveAs(actor, id, same)).toMatchObject({ ok: true });
-			expect(pickupOf(id)).toMatchObject({ time: '10:30' });
-			const moved = { ...same, pickup_date: '2026-08-17' };
-			expect(await saveAs(actor, id, moved)).toMatchObject({ ok: true });
-			expect(pickupOf(id)).toMatchObject({ time: '10:30' });
-			expect('driver_set' in pickupOf(id)).toBe(isMarked);
-		}
-	);
+	test('is kept with its mark across any edit, a date change included', async () => {
+		const id = await create();
+		await setPickupTime(id, '10:30');
+		const same = tripsAt('14:00', '10:30');
+		expect(await saveAs(actor, id, same)).toMatchObject({ ok: true });
+		expect(pickupOf(id)).toMatchObject({ time: '10:30' });
+		const moved = { ...same, pickup_date: '2026-08-17' };
+		expect(await saveAs(actor, id, moved)).toMatchObject({ ok: true });
+		expect(pickupOf(id)).toMatchObject({ time: '10:30', driver_set: true });
+	});
 
 	test('refuses any other time, a Franja included, with or without a date change', async () => {
 		const id = await create();
-		setPickupTime(id, '10:30', true);
+		await setPickupTime(id, '10:30');
 		for (const time of ['14:00', '11:15', null]) {
 			for (const extra of [{}, { pickup_date: '2026-08-17' }]) {
 				expect(await saveAs(actor, id, { ...tripsAt('14:00', time), ...extra })).toMatchObject({
@@ -916,7 +907,7 @@ test("a stale form's Franja never overwrites the time a driver set meanwhile", a
 
 test('a marked 8:00 a.m. is an exact time too: a Franja cannot replace it', async () => {
 	const id = await create();
-	setPickupTime(id, '08:00', true);
+	await setPickupTime(id, '08:00');
 	expect(await saveAs(SALES, id, tripsAt('14:00', '14:00'))).toMatchObject({
 		ok: false,
 		errors: { 'pickup_attributes.time': EXACT_MESSAGE }

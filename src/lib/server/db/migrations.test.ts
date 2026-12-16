@@ -1642,6 +1642,11 @@ test('an order whose trips hold an unmarked exact time still saves for Ventas, t
 	expect(after?.delivery).toMatchObject({ time: '09:15' });
 	expect(after?.pickup).toMatchObject({ time: '16:45' });
 	expect(after?.delivery).not.toHaveProperty('driver_set');
+	const moved = { ...edited, pickup_date: '2030-06-17' };
+	expect(await updateOrder(fixture.db, moved, SALES)).toMatchObject({ ok: true });
+	const later = await getOrderDetail(fixture.db, id, SALES);
+	expect(later?.pickup).toMatchObject({ time: '16:45' });
+	expect(later?.pickup).not.toHaveProperty('driver_set');
 });
 
 test('an old order with no trip time keeps it when Despachos saves an empty clock, and refuses a half-typed one', async () => {

@@ -280,7 +280,6 @@ export function isCancelledOnItsWay(cancellation: CancelledFrom): boolean {
 	return 'OUT_FOR_DELIVERY' === cancellation?.cancelledFrom;
 }
 
-/** Whether correcting `from` into `to` (still unchosen: '') adds or removes «Cancelado», which changes what a cuenta totals. */
 export function changesCancellation(from: OrderStatus, to: OrderStatus | ''): boolean {
 	return 'CANCELLED' === from || 'CANCELLED' === to;
 }
