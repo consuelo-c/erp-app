@@ -206,27 +206,64 @@ test('only Manager and Admin post a future «Fecha»', async () => {
 	expect(movementsOf(id)).toHaveLength(2);
 });
 
-test('a billed order refuses every mode with its cuenta, for any role', async () => {
+test('a billed order refuses a posted Pago and Otro concepto, for every role', async () => {
 	const id = await newOrder('OUT_FOR_PICKUP');
-	await post(id, { mode: 'SECURITY_DEPOSIT', amount: '200.000' }, SALES);
 	const issued = await fixture.receivable([id]);
 	const message = `El pago va en la cuenta de cobro Nº ${issued}.`;
 	for (const actor of [DRIVER, SALES, MANAGER, ADMIN]) {
-		const cases: Record<string, string>[] = [
-			{},
-			{ mode: 'REFUND', amount: '$200.000' },
-			{ mode: 'OTHER', concept: 'INSTALLMENT_REFUND' }
-		];
-		for (const fields of cases) {
-			expect(await post(id, fields, actor)).toEqual({ ok: false, message, errors: {} });
+		expect(await post(id, {}, actor)).toEqual({ ok: false, message, errors: {} });
+	}
+	const other = { mode: 'OTHER', concept: 'INSTALLMENT_REFUND' };
+	for (const actor of [MANAGER, ADMIN]) {
+		expect(await post(id, other, actor)).toEqual({ ok: false, message, errors: {} });
+	}
+	for (const actor of [DRIVER, SALES]) {
+		await expect(post(id, other, actor)).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
+	}
+	expect(movementsOf(id)).toEqual([]);
+});
+
+const ROAD_AND_OFFICE: [string, Actor][] = [
+	['driver', DRIVER],
+	['sales', SALES],
+	['manager', MANAGER],
+	['admin', ADMIN]
+];
+
+test.each(ROAD_AND_OFFICE)(
+	'a billed order takes, charges and gives back its deposit in parts, with receipts: %s',
+	async (_name, actor) => {
+		const id = await newOrder('OUT_FOR_PICKUP');
+		await fixture.receivable([id]);
+		await reportLost(id);
+		const taken = await post(id, { mode: 'SECURITY_DEPOSIT', amount: '$200.000' }, actor);
+		const charge = { mode: 'CHARGE_INCIDENT', description: 'Dos sillas perdidas' };
+		const kept = { ...charge, fee_source: 'DEPOSIT', amount: '$50.000' };
+		expect(await post(id, { ...kept, amount: '$200.001' }, actor)).toMatchObject({ ok: false });
+		expect(await post(id, kept, actor)).toMatchObject({ ok: true });
+		const paidNew = { ...charge, fee_source: 'NEW', amount: '$30.000' };
+		expect(await post(id, paidNew, actor)).toMatchObject({ ok: true });
+		const refund = { mode: 'REFUND', amount: '$100.000' };
+		const returned = await post(id, refund, actor);
+		expect(await post(id, { ...refund, amount: '$50.001' }, actor)).toMatchObject({
+			ok: false,
+			errors: { amount: 'Devuelve más del depósito recibido ($50.000).' }
+		});
+		expect(await post(id, { ...refund, amount: '$50.000' }, actor)).toMatchObject({ ok: true });
+		expect(movementsOf(id).map(({ concept, amount }) => [concept, amount])).toEqual([
+			['SECURITY_DEPOSIT', 200_000],
+			['DEPOSIT_REFUND', -50_000],
+			['DAMAGE_CHARGE', 50_000],
+			['DAMAGE_CHARGE', 30_000],
+			['DEPOSIT_REFUND', -100_000],
+			['DEPOSIT_REFUND', -50_000]
+		]);
+		for (const saved of [taken, returned]) {
+			const movement = saved.ok ? await getMovement(db, saved.id, MANAGER) : null;
+			expect(movement?.receiptNumber).toEqual(expect.any(Number));
 		}
 	}
-	const form = await getPaymentForm(db, { pedido: id }, SALES);
-	expect(form?.offer).toEqual({ ok: false, message, receivableLink: issued });
-	expect((await getPaymentForm(db, { pedido: id }, DRIVER))?.offer).toMatchObject({
-		receivableLink: null
-	});
-});
+);
 
 test('Devolver depósito: a Driver only at pickup, the office any time, never above the deposit in hand', async () => {
 	const id = await newOrder('DELIVERED');

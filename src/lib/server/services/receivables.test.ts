@@ -13,7 +13,9 @@ import {
 	updateOrder,
 	type OrderStatus
 } from './orders';
+import { reportIncident } from './incidents';
 import { isBillable, issueRefusal } from './order-money';
+import { recordPayment } from './payments';
 import { updateSystemSettings } from './settings';
 import {
 	getReceivableDetail,
@@ -1331,6 +1333,41 @@ test("a frozen cuenta's payment is recorded as always", async () => {
 	expect((await detailOf(id)).allows).toMatchObject({ payment: null });
 	await paid(id, { amount: '$10.000' });
 	expect(await detailOf(id)).toMatchObject({ paid: 10000, balance: 0 });
+});
+
+test('a deposit taken, charged and given back on a cuenta in contabilidad leaves it as it was, still paid whole', async () => {
+	const first = await orderFor({ total: 860000, deposit_amount: 200000, status: 'OUT_FOR_PICKUP' });
+	const id = await issued([first, await orderFor({ total: 500000 })]);
+	const order = await getOrderDetail(db, first, MANAGER);
+	const items = [{ product_id: order!.items[0].product_id, qty: 1, outcome: 'LOST' }];
+	const incident = { order_id: String(first), incident_description: 'Se perdió', items };
+	expect(await reportIncident(db, incident, MANAGER)).toMatchObject({ ok: true });
+	vi.setSystemTime(FROZEN_FIRST_DAY);
+	const before = {
+		detail: await detailOf(id),
+		printout: await getReceivablePrintout(db, id, SALES)
+	};
+	const post = (fields: object) =>
+		recordPayment(
+			db,
+			{ pedido: String(first), payment_method: 'CASH', movement_date: '2026-12-11', ...fields },
+			SALES
+		);
+	const charge = { mode: 'CHARGE_INCIDENT', description: 'Silla perdida' };
+	for (const fields of [
+		{ mode: 'SECURITY_DEPOSIT', amount: '200.000' },
+		{ ...charge, fee_source: 'DEPOSIT', amount: '50.000' },
+		{ ...charge, fee_source: 'NEW', amount: '30.000' },
+		{ mode: 'REFUND', amount: '150.000' }
+	]) {
+		expect(await post(fields)).toMatchObject({ ok: true });
+		expect({
+			detail: await detailOf(id),
+			printout: await getReceivablePrintout(db, id, SALES)
+		}).toEqual(before);
+	}
+	await paid(id, { amount: '$1.360.000', movement_date: '2026-12-11' });
+	expect(await detailOf(id)).toMatchObject({ paid: 1360000, balance: 0 });
 });
 
 test('the setting takes a whole number from 1 to 28', async () => {

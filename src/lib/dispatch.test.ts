@@ -99,10 +99,13 @@ test('an order without a trip direction shows every line', () => {
 	expect(moneyLines(owing).map((line) => line.kind)).toEqual(['collect', 'return']);
 });
 
-test('a billed order shows only the cuenta de cobro line, until Entregado', () => {
-	const billed = { ...owing, receivableId: 4794 };
-	expect(moneyLines(billed, 'pickup')).toEqual([
-		{ kind: 'receivable', label: 'Entregar cuenta de cobro', amount: 'Nº 4794' }
-	]);
-	expect(moneyLines({ ...billed, status: 'DELIVERED' }, 'pickup')).toEqual([]);
+test('a billed order adds the cuenta de cobro line, until Entregado, to its deposit lines', () => {
+	const billed = { ...owing, receivableId: 4794, toCollect: 50000 };
+	const receivable = { kind: 'receivable', label: 'Entregar cuenta de cobro', amount: 'Nº 4794' };
+	const collect = { kind: 'collect', label: 'Cobrar', amount: '$50.000' };
+	const giveBack = { kind: 'return', label: 'Devolver depósito', amount: '$200.000' };
+	expect(moneyLines(billed, 'delivery')).toEqual([receivable, collect]);
+	expect(moneyLines(billed, 'pickup')).toEqual([receivable, collect, giveBack]);
+	expect(moneyLines({ ...billed, status: 'DELIVERED' }, 'pickup')).toEqual([collect, giveBack]);
+	expect(moneyLines({ ...billed, toCollect: 0, depositToReturn: 0 })).toEqual([receivable]);
 });

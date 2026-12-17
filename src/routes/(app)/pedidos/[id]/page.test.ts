@@ -603,14 +603,14 @@ test('the detail reads Cobrar and Devolver depósito, and hides each at $0', asy
 	expect(await detailAt(id, '')).not.toContain('money-line--collect');
 });
 
-test('a billed order reads only «Entregar cuenta de cobro Nº N»', async () => {
+test('a billed order reads «Entregar cuenta de cobro», its pending deposit and the one to return', async () => {
 	const id = await newOrder();
-	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
 	await fixture.receivable([id]);
 	const body = await detailAt(id, '');
 	expect(body).toContain('money-line--receivable');
-	expect(body).not.toContain('money-line--collect');
-	expect(body).not.toContain('money-line--return');
+	expect(body).toMatch(/money-line--collect[^>]*>Cobrar <b>\$150\.000<\/b>/);
+	expect(body).toMatch(/money-line--return[^>]*>Devolver depósito <b>\$50\.000<\/b>/);
 });
 
 test('the old payment entries are gone: one «Cobrar o devolver» stands for the three', async () => {
@@ -625,8 +625,15 @@ test('the old payment entries are gone: one «Cobrar o devolver» stands for the
 	expect(early).toContain('Cobrar o devolver');
 });
 
-test('«Cobrar o devolver» on a billed order greys with the cuenta’s message', async () => {
+test('«Cobrar o devolver» opens on a billed order while its deposit is pending', async () => {
 	const id = await newOrder();
+	await fixture.receivable([id]);
+	const menu = menuOf(withoutComments(await detailAt(id, '')));
+	expect(menu).toContain(`/pagos?pedido=${id}`);
+});
+
+test('«Cobrar o devolver» on a billed order with nothing to record greys with the cuenta’s message', async () => {
+	const id = await newOrder({ deposit_amount: 0 });
 	const receivable = await fixture.receivable([id]);
 	const menu = menuOf(withoutComments(await detailAt(id, '')));
 	expect(menu).toMatch(

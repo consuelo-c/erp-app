@@ -27,18 +27,14 @@ export type MoneyLinesOrder = {
 };
 
 export function moneyLines(order: MoneyLinesOrder, direction?: 'delivery' | 'pickup'): MoneyLine[] {
-	if (null !== order.receivableId) {
-		return null === receivableLine(order)
-			? []
-			: [
-					{
-						kind: 'receivable',
-						label: 'Entregar cuenta de cobro',
-						amount: `Nº ${order.receivableId}`
-					}
-				];
-	}
 	const lines: MoneyLine[] = [];
+	if (null !== receivableLine(order)) {
+		lines.push({
+			kind: 'receivable',
+			label: 'Entregar cuenta de cobro',
+			amount: `Nº ${order.receivableId}`
+		});
+	}
 	if (0 < order.toCollect) {
 		lines.push({ kind: 'collect', label: 'Cobrar', amount: formatBalance(order.toCollect) });
 	}

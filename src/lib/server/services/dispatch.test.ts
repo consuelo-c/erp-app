@@ -241,9 +241,9 @@ test('each row carries what the driver collects and the deposit to return', asyn
 	expect(row).toMatchObject({ id, receivableId: null, toCollect: 220000, depositToReturn: 0 });
 });
 
-test("a billed order's row has nothing to collect and names its cuenta", async () => {
+test("a billed order's row collects its pending deposit alone and names its cuenta", async () => {
 	const id = await fixture.order({ ...orderInput(), status: 'CONFIRMED', deposit_amount: 200000 });
 	const receivableId = await fixture.receivable([id]);
 	const [row] = await rows();
-	expect(row).toMatchObject({ receivableId, toCollect: 0 });
+	expect(row).toMatchObject({ receivableId, toCollect: 200000 });
 });

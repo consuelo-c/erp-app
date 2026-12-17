@@ -64,6 +64,20 @@
 	>
 </svelte:head>
 
+{#snippet receivableLink()}
+	{#if null !== offer.receivableLink}
+		<p>
+			<a
+				href="{resolve('/(app)/pagos')}?{new URLSearchParams({
+					cuenta: String(offer.receivableLink)
+				})}"
+			>
+				Pagar la cuenta de cobro Nº {offer.receivableLink}
+			</a>
+		</p>
+	{/if}
+{/snippet}
+
 <Screen>
 	{#snippet header()}
 		<ScreenHeader title="Cobrar o devolver">
@@ -75,21 +89,12 @@
 
 	{#if !offer.ok}
 		<Notice tone="info">{offer.message}</Notice>
-		{#if null !== offer.receivableLink}
-			<p>
-				<a
-					href="{resolve('/(app)/pagos')}?{new URLSearchParams({
-						cuenta: String(offer.receivableLink)
-					})}"
-				>
-					Pagar la cuenta de cobro Nº {offer.receivableLink}
-				</a>
-			</p>
-		{/if}
+		{@render receivableLink()}
 		<div class="screen__action">
 			<Button href={data.volver} variant="secondary">Cancelar</Button>
 		</div>
 	{:else if mode}
+		{@render receivableLink()}
 		<UnsavedChangesGuard form="payment" />
 		<form
 			id="payment"

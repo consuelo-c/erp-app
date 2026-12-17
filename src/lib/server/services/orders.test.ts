@@ -3875,7 +3875,7 @@ test('«Cobrar o devolver» greys with the refusal the write returns, in Despach
 	expect((await detail(paid)).allows.payment).toBe(nothing);
 	expect(await collected(paid, { amount: '1.000' })).toMatchObject({ ok: false, message: nothing });
 
-	const road = await create({ status: 'DELIVERED' });
+	const road = await create({ status: 'DELIVERED', deposit_amount: 0 });
 	const receivableId = await bill(road);
 	const billedMessage = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
 	expect(getDespachosAllows(await detail(road), DRIVER).payment).toBe(billedMessage);
@@ -3935,11 +3935,12 @@ test('«Devolver depósito» is refused with the reason the form would give', as
 
 	await recordPayment(empty, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
 	expect(await refund(empty)).toMatchObject({ ok: true });
-	const full = await create({ status: 'OUT_FOR_PICKUP' });
-	await recordPayment(full, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
-	const receivableId = await bill(full);
-	const billedMessage = `El pago va en la cuenta de cobro Nº ${receivableId}.`;
-	expect(await refund(full)).toMatchObject({ ok: false, message: billedMessage });
+	const billed = await create({ status: 'OUT_FOR_PICKUP' });
+	await bill(billed);
+	expect(await refund(billed)).toMatchObject({
+		ok: false,
+		message: 'No hay depósito por devolver.'
+	});
 });
 
 test('an empty order form refuses every required field in Spanish, telling what to do', async () => {
