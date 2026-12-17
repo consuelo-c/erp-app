@@ -4,6 +4,7 @@ import { normalizePhone } from './phone';
 
 export type SettingModule =
 	| 'BREB'
+	| 'CASH'
 	| 'COMPANY'
 	| 'CONTACTS'
 	| 'HELP'
@@ -300,6 +301,18 @@ export const SETTINGS = {
 		label: 'Llave de Bre-B',
 		unit: null,
 		schema: z.string().trim().max(BREB_KEY_MAX_LENGTH, 'La llave no puede pasar de 50 caracteres')
+	},
+	CASH_NEXT_INFLOW_RECEIPT: {
+		module: 'CASH',
+		label: 'Próximo recibo de caja',
+		unit: null,
+		schema: positiveIntegerSchema
+	},
+	CASH_NEXT_OUTFLOW_RECEIPT: {
+		module: 'CASH',
+		label: 'Próximo comprobante de egreso',
+		unit: null,
+		schema: positiveIntegerSchema
 	},
 	TERMS_CONDITIONS: {
 		module: 'TERMS',

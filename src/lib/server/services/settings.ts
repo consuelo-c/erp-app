@@ -21,7 +21,9 @@ const OWN_EDITOR_KEYS = [
 	'TERMS_CONDITIONS',
 	'CONTACTS_LABELS',
 	'BREB_QR',
-	'BREB_KEY'
+	'BREB_KEY',
+	'CASH_NEXT_INFLOW_RECEIPT',
+	'CASH_NEXT_OUTFLOW_RECEIPT'
 ] as const;
 
 export type SystemSettingKey = Exclude<SettingKey, (typeof OWN_EDITOR_KEYS)[number]>;

@@ -3,6 +3,7 @@ import { getMonthRange, getTodaysDate } from '$lib/datetime';
 import { ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS, requiresAccount } from '$lib/orders';
 import { CASH_CONCEPT_LABELS } from '$lib/labels';
 import { parsePesos } from '$lib/payroll';
+import type { SettingKey } from '$lib/settings';
 import { hasCashTab, POLICIES, type Role } from '$lib/roles';
 import { hasAnyRole, refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
@@ -85,8 +86,14 @@ export const movementSchema = z
 
 export type Movement = z.input<typeof movementSchema>;
 
-const NEXT_RECEIPT_NUMBER =
-	'select coalesce(max(receipt_number), 0) + 1 from cash_movements where (amount > 0) = ?';
+const NEXT_RECEIPT_NUMBER = `select max(
+	coalesce(max(receipt_number), 0) + 1,
+	coalesce((select cast(value as integer) from settings where key = ?), 1)
+) from cash_movements where (amount > 0) = ?`;
+
+function nextReceiptSetting(isInflow: boolean): SettingKey {
+	return isInflow ? 'CASH_NEXT_INFLOW_RECEIPT' : 'CASH_NEXT_OUTFLOW_RECEIPT';
+}
 
 export function movementStatements(
 	db: D1Database,
@@ -94,14 +101,15 @@ export function movementStatements(
 	movement: Movement
 ): D1PreparedStatement[] {
 	const { attributes, ...columns } = movementSchema.parse(movement);
-	const isInflow = Number(0 < columns.amount);
+	const isInflow = 0 < columns.amount;
+	const receiptParameters = [nextReceiptSetting(isInflow), Number(isInflow)];
 	const holder = { holder_employee_id: holderOf(actor, { ...columns, attributes }) };
 	return auditedInsert(db, {
 		table: 'cash_movements',
 		entityType: 'CASH_MOVEMENT',
 		actor,
 		values: { ...columns, attributes: JSON.stringify({ ...attributes, ...holder }) },
-		computed: { receipt_number: { sql: NEXT_RECEIPT_NUMBER, params: [isInflow] } }
+		computed: { receipt_number: { sql: NEXT_RECEIPT_NUMBER, params: receiptParameters } }
 	});
 }
 

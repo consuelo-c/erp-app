@@ -202,8 +202,7 @@ Loaded by hand:
 
 - **WhatsApp and terms and conditions:** `COMPANY_WHATSAPP` and `TERMS_CONDITIONS` arrive empty and are filled in from _Configuración_ in the app.
 - **The product catalog:** following [Load the catalog](#load-the-catalog).
-- **Order numbering:** following [Set the orders sequence](#set-the-orders-sequence).
-- **Receivable numbering:** following [Set the receivables sequence](#set-the-receivables-sequence).
+- **Document numbering:** following [Set the document numbers](#set-the-document-numbers).
 
 > [!CAUTION]
 > `scripts/sample-data.sql`, loaded by `npm run db:seed`, holds sample data and is for development only. Never run it in production.
@@ -576,38 +575,10 @@ npx wrangler d1 execute consueloc-erp-db --remote --file scripts/catalog.sql
 - `deploy.yml` never applies it: a product renamed in _Productos_ would come back as a duplicate.
 - It can run several times: a product whose name already exists (case-insensitive) is skipped.
 
-## Set the orders sequence
+## Set the document numbers
 
-So the app's first order follows the paper numbering, the `orders` sequence is set once in production to the last paper number.
+The next number of pedidos, cotizaciones, cuentas de cobro, recibos de caja and comprobantes de egreso is set in the app, in _Admin → Numeración_, with a login that holds the `ADMIN` role. Use it so the app's first documents follow the paper numbering, and whenever documents issued on paper use up numbers.
 
-Do it only on an empty database, before the first order.
-
-> [!NOTE]
-> Replace `NNNN` with the last paper number:
-
-```bash
-npx wrangler d1 execute consueloc-erp-db --remote --command "SELECT seq FROM sqlite_sequence WHERE name = 'orders'"
-npx wrangler d1 execute consueloc-erp-db --remote --command "INSERT INTO sqlite_sequence (name, seq) VALUES ('orders', NNNN)"
-npx wrangler d1 execute consueloc-erp-db --remote --command "SELECT seq FROM sqlite_sequence WHERE name = 'orders'"
-```
-
-> [!WARNING]
-> The first `SELECT` must return no rows. If it returns one, an order already exists: don't run the `INSERT`. The last `SELECT` must return `NNNN`.
-
-## Set the receivables sequence
-
-So the app's first receivable follows the paper numbering, the `receivables` sequence is set once in production to the last paper number.
-
-Do it after launch and before issuing the first receivable.
-
-> [!NOTE]
-> Replace `NNNN` with the last paper number:
-
-```bash
-npx wrangler d1 execute consueloc-erp-db --remote --command "SELECT seq FROM sqlite_sequence WHERE name = 'receivables'"
-npx wrangler d1 execute consueloc-erp-db --remote --command "INSERT INTO sqlite_sequence (name, seq) VALUES ('receivables', NNNN)"
-npx wrangler d1 execute consueloc-erp-db --remote --command "SELECT seq FROM sqlite_sequence WHERE name = 'receivables'"
-```
-
-> [!WARNING]
-> The first `SELECT` must return no rows. If it returns one, a receivable has already been issued: don't run the `INSERT`. The last `SELECT` must return `NNNN`.
+- It takes any number higher than the last one used in that series.
+- A number set too high can be lowered while no document has used it. Once one has, the skipped numbers can't be recovered.
+- Each change is recorded in _Reportes → Auditoría_.
