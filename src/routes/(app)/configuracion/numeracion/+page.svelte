@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import Button from '$lib/components/Button.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import FormBanner from '$lib/components/FormBanner.svelte';
@@ -49,6 +50,9 @@
 			isConfirmOpen = false;
 			if ('success' === result.type) {
 				typed = {};
+			}
+			if ('failure' === result.type) {
+				await invalidateAll();
 			}
 		};
 	};
