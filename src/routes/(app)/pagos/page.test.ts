@@ -101,11 +101,13 @@ test('with Pago and Depósito pending the Driver picks one, opening on the Pago 
 	expect(date).toContain(`max="${getTodaysDate()}"`);
 });
 
-test('with only the deposit pending the form opens on it, without a picker', async () => {
+test('with only the deposit pending the form opens on it, the picker naming it', async () => {
 	const id = await newOrder();
 	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '1.173.600' });
 	const body = await formOf(id);
-	expect(body).not.toContain('¿Qué vas a registrar?');
+	expect(body).toContain('¿Qué vas a registrar?');
+	expect(body).toMatch(/name="picked"[^>]*value="SECURITY_DEPOSIT"[^>]*checked/);
+	expect(body).toContain('Depósito de garantía');
 	expect(inputOf(body, 'mode')).toContain('value="SECURITY_DEPOSIT"');
 	expect(inputOf(body, 'amount')).toContain('value="200.000"');
 });
@@ -180,6 +182,8 @@ test('a billed order with its deposit pending opens on it, the cuenta linked for
 	const office = await formOf(id, SALES);
 	const road = await formOf(id, DRIVER);
 	for (const body of [office, road]) {
+		expect(body).toContain('¿Qué vas a registrar?');
+		expect(body).toContain('Depósito de garantía');
 		expect(inputOf(body, 'mode')).toContain('value="SECURITY_DEPOSIT"');
 		expect(inputOf(body, 'amount')).toContain('value="200.000"');
 		expect(body).not.toContain('Saldo');
