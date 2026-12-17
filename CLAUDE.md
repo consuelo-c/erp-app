@@ -48,6 +48,8 @@ What a screen or service does is read in its code, then in its spec issue or, fo
 
 Per phase: `/wayfinder` (the phase map and its decisions, canvas included) → `/to-spec` (the spec issue) → `/to-tickets` (its tickets) → `/implement-spec` (AFK) → the developer merges. One-off work: `/triage` → `/implement`.
 
+- **Ticket size.** Tickets that touch the same screen or service, and only make sense together, are one ticket.
+
 ### Issue tracker
 
 GitHub Issues in `consuelo-c/erp-app`; phase specs and tickets hang from the phase map. See `docs/agents/issue-tracker.md`.
@@ -67,6 +69,7 @@ These override the skill's defaults:
 - **Sequential, in this tree.** One ticket at a time, each in a fresh implementer subagent using `/tdd`, working in this tree on the integration branch: no worktrees, no merger subagents.
 - **Gaps.** A ticket that hits a gap, ambiguity or contradiction in the planning stops without committing, posts the question as a comment on the spec issue, and sends a push notification; it and the tickets it blocks wait, the rest go on. The developer's answer is recorded on the spec issue.
 - **Test seams.** The seams the spec names count as confirmed. Where it names none, the implementer picks the highest existing seam that shows the behavior and names it in the commit body.
+- **Checks.** Each ticket runs the full `npm run test` and `npm run typecheck` before its commit; the pre-commit hook lints its files. The full `npm run lint` and the browser checks run once, after the last ticket and before `/code-review`'s fixes; each ticket lists the screens it leaves for that pass.
 - **Reviewing.** `/code-review`'s sub-agents get no word limit: their briefs ask for every finding, each stated briefly, instead of "Under 400 words".
 - **Finishing.** After `/code-review` and its fixes, the PR body is written with `/pr`, closing the spec and every ticket; push, open the PR, and watch CI until it's green. The developer merges.
 
