@@ -50,7 +50,7 @@
 						order!.money.rows,
 						null === order!.receivableId
 							? ['balance', 'owedToClient', 'depositReceived']
-							: ['receivable']
+							: ['receivable', 'depositReceived']
 					)
 				].join(' · ')
 	);

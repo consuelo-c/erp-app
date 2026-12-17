@@ -108,12 +108,15 @@ test('a billed order links the cuenta only for the roles in receivables, with mo
 	expect(paymentOffer(SALES, target('DELIVERED'))).toMatchObject({ receivableLink: null });
 });
 
-test('a Driver off the road on a billed order reads the cuenta refusal', () => {
-	expect(paymentOffer(DRIVER, target('CONFIRMED', { receivableId: 12 }))).toEqual({
-		ok: false,
-		message: BILLED_MESSAGE,
-		receivableLink: null
-	});
+test('a Driver takes the deposit of a billed order only on the road, reading the cuenta refusal off it', () => {
+	const offerAt = (status: OrderPaymentTarget['status']) =>
+		paymentOffer(DRIVER, target(status, { receivableId: 12 }));
+	for (const status of ['OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP'] as const) {
+		expect(modesOf(offerAt(status))).toEqual(['SECURITY_DEPOSIT']);
+	}
+	for (const status of ['CONFIRMED', 'PICKED', 'COMPLETED', 'CANCELLED'] as const) {
+		expect(offerAt(status)).toEqual({ ok: false, message: BILLED_MESSAGE, receivableLink: null });
+	}
 });
 
 test.each([

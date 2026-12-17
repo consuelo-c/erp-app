@@ -184,6 +184,7 @@ test('a billed order with its deposit pending opens on it, the cuenta linked for
 		expect(inputOf(body, 'amount')).toContain('value="200.000"');
 		expect(body).not.toContain('Saldo');
 	}
+	expect(office).toContain(`Cuenta de cobro Nº ${receivable} · Depósito recibido $0`);
 	expect(office).toContain(`/pagos?cuenta=${receivable}`);
 	expect(road).not.toContain('/pagos?cuenta=');
 });

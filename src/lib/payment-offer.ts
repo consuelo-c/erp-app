@@ -171,8 +171,8 @@ function chargeMode({ target, base }: Context): ModeOffer[] {
 }
 
 function otherMode({ actor, target, base, isDriver }: Context): ModeOffer[] {
-	const isRefused = isDriver || null !== target.receivableId;
-	const concepts = isRefused ? [] : otherConcepts(actor, target);
+	const takesNoOtherConcept = isDriver || null !== target.receivableId;
+	const concepts = takesNoOtherConcept ? [] : otherConcepts(actor, target);
 	return 0 < concepts.length
 		? [{ ...base, mode: 'OTHER', limit: null, limitMessage: null, concepts }]
 		: [];
