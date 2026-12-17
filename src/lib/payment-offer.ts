@@ -84,7 +84,12 @@ export type PaymentRefusal = {
 };
 
 export type PaymentOffer =
-	| { ok: true; modes: ModeOffer[]; unavailable: Partial<Record<OfferedMode, string>> }
+	| {
+			ok: true;
+			modes: ModeOffer[];
+			unavailable: Partial<Record<OfferedMode, string>>;
+			receivableLink: number | null;
+	  }
 	| PaymentRefusal;
 
 function refused(message: string, receivableLink: number | null = null): PaymentRefusal {
@@ -113,7 +118,7 @@ type Context = { actor: Actor; target: OrderPaymentTarget; base: Base; isDriver:
 
 function installmentMode({ target, base }: Context): ModeOffer[] {
 	const { INSTALLMENT } = target.money.concepts;
-	return 0 < INSTALLMENT.pending
+	return null === INSTALLMENT.refusal
 		? [
 				{
 					...base,
@@ -166,7 +171,8 @@ function chargeMode({ target, base }: Context): ModeOffer[] {
 }
 
 function otherMode({ actor, target, base, isDriver }: Context): ModeOffer[] {
-	const concepts = isDriver ? [] : otherConcepts(actor, target);
+	const takesNoOtherConcept = isDriver || null !== target.receivableId;
+	const concepts = takesNoOtherConcept ? [] : otherConcepts(actor, target);
 	return 0 < concepts.length
 		? [{ ...base, mode: 'OTHER', limit: null, limitMessage: null, concepts }]
 		: [];
@@ -195,8 +201,13 @@ function refundReason(isDriver: boolean, status: OrderStatus): string {
 		: 'No hay depósito por devolver.';
 }
 
-function otherReason(isDriver: boolean): string {
-	return isDriver ? ROLE_REFUSED : 'Ese concepto no está disponible para este pedido.';
+function billedReason({ receivableId }: OrderPaymentTarget): string | null {
+	return null === receivableId ? null : billedPaymentMessage(receivableId);
+}
+
+function otherReason(isDriver: boolean, target: OrderPaymentTarget): string {
+	const refusal = isDriver ? ROLE_REFUSED : 'Ese concepto no está disponible para este pedido.';
+	return billedReason(target) ?? refusal;
 }
 
 function unavailableReason(actor: Actor, target: OrderPaymentTarget, mode: PaymentMode): string {
@@ -208,7 +219,7 @@ function unavailableReason(actor: Actor, target: OrderPaymentTarget, mode: Payme
 		SECURITY_DEPOSIT: offRoad ?? 'No hay depósito pendiente.',
 		REFUND: refundReason(isDriver, target.status),
 		CHARGE_INCIDENT: offRoad ?? DAMAGE_CHARGE.refusal ?? NOTHING_TO_COLLECT,
-		OTHER: otherReason(isDriver)
+		OTHER: otherReason(isDriver, target)
 	};
 	return reasons[mode];
 }
@@ -219,10 +230,18 @@ function unavailableOf(actor: Actor, target: OrderPaymentTarget, modes: ModeOffe
 }
 
 function noModeReason(actor: Actor, target: OrderPaymentTarget): string {
+	const billed = billedReason(target);
+	if (null !== billed) {
+		return billed;
+	}
 	if (!isOffice(actor) && !ON_THE_ROAD.includes(target.status)) {
 		return OFF_THE_ROAD_REFUSAL;
 	}
 	return target.money.concepts.INSTALLMENT.refusal ?? NOTHING_TO_COLLECT;
+}
+
+function receivableLinkOf(actor: Actor, { receivableId }: OrderPaymentTarget): number | null {
+	return holdsAnyRole(actor.roles, POLICIES.receivables) ? receivableId : null;
 }
 
 export function paymentOffer(actor: Actor, target: OrderPaymentTarget | null): PaymentOffer {
@@ -232,18 +251,12 @@ export function paymentOffer(actor: Actor, target: OrderPaymentTarget | null): P
 	if (!holdsAnyRole(actor.roles, POLICIES.recordsPayments)) {
 		return refused(ROLE_REFUSED);
 	}
-	if (null !== target.receivableId) {
-		const isLinked = holdsAnyRole(actor.roles, POLICIES.receivables);
-		return refused(
-			billedPaymentMessage(target.receivableId),
-			isLinked ? target.receivableId : null
-		);
-	}
+	const receivableLink = receivableLinkOf(actor, target);
 	const modes = modesOf(actor, target);
 	if (modes.length <= 0) {
-		return refused(noModeReason(actor, target));
+		return refused(noModeReason(actor, target), receivableLink);
 	}
-	return { ok: true, modes, unavailable: unavailableOf(actor, target, modes) };
+	return { ok: true, modes, unavailable: unavailableOf(actor, target, modes), receivableLink };
 }
 
 export type PostedPayment = {
@@ -316,7 +329,7 @@ export function receivablePaymentOffer(
 		limit: target.balance,
 		limitMessage: `La cuenta de cobro se paga completa: ${formatBalance(target.balance)}.`
 	};
-	return { ok: true, modes: [mode], unavailable: {} };
+	return { ok: true, modes: [mode], unavailable: {}, receivableLink: null };
 }
 
 export type PayrollPaymentTarget = { status: 'DRAFT' | 'PAID' };

@@ -147,15 +147,19 @@ test('a billed order before delivery: «Entregar cuenta de cobro Nº N» apart, 
 		'Depósito acordado $200.000',
 		'Depósito recibido $0'
 	]);
-	expect(lines(body)).toEqual([`receivable: Entregar cuenta de cobro Nº ${receivableId}`]);
+	expect(lines(body)).toEqual([
+		`receivable: Entregar cuenta de cobro Nº ${receivableId}`,
+		'collect: Cobrar $200.000'
+	]);
 	expect(body).not.toContain(BALANCE_NOTE);
 });
 
-test('a delivered billed order only names its cuenta among the rows', async () => {
+test('a delivered billed order names its cuenta only among the rows, its deposit still to collect and return', async () => {
 	const id = await newOrder({ status: 'DELIVERED' });
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
 	await fixture.receivable([id]);
 	const body = await detailAt(id);
-	expect(lines(body)).toEqual([]);
+	expect(lines(body)).toEqual(['collect: Cobrar $150.000', 'return: Devolver depósito $50.000']);
 	expect(body).not.toContain(BALANCE_NOTE);
 });
 
@@ -170,6 +174,16 @@ test('the saved-payment toast reads the Saldo row', async () => {
 	const payment = await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
 	expect(await detailAt(id, `?pago=${payment}`)).toMatch(
 		/Pago registrado: \$100\.000 en efectivo · Recibo de caja # \d+\. Saldo \$130\.000\./
+	);
+});
+
+test('the saved-payment toast of a billed order names its receipt and no Saldo', async () => {
+	const id = await newOrder();
+	await fixture.receivable([id]);
+	const payment = await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
+	const body = await detailAt(id, `?pago=${payment}`);
+	expect(body).toMatch(
+		/Pago registrado: \$200\.000 en efectivo · Recibo de caja # \d+\.(?! Saldo)/
 	);
 });
 

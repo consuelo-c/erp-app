@@ -50,7 +50,7 @@
 						order!.money.rows,
 						null === order!.receivableId
 							? ['balance', 'owedToClient', 'depositReceived']
-							: ['receivable']
+							: ['receivable', 'depositReceived']
 					)
 				].join(' · ')
 	);
@@ -64,6 +64,20 @@
 	>
 </svelte:head>
 
+{#snippet receivableLink()}
+	{#if null !== offer.receivableLink}
+		<p>
+			<a
+				href="{resolve('/(app)/pagos')}?{new URLSearchParams({
+					cuenta: String(offer.receivableLink)
+				})}"
+			>
+				Pagar la cuenta de cobro Nº {offer.receivableLink}
+			</a>
+		</p>
+	{/if}
+{/snippet}
+
 <Screen>
 	{#snippet header()}
 		<ScreenHeader title="Cobrar o devolver">
@@ -75,21 +89,12 @@
 
 	{#if !offer.ok}
 		<Notice tone="info">{offer.message}</Notice>
-		{#if null !== offer.receivableLink}
-			<p>
-				<a
-					href="{resolve('/(app)/pagos')}?{new URLSearchParams({
-						cuenta: String(offer.receivableLink)
-					})}"
-				>
-					Pagar la cuenta de cobro Nº {offer.receivableLink}
-				</a>
-			</p>
-		{/if}
+		{@render receivableLink()}
 		<div class="screen__action">
 			<Button href={data.volver} variant="secondary">Cancelar</Button>
 		</div>
 	{:else if mode}
+		{@render receivableLink()}
 		<UnsavedChangesGuard form="payment" />
 		<form
 			id="payment"
@@ -103,7 +108,7 @@
 			)}
 		>
 			<FormBanner message={isOffline ? OFFLINE : errors.banner} />
-			{#if 1 < modes.length}
+			{#if null !== order}
 				<Choice legend="¿Qué vas a registrar?" layout="scroll" error={errors.of('mode')}>
 					{#each modes as option (option.mode)}
 						<Chip

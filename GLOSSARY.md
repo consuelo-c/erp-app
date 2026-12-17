@@ -79,7 +79,7 @@ _Avoid_: DV, security code
 ## Money
 
 **Cuenta de cobro**:
-A bill grouping one client's orders, paid in one payment for its whole balance. It holds no money of its own: its payment is recorded on each of its orders. Its orders take no deposit and no money of their own; breakage is billed as a new order, on the same cuenta or a new one.
+A bill grouping one client's orders, paid in one payment for its whole balance. It holds no money of its own: its payment is recorded on each of its orders. Its orders take no Pago of their own, but can take a deposit, give it back and be charged for their incidents: none of that counts in the cuenta. Breakage may also be billed as a new order, on the same cuenta or a new one.
 _Avoid_: invoice
 
 **Cuenta de cobro en contabilidad**:
@@ -93,7 +93,7 @@ What an order's client has paid on it, net of what was given back. The deposit i
 What an order's client still owes: its total less Pagado.
 
 **Por cobrar**:
-What the client of an order still has to hand over: its **Saldo** plus the deposit agreed and not yet received. An order on a **Cuenta de cobro** has none: the bill is collected instead.
+What the client of an order still has to hand over: its **Saldo** plus the deposit agreed and not yet received. For an order on a **Cuenta de cobro** it's the pending deposit alone: the bill collects its Saldo.
 _Avoid_: Cobro, total a cobrar
 
 **Llave**:

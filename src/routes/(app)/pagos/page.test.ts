@@ -101,11 +101,13 @@ test('with Pago and Depósito pending the Driver picks one, opening on the Pago 
 	expect(date).toContain(`max="${getTodaysDate()}"`);
 });
 
-test('with only the deposit pending the form opens on it, without a picker', async () => {
+test('with only the deposit pending the form opens on it, the picker naming it', async () => {
 	const id = await newOrder();
 	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '1.173.600' });
 	const body = await formOf(id);
-	expect(body).not.toContain('¿Qué vas a registrar?');
+	expect(body).toContain('¿Qué vas a registrar?');
+	expect(body).toMatch(/name="picked"[^>]*value="SECURITY_DEPOSIT"[^>]*checked/);
+	expect(body).toContain('Depósito de garantía');
 	expect(inputOf(body, 'mode')).toContain('value="SECURITY_DEPOSIT"');
 	expect(inputOf(body, 'amount')).toContain('value="200.000"');
 });
@@ -158,17 +160,37 @@ test('Cobrar novedad shows the novedad, the two-row textarea and the sources', a
 	expect(body).toContain('Dinero nuevo');
 });
 
-test('a billed order explains itself, linking the cuenta for the office only', async () => {
+test('a billed order with nothing to record explains itself, linking the cuenta for the office only', async () => {
 	const id = await newOrder();
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
 	const receivable = await fixture.receivable([id]);
 	const message = `El pago va en la cuenta de cobro Nº ${receivable}.`;
+	const road = await formOf(id, DRIVER);
+	expect(road).toContain(message);
+	expect(road).not.toContain('/pagos?cuenta=');
+	expect(road).not.toContain('<form');
+	await fixture.payment(id, { mode: 'REFUND', concept: 'DEPOSIT_REFUND', amount: '200.000' });
 	const office = await formOf(id, SALES);
 	expect(office).toContain(message);
 	expect(office).toContain(`/pagos?cuenta=${receivable}`);
+	expect(office).not.toContain('<form');
+});
+
+test('a billed order with its deposit pending opens on it, the cuenta linked for the office only', async () => {
+	const id = await newOrder();
+	const receivable = await fixture.receivable([id]);
+	const office = await formOf(id, SALES);
 	const road = await formOf(id, DRIVER);
-	expect(road).toContain(message);
-	expect(road).not.toContain('/cuentas-de-cobro/');
-	expect(road).not.toContain('<form');
+	for (const body of [office, road]) {
+		expect(body).toContain('¿Qué vas a registrar?');
+		expect(body).toContain('Depósito de garantía');
+		expect(inputOf(body, 'mode')).toContain('value="SECURITY_DEPOSIT"');
+		expect(inputOf(body, 'amount')).toContain('value="200.000"');
+		expect(body).not.toContain('Saldo');
+	}
+	expect(office).toContain(`Cuenta de cobro Nº ${receivable} · Depósito recibido $0`);
+	expect(office).toContain(`/pagos?cuenta=${receivable}`);
+	expect(road).not.toContain('/pagos?cuenta=');
 });
 
 test('Cancelar and the close button go back to volver, an unknown one to the order’s detail', async () => {

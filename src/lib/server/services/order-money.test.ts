@@ -261,9 +261,12 @@ test('a refunded deposit leaves the received less the refunded to return', () =>
 	expect(buildMoneyStatement({ ...figures, depositHeld: 80000 }).depositToReturn).toBe(80000);
 });
 
-test('an order on a cuenta de cobro has nothing to collect', () => {
-	const money = buildMoneyStatement({ ...figures, receivableId: 4794, depositReceived: 0 });
-	expect(money.toCollect).toBe(0);
+test("a billed order's Por cobrar is its pending deposit alone, never the Saldo; 0 once cancelled", () => {
+	const billed = { ...figures, receivableId: 4794, depositHeld: 50000, depositReceived: 50000 };
+	expect(buildMoneyStatement(billed).toCollect).toBe(150000);
+	expect(buildMoneyStatement(billed).depositToReturn).toBe(50000);
+	expect(buildMoneyStatement({ ...billed, depositReceived: 200000 }).toCollect).toBe(0);
+	expect(buildMoneyStatement({ ...billed, status: 'CANCELLED' }).toCollect).toBe(0);
 });
 
 test('a cancelled order has nothing to collect', () => {

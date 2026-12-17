@@ -13,7 +13,9 @@
 
 	let { payment, rows, envelope }: Props = $props();
 
-	const standing = $derived(rows.find((row) => ['balance', 'owedToClient'].includes(row.kind)));
+	const isBilled = $derived(rows.some((row) => 'receivable' === row.kind));
+	const standingKinds = $derived(isBilled ? ['owedToClient'] : ['balance', 'owedToClient']);
+	const standing = $derived(rows.find((row) => standingKinds.includes(row.kind)));
 	const text = $derived(
 		[
 			`Pago registrado: ${formatPesos(Math.abs(payment.amount))}`,

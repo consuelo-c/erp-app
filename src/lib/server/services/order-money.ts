@@ -225,13 +225,12 @@ function movingConcepts(
 ): Omit<StatementConcepts, 'CANCELLATION_FEE' | 'DAMAGE_CHARGE'> {
 	const { netInstallments: paid, depositHeld } = figures;
 	const balanceMessage = `Supera el saldo del pedido (${formatBalance(balance)}).`;
-	const depositPending = Math.max(0, figures.depositAgreed - figures.depositReceived);
 	return {
 		INSTALLMENT: {
 			...limited(Math.max(0, balance), balance, balanceMessage),
 			refusal: installmentRefusal(figures, balance)
 		},
-		SECURITY_DEPOSIT: { pending: depositPending, ...NO_LIMIT, refusal: null },
+		SECURITY_DEPOSIT: { pending: depositPendingOf(figures), ...NO_LIMIT, refusal: null },
 		INSTALLMENT_REFUND: limited(0, paid, `Devuelve más de lo pagado (${formatBalance(paid)}).`),
 		DEPOSIT_REFUND: limited(
 			depositHeld,
@@ -285,9 +284,14 @@ export function buildMoneyStatement(figures: MoneyFigures): MoneyStatement {
 	};
 }
 
+function depositPendingOf(figures: MoneyFigures): number {
+	return Math.max(0, figures.depositAgreed - figures.depositReceived);
+}
+
 function toCollectOf(figures: MoneyFigures, balance: number): number {
-	if (null !== figures.receivableId || 'CANCELLED' === figures.status) {
+	if ('CANCELLED' === figures.status) {
 		return 0;
 	}
-	return Math.max(0, balance) + Math.max(0, figures.depositAgreed - figures.depositReceived);
+	const ownBalance = null === figures.receivableId ? Math.max(0, balance) : 0;
+	return ownBalance + depositPendingOf(figures);
 }
