@@ -1,4 +1,4 @@
-import { loadTeamHours } from '../team';
+import { loadTeamHours } from '../team.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, params }) =>

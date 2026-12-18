@@ -47,7 +47,7 @@
 		data,
 		form
 	}: {
-		data: { today: string; week: PayrollWeek; isPaymentRegistered?: boolean };
+		data: { today: string; week: PayrollWeek; employeeId: string; isPaymentRegistered?: boolean };
 		form: ActionData;
 	} = $props();
 
@@ -102,12 +102,10 @@
 	}
 
 	function weekHref(periodStart: string): string {
-		return draft
-			? resolve('/(app)/nomina/nueva/[empleado]/[semana]', {
-					empleado: String(draft.employeeId),
-					semana: periodStart
-				})
-			: resolve('/(app)/nomina/nueva');
+		return resolve('/(app)/nomina/nueva/[empleado]/[semana]', {
+			empleado: data.employeeId,
+			semana: periodStart
+		});
 	}
 
 	async function choose(empleado: string): Promise<void> {

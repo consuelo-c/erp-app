@@ -28,7 +28,7 @@ async function findHours(
 	return hours;
 }
 
-type Chosen = {
+type EmployeeHoursChoice = {
 	cookies: Cookies;
 	locals: App.Locals;
 	employee: string | null;
@@ -36,7 +36,13 @@ type Chosen = {
 	date: string | null;
 };
 
-export async function loadEmployeeHours({ cookies, locals, employee, week, date }: Chosen) {
+export async function loadEmployeeHours({
+	cookies,
+	locals,
+	employee,
+	week,
+	date
+}: EmployeeHoursChoice) {
 	requireRole(locals.user, POLICIES.everyonesHours);
 	const db = getDb();
 	const employees = await listEmployees(db, locals.user);

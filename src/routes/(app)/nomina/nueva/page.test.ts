@@ -175,6 +175,20 @@ test('«nueva» opens the employee and week in the path', async () => {
 	expect(data.week.draft.employeeId).toBe(employeeId);
 });
 
+test('«nueva» in a week nobody worked loads empty and keeps the employee for the week arrows', async () => {
+	const empty = '2026-06-01';
+	const data = (await chosen.load({
+		...eventFor(),
+		params: { empleado: String(employeeId), semana: empty }
+	} as never)) as { week: { periodStart: string; draft: null }; employeeId: string };
+	expect(data.week.periodStart).toBe(empty);
+	expect(data.week.draft).toBeNull();
+	expect(data.employeeId).toBe(String(employeeId));
+	const html = render(Page, { props: { data, form: null } as never }).body;
+	expect(html).toContain(`/nomina/nueva/${employeeId}/2026-05-25`);
+	expect(html).toContain(`/nomina/nueva/${employeeId}/2026-06-08`);
+});
+
 test('«nueva» treats an invalid week in the path as the current week and an unknown employee as missing', async () => {
 	const data = (await chosen.load({
 		...eventFor(),

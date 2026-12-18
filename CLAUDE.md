@@ -31,7 +31,7 @@ SvelteKit app for Banquetes Consuelo C, a party rental business in Medellín, de
 
 ## Stack
 
-- D1 (binding `DB`) and R2 (binding `BUCKET`), declared in `wrangler.jsonc`. A single environment: `main` is production
+- D1 (binding `DB`) and R2 (binding `BUCKET`), declared in `cloudflare.config.ts` (`wrangler.jsonc` is slimmed, only for the Wrangler D1 commands). A single environment: `main` is production
 - Drizzle is only used to generate migrations (`src/lib/server/db/schema.ts` → `migrations/`); they are applied with `wrangler d1 migrations apply`
 
 ## Folder structure

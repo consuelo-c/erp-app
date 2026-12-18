@@ -1,4 +1,4 @@
-import { employeeActions, loadEmployeeHours } from './employee';
+import { employeeActions, loadEmployeeHours } from './employee.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ cookies, locals }) =>

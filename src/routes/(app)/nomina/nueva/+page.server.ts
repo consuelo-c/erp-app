@@ -1,5 +1,5 @@
-import { settlementActions } from '../actions';
-import { loadSettlement } from './settlement';
+import { settlementActions } from '../actions.ts';
+import { loadSettlement } from './settlement.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ cookies, locals }) =>

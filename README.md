@@ -418,7 +418,7 @@ This section is a recipe: **none of it is built**. Until someone follows it, the
 ### The design
 
 - **Domain:** `stg-app.consueloc.com`, added as a custom domain of the staging Worker (as in [Step 4](#step-4-configure-cloudflares-dashboard)).
-- **A `staging` environment in `wrangler.jsonc`** (`env.staging`), with its own D1 database and R2 bucket, created with the CLI as in [Create the D1 database and the R2 bucket](#create-the-d1-database-and-the-r2-bucket). Bindings aren't inherited between environments, so `env.staging` repeats each one: `DB` and `BUCKET`.
+- **A staging Worker in `cloudflare.config.ts`** (its own `worker.name`; the `cf` flow has no `--env`, and the redesign is open), with its own D1 database and R2 bucket, created with the CLI as in [Create the D1 database and the R2 bucket](#create-the-d1-database-and-the-r2-bucket). The staging config repeats each binding: `DB` and `BUCKET`.
 - **No sample data:** `scripts/sample-data.sql` stays development-only. The `settings` come with the production copy.
 - **The R2 bucket stays empty:** nothing in the app reads R2 today; the bucket only exists so the binding resolves.
 - **Open:** the app's logins protect it, as they do production. No Cloudflare Access.
@@ -426,7 +426,7 @@ This section is a recipe: **none of it is built**. Until someone follows it, the
 
 ### Deploying
 
-Staging is deployed from the terminal, not from GitHub Actions: `npm run deploy:staging`, run from the branch to show, runs the tests, builds and deploys with `--env staging`.
+Staging is deployed from the terminal, not from GitHub Actions: `npm run deploy:staging`, run from the branch to show, runs the tests, builds and deploys the staging Worker with `cf deploy`. The exact command and how it picks the staging config are to be redesigned with the `cf` flow.
 
 **Every deploy starts from a fresh copy of production's D1.** The script exports the production database, empties staging's, imports the export, applies the branch's migrations and then deploys. Everything done in staging is lost on the next deploy. The step reads production and never writes to it, and the only thing it empties is staging's database. `scripts/wipe-d1-if-squashed.js` isn't needed there, because the copy already replaces the whole database.
 
@@ -435,11 +435,11 @@ Staging is deployed from the terminal, not from GitHub Actions: `npm run deploy:
 >
 > - The working folder is deployed as it is, **uncommitted changes included**.
 > - Nothing records who deployed what.
-> - An `npx wrangler deploy` without `--env staging` **publishes to production**.
+> - A `cf deploy` that targets the production config **publishes to production**.
 
 ### Secrets
 
-**Staging's `PASSWORD_PEPPER` is production's**, so every employee logs into staging with their real password. With a different pepper, the hashes copied from production would let nobody in, not even `admin`, because the Worker only creates `admin` when it doesn't exist. The other secret, `ADMIN_PASSWORD`, is created with `npx wrangler secret put <NAME> --env staging`.
+**Staging's `PASSWORD_PEPPER` is production's**, so every employee logs into staging with their real password. With a different pepper, the hashes copied from production would let nobody in, not even `admin`, because the Worker only creates `admin` when it doesn't exist. The other secret, `ADMIN_PASSWORD`, is created with `npx wrangler secret put <NAME> --name <staging Worker>`.
 
 ### When it's built
 

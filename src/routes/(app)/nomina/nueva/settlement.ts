@@ -6,23 +6,34 @@ import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { rememberEmployee } from '#lib/server/chosen-employee.ts';
 import { getDb } from '#lib/server/platform.ts';
-import { openWeek } from '#lib/server/services/payroll.ts';
+import { listEmployees } from '#lib/server/services/employees.ts';
+import { openWeek, type PayrollWeek } from '#lib/server/services/payroll.ts';
 
-type Chosen = {
+type SettlementChoice = {
 	cookies: Cookies;
 	locals: App.Locals;
 	employee: string | null;
 	week: string | null;
 };
 
-export async function loadSettlement({ cookies, locals, employee, week }: Chosen) {
+async function pageEmployeeId(
+	opened: PayrollWeek,
+	remembered: string | null,
+	locals: App.Locals
+): Promise<string> {
+	const known = opened.draft?.employeeId ?? remembered;
+	if (null !== known) {
+		return String(known);
+	}
+	const [first] = await listEmployees(getDb(), locals.user);
+	return String(first?.id ?? '');
+}
+
+export async function loadSettlement({ cookies, locals, employee, week }: SettlementChoice) {
 	requireRole(locals.user, POLICIES.payroll);
 	const db = getDb();
-	const input = {
-		employeeId: employee,
-		preferredEmployeeId: rememberEmployee(employee, cookies),
-		week
-	};
+	const remembered = rememberEmployee(employee, cookies);
+	const input = { employeeId: employee, preferredEmployeeId: remembered, week };
 	const opened = await openWeek(db, input, locals.user);
 	if (null === opened) {
 		error(404, 'Ese empleado no trabajó en este periodo');
@@ -30,5 +41,6 @@ export async function loadSettlement({ cookies, locals, employee, week }: Chosen
 	if (null !== opened.draft?.runId && undefined !== opened.draft?.runId) {
 		redirect(303, resolve('/(app)/nomina/[id]', { id: String(opened.draft.runId) }));
 	}
-	return { today: getTodaysDate(), week: opened };
+	const employeeId = await pageEmployeeId(opened, remembered, locals);
+	return { today: getTodaysDate(), week: opened, employeeId };
 }

@@ -7,9 +7,9 @@ import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { clearOwnDay, getOwnHours, saveOwnPunch } from '#lib/server/services/timesheets.ts';
 
-type Own = { locals: App.Locals; week: string | null; date: string | null };
+type OwnHoursChoice = { locals: App.Locals; week: string | null; date: string | null };
 
-export async function loadOwnHours({ locals, week, date }: Own) {
+export async function loadOwnHours({ locals, week, date }: OwnHoursChoice) {
 	requireRole(locals.user, POLICIES.anyLogin);
 	if (hasAnyRole(locals.user, POLICIES.everyonesHours)) {
 		redirect(303, resolve('/(app)/horas/empleado'));
