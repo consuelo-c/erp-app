@@ -184,7 +184,7 @@ The app needs no config file in production. What grants **access** is stored as 
 The `DB` (D1) and `BUCKET` (R2) bindings and the two secrets' names are declared in `cloudflare.config.ts`, so they need no setup anywhere else. Declaring a secret there never sets or overwrites its value. `app.consueloc.com` isn't in the config: the domain stays managed in the dashboard.
 
 > [!NOTE]
-> In development, the two Worker secrets go in `.dev.vars`, which stays out of the repository; `.env.example` lists their names. There, use a `PASSWORD_PEPPER` different from production's.
+> In development, the two Worker secrets go in the root `.dev.vars`, which stays out of the repository; `.env.example` lists their names. Keep one file: no `.env` too. `npm run dev` and `npm run preview` load it into the environment, because adapter-cloudflare 10 looks for `.dev.vars` next to `.svelte-kit/cloudflare/wrangler.json`, not at the root ([sveltejs/kit#17968](https://github.com/sveltejs/kit/issues/17968); a workaround to remove later). Only names declared in `cloudflare.config.ts` reach `env`. Use a `PASSWORD_PEPPER` different from production's.
 
 > [!TIP]
 > After editing `cloudflare.config.ts`, run `npm run typecheck` to regenerate the types (`.cloudflare/types`).
@@ -564,7 +564,7 @@ The other orders and quotes fit on one sheet.
 
 ## Create the `admin` password
 
-Locally, `npm run dev` looks for these values in the environment variables or in `.dev.vars`.
+Locally, the values go in the root `.dev.vars` (one file, no `.env`). `npm run dev` and `npm run preview` load it into the environment; without that, Wrangler looks for it next to `.svelte-kit/cloudflare/wrangler.json` and login fails with "ADMIN_PASSWORD is not set".
 
 ```bash
 echo "ADMIN_PASSWORD=..." >> .dev.vars
