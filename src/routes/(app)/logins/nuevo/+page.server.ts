@@ -28,6 +28,6 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors, values });
 		}
-		redirect(303, `${resolve('/logins')}?aviso=creado`);
+		redirect(303, `${resolve('/(app)/logins')}?aviso=creado`);
 	}
 };

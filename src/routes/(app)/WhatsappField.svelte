@@ -42,7 +42,7 @@
 			return;
 		}
 		const query = new URLSearchParams({ usuario: username, contacto: String(exceptId ?? 0) });
-		const response = await fetch(`${resolve('/contactos/usuario')}?${query}`);
+		const response = await fetch(`${resolve('/(app)/contactos/usuario')}?${query}`);
 		owner = response.ok ? ((await response.json()) as { owner: ContactMatch | null }).owner : null;
 	}
 </script>

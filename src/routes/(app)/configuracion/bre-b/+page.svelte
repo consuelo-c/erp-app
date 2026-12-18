@@ -13,7 +13,7 @@
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
 	import { BREB_KEY_MAX_LENGTH } from '#lib/settings.ts';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

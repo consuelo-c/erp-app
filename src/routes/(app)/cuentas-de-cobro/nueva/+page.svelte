@@ -12,7 +12,7 @@
 	const startingOrderId = $derived(data.receivable?.checkedOrderIds[0]);
 	const closeHref = $derived(
 		undefined === startingOrderId
-			? resolve('/pedidos')
+			? resolve('/(app)/pedidos')
 			: resolve('/(app)/pedidos/[id]', { id: String(startingOrderId) })
 	);
 </script>

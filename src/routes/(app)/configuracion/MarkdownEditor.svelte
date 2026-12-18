@@ -6,7 +6,7 @@
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import { createMessageErrors, provideFormErrors } from '#lib/form-errors.svelte.ts';
 	import { formatInteger } from '#lib/format.ts';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { Snippet } from 'svelte';
 
 	type Props = {

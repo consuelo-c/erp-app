@@ -15,7 +15,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Nuevo pedido" backHref={resolve('/pedidos')} />
+		<ScreenHeader title="Nuevo pedido" backHref={resolve('/(app)/pedidos')} />
 	{/snippet}
 	{#if null === data.refusal}
 		<OrderForm options={data.options} order={null} conversion={data.conversion} {form} />
@@ -27,7 +27,7 @@
 					Ver la cotización #{data.quoteId}
 				</a>
 			{:else}
-				<a href={resolve('/cotizaciones')}>Ir a Cotizaciones</a>
+				<a href={resolve('/(app)/cotizaciones')}>Ir a Cotizaciones</a>
 			{/if}
 		</Notice>
 	{/if}

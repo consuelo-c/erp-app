@@ -37,7 +37,7 @@
 		EarningRow,
 		PayrollWeek
 	} from '#lib/server/services/payroll.ts';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import NoteThread from '../NoteThread.svelte';
 	import PaidSettlement from './PaidSettlement.svelte';
 	import type { ActionData } from './nueva/$types';

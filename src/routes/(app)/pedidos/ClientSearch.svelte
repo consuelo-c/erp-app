@@ -51,7 +51,7 @@
 		}
 		searchTimer = setTimeout(async () => {
 			const params = new URLSearchParams({ texto: typed });
-			const response = await fetch(`${resolve('/pedidos/clientes')}?${params}`);
+			const response = await fetch(`${resolve('/(app)/pedidos/clientes')}?${params}`);
 			if (response.ok && typed === query.trim()) {
 				candidates = await response.json();
 			}

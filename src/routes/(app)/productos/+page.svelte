@@ -45,7 +45,7 @@
 		<ScreenHeader title="Productos">
 			{#snippet actions()}
 				{#if data.canEdit}
-					<ListAction label="Nuevo producto" href={resolve('/productos/nuevo')} />
+					<ListAction label="Nuevo producto" href={resolve('/(app)/productos/nuevo')} />
 				{/if}
 			{/snippet}
 		</ScreenHeader>
@@ -85,7 +85,9 @@
 		{#if 0 === products.length}
 			<div class="none">
 				<p class="meta">{noneText}</p>
-				<Button href="{resolve('/productos')}?limpiar" variant="secondary" inline>Ver todos</Button>
+				<Button href="{resolve('/(app)/productos')}?limpiar" variant="secondary" inline>
+					Ver todos
+				</Button>
 			</div>
 		{:else}
 			<div class="scroll">

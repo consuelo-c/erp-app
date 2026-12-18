@@ -15,7 +15,7 @@ type Day = {
 };
 
 export const load: PageLoad = async ({ fetch, url }) => {
-	const fetched = await fetchJson<Day>(fetch, `${resolve('/despachos/dia')}${url.search}`);
+	const fetched = await fetchJson<Day>(fetch, `${resolve('/(app)/despachos/dia')}${url.search}`);
 	if (null === fetched) {
 		const cache = loadDispatchCache(getTodaysDate());
 		if (null === cache) {

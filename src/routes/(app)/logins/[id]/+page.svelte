@@ -13,7 +13,7 @@
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import Facts from '../Facts.svelte';
 	import RolesField from '../RolesField.svelte';
 	import type { PageProps } from './$types';
@@ -60,7 +60,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title={login.username} backHref={resolve('/logins')}>
+		<ScreenHeader title={login.username} backHref={resolve('/(app)/logins')}>
 			{#snippet actions()}
 				<ActionMenu actions={menuActions} />
 			{/snippet}

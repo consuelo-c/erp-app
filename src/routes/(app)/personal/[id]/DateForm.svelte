@@ -8,7 +8,7 @@
 		provideFormErrors,
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 
 	type Refused = { message?: string; errors?: Record<string, string> } | null | undefined;
 

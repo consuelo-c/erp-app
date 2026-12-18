@@ -58,7 +58,7 @@
 	{#snippet header()}
 		<ScreenHeader title="Pedidos">
 			{#snippet actions()}
-				<ListAction label="Nueva cotización" href={resolve('/cotizaciones/nueva')} />
+				<ListAction label="Nueva cotización" href={resolve('/(app)/cotizaciones/nueva')} />
 			{/snippet}
 		</ScreenHeader>
 		<p class="meta origin">Un pedido se crea al convertir una cotización.</p>
@@ -94,7 +94,7 @@
 		{#if 0 === data.orders.length}
 			<div class="none">
 				<p>Ningún pedido coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/pedidos')}?desde=&hasta=">
+				<Button variant="secondary" inline href="{resolve('/(app)/pedidos')}?desde=&hasta=">
 					Ver todos
 				</Button>
 			</div>

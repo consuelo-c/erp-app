@@ -49,7 +49,7 @@
 	{#snippet header()}
 		<ScreenHeader title="Contactos">
 			{#snippet actions()}
-				<ListAction label="Nuevo contacto" href={resolve('/contactos/nuevo')} />
+				<ListAction label="Nuevo contacto" href={resolve('/(app)/contactos/nuevo')} />
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}
@@ -86,7 +86,9 @@
 		{#if 0 === data.contacts.length}
 			<div class="none">
 				<p class="meta">{noneText}</p>
-				<Button href="{resolve('/contactos')}?limpiar" variant="secondary" inline>Ver todos</Button>
+				<Button href="{resolve('/(app)/contactos')}?limpiar" variant="secondary" inline>
+					Ver todos
+				</Button>
 			</div>
 		{:else}
 			<ul class="contacts">

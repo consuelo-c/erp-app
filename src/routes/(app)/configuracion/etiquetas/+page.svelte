@@ -13,7 +13,7 @@
 	import { createMessageErrors } from '#lib/form-errors.svelte.ts';
 	import { BANNED, contactCountText, deleteLabelText } from '#lib/contact-labels.ts';
 	import type { LabelRow } from '#lib/server/services/contacts.ts';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

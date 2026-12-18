@@ -18,7 +18,7 @@
 	import { NUMBER_SERIES_LABELS } from '#lib/labels.ts';
 	import { readNextNumber } from '#lib/numbering.ts';
 	import type { NumberSeries } from '#lib/server/services/numbering.ts';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

@@ -71,7 +71,7 @@
 	{#snippet header()}
 		<ScreenHeader
 			title="Cuenta de cobro Nº {receivable.id}"
-			backHref={resolve('/cuentas-de-cobro')}
+			backHref={resolve('/(app)/cuentas-de-cobro')}
 		>
 			{#snippet actions()}
 				<ActionMenu actions={menuActions} />

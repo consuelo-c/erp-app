@@ -7,7 +7,7 @@
 		typed: string
 	): Promise<ContactMatch[]> {
 		const response = await fetch(
-			`${resolve('/contactos/parecidos')}?${new URLSearchParams({ [by]: typed })}`
+			`${resolve('/(app)/contactos/parecidos')}?${new URLSearchParams({ [by]: typed })}`
 		);
 		if (!response.ok) {
 			return [];

@@ -20,7 +20,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Editar producto" backHref={resolve('/productos')}>
+		<ScreenHeader title="Editar producto" backHref={resolve('/(app)/productos')}>
 			{#snippet actions()}
 				<ActionMenu
 					actions={[

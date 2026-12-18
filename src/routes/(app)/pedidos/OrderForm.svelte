@@ -405,7 +405,7 @@
 		checkedQuery = query;
 		clearTimeout(scheduleTimer);
 		scheduleTimer = setTimeout(async () => {
-			const response = await fetch(`${resolve('/pedidos/disponibilidad')}?${query}`);
+			const response = await fetch(`${resolve('/(app)/pedidos/disponibilidad')}?${query}`);
 			if (response.ok && query === checkedQuery) {
 				schedule = await response.json();
 			}

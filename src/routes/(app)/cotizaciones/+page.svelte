@@ -52,7 +52,7 @@
 	{#snippet header()}
 		<ScreenHeader title="Cotizaciones">
 			{#snippet actions()}
-				<ListAction label="Nueva cotización" href={resolve('/cotizaciones/nueva')} />
+				<ListAction label="Nueva cotización" href={resolve('/(app)/cotizaciones/nueva')} />
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}
@@ -75,7 +75,7 @@
 		{#if 0 === data.quotes.length}
 			<div class="none">
 				<p>Ninguna cotización coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/cotizaciones')}?desde=&hasta=">
+				<Button variant="secondary" inline href="{resolve('/(app)/cotizaciones')}?desde=&hasta=">
 					Ver todas
 				</Button>
 			</div>

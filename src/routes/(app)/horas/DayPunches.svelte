@@ -13,7 +13,7 @@
 	import { formatClockTime, formatDayRange, formatLongDay, toDialTime } from '#lib/datetime.ts';
 	import { PUNCH_LABELS } from '#lib/labels.ts';
 	import type { Punch, TimesheetDay } from '#lib/server/services/timesheets.ts';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 
 	interface Props {
 		day: TimesheetDay;

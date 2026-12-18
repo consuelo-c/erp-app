@@ -129,7 +129,7 @@
 		{#if !isToday}
 			<a
 				class="day__today"
-				href="{resolve('/despachos')}?{new URLSearchParams({ fecha: day.today })}"
+				href="{resolve('/(app)/despachos')}?{new URLSearchParams({ fecha: day.today })}"
 			>
 				Volver a hoy
 			</a>
@@ -235,7 +235,7 @@
 	{:else}
 		<a
 			class="day__arrow"
-			href="{resolve('/despachos')}?{new URLSearchParams({ fecha: date })}"
+			href="{resolve('/(app)/despachos')}?{new URLSearchParams({ fecha: date })}"
 			aria-label={label}
 		>
 			{glyph}

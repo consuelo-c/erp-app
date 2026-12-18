@@ -20,7 +20,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title={data.contact.fullName} backHref={resolve('/contactos')}>
+		<ScreenHeader title={data.contact.fullName} backHref={resolve('/(app)/contactos')}>
 			{#snippet actions()}
 				<ActionMenu
 					actions={[

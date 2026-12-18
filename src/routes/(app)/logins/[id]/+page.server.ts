@@ -15,7 +15,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors, roles });
 		}
-		redirect(303, `${resolve('/logins')}?aviso=actualizado`);
+		redirect(303, `${resolve('/(app)/logins')}?aviso=actualizado`);
 	},
 	deactivate: async ({ locals, params }) => {
 		requireRole(locals.user, POLICIES.logins);
@@ -24,7 +24,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message });
 		}
-		redirect(303, `${resolve('/logins')}?aviso=desactivado`);
+		redirect(303, `${resolve('/(app)/logins')}?aviso=desactivado`);
 	},
 	reactivate: async ({ locals, params }) => {
 		requireRole(locals.user, POLICIES.logins);
@@ -33,6 +33,6 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message });
 		}
-		redirect(303, `${resolve('/logins')}?aviso=reactivado`);
+		redirect(303, `${resolve('/(app)/logins')}?aviso=reactivado`);
 	}
 };

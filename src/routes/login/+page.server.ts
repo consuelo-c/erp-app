@@ -30,6 +30,6 @@ export const actions: Actions = {
 			});
 		}
 		setSessionCookie(cookies, session.token, session.expiresAt);
-		redirect(303, resolve('/despachos'));
+		redirect(303, resolve('/(app)/despachos'));
 	}
 };

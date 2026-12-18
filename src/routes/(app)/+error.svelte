@@ -22,7 +22,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader {title} backHref={resolve('/despachos')} />
+		<ScreenHeader {title} backHref={resolve('/(app)/despachos')} />
 	{/snippet}
 
 	{#if isForbidden}

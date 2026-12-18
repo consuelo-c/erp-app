@@ -11,7 +11,7 @@
 	import NoteThread from '../../NoteThread.svelte';
 	import DateForm from './DateForm.svelte';
 	import EmployeeForm from '../EmployeeForm.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -56,7 +56,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title={employee.fullName} backHref={resolve('/personal')}>
+		<ScreenHeader title={employee.fullName} backHref={resolve('/(app)/personal')}>
 			{#snippet actions()}
 				<ActionMenu actions={menuActions} />
 			{/snippet}

@@ -162,7 +162,7 @@
 		}
 		availabilityTimer = setTimeout(async () => {
 			const query = String(new URLSearchParams({ evento: typed }));
-			const response = await fetch(`${resolve('/cotizaciones/disponibilidad')}?${query}`);
+			const response = await fetch(`${resolve('/(app)/cotizaciones/disponibilidad')}?${query}`);
 			if (!response.ok || typed !== checkedEventDate) {
 				return;
 			}

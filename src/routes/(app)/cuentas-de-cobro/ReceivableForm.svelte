@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Badge from '#lib/components/Badge.svelte';

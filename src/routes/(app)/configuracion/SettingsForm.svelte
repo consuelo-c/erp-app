@@ -19,7 +19,7 @@
 	import type { SystemSettingKey, SystemSettings } from '#lib/server/services/settings.ts';
 	import { getSettingHint, getSettingInput, SETTINGS } from '#lib/settings.ts';
 	import type { Snippet } from 'svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 
 	interface Props {
 		settings: Partial<SystemSettings>;

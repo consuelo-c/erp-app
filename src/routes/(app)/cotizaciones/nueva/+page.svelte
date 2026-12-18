@@ -14,7 +14,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Nueva cotización" backHref={resolve('/cotizaciones')} />
+		<ScreenHeader title="Nueva cotización" backHref={resolve('/(app)/cotizaciones')} />
 	{/snippet}
 	<QuoteForm
 		options={data.options}

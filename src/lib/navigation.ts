@@ -30,12 +30,12 @@ const MENU: MenuParent[] = [
 		label: 'Operación',
 		icon: 'truck',
 		children: [
-			{ label: 'Despachos', href: resolve('/despachos') },
-			{ label: 'Pedidos', href: resolve('/pedidos'), policy: 'orders' },
-			{ label: 'Cotizaciones', href: resolve('/cotizaciones'), policy: 'quotes' },
+			{ label: 'Despachos', href: resolve('/(app)/despachos') },
+			{ label: 'Pedidos', href: resolve('/(app)/pedidos'), policy: 'orders' },
+			{ label: 'Cotizaciones', href: resolve('/(app)/cotizaciones'), policy: 'quotes' },
 			{
 				label: 'Alistar (Prod por fecha)',
-				href: resolve('/reportes/alistar'),
+				href: resolve('/(app)/reportes/alistar'),
 				policy: 'productsToReady'
 			}
 		]
@@ -44,73 +44,85 @@ const MENU: MenuParent[] = [
 		label: 'Productos/Inventario',
 		icon: 'package',
 		children: [
-			{ label: 'Productos', href: resolve('/productos'), policy: 'products' },
-			{ label: 'Conteos', href: resolve('/inventario'), policy: 'inventoryCount' }
+			{ label: 'Productos', href: resolve('/(app)/productos'), policy: 'products' },
+			{ label: 'Conteos', href: resolve('/(app)/inventario'), policy: 'inventoryCount' }
 		]
 	},
 	{
 		label: 'Pagos/Efectivo',
 		icon: 'wallet',
 		children: [
-			{ label: 'Cuentas de cobro', href: resolve('/cuentas-de-cobro'), policy: 'receivables' },
-			{ label: 'Caja', href: resolve('/caja'), policy: 'readsCashBook' },
-			{ label: 'Efectivo por entregar', href: resolve('/efectivo'), policy: 'readsCashTab' }
+			{
+				label: 'Cuentas de cobro',
+				href: resolve('/(app)/cuentas-de-cobro'),
+				policy: 'receivables'
+			},
+			{ label: 'Caja', href: resolve('/(app)/caja'), policy: 'readsCashBook' },
+			{ label: 'Efectivo por entregar', href: resolve('/(app)/efectivo'), policy: 'readsCashTab' }
 		]
 	},
 	{
 		label: 'Nómina y Contactos',
 		icon: 'users',
 		children: [
-			{ label: 'Personal', href: resolve('/personal'), policy: 'employees' },
-			{ label: 'Nómina', href: resolve('/nomina'), policy: 'payroll' },
-			{ label: 'Horas', href: resolve('/horas') },
-			{ label: 'Contactos', href: resolve('/contactos'), policy: 'contacts' }
+			{ label: 'Personal', href: resolve('/(app)/personal'), policy: 'employees' },
+			{ label: 'Nómina', href: resolve('/(app)/nomina'), policy: 'payroll' },
+			{ label: 'Horas', href: resolve('/(app)/horas') },
+			{ label: 'Contactos', href: resolve('/(app)/contactos'), policy: 'contacts' }
 		]
 	},
 	{
 		label: 'Reportes',
 		icon: 'chart',
 		children: [
-			{ label: 'Planilla horas', href: resolve('/horas/equipo'), policy: 'everyonesHours' },
+			{ label: 'Planilla horas', href: resolve('/(app)/horas/equipo'), policy: 'everyonesHours' },
 			{
 				label: 'Entregas de efectivo',
-				href: resolve('/reportes/efectivo'),
+				href: resolve('/(app)/reportes/efectivo'),
 				policy: 'managesCash'
 			},
 			{
 				label: 'Pérdidas y ganancias',
-				href: resolve('/reportes/perdidas-y-ganancias'),
+				href: resolve('/(app)/reportes/perdidas-y-ganancias'),
 				policy: 'reports'
 			},
 			{
 				label: 'Subalquiler',
-				href: resolve('/reportes/subalquiler'),
+				href: resolve('/(app)/reportes/subalquiler'),
 				policy: 'subrental'
 			},
-			{ label: 'Auditoría', href: resolve('/reportes/auditoria'), policy: 'reports' }
+			{ label: 'Auditoría', href: resolve('/(app)/reportes/auditoria'), policy: 'reports' }
 		]
 	},
 	{
 		label: 'Admin',
 		icon: 'settings',
 		children: [
-			{ label: 'Configuración', href: resolve('/configuracion'), policy: 'settings' },
-			{ label: 'Nómina', href: resolve('/configuracion/nomina'), policy: 'settings' },
-			{ label: 'Festivos', href: resolve('/configuracion/festivos'), policy: 'settings' },
+			{ label: 'Configuración', href: resolve('/(app)/configuracion'), policy: 'settings' },
+			{ label: 'Nómina', href: resolve('/(app)/configuracion/nomina'), policy: 'settings' },
+			{ label: 'Festivos', href: resolve('/(app)/configuracion/festivos'), policy: 'settings' },
 			{
 				label: 'Temporada de vacaciones',
-				href: resolve('/configuracion/temporada'),
+				href: resolve('/(app)/configuracion/temporada'),
 				policy: 'settings'
 			},
-			{ label: 'Editar ayuda', href: resolve('/configuracion/ayuda'), policy: 'settings' },
-			{ label: 'Términos', href: resolve('/configuracion/terminos'), policy: 'settings' },
-			{ label: 'Pagos Bre-B', href: resolve('/configuracion/bre-b'), policy: 'settings' },
-			{ label: 'Etiquetas', href: resolve('/configuracion/etiquetas'), policy: 'contactLabels' },
-			{ label: 'Numeración', href: resolve('/configuracion/numeracion'), policy: 'numbering' },
-			{ label: 'Logins', href: resolve('/logins'), policy: 'logins' }
+			{ label: 'Editar ayuda', href: resolve('/(app)/configuracion/ayuda'), policy: 'settings' },
+			{ label: 'Términos', href: resolve('/(app)/configuracion/terminos'), policy: 'settings' },
+			{ label: 'Pagos Bre-B', href: resolve('/(app)/configuracion/bre-b'), policy: 'settings' },
+			{
+				label: 'Etiquetas',
+				href: resolve('/(app)/configuracion/etiquetas'),
+				policy: 'contactLabels'
+			},
+			{
+				label: 'Numeración',
+				href: resolve('/(app)/configuracion/numeracion'),
+				policy: 'numbering'
+			},
+			{ label: 'Logins', href: resolve('/(app)/logins'), policy: 'logins' }
 		]
 	},
-	{ label: 'Ayuda', icon: 'help', children: [{ label: 'Ayuda', href: resolve('/ayuda') }] }
+	{ label: 'Ayuda', icon: 'help', children: [{ label: 'Ayuda', href: resolve('/(app)/ayuda') }] }
 ];
 
 function canOpen(page: MenuPage, roles: readonly Role[]): boolean {
@@ -157,10 +169,10 @@ export function findCurrentParent(menu: MenuEntry[], currentHref: string | undef
 export type BarSlot = { label: string; icon: IconName; href: string };
 
 const BAR: BarSlot[][] = [
-	[{ label: 'Despachos', icon: 'truck', href: resolve('/despachos') }],
-	[{ label: 'Horas', icon: 'clock', href: resolve('/horas') }],
-	[{ label: 'Alistar', icon: 'clipboard-list', href: resolve('/reportes/alistar') }],
-	[{ label: 'Efectivo', icon: 'wallet', href: resolve('/efectivo') }]
+	[{ label: 'Despachos', icon: 'truck', href: resolve('/(app)/despachos') }],
+	[{ label: 'Horas', icon: 'clock', href: resolve('/(app)/horas') }],
+	[{ label: 'Alistar', icon: 'clipboard-list', href: resolve('/(app)/reportes/alistar') }],
+	[{ label: 'Efectivo', icon: 'wallet', href: resolve('/(app)/efectivo') }]
 ];
 
 export function getBarSlots(menu: MenuEntry[]): BarSlot[] {

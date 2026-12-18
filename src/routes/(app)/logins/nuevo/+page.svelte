@@ -30,7 +30,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Nuevo login" backHref={resolve('/logins')} />
+		<ScreenHeader title="Nuevo login" backHref={resolve('/(app)/logins')} />
 	{/snippet}
 
 	<UnsavedChangesGuard form="login" />

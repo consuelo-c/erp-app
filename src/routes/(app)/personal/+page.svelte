@@ -23,7 +23,7 @@
 	{#snippet header()}
 		<ScreenHeader title="Personal">
 			{#snippet actions()}
-				<ListAction label="Nuevo empleado" href={resolve('/personal/nuevo')} />
+				<ListAction label="Nuevo empleado" href={resolve('/(app)/personal/nuevo')} />
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}

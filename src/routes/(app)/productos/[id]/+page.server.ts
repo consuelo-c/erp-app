@@ -29,7 +29,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors, values });
 		}
-		redirect(303, `${resolve('/productos')}?guardado`);
+		redirect(303, `${resolve('/(app)/productos')}?guardado`);
 	},
 	agregarNota: async (event) => {
 		requireRole(event.locals.user, POLICIES.manageProducts);

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Textarea from '#lib/components/Textarea.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';

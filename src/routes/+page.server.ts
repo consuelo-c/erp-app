@@ -6,7 +6,7 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (null !== locals.user) {
-		redirect(303, resolve('/despachos'));
+		redirect(303, resolve('/(app)/despachos'));
 	}
 	const db = getDb();
 	return {

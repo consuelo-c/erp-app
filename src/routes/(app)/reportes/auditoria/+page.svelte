@@ -23,7 +23,7 @@
 		`${data.total} ${1 === data.total ? 'registro' : 'registros'} · página ${filters.page} de ${data.pageCount}`
 	);
 	const period = $derived(describePeriod(filters.from, filters.to));
-	const clearHref = `${resolve('/reportes/auditoria')}?limpiar`;
+	const clearHref = `${resolve('/(app)/reportes/auditoria')}?limpiar`;
 
 	function describePeriod(from: string | undefined, to: string | undefined): string | undefined {
 		if (from && to) {

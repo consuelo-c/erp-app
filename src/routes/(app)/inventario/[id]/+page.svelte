@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Textarea from '#lib/components/Textarea.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Badge, { INVENTORY_COUNT_STATUS_TONES } from '#lib/components/Badge.svelte';
@@ -80,7 +80,7 @@
 	}
 
 	async function askToApprove() {
-		const response = await fetch(resolve('/inventario/aprobacion'), {
+		const response = await fetch(resolve('/(app)/inventario/aprobacion'), {
 			method: 'POST',
 			body: JSON.stringify({ id: count.id, edits })
 		});

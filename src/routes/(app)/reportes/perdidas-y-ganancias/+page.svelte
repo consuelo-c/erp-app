@@ -65,11 +65,11 @@
 			['hasta', report.to],
 			['concepto', concepts.join(',')]
 		]);
-		return `${resolve('/caja')}?${query}`;
+		return `${resolve('/(app)/caja')}?${query}`;
 	}
 
 	const ordersHref = $derived(
-		`${resolve('/pedidos')}?${new URLSearchParams({ desde: report.from, hasta: report.to })}`
+		`${resolve('/(app)/pedidos')}?${new URLSearchParams({ desde: report.from, hasta: report.to })}`
 	);
 </script>
 
@@ -249,7 +249,7 @@
 					{/if}
 					{#if losses.withoutCost > 0}
 						<p class="meta losses__missing">
-							{withoutCostNote} <a href={resolve('/productos')}>Productos</a>.
+							{withoutCostNote} <a href={resolve('/(app)/productos')}>Productos</a>.
 						</p>
 					{/if}
 

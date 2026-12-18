@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Textarea from '#lib/components/Textarea.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -144,7 +144,7 @@
 		const kept = [...page.url.searchParams].filter(([name]) => 'pago' !== name);
 		return 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
 	});
-	const backHref = $derived(`${resolve('/despachos')}${originSearch}`);
+	const backHref = $derived(`${resolve('/(app)/despachos')}${originSearch}`);
 
 	function paymentHref(): string {
 		const volver = keepOrigin(resolve('/(app)/despachos/[id]', { id }));

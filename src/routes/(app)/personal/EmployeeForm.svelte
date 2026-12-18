@@ -14,7 +14,7 @@
 	import type { Employee } from '#lib/server/services/employees.ts';
 	import { formatWhatsapp } from '#lib/whatsapp.ts';
 	import WhatsappField from '../WhatsappField.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { Snippet } from 'svelte';
 
 	type Submitted = {

@@ -16,7 +16,7 @@
 	import { formatWhatsapp } from '#lib/whatsapp.ts';
 	import EmployeeForm from '../EmployeeForm.svelte';
 	import type { ContactCandidate } from '#lib/server/services/employees.ts';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -44,7 +44,7 @@
 
 	async function searchContacts(search: string) {
 		const query = new URLSearchParams({ texto: search });
-		const response = await fetch(`${resolve('/personal/nuevo/contacto')}?${query}`);
+		const response = await fetch(`${resolve('/(app)/personal/nuevo/contacto')}?${query}`);
 		const found: ContactCandidate[] = response.ok ? await response.json() : [];
 		if (search === latestSearch) {
 			candidates = found;
@@ -80,7 +80,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Nuevo empleado" backHref={resolve('/personal')} />
+		<ScreenHeader title="Nuevo empleado" backHref={resolve('/(app)/personal')} />
 	{/snippet}
 
 	<UnsavedChangesGuard form="employee" />

@@ -15,7 +15,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Nuevo producto" backHref={resolve('/productos')} />
+		<ScreenHeader title="Nuevo producto" backHref={resolve('/(app)/productos')} />
 	{/snippet}
 
 	<ProductForm product={null} groups={data.groups} {form} />

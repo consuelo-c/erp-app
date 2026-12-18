@@ -19,7 +19,7 @@
 	import ClientObservations from '../../ClientObservations.svelte';
 	import NoteThread from '../../NoteThread.svelte';
 	import ReachLines from '../../ReachLines.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -89,13 +89,13 @@
 		{
 			label: 'Cotizar de nuevo',
 			icon: 'repeat',
-			href: `${resolve('/cotizaciones/nueva')}?desde=${id}`
+			href: `${resolve('/(app)/cotizaciones/nueva')}?desde=${id}`
 		},
 		allowedAction(
 			{
 				label: 'Convertir en pedido',
 				icon: 'file-check',
-				href: `${resolve('/pedidos/nuevo')}?cotizacion=${id}`
+				href: `${resolve('/(app)/pedidos/nuevo')}?cotizacion=${id}`
 			},
 			quote.allows.convert
 		),
@@ -114,7 +114,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Cotización #{quote.id}" backHref={resolve('/cotizaciones')}>
+		<ScreenHeader title="Cotización #{quote.id}" backHref={resolve('/(app)/cotizaciones')}>
 			{#snippet actions()}
 				<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
 				<ActionMenu actions={menuActions} />
@@ -126,7 +126,9 @@
 		<div class="lead-notice">
 			<Notice tone="success">
 				Cotización guardada con éxito{#if null === quote.allows.convert}.
-					<a href="{resolve('/pedidos/nuevo')}?cotizacion={quote.id}">Convertir en pedido</a>{/if}
+					<a href="{resolve('/(app)/pedidos/nuevo')}?cotizacion={quote.id}">
+						Convertir en pedido
+					</a>{/if}
 			</Notice>
 		</div>
 	{/if}

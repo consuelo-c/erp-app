@@ -23,6 +23,6 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { ...result, values });
 		}
-		redirect(303, `${resolve('/contactos')}?guardado`);
+		redirect(303, `${resolve('/(app)/contactos')}?guardado`);
 	}
 };

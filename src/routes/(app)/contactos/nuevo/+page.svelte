@@ -15,7 +15,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Nuevo contacto" backHref={resolve('/contactos')} />
+		<ScreenHeader title="Nuevo contacto" backHref={resolve('/(app)/contactos')} />
 	{/snippet}
 
 	<ContactForm

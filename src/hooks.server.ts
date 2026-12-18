@@ -1,4 +1,5 @@
-import type { Handle, RequestEvent } from '@sveltejs/kit';
+import type { RequestEvent } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import type { Actor } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { validateSession } from '#lib/server/services/auth.ts';
