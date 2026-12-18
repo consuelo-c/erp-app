@@ -7,9 +7,9 @@ import { advanceOrder } from '#lib/server/services/orders.ts';
 import type { Actions } from './$types';
 
 export const actions: Actions = {
-	avanzar: async ({ locals, params, platform, request }) => {
+	avanzar: async ({ locals, params, request }) => {
 		requireRole(locals.user, POLICIES.anyLogin);
-		const db = getDb(platform);
+		const db = getDb();
 		const { status, notes } = Object.fromEntries(await request.formData());
 		const input = { id: params.id, status, notes };
 		const result = await advanceOrder(db, input, locals.user);

@@ -16,8 +16,7 @@ test('WAREHOUSE and DRIVER get the no-permission screen on every route under /co
 		const event = {
 			locals: { user },
 			params: { id: '1', evento: '1' },
-			url: new URL('https://erp.test/cotizaciones'),
-			platform: undefined
+			url: new URL('https://erp.test/cotizaciones')
 		};
 		const handlers = [
 			loadList,

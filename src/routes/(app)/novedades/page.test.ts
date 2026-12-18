@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import {
 	listIncidents,
 	reportIncident,
@@ -20,6 +21,7 @@ let chairs: number;
 
 beforeEach(async () => {
 	const fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	db = fixture.db;
 	chairs = await fixture.product({ name: 'Silla Tiffany dorada' });
 	const client = await fixture.contact({ full_name: 'Laura Restrepo' });
@@ -42,7 +44,6 @@ function eventOf(
 	return {
 		locals: { user },
 		params: { id: path.split('/').pop() },
-		platform: { env: { DB: db } },
 		request: new Request(url, { method: 'POST', body: new URLSearchParams(body) }),
 		url
 	};

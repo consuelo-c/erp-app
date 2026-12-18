@@ -8,9 +8,9 @@ import { getQuoteConversion } from '#lib/server/services/quotes.ts';
 import { readPostedJson } from '#lib/server/posted-json.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform, url }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	requireRole(locals.user, POLICIES.orders);
-	const db = getDb(platform);
+	const db = getDb();
 	const quoteId = url.searchParams.get('cotizacion');
 	if (null === quoteId) {
 		return { refusal: 'Un pedido se crea al convertir una cotización.', quoteId: null };
@@ -27,9 +27,9 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals, platform, request, url }) => {
+	default: async ({ locals, request, url }) => {
 		requireRole(locals.user, POLICIES.orders);
-		const db = getDb(platform);
+		const db = getDb();
 		const formData = await request.formData();
 		const order = readPostedJson(formData, 'order');
 		const force = '1' === formData.get('force');

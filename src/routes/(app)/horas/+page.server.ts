@@ -7,12 +7,12 @@ import { getDb } from '#lib/server/platform.ts';
 import { clearOwnDay, getOwnHours, saveOwnPunch } from '#lib/server/services/timesheets.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform, url }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
 	if (hasAnyRole(locals.user, POLICIES.everyonesHours)) {
 		redirect(303, resolve('/(app)/horas/empleado'));
 	}
-	const db = getDb(platform);
+	const db = getDb();
 	const today = getTodaysDate();
 	const input = {
 		date: url.searchParams.get('dia') ?? today,
@@ -26,9 +26,9 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 };
 
 export const actions: Actions = {
-	marcar: async ({ locals, platform, request }) => {
+	marcar: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.anyLogin);
-		const db = getDb(platform);
+		const db = getDb();
 		const input = Object.fromEntries(await request.formData());
 		const result = await saveOwnPunch(db, input, locals.user);
 		if (!result.ok) {
@@ -36,9 +36,9 @@ export const actions: Actions = {
 		}
 		return { saved: true };
 	},
-	borrar: async ({ locals, platform, request }) => {
+	borrar: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.anyLogin);
-		const db = getDb(platform);
+		const db = getDb();
 		const input = Object.fromEntries(await request.formData());
 		const result = await clearOwnDay(db, input, locals.user);
 		if (!result.ok) {

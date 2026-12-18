@@ -7,9 +7,9 @@ import { getMovement, type MovementScreen } from '#lib/server/services/cash.ts';
 import { getPersonWithTab } from '#lib/server/services/cash-handovers.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-async function readableMovement({ locals, params, platform }: Omit<RequestEvent, 'route'>) {
+async function readableMovement({ locals, params }: Omit<RequestEvent, 'route'>) {
 	requireRole(locals.user, POLICIES.readsCashBook);
-	const movement = await getMovement(getDb(platform), params.id, locals.user);
+	const movement = await getMovement(getDb(), params.id, locals.user);
 	if (null === movement) {
 		error(404, 'Ese movimiento no existe');
 	}
@@ -45,9 +45,7 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		movement,
 		canOpenPayroll: hasAnyRole(actor, POLICIES.payroll),
-		envelope: isJustRecorded
-			? await getEnvelopeAfterSaving(getDb(event.platform), movement, actor)
-			: null
+		envelope: isJustRecorded ? await getEnvelopeAfterSaving(getDb(), movement, actor) : null
 	};
 };
 

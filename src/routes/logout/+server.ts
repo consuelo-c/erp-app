@@ -8,15 +8,9 @@ import { logOut } from '#lib/server/services/auth.ts';
 import { deleteSessionCookie, SESSION_COOKIE } from '#lib/server/session-cookie.ts';
 import type { RequestHandler } from './$types';
 
-export const POST: RequestHandler = async ({
-	locals,
-	cookies,
-	platform,
-	request,
-	getClientAddress
-}) => {
+export const POST: RequestHandler = async ({ locals, cookies, request, getClientAddress }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
-	const db = getDb(platform);
+	const db = getDb();
 	await logOut(db, cookies.get(SESSION_COOKIE) ?? '', {
 		ip: getClientAddress(),
 		userAgent: request.headers.get('user-agent')

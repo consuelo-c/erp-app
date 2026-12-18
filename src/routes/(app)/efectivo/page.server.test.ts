@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, MANAGER } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { recordCount } from '#lib/server/services/cash-handovers.ts';
 import { deactivateLogin } from '#lib/server/services/logins.ts';
 import { load } from './+page.server';
@@ -28,6 +29,7 @@ beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date(`${TODAY}T17:00:00Z`));
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 	driver = await fixture.employee({ roles: ['DRIVER'], full_name: 'Carlos Ospina' });
 	receiver = await fixture.employee({ roles: ['MANAGER'], full_name: 'Gloria Cárdenas' });
@@ -55,7 +57,6 @@ async function statementBody(user: Actor, persona: number): Promise<string> {
 	const event = {
 		locals: { user },
 		params: { persona: String(persona) },
-		platform: { env: { DB: db } },
 		url: new URL('http://localhost/efectivo')
 	};
 	const data = await loadStatement(event as never);
@@ -65,7 +66,6 @@ async function statementBody(user: Actor, persona: number): Promise<string> {
 async function form(user: Actor, search = ''): Promise<string> {
 	const event = {
 		locals: { user },
-		platform: { env: { DB: db } },
 		url: new URL(`http://localhost/efectivo/entrega${search}`)
 	};
 	const data = await loadForm(event as never);
@@ -76,7 +76,6 @@ async function statementStatus(user: Actor, persona: number | null): Promise<num
 	const event = {
 		locals: { user },
 		params: { persona: String(persona) },
-		platform: { env: { DB: db } },
 		url: new URL('http://localhost/efectivo')
 	};
 	try {
@@ -91,7 +90,7 @@ async function statementStatus(user: Actor, persona: number | null): Promise<num
 }
 
 async function screen(user: Actor = MANAGER): Promise<string> {
-	const event = { locals: { user }, platform: { env: { DB: db } } };
+	const event = { locals: { user } };
 	const data = await load(event as never);
 	return render(Page, { props: { data } as never }).body;
 }
@@ -116,7 +115,6 @@ async function locationAfterSaving(
 	try {
 		await actions.default({
 			locals: { user },
-			platform: { env: { DB: db } },
 			request
 		} as never);
 	} catch (thrown) {
@@ -361,7 +359,6 @@ async function saveCount(counted: string, user: Actor = MANAGER) {
 	const event = {
 		locals: { user },
 		params: { persona: String(driver.employeeId) },
-		platform: { env: { DB: db } },
 		request: new Request('http://localhost/efectivo', { method: 'POST', body: formData })
 	};
 	try {
@@ -387,8 +384,7 @@ test('only the drawer opens or saves a cuadre', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'] });
 	const event = (user: Actor) => ({
 		locals: { user },
-		params: { persona: String(driver.employeeId) },
-		platform: { env: { DB: db } }
+		params: { persona: String(driver.employeeId) }
 	});
 	await expect(loadCount(event(seller) as never)).rejects.toMatchObject({ status: 403 });
 	await expect(saveCount('0', driver)).rejects.toMatchObject({ status: 403 });
@@ -404,7 +400,6 @@ test('the entrega and the cuadre forms are novalidate, banner first, with their 
 			props: {
 				data: await loadForm({
 					locals: { user: MANAGER },
-					platform: { env: { DB: db } },
 					url: new URL('http://localhost/efectivo/entrega')
 				} as never),
 				form: { message: CHECK_FIELDS, errors: { amount: 'Escribe el valor recibido' } }
@@ -422,8 +417,7 @@ test('the entrega and the cuadre forms are novalidate, banner first, with their 
 			props: {
 				data: await loadCount({
 					locals: { user: MANAGER },
-					params: { persona: String(driver.employeeId) },
-					platform: { env: { DB: db } }
+					params: { persona: String(driver.employeeId) }
 				} as never),
 				form: { message: CHECK_FIELDS, errors: { counted: 'Escribe el efectivo contado' } }
 			} as never
@@ -439,7 +433,6 @@ test('the entrega form load brings the giver’s latest cuadre, and none when th
 	const load = async () =>
 		loadForm({
 			locals: { user: MANAGER },
-			platform: { env: { DB: db } },
 			url: new URL('http://localhost/efectivo/entrega')
 		} as never);
 	expect(await load()).toMatchObject({ latestCuadres: {} });

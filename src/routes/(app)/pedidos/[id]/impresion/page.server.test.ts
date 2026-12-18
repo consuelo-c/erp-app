@@ -5,7 +5,7 @@ import { load } from './+page.server';
 
 test('WAREHOUSE and DRIVER get a 403 on the order printout under /pedidos', async () => {
 	for (const user of [WAREHOUSE, DRIVER]) {
-		const event = { locals: { user }, params: { id: '1' }, platform: undefined };
+		const event = { locals: { user }, params: { id: '1' } };
 		await expect(load(event as never)).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
 	}
 });

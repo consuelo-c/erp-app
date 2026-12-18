@@ -7,9 +7,9 @@ import { deactivateLogin, reactivateLogin, updateRoles } from '#lib/server/servi
 import type { Actions } from './$types';
 
 export const actions: Actions = {
-	roles: async ({ locals, platform, request, params }) => {
+	roles: async ({ locals, request, params }) => {
 		requireRole(locals.user, POLICIES.logins);
-		const db = getDb(platform);
+		const db = getDb();
 		const roles = (await request.formData()).getAll('roles').map(String);
 		const result = await updateRoles(db, { id: params.id, roles }, locals.user);
 		if (!result.ok) {
@@ -17,18 +17,18 @@ export const actions: Actions = {
 		}
 		redirect(303, `${resolve('/logins')}?aviso=actualizado`);
 	},
-	deactivate: async ({ locals, platform, params }) => {
+	deactivate: async ({ locals, params }) => {
 		requireRole(locals.user, POLICIES.logins);
-		const db = getDb(platform);
+		const db = getDb();
 		const result = await deactivateLogin(db, { id: params.id }, locals.user);
 		if (!result.ok) {
 			return fail(400, { message: result.message });
 		}
 		redirect(303, `${resolve('/logins')}?aviso=desactivado`);
 	},
-	reactivate: async ({ locals, platform, params }) => {
+	reactivate: async ({ locals, params }) => {
 		requireRole(locals.user, POLICIES.logins);
-		const db = getDb(platform);
+		const db = getDb();
 		const result = await reactivateLogin(db, { id: params.id }, locals.user);
 		if (!result.ok) {
 			return fail(400, { message: result.message });

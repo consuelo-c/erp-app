@@ -13,9 +13,9 @@ import {
 } from '#lib/server/services/employees.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform, params }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.employees);
-	const db = getDb(platform);
+	const db = getDb();
 	const employee = await getEmployee(db, Number(params.id), locals.user);
 	if (null === employee) {
 		error(404, 'Ese empleado no existe');
@@ -26,11 +26,11 @@ export const load: PageServerLoad = async ({ locals, platform, params }) => {
 type Service = (db: D1Database, input: unknown, actor: App.Locals['user']) => Promise<SaveResult>;
 
 async function submit(
-	{ locals, platform, request, params }: RequestEvent,
+	{ locals, request, params }: RequestEvent,
 	service: Service,
 	from?: 'end' | 'rehire'
 ) {
-	const db = getDb(platform);
+	const db = getDb();
 	const values = Object.fromEntries(await request.formData());
 	const result = await service(db, { ...values, id: params.id }, locals.user);
 	return result.ok

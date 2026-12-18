@@ -5,9 +5,9 @@ import { getDb } from '#lib/server/platform.ts';
 import { getHelp } from '#lib/server/services/settings.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
-	const db = getDb(platform);
+	const db = getDb();
 	const { text, updatedAt } = await getHelp(db, locals.user);
 	return { help: renderHelp(text), updatedAt };
 };

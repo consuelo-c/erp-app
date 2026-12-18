@@ -4,8 +4,8 @@ import type { LayoutServerLoad } from './$types';
 
 export const csr = false;
 
-export const load: LayoutServerLoad = async ({ platform, url }) => {
-	const db = getDb(platform);
+export const load: LayoutServerLoad = async ({ url }) => {
+	const db = getDb();
 	const text = `Hola. Tengo una duda con mi pedido ${url.origin}${url.pathname}`;
 	return { whatsAppHref: await getWhatsAppHref(db, text) };
 };

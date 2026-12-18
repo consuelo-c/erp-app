@@ -9,9 +9,9 @@ import { openWeek } from '#lib/server/services/payroll.ts';
 import { settlementActions } from '../actions';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.payroll);
-	const db = getDb(platform);
+	const db = getDb();
 	const input = {
 		employeeId: url.searchParams.get('empleado'),
 		preferredEmployeeId: rememberEmployee(url, cookies),

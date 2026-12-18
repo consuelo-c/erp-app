@@ -5,9 +5,9 @@ import { getDb } from '#lib/server/platform.ts';
 import { getQuoteChange } from '#lib/server/services/quotes.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ locals, params, platform }) => {
+export const GET: RequestHandler = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.quotes);
-	const db = getDb(platform);
+	const db = getDb();
 	const input = { quote: params.id, event: params.evento };
 	const changes = await getQuoteChange(db, input, locals.user);
 	if (null === changes) {

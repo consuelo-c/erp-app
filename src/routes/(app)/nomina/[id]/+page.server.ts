@@ -7,9 +7,9 @@ import { getPayrollRun, openWeek } from '#lib/server/services/payroll.ts';
 import { settlementActions } from '../actions';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
 	requireRole(locals.user, POLICIES.payroll);
-	const db = getDb(platform);
+	const db = getDb();
 	const run = await getPayrollRun(db, params.id, locals.user);
 	if (null === run) {
 		error(404, 'Esa liquidación no existe');

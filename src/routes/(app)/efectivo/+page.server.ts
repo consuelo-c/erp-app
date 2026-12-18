@@ -4,7 +4,7 @@ import { getDb } from '#lib/server/platform.ts';
 import { listHoldingPeople } from '#lib/server/services/cash-handovers.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.readsCashTab);
-	return { holding: await listHoldingPeople(getDb(platform), locals.user) };
+	return { holding: await listHoldingPeople(getDb(), locals.user) };
 };

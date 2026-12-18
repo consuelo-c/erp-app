@@ -28,9 +28,9 @@ async function findHours(
 	return hours;
 }
 
-export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.everyonesHours);
-	const db = getDb(platform);
+	const db = getDb();
 	const employees = await listEmployees(db, locals.user);
 	const employeeId =
 		rememberEmployee(url, cookies) ?? locals.user.employeeId ?? employees[0]?.id ?? null;
@@ -53,9 +53,9 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 };
 
 export const actions: Actions = {
-	marcar: async ({ locals, platform, request }) => {
+	marcar: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.everyonesHours);
-		const db = getDb(platform);
+		const db = getDb();
 		const input = Object.fromEntries(await request.formData());
 		const result = await saveEmployeePunch(db, input, locals.user);
 		if (!result.ok) {
@@ -63,9 +63,9 @@ export const actions: Actions = {
 		}
 		return { saved: true };
 	},
-	borrar: async ({ locals, platform, request }) => {
+	borrar: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.everyonesHours);
-		const db = getDb(platform);
+		const db = getDb();
 		const input = Object.fromEntries(await request.formData());
 		const result = await clearEmployeeDay(db, input, locals.user);
 		if (!result.ok) {

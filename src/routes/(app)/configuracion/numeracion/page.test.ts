@@ -2,6 +2,7 @@ import { isHttpError } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
@@ -14,6 +15,7 @@ let fixture: ReturnType<typeof createFixture>;
 
 beforeEach(() => {
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 });
 
 function event(user: unknown, fields: Record<string, string> = {}) {
@@ -25,7 +27,7 @@ function event(user: unknown, fields: Record<string, string> = {}) {
 		method: 'POST',
 		body
 	});
-	return { locals: { user }, platform: { env: { DB: fixture.db } }, request } as never;
+	return { locals: { user }, request } as never;
 }
 
 async function bodyWith(form: unknown): Promise<string> {

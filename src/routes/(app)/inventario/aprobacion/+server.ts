@@ -5,8 +5,8 @@ import { getDb } from '#lib/server/platform.ts';
 import { previewApproval } from '#lib/server/services/inventory.ts';
 import type { RequestHandler } from './$types';
 
-export const POST: RequestHandler = async ({ locals, platform, request }) => {
+export const POST: RequestHandler = async ({ locals, request }) => {
 	requireRole(locals.user, POLICIES.inventoryReview);
-	const db = getDb(platform);
+	const db = getDb();
 	return json(await previewApproval(db, await request.json(), locals.user));
 };

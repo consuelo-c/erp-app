@@ -1,12 +1,9 @@
-import { error } from '@sveltejs/kit';
+import { env } from 'cloudflare:workers';
 
-export function getEnv(platform: App.Platform | undefined): Env {
-	if (undefined === platform) {
-		error(500, 'Sin acceso a la base de datos');
-	}
-	return platform.env;
+export function getEnv(): Env {
+	return env;
 }
 
-export function getDb(platform: App.Platform | undefined): D1Database {
-	return getEnv(platform).DB;
+export function getDb(): D1Database {
+	return env.DB;
 }

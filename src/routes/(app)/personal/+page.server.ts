@@ -4,8 +4,8 @@ import { getDb } from '#lib/server/platform.ts';
 import { listEmployees } from '#lib/server/services/employees.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.employees);
-	const db = getDb(platform);
+	const db = getDb();
 	return { employees: await listEmployees(db, locals.user) };
 };

@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
 import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { recordCount } from '#lib/server/services/cash-handovers.ts';
 import { reportIncident } from '#lib/server/services/incidents.ts';
 import { openWeek, saveDraft } from '#lib/server/services/payroll.ts';
@@ -26,6 +27,7 @@ let CHAIRS: number;
 beforeEach(async () => {
 	state.online.current = true;
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db, database } = fixture);
 	CHAIRS = await fixture.product({ name: 'Silla Tiffany dorada', rental_price: '2500' });
 });
@@ -55,7 +57,6 @@ function eventOf(
 	}
 	return {
 		locals: { user },
-		platform: { env: { DB: db } },
 		request: new Request(url, { method: 'POST', body: new URLSearchParams(body) }),
 		url
 	};
@@ -324,7 +325,6 @@ function cuentaEvent(id: number, user: Actor, body: Record<string, string> = {})
 	const url = new URL(`http://localhost/pagos?cuenta=${id}`);
 	return {
 		locals: { user },
-		platform: { env: { DB: db } },
 		request: new Request(url, { method: 'POST', body: new URLSearchParams(body) }),
 		url
 	};
@@ -400,7 +400,6 @@ function payrollEvent(id: number | string, user: Actor, body: Record<string, str
 	const url = new URL(`http://localhost/pagos?liquidacion=${id}`);
 	return {
 		locals: { user },
-		platform: { env: { DB: db } },
 		request: new Request(url, { method: 'POST', body: new URLSearchParams(body) }),
 		url
 	};

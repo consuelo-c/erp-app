@@ -2,6 +2,7 @@ import { isHttpError } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, MANAGER, SALES, payPayroll } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { saveDraft, openWeek } from '#lib/server/services/payroll.ts';
 import { withoutComments } from '#lib/test-html.ts';
 import { load } from './+page.server';
@@ -19,6 +20,7 @@ beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date('2026-10-17T17:00:00Z'));
 	const fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 	const ana = await fixture.employee({
 		roles: ['WAREHOUSE'],
@@ -55,7 +57,6 @@ function eventFor(search: string, user = MANAGER) {
 	return {
 		cookies,
 		locals: { user },
-		platform: { env: { DB: db } },
 		url: new URL(`http://localhost/nomina${search}`)
 	};
 }

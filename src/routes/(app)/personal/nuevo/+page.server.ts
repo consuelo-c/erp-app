@@ -13,9 +13,9 @@ export const load: PageServerLoad = ({ locals }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals, platform, request }) => {
+	default: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.employees);
-		const db = getDb(platform);
+		const db = getDb();
 		const values = Object.fromEntries(await request.formData());
 		const result = await createEmployee(db, values, locals.user);
 		if (!result.ok) {

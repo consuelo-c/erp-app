@@ -13,8 +13,8 @@ import {
 } from '#lib/server/services/public-orders.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
-	const db = getDb(platform);
+export const load: PageServerLoad = async ({ locals, params, url }) => {
+	const db = getDb();
 	if (null !== locals.user && hasAnyRole(locals.user, POLICIES.quotes)) {
 		const id = await findQuoteIdByToken(db, params.token);
 		if (null !== id) {

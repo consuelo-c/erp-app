@@ -5,8 +5,8 @@ import { getDb } from '#lib/server/platform.ts';
 import { getProductsToReady } from '#lib/server/services/reports.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ locals, platform, url }) => {
+export const GET: RequestHandler = async ({ locals, url }) => {
 	requireRole(locals.user, POLICIES.productsToReady);
 	const input = { from: url.searchParams.get('desde'), to: url.searchParams.get('hasta') };
-	return json(await getProductsToReady(getDb(platform), input, locals.user));
+	return json(await getProductsToReady(getDb(), input, locals.user));
 };

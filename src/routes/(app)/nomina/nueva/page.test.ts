@@ -3,6 +3,7 @@ import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from 
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { openWeek, payRun, type Draft } from '#lib/server/services/payroll.ts';
 import * as receipt from '../[id]/comprobante/+page.server';
 import * as byId from '../[id]/+page.server';
@@ -21,6 +22,7 @@ beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date('2026-10-17T17:00:00Z'));
 	const fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 	const ana = await fixture.employee({
 		roles: ['WAREHOUSE'],
@@ -42,7 +44,6 @@ function eventFor(fields: object = {}, user = MANAGER, extra: Record<string, str
 	return {
 		cookies,
 		locals: { user },
-		platform: { env: { DB: db } },
 		url: new URL(`http://localhost/nomina?${query}`),
 		request: new Request('http://localhost/nomina', { method: 'POST', body })
 	};

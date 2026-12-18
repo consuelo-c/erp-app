@@ -2,6 +2,7 @@ import { withoutComments } from '#lib/test-html.ts';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { cancelQuote, getQuoteDetail } from '#lib/server/services/quotes.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
@@ -14,6 +15,7 @@ let fixture: ReturnType<typeof createFixture>;
 
 beforeEach(() => {
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 });
 
@@ -21,8 +23,7 @@ async function detailOf(id: number, search = ''): Promise<string> {
 	state.page.url = new URL(`http://localhost/cotizaciones/${id}${search}`);
 	const event = {
 		locals: { user: SALES },
-		params: { id: String(id) },
-		platform: { env: { DB: db } }
+		params: { id: String(id) }
 	};
 	const data = await load(event as never);
 	return withoutComments(render(Page, { props: { data, form: null } as never }).body);
@@ -33,7 +34,6 @@ function postToDetail(action: 'agregarNota' | 'cambiarNota', id: number, fields:
 	const event = {
 		locals: { user: SALES },
 		params: { id: String(id) },
-		platform: { env: { DB: db } },
 		request: new Request('http://localhost', { method: 'POST', body })
 	};
 	return actions[action](event as never);
@@ -197,8 +197,7 @@ test('cancelling twice is the second refusal, as a message', async () => {
 function cancelFrom(id: number) {
 	const event = {
 		locals: { user: SALES },
-		params: { id: String(id) },
-		platform: { env: { DB: db } }
+		params: { id: String(id) }
 	};
 	return actions.cancelar(event as never);
 }

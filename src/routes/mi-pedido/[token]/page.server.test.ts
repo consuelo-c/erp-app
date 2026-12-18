@@ -5,6 +5,7 @@ import { render } from 'svelte/server';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { createPublicToken } from '#lib/server/public-token.ts';
 import { getPublicToken, type OrderStatus } from '#lib/server/services/orders.ts';
 import {
@@ -30,6 +31,7 @@ beforeEach(async () => {
 		vi.useRealTimers();
 	});
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db, database } = fixture);
 	TIFFANY = await fixture.product({ name: 'Silla Tiffany dorada', rental_price: '2500' });
 	const values = await getSystemSettings(db, ['COMPANY'], MANAGER);
@@ -72,7 +74,7 @@ async function create({
 }
 
 function open(token: string, user: Actor | null = null) {
-	const event = { locals: { user }, params: { token }, platform: { env: { DB: db } } };
+	const event = { locals: { user }, params: { token } };
 	return load(event as never);
 }
 
@@ -271,7 +273,7 @@ test("the WhatsApp message carries the page's own URL, from the request's origin
 	const { token } = await create();
 	for (const path of [`/mi-pedido/${token}`, `/mi-pedido/${createPublicToken()}`]) {
 		const url = new URL(`https://pedidos.example.com${path}`);
-		const data = await loadLayout({ platform: { env: { DB: db } }, url } as never);
+		const data = await loadLayout({ url } as never);
 		const href = new URL(String(data?.whatsAppHref));
 		expect(`${href.origin}${href.pathname}`).toBe('https://wa.me/573105550142');
 		expect(href.searchParams.get('text')).toBe(

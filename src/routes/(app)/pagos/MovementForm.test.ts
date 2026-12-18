@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { withoutComments } from '#lib/test-html.ts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { getMovement, recordMovement, recordOffset } from '#lib/server/services/cash.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
@@ -13,6 +14,7 @@ beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date('2026-11-21T03:00:00Z'));
 	({ db } = createFixture());
+	useTestEnvironment({ DB: db });
 });
 
 afterEach(() => {
@@ -22,7 +24,6 @@ afterEach(() => {
 async function tabOf(search = ''): Promise<string> {
 	const event = {
 		locals: { user: MANAGER },
-		platform: { env: { DB: db } },
 		url: new URL(`http://localhost/pagos${search}`)
 	};
 	const data = await load(event as never);
@@ -60,7 +61,6 @@ test('a recorded movement opens its detail page, saying it was recorded', async 
 	};
 	const event = {
 		locals: { user: MANAGER },
-		platform: { env: { DB: db } },
 		url: new URL('http://localhost/pagos'),
 		request: new Request('http://localhost/pagos', {
 			method: 'POST',
@@ -100,7 +100,6 @@ function postOf(search: string, fields: Record<string, string>, user = MANAGER) 
 	const url = new URL(`http://localhost/pagos${search}`);
 	return {
 		locals: { user },
-		platform: { env: { DB: db } },
 		url,
 		request: new Request(url, { method: 'POST', body: new URLSearchParams(fields) })
 	};

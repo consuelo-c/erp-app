@@ -11,7 +11,7 @@ import {
 } from '#lib/server/services/cash-handovers.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform, url }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	requireRole(locals.user, POLICIES.receivesHandovers);
 	const input = {
 		employee_id: url.searchParams.get('de'),
@@ -19,14 +19,14 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	};
 	return {
 		today: getTodaysDate(),
-		...(await getHandoverForm(getDb(platform), input, locals.user))
+		...(await getHandoverForm(getDb(), input, locals.user))
 	};
 };
 
 export const actions: Actions = {
-	default: async ({ locals, platform, request }) => {
+	default: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.receivesHandovers);
-		const db = getDb(platform);
+		const db = getDb();
 		const formData = await request.formData();
 		const result = await recordHandover(db, Object.fromEntries(formData), locals.user);
 		if (!result.ok) {

@@ -7,9 +7,9 @@ import { getDb } from '#lib/server/platform.ts';
 import { annulPayment, openWeek, saveDraft } from '#lib/server/services/payroll.ts';
 import type { Actions } from '@sveltejs/kit';
 
-const save: Actions[string] = async ({ locals, platform, request }) => {
+const save: Actions[string] = async ({ locals, request }) => {
 	requireRole(locals.user, POLICIES.payroll);
-	const db = getDb(platform);
+	const db = getDb();
 	const values = Object.fromEntries(await request.formData());
 	const result = await saveDraft(db, values, locals.user);
 	if (!result.ok) {
@@ -27,10 +27,10 @@ const save: Actions[string] = async ({ locals, platform, request }) => {
 	redirect(303, `${resolve('/(app)/pagos')}?${query}`);
 };
 
-const annul: Actions[string] = async ({ locals, platform, request }) => {
+const annul: Actions[string] = async ({ locals, request }) => {
 	requireRole(locals.user, POLICIES.payroll);
 	const { id, reason } = Object.fromEntries(await request.formData());
-	const result = await annulPayment(getDb(platform), { liquidacion: id, reason }, locals.user);
+	const result = await annulPayment(getDb(), { liquidacion: id, reason }, locals.user);
 	if (!result.ok) {
 		return fail(400, { annulMessage: result.errors.reason ?? result.message });
 	}

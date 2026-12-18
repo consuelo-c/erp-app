@@ -4,6 +4,7 @@ import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from 
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
 import { createFixture, DRIVER, SALES } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import type { OrderStatus } from '#lib/server/services/orders.ts';
 import { GET } from '../detalle/+server';
 import { actions, load } from './+page.server';
@@ -24,6 +25,7 @@ let fixture: ReturnType<typeof createFixture>;
 beforeEach(async () => {
 	state.online.current = true;
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 });
 
@@ -76,7 +78,6 @@ function eventOf(id: number, user: Actor = DRIVER, search = '') {
 	return {
 		locals: { user },
 		params: { id: String(id) },
-		platform: { env: { DB: db } },
 		cookies,
 		url: new URL(`http://localhost/despachos/${id}/fechas${search}`)
 	};

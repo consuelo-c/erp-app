@@ -1,6 +1,7 @@
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, MANAGER, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { approveCount, submitCount } from '#lib/server/services/inventory.ts';
 import { BANNER_FIRST, CHECK_FIELDS, withoutComments } from '#lib/test-html.ts';
 import { load as loadNew } from './nuevo/+page.server';
@@ -17,6 +18,7 @@ let countId: number;
 
 beforeEach(async () => {
 	const fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 	chair = await fixture.product({
 		name: 'Silla Tiffany dorada',
@@ -34,8 +36,7 @@ beforeEach(async () => {
 function eventFor(user = MANAGER) {
 	return {
 		locals: { user },
-		params: { id: String(countId) },
-		platform: { env: { DB: db } }
+		params: { id: String(countId) }
 	} as never;
 }
 

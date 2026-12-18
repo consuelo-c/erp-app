@@ -5,10 +5,10 @@ import { getDb } from '#lib/server/platform.ts';
 import { listProducts } from '#lib/server/services/products.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.products);
 	rememberFilters('productos', url, cookies);
-	const db = getDb(platform);
+	const db = getDb();
 	const input = {
 		search: url.searchParams.get('texto') ?? undefined,
 		category: url.searchParams.get('categoria') ?? undefined

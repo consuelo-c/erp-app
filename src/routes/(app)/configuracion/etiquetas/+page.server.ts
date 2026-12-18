@@ -11,18 +11,18 @@ import {
 import type { SaveResult } from '#lib/server/result.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.contactLabels);
-	const db = getDb(platform);
+	const db = getDb();
 	return { labels: await listLabelRows(db, locals.user) };
 };
 
 type LabelWrite = typeof createLabel;
 
 function labelAction(action: string, write: LabelWrite) {
-	return async ({ locals, platform, request }: RequestEvent) => {
+	return async ({ locals, request }: RequestEvent) => {
 		requireRole(locals.user, POLICIES.contactLabels);
-		const db = getDb(platform);
+		const db = getDb();
 		const values = Object.fromEntries(await request.formData());
 		const result: SaveResult = await write(db, values, locals.user);
 		return result.ok ? { saved: action } : fail(400, { action, message: result.message });

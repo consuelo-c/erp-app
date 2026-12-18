@@ -7,7 +7,6 @@ function call(url: string) {
 		url: new URL(url),
 		cookies: { get: () => undefined },
 		locals: {},
-		platform: undefined,
 		route: { id: null }
 	} as unknown as RequestEvent;
 	const resolve = vi.fn(async () => new Response('ok'));

@@ -2,6 +2,8 @@ import { isHttpError } from '@sveltejs/kit';
 import { expect, test } from 'vitest';
 import type { Role } from '#lib/roles.ts';
 import type { Actor } from '#lib/server/actor.ts';
+import { createFixture } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { actions as cashEntryActions, load as loadCashEntry } from '../pagos/+page.server';
 import { load as loadList } from './+page.server';
 import { load as loadDetail } from './[id]/+page.server';
@@ -25,8 +27,7 @@ function eventFor(role: Role) {
 		locals: { user },
 		cookies: { get: () => undefined, set: () => {}, delete: () => {} },
 		params: { id: '1' },
-		url: new URL('https://erp.test/cuentas-de-cobro'),
-		platform: undefined
+		url: new URL('https://erp.test/cuentas-de-cobro')
 	};
 }
 
@@ -43,9 +44,14 @@ test('WAREHOUSE and DRIVER get the no-permission screen on every /cuentas-de-cob
 });
 
 test('SALES opens every /cuentas-de-cobro route, as MANAGER and ADMIN', async () => {
+	useTestEnvironment({ DB: createFixture().db });
 	for (const role of ['SALES', 'MANAGER', 'ADMIN'] satisfies Role[]) {
 		for (const handler of HANDLERS) {
-			await expect(run(handler, role)).rejects.toSatisfy((thrown) => isHttpError(thrown, 500));
+			const thrown = await run(handler, role).then(
+				() => undefined,
+				(error: unknown) => error
+			);
+			expect(isHttpError(thrown, 403)).toBe(false);
 		}
 	}
 });

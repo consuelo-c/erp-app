@@ -8,9 +8,9 @@ import { getOrderDetail } from '#lib/server/services/orders.ts';
 import { getIncidentReturnHref } from '../volver';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform, url }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
-	const db = getDb(platform);
+	const db = getDb();
 	const orderId = url.searchParams.get('pedido') ?? '';
 	const order = await getOrderDetail(db, orderId, locals.user);
 	if (null === order) {
@@ -24,9 +24,9 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals, platform, request, url }) => {
+	default: async ({ locals, request, url }) => {
 		requireRole(locals.user, POLICIES.anyLogin);
-		const db = getDb(platform);
+		const db = getDb();
 		const formData = await request.formData();
 		const orderId = url.searchParams.get('pedido') ?? '';
 		const input = {

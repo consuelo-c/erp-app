@@ -5,9 +5,9 @@ import { getDb } from '#lib/server/platform.ts';
 import { getReceivablePrintout } from '#lib/server/services/receivables.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.receivables);
-	const db = getDb(platform);
+	const db = getDb();
 	const printout = await getReceivablePrintout(db, params.id, locals.user);
 	if (null === printout) {
 		error(404, 'Esa cuenta de cobro no existe');

@@ -11,9 +11,9 @@ import {
 } from '#lib/server/services/inventory.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.inventoryCount);
-	const db = getDb(platform);
+	const db = getDb();
 	const count = await getCount(db, params.id, locals.user);
 	if (null === count) {
 		error(404, 'Ese conteo no existe');
@@ -22,9 +22,9 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 };
 
 export const actions: Actions = {
-	aprobar: async ({ locals, params, platform, request }) => {
+	aprobar: async ({ locals, params, request }) => {
 		requireRole(locals.user, POLICIES.inventoryReview);
-		const db = getDb(platform);
+		const db = getDb();
 		const formData = await request.formData();
 		const input = {
 			id: params.id,
@@ -34,16 +34,16 @@ export const actions: Actions = {
 		const result = await approveCount(db, input, locals.user);
 		return result.ok ? { approved: true } : fail(400, { approveMessage: result.message });
 	},
-	rechazar: async ({ locals, params, platform, request }) => {
+	rechazar: async ({ locals, params, request }) => {
 		requireRole(locals.user, POLICIES.inventoryReview);
-		const db = getDb(platform);
+		const db = getDb();
 		const { note } = Object.fromEntries(await request.formData());
 		const result = await rejectCount(db, { id: params.id, note }, locals.user);
 		return result.ok ? { rejected: true } : fail(400, { rejectMessage: result.message });
 	},
-	revertir: async ({ locals, params, platform, request }) => {
+	revertir: async ({ locals, params, request }) => {
 		requireRole(locals.user, POLICIES.inventoryReview);
-		const db = getDb(platform);
+		const db = getDb();
 		const { reason } = Object.fromEntries(await request.formData());
 		const result = await reverseCount(db, { id: params.id, reason }, locals.user);
 		if (result.ok) {

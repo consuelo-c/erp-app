@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
 import type { Role } from '#lib/roles.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { getTodaysDate } from '#lib/datetime.ts';
 import { ROLE_REFUSED } from '#lib/allows.ts';
 import {
@@ -37,6 +38,7 @@ let orderInput: Record<string, unknown>;
 
 beforeEach(async () => {
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 	const client = await fixture.contact({ full_name: 'Luz Marina Restrepo' });
 	const product = await fixture.product({ name: 'Silla Tiffany dorada', rental_price: '2500' });
@@ -89,7 +91,6 @@ async function detailWith(
 	const event = {
 		locals: { user },
 		params: { id: String(id) },
-		platform: { env: { DB: db } },
 		cookies: { get: () => warning, delete: () => {} },
 		url: state.page.url
 	};
@@ -234,7 +235,6 @@ function postTo(
 	const event = {
 		locals: { user: actor },
 		params: { id: String(id) },
-		platform: { env: { DB: db } },
 		request: new Request('http://localhost', { method: 'POST', body })
 	};
 	return actions[action](event as never);
@@ -406,7 +406,6 @@ test('Ventas does not see «Programar despacho/recogida»', async () => {
 	const event = {
 		locals: { user: SALES },
 		params: { id: String(id) },
-		platform: { env: { DB: db } },
 		cookies: NO_COOKIES,
 		url: new URL('http://localhost/')
 	};
@@ -421,7 +420,6 @@ test('without signal «Programar despacho/recogida» is greyed with «Sin conexi
 		await GET({
 			locals: { user: DRIVER },
 			params: { id: String(id) },
-			platform: { env: { DB: db } },
 			cookies: NO_COOKIES,
 			url: new URL('http://localhost/')
 		} as never)
@@ -468,7 +466,6 @@ test('without signal «Cobrar o devolver» reads «Sin conexión.»', async () =
 		await GET({
 			locals: { user: DRIVER },
 			params: { id: String(id) },
-			platform: { env: { DB: db } },
 			cookies: NO_COOKIES,
 			url: new URL('http://localhost/')
 		} as never)

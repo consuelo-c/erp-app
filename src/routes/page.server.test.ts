@@ -1,6 +1,7 @@
 import { isRedirect } from '@sveltejs/kit';
 import { beforeEach, expect, test } from 'vitest';
 import { createFixture, DRIVER, MANAGER } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { getSystemSettings, updateSystemSettings } from '#lib/server/services/settings.ts';
 import * as landing from './+page.server';
 
@@ -8,10 +9,10 @@ let db: D1Database;
 
 beforeEach(() => {
 	({ db } = createFixture());
+	useTestEnvironment({ DB: db });
 });
 
-const load = (user: unknown = null) =>
-	landing.load({ platform: { env: { DB: db } }, locals: { user } } as never);
+const load = (user: unknown = null) => landing.load({ locals: { user } } as never);
 
 test('a logged-in employee opening the landing goes to Despachos', async () => {
 	const thrown = await Promise.resolve(load(DRIVER)).catch((error: unknown) => error);

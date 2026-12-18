@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
 import type { Actor } from '#lib/server/actor.ts';
 import { createFixture, DRIVER, MANAGER } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { openWeek, saveDraft } from '#lib/server/services/payroll.ts';
 import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { load } from './+page.server';
@@ -17,6 +18,7 @@ let fixture: ReturnType<typeof createFixture>;
 beforeEach(() => {
 	state.online.current = true;
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 });
 
@@ -26,7 +28,7 @@ async function bodyOf(
 	errors: Record<string, string>
 ): Promise<string> {
 	const url = new URL(`http://localhost/pagos${search}`);
-	const data = await load({ locals: { user }, platform: { env: { DB: db } }, url } as never);
+	const data = await load({ locals: { user }, url } as never);
 	const form = { message: CHECK_FIELDS, errors };
 	return withoutComments(render(Page, { props: { data, form } as never }).body);
 }

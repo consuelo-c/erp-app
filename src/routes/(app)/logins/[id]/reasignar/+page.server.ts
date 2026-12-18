@@ -6,16 +6,16 @@ import { getDb, getEnv } from '#lib/server/platform.ts';
 import { listEmployeesWithoutLogin, reassignLogin } from '#lib/server/services/logins.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.logins);
-	const db = getDb(platform);
+	const db = getDb();
 	return { employees: await listEmployeesWithoutLogin(db, locals.user) };
 };
 
 export const actions: Actions = {
-	default: async ({ locals, platform, request, params }) => {
+	default: async ({ locals, request, params }) => {
 		requireRole(locals.user, POLICIES.logins);
-		const { DB, PASSWORD_PEPPER } = getEnv(platform);
+		const { DB, PASSWORD_PEPPER } = getEnv();
 		const formData = await request.formData();
 		const input = {
 			id: params.id,

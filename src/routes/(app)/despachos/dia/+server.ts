@@ -7,9 +7,9 @@ import { getDispatchDay } from '#lib/server/services/dispatch.ts';
 import { getDespachosAllows, getOrderDetails } from '#lib/server/services/orders.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ cookies, locals, platform, url }) => {
+export const GET: RequestHandler = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
-	const db = getDb(platform);
+	const db = getDb();
 	const day = await getDispatchDay(db, rememberDispatchDay(url, cookies), locals.user);
 	if (day.date !== day.today) {
 		return json({ day, details: null, allows: null });

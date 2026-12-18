@@ -5,9 +5,9 @@ import { getDb } from '#lib/server/platform.ts';
 import { checkOrderSchedule } from '#lib/server/services/orders.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ locals, platform, url }) => {
+export const GET: RequestHandler = async ({ locals, url }) => {
 	requireRole(locals.user, POLICIES.orders);
-	const db = getDb(platform);
+	const db = getDb();
 	const params = url.searchParams;
 	const input = {
 		order_id: params.get('pedido'),

@@ -5,9 +5,9 @@ import { getDb } from '#lib/server/platform.ts';
 import { findWhatsappOwner } from '#lib/server/services/contacts.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ locals, platform, url }) => {
+export const GET: RequestHandler = async ({ locals, url }) => {
 	requireRole(locals.user, POLICIES.contacts);
-	const db = getDb(platform);
+	const db = getDb();
 	const input = {
 		whatsapp: url.searchParams.get('usuario'),
 		exceptId: url.searchParams.get('contacto')

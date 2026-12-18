@@ -7,9 +7,9 @@ import { getQuoteDetail, getQuoteFormOptions, updateQuote } from '#lib/server/se
 import { readPostedJson } from '#lib/server/posted-json.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.quotes);
-	const db = getDb(platform);
+	const db = getDb();
 	const [quote, options] = await Promise.all([
 		getQuoteDetail(db, params.id, locals.user),
 		getQuoteFormOptions(db, locals.user)
@@ -24,9 +24,9 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals, params, platform, request }) => {
+	default: async ({ locals, params, request }) => {
 		requireRole(locals.user, POLICIES.quotes);
-		const db = getDb(platform);
+		const db = getDb();
 		const posted = readPostedJson(await request.formData(), 'quote');
 		const quote = { ...(posted as object), id: params.id };
 		const result = await updateQuote(db, quote, locals.user);

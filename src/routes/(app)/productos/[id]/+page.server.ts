@@ -7,9 +7,9 @@ import { getDb } from '#lib/server/platform.ts';
 import { getProduct, listVariantGroups, updateProduct } from '#lib/server/services/products.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform, params }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.manageProducts);
-	const db = getDb(platform);
+	const db = getDb();
 	const [product, groups] = await Promise.all([
 		getProduct(db, Number(params.id), locals.user),
 		listVariantGroups(db, locals.user)
@@ -21,9 +21,9 @@ export const load: PageServerLoad = async ({ locals, platform, params }) => {
 };
 
 export const actions: Actions = {
-	guardar: async ({ locals, platform, request, params }) => {
+	guardar: async ({ locals, request, params }) => {
 		requireRole(locals.user, POLICIES.manageProducts);
-		const db = getDb(platform);
+		const db = getDb();
 		const values = Object.fromEntries(await request.formData());
 		const result = await updateProduct(db, { ...values, id: params.id }, locals.user);
 		if (!result.ok) {

@@ -11,8 +11,8 @@ import {
 } from '#lib/server/services/public-orders.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform }) => {
-	const db = getDb(platform);
+export const load: PageServerLoad = async ({ locals, params }) => {
+	const db = getDb();
 	if (null !== locals.user) {
 		const id = await findOrderIdByToken(db, params.token);
 		if (null !== id) {

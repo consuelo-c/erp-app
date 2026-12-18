@@ -5,9 +5,9 @@ import { getDb } from '#lib/server/platform.ts';
 import { getReceipt } from '#lib/server/services/cash.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform, url }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	requireRole(locals.user, POLICIES.paymentReceipts);
-	const db = getDb(platform);
+	const db = getDb();
 	const receipt = await getReceipt(db, url.searchParams.get('movimiento'), locals.user);
 	if (null === receipt) {
 		error(404, 'Ese movimiento no existe');

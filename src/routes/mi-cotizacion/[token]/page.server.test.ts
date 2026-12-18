@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { createPublicToken } from '#lib/server/public-token.ts';
 import { convertQuote, getPublicToken } from '#lib/server/services/orders.ts';
 import {
@@ -39,6 +40,7 @@ beforeEach(async () => {
 		vi.useRealTimers();
 	});
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db, database } = fixture);
 	postobon = undefined;
 	TIFFANY = await fixture.product({ name: 'Silla Tiffany dorada', rental_price: '2500' });
@@ -102,7 +104,7 @@ type PageData = Exclude<Awaited<ReturnType<typeof load>>, void>;
 
 async function open(token: string, user: Actor | null = null): Promise<PageData> {
 	const url = new URL(`${ORIGIN}/mi-cotizacion/${token}`);
-	const event = { locals: { user }, params: { token }, platform: { env: { DB: db } }, url };
+	const event = { locals: { user }, params: { token }, url };
 	return (await load(event as never)) as PageData;
 }
 
@@ -223,7 +225,7 @@ test('a cancelled quote opens, past its validity too, with the terms and the Wha
 	expect(data.quote.state).toBe('CANCELLED');
 	expect(data.terms).toContain('Depósito');
 	const url = new URL(`${ORIGIN}/mi-cotizacion/${token}`);
-	const layout = await loadLayout({ platform: { env: { DB: db } }, url } as never);
+	const layout = await loadLayout({ url } as never);
 	expect(layout?.whatsAppHref).toContain('573105550142');
 });
 
@@ -279,7 +281,7 @@ test("WAREHOUSE and DRIVER follow a converted quote's link to the order's operat
 		const location = await redirectOf(quoteToken, user);
 		expect(location).toBe(`/mi-pedido/${orderToken}`);
 		const event = { locals: { user }, params: { token: orderToken } };
-		await expect(loadOrder({ ...event, platform: { env: { DB: db } } } as never)).rejects.toSatisfy(
+		await expect(loadOrder({ ...event } as never)).rejects.toSatisfy(
 			(thrown) => isRedirect(thrown) && `/despachos/${orderId}` === thrown.location
 		);
 	}
@@ -345,7 +347,7 @@ test("the two buttons and the floating icon carry their messages and the page's 
 	expect(data.confirmHref).toContain(encodeURIComponent(`la cotización #${id} ${page}`));
 	for (const path of [`/mi-cotizacion/${token}`, `/mi-cotizacion/${createPublicToken()}`]) {
 		const url = new URL(`${ORIGIN}${path}`);
-		const layout = await loadLayout({ platform: { env: { DB: db } }, url } as never);
+		const layout = await loadLayout({ url } as never);
 		expect(textOf(layout?.whatsAppHref ?? null)).toBe(
 			`Hola. Tengo una duda con mi cotización ${ORIGIN}${path}`
 		);

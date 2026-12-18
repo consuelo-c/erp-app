@@ -6,10 +6,10 @@ import { getDb } from '#lib/server/platform.ts';
 import { getAuditLog } from '#lib/server/services/reports.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.reports);
 	rememberFilters('auditoria', url, cookies);
-	const db = getDb(platform);
+	const db = getDb();
 	const params = url.searchParams;
 	const input = {
 		from: params.get('desde'),

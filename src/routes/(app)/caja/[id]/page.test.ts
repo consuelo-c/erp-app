@@ -3,6 +3,7 @@ import { withoutComments } from '#lib/test-html.ts';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ADMIN, createFixture, MANAGER, SALES, WAREHOUSE, DRIVER } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import {
 	editMovement,
 	getMovement,
@@ -24,6 +25,7 @@ let fixture: ReturnType<typeof createFixture>;
 
 beforeEach(async () => {
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 	const expense = {
 		direction: 'OUT',
@@ -45,7 +47,6 @@ function eventFor(fields: object = {}, { user = MANAGER, id = '1' } = {}) {
 		cookies,
 		locals: { user },
 		params: { id },
-		platform: { env: { DB: db } },
 		url: new URL(`http://localhost/caja/${id}`),
 		request: new Request(`http://localhost/caja/${id}?/agregarNota`, { method: 'POST', body })
 	};

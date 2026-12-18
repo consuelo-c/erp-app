@@ -8,16 +8,16 @@ import type { Actions, PageServerLoad } from './$types';
 
 const MODULES: SettingModule[] = ['COMPANY', 'QUOTES', 'RECEIVABLES'];
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.settings);
-	const db = getDb(platform);
+	const db = getDb();
 	return { settings: await getSystemSettings(db, MODULES, locals.user) };
 };
 
 export const actions: Actions = {
-	default: async ({ locals, platform, request }) => {
+	default: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.settings);
-		const db = getDb(platform);
+		const db = getDb();
 		const values = Object.fromEntries(await request.formData());
 		const result = await updateSystemSettings(db, { modules: MODULES, values }, locals.user);
 		return result.ok ? { saved: true } : fail(400, { errors: result.errors, values });

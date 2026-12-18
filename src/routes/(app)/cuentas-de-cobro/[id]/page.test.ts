@@ -3,6 +3,7 @@ import { withoutComments } from '#lib/test-html.ts';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { getTodaysDate } from '#lib/datetime.ts';
 import {
 	getReceivablePrintout,
@@ -20,6 +21,7 @@ let orderId: number;
 
 beforeEach(async () => {
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	const product = await fixture.product({ rental_price: '50000' });
 	orderId = await fixture.order({
 		order_items: [{ product_id: product, qty: 2, unit_price: 50_000 }],
@@ -32,7 +34,6 @@ async function detailOf(id: number, user: Actor = SALES) {
 	const event = {
 		locals: { user },
 		params: { id: String(id) },
-		platform: { env: { DB: fixture.db } },
 		url: state.page.url
 	};
 	const data = await load(event as never);
@@ -150,8 +151,7 @@ test("a frozen cuenta's edit URL redirects to its detail", async () => {
 		const id = await fixture.receivable([orderId]);
 		const event = (user: Actor) => ({
 			locals: { user },
-			params: { id: String(id) },
-			platform: { env: { DB: fixture.db } }
+			params: { id: String(id) }
 		});
 		expect(await loadEdit(event(ADMIN) as never)).toMatchObject({
 			receivable: { checkedOrderIds: [orderId] }

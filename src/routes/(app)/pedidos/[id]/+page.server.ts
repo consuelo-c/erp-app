@@ -16,9 +16,9 @@ import {
 import { getSourceQuoteId } from '#lib/server/services/quotes.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
 	requireRole(locals.user, POLICIES.orders);
-	const db = getDb(platform);
+	const db = getDb();
 	const order = await getOrderDetail(db, params.id, locals.user);
 	if (null === order) {
 		error(404, 'Ese pedido no existe');
@@ -38,9 +38,9 @@ export const load: PageServerLoad = async ({ locals, params, platform, url }) =>
 };
 
 export const actions: Actions = {
-	cancelar: async ({ locals, params, platform, request }) => {
+	cancelar: async ({ locals, params, request }) => {
 		requireRole(locals.user, POLICIES.orders);
-		const db = getDb(platform);
+		const db = getDb();
 		const { reason } = Object.fromEntries(await request.formData());
 		const input = { id: params.id, reason };
 		const result = await cancelOrder(db, input, locals.user);

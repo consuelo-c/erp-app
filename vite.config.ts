@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { fileURLToPath } from 'node:url';
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 
@@ -20,6 +21,11 @@ export default defineConfig({
 				extends: './vite.config.ts',
 				test: {
 					name: 'server',
+					alias: {
+						'cloudflare:workers': fileURLToPath(
+							new URL('./src/lib/server/test-workers.ts', import.meta.url)
+						)
+					},
 					environment: 'node',
 					include: [
 						'src/**/*.{test,spec}.{js,ts}',

@@ -9,9 +9,9 @@ import { getEnvelopeAfterPayment } from '#lib/server/services/payments.ts';
 import { getDespachosAllows, getOrderDetail } from '#lib/server/services/orders.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ cookies, locals, params, platform, url }) => {
+export const GET: RequestHandler = async ({ cookies, locals, params, url }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
-	const db = getDb(platform);
+	const db = getDb();
 	const order = await getOrderDetail(db, params.id, locals.user);
 	if (null === order) {
 		error(404, 'Ese pedido no existe');

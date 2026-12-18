@@ -7,8 +7,8 @@ import { setSessionCookie } from '#lib/server/session-cookie.ts';
 import type { Actions } from './$types';
 
 export const actions: Actions = {
-	default: async ({ request, platform, cookies, getClientAddress }) => {
-		const env = getEnv(platform);
+	default: async ({ request, cookies, getClientAddress }) => {
+		const env = getEnv();
 		const credentials = Object.fromEntries(await request.formData());
 		const username = String(credentials.username ?? '');
 		const missing = {
