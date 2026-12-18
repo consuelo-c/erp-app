@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Textarea from '#lib/components/Textarea.svelte';
 	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import Badge from '#lib/components/Badge.svelte';
@@ -101,8 +102,18 @@
 	}
 
 	function weekHref(periodStart: string): string {
-		const employee: Record<string, string> = draft ? { empleado: String(draft.employeeId) } : {};
-		return `${resolve('/(app)/nomina/nueva')}?${new URLSearchParams({ semana: periodStart, ...employee })}`;
+		return draft
+			? resolve('/(app)/nomina/nueva/[empleado]/[semana]', {
+					empleado: String(draft.employeeId),
+					semana: periodStart
+				})
+			: resolve('/(app)/nomina/nueva');
+	}
+
+	async function choose(empleado: string): Promise<void> {
+		await goto(
+			resolve('/(app)/nomina/nueva/[empleado]/[semana]', { empleado, semana: week.periodStart })
+		);
 	}
 
 	function receiptHref(runId: number): string {
@@ -202,22 +213,19 @@
 	<UnsavedChangesGuard form="settlement" />
 
 	{#if draft}
-		<form class="payroll__selector" method="GET" novalidate action={resolve('/(app)/nomina/nueva')}>
-			<input type="hidden" name="semana" value={week.periodStart} />
+		<div class="payroll__selector">
 			<Field label="Empleado" id="empleado">
 				<Select
 					id="empleado"
-					name="empleado"
 					value={String(draft.employeeId)}
-					onchange={(event) => event.currentTarget.form?.requestSubmit()}
+					onchange={(event) => choose(event.currentTarget.value)}
 				>
 					{#each week.employees as employee (employee.id)}
 						<option value={String(employee.id)}>{employee.fullName} — {employee.position}</option>
 					{/each}
 				</Select>
 			</Field>
-			<noscript><Button type="submit" variant="secondary" size="sm" inline>Ver</Button></noscript>
-		</form>
+		</div>
 	{/if}
 
 	<WeekPicker
