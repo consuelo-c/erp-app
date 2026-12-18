@@ -23,7 +23,7 @@ test('ADMIN sees the whole tree, in its order, each parent with its icon', () =>
 		'Pagos/Efectivo: Cuentas de cobro, Caja, Efectivo por entregar',
 		'Nómina y Contactos: Personal, Nómina, Horas, Contactos',
 		'Reportes: Planilla horas, Entregas de efectivo, Pérdidas y ganancias, Subalquiler, Auditoría',
-		'Admin: Configuración, Nómina, Festivos, Temporada de vacaciones, Editar ayuda, Términos, Pagos Bre-B, Etiquetas, Logins',
+		'Admin: Configuración, Nómina, Festivos, Temporada de vacaciones, Editar ayuda, Términos, Pagos Bre-B, Etiquetas, Numeración, Logins',
 		'Ayuda: Ayuda'
 	]);
 	expect(menu.map(({ label, icon }) => `${label} ${icon}`)).toEqual([
@@ -68,6 +68,7 @@ test('every page sits under a parent, at the route it opens', () => {
 		'Términos /configuracion/terminos',
 		'Pagos Bre-B /configuracion/bre-b',
 		'Etiquetas /configuracion/etiquetas',
+		'Numeración /configuracion/numeracion',
 		'Logins /logins',
 		'Ayuda /ayuda'
 	]);

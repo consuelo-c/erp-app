@@ -11,6 +11,7 @@ import type {
 	ResponsibleParty
 } from './server/services/incidents';
 import type { InventoryCountStatus } from './server/services/inventory';
+import type { NumberSeries } from './server/services/numbering';
 import type { DeliveryMethod, OrderStatus, ReturnMethod } from './server/services/orders';
 import type { Category } from './server/services/products';
 import type { EventAction, EventEntityType } from './server/services/reports';
@@ -172,6 +173,14 @@ export const SETTING_MODULE_LABELS = {
 	QUOTES: 'Cotizaciones',
 	RECEIVABLES: 'Cuentas de cobro',
 	PAYROLL: 'Nómina'
+};
+
+export const NUMBER_SERIES_LABELS: Record<NumberSeries, string> = {
+	ORDERS: 'Pedidos',
+	QUOTES: 'Cotizaciones',
+	RECEIVABLES: 'Cuentas de cobro',
+	INFLOW_RECEIPTS: 'Recibos de caja',
+	OUTFLOW_RECEIPTS: 'Comprobantes de egreso'
 };
 
 export const EARNING_LABELS: Record<EarningConcept, string> = {

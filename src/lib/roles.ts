@@ -39,6 +39,7 @@ export const POLICIES = {
 	everyonesHours: ['ADMIN', 'MANAGER'],
 	logins: ['ADMIN'],
 	settings: ['ADMIN', 'MANAGER'],
+	numbering: ['ADMIN'],
 	overrideClosedDate: ['ADMIN'],
 	reports: ['ADMIN', 'MANAGER'],
 	subrental: ['ADMIN', 'MANAGER', 'SALES'],

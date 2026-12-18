@@ -106,6 +106,7 @@ const MENU: MenuParent[] = [
 			{ label: 'Términos', href: resolve('/configuracion/terminos'), policy: 'settings' },
 			{ label: 'Pagos Bre-B', href: resolve('/configuracion/bre-b'), policy: 'settings' },
 			{ label: 'Etiquetas', href: resolve('/configuracion/etiquetas'), policy: 'contactLabels' },
+			{ label: 'Numeración', href: resolve('/configuracion/numeracion'), policy: 'numbering' },
 			{ label: 'Logins', href: resolve('/logins'), policy: 'logins' }
 		]
 	},

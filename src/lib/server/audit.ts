@@ -166,6 +166,17 @@ function loggedFields(diff: Diff, jsonColumns: readonly string[]): Diff {
 	};
 }
 
+type EditedEvent = Omit<AuditedWrite, 'table'> & { id: number | string } & Diff;
+
+export function editedEvent(db: D1Database, event: EditedEvent): D1PreparedStatement {
+	return eventStatement(db, {
+		...event,
+		action: 'EDITED',
+		now: nowInSeconds(),
+		...entityOf(event.id)
+	});
+}
+
 type UpdateRow = AuditedWrite & {
 	id: number | string;
 	idColumn?: string;
