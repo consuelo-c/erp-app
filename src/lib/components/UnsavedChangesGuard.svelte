@@ -35,16 +35,21 @@
 	});
 
 	beforeNavigate((navigation) => {
-		if (!dirty) {
+		if (!dirty || navigation.shallow) {
 			return;
 		}
 		navigation.cancel();
 		if ('leave' === navigation.type) {
 			return;
 		}
-		const { delta, to } = navigation;
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `to.url` is the URL SvelteKit already resolved
-		leave = 'popstate' === navigation.type ? () => history.go(delta) : () => goto(to!.url);
+		if ('popstate' === navigation.type) {
+			const { delta } = navigation;
+			leave = () => history.go(delta);
+		} else {
+			const { to } = navigation;
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- `to.url` is the URL SvelteKit already resolved
+			leave = () => goto(to!.url);
+		}
 		open = true;
 	});
 

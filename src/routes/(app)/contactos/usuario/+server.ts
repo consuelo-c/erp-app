@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';
@@ -12,5 +11,5 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		whatsapp: url.searchParams.get('usuario'),
 		exceptId: url.searchParams.get('contacto')
 	};
-	return json({ owner: await findWhatsappOwner(db, input, locals.user) });
+	return Response.json({ owner: await findWhatsappOwner(db, input, locals.user) });
 };

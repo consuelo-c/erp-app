@@ -1,4 +1,4 @@
-import { error, json } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
@@ -25,5 +25,5 @@ export const GET: RequestHandler = async ({ cookies, locals, params, url }) => {
 	);
 	const warning = readRescheduleWarning(cookies);
 	forgetRescheduleWarning(cookies, resolve('/(app)/despachos/[id]', { id: params.id }));
-	return json({ order, incidents, allows, envelope, warning });
+	return Response.json({ order, incidents, allows, envelope, warning });
 };

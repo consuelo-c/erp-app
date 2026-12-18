@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';
@@ -8,5 +7,5 @@ import type { RequestHandler } from './$types';
 export const POST: RequestHandler = async ({ locals, request }) => {
 	requireRole(locals.user, POLICIES.inventoryReview);
 	const db = getDb();
-	return json(await previewApproval(db, await request.json(), locals.user));
+	return Response.json(await previewApproval(db, await request.json(), locals.user));
 };

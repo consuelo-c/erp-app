@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';
@@ -14,5 +13,5 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		null === fullName ? [] : findContactsByName(db, { fullName }, locals.user),
 		null === phone ? [] : findContactsByPhone(db, { phone }, locals.user)
 	]);
-	return json({ byName, byPhone });
+	return Response.json({ byName, byPhone });
 };

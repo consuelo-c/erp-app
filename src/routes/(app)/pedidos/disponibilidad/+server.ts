@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';
@@ -14,5 +13,5 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		delivery_date: params.get('entrega'),
 		pickup_date: params.get('recogida')
 	};
-	return json(await checkOrderSchedule(db, input, locals.user));
+	return Response.json(await checkOrderSchedule(db, input, locals.user));
 };

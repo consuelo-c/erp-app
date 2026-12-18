@@ -2,7 +2,7 @@
 	import Textarea from '#lib/components/Textarea.svelte';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
-	import { afterNavigate, replaceState } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
@@ -38,10 +38,17 @@
 	let reason = $state('');
 
 	let keptSave = $state<string | null>(null);
-	afterNavigate(({ to }) => {
+	afterNavigate(({ shallow, to }) => {
+		if (shallow) {
+			return;
+		}
 		keptSave = to?.url.searchParams.get('guardado') ?? null;
 		if (null !== keptSave) {
-			replaceState(resolve('/(app)/pedidos/[id]', { id: String(order.id) }), {});
+			void goto(resolve('/(app)/pedidos/[id]', { id: String(order.id) }), {
+				shallow: true,
+				replace: true,
+				state: {}
+			});
 		}
 	});
 	const savedNotice = $derived(page.url.searchParams.get('guardado') ?? keptSave);

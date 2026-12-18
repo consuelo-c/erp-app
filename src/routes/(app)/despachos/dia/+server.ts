@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { rememberDispatchDay } from '#lib/server/list-filters.ts';
@@ -12,10 +11,14 @@ export const GET: RequestHandler = async ({ cookies, locals, url }) => {
 	const db = getDb();
 	const day = await getDispatchDay(db, rememberDispatchDay(url, cookies), locals.user);
 	if (day.date !== day.today) {
-		return json({ day, details: null, allows: null });
+		return Response.json({ day, details: null, allows: null });
 	}
 	const ids = [...new Set(day.rows.map((row) => row.id))];
 	const details = await getOrderDetails(db, ids, locals.user);
 	const allows = [...details].map(([id, detail]) => [id, getDespachosAllows(detail, locals.user!)]);
-	return json({ day, details: Object.fromEntries(details), allows: Object.fromEntries(allows) });
+	return Response.json({
+		day,
+		details: Object.fromEntries(details),
+		allows: Object.fromEntries(allows)
+	});
 };

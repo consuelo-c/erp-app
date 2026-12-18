@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import FormBanner from '#lib/components/FormBanner.svelte';
@@ -56,7 +56,7 @@
 				typed = {};
 			}
 			if ('failure' === result.type) {
-				await invalidateAll();
+				await refreshAll();
 			}
 		};
 	};

@@ -13,5 +13,5 @@
 		"moduleResolution": "bundler"
 	},
 	"include": ["src", "test", "*", ".cloudflare/types/index.d.ts", "drizzle.config.ts"],
-	"exclude": ["src/service-worker", "src/service-worker.ts"]
+	"exclude": ["src/service-worker"]
 }

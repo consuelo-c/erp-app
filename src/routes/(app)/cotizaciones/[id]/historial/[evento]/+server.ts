@@ -1,4 +1,4 @@
-import { error, json } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';
@@ -13,5 +13,5 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 	if (null === changes) {
 		error(404, 'Esa edición no existe');
 	}
-	return json(changes);
+	return Response.json(changes);
 };

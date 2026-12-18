@@ -1,16 +1,13 @@
-/// <reference types="@sveltejs/kit" />
-/// <reference no-default-lib="true"/>
-/// <reference lib="esnext" />
-/// <reference lib="webworker" />
-
-import { build, files, version } from '$service-worker';
+import { version } from '$app/env';
+import { assets, immutable } from '$app/manifest';
+import { toPathnames } from '#lib/precache.ts';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
 const CACHE_NAME = `shell-${version}`;
 const SHELL_PAGE = '/';
 const BROWSER_SHELLS = ['/despachos', '/reportes/alistar'];
-const STATIC_ASSETS = new Set([...build, ...files]);
+const STATIC_ASSETS = new Set([...toPathnames(immutable), ...toPathnames(assets)]);
 
 async function cacheShell() {
 	const cache = await caches.open(CACHE_NAME);
