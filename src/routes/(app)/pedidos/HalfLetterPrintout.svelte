@@ -1,11 +1,11 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import Button from '$lib/components/Button.svelte';
-	import { formatPesos } from '$lib/format';
-	import { formatPhone } from '$lib/phone';
-	import { sortLinesByName, splitIntoColumnPages, type ClosingRows } from '$lib/orders';
-	import type { OrderItem } from '$lib/server/services/priced-documents';
-	import type { CompanySettings } from '$lib/server/services/settings';
+	import Button from '#lib/components/Button.svelte';
+	import { formatPesos } from '#lib/format.ts';
+	import { formatPhone } from '#lib/phone.ts';
+	import { sortLinesByName, splitIntoColumnPages, type ClosingRows } from '#lib/orders.ts';
+	import type { OrderItem } from '#lib/server/services/priced-documents.ts';
+	import type { CompanySettings } from '#lib/server/services/settings.ts';
 
 	interface Props {
 		title: string;

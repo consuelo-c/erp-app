@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import type { MovementDetail } from '$lib/server/services/cash';
+import type { MovementDetail } from '#lib/server/services/cash.ts';
 import Page from './+page@.svelte';
 
 const movement = {

@@ -1,21 +1,21 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
 	import { resolve } from '$app/paths';
-	import Badge from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Icon from '$lib/components/Icon.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import SearchInput from '$lib/components/SearchInput.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { formatIdNumber } from '$lib/format';
-	import { formatPhone } from '$lib/phone';
-	import { formatWhatsapp } from '$lib/whatsapp';
+	import Badge from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import SearchInput from '#lib/components/SearchInput.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { formatIdNumber } from '#lib/format.ts';
+	import { formatPhone } from '#lib/phone.ts';
+	import { formatWhatsapp } from '#lib/whatsapp.ts';
 	import EmployeeForm from '../EmployeeForm.svelte';
-	import type { ContactCandidate } from '$lib/server/services/employees';
+	import type { ContactCandidate } from '#lib/server/services/employees.ts';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { PageProps } from './$types';
 

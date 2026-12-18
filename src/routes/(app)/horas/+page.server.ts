@@ -1,10 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getTodaysDate } from '$lib/datetime';
-import { POLICIES } from '$lib/roles';
-import { hasAnyRole, requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { clearOwnDay, getOwnHours, saveOwnPunch } from '$lib/server/services/timesheets';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { POLICIES } from '#lib/roles.ts';
+import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { clearOwnDay, getOwnHours, saveOwnPunch } from '#lib/server/services/timesheets.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, platform, url }) => {

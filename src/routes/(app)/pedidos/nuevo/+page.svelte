@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import OrderForm from '../OrderForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -23,9 +23,9 @@
 		<Notice tone="info">
 			{data.refusal}
 			{#if data.quoteId}
-				<a href={resolve('/(app)/cotizaciones/[id]', { id: String(data.quoteId) })}
-					>Ver la cotización #{data.quoteId}</a
-				>
+				<a href={resolve('/(app)/cotizaciones/[id]', { id: String(data.quoteId) })}>
+					Ver la cotización #{data.quoteId}
+				</a>
 			{:else}
 				<a href={resolve('/cotizaciones')}>Ir a Cotizaciones</a>
 			{/if}

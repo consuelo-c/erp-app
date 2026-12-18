@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import { formatInstantTime, formatLongDay, formatPeriod, getInstantDate } from '$lib/datetime';
-	import { EVENT_ACTION_LABELS, EVENT_ENTITY_TYPE_LABELS } from '$lib/labels';
-	import type { AuditEvent } from '$lib/server/services/reports';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import { formatInstantTime, formatLongDay, formatPeriod, getInstantDate } from '#lib/datetime.ts';
+	import { EVENT_ACTION_LABELS, EVENT_ENTITY_TYPE_LABELS } from '#lib/labels.ts';
+	import type { AuditEvent } from '#lib/server/services/reports.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

@@ -1,18 +1,18 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import Button from '$lib/components/Button.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import Chip from '$lib/components/Chip.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import Textarea from '$lib/components/Textarea.svelte';
-	import { createMessageErrors } from '$lib/form-errors.svelte';
-	import { ORDER_STATUS_LABELS } from '$lib/labels';
-	import { changesCancellation, hasActiveExtension } from '$lib/orders';
-	import type { OrderStatus } from '$lib/server/services/orders';
+	import Button from '#lib/components/Button.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import Chip from '#lib/components/Chip.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
+	import { createMessageErrors } from '#lib/form-errors.svelte.ts';
+	import { ORDER_STATUS_LABELS } from '#lib/labels.ts';
+	import { changesCancellation, hasActiveExtension } from '#lib/orders.ts';
+	import type { OrderStatus } from '#lib/server/services/orders.ts';
 
 	interface Props {
 		open: boolean;

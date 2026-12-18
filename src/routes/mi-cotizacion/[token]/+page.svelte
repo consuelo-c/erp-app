@@ -1,10 +1,10 @@
 <script lang="ts">
-	import BreBBlock from '$lib/components/BreBBlock.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import { formatLongDay } from '$lib/datetime';
-	import { formatPesos } from '$lib/format';
-	import { sortLinesByName } from '$lib/orders';
-	import { CLIENT_TRANSPORTED_BY_LABELS } from '$lib/labels';
+	import BreBBlock from '#lib/components/BreBBlock.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import { formatLongDay } from '#lib/datetime.ts';
+	import { formatPesos } from '#lib/format.ts';
+	import { sortLinesByName } from '#lib/orders.ts';
+	import { CLIENT_TRANSPORTED_BY_LABELS } from '#lib/labels.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

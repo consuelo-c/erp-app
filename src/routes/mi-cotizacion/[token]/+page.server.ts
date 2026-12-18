@@ -1,16 +1,16 @@
 import { error, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { hasAnyRole } from '$lib/server/actor';
-import { renderTerms } from '$lib/server/markdown';
-import { getDb } from '$lib/server/platform';
+import { POLICIES } from '#lib/roles.ts';
+import { hasAnyRole } from '#lib/server/actor.ts';
+import { renderTerms } from '#lib/server/markdown.ts';
+import { getDb } from '#lib/server/platform.ts';
 import {
 	findConvertedOrderToken,
 	findQuoteIdByToken,
 	getClientTerms,
 	getPublicQuote,
 	getWhatsAppHref
-} from '$lib/server/services/public-orders';
+} from '#lib/server/services/public-orders.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, platform, url }) => {

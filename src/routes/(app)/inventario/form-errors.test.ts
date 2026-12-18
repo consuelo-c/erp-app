@@ -1,8 +1,8 @@
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, MANAGER, WAREHOUSE } from '$lib/server/db/fixture';
-import { approveCount, submitCount } from '$lib/server/services/inventory';
-import { BANNER_FIRST, CHECK_FIELDS, withoutComments } from '$lib/test-html';
+import { createFixture, MANAGER, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { approveCount, submitCount } from '#lib/server/services/inventory.ts';
+import { BANNER_FIRST, CHECK_FIELDS, withoutComments } from '#lib/test-html.ts';
 import { load as loadNew } from './nuevo/+page.server';
 import NewPage from './nuevo/+page.svelte';
 import { load as loadCount } from './[id]/+page.server';

@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import type { QuotePrintout } from '$lib/server/services/quotes';
+import type { QuotePrintout } from '#lib/server/services/quotes.ts';
 import Page from './+page@.svelte';
 
 const company = {

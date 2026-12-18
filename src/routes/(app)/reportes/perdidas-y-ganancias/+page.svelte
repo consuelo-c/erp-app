@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import Card from '$lib/components/Card.svelte';
-	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatPeriod } from '$lib/datetime';
-	import { formatBalance, formatInteger, formatPesos } from '$lib/format';
-	import type { CashConcept } from '$lib/server/services/cash';
+	import Button from '#lib/components/Button.svelte';
+	import Card from '#lib/components/Card.svelte';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { formatPeriod } from '#lib/datetime.ts';
+	import { formatBalance, formatInteger, formatPesos } from '#lib/format.ts';
+	import type { CashConcept } from '#lib/server/services/cash.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

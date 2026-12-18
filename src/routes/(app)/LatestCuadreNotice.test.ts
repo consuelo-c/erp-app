@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import { withoutComments } from '$lib/test-html';
+import { withoutComments } from '#lib/test-html.ts';
 import LatestCuadreNotice from './LatestCuadreNotice.svelte';
 
 const line = { name: 'Juan', date: '2026-12-01', sequence: 40 };

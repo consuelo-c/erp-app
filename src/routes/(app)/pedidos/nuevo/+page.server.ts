@@ -1,11 +1,11 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { convertQuote, getOrderFormOptions } from '$lib/server/services/orders';
-import { getQuoteConversion } from '$lib/server/services/quotes';
-import { readPostedJson } from '$lib/server/posted-json';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { convertQuote, getOrderFormOptions } from '#lib/server/services/orders.ts';
+import { getQuoteConversion } from '#lib/server/services/quotes.ts';
+import { readPostedJson } from '#lib/server/posted-json.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, platform, url }) => {

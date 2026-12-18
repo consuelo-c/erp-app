@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Notice from '$lib/components/Notice.svelte';
-	import WeekPicker from '$lib/components/WeekPicker.svelte';
-	import { addDays, formatWeekRange, getWeekStart } from '$lib/datetime';
-	import type { Hours } from '$lib/server/services/timesheets';
+	import Notice from '#lib/components/Notice.svelte';
+	import WeekPicker from '#lib/components/WeekPicker.svelte';
+	import { addDays, formatWeekRange, getWeekStart } from '#lib/datetime.ts';
+	import type { Hours } from '#lib/server/services/timesheets.ts';
 	import DayPunches from './DayPunches.svelte';
 	import WeekList from './WeekList.svelte';
 

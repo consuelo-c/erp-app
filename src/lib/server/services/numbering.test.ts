@@ -1,6 +1,6 @@
 import { isHttpError } from '@sveltejs/kit';
 import { beforeEach, expect, test } from 'vitest';
-import { getTodaysDate } from '$lib/datetime';
+import { getTodaysDate } from '#lib/datetime.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { getMovement, recordMovement } from './cash';
 import { getNumbering, updateNumbering, type NumberSeries } from './numbering';

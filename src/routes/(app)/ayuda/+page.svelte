@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatInstantDate } from '$lib/datetime';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { formatInstantDate } from '#lib/datetime.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

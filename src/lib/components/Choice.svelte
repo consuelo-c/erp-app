@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { HTMLFieldsetAttributes } from 'svelte/elements';
-	import { clearOnEdit } from '$lib/form-errors.svelte';
+	import { clearOnEdit } from '#lib/form-errors.svelte.ts';
 
 	type Props = HTMLFieldsetAttributes & {
 		legend?: string;

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { POLICIES } from '$lib/roles';
+import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { fold } from '$lib/format';
+import { fold } from '#lib/format.ts';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { openingStock } from './stock';
 

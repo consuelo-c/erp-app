@@ -1,5 +1,5 @@
 import { redirect, type Cookies } from '@sveltejs/kit';
-import { getTodaysDate } from '$lib/datetime';
+import { getTodaysDate } from '#lib/datetime.ts';
 
 const LISTS = [
 	'pedidos',

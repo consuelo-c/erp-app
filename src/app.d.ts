@@ -8,7 +8,7 @@ declare global {
 		}
 
 		interface Locals {
-			user: import('$lib/server/actor').Actor | null;
+			user: import('#lib/server/actor.ts').Actor | null;
 		}
 	}
 

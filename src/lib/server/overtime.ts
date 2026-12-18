@@ -1,4 +1,4 @@
-import type { HourConcept } from '$lib/payroll';
+import type { HourConcept } from '#lib/payroll.ts';
 
 const MINUTES_PER_HOUR = 60;
 const SUNDAY = 0;

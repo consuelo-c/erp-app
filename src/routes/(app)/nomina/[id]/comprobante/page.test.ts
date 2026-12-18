@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import { DEDUCTION_LABELS, EARNING_LABELS } from '$lib/labels';
+import { DEDUCTION_LABELS, EARNING_LABELS } from '#lib/labels.ts';
 import Page from './+page@.svelte';
 
 const receipt = {

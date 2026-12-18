@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatInstant, formatShortDay } from '$lib/datetime';
-	import { readTripTime } from '$lib/franja';
-	import { matchesEveryWord } from '$lib/format';
-	import type { ProductToReadyOrder } from '$lib/server/services/reports';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { formatInstant, formatShortDay } from '#lib/datetime.ts';
+	import { readTripTime } from '#lib/franja.ts';
+	import { matchesEveryWord } from '#lib/format.ts';
+	import type { ProductToReadyOrder } from '#lib/server/services/reports.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

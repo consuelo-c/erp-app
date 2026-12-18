@@ -1,5 +1,5 @@
-import { addDays } from '$lib/datetime';
-import { getExtraHoursRange } from '$lib/payroll';
+import { addDays } from '#lib/datetime.ts';
+import { getExtraHoursRange } from '#lib/payroll.ts';
 
 export type PaidPeriod = { start: string; end: string };
 

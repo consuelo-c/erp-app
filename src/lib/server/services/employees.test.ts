@@ -1,7 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
-import type { Role } from '$lib/roles';
+import type { Role } from '#lib/roles.ts';
 import { actorWith, createFixture, MANAGER } from '../db/fixture';
 import { CHECK_FIELDS } from '../../check-fields';
 import { generateDocumentId, newClientStatements } from './contacts';

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import Timeline from '$lib/components/Timeline.svelte';
-	import { formatInstant } from '$lib/datetime';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Timeline from '#lib/components/Timeline.svelte';
+	import { formatInstant } from '#lib/datetime.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { slide } from 'svelte/transition';
-	import { findCurrentParent, holdsPage, type MenuEntry } from '$lib/navigation';
+	import { findCurrentParent, holdsPage, type MenuEntry } from '#lib/navigation.ts';
 	import Icon from './Icon.svelte';
 
 	interface Props {

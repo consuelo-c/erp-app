@@ -1,29 +1,33 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '@sveltejs/kit';
-	import Button from '$lib/components/Button.svelte';
-	import Chip from '$lib/components/Chip.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Chip from '#lib/components/Chip.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
 	import {
 		formatBalance,
 		formatInteger,
 		formatPesos,
 		formatReceiptNumber,
 		formatSignedPesos
-	} from '$lib/format';
-	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
-	import { parsePesos } from '$lib/payroll';
-	import type { CashConcept, MovementDetail } from '$lib/server/services/cash';
+	} from '#lib/format.ts';
+	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '#lib/labels.ts';
+	import { parsePesos } from '#lib/payroll.ts';
+	import type { CashConcept, MovementDetail } from '#lib/server/services/cash.ts';
 	import type { ActionData, PageData } from './$types';
 
 	type Props = {

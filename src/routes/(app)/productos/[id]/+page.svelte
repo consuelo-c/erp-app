@@ -1,8 +1,8 @@
 <script lang="ts">
-	import ActionMenu from '$lib/components/ActionMenu.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import { resolve } from '$app/paths';
 	import NoteThread from '../../NoteThread.svelte';
 	import ProductForm from '../ProductForm.svelte';

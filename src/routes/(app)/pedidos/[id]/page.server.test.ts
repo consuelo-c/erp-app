@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import type { Actor } from '$lib/server/actor';
-import { createFixture, SALES } from '$lib/server/db/fixture';
-import { cancelOrder } from '$lib/server/services/orders';
-import { issueReceivable } from '$lib/server/services/receivables';
+import type { Actor } from '#lib/server/actor.ts';
+import { createFixture, SALES } from '#lib/server/db/fixture.ts';
+import { cancelOrder } from '#lib/server/services/orders.ts';
+import { issueReceivable } from '#lib/server/services/receivables.ts';
 import { load } from './+page.server';
 
 async function billableOrder() {

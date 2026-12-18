@@ -1,8 +1,8 @@
 import { isHttpError } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
-import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
+import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 

@@ -1,5 +1,5 @@
 import { Marked, type Token, type Tokens, type TokensList } from 'marked';
-import { fold } from '$lib/format';
+import { fold } from '#lib/format.ts';
 
 export type HelpQuestion = { id: string; heading: string; body: string };
 export type RenderedHelp = { intro: string; questions: HelpQuestion[] };

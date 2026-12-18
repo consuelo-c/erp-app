@@ -1,7 +1,11 @@
 import type { Handle, RequestEvent } from '@sveltejs/kit';
-import type { Actor } from '$lib/server/actor';
-import { validateSession } from '$lib/server/services/auth';
-import { deleteSessionCookie, SESSION_COOKIE, setSessionCookie } from '$lib/server/session-cookie';
+import type { Actor } from '#lib/server/actor.ts';
+import { validateSession } from '#lib/server/services/auth.ts';
+import {
+	deleteSessionCookie,
+	SESSION_COOKIE,
+	setSessionCookie
+} from '#lib/server/session-cookie.ts';
 
 const CLIENT_ROUTES = new Set(['/', '/mi-pedido/[token]', '/mi-cotizacion/[token]']);
 

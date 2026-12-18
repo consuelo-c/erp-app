@@ -1,8 +1,8 @@
 import { json } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { checkOrderSchedule } from '$lib/server/services/orders';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { checkOrderSchedule } from '#lib/server/services/orders.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals, platform, url }) => {

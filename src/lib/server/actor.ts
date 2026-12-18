@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
-import { ROLE_REFUSED } from '$lib/allows';
-import { holdsAnyRole, ROLES, type Role } from '$lib/roles';
+import { ROLE_REFUSED } from '#lib/allows.ts';
+import { holdsAnyRole, ROLES, type Role } from '#lib/roles.ts';
 
 export type Actor = {
 	username: string;

@@ -1,18 +1,18 @@
 import { isHttpError } from '@sveltejs/kit';
-import { withoutComments } from '$lib/test-html';
+import { withoutComments } from '#lib/test-html.ts';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { ADMIN, createFixture, MANAGER, SALES, WAREHOUSE, DRIVER } from '$lib/server/db/fixture';
+import { ADMIN, createFixture, MANAGER, SALES, WAREHOUSE, DRIVER } from '#lib/server/db/fixture.ts';
 import {
 	editMovement,
 	getMovement,
 	movementStatements,
 	recordMovement,
 	recordOffset
-} from '$lib/server/services/cash';
-import { getTodaysDate } from '$lib/datetime';
-import { openWeek, payRun, saveDraft } from '$lib/server/services/payroll';
-import { getReceivableDetail, recordReceivablePayment } from '$lib/server/services/receivables';
+} from '#lib/server/services/cash.ts';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { openWeek, payRun, saveDraft } from '#lib/server/services/payroll.ts';
+import { getReceivableDetail, recordReceivablePayment } from '#lib/server/services/receivables.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 

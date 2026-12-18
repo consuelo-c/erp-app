@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
-import { withoutComments } from '$lib/test-html';
+import { withoutComments } from '#lib/test-html.ts';
 import CotizacionesPage from './cotizaciones/+page.svelte';
 import EfectivoPage from './efectivo/+page.svelte';
 import EtiquetasPage from './configuracion/etiquetas/+page.svelte';

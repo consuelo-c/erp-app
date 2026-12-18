@@ -1,7 +1,7 @@
 import { isRedirect } from '@sveltejs/kit';
 import { beforeEach, expect, test } from 'vitest';
-import { createFixture, DRIVER, MANAGER } from '$lib/server/db/fixture';
-import { getSystemSettings, updateSystemSettings } from '$lib/server/services/settings';
+import { createFixture, DRIVER, MANAGER } from '#lib/server/db/fixture.ts';
+import { getSystemSettings, updateSystemSettings } from '#lib/server/services/settings.ts';
 import * as landing from './+page.server';
 
 let db: D1Database;

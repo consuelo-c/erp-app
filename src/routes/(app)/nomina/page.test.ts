@@ -1,9 +1,9 @@
 import { isHttpError } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, MANAGER, SALES, payPayroll } from '$lib/server/db/fixture';
-import { saveDraft, openWeek } from '$lib/server/services/payroll';
-import { withoutComments } from '$lib/test-html';
+import { createFixture, MANAGER, SALES, payPayroll } from '#lib/server/db/fixture.ts';
+import { saveDraft, openWeek } from '#lib/server/services/payroll.ts';
+import { withoutComments } from '#lib/test-html.ts';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 

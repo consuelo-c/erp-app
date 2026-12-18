@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import { searchFormLayout } from '$lib/test-html';
-import type { OrderPage, OrderSummary } from '$lib/server/services/orders';
+import { searchFormLayout } from '#lib/test-html.ts';
+import type { OrderPage, OrderSummary } from '#lib/server/services/orders.ts';
 import Page from './+page.svelte';
 
 const order: OrderSummary = {

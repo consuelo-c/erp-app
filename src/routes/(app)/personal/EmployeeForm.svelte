@@ -1,14 +1,18 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { formatIdNumber, formatPesos } from '$lib/format';
-	import { formatPhone } from '$lib/phone';
-	import type { Employee } from '$lib/server/services/employees';
-	import { formatWhatsapp } from '$lib/whatsapp';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { formatIdNumber, formatPesos } from '#lib/format.ts';
+	import { formatPhone } from '#lib/phone.ts';
+	import type { Employee } from '#lib/server/services/employees.ts';
+	import { formatWhatsapp } from '#lib/whatsapp.ts';
 	import WhatsappField from '../WhatsappField.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { Snippet } from 'svelte';

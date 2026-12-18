@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
-import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
-import type { OrderStatus } from '$lib/server/services/orders';
+import { createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import type { OrderStatus } from '#lib/server/services/orders.ts';
 import { load } from './+page.server';
 
 let db: D1Database;

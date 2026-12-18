@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Card from '$lib/components/Card.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import WeekPicker from '$lib/components/WeekPicker.svelte';
+	import Card from '#lib/components/Card.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import WeekPicker from '#lib/components/WeekPicker.svelte';
 	import {
 		addDays,
 		formatClockTime,
@@ -12,10 +12,10 @@
 		formatWeekday,
 		formatWeekRange,
 		getWeekStart
-	} from '$lib/datetime';
-	import { formatHours } from '$lib/format';
-	import { PUNCH_LABELS, TEAM_HOURS_LABELS } from '$lib/labels';
-	import type { Punch, TeamMember } from '$lib/server/services/timesheets';
+	} from '#lib/datetime.ts';
+	import { formatHours } from '#lib/format.ts';
+	import { PUNCH_LABELS, TEAM_HOURS_LABELS } from '#lib/labels.ts';
+	import type { Punch, TeamMember } from '#lib/server/services/timesheets.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

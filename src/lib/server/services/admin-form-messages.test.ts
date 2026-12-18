@@ -1,4 +1,4 @@
-import { SETTINGS } from '$lib/settings';
+import { SETTINGS } from '#lib/settings.ts';
 import { beforeEach, expect, test } from 'vitest';
 import { ADMIN, createFixture, MANAGER, TEST_PEPPER } from '../db/fixture';
 import type { SaveResult } from '../result';

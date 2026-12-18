@@ -1,10 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { getQuoteDetail, getQuoteFormOptions, updateQuote } from '$lib/server/services/quotes';
-import { readPostedJson } from '$lib/server/posted-json';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getQuoteDetail, getQuoteFormOptions, updateQuote } from '#lib/server/services/quotes.ts';
+import { readPostedJson } from '#lib/server/posted-json.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, platform }) => {

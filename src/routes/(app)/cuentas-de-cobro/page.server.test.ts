@@ -1,7 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import { expect, test } from 'vitest';
-import type { Role } from '$lib/roles';
-import type { Actor } from '$lib/server/actor';
+import type { Role } from '#lib/roles.ts';
+import type { Actor } from '#lib/server/actor.ts';
 import { actions as cashEntryActions, load as loadCashEntry } from '../pagos/+page.server';
 import { load as loadList } from './+page.server';
 import { load as loadDetail } from './[id]/+page.server';

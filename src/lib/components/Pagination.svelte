@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getPageNumbers } from '$lib/navigation';
+	import { getPageNumbers } from '#lib/navigation.ts';
 
 	interface Props {
 		current: number;
@@ -28,14 +28,14 @@
 			{#if null === pageNumber}
 				<span class="pagination__gap" aria-hidden="true">…</span>
 			{:else if pageNumber === current}
-				<span class="pagination__item pagination__item--current" aria-current="page"
-					>{pageNumber}</span
-				>
+				<span class="pagination__item pagination__item--current" aria-current="page">
+					{pageNumber}
+				</span>
 			{:else}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller's href keeps the current route -->
-				<a class="pagination__item" href={href(pageNumber)} aria-label="Página {pageNumber}"
-					>{pageNumber}</a
-				>
+				<a class="pagination__item" href={href(pageNumber)} aria-label="Página {pageNumber}">
+					{pageNumber}
+				</a>
 			{/if}
 		{/each}
 		{@render step('Siguiente ›', current + 1, current < count)}

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { readNextNumber } from '$lib/numbering';
-import { POLICIES } from '$lib/roles';
+import { readNextNumber } from '#lib/numbering.ts';
+import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { auditedUpdate, editedEvent } from '../audit';
 import { invalid, type SaveResult } from '../result';

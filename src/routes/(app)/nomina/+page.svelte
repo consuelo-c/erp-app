@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Badge from '$lib/components/Badge.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import ListAction from '$lib/components/ListAction.svelte';
-	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import { formatShortDay } from '$lib/datetime';
-	import { PAYROLL_STATUS_LABELS } from '$lib/labels';
+	import Badge from '#lib/components/Badge.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import ListAction from '#lib/components/ListAction.svelte';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import { formatShortDay } from '#lib/datetime.ts';
+	import { PAYROLL_STATUS_LABELS } from '#lib/labels.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

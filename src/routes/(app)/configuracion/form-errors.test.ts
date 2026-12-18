@@ -1,8 +1,8 @@
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { ADMIN, createFixture } from '$lib/server/db/fixture';
-import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
+import { ADMIN, createFixture } from '#lib/server/db/fixture.ts';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { load as loadBreB } from './bre-b/+page.server';
 import BreBPage from './bre-b/+page.svelte';
 import { load as loadHelp } from './ayuda/+page.server';

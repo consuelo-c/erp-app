@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Notice from '$lib/components/Notice.svelte';
-	import { formatInstant } from '$lib/datetime';
-	import type { Overlap } from '$lib/server/services/inventory';
+	import Notice from '#lib/components/Notice.svelte';
+	import { formatInstant } from '#lib/datetime.ts';
+	import type { Overlap } from '#lib/server/services/inventory.ts';
 
 	let { overlaps }: { overlaps: Overlap[] } = $props();
 

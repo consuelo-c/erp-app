@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Product } from '$lib/server/services/products';
+import type { Product } from '#lib/server/services/products.ts';
 import { catalogName, sortCatalog } from './catalog';
 
 const product = (name: string, extra: Partial<Product> = {}): Product => ({

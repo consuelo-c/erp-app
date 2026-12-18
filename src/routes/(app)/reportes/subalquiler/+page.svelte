@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatDayRange, formatPeriod, formatShortDay } from '$lib/datetime';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { formatDayRange, formatPeriod, formatShortDay } from '#lib/datetime.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

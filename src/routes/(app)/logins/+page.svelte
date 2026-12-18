@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Badge from '$lib/components/Badge.svelte';
-	import Card from '$lib/components/Card.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ListAction from '$lib/components/ListAction.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { ROLE_LABELS } from '$lib/labels';
+	import Badge from '#lib/components/Badge.svelte';
+	import Card from '#lib/components/Card.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ListAction from '#lib/components/ListAction.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { ROLE_LABELS } from '#lib/labels.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

@@ -1,16 +1,16 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { typedClockTime } from '$lib/datetime';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { rememberRescheduleWarning } from '$lib/server/reschedule-warning';
+import { typedClockTime } from '#lib/datetime.ts';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { rememberRescheduleWarning } from '#lib/server/reschedule-warning.ts';
 import {
 	getDespachosAllows,
 	getOrderDetail,
 	reschedulableTrips,
 	rescheduleTrips
-} from '$lib/server/services/orders';
+} from '#lib/server/services/orders.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, platform, url }) => {

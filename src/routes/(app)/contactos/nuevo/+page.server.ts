@@ -1,9 +1,9 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { hasAnyRole, requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { createContact, listContactLabels } from '$lib/server/services/contacts';
+import { POLICIES } from '#lib/roles.ts';
+import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { createContact, listContactLabels } from '#lib/server/services/contacts.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, platform }) => {

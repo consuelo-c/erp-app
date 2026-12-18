@@ -1,6 +1,6 @@
 import { resolve } from '$app/paths';
-import { fetchJson } from '$lib/offline';
-import type { Role } from '$lib/roles';
+import { fetchJson } from '#lib/offline.ts';
+import type { Role } from '#lib/roles.ts';
 import type { LayoutLoad } from './$types';
 
 export const load: LayoutLoad = async ({ fetch }) => {

@@ -1,9 +1,9 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
-import { withoutComments } from '$lib/test-html';
+import { withoutComments } from '#lib/test-html.ts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
-import { getMovement, recordMovement, recordOffset } from '$lib/server/services/cash';
+import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { getMovement, recordMovement, recordOffset } from '#lib/server/services/cash.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 

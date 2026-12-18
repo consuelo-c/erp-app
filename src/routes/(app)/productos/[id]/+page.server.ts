@@ -1,10 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
-import { getDb } from '$lib/server/platform';
-import { getProduct, listVariantGroups, updateProduct } from '$lib/server/services/products';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { addNoteAction, changeNoteAction } from '#lib/server/note-actions.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getProduct, listVariantGroups, updateProduct } from '#lib/server/services/products.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, platform, params }) => {

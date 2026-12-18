@@ -1,9 +1,14 @@
 import { error, fail } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { readPostedJson } from '$lib/server/posted-json';
-import { approveCount, getCount, rejectCount, reverseCount } from '$lib/server/services/inventory';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { readPostedJson } from '#lib/server/posted-json.ts';
+import {
+	approveCount,
+	getCount,
+	rejectCount,
+	reverseCount
+} from '#lib/server/services/inventory.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, platform }) => {

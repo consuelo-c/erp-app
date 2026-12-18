@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { allowedAction } from '$lib/allows';
-	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-	import Badge from '$lib/components/Badge.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { addDays, formatLongDay } from '$lib/datetime';
-	import { formatIdNumber, formatPesos } from '$lib/format';
+	import { allowedAction } from '#lib/allows.ts';
+	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+	import Badge from '#lib/components/Badge.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { addDays, formatLongDay } from '#lib/datetime.ts';
+	import { formatIdNumber, formatPesos } from '#lib/format.ts';
 	import PaymentNotice from '../../PaymentNotice.svelte';
 	import PaymentList from '../../PaymentList.svelte';
 	import ReachLines from '../../ReachLines.svelte';

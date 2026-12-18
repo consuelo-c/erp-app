@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { isHttpError } from '@sveltejs/kit';
 import { beforeEach, expect, test } from 'vitest';
-import { addDays, getInstantDate } from '$lib/datetime';
+import { addDays, getInstantDate } from '#lib/datetime.ts';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { correctIncident, reportIncident, reverseIncident } from './incidents';
 import {

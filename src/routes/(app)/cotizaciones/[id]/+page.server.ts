@@ -1,9 +1,9 @@
 import { error, fail } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
-import { getDb } from '$lib/server/platform';
-import { cancelQuote, getQuoteDetail, getQuotePublicToken } from '$lib/server/services/quotes';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { addNoteAction, changeNoteAction } from '#lib/server/note-actions.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { cancelQuote, getQuoteDetail, getQuotePublicToken } from '#lib/server/services/quotes.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, platform }) => {

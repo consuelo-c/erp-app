@@ -1,5 +1,5 @@
-import { formatBalance } from '$lib/format';
-import type { DeliveryMethod, OrderStatus, ReturnMethod } from '$lib/server/services/orders';
+import { formatBalance } from '#lib/format.ts';
+import type { DeliveryMethod, OrderStatus, ReturnMethod } from '#lib/server/services/orders.ts';
 
 const BEFORE_DELIVERY: readonly OrderStatus[] = ['CONFIRMED', 'PICKED', 'OUT_FOR_DELIVERY'];
 

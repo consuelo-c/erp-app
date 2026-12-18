@@ -1,11 +1,11 @@
 import { redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { forgetFilters } from '$lib/server/list-filters';
-import { getDb } from '$lib/server/platform';
-import { logOut } from '$lib/server/services/auth';
-import { deleteSessionCookie, SESSION_COOKIE } from '$lib/server/session-cookie';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { forgetFilters } from '#lib/server/list-filters.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { logOut } from '#lib/server/services/auth.ts';
+import { deleteSessionCookie, SESSION_COOKIE } from '#lib/server/session-cookie.ts';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({

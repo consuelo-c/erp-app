@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatBalance, formatPesos, formatReceiptNumber } from '$lib/format';
-	import Notice from '$lib/components/Notice.svelte';
-	import type { MoneyRow } from '$lib/server/services/order-money';
-	import type { OrderPayment } from '$lib/server/services/orders';
+	import { formatBalance, formatPesos, formatReceiptNumber } from '#lib/format.ts';
+	import Notice from '#lib/components/Notice.svelte';
+	import type { MoneyRow } from '#lib/server/services/order-money.ts';
+	import type { OrderPayment } from '#lib/server/services/orders.ts';
 
 	type Props = {
 		payment: OrderPayment;

@@ -1,15 +1,15 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { requireRole, type Actor } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { readPostedJson } from '$lib/server/posted-json';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole, type Actor } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { readPostedJson } from '#lib/server/posted-json.ts';
 import {
 	correctIncident,
 	getIncident,
 	reverseIncident,
 	setResponsibleParty
-} from '$lib/server/services/incidents';
-import { getOrderDetail } from '$lib/server/services/orders';
+} from '#lib/server/services/incidents.ts';
+import { getOrderDetail } from '#lib/server/services/orders.ts';
 import { getIncidentReturnHref } from '../volver';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 

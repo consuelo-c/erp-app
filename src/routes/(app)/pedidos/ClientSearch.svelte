@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Choice from '$lib/components/Choice.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import SearchInput from '$lib/components/SearchInput.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import { formatPhone } from '$lib/phone';
-	import type { ClientCandidate } from '$lib/server/services/contacts';
+	import Choice from '#lib/components/Choice.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import SearchInput from '#lib/components/SearchInput.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import { formatPhone } from '#lib/phone.ts';
+	import type { ClientCandidate } from '#lib/server/services/contacts.ts';
 	import { moveThroughResults } from './order-form';
 
 	interface Props {

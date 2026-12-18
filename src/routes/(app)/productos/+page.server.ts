@@ -1,8 +1,8 @@
-import { POLICIES } from '$lib/roles';
-import { hasAnyRole, requireRole } from '$lib/server/actor';
-import { rememberFilters } from '$lib/server/list-filters';
-import { getDb } from '$lib/server/platform';
-import { listProducts } from '$lib/server/services/products';
+import { POLICIES } from '#lib/roles.ts';
+import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
+import { rememberFilters } from '#lib/server/list-filters.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { listProducts } from '#lib/server/services/products.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {

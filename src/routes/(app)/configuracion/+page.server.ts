@@ -1,9 +1,9 @@
 import { fail } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { getSystemSettings, updateSystemSettings } from '$lib/server/services/settings';
-import type { SettingModule } from '$lib/settings';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getSystemSettings, updateSystemSettings } from '#lib/server/services/settings.ts';
+import type { SettingModule } from '#lib/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const MODULES: SettingModule[] = ['COMPANY', 'QUOTES', 'RECEIVABLES'];

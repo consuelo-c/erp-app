@@ -1,10 +1,10 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
-import { getDb } from '$lib/server/platform';
-import { annulPayment, openWeek, saveDraft } from '$lib/server/services/payroll';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { addNoteAction, changeNoteAction } from '#lib/server/note-actions.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { annulPayment, openWeek, saveDraft } from '#lib/server/services/payroll.ts';
 import type { Actions } from '@sveltejs/kit';
 
 const save: Actions[string] = async ({ locals, platform, request }) => {

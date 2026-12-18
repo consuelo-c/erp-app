@@ -1,10 +1,10 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { Actor } from '$lib/server/actor';
-import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
-import { submitCount } from '$lib/server/services/inventory';
-import { withoutComments } from '$lib/test-html';
+import type { Actor } from '#lib/server/actor.ts';
+import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { submitCount } from '#lib/server/services/inventory.ts';
+import { withoutComments } from '#lib/test-html.ts';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 import { actions as newActions } from './nuevo/+page.server';

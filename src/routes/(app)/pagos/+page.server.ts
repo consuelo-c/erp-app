@@ -1,23 +1,23 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getTodaysDate } from '$lib/datetime';
-import { hasCashTab, POLICIES } from '$lib/roles';
-import { requireRole, type Actor } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { hasCashTab, POLICIES } from '#lib/roles.ts';
+import { requireRole, type Actor } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
 import {
 	editMovement,
 	getMovement,
 	getOffsetOriginal,
 	recordMovement,
 	recordOffset
-} from '$lib/server/services/cash';
-import { getMovementCuadreCheck, listPeopleWithTab } from '$lib/server/services/cash-handovers';
+} from '#lib/server/services/cash.ts';
+import { getMovementCuadreCheck, listPeopleWithTab } from '#lib/server/services/cash-handovers.ts';
 import {
 	getPaymentForm,
 	getPayrollPaymentForm,
 	getReceivablePaymentForm,
 	recordPayment
-} from '$lib/server/services/payments';
+} from '#lib/server/services/payments.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import {
 	getPayrollReturnHref,

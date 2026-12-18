@@ -1,5 +1,5 @@
-import { getDb } from '$lib/server/platform';
-import { getWhatsAppHref } from '$lib/server/services/public-orders';
+import { getDb } from '#lib/server/platform.ts';
+import { getWhatsAppHref } from '#lib/server/services/public-orders.ts';
 import type { LayoutServerLoad } from './$types';
 
 export const csr = false;

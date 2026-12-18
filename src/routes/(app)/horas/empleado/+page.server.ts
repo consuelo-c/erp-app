@@ -1,16 +1,16 @@
 import { error, fail } from '@sveltejs/kit';
-import { getTodaysDate } from '$lib/datetime';
-import { POLICIES } from '$lib/roles';
-import { requireRole, type Actor } from '$lib/server/actor';
-import { rememberEmployee } from '$lib/server/chosen-employee';
-import { getDb } from '$lib/server/platform';
-import { listEmployees } from '$lib/server/services/employees';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole, type Actor } from '#lib/server/actor.ts';
+import { rememberEmployee } from '#lib/server/chosen-employee.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { listEmployees } from '#lib/server/services/employees.ts';
 import {
 	clearEmployeeDay,
 	getEmployeeHours,
 	saveEmployeePunch,
 	type Hours
-} from '$lib/server/services/timesheets';
+} from '#lib/server/services/timesheets.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 async function findHours(

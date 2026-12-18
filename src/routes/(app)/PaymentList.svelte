@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatLongDay } from '$lib/datetime';
-	import { formatReceiptNumber, formatSignedPesos } from '$lib/format';
-	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
-	import type { OrderPayment } from '$lib/server/services/orders';
+	import { formatLongDay } from '#lib/datetime.ts';
+	import { formatReceiptNumber, formatSignedPesos } from '#lib/format.ts';
+	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '#lib/labels.ts';
+	import type { OrderPayment } from '#lib/server/services/orders.ts';
 
 	type Payment = OrderPayment & { orderId?: number | null };
 
@@ -44,9 +44,9 @@
 			<li class="payment">
 				<div class="payment__head">
 					{#if readsCashBook}
-						<a href={resolve('/(app)/caja/[id]', { id: String(payment.id) })}
-							>{paymentTitle(payment)}</a
-						>
+						<a href={resolve('/(app)/caja/[id]', { id: String(payment.id) })}>
+							{paymentTitle(payment)}
+						</a>
 					{:else}
 						<span>{paymentTitle(payment)}</span>
 					{/if}

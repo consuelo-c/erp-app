@@ -1,10 +1,13 @@
 import { render } from 'svelte/server';
-import { withoutComments } from '$lib/test-html';
+import { withoutComments } from '#lib/test-html.ts';
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { Actor } from '$lib/server/actor';
-import { ADMIN, createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
-import { getTodaysDate } from '$lib/datetime';
-import { getReceivablePrintout, recordReceivablePayment } from '$lib/server/services/receivables';
+import type { Actor } from '#lib/server/actor.ts';
+import { ADMIN, createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { getTodaysDate } from '#lib/datetime.ts';
+import {
+	getReceivablePrintout,
+	recordReceivablePayment
+} from '#lib/server/services/receivables.ts';
 import { load as loadEdit } from './editar/+page.server';
 import { load } from './+page.server';
 import Page from './+page.svelte';

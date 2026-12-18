@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import type { PrintedOrder, ReceivablePrintout } from '$lib/server/services/receivables';
+import type { PrintedOrder, ReceivablePrintout } from '#lib/server/services/receivables.ts';
 import Page from './+page@.svelte';
 
 function orderOf(id: number, lineCount = 2): PrintedOrder {

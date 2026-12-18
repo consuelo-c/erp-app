@@ -1,15 +1,15 @@
-import { formatPesos } from '$lib/format';
-import { parsePesos, parseQuantity } from '$lib/payroll';
-import { formatPhone } from '$lib/phone';
-import { formatWhatsapp } from '$lib/whatsapp';
+import { formatPesos } from '#lib/format.ts';
+import { parsePesos, parseQuantity } from '#lib/payroll.ts';
+import { formatPhone } from '#lib/phone.ts';
+import { formatWhatsapp } from '#lib/whatsapp.ts';
 import {
 	calculateOrderTotals,
 	isOtherProduct,
 	roundedDiscountPercent,
 	type OrderTotals
-} from '$lib/orders';
-import type { ClientCandidate, ContactMatch } from '$lib/server/services/contacts';
-import type { ClientAttributes, OrderItem } from '$lib/server/services/priced-documents';
+} from '#lib/orders.ts';
+import type { ClientCandidate, ContactMatch } from '#lib/server/services/contacts.ts';
+import type { ClientAttributes, OrderItem } from '#lib/server/services/priced-documents.ts';
 
 export type FormLine = {
 	productId: number;

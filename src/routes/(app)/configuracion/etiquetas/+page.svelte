@@ -1,18 +1,18 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ListAction from '$lib/components/ListAction.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { createMessageErrors } from '$lib/form-errors.svelte';
-	import { BANNED, contactCountText, deleteLabelText } from '$lib/contact-labels';
-	import type { LabelRow } from '$lib/server/services/contacts';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ListAction from '#lib/components/ListAction.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { createMessageErrors } from '#lib/form-errors.svelte.ts';
+	import { BANNED, contactCountText, deleteLabelText } from '#lib/contact-labels.ts';
+	import type { LabelRow } from '#lib/server/services/contacts.ts';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { PageProps } from './$types';
 

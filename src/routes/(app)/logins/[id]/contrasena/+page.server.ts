@@ -1,9 +1,9 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getEnv } from '$lib/server/platform';
-import { setPassword } from '$lib/server/services/logins';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getEnv } from '#lib/server/platform.ts';
+import { setPassword } from '#lib/server/services/logins.ts';
 import type { Actions } from './$types';
 
 export const actions: Actions = {

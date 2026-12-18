@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
-import { calculateOrderTotals, isOtherProduct } from '$lib/orders';
+import { addDays, getInstantDate, getTodaysDate } from '#lib/datetime.ts';
+import { calculateOrderTotals, isOtherProduct } from '#lib/orders.ts';
 import {
 	getQuoteState,
 	toOrderMethods,
@@ -8,9 +8,9 @@ import {
 	type OrderMethods,
 	type QuoteState,
 	type TransportedBy
-} from '$lib/quotes';
-import { holdsAnyRole, POLICIES } from '$lib/roles';
-import type { VacationSeason } from '$lib/vacation-seasons';
+} from '#lib/quotes.ts';
+import { holdsAnyRole, POLICIES } from '#lib/roles.ts';
+import type { VacationSeason } from '#lib/vacation-seasons.ts';
 import { refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate, nowInSeconds } from '../audit';
 import { describeQuoteEdit, type OrderChange } from '../order-changes';

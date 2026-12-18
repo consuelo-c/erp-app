@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { hasAnyRole, requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { getReceipt } from '$lib/server/services/cash';
+import { POLICIES } from '#lib/roles.ts';
+import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getReceipt } from '#lib/server/services/cash.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, platform, url }) => {

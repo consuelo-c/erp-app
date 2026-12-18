@@ -1,6 +1,6 @@
 <script module lang="ts">
 	import { resolve } from '$app/paths';
-	import type { ContactMatch } from '$lib/server/services/contacts';
+	import type { ContactMatch } from '#lib/server/services/contacts.ts';
 
 	export async function findSimilar(
 		by: 'nombre' | 'telefono',
@@ -28,9 +28,9 @@
 <span class="warning">
 	{heading}
 	{#each matches as match (match.id)}
-		<a class="match" href={resolve('/(app)/contactos/[id]', { id: String(match.id) })}
-			>{match.fullName}</a
-		>
+		<a class="match" href={resolve('/(app)/contactos/[id]', { id: String(match.id) })}>
+			{match.fullName}
+		</a>
 	{/each}
 	{#if creating}
 		<span class="after">Si es el mismo cliente, ábrelo y edítalo en vez de crear otro.</span>

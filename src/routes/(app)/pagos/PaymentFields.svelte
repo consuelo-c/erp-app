@@ -1,32 +1,32 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
-	import Chip from '$lib/components/Chip.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import type { LatestCuadre } from '$lib/latest-cuadre';
-	import { formatInteger, formatPesos } from '$lib/format';
+	import Textarea from '#lib/components/Textarea.svelte';
+	import Chip from '#lib/components/Chip.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import type { LatestCuadre } from '#lib/latest-cuadre.ts';
+	import { formatInteger, formatPesos } from '#lib/format.ts';
 	import {
 		CASH_CONCEPT_LABELS,
 		FEE_SOURCE_LABELS,
 		INCIDENT_OUTCOME_LABELS,
 		PAYMENT_METHOD_LABELS,
 		RESPONSIBLE_PARTY_LABELS
-	} from '$lib/labels';
+	} from '#lib/labels.ts';
 	import {
 		bankAccountField,
 		FEE_SOURCES,
 		isOrderInflow,
 		type FeeSource,
 		type OrderPaymentConcept
-	} from '$lib/orders';
-	import type { ModeOffer } from '$lib/payment-offer';
-	import { parsePesos } from '$lib/payroll';
-	import type { PaymentMethod } from '$lib/server/services/cash';
-	import type { ActiveIncident } from '$lib/server/services/incidents';
-	import type { MoneyStatement } from '$lib/server/services/order-money';
-	import type { PaymentOptions } from '$lib/server/services/payments';
+	} from '#lib/orders.ts';
+	import type { ModeOffer } from '#lib/payment-offer.ts';
+	import { parsePesos } from '#lib/payroll.ts';
+	import type { PaymentMethod } from '#lib/server/services/cash.ts';
+	import type { ActiveIncident } from '#lib/server/services/incidents.ts';
+	import type { MoneyStatement } from '#lib/server/services/order-money.ts';
+	import type { PaymentOptions } from '#lib/server/services/payments.ts';
 	import LatestCuadreNotice from '../LatestCuadreNotice.svelte';
 
 	type Props = {

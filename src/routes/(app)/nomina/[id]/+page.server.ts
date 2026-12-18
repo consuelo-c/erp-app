@@ -1,9 +1,9 @@
 import { error } from '@sveltejs/kit';
-import { getTodaysDate } from '$lib/datetime';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { getPayrollRun, openWeek } from '$lib/server/services/payroll';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getPayrollRun, openWeek } from '#lib/server/services/payroll.ts';
 import { settlementActions } from '../actions';
 import type { Actions, PageServerLoad } from './$types';
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { clearOnEdit } from '$lib/form-errors.svelte';
+	import { clearOnEdit } from '#lib/form-errors.svelte.ts';
 
 	interface Props {
 		label: string;

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import { page } from '$app/state';
-	import { moveOnEnter } from '$lib/form-enter';
+	import { moveOnEnter } from '#lib/form-enter.ts';
 
 	let { children } = $props();
 </script>

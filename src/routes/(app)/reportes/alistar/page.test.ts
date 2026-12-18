@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
-import { searchFormLayout, withoutComments } from '$lib/test-html';
+import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import { expect, test } from 'vitest';
-import type { ProductsToReady } from '$lib/server/services/reports';
+import type { ProductsToReady } from '#lib/server/services/reports.ts';
 import Page from './+page.svelte';
 
 const report: ProductsToReady = {

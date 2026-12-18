@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import type { ContactMatch } from '$lib/server/services/contacts';
-	import { formatWhatsapp, normalizeWhatsapp } from '$lib/whatsapp';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import type { ContactMatch } from '#lib/server/services/contacts.ts';
+	import { formatWhatsapp, normalizeWhatsapp } from '#lib/whatsapp.ts';
 	import ContactMatches from './ContactMatches.svelte';
 
 	interface Props {

@@ -1,11 +1,16 @@
 import { error, fail } from '@sveltejs/kit';
-import { getTodaysDate } from '$lib/datetime';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
-import { getDb } from '$lib/server/platform';
-import type { SaveResult } from '$lib/server/result';
-import { endEmployment, getEmployee, rehire, updateEmployee } from '$lib/server/services/employees';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { addNoteAction, changeNoteAction } from '#lib/server/note-actions.ts';
+import { getDb } from '#lib/server/platform.ts';
+import type { SaveResult } from '#lib/server/result.ts';
+import {
+	endEmployment,
+	getEmployee,
+	rehire,
+	updateEmployee
+} from '#lib/server/services/employees.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 export const load: PageServerLoad = async ({ locals, platform, params }) => {

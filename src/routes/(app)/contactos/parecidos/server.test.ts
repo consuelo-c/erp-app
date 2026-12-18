@@ -1,7 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import { beforeEach, expect, test } from 'vitest';
-import { createFixture, DRIVER, SALES } from '$lib/server/db/fixture';
-import type { Actor } from '$lib/server/actor';
+import { createFixture, DRIVER, SALES } from '#lib/server/db/fixture.ts';
+import type { Actor } from '#lib/server/actor.ts';
 import { GET } from './+server';
 
 let fixture: ReturnType<typeof createFixture>;

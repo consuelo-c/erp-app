@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { TRANSPORTER } from '$lib/contact-labels';
-import { addDays } from '$lib/datetime';
-import { readTripTimeKind } from '$lib/franja';
-import { orderPaymentTarget, paymentOffer } from '$lib/payment-offer';
+import { TRANSPORTER } from '#lib/contact-labels.ts';
+import { addDays } from '#lib/datetime.ts';
+import { readTripTimeKind } from '#lib/franja.ts';
+import { orderPaymentTarget, paymentOffer } from '#lib/payment-offer.ts';
 import {
 	clientLockedMessage,
 	finishedRefusal,
@@ -17,11 +17,11 @@ import {
 	OPERATIONAL_STATUSES,
 	RETAINED_FROM_DEPOSIT,
 	roundedDiscountPercent
-} from '$lib/orders';
-import { ORDER_STATUS_LABELS } from '$lib/labels';
-import { transportedByOf } from '$lib/quotes';
-import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
-import type { VacationSeason } from '$lib/vacation-seasons';
+} from '#lib/orders.ts';
+import { ORDER_STATUS_LABELS } from '#lib/labels.ts';
+import { transportedByOf } from '#lib/quotes.ts';
+import { holdsAnyRole, POLICIES, type Role } from '#lib/roles.ts';
+import type { VacationSeason } from '#lib/vacation-seasons.ts';
 import { refusedFor, requireRole, type Actor } from '../actor';
 import { auditedUpdate, type Row } from '../audit';
 import {

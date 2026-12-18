@@ -1,11 +1,11 @@
 import { error, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getTodaysDate } from '$lib/datetime';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { rememberEmployee } from '$lib/server/chosen-employee';
-import { getDb } from '$lib/server/platform';
-import { openWeek } from '$lib/server/services/payroll';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { rememberEmployee } from '#lib/server/chosen-employee.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { openWeek } from '#lib/server/services/payroll.ts';
 import { settlementActions } from '../actions';
 import type { Actions, PageServerLoad } from './$types';
 

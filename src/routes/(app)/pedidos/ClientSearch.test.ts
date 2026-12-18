@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import type { ClientCandidate } from '$lib/server/services/contacts';
+import type { ClientCandidate } from '#lib/server/services/contacts.ts';
 import ClientSearch from './ClientSearch.svelte';
 
 const WARNING = '⚠ Cliente vetado. Puedes continuar igual.';

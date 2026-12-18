@@ -1,11 +1,11 @@
 import { isRedirect } from '@sveltejs/kit';
-import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { render } from 'svelte/server';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import type { Actor } from '$lib/server/actor';
-import { ADMIN, createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
-import { getContact, updateContact } from '$lib/server/services/contacts';
-import { reportIncident } from '$lib/server/services/incidents';
+import type { Actor } from '#lib/server/actor.ts';
+import { ADMIN, createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { getContact, updateContact } from '#lib/server/services/contacts.ts';
+import { reportIncident } from '#lib/server/services/incidents.ts';
 import {
 	cancelOrder,
 	correctOrderStatus,
@@ -13,7 +13,7 @@ import {
 	getOrderDetail,
 	getOrderTimeline,
 	updateOrder
-} from '$lib/server/services/orders';
+} from '#lib/server/services/orders.ts';
 import OrderTimeline from '../OrderTimeline.svelte';
 import {
 	actions as quoteEditActions,

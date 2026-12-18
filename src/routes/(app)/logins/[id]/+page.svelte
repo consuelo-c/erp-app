@@ -1,14 +1,18 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import Facts from '../Facts.svelte';
 	import RolesField from '../RolesField.svelte';

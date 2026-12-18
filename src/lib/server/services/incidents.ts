@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { incidentRefusal } from '$lib/orders';
-import { POLICIES } from '$lib/roles';
+import { incidentRefusal } from '#lib/orders.ts';
+import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
 import {

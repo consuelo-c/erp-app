@@ -1,10 +1,10 @@
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
-import type { Actor } from '$lib/server/actor';
-import { createFixture, DRIVER, MANAGER } from '$lib/server/db/fixture';
-import { openWeek, saveDraft } from '$lib/server/services/payroll';
-import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
+import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
+import type { Actor } from '#lib/server/actor.ts';
+import { createFixture, DRIVER, MANAGER } from '#lib/server/db/fixture.ts';
+import { openWeek, saveDraft } from '#lib/server/services/payroll.ts';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 

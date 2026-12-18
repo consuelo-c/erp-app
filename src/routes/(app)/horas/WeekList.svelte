@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Icon from '$lib/components/Icon.svelte';
-	import { formatDayRange, formatShortDay } from '$lib/datetime';
-	import { formatHours } from '$lib/format';
-	import type { TimesheetDay } from '$lib/server/services/timesheets';
+	import Icon from '#lib/components/Icon.svelte';
+	import { formatDayRange, formatShortDay } from '#lib/datetime.ts';
+	import { formatHours } from '#lib/format.ts';
+	import type { TimesheetDay } from '#lib/server/services/timesheets.ts';
 
 	interface Props {
 		days: TimesheetDay[];
@@ -24,9 +24,9 @@
 
 <table class="table">
 	<thead>
-		<tr
-			><th>Día</th><th class="num">Horas</th><th><span class="visually-hidden">Abrir</span></th></tr
-		>
+		<tr>
+			<th>Día</th><th class="num">Horas</th><th><span class="visually-hidden">Abrir</span></th>
+		</tr>
 	</thead>
 	<tbody>
 		{#each days as day (day.workDate)}
@@ -47,8 +47,9 @@
 							class="table__link"
 							href={dayHref(day.workDate)}
 							aria-current={selectedDate === day.workDate ? 'date' : undefined}
-							>{formatShortDay(day.workDate)}</a
 						>
+							{formatShortDay(day.workDate)}
+						</a>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					{/if}
 					{#if today === day.workDate}

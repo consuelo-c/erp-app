@@ -1,25 +1,30 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import Badge from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Card from '$lib/components/Card.svelte';
-	import Chip from '$lib/components/Chip.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import { createMessageErrors } from '$lib/form-errors.svelte';
-	import { formatInstant, formatInstantTime, formatShortDay, getInstantDate } from '$lib/datetime';
+	import Badge from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Card from '#lib/components/Card.svelte';
+	import Chip from '#lib/components/Chip.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import { createMessageErrors } from '#lib/form-errors.svelte.ts';
+	import {
+		formatInstant,
+		formatInstantTime,
+		formatShortDay,
+		getInstantDate
+	} from '#lib/datetime.ts';
 	import {
 		INCIDENT_OUTCOME_LABELS,
 		INCIDENT_STATUS_LABELS,
 		RESPONSIBLE_PARTY_LABELS
-	} from '$lib/labels';
-	import type { Incident, ResponsibleParty } from '$lib/server/services/incidents';
+	} from '#lib/labels.ts';
+	import type { Incident, ResponsibleParty } from '#lib/server/services/incidents.ts';
 
 	interface Props {
 		incidents: Incident[];

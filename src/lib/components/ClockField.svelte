@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { guessPeriod, isHourComplete } from '$lib/clock-entry';
-	import { clearOnEdit } from '$lib/form-errors.svelte';
+	import { guessPeriod, isHourComplete } from '#lib/clock-entry.ts';
+	import { clearOnEdit } from '#lib/form-errors.svelte.ts';
 	import Chip from './Chip.svelte';
 	import Input from './Input.svelte';
 

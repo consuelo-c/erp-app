@@ -1,15 +1,15 @@
 <script lang="ts">
-	import BreBBlock from '$lib/components/BreBBlock.svelte';
-	import MoneyRows from '$lib/components/MoneyRows.svelte';
-	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
-	import { formatLongDay } from '$lib/datetime';
-	import { formatPesos } from '$lib/format';
-	import { sortLinesByName } from '$lib/orders';
+	import BreBBlock from '#lib/components/BreBBlock.svelte';
+	import MoneyRows from '#lib/components/MoneyRows.svelte';
+	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
+	import { formatLongDay } from '#lib/datetime.ts';
+	import { formatPesos } from '#lib/format.ts';
+	import { sortLinesByName } from '#lib/orders.ts';
 	import {
 		CLIENT_DELIVERY_METHOD_LABELS,
 		CLIENT_RETURN_METHOD_LABELS,
 		ORDER_STATUS_LABELS
-	} from '$lib/labels';
+	} from '#lib/labels.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

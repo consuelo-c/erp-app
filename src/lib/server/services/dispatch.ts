@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { addDays, getTodaysDate } from '$lib/datetime';
-import { POLICIES } from '$lib/roles';
+import { addDays, getTodaysDate } from '#lib/datetime.ts';
+import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import {
 	deliveryAttributesSchema,

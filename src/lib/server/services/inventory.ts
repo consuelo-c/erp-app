@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { addDays, getDayStartInstant } from '$lib/datetime';
-import { fold } from '$lib/format';
-import { POLICIES } from '$lib/roles';
+import { addDays, getDayStartInstant } from '#lib/datetime.ts';
+import { fold } from '#lib/format.ts';
+import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
 import { hasStockMovedSince, setStock, STOCK_FIXED, STOCK_UNFIXED } from './stock';

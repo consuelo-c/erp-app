@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
-	import Card from '$lib/components/Card.svelte';
-	import MoneyLines from '$lib/components/MoneyLines.svelte';
-	import NotesMark from '$lib/components/NotesMark.svelte';
-	import Icon from '$lib/components/Icon.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { readTripTime } from '$lib/franja';
-	import { addDays, formatInstantTime, formatLongDay, formatShortDay } from '$lib/datetime';
+	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
+	import Card from '#lib/components/Card.svelte';
+	import MoneyLines from '#lib/components/MoneyLines.svelte';
+	import NotesMark from '#lib/components/NotesMark.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { readTripTime } from '#lib/franja.ts';
+	import { addDays, formatInstantTime, formatLongDay, formatShortDay } from '#lib/datetime.ts';
 	import {
 		ALL_DISPATCH_FILTERS,
 		DIRECTION_FILTERS,
@@ -20,17 +20,17 @@
 		type DirectionFilter,
 		type DispatchFilters,
 		type MoverFilter
-	} from '$lib/dispatch';
+	} from '#lib/dispatch.ts';
 	import {
 		DELIVERY_METHOD_LABELS,
 		DIRECTION_FILTER_LABELS,
 		MOVER_FILTER_LABELS,
 		ORDER_STATUS_LABELS,
 		RETURN_METHOD_LABELS
-	} from '$lib/labels';
-	import { loadDispatchFilters, saveDispatchFilters } from '$lib/offline';
-	import type { DispatchRow } from '$lib/server/services/dispatch';
-	import { formatNameAndReach } from '$lib/whatsapp';
+	} from '#lib/labels.ts';
+	import { loadDispatchFilters, saveDispatchFilters } from '#lib/offline.ts';
+	import type { DispatchRow } from '#lib/server/services/dispatch.ts';
+	import { formatNameAndReach } from '#lib/whatsapp.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

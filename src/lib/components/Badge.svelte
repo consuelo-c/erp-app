@@ -1,7 +1,7 @@
 <script lang="ts" module>
-	import type { InventoryCountStatus } from '$lib/server/services/inventory';
-	import type { OrderStatus } from '$lib/server/services/orders';
-	import type { QuoteState } from '$lib/quotes';
+	import type { InventoryCountStatus } from '#lib/server/services/inventory.ts';
+	import type { OrderStatus } from '#lib/server/services/orders.ts';
+	import type { QuoteState } from '#lib/quotes.ts';
 
 	type StatusTone =
 		| 'draft'

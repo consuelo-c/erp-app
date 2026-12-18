@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Role } from '$lib/roles';
+import type { Role } from '#lib/roles.ts';
 import type { Actor } from './actor';
 import { filterTimelineForActor } from './timeline';
 

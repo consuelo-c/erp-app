@@ -1,4 +1,4 @@
-import { addDays } from '$lib/datetime';
+import { addDays } from '#lib/datetime.ts';
 
 export type PayrollParameters = {
 	PAYROLL_DAYS_PER_MONTH: number;

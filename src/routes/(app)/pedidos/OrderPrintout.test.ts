@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import { beforeAll, expect, test } from 'vitest';
-import { createFixture, SALES } from '$lib/server/db/fixture';
+import { createFixture, SALES } from '#lib/server/db/fixture.ts';
 import {
 	getOrderPrintout,
 	type OrderPrintout as Printout,
 	type OrderStatus
-} from '$lib/server/services/orders';
-import { addNote } from '$lib/server/services/notes';
-import type { MoneyRow } from '$lib/server/services/order-money';
+} from '#lib/server/services/orders.ts';
+import { addNote } from '#lib/server/services/notes.ts';
+import type { MoneyRow } from '#lib/server/services/order-money.ts';
 import OrderPrintout from './OrderPrintout.svelte';
 
 const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };

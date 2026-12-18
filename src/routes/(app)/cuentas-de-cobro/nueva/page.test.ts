@@ -1,9 +1,9 @@
 import { render } from 'svelte/server';
-import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, SALES } from '$lib/server/db/fixture';
-import { cancelOrder } from '$lib/server/services/orders';
-import type { ReceivableForm } from '$lib/server/services/receivables';
+import { createFixture, SALES } from '#lib/server/db/fixture.ts';
+import { cancelOrder } from '#lib/server/services/orders.ts';
+import type { ReceivableForm } from '#lib/server/services/receivables.ts';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 import { load as loadEdit } from '../[id]/editar/+page.server';

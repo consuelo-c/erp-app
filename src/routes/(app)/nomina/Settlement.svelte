@@ -1,37 +1,42 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import ActionMenu from '$lib/components/ActionMenu.svelte';
-	import Badge from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import WeekPicker from '$lib/components/WeekPicker.svelte';
-	import { addDays, formatLongDay, formatShortDay, getWeekStart } from '$lib/datetime';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import Badge from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import WeekPicker from '#lib/components/WeekPicker.svelte';
+	import { addDays, formatLongDay, formatShortDay, getWeekStart } from '#lib/datetime.ts';
 	import {
 		createFormErrors,
 		createMessageErrors,
 		provideFormErrors,
 		withBannerScroll
-	} from '$lib/form-errors.svelte';
-	import { formatInteger, formatPesos } from '$lib/format';
-	import { DEDUCTION_LABELS, EARNING_LABELS, PAYROLL_STATUS_LABELS } from '$lib/labels';
+	} from '#lib/form-errors.svelte.ts';
+	import { formatInteger, formatPesos } from '#lib/format.ts';
+	import { DEDUCTION_LABELS, EARNING_LABELS, PAYROLL_STATUS_LABELS } from '#lib/labels.ts';
 	import {
 		calculateSettlement,
 		parsePesos,
 		parseQuantity,
 		roundToMinute,
 		type SettlementInput
-	} from '$lib/payroll';
-	import type { DeductionRow, Draft, EarningRow, PayrollWeek } from '$lib/server/services/payroll';
+	} from '#lib/payroll.ts';
+	import type {
+		DeductionRow,
+		Draft,
+		EarningRow,
+		PayrollWeek
+	} from '#lib/server/services/payroll.ts';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import NoteThread from '../NoteThread.svelte';
 	import PaidSettlement from './PaidSettlement.svelte';

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { getTodaysDate } from '$lib/datetime';
-import { readTripTimeKind } from '$lib/franja';
-import { nextOperationalStatus, type OperationalStatus } from '$lib/orders';
-import type { Role } from '$lib/roles';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { readTripTimeKind } from '#lib/franja.ts';
+import { nextOperationalStatus, type OperationalStatus } from '#lib/orders.ts';
+import type { Role } from '#lib/roles.ts';
 import type { Actor } from '../actor';
 import type { SaveResult } from '../result';
 import { recordLinkedMovement, type CashConcept } from '../services/cash';

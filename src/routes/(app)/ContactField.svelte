@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { HTMLInputAttributes } from 'svelte/elements';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import type { ContactMatch } from '$lib/server/services/contacts';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import type { ContactMatch } from '#lib/server/services/contacts.ts';
 	import ContactMatches, { findSimilar } from './ContactMatches.svelte';
 
 	interface Props extends Omit<HTMLInputAttributes, 'value' | 'id'> {

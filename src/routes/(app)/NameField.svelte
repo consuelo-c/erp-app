@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ContactMatch } from '$lib/server/services/contacts';
+	import type { ContactMatch } from '#lib/server/services/contacts.ts';
 	import ContactField from './ContactField.svelte';
 
 	interface Props {

@@ -1,9 +1,9 @@
 import { error } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { hasAnyRole, requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { getEnvelopeAfterPayment } from '$lib/server/services/payments';
-import { getReceivableDetail } from '$lib/server/services/receivables';
+import { POLICIES } from '#lib/roles.ts';
+import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getEnvelopeAfterPayment } from '#lib/server/services/payments.ts';
+import { getReceivableDetail } from '#lib/server/services/receivables.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, platform, url }) => {

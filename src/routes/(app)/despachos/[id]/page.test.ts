@@ -1,17 +1,17 @@
 import { render } from 'svelte/server';
-import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { Actor } from '$lib/server/actor';
-import type { Role } from '$lib/roles';
-import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
-import { getTodaysDate } from '$lib/datetime';
-import { ROLE_REFUSED } from '$lib/allows';
+import type { Actor } from '#lib/server/actor.ts';
+import type { Role } from '#lib/roles.ts';
+import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { ROLE_REFUSED } from '#lib/allows.ts';
 import {
 	createExtension,
 	getDespachosAllows,
 	getOrderDetail,
 	updateOrder
-} from '$lib/server/services/orders';
+} from '#lib/server/services/orders.ts';
 import { GET } from './detalle/+server';
 import { actions } from './+page.server';
 import { load } from './+page';

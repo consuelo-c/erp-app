@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { getTodaysDate } from '$lib/datetime';
-import { accountingMessage } from '$lib/receivable-freeze';
-import { formatPesos } from '$lib/format';
-import { parsePesos } from '$lib/payroll';
-import { POLICIES } from '$lib/roles';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { accountingMessage } from '#lib/receivable-freeze.ts';
+import { formatPesos } from '#lib/format.ts';
+import { parsePesos } from '#lib/payroll.ts';
+import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, type Diff } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';

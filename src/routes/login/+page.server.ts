@@ -1,9 +1,9 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { fieldsRefusal, messageRefusal } from '$lib/server/result';
-import { getEnv } from '$lib/server/platform';
-import { logIn } from '$lib/server/services/auth';
-import { setSessionCookie } from '$lib/server/session-cookie';
+import { fieldsRefusal, messageRefusal } from '#lib/server/result.ts';
+import { getEnv } from '#lib/server/platform.ts';
+import { logIn } from '#lib/server/services/auth.ts';
+import { setSessionCookie } from '#lib/server/session-cookie.ts';
 import type { Actions } from './$types';
 
 export const actions: Actions = {

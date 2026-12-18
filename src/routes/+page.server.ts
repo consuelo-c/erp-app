@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getDb } from '$lib/server/platform';
-import { getWhatsAppHref } from '$lib/server/services/public-orders';
+import { getDb } from '#lib/server/platform.ts';
+import { getWhatsAppHref } from '#lib/server/services/public-orders.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ platform, locals }) => {

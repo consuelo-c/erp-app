@@ -1,21 +1,21 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import type { Actor } from '$lib/server/actor';
-import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
-import { createPublicToken } from '$lib/server/public-token';
-import { convertQuote, getPublicToken } from '$lib/server/services/orders';
+import type { Actor } from '#lib/server/actor.ts';
+import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { createPublicToken } from '#lib/server/public-token.ts';
+import { convertQuote, getPublicToken } from '#lib/server/services/orders.ts';
 import {
 	cancelQuote,
 	getQuotePublicToken,
 	getSourceQuoteId,
 	updateQuote
-} from '$lib/server/services/quotes';
+} from '#lib/server/services/quotes.ts';
 import {
 	getSystemSettings,
 	updateSystemSettings,
 	updateTerms
-} from '$lib/server/services/settings';
+} from '#lib/server/services/settings.ts';
 import { handle } from '../../../hooks.server';
 import { load as loadLayout } from './+layout.server';
 import { load } from './+page.server';

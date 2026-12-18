@@ -1,6 +1,6 @@
 import { isHttpError } from '@sveltejs/kit';
 import { expect, test } from 'vitest';
-import { POLICIES, type Role } from '$lib/roles';
+import { POLICIES, type Role } from '#lib/roles.ts';
 import { hasAnyRole, hasRole, requireRole, rolesSchema, type Actor } from './actor';
 
 function userWith(roles: Role[]): Actor {

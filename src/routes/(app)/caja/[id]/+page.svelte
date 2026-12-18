@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { allowedAction } from '$lib/allows';
-	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatInstant, formatLongDay } from '$lib/datetime';
-	import { formatPesos, formatReceiptNumber, formatSignedPesos } from '$lib/format';
-	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
-	import type { ReceiptReference } from '$lib/server/services/cash';
+	import { allowedAction } from '#lib/allows.ts';
+	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { formatInstant, formatLongDay } from '#lib/datetime.ts';
+	import { formatPesos, formatReceiptNumber, formatSignedPesos } from '#lib/format.ts';
+	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '#lib/labels.ts';
+	import type { ReceiptReference } from '#lib/server/services/cash.ts';
 	import NoteThread from '../../NoteThread.svelte';
 	import type { PageProps } from './$types';
 

@@ -1,8 +1,8 @@
-import { withoutComments } from '$lib/test-html';
+import { withoutComments } from '#lib/test-html.ts';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
-import { cancelQuote, getQuoteDetail } from '$lib/server/services/quotes';
+import { createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { cancelQuote, getQuoteDetail } from '#lib/server/services/quotes.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 

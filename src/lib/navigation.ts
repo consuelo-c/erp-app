@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'svelte';
 import { resolve } from '$app/paths';
-import type Icon from '$lib/components/Icon.svelte';
-import { holdsAnyRole, POLICIES, type Policy, type Role } from '$lib/roles';
+import type Icon from '#lib/components/Icon.svelte';
+import { holdsAnyRole, POLICIES, type Policy, type Role } from '#lib/roles.ts';
 
 type IconName = ComponentProps<typeof Icon>['name'];
 

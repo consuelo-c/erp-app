@@ -1,7 +1,7 @@
 <script lang="ts">
-	import IconButton from '$lib/components/IconButton.svelte';
-	import { formatPhone } from '$lib/phone';
-	import { formatWhatsapp, whatsappUsernameHref } from '$lib/whatsapp';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import { formatPhone } from '#lib/phone.ts';
+	import { formatWhatsapp, whatsappUsernameHref } from '#lib/whatsapp.ts';
 
 	interface Props {
 		phone: string | null;

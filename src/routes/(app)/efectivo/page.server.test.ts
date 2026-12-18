@@ -1,10 +1,10 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { Actor } from '$lib/server/actor';
-import { ADMIN, createFixture, MANAGER } from '$lib/server/db/fixture';
-import { recordCount } from '$lib/server/services/cash-handovers';
-import { deactivateLogin } from '$lib/server/services/logins';
+import type { Actor } from '#lib/server/actor.ts';
+import { ADMIN, createFixture, MANAGER } from '#lib/server/db/fixture.ts';
+import { recordCount } from '#lib/server/services/cash-handovers.ts';
+import { deactivateLogin } from '#lib/server/services/logins.ts';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 import { load as loadStatement } from './[persona]/+page.server';
@@ -13,7 +13,7 @@ import CountPage from './[persona]/cuadre/+page.svelte';
 import StatementPage from './[persona]/+page.svelte';
 import { actions, load as loadForm } from './entrega/+page.server';
 import FormPage from './entrega/+page.svelte';
-import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 
 const text = (body: string) => withoutComments(body).replace(/\s+/g, ' ');
 

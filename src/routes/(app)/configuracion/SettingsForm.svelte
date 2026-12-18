@@ -1,19 +1,23 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import Button from '$lib/components/Button.svelte';
-	import ClockField from '$lib/components/ClockField.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { CHECK_FIELDS } from '$lib/check-fields';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { toDialTime } from '$lib/datetime';
-	import { formatInteger } from '$lib/format';
-	import { SETTING_MODULE_LABELS } from '$lib/labels';
-	import type { SystemSettingKey, SystemSettings } from '$lib/server/services/settings';
-	import { getSettingHint, getSettingInput, SETTINGS } from '$lib/settings';
+	import Button from '#lib/components/Button.svelte';
+	import ClockField from '#lib/components/ClockField.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { CHECK_FIELDS } from '#lib/check-fields.ts';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { toDialTime } from '#lib/datetime.ts';
+	import { formatInteger } from '#lib/format.ts';
+	import { SETTING_MODULE_LABELS } from '#lib/labels.ts';
+	import type { SystemSettingKey, SystemSettings } from '#lib/server/services/settings.ts';
+	import { getSettingHint, getSettingInput, SETTINGS } from '#lib/settings.ts';
 	import type { Snippet } from 'svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 

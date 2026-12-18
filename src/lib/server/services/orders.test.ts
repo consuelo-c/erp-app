@@ -1,9 +1,9 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
-import { ROLE_REFUSED } from '$lib/allows';
-import { hasActiveExtension, INCIDENT_REFUSAL, isIncidentReportable } from '$lib/orders';
-import type { Role } from '$lib/roles';
+import { ROLE_REFUSED } from '#lib/allows.ts';
+import { hasActiveExtension, INCIDENT_REFUSAL, isIncidentReportable } from '#lib/orders.ts';
+import type { Role } from '#lib/roles.ts';
 import type { Actor } from '../actor';
 import type { SaveResult } from '../result';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
@@ -39,7 +39,7 @@ import {
 	type OrderAllows,
 	type OrderStatus
 } from './orders';
-import { orderPaymentTarget, paymentOffer } from '$lib/payment-offer';
+import { orderPaymentTarget, paymentOffer } from '#lib/payment-offer.ts';
 import { recordPayment as recordPaymentIn } from './payments';
 import { clientAttributesSchema, orderItemsSchema } from './priced-documents';
 import type { MoneyRowKind } from './order-money';
@@ -48,7 +48,7 @@ import { getQuote, getSourceQuoteId } from './quotes';
 import { reportIncident, reverseIncident } from './incidents';
 import { getReceivableDetail, issueReceivable } from './receivables';
 import { getCashStatement } from './cash-handovers';
-import { getTodaysDate } from '$lib/datetime';
+import { getTodaysDate } from '#lib/datetime.ts';
 
 let db: D1Database;
 let database: DatabaseSync;

@@ -1,17 +1,17 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
 	import { resolve } from '$app/paths';
-	import Chip from '$lib/components/Chip.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { createFormErrors, provideFormErrors } from '$lib/form-errors.svelte';
-	import { formatInteger, formatPesos } from '$lib/format';
-	import { CATEGORY_LABELS } from '$lib/labels';
-	import type { Product, VariantGroup } from '$lib/server/services/products';
+	import Chip from '#lib/components/Chip.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { createFormErrors, provideFormErrors } from '#lib/form-errors.svelte.ts';
+	import { formatInteger, formatPesos } from '#lib/format.ts';
+	import { CATEGORY_LABELS } from '#lib/labels.ts';
+	import type { Product, VariantGroup } from '#lib/server/services/products.ts';
 
 	type Submitted = {
 		message: string;

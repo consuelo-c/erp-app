@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { clearDispatchCache } from '$lib/offline';
+	import { clearDispatchCache } from '#lib/offline.ts';
 	import Button from './Button.svelte';
 	import Modal from './Modal.svelte';
 

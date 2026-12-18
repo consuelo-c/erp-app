@@ -1,8 +1,8 @@
 import { isHttpError } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
-import { ADMIN, createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
-import { getBreB } from '$lib/server/services/settings';
+import { ADMIN, createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { getBreB } from '#lib/server/services/settings.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
