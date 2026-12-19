@@ -25,7 +25,7 @@ const product: ListedProduct = {
 
 function listOf(products: ListedProduct[], canEdit: boolean): string {
 	const data = { products, filters: { search: '' }, canEdit };
-	return render(Page, { props: { data } as never }).body.replaceAll(/<!--[^>]*-->/g, '');
+	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
 const PAGE_LINK =
