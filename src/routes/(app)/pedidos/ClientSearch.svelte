@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Choice from '$lib/components/Choice.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import SearchInput from '$lib/components/SearchInput.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import { formatPhone } from '$lib/phone';
-	import type { ClientCandidate } from '$lib/server/services/contacts';
+	import Choice from '#lib/components/Choice.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import SearchInput from '#lib/components/SearchInput.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import { formatPhone } from '#lib/phone.ts';
+	import type { ClientCandidate } from '#lib/server/services/contacts.ts';
 	import { moveThroughResults } from './order-form';
 
 	interface Props {
@@ -51,7 +51,7 @@
 		}
 		searchTimer = setTimeout(async () => {
 			const params = new URLSearchParams({ texto: typed });
-			const response = await fetch(`${resolve('/pedidos/clientes')}?${params}`);
+			const response = await fetch(`${resolve('/(app)/pedidos/clientes')}?${params}`);
 			if (response.ok && typed === query.trim()) {
 				candidates = await response.json();
 			}

@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import type { SubLending } from '$lib/server/services/reports';
-import { searchFormLayout, withoutComments } from '$lib/test-html';
+import type { SubLending } from '#lib/server/services/reports.ts';
+import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Page from './+page.svelte';
 
 const report: SubLending = { from: '2026-10-01', to: '2026-10-31', products: [] };

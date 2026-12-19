@@ -1,20 +1,24 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { NUMBER_SERIES_LABELS } from '$lib/labels';
-	import { readNextNumber } from '$lib/numbering';
-	import type { NumberSeries } from '$lib/server/services/numbering';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import { refreshAll } from '$app/navigation';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { NUMBER_SERIES_LABELS } from '#lib/labels.ts';
+	import { readNextNumber } from '#lib/numbering.ts';
+	import type { NumberSeries } from '#lib/server/services/numbering.ts';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -52,7 +56,7 @@
 				typed = {};
 			}
 			if ('failure' === result.type) {
-				await invalidateAll();
+				await refreshAll();
 			}
 		};
 	};

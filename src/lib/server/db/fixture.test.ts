@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { isCancelledOnItsWay } from '$lib/orders';
+import { isCancelledOnItsWay } from '#lib/orders.ts';
 import { getCashBook } from '../services/cash';
 import { getContact } from '../services/contacts';
 import { getEmployee } from '../services/employees';

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
-import { SETTINGS } from '$lib/settings';
-import { POLICIES } from '$lib/roles';
+import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
+import { SETTINGS } from '#lib/settings.ts';
+import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import {
 	foldedSql,
@@ -31,7 +31,7 @@ import {
 	type HourConcept,
 	type PayrollParameters,
 	type QuantityConcept
-} from '$lib/payroll';
+} from '#lib/payroll.ts';
 import {
 	linkedOutflowStatements,
 	movementStatements,

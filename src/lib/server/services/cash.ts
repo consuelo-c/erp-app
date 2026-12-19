@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { getMonthRange, getTodaysDate } from '$lib/datetime';
-import { ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS, requiresAccount } from '$lib/orders';
-import { CASH_CONCEPT_LABELS } from '$lib/labels';
-import { parsePesos } from '$lib/payroll';
-import type { SettingKey } from '$lib/settings';
-import { hasCashTab, POLICIES, type Role } from '$lib/roles';
+import { getMonthRange, getTodaysDate } from '#lib/datetime.ts';
+import { ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS, requiresAccount } from '#lib/orders.ts';
+import { CASH_CONCEPT_LABELS } from '#lib/labels.ts';
+import { parsePesos } from '#lib/payroll.ts';
+import type { SettingKey } from '#lib/settings.ts';
+import { hasCashTab, POLICIES, type Role } from '#lib/roles.ts';
 import { hasAnyRole, refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { containing, optional, paginate, type Clause } from '../query';

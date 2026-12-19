@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatLongDay, getInstantDate } from '$lib/datetime';
-	import { formatPesos } from '$lib/format';
-	import { CLIENT_TRANSPORTED_BY_LABELS } from '$lib/labels';
-	import { printedContact } from '$lib/whatsapp';
+	import { formatLongDay, getInstantDate } from '#lib/datetime.ts';
+	import { formatPesos } from '#lib/format.ts';
+	import { CLIENT_TRANSPORTED_BY_LABELS } from '#lib/labels.ts';
+	import { printedContact } from '#lib/whatsapp.ts';
 	import HalfLetterPrintout from '../../../pedidos/HalfLetterPrintout.svelte';
 	import PrintedObservations, {
 		observationsRows

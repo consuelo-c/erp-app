@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { POLICIES, ROLES, type Role } from '$lib/roles';
+import { POLICIES, ROLES, type Role } from '#lib/roles.ts';
 import { requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, type Row } from '../audit';
 import { hashPassword } from '../password';

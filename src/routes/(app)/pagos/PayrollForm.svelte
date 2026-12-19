@@ -1,22 +1,26 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { online } from 'svelte/reactivity/window';
-	import Button from '$lib/components/Button.svelte';
-	import Chip from '$lib/components/Chip.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { formatLongDay, formatShortDay } from '$lib/datetime';
-	import { formatPesos } from '$lib/format';
-	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
-	import type { PaymentMethod } from '$lib/server/services/cash';
+	import Button from '#lib/components/Button.svelte';
+	import Chip from '#lib/components/Chip.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { formatLongDay, formatShortDay } from '#lib/datetime.ts';
+	import { formatPesos } from '#lib/format.ts';
+	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '#lib/labels.ts';
+	import type { PaymentMethod } from '#lib/server/services/cash.ts';
 	import type { PageData, ActionData } from './$types';
 
 	type Props = {

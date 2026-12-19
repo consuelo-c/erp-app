@@ -1,11 +1,11 @@
-import { addDays, getDayOfWeek } from '$lib/datetime';
-import { formatBalance } from '$lib/format';
-import { franjaOfTime, readTripTimeKind } from '$lib/franja';
-import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
-import type { CashConcept } from '$lib/server/services/cash';
-import type { MoneyRow, MoneyRowKind } from '$lib/server/services/order-money';
-import { findVacationSeason, type VacationSeason } from '$lib/vacation-seasons';
-import type { DeliveryMethod, OrderStatus, ReturnMethod } from '$lib/server/services/orders';
+import { addDays, getDayOfWeek } from '#lib/datetime.ts';
+import { formatBalance } from '#lib/format.ts';
+import { franjaOfTime, readTripTimeKind } from '#lib/franja.ts';
+import { holdsAnyRole, POLICIES, type Role } from '#lib/roles.ts';
+import type { CashConcept } from '#lib/server/services/cash.ts';
+import type { MoneyRow, MoneyRowKind } from '#lib/server/services/order-money.ts';
+import { findVacationSeason, type VacationSeason } from '#lib/vacation-seasons.ts';
+import type { DeliveryMethod, OrderStatus, ReturnMethod } from '#lib/server/services/orders.ts';
 
 export type PricedLine = { product_id: number; qty: number; unit_price: number };
 

@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import QuoteForm from './QuoteForm.svelte';
-import { withoutComments } from '$lib/test-html';
+import { withoutComments } from '#lib/test-html.ts';
 
 const options = {
 	products: [],

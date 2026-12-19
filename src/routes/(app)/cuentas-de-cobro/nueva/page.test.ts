@@ -1,9 +1,10 @@
 import { render } from 'svelte/server';
-import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, SALES } from '$lib/server/db/fixture';
-import { cancelOrder } from '$lib/server/services/orders';
-import type { ReceivableForm } from '$lib/server/services/receivables';
+import { createFixture, SALES } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { cancelOrder } from '#lib/server/services/orders.ts';
+import type { ReceivableForm } from '#lib/server/services/receivables.ts';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 import { load as loadEdit } from '../[id]/editar/+page.server';
@@ -15,13 +16,13 @@ let fixture: ReturnType<typeof createFixture>;
 
 beforeEach(() => {
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 });
 
 async function issueForm(orderId: number) {
 	const event = {
 		locals: { user: SALES },
-		url: new URL(`http://localhost/cuentas-de-cobro/nueva?pedido=${orderId}`),
-		platform: { env: { DB: fixture.db } }
+		url: new URL(`http://localhost/cuentas-de-cobro/nueva?pedido=${orderId}`)
 	};
 	const data = (await load(event as never)) as { receivable: ReceivableForm | null };
 	return { data, body: withoutComments(render(Page, { props: { data } as never }).body) };
@@ -52,8 +53,7 @@ test('the edit form carries the client contact id', async () => {
 	const id = await fixture.receivable([orderId]);
 	const event = {
 		locals: { user: SALES },
-		params: { id: String(id) },
-		platform: { env: { DB: fixture.db } }
+		params: { id: String(id) }
 	};
 	const data = (await loadEdit(event as never)) as { receivable: ReceivableForm };
 	expect(data.receivable.client.contactId).toBe(contactId);
@@ -83,8 +83,7 @@ test('a refusal shows the banner first and outlines the wrong control and group'
 async function editBody(id: number): Promise<string> {
 	const event = {
 		locals: { user: SALES },
-		params: { id: String(id) },
-		platform: { env: { DB: fixture.db } }
+		params: { id: String(id) }
 	};
 	const data = await loadEdit(event as never);
 	const body = withoutComments(render(EditPage, { props: { data, form: null } as never }).body);

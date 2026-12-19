@@ -1,14 +1,14 @@
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { rememberFilters } from '$lib/server/list-filters';
-import { getDb } from '$lib/server/platform';
-import { listHandoverPeople, listHandovers } from '$lib/server/services/cash-handovers';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { rememberFilters } from '#lib/server/list-filters.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { listHandoverPeople, listHandovers } from '#lib/server/services/cash-handovers.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.managesCash);
 	rememberFilters('entregas', url, cookies);
-	const db = getDb(platform);
+	const db = getDb();
 	const params = url.searchParams;
 	const input = {
 		from: params.get('desde'),

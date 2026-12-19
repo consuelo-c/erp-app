@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
-import type { ReceivablePage, ReceivableSummary } from '$lib/server/services/receivables';
-import { searchFormLayout, withoutComments } from '$lib/test-html';
+import type { ReceivablePage, ReceivableSummary } from '#lib/server/services/receivables.ts';
+import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Page from './+page.svelte';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/cuentas-de-cobro') } }));

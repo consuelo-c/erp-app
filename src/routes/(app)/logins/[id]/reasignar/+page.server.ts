@@ -1,21 +1,21 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb, getEnv } from '$lib/server/platform';
-import { listEmployeesWithoutLogin, reassignLogin } from '$lib/server/services/logins';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb, getEnv } from '#lib/server/platform.ts';
+import { listEmployeesWithoutLogin, reassignLogin } from '#lib/server/services/logins.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.logins);
-	const db = getDb(platform);
+	const db = getDb();
 	return { employees: await listEmployeesWithoutLogin(db, locals.user) };
 };
 
 export const actions: Actions = {
-	default: async ({ locals, platform, request, params }) => {
+	default: async ({ locals, request, params }) => {
 		requireRole(locals.user, POLICIES.logins);
-		const { DB, PASSWORD_PEPPER } = getEnv(platform);
+		const { DB, PASSWORD_PEPPER } = getEnv();
 		const formData = await request.formData();
 		const input = {
 			id: params.id,
@@ -27,6 +27,6 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
 		}
-		redirect(303, `${resolve('/logins')}?aviso=reasignado`);
+		redirect(303, `${resolve('/(app)/logins')}?aviso=reasignado`);
 	}
 };

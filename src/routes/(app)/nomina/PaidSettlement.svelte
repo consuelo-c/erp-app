@@ -1,9 +1,9 @@
 <script lang="ts">
-	import Notice from '$lib/components/Notice.svelte';
-	import { formatLongDay, formatShortDay } from '$lib/datetime';
-	import { formatPesos } from '$lib/format';
-	import { DEDUCTION_LABELS, EARNING_LABELS } from '$lib/labels';
-	import type { Draft, Payment, PayrollWeek } from '$lib/server/services/payroll';
+	import Notice from '#lib/components/Notice.svelte';
+	import { formatLongDay, formatShortDay } from '#lib/datetime.ts';
+	import { formatPesos } from '#lib/format.ts';
+	import { DEDUCTION_LABELS, EARNING_LABELS } from '#lib/labels.ts';
+	import type { Draft, Payment, PayrollWeek } from '#lib/server/services/payroll.ts';
 
 	interface Props {
 		week: PayrollWeek;

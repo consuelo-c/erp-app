@@ -1,21 +1,21 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Card from '$lib/components/Card.svelte';
-	import NotesMark from '$lib/components/NotesMark.svelte';
-	import Chip from '$lib/components/Chip.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ListAction from '$lib/components/ListAction.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatLongDay } from '$lib/datetime';
-	import { formatPesos } from '$lib/format';
-	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS } from '$lib/labels';
-	import type { OrderSummary } from '$lib/server/services/orders';
+	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Card from '#lib/components/Card.svelte';
+	import NotesMark from '#lib/components/NotesMark.svelte';
+	import Chip from '#lib/components/Chip.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ListAction from '#lib/components/ListAction.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { formatLongDay } from '#lib/datetime.ts';
+	import { formatPesos } from '#lib/format.ts';
+	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS } from '#lib/labels.ts';
+	import type { OrderSummary } from '#lib/server/services/orders.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -58,7 +58,7 @@
 	{#snippet header()}
 		<ScreenHeader title="Pedidos">
 			{#snippet actions()}
-				<ListAction label="Nueva cotización" href={resolve('/cotizaciones/nueva')} />
+				<ListAction label="Nueva cotización" href={resolve('/(app)/cotizaciones/nueva')} />
 			{/snippet}
 		</ScreenHeader>
 		<p class="meta origin">Un pedido se crea al convertir una cotización.</p>
@@ -94,7 +94,7 @@
 		{#if 0 === data.orders.length}
 			<div class="none">
 				<p>Ningún pedido coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/pedidos')}?desde=&hasta=">
+				<Button variant="secondary" inline href="{resolve('/(app)/pedidos')}?desde=&hasta=">
 					Ver todos
 				</Button>
 			</div>

@@ -1,13 +1,13 @@
 import { redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { hasAnyRole, requireRole } from '$lib/server/actor';
-import { rememberFilters } from '$lib/server/list-filters';
-import { getDb } from '$lib/server/platform';
-import { getCashBook } from '$lib/server/services/cash';
+import { POLICIES } from '#lib/roles.ts';
+import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
+import { rememberFilters } from '#lib/server/list-filters.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getCashBook } from '#lib/server/services/cash.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ cookies, locals, platform, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.readsCashBook);
 	const params = url.searchParams;
 	const movementId = params.get('movimiento') ?? '';
@@ -23,7 +23,7 @@ export const load: PageServerLoad = async ({ cookies, locals, platform, url }) =
 		page: params.get('pagina') ?? undefined
 	};
 	return {
-		book: await getCashBook(getDb(platform), input, locals.user),
+		book: await getCashBook(getDb(), input, locals.user),
 		canRecord: hasAnyRole(locals.user, POLICIES.managesCash)
 	};
 };

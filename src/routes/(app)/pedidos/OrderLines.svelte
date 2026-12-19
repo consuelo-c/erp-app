@@ -1,18 +1,18 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import { useErrorClearing } from '$lib/form-errors.svelte';
-	import Icon from '$lib/components/Icon.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import SearchInput from '$lib/components/SearchInput.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import { formatPesos, matchesEveryWord } from '$lib/format';
-	import { parseQuantity } from '$lib/payroll';
-	import { isOtherProduct, rentedLines } from '$lib/orders';
-	import { addOtherProduct, toFormLine, type FormLine } from '$lib/priced-draft';
-	import type { OrderDetail } from '$lib/server/services/orders';
-	import type { OrderItem } from '$lib/server/services/priced-documents';
-	import type { CatalogProduct } from '$lib/server/services/products';
+	import { useErrorClearing } from '#lib/form-errors.svelte.ts';
+	import Icon from '#lib/components/Icon.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import SearchInput from '#lib/components/SearchInput.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import { formatPesos, matchesEveryWord } from '#lib/format.ts';
+	import { parseQuantity } from '#lib/payroll.ts';
+	import { isOtherProduct, rentedLines } from '#lib/orders.ts';
+	import { addOtherProduct, toFormLine, type FormLine } from '#lib/priced-draft.ts';
+	import type { OrderDetail } from '#lib/server/services/orders.ts';
+	import type { OrderItem } from '#lib/server/services/priced-documents.ts';
+	import type { CatalogProduct } from '#lib/server/services/products.ts';
 	import { isOtherProductQuery, moveThroughResults, OTHER_PRODUCT } from './order-form';
 
 	interface Props {

@@ -1,16 +1,16 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { convertQuote, getOrderFormOptions } from '$lib/server/services/orders';
-import { getQuoteConversion } from '$lib/server/services/quotes';
-import { readPostedJson } from '$lib/server/posted-json';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { convertQuote, getOrderFormOptions } from '#lib/server/services/orders.ts';
+import { getQuoteConversion } from '#lib/server/services/quotes.ts';
+import { readPostedJson } from '#lib/server/posted-json.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform, url }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	requireRole(locals.user, POLICIES.orders);
-	const db = getDb(platform);
+	const db = getDb();
 	const quoteId = url.searchParams.get('cotizacion');
 	if (null === quoteId) {
 		return { refusal: 'Un pedido se crea al convertir una cotización.', quoteId: null };
@@ -27,9 +27,9 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals, platform, request, url }) => {
+	default: async ({ locals, request, url }) => {
 		requireRole(locals.user, POLICIES.orders);
-		const db = getDb(platform);
+		const db = getDb();
 		const formData = await request.formData();
 		const order = readPostedJson(formData, 'order');
 		const force = '1' === formData.get('force');

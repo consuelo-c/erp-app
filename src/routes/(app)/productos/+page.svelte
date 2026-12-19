@@ -1,21 +1,21 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Badge from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Icon from '$lib/components/Icon.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
-	import NotesMark from '$lib/components/NotesMark.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ListAction from '$lib/components/ListAction.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import { formatCivilDate, getInstantDate } from '$lib/datetime';
-	import { formatInteger, formatPesos } from '$lib/format';
-	import { CATEGORY_ICONS, CATEGORY_LABELS } from '$lib/labels';
+	import Badge from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import NotesMark from '#lib/components/NotesMark.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ListAction from '#lib/components/ListAction.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import { formatCivilDate, getInstantDate } from '#lib/datetime.ts';
+	import { formatInteger, formatPesos } from '#lib/format.ts';
+	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
 	import { catalogName, sortCatalog } from './catalog';
 	import type { PageProps } from './$types';
 
@@ -45,7 +45,7 @@
 		<ScreenHeader title="Productos">
 			{#snippet actions()}
 				{#if data.canEdit}
-					<ListAction label="Nuevo producto" href={resolve('/productos/nuevo')} />
+					<ListAction label="Nuevo producto" href={resolve('/(app)/productos/nuevo')} />
 				{/if}
 			{/snippet}
 		</ScreenHeader>
@@ -85,7 +85,9 @@
 		{#if 0 === products.length}
 			<div class="none">
 				<p class="meta">{noneText}</p>
-				<Button href="{resolve('/productos')}?limpiar" variant="secondary" inline>Ver todos</Button>
+				<Button href="{resolve('/(app)/productos')}?limpiar" variant="secondary" inline>
+					Ver todos
+				</Button>
 			</div>
 		{:else}
 			<div class="scroll">

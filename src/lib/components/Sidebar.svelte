@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { MenuEntry } from '$lib/navigation';
+	import type { MenuEntry } from '#lib/navigation.ts';
 	import AccordionMenu from './AccordionMenu.svelte';
 	import Icon from './Icon.svelte';
 	import LogoutButton from './LogoutButton.svelte';

@@ -1,22 +1,22 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
 	import { resolve } from '$app/paths';
-	import Badge from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Icon from '$lib/components/Icon.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import SearchInput from '$lib/components/SearchInput.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { formatIdNumber } from '$lib/format';
-	import { formatPhone } from '$lib/phone';
-	import { formatWhatsapp } from '$lib/whatsapp';
+	import Badge from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import SearchInput from '#lib/components/SearchInput.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { formatIdNumber } from '#lib/format.ts';
+	import { formatPhone } from '#lib/phone.ts';
+	import { formatWhatsapp } from '#lib/whatsapp.ts';
 	import EmployeeForm from '../EmployeeForm.svelte';
-	import type { ContactCandidate } from '$lib/server/services/employees';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { ContactCandidate } from '#lib/server/services/employees.ts';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -44,7 +44,7 @@
 
 	async function searchContacts(search: string) {
 		const query = new URLSearchParams({ texto: search });
-		const response = await fetch(`${resolve('/personal/nuevo/contacto')}?${query}`);
+		const response = await fetch(`${resolve('/(app)/personal/nuevo/contacto')}?${query}`);
 		const found: ContactCandidate[] = response.ok ? await response.json() : [];
 		if (search === latestSearch) {
 			candidates = found;
@@ -80,7 +80,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Nuevo empleado" backHref={resolve('/personal')} />
+		<ScreenHeader title="Nuevo empleado" backHref={resolve('/(app)/personal')} />
 	{/snippet}
 
 	<UnsavedChangesGuard form="employee" />

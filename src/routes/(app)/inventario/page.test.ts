@@ -1,10 +1,11 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { Actor } from '$lib/server/actor';
-import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
-import { submitCount } from '$lib/server/services/inventory';
-import { withoutComments } from '$lib/test-html';
+import type { Actor } from '#lib/server/actor.ts';
+import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { submitCount } from '#lib/server/services/inventory.ts';
+import { withoutComments } from '#lib/test-html.ts';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 import { actions as newActions } from './nuevo/+page.server';
@@ -22,6 +23,7 @@ let countId: number;
 
 beforeEach(async () => {
 	const fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 	chair = await fixture.product({
 		name: 'Silla Tiffany dorada',
@@ -42,7 +44,6 @@ function eventFor(path: string, user: Actor | null, extra: object = {}) {
 	return {
 		cookies,
 		locals: { user },
-		platform: { env: { DB: db } },
 		url: new URL(`http://localhost/inventario${path}`),
 		params: { id: String(countId) },
 		...extra

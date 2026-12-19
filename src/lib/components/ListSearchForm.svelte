@@ -69,8 +69,6 @@
 	method="GET"
 	novalidate
 	bind:this={form}
-	data-sveltekit-keepfocus
-	data-sveltekit-noscroll
 	oninput={compareWithApplied}
 	onchange={compareWithApplied}
 >

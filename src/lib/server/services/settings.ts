@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dialTimeShape, formatLongDay, toClockTime } from '$lib/datetime';
+import { dialTimeShape, formatLongDay, toClockTime } from '#lib/datetime.ts';
 import {
 	getSettingInput,
 	holidaysSchema,
@@ -7,8 +7,8 @@ import {
 	vacationSeasonsSchema,
 	type SettingKey,
 	type SettingModule
-} from '$lib/settings';
-import { POLICIES } from '$lib/roles';
+} from '#lib/settings.ts';
+import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
 import { fieldsRefusal, invalid, messageRefusal, type SaveResult } from '../result';

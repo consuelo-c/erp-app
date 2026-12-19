@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import type { ContactMatch } from '$lib/server/services/contacts';
-	import { formatWhatsapp, normalizeWhatsapp } from '$lib/whatsapp';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import type { ContactMatch } from '#lib/server/services/contacts.ts';
+	import { formatWhatsapp, normalizeWhatsapp } from '#lib/whatsapp.ts';
 	import ContactMatches from './ContactMatches.svelte';
 
 	interface Props {
@@ -42,7 +42,7 @@
 			return;
 		}
 		const query = new URLSearchParams({ usuario: username, contacto: String(exceptId ?? 0) });
-		const response = await fetch(`${resolve('/contactos/usuario')}?${query}`);
+		const response = await fetch(`${resolve('/(app)/contactos/usuario')}?${query}`);
 		owner = response.ok ? ((await response.json()) as { owner: ContactMatch | null }).owner : null;
 	}
 </script>

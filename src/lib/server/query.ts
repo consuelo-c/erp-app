@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
+import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
 
 export const IN_IDS_SQL = 'in (select value from json_each(?))';
 

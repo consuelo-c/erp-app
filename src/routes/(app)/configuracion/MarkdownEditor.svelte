@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { createMessageErrors, provideFormErrors } from '$lib/form-errors.svelte';
-	import { formatInteger } from '$lib/format';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { createMessageErrors, provideFormErrors } from '#lib/form-errors.svelte.ts';
+	import { formatInteger } from '#lib/format.ts';
+	import type { SubmitFunction } from '$app/forms';
 	import type { Snippet } from 'svelte';
 
 	type Props = {

@@ -1,5 +1,5 @@
-import { CATEGORY_LABELS } from '$lib/labels';
-import type { Category, Product } from '$lib/server/services/products';
+import { CATEGORY_LABELS } from '#lib/labels.ts';
+import type { Category, Product } from '#lib/server/services/products.ts';
 
 const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS) as Category[];
 

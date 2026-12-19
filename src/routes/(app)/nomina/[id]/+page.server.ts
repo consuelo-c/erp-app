@@ -1,15 +1,15 @@
 import { error } from '@sveltejs/kit';
-import { getTodaysDate } from '$lib/datetime';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { getPayrollRun, openWeek } from '$lib/server/services/payroll';
-import { settlementActions } from '../actions';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getPayrollRun, openWeek } from '#lib/server/services/payroll.ts';
+import { settlementActions } from '../actions.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
 	requireRole(locals.user, POLICIES.payroll);
-	const db = getDb(platform);
+	const db = getDb();
 	const run = await getPayrollRun(db, params.id, locals.user);
 	if (null === run) {
 		error(404, 'Esa liquidación no existe');
@@ -25,7 +25,7 @@ export const load: PageServerLoad = async ({ locals, params, platform, url }) =>
 	const isPaymentRegistered =
 		null !== week.draft?.payment &&
 		String(week.draft?.payment.movementId) === url.searchParams.get('pago');
-	return { today: getTodaysDate(), week, isPaymentRegistered };
+	return { today: getTodaysDate(), week, employeeId: String(run.employeeId), isPaymentRegistered };
 };
 
 export const actions: Actions = settlementActions;

@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Button from '$lib/components/Button.svelte';
-	import Card from '$lib/components/Card.svelte';
-	import Chip from '$lib/components/Chip.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatLongDay, formatPeriod } from '$lib/datetime';
-	import { formatPesos } from '$lib/format';
+	import Button from '#lib/components/Button.svelte';
+	import Card from '#lib/components/Card.svelte';
+	import Chip from '#lib/components/Chip.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { formatLongDay, formatPeriod } from '#lib/datetime.ts';
+	import { formatPesos } from '#lib/format.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -90,7 +90,7 @@
 		{#if 0 === data.receivables.length}
 			<div class="none">
 				<p>Ninguna cuenta de cobro coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/cuentas-de-cobro')}?limpiar">
+				<Button variant="secondary" inline href="{resolve('/(app)/cuentas-de-cobro')}?limpiar">
 					Ver todas
 				</Button>
 			</div>

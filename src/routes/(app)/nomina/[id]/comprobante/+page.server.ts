@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { getPayrollRun, getReceipt } from '$lib/server/services/payroll';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getPayrollRun, getReceipt } from '#lib/server/services/payroll.ts';
 import type { PageServerLoad } from './$types';
 
 const MISSING = {
@@ -10,9 +10,9 @@ const MISSING = {
 	payment: 'Esa liquidación todavía no está pagada'
 };
 
-export const load: PageServerLoad = async ({ locals, params, platform }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.payroll);
-	const db = getDb(platform);
+	const db = getDb();
 	const run = await getPayrollRun(db, params.id, locals.user);
 	if (null === run) {
 		error(404, 'Esa liquidación no existe');

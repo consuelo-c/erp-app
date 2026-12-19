@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
-import { DRIVER, createFixture } from '$lib/server/db/fixture';
-import { getDispatchDay } from '$lib/server/services/dispatch';
+import { DRIVER, createFixture } from '#lib/server/db/fixture.ts';
+import { getDispatchDay } from '#lib/server/services/dispatch.ts';
 import Page from './+page.svelte';
 
 const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };

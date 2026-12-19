@@ -1,16 +1,21 @@
 import { error, fail } from '@sveltejs/kit';
-import { getTodaysDate } from '$lib/datetime';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
-import { getDb } from '$lib/server/platform';
-import type { SaveResult } from '$lib/server/result';
-import { endEmployment, getEmployee, rehire, updateEmployee } from '$lib/server/services/employees';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { addNoteAction, changeNoteAction } from '#lib/server/note-actions.ts';
+import { getDb } from '#lib/server/platform.ts';
+import type { SaveResult } from '#lib/server/result.ts';
+import {
+	endEmployment,
+	getEmployee,
+	rehire,
+	updateEmployee
+} from '#lib/server/services/employees.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform, params }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.employees);
-	const db = getDb(platform);
+	const db = getDb();
 	const employee = await getEmployee(db, Number(params.id), locals.user);
 	if (null === employee) {
 		error(404, 'Ese empleado no existe');
@@ -21,11 +26,11 @@ export const load: PageServerLoad = async ({ locals, platform, params }) => {
 type Service = (db: D1Database, input: unknown, actor: App.Locals['user']) => Promise<SaveResult>;
 
 async function submit(
-	{ locals, platform, request, params }: RequestEvent,
+	{ locals, request, params }: RequestEvent,
 	service: Service,
 	from?: 'end' | 'rehire'
 ) {
-	const db = getDb(platform);
+	const db = getDb();
 	const values = Object.fromEntries(await request.formData());
 	const result = await service(db, { ...values, id: params.id }, locals.user);
 	return result.ok

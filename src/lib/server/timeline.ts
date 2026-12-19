@@ -1,4 +1,4 @@
-import { POLICIES } from '$lib/roles';
+import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, type Actor } from './actor';
 
 export type TimelineEvent = { action: string };

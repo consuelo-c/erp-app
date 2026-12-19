@@ -1,23 +1,27 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import Chip from '$lib/components/Chip.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { addDays, formatDayRange } from '$lib/datetime';
-	import { eventDateSeasonCheck } from '$lib/vacation-seasons';
-	import { TRANSPORTED_BY_LABELS } from '$lib/labels';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { mapsHref } from '$lib/maps';
-	import { parseQuantity } from '$lib/payroll';
+	import Button from '#lib/components/Button.svelte';
+	import Chip from '#lib/components/Chip.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { addDays, formatDayRange } from '#lib/datetime.ts';
+	import { eventDateSeasonCheck } from '#lib/vacation-seasons.ts';
+	import { TRANSPORTED_BY_LABELS } from '#lib/labels.ts';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { mapsHref } from '#lib/maps.ts';
+	import { parseQuantity } from '#lib/payroll.ts';
 	import {
 		draftFrom,
 		draftTotals,
@@ -27,15 +31,15 @@
 		quotePayloadPart,
 		type PickedClient,
 		type PricedDraft
-	} from '$lib/priced-draft';
-	import { describeRemovedProducts, TRANSPORTED_BY, type TransportedBy } from '$lib/quotes';
-	import type { Availability } from '$lib/server/services/inventory';
+	} from '#lib/priced-draft.ts';
+	import { describeRemovedProducts, TRANSPORTED_BY, type TransportedBy } from '#lib/quotes.ts';
+	import type { Availability } from '#lib/server/services/inventory.ts';
 	import type {
 		QuoteDetail,
 		QuoteDraft,
 		QuoteDuplicate,
 		QuoteFormOptions
-	} from '$lib/server/services/quotes';
+	} from '#lib/server/services/quotes.ts';
 	import NameField from '../NameField.svelte';
 	import PhoneField from '../PhoneField.svelte';
 	import WhatsappField from '../WhatsappField.svelte';
@@ -158,7 +162,7 @@
 		}
 		availabilityTimer = setTimeout(async () => {
 			const query = String(new URLSearchParams({ evento: typed }));
-			const response = await fetch(`${resolve('/cotizaciones/disponibilidad')}?${query}`);
+			const response = await fetch(`${resolve('/(app)/cotizaciones/disponibilidad')}?${query}`);
 			if (!response.ok || typed !== checkedEventDate) {
 				return;
 			}

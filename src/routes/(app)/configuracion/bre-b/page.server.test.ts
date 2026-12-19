@@ -1,8 +1,9 @@
 import { isHttpError } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
-import { ADMIN, createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
-import { getBreB } from '$lib/server/services/settings';
+import { ADMIN, createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { getBreB } from '#lib/server/services/settings.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -10,10 +11,10 @@ let db: D1Database;
 
 beforeEach(() => {
 	({ db } = createFixture());
+	useTestEnvironment({ DB: db });
 });
 
-const event = (user: unknown, request?: Request) =>
-	({ locals: { user }, platform: { env: { DB: db } }, request }) as never;
+const event = (user: unknown, request?: Request) => ({ locals: { user }, request }) as never;
 
 function post(fields: Record<string, string | File>) {
 	const body = new FormData();

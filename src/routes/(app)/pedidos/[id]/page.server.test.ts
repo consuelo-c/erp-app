@@ -1,12 +1,14 @@
 import { expect, test } from 'vitest';
-import type { Actor } from '$lib/server/actor';
-import { createFixture, SALES } from '$lib/server/db/fixture';
-import { cancelOrder } from '$lib/server/services/orders';
-import { issueReceivable } from '$lib/server/services/receivables';
+import type { Actor } from '#lib/server/actor.ts';
+import { createFixture, SALES } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { cancelOrder } from '#lib/server/services/orders.ts';
+import { issueReceivable } from '#lib/server/services/receivables.ts';
 import { load } from './+page.server';
 
 async function billableOrder() {
 	const fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	const client = await fixture.contact({
 		full_name: 'Postobón S.A.',
 		phone: '310 442 8890',
@@ -25,7 +27,6 @@ function loadAs(db: D1Database, id: number, user: Actor) {
 	const event = {
 		locals: { user },
 		params: { id: String(id) },
-		platform: { env: { DB: db } },
 		url: new URL('http://localhost/')
 	};
 	return load(event as never) as Promise<{ order: { allows: { receivable: string | null } } }>;

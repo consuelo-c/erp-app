@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { QuoteTimelineEntry } from '$lib/server/services/quotes';
+	import type { QuoteTimelineEntry } from '#lib/server/services/quotes.ts';
 	import EventTimeline from '../../../EventTimeline.svelte';
 	import type { PageProps } from './$types';
 

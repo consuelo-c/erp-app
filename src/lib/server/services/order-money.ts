@@ -1,6 +1,6 @@
-import { formatBalance } from '$lib/format';
-import type { FeeSource, OrderPaymentConcept } from '$lib/orders';
-import { billedPaymentMessage } from '$lib/payment-offer';
+import { formatBalance } from '#lib/format.ts';
+import type { FeeSource, OrderPaymentConcept } from '#lib/orders.ts';
+import { billedPaymentMessage } from '#lib/payment-offer.ts';
 import { IN_IDS_SQL } from '../query';
 import type { OrderStatus } from './orders';
 

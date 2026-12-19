@@ -1,20 +1,24 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Chip from '$lib/components/Chip.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Chip from '#lib/components/Chip.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import { enhance } from '$app/forms';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { formatInteger, formatReceiptNumber } from '$lib/format';
-	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
-	import { bankAccountField } from '$lib/orders';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { formatInteger, formatReceiptNumber } from '#lib/format.ts';
+	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '#lib/labels.ts';
+	import { bankAccountField } from '#lib/orders.ts';
 	import LatestCuadreNotice from '../LatestCuadreNotice.svelte';
 	import type { ActionData, PageData } from './$types';
 

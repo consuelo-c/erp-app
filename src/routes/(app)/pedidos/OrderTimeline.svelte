@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { ORDER_STATUS_LABELS } from '$lib/labels';
-	import type { TimelineEntry } from '$lib/server/services/orders';
+	import { ORDER_STATUS_LABELS } from '#lib/labels.ts';
+	import type { TimelineEntry } from '#lib/server/services/orders.ts';
 	import EventTimeline from '../EventTimeline.svelte';
 
 	let {

@@ -1,4 +1,4 @@
-import { fold } from '$lib/format';
+import { fold } from '#lib/format.ts';
 
 export const OTHER_PRODUCT = 'Otro producto';
 

@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
-import { formatBalance } from '$lib/format';
-import { CASH_CONCEPT_LABELS } from '$lib/labels';
-import type { LatestCuadre } from '$lib/latest-cuadre';
-import { parsePesos } from '$lib/payroll';
-import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
+import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
+import { formatBalance } from '#lib/format.ts';
+import { CASH_CONCEPT_LABELS } from '#lib/labels.ts';
+import type { LatestCuadre } from '#lib/latest-cuadre.ts';
+import { parsePesos } from '#lib/payroll.ts';
+import { holdsAnyRole, POLICIES, type Role } from '#lib/roles.ts';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedInsert, type Row } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';

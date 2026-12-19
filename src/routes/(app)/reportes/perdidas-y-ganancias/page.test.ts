@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import type { ProfitAndLoss } from '$lib/server/services/reports';
-import { searchFormLayout, withoutComments } from '$lib/test-html';
+import type { ProfitAndLoss } from '#lib/server/services/reports.ts';
+import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Page from './+page.svelte';
 
 const line = { amount: 0, concepts: [] };

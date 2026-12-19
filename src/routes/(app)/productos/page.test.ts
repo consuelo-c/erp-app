@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
-import type { ListedProduct } from '$lib/server/services/products';
-import { searchFormLayout, withoutComments } from '$lib/test-html';
+import type { ListedProduct } from '#lib/server/services/products.ts';
+import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Page from './+page.svelte';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/productos') } }));
@@ -25,7 +25,7 @@ const product: ListedProduct = {
 
 function listOf(products: ListedProduct[], canEdit: boolean): string {
 	const data = { products, filters: { search: '' }, canEdit };
-	return render(Page, { props: { data } as never }).body.replaceAll(/<!--[^>]*-->/g, '');
+	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
 const PAGE_LINK =

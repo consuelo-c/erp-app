@@ -1,5 +1,5 @@
 import { resolve } from '$app/paths';
-import { holdsAnyRole, POLICIES, type Role } from '$lib/roles';
+import { holdsAnyRole, POLICIES, type Role } from '#lib/roles.ts';
 
 const CAJA_DETAIL = /^\/caja\/\d+$/;
 

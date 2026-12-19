@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatBalance } from '$lib/format';
-	import type { MoneyRow } from '$lib/server/services/order-money';
+	import { formatBalance } from '#lib/format.ts';
+	import type { MoneyRow } from '#lib/server/services/order-money.ts';
 
 	interface Props {
 		rows: MoneyRow[];
@@ -32,12 +32,13 @@
 				'depositAgreed' === row.kind && 'deposit'
 			]}
 		>
-			<span
-				>{#if 'receivable' === row.kind && null !== linkedReceivableId}<a
+			<span>
+				{#if 'receivable' === row.kind && null !== linkedReceivableId}<a
 						href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(linkedReceivableId) })}
-						>{row.label}</a
-					>{:else}{row.label}{/if}</span
-			><span class={{ credit: credit && 'owedToClient' === row.kind }}>{amount}</span>
+					>
+						{row.label}
+					</a>{:else}{row.label}{/if}
+			</span><span class={{ credit: credit && 'owedToClient' === row.kind }}>{amount}</span>
 		</li>
 	{/if}
 {/each}

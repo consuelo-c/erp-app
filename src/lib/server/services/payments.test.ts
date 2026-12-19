@@ -1,7 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import { addDays, getTodaysDate, getWeekStart } from '$lib/datetime';
+import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
 import type { Actor } from '../actor';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { getMovement } from './cash';

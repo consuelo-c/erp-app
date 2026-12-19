@@ -1,28 +1,20 @@
-import { isHttpError } from '@sveltejs/kit';
 import { expect, test } from 'vitest';
 import { createMemoryD1 } from './db/memory-d1';
 import { getDb, getEnv } from './platform';
-
-const thrownBy = (read: () => unknown) => {
-	try {
-		read();
-	} catch (thrown) {
-		return thrown;
-	}
-	return undefined;
-};
-
-test('without the platform, getEnv and getDb answer the same 500', () => {
-	for (const read of [() => getEnv(undefined), () => getDb(undefined)]) {
-		const thrown = thrownBy(read);
-		expect(isHttpError(thrown, 500)).toBe(true);
-		expect(thrown).toMatchObject({ body: { message: 'Sin acceso a la base de datos' } });
-	}
-});
+import { useTestEnvironment } from './test-workers';
 
 test("getEnv hands over the Worker's environment, getDb its database", () => {
-	const env = { DB: createMemoryD1().db, PASSWORD_PEPPER: 'pepper' } as unknown as Env;
-	const platform = { env } as App.Platform;
-	expect(getEnv(platform)).toBe(env);
-	expect(getDb(platform)).toBe(env.DB);
+	const { db } = createMemoryD1();
+	useTestEnvironment({ DB: db, PASSWORD_PEPPER: 'pepper' });
+	expect(getEnv().PASSWORD_PEPPER).toBe('pepper');
+	expect(getDb()).toBe(db);
+});
+
+test('reads the environment at call time, so a swapped one is seen', () => {
+	const first = createMemoryD1().db;
+	const second = createMemoryD1().db;
+	useTestEnvironment({ DB: first });
+	expect(getDb()).toBe(first);
+	useTestEnvironment({ DB: second });
+	expect(getDb()).toBe(second);
 });

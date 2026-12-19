@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
-import type { AuditLog } from '$lib/server/services/reports';
-import { searchFormLayout, withoutComments } from '$lib/test-html';
+import type { AuditLog } from '#lib/server/services/reports.ts';
+import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Page from './+page.svelte';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/reportes/auditoria') } }));

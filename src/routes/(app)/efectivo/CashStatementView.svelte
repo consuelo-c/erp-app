@@ -1,13 +1,13 @@
 <script lang="ts">
-	import Card from '$lib/components/Card.svelte';
-	import { formatShortDay } from '$lib/datetime';
-	import { formatBalance, formatPesos, formatSignedPesos } from '$lib/format';
-	import { STATEMENT_LINE_LABELS } from '$lib/labels';
+	import Card from '#lib/components/Card.svelte';
+	import { formatShortDay } from '#lib/datetime.ts';
+	import { formatBalance, formatPesos, formatSignedPesos } from '#lib/format.ts';
+	import { STATEMENT_LINE_LABELS } from '#lib/labels.ts';
 	import type {
 		CashStatement,
 		StatementAnchor,
 		StatementLine
-	} from '$lib/server/services/cash-handovers';
+	} from '#lib/server/services/cash-handovers.ts';
 
 	interface Props {
 		statement: CashStatement;
@@ -54,9 +54,9 @@
 					<li class="row">
 						<span class="row__text">
 							<span>{row.text}</span>
-							<small class="meta"
-								>{formatShortDay(row.date)}{row.isCorrection ? ' · corrección' : ''}</small
-							>
+							<small class="meta">
+								{formatShortDay(row.date)}{row.isCorrection ? ' · corrección' : ''}
+							</small>
 						</span>
 						<span class="nowrap">{formatSignedPesos(row.amount)}</span>
 					</li>

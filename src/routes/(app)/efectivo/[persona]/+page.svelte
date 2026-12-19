@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import ActionMenu from '$lib/components/ActionMenu.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import CashStatementView from '../CashStatementView.svelte';
 	import { getRecordHref } from '../record-href';
 	import type { PageProps } from './$types';

@@ -1,28 +1,32 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import Textarea from '#lib/components/Textarea.svelte';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
-	import BottomSheet from '$lib/components/BottomSheet.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Card from '$lib/components/Card.svelte';
-	import Chip from '$lib/components/Chip.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Icon from '$lib/components/Icon.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { formatInstantTime, formatShortDay, getInstantDate } from '$lib/datetime';
-	import { INCIDENT_OUTCOME_LABELS } from '$lib/labels';
-	import { rentedLines } from '$lib/orders';
-	import type { Incident, IncidentOutcome } from '$lib/server/services/incidents';
-	import type { OrderDetail } from '$lib/server/services/orders';
-	import type { OrderItem } from '$lib/server/services/priced-documents';
+	import BottomSheet from '#lib/components/BottomSheet.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Card from '#lib/components/Card.svelte';
+	import Chip from '#lib/components/Chip.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { formatInstantTime, formatShortDay, getInstantDate } from '#lib/datetime.ts';
+	import { INCIDENT_OUTCOME_LABELS } from '#lib/labels.ts';
+	import { rentedLines } from '#lib/orders.ts';
+	import type { Incident, IncidentOutcome } from '#lib/server/services/incidents.ts';
+	import type { OrderDetail } from '#lib/server/services/orders.ts';
+	import type { OrderItem } from '#lib/server/services/priced-documents.ts';
 
 	interface Props {
 		order: OrderDetail;

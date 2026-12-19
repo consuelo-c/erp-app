@@ -2,20 +2,24 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import MoneyLines from '$lib/components/MoneyLines.svelte';
-	import MoneyRows from '$lib/components/MoneyRows.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import { formatInstant, formatLongDay, formatShortDay } from '$lib/datetime';
-	import { readTripTime, type TripTime } from '$lib/franja';
-	import { formatBalance, formatPesos } from '$lib/format';
-	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, RETURN_METHOD_LABELS } from '$lib/labels';
-	import { mapsHref } from '$lib/maps';
-	import { discountLabel, isOtherProduct, sortLinesByName } from '$lib/orders';
-	import type { Incident } from '$lib/server/services/incidents';
-	import type { Carrier, OrderDetail } from '$lib/server/services/orders';
-	import { singleReach } from '$lib/whatsapp';
+	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import MoneyLines from '#lib/components/MoneyLines.svelte';
+	import MoneyRows from '#lib/components/MoneyRows.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import { formatInstant, formatLongDay, formatShortDay } from '#lib/datetime.ts';
+	import { readTripTime, type TripTime } from '#lib/franja.ts';
+	import { formatBalance, formatPesos } from '#lib/format.ts';
+	import {
+		DELIVERY_METHOD_LABELS,
+		ORDER_STATUS_LABELS,
+		RETURN_METHOD_LABELS
+	} from '#lib/labels.ts';
+	import { mapsHref } from '#lib/maps.ts';
+	import { discountLabel, isOtherProduct, sortLinesByName } from '#lib/orders.ts';
+	import type { Incident } from '#lib/server/services/incidents.ts';
+	import type { Carrier, OrderDetail } from '#lib/server/services/orders.ts';
+	import { singleReach } from '#lib/whatsapp.ts';
 	import ClientObservations from './ClientObservations.svelte';
 	import IncidentCards from './IncidentCards.svelte';
 	import NoteThread from './NoteThread.svelte';

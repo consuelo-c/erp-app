@@ -1,24 +1,24 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import Textarea from '#lib/components/Textarea.svelte';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import Badge, { INVENTORY_COUNT_STATUS_TONES } from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { createMessageErrors } from '$lib/form-errors.svelte';
-	import { formatInstant } from '$lib/datetime';
-	import { formatInteger } from '$lib/format';
-	import { INVENTORY_COUNT_STATUS_LABELS } from '$lib/labels';
-	import type { ApprovalPreview, InventoryItem } from '$lib/server/services/inventory';
+	import Badge, { INVENTORY_COUNT_STATUS_TONES } from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { createMessageErrors } from '#lib/form-errors.svelte.ts';
+	import { formatInstant } from '#lib/datetime.ts';
+	import { formatInteger } from '#lib/format.ts';
+	import { INVENTORY_COUNT_STATUS_LABELS } from '#lib/labels.ts';
+	import type { ApprovalPreview, InventoryItem } from '#lib/server/services/inventory.ts';
 	import OverlapNotice from '../OverlapNotice.svelte';
 	import type { PageProps } from './$types';
 
@@ -80,7 +80,7 @@
 	}
 
 	async function askToApprove() {
-		const response = await fetch(resolve('/inventario/aprobacion'), {
+		const response = await fetch(resolve('/(app)/inventario/aprobacion'), {
 			method: 'POST',
 			body: JSON.stringify({ id: count.id, edits })
 		});

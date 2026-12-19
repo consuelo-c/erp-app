@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { fade, fly } from 'svelte/transition';
-	import type { MenuEntry } from '$lib/navigation';
+	import type { MenuEntry } from '#lib/navigation.ts';
 	import AccordionMenu from './AccordionMenu.svelte';
 	import Button from './Button.svelte';
 	import Icon from './Icon.svelte';

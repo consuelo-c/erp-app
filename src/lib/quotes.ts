@@ -1,4 +1,4 @@
-import type { DeliveryMethod, ReturnMethod } from '$lib/server/services/orders';
+import type { DeliveryMethod, ReturnMethod } from '#lib/server/services/orders.ts';
 
 export const QUOTE_STATES = ['VALID', 'EXPIRED', 'CONVERTED', 'CANCELLED'] as const;
 

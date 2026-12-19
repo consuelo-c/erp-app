@@ -1,15 +1,19 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import Button from '$lib/components/Button.svelte';
-	import ClockField from '$lib/components/ClockField.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import PunchTile from '$lib/components/PunchTile.svelte';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { formatClockTime, formatDayRange, formatLongDay, toDialTime } from '$lib/datetime';
-	import { PUNCH_LABELS } from '$lib/labels';
-	import type { Punch, TimesheetDay } from '$lib/server/services/timesheets';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import Button from '#lib/components/Button.svelte';
+	import ClockField from '#lib/components/ClockField.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import PunchTile from '#lib/components/PunchTile.svelte';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { formatClockTime, formatDayRange, formatLongDay, toDialTime } from '#lib/datetime.ts';
+	import { PUNCH_LABELS } from '#lib/labels.ts';
+	import type { Punch, TimesheetDay } from '#lib/server/services/timesheets.ts';
+	import type { SubmitFunction } from '$app/forms';
 
 	interface Props {
 		day: TimesheetDay;

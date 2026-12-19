@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import ReceivableForm from '../ReceivableForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -12,7 +12,7 @@
 	const startingOrderId = $derived(data.receivable?.checkedOrderIds[0]);
 	const closeHref = $derived(
 		undefined === startingOrderId
-			? resolve('/pedidos')
+			? resolve('/(app)/pedidos')
 			: resolve('/(app)/pedidos/[id]', { id: String(startingOrderId) })
 	);
 </script>

@@ -1,17 +1,17 @@
-import { error, json } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { forgetRescheduleWarning, readRescheduleWarning } from '$lib/server/reschedule-warning';
-import { listIncidents } from '$lib/server/services/incidents';
-import { getEnvelopeAfterPayment } from '$lib/server/services/payments';
-import { getDespachosAllows, getOrderDetail } from '$lib/server/services/orders';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { forgetRescheduleWarning, readRescheduleWarning } from '#lib/server/reschedule-warning.ts';
+import { listIncidents } from '#lib/server/services/incidents.ts';
+import { getEnvelopeAfterPayment } from '#lib/server/services/payments.ts';
+import { getDespachosAllows, getOrderDetail } from '#lib/server/services/orders.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ cookies, locals, params, platform, url }) => {
+export const GET: RequestHandler = async ({ cookies, locals, params, url }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
-	const db = getDb(platform);
+	const db = getDb();
 	const order = await getOrderDetail(db, params.id, locals.user);
 	if (null === order) {
 		error(404, 'Ese pedido no existe');
@@ -25,5 +25,5 @@ export const GET: RequestHandler = async ({ cookies, locals, params, platform, u
 	);
 	const warning = readRescheduleWarning(cookies);
 	forgetRescheduleWarning(cookies, resolve('/(app)/despachos/[id]', { id: params.id }));
-	return json({ order, incidents, allows, envelope, warning });
+	return Response.json({ order, incidents, allows, envelope, warning });
 };

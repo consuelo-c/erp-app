@@ -1,20 +1,24 @@
 <script lang="ts">
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import Badge from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { formatCivilDate } from '$lib/datetime';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { formatIdNumber, formatPesos } from '$lib/format';
-	import type { ReceivableForm } from '$lib/server/services/receivables';
-	import { singleReach } from '$lib/whatsapp';
+	import Badge from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { formatCivilDate } from '#lib/datetime.ts';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { formatIdNumber, formatPesos } from '#lib/format.ts';
+	import type { ReceivableForm } from '#lib/server/services/receivables.ts';
+	import { singleReach } from '#lib/whatsapp.ts';
 
 	interface Props {
 		receivable: ReceivableForm;

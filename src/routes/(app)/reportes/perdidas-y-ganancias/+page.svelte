@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import Card from '$lib/components/Card.svelte';
-	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatPeriod } from '$lib/datetime';
-	import { formatBalance, formatInteger, formatPesos } from '$lib/format';
-	import type { CashConcept } from '$lib/server/services/cash';
+	import Button from '#lib/components/Button.svelte';
+	import Card from '#lib/components/Card.svelte';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { formatPeriod } from '#lib/datetime.ts';
+	import { formatBalance, formatInteger, formatPesos } from '#lib/format.ts';
+	import type { CashConcept } from '#lib/server/services/cash.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -65,11 +65,11 @@
 			['hasta', report.to],
 			['concepto', concepts.join(',')]
 		]);
-		return `${resolve('/caja')}?${query}`;
+		return `${resolve('/(app)/caja')}?${query}`;
 	}
 
 	const ordersHref = $derived(
-		`${resolve('/pedidos')}?${new URLSearchParams({ desde: report.from, hasta: report.to })}`
+		`${resolve('/(app)/pedidos')}?${new URLSearchParams({ desde: report.from, hasta: report.to })}`
 	);
 </script>
 
@@ -249,7 +249,7 @@
 					{/if}
 					{#if losses.withoutCost > 0}
 						<p class="meta losses__missing">
-							{withoutCostNote} <a href={resolve('/productos')}>Productos</a>.
+							{withoutCostNote} <a href={resolve('/(app)/productos')}>Productos</a>.
 						</p>
 					{/if}
 

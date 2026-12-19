@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import type { Product } from '$lib/server/services/products';
+import type { Product } from '#lib/server/services/products.ts';
 import ProductForm from './ProductForm.svelte';
 
 const product: Product = {

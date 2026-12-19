@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import type { Role } from '$lib/roles';
-import { ORDER_STATUSES, type OrderStatus } from '$lib/server/services/orders';
+import type { Role } from '#lib/roles.ts';
+import { ORDER_STATUSES, type OrderStatus } from '#lib/server/services/orders.ts';
 import {
 	calculateOrderTotals,
 	changesCancellation,

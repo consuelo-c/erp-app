@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { ClientCandidate } from '$lib/server/services/contacts';
+import type { ClientCandidate } from '#lib/server/services/contacts.ts';
 import {
 	addOtherProduct,
 	draftFrom,

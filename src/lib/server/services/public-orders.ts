@@ -1,5 +1,5 @@
-import { addDays, getInstantDate, getTodaysDate } from '$lib/datetime';
-import type { QuoteState, TransportedBy } from '$lib/quotes';
+import { addDays, getInstantDate, getTodaysDate } from '#lib/datetime.ts';
+import type { QuoteState, TransportedBy } from '#lib/quotes.ts';
 import { publicTokenSchema } from '../public-token';
 import { buildMoneyStatement, readMoneyFigures, type MoneyStatement } from './order-money';
 import {

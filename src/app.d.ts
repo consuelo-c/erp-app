@@ -1,14 +1,7 @@
 declare global {
 	namespace App {
-		interface Platform {
-			env: Env;
-			ctx: ExecutionContext;
-			caches: CacheStorage;
-			cf?: IncomingRequestCfProperties;
-		}
-
 		interface Locals {
-			user: import('$lib/server/actor').Actor | null;
+			user: import('#lib/server/actor.ts').Actor | null;
 		}
 	}
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { DEVICE_ZONES, inZone } from '$lib/test-zone';
+import { DEVICE_ZONES, inZone } from '#lib/test-zone.ts';
 import { deriveOvertime, type DayPunches, type OvertimeParameters } from './overtime';
 
 const parameters: OvertimeParameters = {

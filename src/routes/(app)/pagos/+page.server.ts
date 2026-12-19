@@ -1,23 +1,23 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getTodaysDate } from '$lib/datetime';
-import { hasCashTab, POLICIES } from '$lib/roles';
-import { requireRole, type Actor } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { hasCashTab, POLICIES } from '#lib/roles.ts';
+import { requireRole, type Actor } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
 import {
 	editMovement,
 	getMovement,
 	getOffsetOriginal,
 	recordMovement,
 	recordOffset
-} from '$lib/server/services/cash';
-import { getMovementCuadreCheck, listPeopleWithTab } from '$lib/server/services/cash-handovers';
+} from '#lib/server/services/cash.ts';
+import { getMovementCuadreCheck, listPeopleWithTab } from '#lib/server/services/cash-handovers.ts';
 import {
 	getPaymentForm,
 	getPayrollPaymentForm,
 	getReceivablePaymentForm,
 	recordPayment
-} from '$lib/server/services/payments';
+} from '#lib/server/services/payments.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import {
 	getPayrollReturnHref,
@@ -102,10 +102,10 @@ async function loadOriginal(db: D1Database, movement: string | null, user: Actor
 	return offset;
 }
 
-async function loadMovement(platform: App.Platform | undefined, url: URL, user: Actor) {
+async function loadMovement(url: URL, user: Actor) {
 	const mode = movementModeOf(url);
 	requireRole(user, 'editar' === mode ? POLICIES.editsMovements : POLICIES.managesCash);
-	const db = getDb(platform);
+	const db = getDb();
 	const movement = url.searchParams.get('movimiento');
 	const volver = cajaHref(movement);
 	if ('editar' === mode) {
@@ -150,29 +150,26 @@ async function loadOrder(db: D1Database, url: URL, user: Actor) {
 	};
 }
 
-export const load: PageServerLoad = async ({ locals, platform, url }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	requireRole(locals.user, POLICIES.anyLogin);
 	if (isCajaVisit(url)) {
-		return loadMovement(platform, url, locals.user);
+		return loadMovement(url, locals.user);
 	}
 	const liquidacion = url.searchParams.get('liquidacion');
 	if (null !== liquidacion) {
-		return loadPayroll(getDb(platform), liquidacion, locals.user);
+		return loadPayroll(getDb(), liquidacion, locals.user);
 	}
 	const cuenta = url.searchParams.get('cuenta');
 	if (null !== cuenta) {
-		return loadReceivable(getDb(platform), cuenta, locals.user);
+		return loadReceivable(getDb(), cuenta, locals.user);
 	}
-	return loadOrder(getDb(platform), url, locals.user);
+	return loadOrder(getDb(), url, locals.user);
 };
 
-async function saveMovement(
-	{ platform, request, url }: Pick<RequestEvent, 'platform' | 'request' | 'url'>,
-	user: Actor
-) {
+async function saveMovement({ request, url }: Pick<RequestEvent, 'request' | 'url'>, user: Actor) {
 	const mode = movementModeOf(url);
 	requireRole(user, 'editar' === mode ? POLICIES.editsMovements : POLICIES.managesCash);
-	const db = getDb(platform);
+	const db = getDb();
 	const movement = url.searchParams.get('movimiento');
 	const values = Object.fromEntries(await request.formData());
 	let result;
@@ -193,12 +190,12 @@ async function saveMovement(
 type LinkedTarget = { key: 'cuenta' | 'liquidacion'; id: string; volver: string };
 
 async function saveLinked(
-	{ platform, request }: Pick<RequestEvent, 'platform' | 'request'>,
+	{ request }: Pick<RequestEvent, 'request'>,
 	user: Actor,
 	{ key, id, volver }: LinkedTarget
 ) {
 	const values = { ...Object.fromEntries(await request.formData()), [key]: id };
-	const result = await recordPayment(getDb(platform), values, user);
+	const result = await recordPayment(getDb(), values, user);
 	if (!result.ok) {
 		return fail(400, { message: result.message, errors: result.errors });
 	}
@@ -218,10 +215,10 @@ function linkedTargetOf(url: URL): LinkedTarget | null {
 
 export const actions: Actions = {
 	default: async (event) => {
-		const { locals, platform, request, url } = event;
+		const { locals, request, url } = event;
 		requireRole(locals.user, POLICIES.anyLogin);
 		if (isCajaVisit(url)) {
-			return saveMovement({ platform, request, url }, locals.user);
+			return saveMovement({ request, url }, locals.user);
 		}
 		const target = linkedTargetOf(url);
 		if (null !== target) {
@@ -229,7 +226,7 @@ export const actions: Actions = {
 		}
 		const pedido = url.searchParams.get('pedido');
 		const values = { ...Object.fromEntries(await request.formData()), pedido };
-		const result = await recordPayment(getDb(platform), values, locals.user);
+		const result = await recordPayment(getDb(), values, locals.user);
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
 		}

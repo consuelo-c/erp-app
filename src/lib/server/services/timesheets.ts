@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { addDays, dialTimeShape, getTodaysDate, getWeekStart, toClockTime } from '$lib/datetime';
-import { type HourConcept } from '$lib/payroll';
-import { POLICIES } from '$lib/roles';
+import { addDays, dialTimeShape, getTodaysDate, getWeekStart, toClockTime } from '#lib/datetime.ts';
+import { type HourConcept } from '#lib/payroll.ts';
+import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, type SaveResult } from '../result';

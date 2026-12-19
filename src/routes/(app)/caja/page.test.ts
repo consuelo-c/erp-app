@@ -1,9 +1,10 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
-import { movementStatements, recordMovement } from '$lib/server/services/cash';
-import { searchFormLayout, withoutComments } from '$lib/test-html';
+import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { movementStatements, recordMovement } from '#lib/server/services/cash.ts';
+import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import * as route from './+page.server';
 import Page from './+page.svelte';
 
@@ -14,6 +15,7 @@ let db: D1Database;
 
 beforeEach(async () => {
 	({ db } = createFixture());
+	useTestEnvironment({ DB: db });
 	const expense = {
 		direction: 'OUT',
 		description: 'Compra de jabón y desinfectante',
@@ -36,7 +38,6 @@ function eventFor(search: string, user = MANAGER) {
 	return {
 		cookies,
 		locals: { user },
-		platform: { env: { DB: db } },
 		url: new URL(`http://localhost/caja${search}`)
 	};
 }

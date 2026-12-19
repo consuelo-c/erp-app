@@ -1,27 +1,31 @@
 import { fail } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { getHolidays, overrideFrozenHoliday, updateHolidays } from '$lib/server/services/settings';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import {
+	getHolidays,
+	overrideFrozenHoliday,
+	updateHolidays
+} from '#lib/server/services/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.settings);
-	const db = getDb(platform);
+	const db = getDb();
 	return getHolidays(db, locals.user);
 };
 
 export const actions: Actions = {
-	guardar: async ({ locals, platform, request }) => {
+	guardar: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.settings);
-		const db = getDb(platform);
+		const db = getDb();
 		const values = Object.fromEntries(await request.formData());
 		const result = await updateHolidays(db, values, locals.user);
 		return result.ok ? { saved: true } : fail(400, { message: result.message });
 	},
-	modificar: async ({ locals, platform, request }) => {
+	modificar: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.overrideClosedDate);
-		const db = getDb(platform);
+		const db = getDb();
 		const values = Object.fromEntries(await request.formData());
 		const result = await overrideFrozenHoliday(db, values, locals.user);
 		return result.ok

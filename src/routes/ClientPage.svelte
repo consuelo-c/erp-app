@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import WhatsAppButton from '$lib/components/WhatsAppButton.svelte';
+	import WhatsAppButton from '#lib/components/WhatsAppButton.svelte';
 
 	let { whatsAppHref, children }: { whatsAppHref: string; children: Snippet } = $props();
 </script>

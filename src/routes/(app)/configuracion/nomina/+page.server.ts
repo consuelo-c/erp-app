@@ -1,23 +1,23 @@
 import { fail } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { getSystemSettings, updateSystemSettings } from '$lib/server/services/settings';
-import type { SettingModule } from '$lib/settings';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getSystemSettings, updateSystemSettings } from '#lib/server/services/settings.ts';
+import type { SettingModule } from '#lib/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const MODULES: SettingModule[] = ['PAYROLL'];
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.settings);
-	const db = getDb(platform);
+	const db = getDb();
 	return { settings: await getSystemSettings(db, MODULES, locals.user) };
 };
 
 export const actions: Actions = {
-	default: async ({ locals, platform, request }) => {
+	default: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.settings);
-		const db = getDb(platform);
+		const db = getDb();
 		const values = Object.fromEntries(await request.formData());
 		const result = await updateSystemSettings(db, { modules: MODULES, values }, locals.user);
 		return result.ok ? { saved: true } : fail(400, { errors: result.errors, values });

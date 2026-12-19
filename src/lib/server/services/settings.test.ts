@@ -1,11 +1,11 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
-import { toDialTime } from '$lib/datetime';
-import { getSettingInput, type SettingModule } from '$lib/settings';
+import { toDialTime } from '#lib/datetime.ts';
+import { getSettingInput, type SettingModule } from '#lib/settings.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE, payPayroll } from '../db/fixture';
 import { CHECK_FIELDS } from '../../check-fields';
-import type { VacationSeason } from '$lib/vacation-seasons';
+import type { VacationSeason } from '#lib/vacation-seasons.ts';
 import { openWeek, saveDraft } from './payroll';
 import {
 	getBreB,

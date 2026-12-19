@@ -1,16 +1,22 @@
-import type { Handle, RequestEvent } from '@sveltejs/kit';
-import type { Actor } from '$lib/server/actor';
-import { validateSession } from '$lib/server/services/auth';
-import { deleteSessionCookie, SESSION_COOKIE, setSessionCookie } from '$lib/server/session-cookie';
+import type { RequestEvent } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
+import type { Actor } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { validateSession } from '#lib/server/services/auth.ts';
+import {
+	deleteSessionCookie,
+	SESSION_COOKIE,
+	setSessionCookie
+} from '#lib/server/session-cookie.ts';
 
 const CLIENT_ROUTES = new Set(['/', '/mi-pedido/[token]', '/mi-cotizacion/[token]']);
 
 async function resolveUser(event: RequestEvent): Promise<Actor | null> {
 	const token = event.cookies.get(SESSION_COOKIE);
-	if (undefined === token || undefined === event.platform) {
+	if (undefined === token) {
 		return null;
 	}
-	const session = await validateSession(event.platform.env.DB, token);
+	const session = await validateSession(getDb(), token);
 	if (null === session) {
 		deleteSessionCookie(event.cookies);
 		return null;

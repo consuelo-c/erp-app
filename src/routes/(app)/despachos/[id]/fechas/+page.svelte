@@ -3,17 +3,21 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { online } from 'svelte/reactivity/window';
-	import Button from '$lib/components/Button.svelte';
-	import ClockField from '$lib/components/ClockField.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { toDialTime } from '$lib/datetime';
-	import { FRANJA_LABELS, franjaOfTime, readTripTimeKind, type TripTime } from '$lib/franja';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import ClockField from '#lib/components/ClockField.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { toDialTime } from '#lib/datetime.ts';
+	import { FRANJA_LABELS, franjaOfTime, readTripTimeKind, type TripTime } from '#lib/franja.ts';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

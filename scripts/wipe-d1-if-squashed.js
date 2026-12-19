@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const USAGE = 'Usage: node scripts/wipe-d1-if-squashed.js --remote | --local [--yes]';
+const LOCAL_STATE_PATH = '.cloudflare/state';
 const LIST_OBJECTS_SQL =
 	"select type, name from sqlite_master where type in ('table', 'view') and name not glob 'sqlite_*' and name not glob '_cf_*'";
 
@@ -20,8 +21,18 @@ function describeDatabase(database) {
 	return `${database.name} (${database.target.slice(2)})`;
 }
 
-function executeArguments(database, sql) {
-	return ['wrangler', 'd1', 'execute', database.name, database.target, '--command', sql];
+export function executeArguments(database, sql) {
+	const persistence = '--local' === database.target ? ['--persist-to', LOCAL_STATE_PATH] : [];
+	return [
+		'wrangler',
+		'd1',
+		'execute',
+		database.name,
+		database.target,
+		...persistence,
+		'--command',
+		sql
+	];
 }
 
 function executeSql(database, sql) {

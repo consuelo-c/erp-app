@@ -1,19 +1,23 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import type { SubmitFunction } from '@sveltejs/kit';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import type { SubmitFunction } from '$app/forms';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import LatestCuadreNotice from '../LatestCuadreNotice.svelte';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { formatBalance, formatPesos } from '$lib/format';
-	import { parsePesos } from '$lib/payroll';
-	import type { LatestCuadre } from '$lib/latest-cuadre';
-	import type { PersonWithTab, Receiver } from '$lib/server/services/cash-handovers';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { formatBalance, formatPesos } from '#lib/format.ts';
+	import { parsePesos } from '#lib/payroll.ts';
+	import type { LatestCuadre } from '#lib/latest-cuadre.ts';
+	import type { PersonWithTab, Receiver } from '#lib/server/services/cash-handovers.ts';
 
 	interface Props {
 		givers: PersonWithTab[];

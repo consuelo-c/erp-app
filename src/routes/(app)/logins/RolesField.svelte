@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Chip from '$lib/components/Chip.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import { ROLE_LABELS } from '$lib/labels';
+	import Chip from '#lib/components/Chip.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import { ROLE_LABELS } from '#lib/labels.ts';
 
 	let { chosen, error }: { chosen: readonly string[]; error?: string } = $props();
 </script>

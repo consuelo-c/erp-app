@@ -1,4 +1,4 @@
-import { accountingMessage, getLastOpenDay, isInAccounting } from '$lib/receivable-freeze';
+import { accountingMessage, getLastOpenDay, isInAccounting } from '#lib/receivable-freeze.ts';
 import { messageRefusal, type Refusal } from '../result';
 import { readSettings } from './settings';
 

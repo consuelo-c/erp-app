@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { DEVICE_ZONES, inZone } from '$lib/test-zone';
+import { DEVICE_ZONES, inZone } from '#lib/test-zone.ts';
 import {
 	addDays,
 	formatInstantTime,

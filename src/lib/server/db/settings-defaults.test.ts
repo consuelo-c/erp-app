@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
-import { SETTINGS, type SettingKey } from '$lib/settings';
+import { SETTINGS, type SettingKey } from '#lib/settings.ts';
 import { createMemoryD1 } from './memory-d1';
 
 const defaults = readFileSync('scripts/settings-defaults.sql', 'utf8');

@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
-import type { ContactPage } from '$lib/server/services/contacts';
-import { searchFormLayout, withoutComments } from '$lib/test-html';
+import type { ContactPage } from '#lib/server/services/contacts.ts';
+import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Page from './+page.svelte';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/contactos') } }));

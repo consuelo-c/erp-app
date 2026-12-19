@@ -1,9 +1,13 @@
-import { formatCivilDate } from '$lib/datetime';
-import { readTripTime, type TripTime } from '$lib/franja';
-import { formatInteger, formatPesos } from '$lib/format';
-import { DELIVERY_METHOD_LABELS, RETURN_METHOD_LABELS, TRANSPORTED_BY_LABELS } from '$lib/labels';
-import { formatPhone } from '$lib/phone';
-import { formatWhatsapp } from '$lib/whatsapp';
+import { formatCivilDate } from '#lib/datetime.ts';
+import { readTripTime, type TripTime } from '#lib/franja.ts';
+import { formatInteger, formatPesos } from '#lib/format.ts';
+import {
+	DELIVERY_METHOD_LABELS,
+	RETURN_METHOD_LABELS,
+	TRANSPORTED_BY_LABELS
+} from '#lib/labels.ts';
+import { formatPhone } from '#lib/phone.ts';
+import { formatWhatsapp } from '#lib/whatsapp.ts';
 import type {
 	Carrier,
 	DeliveryAttributes,
@@ -11,7 +15,7 @@ import type {
 	PickupAttributes
 } from './services/orders';
 import type { ClientAttributes, DiscountAttributes, OrderItem } from './services/priced-documents';
-import type { TransportedBy } from '$lib/quotes';
+import type { TransportedBy } from '#lib/quotes.ts';
 import type { QuoteAttributes, QuoteEditedFields } from './services/quotes';
 
 export type OrderChange = { label: string; change: string };

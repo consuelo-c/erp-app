@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { getTodaysDate } from '$lib/datetime';
+import { getTodaysDate } from '#lib/datetime.ts';
 import {
 	FEE_SOURCES,
 	ORDER_PAYMENT_CONCEPTS,
 	RETAINED_FROM_DEPOSIT,
 	type OrderPaymentConcept
-} from '$lib/orders';
+} from '#lib/orders.ts';
 import {
 	checkPosted,
 	type PostRefusal,
@@ -17,10 +17,10 @@ import {
 	type ModeOffer,
 	type PaymentOffer,
 	type PayrollPaymentOffer
-} from '$lib/payment-offer';
-import { parsePesos } from '$lib/payroll';
-import type { LatestCuadre } from '$lib/latest-cuadre';
-import { hasCashTab, POLICIES, type Role } from '$lib/roles';
+} from '#lib/payment-offer.ts';
+import { parsePesos } from '#lib/payroll.ts';
+import type { LatestCuadre } from '#lib/latest-cuadre.ts';
+import { hasCashTab, POLICIES, type Role } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { PAYMENT_METHODS, recordLinkedMovement, type LinkedMovement } from './cash';

@@ -1,38 +1,44 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
 	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import ActionMenu from '$lib/components/ActionMenu.svelte';
-	import Badge from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import WeekPicker from '$lib/components/WeekPicker.svelte';
-	import { addDays, formatLongDay, formatShortDay, getWeekStart } from '$lib/datetime';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import Badge from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import WeekPicker from '#lib/components/WeekPicker.svelte';
+	import { addDays, formatLongDay, formatShortDay, getWeekStart } from '#lib/datetime.ts';
 	import {
 		createFormErrors,
 		createMessageErrors,
 		provideFormErrors,
 		withBannerScroll
-	} from '$lib/form-errors.svelte';
-	import { formatInteger, formatPesos } from '$lib/format';
-	import { DEDUCTION_LABELS, EARNING_LABELS, PAYROLL_STATUS_LABELS } from '$lib/labels';
+	} from '#lib/form-errors.svelte.ts';
+	import { formatInteger, formatPesos } from '#lib/format.ts';
+	import { DEDUCTION_LABELS, EARNING_LABELS, PAYROLL_STATUS_LABELS } from '#lib/labels.ts';
 	import {
 		calculateSettlement,
 		parsePesos,
 		parseQuantity,
 		roundToMinute,
 		type SettlementInput
-	} from '$lib/payroll';
-	import type { DeductionRow, Draft, EarningRow, PayrollWeek } from '$lib/server/services/payroll';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	} from '#lib/payroll.ts';
+	import type {
+		DeductionRow,
+		Draft,
+		EarningRow,
+		PayrollWeek
+	} from '#lib/server/services/payroll.ts';
+	import type { SubmitFunction } from '$app/forms';
 	import NoteThread from '../NoteThread.svelte';
 	import PaidSettlement from './PaidSettlement.svelte';
 	import type { ActionData } from './nueva/$types';
@@ -41,7 +47,7 @@
 		data,
 		form
 	}: {
-		data: { today: string; week: PayrollWeek; isPaymentRegistered?: boolean };
+		data: { today: string; week: PayrollWeek; employeeId: string; isPaymentRegistered?: boolean };
 		form: ActionData;
 	} = $props();
 
@@ -96,8 +102,16 @@
 	}
 
 	function weekHref(periodStart: string): string {
-		const employee: Record<string, string> = draft ? { empleado: String(draft.employeeId) } : {};
-		return `${resolve('/(app)/nomina/nueva')}?${new URLSearchParams({ semana: periodStart, ...employee })}`;
+		return resolve('/(app)/nomina/nueva/[empleado]/[semana]', {
+			empleado: data.employeeId,
+			semana: periodStart
+		});
+	}
+
+	async function choose(empleado: string): Promise<void> {
+		await goto(
+			resolve('/(app)/nomina/nueva/[empleado]/[semana]', { empleado, semana: week.periodStart })
+		);
 	}
 
 	function receiptHref(runId: number): string {
@@ -197,22 +211,19 @@
 	<UnsavedChangesGuard form="settlement" />
 
 	{#if draft}
-		<form class="payroll__selector" method="GET" novalidate action={resolve('/(app)/nomina/nueva')}>
-			<input type="hidden" name="semana" value={week.periodStart} />
+		<div class="payroll__selector">
 			<Field label="Empleado" id="empleado">
 				<Select
 					id="empleado"
-					name="empleado"
 					value={String(draft.employeeId)}
-					onchange={(event) => event.currentTarget.form?.requestSubmit()}
+					onchange={(event) => choose(event.currentTarget.value)}
 				>
 					{#each week.employees as employee (employee.id)}
 						<option value={String(employee.id)}>{employee.fullName} — {employee.position}</option>
 					{/each}
 				</Select>
 			</Field>
-			<noscript><Button type="submit" variant="secondary" size="sm" inline>Ver</Button></noscript>
-		</form>
+		</div>
 	{/if}
 
 	<WeekPicker

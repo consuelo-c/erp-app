@@ -1,10 +1,11 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '$lib/server/db/fixture';
-import { recordCount } from '$lib/server/services/cash-handovers';
-import { getMovement, recordMovement, recordOffset } from '$lib/server/services/cash';
-import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
+import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { recordCount } from '#lib/server/services/cash-handovers.ts';
+import { getMovement, recordMovement, recordOffset } from '#lib/server/services/cash.ts';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -15,6 +16,7 @@ beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date('2026-11-21T03:00:00Z'));
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 	const expense = {
 		direction: 'OUT',
@@ -35,7 +37,6 @@ function eventFor(fields: Record<string, string> = {}, { user = MANAGER, id = '1
 	const url = new URL(`http://localhost/pagos?modo=editar&movimiento=${id}`);
 	return {
 		locals: { user },
-		platform: { env: { DB: db } },
 		url,
 		request: new Request(url, { method: 'POST', body: new URLSearchParams(fields) })
 	};

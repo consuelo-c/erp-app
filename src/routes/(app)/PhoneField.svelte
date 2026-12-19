@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { formatPhone, normalizePhone } from '$lib/phone';
-	import type { ContactMatch } from '$lib/server/services/contacts';
+	import { formatPhone, normalizePhone } from '#lib/phone.ts';
+	import type { ContactMatch } from '#lib/server/services/contacts.ts';
 	import ContactField from './ContactField.svelte';
 
 	interface Props {

@@ -1,11 +1,12 @@
 import { isRedirect } from '@sveltejs/kit';
-import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
+import { BANNER_FIRST, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { render } from 'svelte/server';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import type { Actor } from '$lib/server/actor';
-import { ADMIN, createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
-import { getContact, updateContact } from '$lib/server/services/contacts';
-import { reportIncident } from '$lib/server/services/incidents';
+import type { Actor } from '#lib/server/actor.ts';
+import { ADMIN, createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { getContact, updateContact } from '#lib/server/services/contacts.ts';
+import { reportIncident } from '#lib/server/services/incidents.ts';
 import {
 	cancelOrder,
 	correctOrderStatus,
@@ -13,7 +14,7 @@ import {
 	getOrderDetail,
 	getOrderTimeline,
 	updateOrder
-} from '$lib/server/services/orders';
+} from '#lib/server/services/orders.ts';
 import OrderTimeline from '../OrderTimeline.svelte';
 import {
 	actions as quoteEditActions,
@@ -49,6 +50,7 @@ let orderInput: Record<string, unknown>;
 
 beforeEach(async () => {
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 	LUZ_MARINA = await fixture.contact({ full_name: 'Luz Marina Restrepo', phone: '310 442 8890' });
 	const product = await fixture.product({ name: 'Silla Tiffany dorada', rental_price: '2500' });
@@ -93,7 +95,6 @@ async function detailWith(
 	const event = {
 		locals: { user },
 		params: { id: String(id) },
-		platform: { env: { DB: db } },
 		url: state.page.url
 	};
 	const data = await load(event as never);
@@ -117,7 +118,7 @@ function postOf(order: object, url = 'http://localhost/'): object {
 	formData.set('order', JSON.stringify(order));
 	formData.set('force', '1');
 	const request = new Request(url, { method: 'POST', body: formData });
-	return { locals: { user: SALES }, platform: { env: { DB: db } }, request, url: new URL(url) };
+	return { locals: { user: SALES }, request, url: new URL(url) };
 }
 
 test('a new order’s detail shows the green notice and under it the blue one', async () => {
@@ -308,8 +309,7 @@ test('a completed pedido offers «Editar» to Gerente, whose edit opens and save
 	expect(withoutComments(await detailAt(id, '', SALES))).not.toContain(editHref);
 	const editEvent = (user: Actor) => ({
 		locals: { user },
-		params: { id: String(id) },
-		platform: { env: { DB: db } }
+		params: { id: String(id) }
 	});
 	expect(await locationAfter(() => loadEdit(editEvent(SALES) as never))).toBe(`/pedidos/${id}`);
 	expect(await loadEdit(editEvent(MANAGER) as never)).toMatchObject({ order: { id } });
@@ -348,7 +348,6 @@ async function rendered({ page, load }: Route, params: object, url = 'http://loc
 	const event = {
 		locals: { user: SALES },
 		params,
-		platform: { env: { DB: db } },
 		url: new URL(url)
 	};
 	const data = await (load as (event: never) => Promise<unknown>)(event as never);
@@ -400,7 +399,7 @@ test('a Vetado client warns under «Cliente» when a quote loads, edited or conv
 	const formData = new FormData();
 	formData.set('quote', JSON.stringify(quoteInput()));
 	const request = new Request('http://localhost/', { method: 'POST', body: formData });
-	const post = { locals: { user: SALES }, platform: { env: { DB: db } }, request };
+	const post = { locals: { user: SALES }, request };
 	const saved = () => quoteEditActions.default({ ...post, params: { id: String(quote) } } as never);
 	expect(await locationAfter(saved)).toBe(`/cotizaciones/${quote}?guardado`);
 });
@@ -410,7 +409,6 @@ function postToDetail(action: 'agregarNota' | 'cambiarNota', id: number, fields:
 	const event = {
 		locals: { user: SALES },
 		params: { id: String(id) },
-		platform: { env: { DB: db } },
 		request: new Request('http://localhost', { method: 'POST', body })
 	};
 	return detailActions[action](event as never);
@@ -580,7 +578,6 @@ test("a reader who doesn't open Caja reads each payment as plain text", async ()
 	const event = {
 		locals: { user: SALES },
 		params: { id: String(id) },
-		platform: { env: { DB: db } },
 		url: new URL('http://localhost/')
 	};
 	const data = await load(event as never);
@@ -843,7 +840,6 @@ test('the «Corregir estado» action corrects, and refuses with the select outli
 		detailActions.corregir({
 			locals: { user },
 			params: { id: String(id) },
-			platform: { env: { DB: db } },
 			request: new Request('http://localhost', {
 				method: 'POST',
 				body: new URLSearchParams(fields)

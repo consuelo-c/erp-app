@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import ContactForm from '../ContactForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -15,7 +15,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Nuevo contacto" backHref={resolve('/contactos')} />
+		<ScreenHeader title="Nuevo contacto" backHref={resolve('/(app)/contactos')} />
 	{/snippet}
 
 	<ContactForm

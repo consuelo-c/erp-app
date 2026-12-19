@@ -1,6 +1,6 @@
 <script lang="ts">
-	import Notice from '$lib/components/Notice.svelte';
-	import { latestCuadreWarning, type LatestCuadre } from '$lib/latest-cuadre';
+	import Notice from '#lib/components/Notice.svelte';
+	import { latestCuadreWarning, type LatestCuadre } from '#lib/latest-cuadre.ts';
 
 	type Props = {
 		line: LatestCuadre | null;

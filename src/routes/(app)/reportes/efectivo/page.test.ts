@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
-import type { HandoverList } from '$lib/server/services/cash-handovers';
-import { searchFormLayout, withoutComments } from '$lib/test-html';
+import type { HandoverList } from '#lib/server/services/cash-handovers.ts';
+import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Page from './+page.svelte';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/reportes/efectivo') } }));

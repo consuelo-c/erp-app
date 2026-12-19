@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Field from '$lib/components/Field.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import { formatPesos } from '$lib/format';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import { formatPesos } from '#lib/format.ts';
 
 	interface Props {
 		discountPercent: string;

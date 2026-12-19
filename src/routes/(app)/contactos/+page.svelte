@@ -1,18 +1,18 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Badge from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
-	import NotesMark from '$lib/components/NotesMark.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ListAction from '$lib/components/ListAction.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import { BANNED, contactBadges, EMPLOYEE_FILTER, noMatchText } from '$lib/contact-labels';
+	import Badge from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import NotesMark from '#lib/components/NotesMark.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ListAction from '#lib/components/ListAction.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import { BANNED, contactBadges, EMPLOYEE_FILTER, noMatchText } from '#lib/contact-labels.ts';
 	import ReachLines from '../ReachLines.svelte';
 	import type { PageProps } from './$types';
 
@@ -49,7 +49,7 @@
 	{#snippet header()}
 		<ScreenHeader title="Contactos">
 			{#snippet actions()}
-				<ListAction label="Nuevo contacto" href={resolve('/contactos/nuevo')} />
+				<ListAction label="Nuevo contacto" href={resolve('/(app)/contactos/nuevo')} />
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}
@@ -86,7 +86,9 @@
 		{#if 0 === data.contacts.length}
 			<div class="none">
 				<p class="meta">{noneText}</p>
-				<Button href="{resolve('/contactos')}?limpiar" variant="secondary" inline>Ver todos</Button>
+				<Button href="{resolve('/(app)/contactos')}?limpiar" variant="secondary" inline>
+					Ver todos
+				</Button>
 			</div>
 		{:else}
 			<ul class="contacts">

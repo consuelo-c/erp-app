@@ -2,20 +2,24 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import { online } from 'svelte/reactivity/window';
-	import Button from '$lib/components/Button.svelte';
-	import Chip from '$lib/components/Chip.svelte';
-	import Choice from '$lib/components/Choice.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { formatBalance } from '$lib/format';
-	import { PAYMENT_MODE_LABELS } from '$lib/labels';
-	import { summarizeMoney } from '$lib/orders';
-	import type { OfferedMode } from '$lib/payment-offer';
+	import Button from '#lib/components/Button.svelte';
+	import Chip from '#lib/components/Chip.svelte';
+	import Choice from '#lib/components/Choice.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { formatBalance } from '#lib/format.ts';
+	import { PAYMENT_MODE_LABELS } from '#lib/labels.ts';
+	import { summarizeMoney } from '#lib/orders.ts';
+	import type { OfferedMode } from '#lib/payment-offer.ts';
 	import PaymentFields from './PaymentFields.svelte';
 	import type { PageData, ActionData } from './$types';
 

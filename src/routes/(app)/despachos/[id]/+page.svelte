@@ -1,27 +1,27 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import Textarea from '#lib/components/Textarea.svelte';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { online } from 'svelte/reactivity/window';
-	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatInstantTime } from '$lib/datetime';
-	import { createMessageErrors } from '$lib/form-errors.svelte';
-	import { allowedAction, OFFLINE_REASON } from '$lib/allows';
-	import { ORDER_STATUS_LABELS } from '$lib/labels';
-	import { lineMark, loadChecklist, saveChecklist } from '$lib/offline';
-	import { nextOperationalStatus } from '$lib/orders';
-	import { holdsAnyRole, POLICIES } from '$lib/roles';
-	import type { OrderDetail as OrderDetailData } from '$lib/server/services/orders';
+	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { formatInstantTime } from '#lib/datetime.ts';
+	import { createMessageErrors } from '#lib/form-errors.svelte.ts';
+	import { allowedAction, OFFLINE_REASON } from '#lib/allows.ts';
+	import { ORDER_STATUS_LABELS } from '#lib/labels.ts';
+	import { lineMark, loadChecklist, saveChecklist } from '#lib/offline.ts';
+	import { nextOperationalStatus } from '#lib/orders.ts';
+	import { holdsAnyRole, POLICIES } from '#lib/roles.ts';
+	import type { OrderDetail as OrderDetailData } from '#lib/server/services/orders.ts';
 	import OrderDetail from '../../OrderDetail.svelte';
 	import type { PageProps } from './$types';
 
@@ -144,7 +144,7 @@
 		const kept = [...page.url.searchParams].filter(([name]) => 'pago' !== name);
 		return 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
 	});
-	const backHref = $derived(`${resolve('/despachos')}${originSearch}`);
+	const backHref = $derived(`${resolve('/(app)/despachos')}${originSearch}`);
 
 	function paymentHref(): string {
 		const volver = keepOrigin(resolve('/(app)/despachos/[id]', { id }));

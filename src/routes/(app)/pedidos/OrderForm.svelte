@@ -1,18 +1,18 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import HelpCallout from '$lib/components/HelpCallout.svelte';
-	import IconButton from '$lib/components/IconButton.svelte';
-	import Input from '$lib/components/Input.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import HelpCallout from '#lib/components/HelpCallout.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import {
 		FRANJA_LABELS,
 		FRANJAS,
@@ -21,26 +21,30 @@
 		readTripTime,
 		readTripTimeKind,
 		type Franja
-	} from '$lib/franja';
-	import { addDays, formatDayRange, formatLongDay, formatShortDay } from '$lib/datetime';
-	import { createFormErrors, provideFormErrors, withBannerScroll } from '$lib/form-errors.svelte';
-	import { mapsHref } from '$lib/maps';
-	import { formatPesos, formatReceiptNumber, formatSignedPesos } from '$lib/format';
+	} from '#lib/franja.ts';
+	import { addDays, formatDayRange, formatLongDay, formatShortDay } from '#lib/datetime.ts';
+	import {
+		createFormErrors,
+		provideFormErrors,
+		withBannerScroll
+	} from '#lib/form-errors.svelte.ts';
+	import { mapsHref } from '#lib/maps.ts';
+	import { formatPesos, formatReceiptNumber, formatSignedPesos } from '#lib/format.ts';
 	import {
 		CASH_CONCEPT_LABELS,
 		DELIVERY_METHOD_LABELS,
 		PAYMENT_METHOD_LABELS,
 		RETURN_METHOD_LABELS
-	} from '$lib/labels';
+	} from '#lib/labels.ts';
 	import {
 		clientLockedMessage,
 		findEventDateWarnings,
 		followEventDate,
 		rentedLines
-	} from '$lib/orders';
-	import { describeConversionGaps, type OrderMethods } from '$lib/quotes';
-	import { parsePesos, parseQuantity } from '$lib/payroll';
-	import { formatPhone } from '$lib/phone';
+	} from '#lib/orders.ts';
+	import { describeConversionGaps, type OrderMethods } from '#lib/quotes.ts';
+	import { parsePesos, parseQuantity } from '#lib/payroll.ts';
+	import { formatPhone } from '#lib/phone.ts';
 	import {
 		draftFrom,
 		draftTotals,
@@ -51,8 +55,8 @@
 		whatsappOf,
 		type PickedClient,
 		type PricedDraft
-	} from '$lib/priced-draft';
-	import { formatNameAndReach } from '$lib/whatsapp';
+	} from '#lib/priced-draft.ts';
+	import { formatNameAndReach } from '#lib/whatsapp.ts';
 	import type {
 		DeliveryMethod,
 		OrderDetail,
@@ -61,13 +65,13 @@
 		ReturnMethod,
 		Billing,
 		Shortage
-	} from '$lib/server/services/orders';
-	import type { QuoteConversion } from '$lib/server/services/quotes';
-	import { accountingMessage } from '$lib/receivable-freeze';
+	} from '#lib/server/services/orders.ts';
+	import type { QuoteConversion } from '#lib/server/services/quotes.ts';
+	import { accountingMessage } from '#lib/receivable-freeze.ts';
 	import NameField from '../NameField.svelte';
 	import PhoneField from '../PhoneField.svelte';
 	import WhatsappField from '../WhatsappField.svelte';
-	import { eventDateSeasonCheck, tripSeasonWarnings } from '$lib/vacation-seasons';
+	import { eventDateSeasonCheck, tripSeasonWarnings } from '#lib/vacation-seasons.ts';
 	import ClientSearch from './ClientSearch.svelte';
 	import OrderLines from './OrderLines.svelte';
 	import OrderTotals from './OrderTotals.svelte';
@@ -401,7 +405,7 @@
 		checkedQuery = query;
 		clearTimeout(scheduleTimer);
 		scheduleTimer = setTimeout(async () => {
-			const response = await fetch(`${resolve('/pedidos/disponibilidad')}?${query}`);
+			const response = await fetch(`${resolve('/(app)/pedidos/disponibilidad')}?${query}`);
 			if (response.ok && query === checkedQuery) {
 				schedule = await response.json();
 			}

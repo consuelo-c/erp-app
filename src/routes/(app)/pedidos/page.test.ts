@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import { searchFormLayout } from '$lib/test-html';
-import type { OrderPage, OrderSummary } from '$lib/server/services/orders';
+import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
+import type { OrderPage, OrderSummary } from '#lib/server/services/orders.ts';
 import Page from './+page.svelte';
 
 const order: OrderSummary = {
@@ -22,7 +22,7 @@ const NO_FILTERS: OrderPage['filters'] = { page: 1 };
 
 function listOf(orders: OrderSummary[], filters: OrderPage['filters']): string {
 	const data = { orders, total: orders.length, pageCount: 1, filters };
-	return render(Page, { props: { data } as never }).body.replaceAll(/<!--[^>]*-->/g, '');
+	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
 const ACTION =

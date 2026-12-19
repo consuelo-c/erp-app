@@ -1,20 +1,20 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { readPostedJson } from '$lib/server/posted-json';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { readPostedJson } from '#lib/server/posted-json.ts';
 import {
 	getSuggestedProducts,
 	getUnitsOnRent,
 	listCountableProducts,
 	submitCount
-} from '$lib/server/services/inventory';
+} from '#lib/server/services/inventory.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.inventoryCount);
-	const db = getDb(platform);
+	const db = getDb();
 	const [suggested, products, onRent] = await Promise.all([
 		getSuggestedProducts(db, locals.user),
 		listCountableProducts(db, locals.user),
@@ -28,9 +28,9 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 };
 
 export const actions: Actions = {
-	enviar: async ({ locals, platform, request }) => {
+	enviar: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.inventoryCount);
-		const db = getDb(platform);
+		const db = getDb();
 		const items = readPostedJson(await request.formData(), 'items');
 		const result = await submitCount(db, { items }, locals.user);
 		if (!result.ok) {

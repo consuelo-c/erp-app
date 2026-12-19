@@ -1,6 +1,6 @@
 import { isHttpError } from '@sveltejs/kit';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import type { Role } from '$lib/roles';
+import type { Role } from '#lib/roles.ts';
 import type { Actor } from '../actor';
 import { actorWith, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { countStatements } from '../db/memory-d1';

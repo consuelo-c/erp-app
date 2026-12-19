@@ -4,11 +4,11 @@
 	"version": "0.0.1",
 	"type": "module",
 	"scripts": {
-		"dev": "vite dev",
-		"build": "wrangler types --env-file .env.example && vite build",
-		"preview": "wrangler dev .svelte-kit/cloudflare/_worker.js --port 4173",
+		"dev": "set -a && . ./.dev.vars && set +a && vite dev",
+		"build": "vite build",
+		"preview": "set -a && . ./.dev.vars && set +a && vite preview",
 		"prepare": "husky",
-		"typecheck": "wrangler types --env-file .env.example && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p src/service-worker/tsconfig.json --noEmit",
 		"lint": "run-p lint:*",
 		"lint:js": "eslint .",
 		"lint:css": "stylelint \"src/**/*.{css,svelte}\" --allow-empty-input",
@@ -18,8 +18,8 @@
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"db:generate": "drizzle-kit generate",
-		"db:reset": "rm -rf .wrangler/state/v3/d1 && wrangler d1 migrations apply consueloc-erp-db --local && npm run db:seed",
-		"db:seed": "wrangler d1 execute consueloc-erp-db --local --file scripts/settings-defaults.sql && wrangler d1 execute consueloc-erp-db --local --file scripts/catalog.sql && wrangler d1 execute consueloc-erp-db --local --file scripts/sample-data.sql",
+		"db:reset": "rm -rf .cloudflare/state/v3/d1 && wrangler d1 migrations apply consueloc-erp-db --local --persist-to .cloudflare/state && npm run db:seed",
+		"db:seed": "wrangler d1 execute consueloc-erp-db --local --persist-to .cloudflare/state --file scripts/settings-defaults.sql && wrangler d1 execute consueloc-erp-db --local --persist-to .cloudflare/state --file scripts/catalog.sql && wrangler d1 execute consueloc-erp-db --local --persist-to .cloudflare/state --file scripts/sample-data.sql",
 		"db:export": "wrangler d1 export consueloc-erp-db --remote --output db-export.sql",
 		"env:create": "wrangler d1 create consueloc-erp-db && wrangler r2 bucket create consueloc-erp-arch",
 		"verify": "lint-staged --diff=origin/main...HEAD --fail-on-changes"
@@ -28,10 +28,11 @@
 		"@commitlint/cli": "^21.3.0",
 		"@commitlint/config-conventional": "^21.2.3",
 		"@eslint/js": "^10.0.1",
-		"@sveltejs/adapter-cloudflare": "^7.2.8",
-		"@sveltejs/kit": "^2.70.4",
+		"@sveltejs/adapter-cloudflare": "^10.0.1",
+		"@sveltejs/kit": "^3.5.3",
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@types/node": "^24",
+		"cf": "^1.1.0",
 		"drizzle-kit": "^0.31.10",
 		"drizzle-orm": "^0.45.4",
 		"eslint": "^10.17.0",
@@ -59,5 +60,8 @@
 		"vitest": "^5.1.2",
 		"wrangler": "^4.173.1",
 		"zod": "^4.6.7"
+	},
+	"imports": {
+		"#lib/*": "./src/lib/*"
 	}
 }

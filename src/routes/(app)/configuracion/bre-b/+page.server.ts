@@ -1,13 +1,13 @@
 import { fail } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { getBreB, updateBreB } from '$lib/server/services/settings';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getBreB, updateBreB } from '#lib/server/services/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.settings);
-	return { breB: await getBreB(getDb(platform), locals.user) };
+	return { breB: await getBreB(getDb(), locals.user) };
 };
 
 async function toDataUrl(file: File): Promise<string> {
@@ -16,9 +16,9 @@ async function toDataUrl(file: File): Promise<string> {
 }
 
 export const actions: Actions = {
-	default: async ({ locals, platform, request }) => {
+	default: async ({ locals, request }) => {
 		requireRole(locals.user, POLICIES.settings);
-		const db = getDb(platform);
+		const db = getDb();
 		const form = await request.formData();
 		const key = String(form.get('key') ?? '');
 		const file = form.get('qr');

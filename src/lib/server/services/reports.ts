@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { resolve } from '$app/paths';
-import { addDays, getDayStartInstant, getMonthRange, getTodaysDate } from '$lib/datetime';
-import { fold } from '$lib/format';
-import { isOtherProduct } from '$lib/orders';
-import { POLICIES } from '$lib/roles';
+import { addDays, getDayStartInstant, getMonthRange, getTodaysDate } from '#lib/datetime.ts';
+import { fold } from '#lib/format.ts';
+import { isOtherProduct } from '#lib/orders.ts';
+import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { eventFieldsSchema } from '../audit';
 import { getThisWeek, optional, paginate, type Clause } from '../query';

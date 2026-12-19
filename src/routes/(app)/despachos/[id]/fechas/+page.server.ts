@@ -1,22 +1,22 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { typedClockTime } from '$lib/datetime';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { rememberRescheduleWarning } from '$lib/server/reschedule-warning';
+import { typedClockTime } from '#lib/datetime.ts';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { rememberRescheduleWarning } from '#lib/server/reschedule-warning.ts';
 import {
 	getDespachosAllows,
 	getOrderDetail,
 	reschedulableTrips,
 	rescheduleTrips
-} from '$lib/server/services/orders';
+} from '#lib/server/services/orders.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
 	requireRole(locals.user, POLICIES.reschedulesTrips);
 	const actor = locals.user;
-	const order = await getOrderDetail(getDb(platform), params.id, actor);
+	const order = await getOrderDetail(getDb(), params.id, actor);
 	if (null === order) {
 		error(404, 'Ese pedido no existe');
 	}
@@ -42,7 +42,7 @@ function postedTrip(formData: Posted, kind: 'delivery' | 'pickup') {
 }
 
 export const actions: Actions = {
-	default: async ({ cookies, locals, params, platform, request, url }) => {
+	default: async ({ cookies, locals, params, request, url }) => {
 		requireRole(locals.user, POLICIES.reschedulesTrips);
 		const formData = await request.formData();
 		const input = {
@@ -50,7 +50,7 @@ export const actions: Actions = {
 			...postedTrip(formData, 'delivery'),
 			...postedTrip(formData, 'pickup')
 		};
-		const result = await rescheduleTrips(getDb(platform), input, locals.user);
+		const result = await rescheduleTrips(getDb(), input, locals.user);
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
 		}

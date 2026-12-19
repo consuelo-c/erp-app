@@ -1,6 +1,6 @@
 import { isRedirect, type Cookies } from '@sveltejs/kit';
 import { expect, test } from 'vitest';
-import { getTodaysDate } from '$lib/datetime';
+import { getTodaysDate } from '#lib/datetime.ts';
 import { forgetFilters, rememberDispatchDay, rememberFilters } from './list-filters';
 
 function jar(): Cookies {

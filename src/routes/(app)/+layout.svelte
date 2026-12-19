@@ -2,10 +2,10 @@
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { MediaQuery } from 'svelte/reactivity';
-	import BottomNav from '$lib/components/BottomNav.svelte';
-	import Drawer from '$lib/components/Drawer.svelte';
-	import Sidebar from '$lib/components/Sidebar.svelte';
-	import { findCurrentHref, getBarSlots, getMenu } from '$lib/navigation';
+	import BottomNav from '#lib/components/BottomNav.svelte';
+	import Drawer from '#lib/components/Drawer.svelte';
+	import Sidebar from '#lib/components/Sidebar.svelte';
+	import { findCurrentHref, getBarSlots, getMenu } from '#lib/navigation.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();

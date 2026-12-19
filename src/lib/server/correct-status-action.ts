@@ -5,12 +5,11 @@ import { correctOrderStatus } from './services/orders';
 export async function correctStatusAction({
 	locals,
 	params,
-	platform,
 	request
-}: Pick<RequestEvent<{ id: string }>, 'locals' | 'params' | 'platform' | 'request'>) {
+}: Pick<RequestEvent<{ id: string }>, 'locals' | 'params' | 'request'>) {
 	const { status, reason, productsLeft } = Object.fromEntries(await request.formData());
 	const result = await correctOrderStatus(
-		getDb(platform),
+		getDb(),
 		{ id: params.id, status, reason, productsLeft },
 		locals.user
 	);

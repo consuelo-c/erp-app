@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { calculateOrderTotals, isOtherProduct, type PricedLine } from '$lib/orders';
+import { calculateOrderTotals, isOtherProduct, type PricedLine } from '#lib/orders.ts';
 import type { Actor } from '../actor';
 import { auditedInsert, auditedUpdate, eventFieldsSchema, type Row } from '../audit';
 import { createPublicToken, publicTokenSchema } from '../public-token';
@@ -13,7 +13,7 @@ import {
 	whatsappSchema,
 	type NewClient
 } from './contacts';
-import { INVALID_WHATSAPP } from '$lib/whatsapp';
+import { INVALID_WHATSAPP } from '#lib/whatsapp.ts';
 
 const pesosSchema = z.number().int().min(0);
 const textSchema = z.string().min(1);

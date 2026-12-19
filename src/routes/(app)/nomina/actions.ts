@@ -1,15 +1,15 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { addNoteAction, changeNoteAction } from '$lib/server/note-actions';
-import { getDb } from '$lib/server/platform';
-import { annulPayment, openWeek, saveDraft } from '$lib/server/services/payroll';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { addNoteAction, changeNoteAction } from '#lib/server/note-actions.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { annulPayment, openWeek, saveDraft } from '#lib/server/services/payroll.ts';
 import type { Actions } from '@sveltejs/kit';
 
-const save: Actions[string] = async ({ locals, platform, request }) => {
+const save: Actions[string] = async ({ locals, request }) => {
 	requireRole(locals.user, POLICIES.payroll);
-	const db = getDb(platform);
+	const db = getDb();
 	const values = Object.fromEntries(await request.formData());
 	const result = await saveDraft(db, values, locals.user);
 	if (!result.ok) {
@@ -27,10 +27,10 @@ const save: Actions[string] = async ({ locals, platform, request }) => {
 	redirect(303, `${resolve('/(app)/pagos')}?${query}`);
 };
 
-const annul: Actions[string] = async ({ locals, platform, request }) => {
+const annul: Actions[string] = async ({ locals, request }) => {
 	requireRole(locals.user, POLICIES.payroll);
 	const { id, reason } = Object.fromEntries(await request.formData());
-	const result = await annulPayment(getDb(platform), { liquidacion: id, reason }, locals.user);
+	const result = await annulPayment(getDb(), { liquidacion: id, reason }, locals.user);
 	if (!result.ok) {
 		return fail(400, { annulMessage: result.errors.reason ?? result.message });
 	}

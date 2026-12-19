@@ -8,11 +8,11 @@ import {
 	sortByName,
 	TRANSPORTER,
 	type ContactLabel
-} from '$lib/contact-labels';
-import { fold } from '$lib/format';
-import { normalizePhone } from '$lib/phone';
-import { INVALID_WHATSAPP, normalizeWhatsapp } from '$lib/whatsapp';
-import { POLICIES } from '$lib/roles';
+} from '#lib/contact-labels.ts';
+import { fold } from '#lib/format.ts';
+import { normalizePhone } from '#lib/phone.ts';
+import { INVALID_WHATSAPP, normalizeWhatsapp } from '#lib/whatsapp.ts';
+import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';

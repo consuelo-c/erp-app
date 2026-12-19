@@ -1,16 +1,16 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import Textarea from '#lib/components/Textarea.svelte';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Timeline from '$lib/components/Timeline.svelte';
-	import { formatInstant } from '$lib/datetime';
-	import { createMessageErrors } from '$lib/form-errors.svelte';
-	import type { FormErrors } from '$lib/form-errors.svelte';
-	import type { Note } from '$lib/server/services/notes';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Timeline from '#lib/components/Timeline.svelte';
+	import { formatInstant } from '#lib/datetime.ts';
+	import { createMessageErrors } from '#lib/form-errors.svelte.ts';
+	import type { FormErrors } from '#lib/form-errors.svelte.ts';
+	import type { Note } from '#lib/server/services/notes.ts';
 
 	interface Props {
 		notes: Note[];

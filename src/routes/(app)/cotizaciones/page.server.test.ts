@@ -1,7 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import { expect, test } from 'vitest';
-import type { Role } from '$lib/roles';
-import type { Actor } from '$lib/server/actor';
+import type { Role } from '#lib/roles.ts';
+import type { Actor } from '#lib/server/actor.ts';
 import { load as loadList } from './+page.server';
 import { actions as newActions, load as loadNew } from './nueva/+page.server';
 import { actions as detailActions, load as loadDetail } from './[id]/+page.server';
@@ -16,8 +16,7 @@ test('WAREHOUSE and DRIVER get the no-permission screen on every route under /co
 		const event = {
 			locals: { user },
 			params: { id: '1', evento: '1' },
-			url: new URL('https://erp.test/cotizaciones'),
-			platform: undefined
+			url: new URL('https://erp.test/cotizaciones')
 		};
 		const handlers = [
 			loadList,

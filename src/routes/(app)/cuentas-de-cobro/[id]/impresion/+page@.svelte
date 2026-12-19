@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import { formatSpelledDate } from '$lib/datetime';
-	import { formatBalance, formatIdNumber, formatPesos } from '$lib/format';
-	import { formatRemisiones, sortLinesByName, splitOrdersIntoPages } from '$lib/orders';
-	import { formatPhone } from '$lib/phone';
-	import type { PrintedOrder } from '$lib/server/services/receivables';
-	import { printedContact } from '$lib/whatsapp';
+	import Button from '#lib/components/Button.svelte';
+	import { formatSpelledDate } from '#lib/datetime.ts';
+	import { formatBalance, formatIdNumber, formatPesos } from '#lib/format.ts';
+	import { formatRemisiones, sortLinesByName, splitOrdersIntoPages } from '#lib/orders.ts';
+	import { formatPhone } from '#lib/phone.ts';
+	import type { PrintedOrder } from '#lib/server/services/receivables.ts';
+	import { printedContact } from '#lib/whatsapp.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

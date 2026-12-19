@@ -1,15 +1,19 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { createExtension, getOrderDetail, getOrderFormOptions } from '$lib/server/services/orders';
-import { readPostedJson } from '$lib/server/posted-json';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import {
+	createExtension,
+	getOrderDetail,
+	getOrderFormOptions
+} from '#lib/server/services/orders.ts';
+import { readPostedJson } from '#lib/server/posted-json.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.orders);
-	const db = getDb(platform);
+	const db = getDb();
 	const [original, options] = await Promise.all([
 		getOrderDetail(db, params.id, locals.user),
 		getOrderFormOptions(db, locals.user)
@@ -24,9 +28,9 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals, params, platform, request }) => {
+	default: async ({ locals, params, request }) => {
 		requireRole(locals.user, POLICIES.orders);
-		const db = getDb(platform);
+		const db = getDb();
 		const posted = readPostedJson(await request.formData(), 'order');
 		const extension = { ...(posted as object), parent_order_id: params.id };
 		const result = await createExtension(db, extension, locals.user);

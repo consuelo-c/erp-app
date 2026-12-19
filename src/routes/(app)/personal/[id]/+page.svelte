@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-	import Badge from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import UnsavedChangesGuard from '$lib/components/UnsavedChangesGuard.svelte';
-	import { formatCivilDate } from '$lib/datetime';
+	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+	import Badge from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
+	import { formatCivilDate } from '#lib/datetime.ts';
 	import NoteThread from '../../NoteThread.svelte';
 	import DateForm from './DateForm.svelte';
 	import EmployeeForm from '../EmployeeForm.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -56,7 +56,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title={employee.fullName} backHref={resolve('/personal')}>
+		<ScreenHeader title={employee.fullName} backHref={resolve('/(app)/personal')}>
 			{#snippet actions()}
 				<ActionMenu actions={menuActions} />
 			{/snippet}

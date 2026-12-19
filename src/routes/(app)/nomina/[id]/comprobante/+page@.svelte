@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import { formatLongDay, formatShortDay } from '$lib/datetime';
-	import { formatIdNumber, formatPesos, formatReceiptNumber } from '$lib/format';
-	import { formatPhone } from '$lib/phone';
-	import { DEDUCTION_LABELS, EARNING_LABELS } from '$lib/labels';
+	import Button from '#lib/components/Button.svelte';
+	import { formatLongDay, formatShortDay } from '#lib/datetime.ts';
+	import { formatIdNumber, formatPesos, formatReceiptNumber } from '#lib/format.ts';
+	import { formatPhone } from '#lib/phone.ts';
+	import { DEDUCTION_LABELS, EARNING_LABELS } from '#lib/labels.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

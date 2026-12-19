@@ -1,24 +1,24 @@
 <script lang="ts">
-	import Textarea from '$lib/components/Textarea.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import Textarea from '#lib/components/Textarea.svelte';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
-	import { afterNavigate, replaceState } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { allowedAction } from '$lib/allows';
-	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-	import Badge, { ORDER_STATUS_TONES } from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatInstant } from '$lib/datetime';
-	import { createMessageErrors } from '$lib/form-errors.svelte';
-	import { ORDER_STATUS_LABELS } from '$lib/labels';
-	import { holdsAnyRole, POLICIES } from '$lib/roles';
+	import { allowedAction } from '#lib/allows.ts';
+	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { formatInstant } from '#lib/datetime.ts';
+	import { createMessageErrors } from '#lib/form-errors.svelte.ts';
+	import { ORDER_STATUS_LABELS } from '#lib/labels.ts';
+	import { holdsAnyRole, POLICIES } from '#lib/roles.ts';
 	import CorrectStatusSheet from '../../CorrectStatusSheet.svelte';
 	import OrderDetail from '../../OrderDetail.svelte';
 	import type { PageProps } from './$types';
@@ -38,10 +38,17 @@
 	let reason = $state('');
 
 	let keptSave = $state<string | null>(null);
-	afterNavigate(({ to }) => {
+	afterNavigate(({ shallow, to }) => {
+		if (shallow) {
+			return;
+		}
 		keptSave = to?.url.searchParams.get('guardado') ?? null;
 		if (null !== keptSave) {
-			replaceState(resolve('/(app)/pedidos/[id]', { id: String(order.id) }), {});
+			void goto(resolve('/(app)/pedidos/[id]', { id: String(order.id) }), {
+				shallow: true,
+				replace: true,
+				state: {}
+			});
 		}
 	});
 	const savedNotice = $derived(page.url.searchParams.get('guardado') ?? keptSave);
@@ -167,7 +174,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Pedido #{order.id}" backHref={resolve('/pedidos')}>
+		<ScreenHeader title="Pedido #{order.id}" backHref={resolve('/(app)/pedidos')}>
 			{#snippet actions()}
 				<span class="badges">
 					<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>

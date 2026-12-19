@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { moneyLines, type MoneyLinesOrder } from '$lib/dispatch';
+	import { moneyLines, type MoneyLinesOrder } from '#lib/dispatch.ts';
 
 	interface Props {
 		order: MoneyLinesOrder;

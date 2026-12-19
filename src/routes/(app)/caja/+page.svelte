@@ -1,18 +1,18 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Field from '$lib/components/Field.svelte';
-	import ListSearchForm from '$lib/components/ListSearchForm.svelte';
-	import NotesMark from '$lib/components/NotesMark.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ListAction from '$lib/components/ListAction.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import Select from '$lib/components/Select.svelte';
-	import { formatInstantTime, formatPeriod, formatShortDay } from '$lib/datetime';
-	import { formatBalance, formatPesos, formatSignedPesos } from '$lib/format';
-	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '$lib/labels';
-	import type { CashBookEntry } from '$lib/server/services/cash';
+	import Field from '#lib/components/Field.svelte';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import NotesMark from '#lib/components/NotesMark.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ListAction from '#lib/components/ListAction.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import { formatInstantTime, formatPeriod, formatShortDay } from '#lib/datetime.ts';
+	import { formatBalance, formatPesos, formatSignedPesos } from '#lib/format.ts';
+	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '#lib/labels.ts';
+	import type { CashBookEntry } from '#lib/server/services/cash.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

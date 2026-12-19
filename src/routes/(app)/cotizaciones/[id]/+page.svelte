@@ -2,24 +2,24 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { allowedAction } from '$lib/allows';
-	import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-	import Badge, { QUOTE_STATE_TONES } from '$lib/components/Badge.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import FormBanner from '$lib/components/FormBanner.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { formatLongDay, getInstantDate } from '$lib/datetime';
-	import { formatPesos } from '$lib/format';
-	import { discountLabel, sortLinesByName } from '$lib/orders';
-	import { createMessageErrors } from '$lib/form-errors.svelte';
-	import { QUOTE_STATE_LABELS, TRANSPORTED_BY_LABELS } from '$lib/labels';
+	import { allowedAction } from '#lib/allows.ts';
+	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+	import Badge, { QUOTE_STATE_TONES } from '#lib/components/Badge.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { formatLongDay, getInstantDate } from '#lib/datetime.ts';
+	import { formatPesos } from '#lib/format.ts';
+	import { discountLabel, sortLinesByName } from '#lib/orders.ts';
+	import { createMessageErrors } from '#lib/form-errors.svelte.ts';
+	import { QUOTE_STATE_LABELS, TRANSPORTED_BY_LABELS } from '#lib/labels.ts';
 	import ClientObservations from '../../ClientObservations.svelte';
 	import NoteThread from '../../NoteThread.svelte';
 	import ReachLines from '../../ReachLines.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -89,13 +89,13 @@
 		{
 			label: 'Cotizar de nuevo',
 			icon: 'repeat',
-			href: `${resolve('/cotizaciones/nueva')}?desde=${id}`
+			href: `${resolve('/(app)/cotizaciones/nueva')}?desde=${id}`
 		},
 		allowedAction(
 			{
 				label: 'Convertir en pedido',
 				icon: 'file-check',
-				href: `${resolve('/pedidos/nuevo')}?cotizacion=${id}`
+				href: `${resolve('/(app)/pedidos/nuevo')}?cotizacion=${id}`
 			},
 			quote.allows.convert
 		),
@@ -114,7 +114,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Cotización #{quote.id}" backHref={resolve('/cotizaciones')}>
+		<ScreenHeader title="Cotización #{quote.id}" backHref={resolve('/(app)/cotizaciones')}>
 			{#snippet actions()}
 				<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
 				<ActionMenu actions={menuActions} />
@@ -126,7 +126,9 @@
 		<div class="lead-notice">
 			<Notice tone="success">
 				Cotización guardada con éxito{#if null === quote.allows.convert}.
-					<a href="{resolve('/pedidos/nuevo')}?cotizacion={quote.id}">Convertir en pedido</a>{/if}
+					<a href="{resolve('/(app)/pedidos/nuevo')}?cotizacion={quote.id}">
+						Convertir en pedido
+					</a>{/if}
 			</Notice>
 		</div>
 	{/if}

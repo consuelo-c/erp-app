@@ -33,7 +33,7 @@ npx wrangler whoami # Make sure it's the right account
 ```
 
 > [!IMPORTANT]
-> The `Account ID` goes in `wrangler.jsonc`'s `account_id` key (the `Account ID` is public, so it doesn't need to be a secret). It lives in that file, not in an environment or GitHub variable, so the deploy can't land in the wrong account
+> The `Account ID` goes in `cloudflare.config.ts`'s `accountId` and in `wrangler.jsonc`'s `account_id` (the `Account ID` is public, so it doesn't need to be a secret). It lives in those files, not in an environment or GitHub variable, so the deploy can't land in the wrong account. `cloudflare.config.ts` configures the Worker (`cf deploy`, the build and `vite dev`); the slimmed `wrangler.jsonc` only serves the Wrangler commands that read the database (`d1 execute`, `d1 export`, `migrations apply`, the wipe script). A test fails when the two name a different Worker, account, database or bucket
 
 Create the database
 
@@ -50,7 +50,7 @@ npx wrangler r2 bucket list --json
 ```
 
 > [!TIP]
-> `npm run env:create` creates both (the database and the bucket) in the Cloudflare account. Copy the `database_id` it prints into `wrangler.jsonc`
+> `npm run env:create` creates both (the database and the bucket) in the Cloudflare account. Copy the `database_id` it prints into `cloudflare.config.ts` (`env.DB.id`) and `wrangler.jsonc`
 
 ## GitHub
 
@@ -157,7 +157,7 @@ gh api repos/:owner/:repo/milestones --jq '.[].title'
 
 This section explains how to put the app in production, what data it needs to work, and how to check that the deploy went well. It assumes the steps in [Cloudflare](#cloudflare) and [GitHub](#github) are done: the database, the bucket, the `API Token` and the repository exist.
 
-There is a single environment: no staging (see [Set up a staging environment](#set-up-a-staging-environment)), so `main` is production. Deploys aren't run by hand from the terminal but through GitHub Actions' `.github/workflows/deploy.yml` workflow. A manual `npx wrangler deploy` only makes sense to debug a specific problem.
+There is a single environment: no staging (see [Set up a staging environment](#set-up-a-staging-environment)), so `main` is production. While `.github/workflows/deploy.yml` is disabled, deploys are manual: follow [Manual deploy](#manual-deploy). Once it's enabled again, a merge to `main` deploys through that workflow.
 
 ### What the deploy does
 
@@ -167,27 +167,27 @@ Every run, the workflow does these steps in order:
 1. Runs the tests. If one fails, it stops there, before touching the database.
 1. Applies the pending migrations to D1.
 1. Loads the default `settings` from `scripts/settings-defaults.sql`.
-1. Builds the app and publishes it with `wrangler deploy`.
+1. Builds the app and publishes it with `cf deploy --prebuilt`.
 
 ### Environment variables and secrets
 
-The app needs no config file in production. What grants **access** is stored as a secret, outside the repository; what only says **which resource** to use lives in `wrangler.jsonc`, since it's useless without credentials.
+The app needs no config file in production. What grants **access** is stored as a secret, outside the repository; what only says **which resource** to use lives in `cloudflare.config.ts` and `wrangler.jsonc`, since it's useless without credentials.
 
-| Name                   | What it's for                                          | Where it lives   | How it's set                                        |
-| ---------------------- | ------------------------------------------------------ | ---------------- | --------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN` | Lets GitHub Actions deploy to Cloudflare               | GitHub Secrets   | `gh secret set CLOUDFLARE_API_TOKEN`                |
-| `ADMIN_PASSWORD`       | The password the Worker creates the `admin` login with | Worker secret    | `npx wrangler secret put ADMIN_PASSWORD`            |
-| `PASSWORD_PEPPER`      | A random value mixed into every password's hash        | Worker secret    | `npx wrangler secret put PASSWORD_PEPPER`           |
-| `account_id`           | Which Cloudflare account to deploy to                  | `wrangler.jsonc` | Copied from `npx wrangler whoami`                   |
-| `database_id`          | Which D1 database the Worker uses                      | `wrangler.jsonc` | Copied from `npx wrangler d1 info consueloc-erp-db` |
+| Name                   | What it's for                                          | Where it lives                                              | How it's set                                        |
+| ---------------------- | ------------------------------------------------------ | ----------------------------------------------------------- | --------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN` | Lets GitHub Actions deploy to Cloudflare               | GitHub Secrets                                              | `gh secret set CLOUDFLARE_API_TOKEN`                |
+| `ADMIN_PASSWORD`       | The password the Worker creates the `admin` login with | Worker secret                                               | `npx wrangler secret put ADMIN_PASSWORD`            |
+| `PASSWORD_PEPPER`      | A random value mixed into every password's hash        | Worker secret                                               | `npx wrangler secret put PASSWORD_PEPPER`           |
+| `accountId`            | Which Cloudflare account to deploy to                  | `cloudflare.config.ts` and `wrangler.jsonc` (`account_id`)  | Copied from `npx wrangler whoami`                   |
+| `DB.id`                | Which D1 database the Worker uses                      | `cloudflare.config.ts` and `wrangler.jsonc` (`database_id`) | Copied from `npx wrangler d1 info consueloc-erp-db` |
 
-The `DB` (D1) and `BUCKET` (R2) bindings are already declared in `wrangler.jsonc`, so they need no setup anywhere else.
+The `DB` (D1) and `BUCKET` (R2) bindings and the two secrets' names are declared in `cloudflare.config.ts`, so they need no setup anywhere else. Declaring a secret there never sets or overwrites its value. `app.consueloc.com` isn't in the config: the domain stays managed in the dashboard.
 
 > [!NOTE]
-> In development, the two Worker secrets go in `.dev.vars`, which stays out of the repository; `.env.example` lists their names. There, use a `PASSWORD_PEPPER` different from production's.
+> In development, the two Worker secrets go in the root `.dev.vars`, which stays out of the repository; `.env.example` lists their names. Keep one file: no `.env` too. `npm run dev` and `npm run preview` load it into the environment, because adapter-cloudflare 10 looks for `.dev.vars` next to `.svelte-kit/cloudflare/wrangler.json`, not at the root ([sveltejs/kit#17968](https://github.com/sveltejs/kit/issues/17968); a workaround to remove later). Only names declared in `cloudflare.config.ts` reach `env`. Use a `PASSWORD_PEPPER` different from production's.
 
 > [!TIP]
-> After editing `wrangler.jsonc`, run `npx wrangler types` to regenerate the types.
+> After editing `cloudflare.config.ts`, run `npm run typecheck` to regenerate the types (`.cloudflare/types`).
 
 ### Initial data
 
@@ -220,8 +220,8 @@ gh secret list --repo consuelo-c/erp-app
 
 With those commands' output, check that:
 
-- The account's `Account ID` equals `wrangler.jsonc`'s `account_id`
-- The database's ID equals `wrangler.jsonc`'s `database_id`
+- The account's `Account ID` equals `cloudflare.config.ts`'s `accountId` and `wrangler.jsonc`'s `account_id`
+- The database's ID equals `cloudflare.config.ts`'s `env.DB.id` and `wrangler.jsonc`'s `database_id`
 - The `consueloc-erp-arch` bucket is listed
 - The `CLOUDFLARE_API_TOKEN` secret is listed
 
@@ -247,6 +247,26 @@ gh run watch --exit-status --repo consuelo-c/erp-app
 > ```bash
 > gh workflow disable deploy.yml --repo consuelo-c/erp-app
 > ```
+
+### Manual deploy
+
+While `deploy.yml` is disabled, deploy from the terminal, from `main`, in this order:
+
+```bash
+npx wrangler d1 migrations apply consueloc-erp-db --remote
+npx wrangler d1 execute consueloc-erp-db --remote --file scripts/settings-defaults.sql
+npm run build
+npx cf deploy --prebuilt
+```
+
+Right after the first deploy, check:
+
+1. `app.consueloc.com` resolves and the `admin` login works (the dashboard domain and both secrets must survive `cf deploy`).
+1. D1 read (open a list), D1 write (save something small) and R2 (open or upload a file).
+1. An installed device picks up the new service worker and its precache.
+1. `/horas/[semana]/[dia]`, `/horas/empleado/…`, `/horas/equipo/[semana]` and `/nomina/nueva/[empleado]/[semana]` load, and their `?/x` forms stay on the page.
+
+Rollback: roll the Worker back to its previous version, from the dashboard or with `npx wrangler rollback`. `main` keeps the code and the fix goes forward. Phase 40 adds no D1 migration, so only code goes back.
 
 ### Step 3: Create the Worker's secrets
 
@@ -321,7 +341,7 @@ The domain must answer with status `200`:
 curl -sI https://app.consueloc.com | head -n 1
 ```
 
-The Worker's `workers.dev` URL must not answer, because `wrangler.jsonc` turns `workers_dev` and `preview_urls` off so production only answers on `app.consueloc.com`. `npx wrangler deployments list` doesn't show it; if you know it, this request must fail or return a Cloudflare error:
+The Worker's `workers.dev` URL must not answer, because `cloudflare.config.ts` turns `workersDev` and `previewUrls` off so production only answers on `app.consueloc.com`. `npx wrangler deployments list` doesn't show it; if you know it, this request must fail or return a Cloudflare error:
 
 ```bash
 curl -sI https://consueloc-erp.<subdomain>.workers.dev | head -n 1
@@ -398,7 +418,7 @@ This section is a recipe: **none of it is built**. Until someone follows it, the
 ### The design
 
 - **Domain:** `stg-app.consueloc.com`, added as a custom domain of the staging Worker (as in [Step 4](#step-4-configure-cloudflares-dashboard)).
-- **A `staging` environment in `wrangler.jsonc`** (`env.staging`), with its own D1 database and R2 bucket, created with the CLI as in [Create the D1 database and the R2 bucket](#create-the-d1-database-and-the-r2-bucket). Bindings aren't inherited between environments, so `env.staging` repeats each one: `DB` and `BUCKET`.
+- **A staging Worker in `cloudflare.config.ts`** (its own `worker.name`; the `cf` flow has no `--env`, and the redesign is open), with its own D1 database and R2 bucket, created with the CLI as in [Create the D1 database and the R2 bucket](#create-the-d1-database-and-the-r2-bucket). The staging config repeats each binding: `DB` and `BUCKET`.
 - **No sample data:** `scripts/sample-data.sql` stays development-only. The `settings` come with the production copy.
 - **The R2 bucket stays empty:** nothing in the app reads R2 today; the bucket only exists so the binding resolves.
 - **Open:** the app's logins protect it, as they do production. No Cloudflare Access.
@@ -406,7 +426,7 @@ This section is a recipe: **none of it is built**. Until someone follows it, the
 
 ### Deploying
 
-Staging is deployed from the terminal, not from GitHub Actions: `npm run deploy:staging`, run from the branch to show, runs the tests, builds and deploys with `--env staging`.
+Staging is deployed from the terminal, not from GitHub Actions: `npm run deploy:staging`, run from the branch to show, runs the tests, builds and deploys the staging Worker with `cf deploy`. The exact command and how it picks the staging config are to be redesigned with the `cf` flow.
 
 **Every deploy starts from a fresh copy of production's D1.** The script exports the production database, empties staging's, imports the export, applies the branch's migrations and then deploys. Everything done in staging is lost on the next deploy. The step reads production and never writes to it, and the only thing it empties is staging's database. `scripts/wipe-d1-if-squashed.js` isn't needed there, because the copy already replaces the whole database.
 
@@ -415,11 +435,11 @@ Staging is deployed from the terminal, not from GitHub Actions: `npm run deploy:
 >
 > - The working folder is deployed as it is, **uncommitted changes included**.
 > - Nothing records who deployed what.
-> - An `npx wrangler deploy` without `--env staging` **publishes to production**.
+> - A `cf deploy` that targets the production config **publishes to production**.
 
 ### Secrets
 
-**Staging's `PASSWORD_PEPPER` is production's**, so every employee logs into staging with their real password. With a different pepper, the hashes copied from production would let nobody in, not even `admin`, because the Worker only creates `admin` when it doesn't exist. The other secret, `ADMIN_PASSWORD`, is created with `npx wrangler secret put <NAME> --env staging`.
+**Staging's `PASSWORD_PEPPER` is production's**, so every employee logs into staging with their real password. With a different pepper, the hashes copied from production would let nobody in, not even `admin`, because the Worker only creates `admin` when it doesn't exist. The other secret, `ADMIN_PASSWORD`, is created with `npx wrangler secret put <NAME> --name <staging Worker>`.
 
 ### When it's built
 
@@ -493,7 +513,7 @@ A bug, a request from the client, or a small change outside a phase:
 
 ## Test with the sample data
 
-In development, `npm run db:seed` (or `npm run db:reset`) loads `scripts/sample-data.sql` into the local D1, after the settings and the catalog. Everything lives in **October 2026**, read as if today were **Wednesday 14 October**: open each screen on those dates, not on today's.
+Local data lives in `.cloudflare/state`, shared by `vite dev` and every local Wrangler command (they pass `--persist-to .cloudflare/state`). Run `npm run db:reset` once to start from a clean slate; `.wrangler/state` can be deleted. In development, `npm run db:seed` (or `npm run db:reset`) loads `scripts/sample-data.sql` into the local D1, after the settings and the catalog. Everything lives in **October 2026**, read as if today were **Wednesday 14 October**: open each screen on those dates, not on today's.
 
 ### Logins
 
@@ -544,7 +564,7 @@ The other orders and quotes fit on one sheet.
 
 ## Create the `admin` password
 
-Locally, `npm run dev` looks for these values in the environment variables or in `.dev.vars`.
+Locally, the values go in the root `.dev.vars` (one file, no `.env`). `npm run dev` and `npm run preview` load it into the environment; without that, Wrangler looks for it next to `.svelte-kit/cloudflare/wrangler.json` and login fails with "ADMIN_PASSWORD is not set".
 
 ```bash
 echo "ADMIN_PASSWORD=..." >> .dev.vars

@@ -1,14 +1,14 @@
 import { error } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getTodaysDate } from '$lib/datetime';
+import { getTodaysDate } from '#lib/datetime.ts';
 import {
 	fetchJson,
 	loadDispatchCache,
 	loadProductsToReadyCache,
 	NO_PRODUCTS_TO_READY_CACHE_MESSAGE,
 	saveProductsToReadyCache
-} from '$lib/offline';
-import type { ProductsToReady } from '$lib/server/services/reports';
+} from '#lib/offline.ts';
+import type { ProductsToReady } from '#lib/server/services/reports.ts';
 import type { PageLoad } from './$types';
 
 export const ssr = false;

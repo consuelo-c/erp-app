@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import ActionMenu from '$lib/components/ActionMenu.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import NoteThread from '../../NoteThread.svelte';
 	import ContactForm from '../ContactForm.svelte';
 	import type { PageProps } from './$types';
@@ -20,7 +20,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title={data.contact.fullName} backHref={resolve('/contactos')}>
+		<ScreenHeader title={data.contact.fullName} backHref={resolve('/(app)/contactos')}>
 			{#snippet actions()}
 				<ActionMenu
 					actions={[

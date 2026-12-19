@@ -3,12 +3,12 @@
 	generics="Entry extends { id: number; action: string; createdAt: number; actorUsername: string; reason?: string | null }"
 >
 	import type { Snippet } from 'svelte';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import Timeline from '$lib/components/Timeline.svelte';
-	import { formatInstant } from '$lib/datetime';
-	import type { OrderChange } from '$lib/server/order-changes';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Timeline from '#lib/components/Timeline.svelte';
+	import { formatInstant } from '#lib/datetime.ts';
+	import type { OrderChange } from '#lib/server/order-changes.ts';
 
 	interface Props {
 		title: string;

@@ -1,15 +1,15 @@
 <script lang="ts">
-	import Notice from '$lib/components/Notice.svelte';
-	import WeekPicker from '$lib/components/WeekPicker.svelte';
-	import { addDays, formatWeekRange, getWeekStart } from '$lib/datetime';
-	import type { Hours } from '$lib/server/services/timesheets';
+	import Notice from '#lib/components/Notice.svelte';
+	import WeekPicker from '#lib/components/WeekPicker.svelte';
+	import { addDays, formatWeekRange, getWeekStart } from '#lib/datetime.ts';
+	import type { Hours } from '#lib/server/services/timesheets.ts';
 	import DayPunches from './DayPunches.svelte';
 	import WeekList from './WeekList.svelte';
 
 	interface Props {
 		hours: Hours;
 		today: string;
-		href: (query: { dia?: string; semana?: string }) => string;
+		href: (target: { semana: string; dia: string }) => string;
 		employeeName?: string;
 		employeeId?: number;
 		form?: { message?: string; errors?: Record<string, string> } | null;
@@ -22,11 +22,11 @@
 	const isDayInWeek = $derived(hours.week.some(({ workDate }) => hours.day.workDate === workDate));
 
 	function weekHref(start: string): string {
-		return href(start === currentWeek ? {} : { semana: start });
+		return href({ semana: start, dia: hours.day.workDate });
 	}
 
 	function dayHref(workDate: string): string {
-		return href(workDate === today ? {} : { dia: workDate });
+		return href({ semana: weekStart, dia: workDate });
 	}
 </script>
 

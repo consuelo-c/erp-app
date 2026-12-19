@@ -1,19 +1,20 @@
 import { isHttpError } from '@sveltejs/kit';
 import { beforeEach, expect, test } from 'vitest';
-import { createFixture, DRIVER, SALES } from '$lib/server/db/fixture';
-import type { Actor } from '$lib/server/actor';
+import { createFixture, DRIVER, SALES } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import type { Actor } from '#lib/server/actor.ts';
 import { GET } from './+server';
 
 let fixture: ReturnType<typeof createFixture>;
 
 beforeEach(() => {
 	fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
 });
 
 async function ask(query: string, user: Actor = SALES): Promise<unknown> {
 	const event = {
 		locals: { user },
-		platform: { env: { DB: fixture.db } },
 		url: new URL(`http://localhost/contactos/parecidos?${query}`)
 	};
 	return (await GET(event as never)).json();

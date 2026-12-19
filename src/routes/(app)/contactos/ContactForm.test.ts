@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import type { ContactLabel } from '$lib/contact-labels';
-import type { Contact } from '$lib/server/services/contacts';
+import type { ContactLabel } from '#lib/contact-labels.ts';
+import type { Contact } from '#lib/server/services/contacts.ts';
 import ContactMatches from '../ContactMatches.svelte';
 import NameField from '../NameField.svelte';
 import PhoneField from '../PhoneField.svelte';

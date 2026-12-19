@@ -1,13 +1,13 @@
 import { error } from '@sveltejs/kit';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
-import { getCashStatement, getPersonWithTab } from '$lib/server/services/cash-handovers';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
+import { getCashStatement, getPersonWithTab } from '#lib/server/services/cash-handovers.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.readsCashTab);
-	const db = getDb(platform);
+	const db = getDb();
 	const [person, statement] = await Promise.all([
 		getPersonWithTab(db, params.persona, locals.user),
 		getCashStatement(db, { employee_id: params.persona }, locals.user)

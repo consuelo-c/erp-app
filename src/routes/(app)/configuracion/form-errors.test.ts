@@ -1,8 +1,9 @@
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { ADMIN, createFixture } from '$lib/server/db/fixture';
-import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '$lib/test-html';
+import { ADMIN, createFixture } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { load as loadBreB } from './bre-b/+page.server';
 import BreBPage from './bre-b/+page.svelte';
 import { load as loadHelp } from './ayuda/+page.server';
@@ -18,6 +19,7 @@ let db: D1Database;
 
 beforeEach(() => {
 	({ db } = createFixture());
+	useTestEnvironment({ DB: db });
 });
 
 async function bodyOf(
@@ -25,7 +27,7 @@ async function bodyOf(
 	load: (event: never) => unknown,
 	form: unknown
 ): Promise<string> {
-	const data = await load({ locals: { user: ADMIN }, platform: { env: { DB: db } } } as never);
+	const data = await load({ locals: { user: ADMIN } } as never);
 	return withoutComments(render(component as never, { props: { data, form } as never }).body);
 }
 

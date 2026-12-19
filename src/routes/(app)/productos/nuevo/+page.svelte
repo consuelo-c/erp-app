@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Button from '$lib/components/Button.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import { resolve } from '$app/paths';
 	import ProductForm from '../ProductForm.svelte';
 	import type { PageProps } from './$types';
@@ -15,7 +15,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Nuevo producto" backHref={resolve('/productos')} />
+		<ScreenHeader title="Nuevo producto" backHref={resolve('/(app)/productos')} />
 	{/snippet}
 
 	<ProductForm product={null} groups={data.groups} {form} />

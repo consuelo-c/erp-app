@@ -1,9 +1,9 @@
 import { error } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getTodaysDate } from '$lib/datetime';
-import { fetchJson, loadDispatchCache, NO_CACHE_MESSAGE } from '$lib/offline';
-import type { Incident } from '$lib/server/services/incidents';
-import type { DespachosAllows, OrderDetail } from '$lib/server/services/orders';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { fetchJson, loadDispatchCache, NO_CACHE_MESSAGE } from '#lib/offline.ts';
+import type { Incident } from '#lib/server/services/incidents.ts';
+import type { DespachosAllows, OrderDetail } from '#lib/server/services/orders.ts';
 import type { PageLoad } from './$types';
 
 export const ssr = false;

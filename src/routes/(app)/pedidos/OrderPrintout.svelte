@@ -1,10 +1,10 @@
 <script lang="ts">
-	import MoneyRows from '$lib/components/MoneyRows.svelte';
-	import { readTripTime, type TripTime } from '$lib/franja';
-	import { formatLongDay, formatShortDay } from '$lib/datetime';
-	import { formatPesos } from '$lib/format';
-	import type { OrderPrintout } from '$lib/server/services/orders';
-	import { printedContact } from '$lib/whatsapp';
+	import MoneyRows from '#lib/components/MoneyRows.svelte';
+	import { readTripTime, type TripTime } from '#lib/franja.ts';
+	import { formatLongDay, formatShortDay } from '#lib/datetime.ts';
+	import { formatPesos } from '#lib/format.ts';
+	import type { OrderPrintout } from '#lib/server/services/orders.ts';
+	import { printedContact } from '#lib/whatsapp.ts';
 	import HalfLetterPrintout from './HalfLetterPrintout.svelte';
 	import PrintedObservations, { observationsRows } from './PrintedObservations.svelte';
 

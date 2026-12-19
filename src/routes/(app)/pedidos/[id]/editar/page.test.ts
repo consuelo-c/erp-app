@@ -1,18 +1,18 @@
 import { beforeEach, expect, test } from 'vitest';
-import { createFixture, MANAGER, SALES } from '$lib/server/db/fixture';
-import type { OrderStatus } from '$lib/server/services/orders';
+import { createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import type { OrderStatus } from '#lib/server/services/orders.ts';
 import { load } from './+page.server';
 
-let db: D1Database;
 let fixture: ReturnType<typeof createFixture>;
 
 beforeEach(() => {
 	fixture = createFixture();
-	({ db } = fixture);
+	useTestEnvironment({ DB: fixture.db });
 });
 
 function eventOf(id: number, user: typeof SALES) {
-	return { locals: { user }, params: { id: String(id) }, platform: { env: { DB: db } } };
+	return { locals: { user }, params: { id: String(id) } };
 }
 
 async function locksOf(status: OrderStatus, user: typeof SALES) {

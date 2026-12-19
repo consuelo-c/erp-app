@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Notice from '$lib/components/Notice.svelte';
-	import Screen from '$lib/components/Screen.svelte';
-	import ScreenHeader from '$lib/components/ScreenHeader.svelte';
-	import { HELP_MAX_LENGTH } from '$lib/settings';
+	import Notice from '#lib/components/Notice.svelte';
+	import Screen from '#lib/components/Screen.svelte';
+	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { HELP_MAX_LENGTH } from '#lib/settings.ts';
 	import MarkdownEditor from '../MarkdownEditor.svelte';
 	import type { PageProps } from './$types';
 
@@ -31,7 +31,7 @@
 		{#snippet notice()}
 			{#if form?.saved}
 				<Notice tone="success">
-					✓ Guardado · <a class="help-link" href={resolve('/ayuda')}>Ver en Ayuda</a>
+					✓ Guardado · <a class="help-link" href={resolve('/(app)/ayuda')}>Ver en Ayuda</a>
 				</Notice>
 			{/if}
 		{/snippet}

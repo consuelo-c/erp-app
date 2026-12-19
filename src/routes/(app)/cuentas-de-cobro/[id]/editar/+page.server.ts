@@ -1,18 +1,18 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { POLICIES } from '$lib/roles';
-import { requireRole } from '$lib/server/actor';
-import { getDb } from '$lib/server/platform';
+import { POLICIES } from '#lib/roles.ts';
+import { requireRole } from '#lib/server/actor.ts';
+import { getDb } from '#lib/server/platform.ts';
 import {
 	getReceivableDetail,
 	getReceivableEditForm,
 	updateReceivable
-} from '$lib/server/services/receivables';
+} from '#lib/server/services/receivables.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, platform }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.receivables);
-	const db = getDb(platform);
+	const db = getDb();
 	const [receivable, detail] = await Promise.all([
 		getReceivableEditForm(db, params.id, locals.user),
 		getReceivableDetail(db, params.id, locals.user)
@@ -27,9 +27,9 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals, params, platform, request }) => {
+	default: async ({ locals, params, request }) => {
 		requireRole(locals.user, POLICIES.receivables);
-		const db = getDb(platform);
+		const db = getDb();
 		const posted = await request.formData();
 		const input = {
 			id: params.id,

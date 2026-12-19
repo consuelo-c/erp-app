@@ -22,6 +22,7 @@ jobs:
         run: npm ci
       - run: npm run verify
       - run: npm run build
+      - run: npx cf deploy --prebuilt --dry-run
       - id: lockfile-diff
         run: |
           if git diff --quiet origin/main...HEAD -- package-lock.json; then
