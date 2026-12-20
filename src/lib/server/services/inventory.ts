@@ -29,6 +29,8 @@ function hasDistinctProducts(items: { product_id: number }[]): boolean {
 	return new Set(items.map((item) => item.product_id)).size === items.length;
 }
 
+const CHOOSE_PRODUCT = 'Elige el producto que contaste';
+const ONE_PRODUCT = 'Un conteo lleva un solo producto';
 const ONCE_PER_COUNT = 'Ese producto ya está en el conteo';
 
 export const inventoryItemsSchema = z
@@ -67,8 +69,8 @@ type Edits = z.infer<typeof editsSchema>;
 const countSchema = z.object({
 	items: z
 		.array(z.strictObject({ product_id: idSchema, counted_qty: countedSchema }))
-		.min(1, AT_LEAST_ONE)
-		.refine(hasDistinctProducts, ONCE_PER_COUNT)
+		.min(1, CHOOSE_PRODUCT)
+		.max(1, ONE_PRODUCT)
 });
 
 type ProductNow = { id: number; name: string; total_quantity: number };
@@ -696,6 +698,8 @@ export type SuggestedProduct = {
 	product_id: number;
 	name: string;
 	total_quantity: number;
+	lost: number;
+	unrecoverable: number;
 	recoverable: number;
 	order_ids: number[];
 };
@@ -706,12 +710,12 @@ const SUGGESTED_SQL = `with verified as (
 		where inventory_counts.status = 'APPROVED' and json_extract(item.value, '$.applied') = 1
 		group by 1
 	), pending as (
-		select json_extract(item.value, '$.product_id') as product_id, json_extract(item.value, '$.qty') as qty, incidents.order_id
+		select json_extract(item.value, '$.product_id') as product_id, json_extract(item.value, '$.qty') as qty, json_extract(item.value, '$.outcome') as outcome, incidents.order_id
 		from incidents join events on events.entity_type = 'INCIDENT' and events.entity_id = incidents.id and events.action = 'CREATED', json_each(incidents.incident_items) as item
 		left join verified on verified.product_id = json_extract(item.value, '$.product_id')
-		where incidents.status = 'ACTIVE' and json_extract(item.value, '$.outcome') = 'RECOVERABLE' and events.id > coalesce(verified.approval, 0)
+		where incidents.status = 'ACTIVE' and events.id > coalesce(verified.approval, 0)
 	)
-	select products.id as product_id, products.name, products.total_quantity, sum(pending.qty) as recoverable, json_group_array(distinct pending.order_id) as order_ids
+	select products.id as product_id, products.name, products.total_quantity, sum(pending.qty) filter (where pending.outcome = 'LOST') as lost, sum(pending.qty) filter (where pending.outcome = 'UNRECOVERABLE') as unrecoverable, sum(pending.qty) filter (where pending.outcome = 'RECOVERABLE') as recoverable, json_group_array(distinct pending.order_id) as order_ids
 	from pending join products on products.id = pending.product_id
 	group by products.id order by products.name`;
 
@@ -720,11 +724,19 @@ export async function getSuggestedProducts(
 	actor: Actor | null
 ): Promise<SuggestedProduct[]> {
 	requireRole(actor, POLICIES.inventoryCount);
-	const { results } = await db
-		.prepare(SUGGESTED_SQL)
-		.all<Omit<SuggestedProduct, 'order_ids'> & { order_ids: string }>();
+	const { results } = await db.prepare(SUGGESTED_SQL).all<
+		Omit<SuggestedProduct, 'order_ids' | 'lost' | 'unrecoverable' | 'recoverable'> & {
+			lost: number | null;
+			unrecoverable: number | null;
+			recoverable: number | null;
+			order_ids: string;
+		}
+	>();
 	return results.map((row) => ({
 		...row,
+		lost: row.lost ?? 0,
+		unrecoverable: row.unrecoverable ?? 0,
+		recoverable: row.recoverable ?? 0,
 		order_ids: z
 			.array(z.number())
 			.parse(JSON.parse(row.order_ids))
