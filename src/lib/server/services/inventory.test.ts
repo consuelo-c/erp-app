@@ -165,31 +165,8 @@ test('a repeated product or one that does not exist saves nothing', async () => 
 	expect(countRows()).toBe(0);
 });
 
-/** Counts sent before Phase 41 hold several products: widen a one-item count the way old data looks. */
 async function send(...counted: [number, number][]): Promise<number> {
-	const [first, ...rest] = counted;
-	const items = [{ product_id: first[0], counted_qty: first[1] }];
-	const result = await submitCount(db, { items }, WAREHOUSE);
-	if (!result.ok) {
-		throw new Error(result.message);
-	}
-	if (0 < rest.length) {
-		const widened = counted.map(([product, qty]) => {
-			const row = database
-				.prepare('select name, total_quantity from products where id = ?')
-				.get(product);
-			return {
-				product_id: product,
-				name: String(row?.name),
-				system_qty: Number(row?.total_quantity),
-				counted_qty: qty
-			};
-		});
-		database
-			.prepare('update inventory_counts set inventory_items = ? where id = ?')
-			.run(JSON.stringify(widened), result.id);
-	}
-	return result.id;
+	return fixture.legacyCount(counted);
 }
 
 const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };

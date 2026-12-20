@@ -522,7 +522,6 @@ test('changing the client changes client_id and its snapshot together, both logg
 	expect(unknown).toMatchObject({ ok: false, errors: { client_id: expect.any(String) } });
 });
 
-// Order 1043's event is on 15 August, so its cuenta stays open through 10 September
 const IN_AUGUST = new Date('2026-08-20T15:00:00Z');
 
 async function billed(

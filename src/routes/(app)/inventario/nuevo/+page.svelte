@@ -46,6 +46,7 @@
 
 	function pick({ id }: { id: number }) {
 		picked = data.products.find((product) => product.product_id === id);
+		errors.clear('items');
 		counted = undefined;
 		void tick().then(() => document.getElementById(`counted-${id}`)?.focus());
 	}
@@ -100,10 +101,6 @@
 	const refused = $derived.by(() => {
 		if (!form) {
 			return null;
-		}
-		const whole = form.errors?.items;
-		if (whole) {
-			return { message: whole, errors: {} };
 		}
 		const byField: Record<string, string> = {};
 		for (const [path, message] of Object.entries(form.errors ?? {})) {
@@ -160,6 +157,7 @@
 		products={pickable}
 		namesOnly
 		triggerLabel="Buscar producto para contar…"
+		error={errors.of('items')}
 		onpick={pick}
 	/>
 

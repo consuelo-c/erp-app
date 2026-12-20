@@ -8,6 +8,7 @@ import type { SaveResult } from '../result';
 import { recordLinkedMovement, type CashConcept } from '../services/cash';
 import { createContact, getContact, updateContact } from '../services/contacts';
 import { createEmployee } from '../services/employees';
+import { submitCount } from '../services/inventory';
 import { createLogin, getLogin } from '../services/logins';
 import {
 	advanceOrder,
@@ -364,6 +365,36 @@ async function employee(context: Context, fields: EmployeeFields): Promise<Actor
 	};
 }
 
+async function legacyCount(
+	{ db, database }: ReturnType<typeof createMemoryD1>,
+	counted: [number, number][]
+): Promise<number> {
+	const [[firstProduct, firstQty]] = counted;
+	const result = await submitCount(
+		db,
+		{ items: [{ product_id: firstProduct, counted_qty: firstQty }] },
+		WAREHOUSE
+	);
+	if (!result.ok) {
+		throw new Error(`legacyCount(): ${result.message}`);
+	}
+	const items = counted.map(([product, qty]) => {
+		const row = database
+			.prepare('select name, total_quantity from products where id = ?')
+			.get(product);
+		return {
+			product_id: product,
+			name: String(row?.name),
+			system_qty: Number(row?.total_quantity),
+			counted_qty: qty
+		};
+	});
+	database
+		.prepare('update inventory_counts set inventory_items = ? where id = ?')
+		.run(JSON.stringify(items), result.id);
+	return result.id;
+}
+
 export function createFixture({ catalog = false }: { catalog?: boolean } = {}) {
 	const { db, database } = createMemoryD1();
 	database.exec(readFileSync('scripts/settings-defaults.sql', 'utf8'));
@@ -389,7 +420,8 @@ export function createFixture({ catalog = false }: { catalog?: boolean } = {}) {
 		paymentAs: (orderId: number, actor: Actor, fields?: Fields) =>
 			paymentAs(context, { orderId, actor }, fields),
 		receivable: (orderIds: number[], fields?: Fields) => receivable(context, orderIds, fields),
-		employee: (fields: EmployeeFields) => employee(context, fields)
+		employee: (fields: EmployeeFields) => employee(context, fields),
+		legacyCount: (counted: [number, number][]) => legacyCount({ db, database }, counted)
 	};
 }
 

@@ -63,7 +63,7 @@ test('every counting role sees the list: Fecha, Producto, Contado, Contado por a
 		expect(html).toMatch(/Fecha[\s\S]*Producto[\s\S]*Contado[\s\S]*Contado por[\s\S]*Estado/);
 		expect(html).not.toContain('Conteo #');
 		expect(html).not.toContain('Productos');
-		expect(html).toMatch(new RegExp(`href="/inventario/${countId}"[^>]*>\\s*Silla Tiffany dorada`));
+		expect(html).toMatch(new RegExp(`href="/inventario/${countId}"[^>]*><b>Silla Tiffany dorada`));
 		expect(html).toMatch(/>\d{1,2} [a-z]{3} \d{4}</);
 		expect(html).toMatch(/class="num[^"]*"[^>]*>\s*790\s*</);
 		expect(html).toContain('warehouse');

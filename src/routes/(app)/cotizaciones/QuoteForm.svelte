@@ -46,6 +46,7 @@
 	import ClientSearch from '../pedidos/ClientSearch.svelte';
 	import OrderLines from '../pedidos/OrderLines.svelte';
 	import OrderTotals from '../pedidos/OrderTotals.svelte';
+	import SeasonNotice from '../pedidos/SeasonNotice.svelte';
 
 	interface Props {
 		options: QuoteFormOptions;
@@ -280,9 +281,7 @@
 					bind:value={eventDate}
 				/>
 				{#if eventDateNotice}
-					<div class="season-notice">
-						<Notice tone="warning">⚠ {eventDateNotice} Puedes continuar igual.</Notice>
-					</div>
+					<SeasonNotice message={eventDateNotice} />
 				{/if}
 			</Field>
 			<Field
@@ -492,9 +491,5 @@
 			padding-left: var(--space-12);
 			border-left: var(--border-w-hair) solid var(--border-default);
 		}
-	}
-
-	.season-notice {
-		margin-top: var(--space-3);
 	}
 </style>

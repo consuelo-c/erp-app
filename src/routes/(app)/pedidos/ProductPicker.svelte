@@ -16,12 +16,10 @@
 
 	interface Props {
 		products: T[];
-		/** Second line of each result (availability); shown unless `namesOnly`. */
 		availabilityText?: ((productId: number) => string) | undefined;
-		/** Product names only: no price, no availability, no «Otro producto». */
 		namesOnly?: boolean;
-		/** Text of the button that opens the search. */
 		triggerLabel?: string;
+		error?: string;
 		query?: string;
 		onpick: (product: T) => void;
 		onpickother?: () => void;
@@ -32,6 +30,7 @@
 		availabilityText,
 		namesOnly = false,
 		triggerLabel = 'Buscar producto para agregar…',
+		error,
 		query = $bindable(''),
 		onpick,
 		onpickother
@@ -186,11 +185,15 @@
 		type="button"
 		aria-keyshortcuts="Control+K"
 		aria-describedby="product-search-hint"
+		data-invalid={undefined !== error}
 		onclick={openDialog}
 	>
 		<Icon name="search" />
 		<span>{triggerLabel}</span>
 	</button>
+	{#if error}
+		<p class="picker__error" role="alert">{error}</p>
+	{/if}
 	<p class="meta search__hint hint" id="product-search-hint">
 		Ctrl+K abre esta búsqueda desde cualquier campo.
 	</p>
@@ -282,6 +285,17 @@
 		position: static;
 		color: inherit;
 		translate: none;
+	}
+
+	.picker__error {
+		margin-bottom: var(--space-5);
+		font-size: var(--text-label);
+		font-weight: var(--weight-semibold);
+		color: var(--error-fg);
+	}
+
+	.search--trigger[data-invalid='true'] {
+		border-color: var(--error-fg);
 	}
 
 	.hint {

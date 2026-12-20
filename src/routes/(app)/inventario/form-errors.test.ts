@@ -54,14 +54,14 @@ function formOf(body: string, id: string): string {
 	return new RegExp(`<form[^>]*id="${id}"[^>]*>[\\s\\S]*?</form>`).exec(body)?.[0] ?? '';
 }
 
-test('the new count form is novalidate and a whole-count refusal is the banner alone', async () => {
+test('the new count form is novalidate and a zero-product refusal is on the product picker', async () => {
 	const body = await newCountBody({
 		message: CHECK_FIELDS,
 		errors: { items: 'Elige el producto que contaste' }
 	});
 	expect(body).toMatch(/<form[^>]*id="count"[^>]*\snovalidate/);
 	expect(formOf(body, 'count')).toMatch(BANNER_FIRST);
-	expect(body).toContain('Elige el producto que contaste</div>');
+	expect(body).toContain('role="alert">Elige el producto que contaste</p>');
 });
 
 test('the review forms are novalidate, each with its banner first', async () => {
