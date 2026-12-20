@@ -57,11 +57,11 @@ function formOf(body: string, id: string): string {
 test('the new count form is novalidate and a whole-count refusal is the banner alone', async () => {
 	const body = await newCountBody({
 		message: CHECK_FIELDS,
-		errors: { items: 'Escribe la cantidad de al menos un producto' }
+		errors: { items: 'Elige el producto que contaste' }
 	});
 	expect(body).toMatch(/<form[^>]*id="count"[^>]*\snovalidate/);
 	expect(formOf(body, 'count')).toMatch(BANNER_FIRST);
-	expect(body).toContain('Escribe la cantidad de al menos un producto</div>');
+	expect(body).toContain('Elige el producto que contaste</div>');
 });
 
 test('the review forms are novalidate, each with its banner first', async () => {

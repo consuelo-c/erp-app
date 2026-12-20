@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { reportIncident } from '#lib/server/services/incidents.ts';
 import { submitCount } from '#lib/server/services/inventory.ts';
 import { withoutComments } from '#lib/test-html.ts';
 import { load } from './+page.server';
@@ -18,11 +19,12 @@ const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/inventa
 vi.mock('$app/state', () => state);
 
 let db: D1Database;
+let fixture: ReturnType<typeof createFixture>;
 let chair: number;
 let countId: number;
 
 beforeEach(async () => {
-	const fixture = createFixture();
+	fixture = createFixture();
 	useTestEnvironment({ DB: fixture.db });
 	({ db } = fixture);
 	chair = await fixture.product({
@@ -109,6 +111,77 @@ test('/inventario/nuevo has no «Guardar y aprobar», and sending redirects to t
 	).catch((error: unknown) => error);
 	expect(isRedirect(thrown)).toBe(true);
 	expect(thrown).toMatchObject({ status: 303, location: `/inventario/${countId + 1}` });
+});
+
+async function newPage(form: unknown = null): Promise<string> {
+	const data = await loadNew(eventFor('/nuevo', MANAGER) as never);
+	return withoutComments(render(NewPage, { props: { data, form } as never }).body);
+}
+
+async function reportChairs(outcome: string, qty: number) {
+	const client = await fixture.contact({ full_name: 'Luz Marina Restrepo' });
+	const address = { address_1: 'Calle 10 # 43-12', address_2: null };
+	const order = await fixture.order({
+		client_id: client,
+		client_name: 'Luz Marina Restrepo',
+		event_date: '2026-08-15',
+		delivery_date: '2026-08-14',
+		pickup_date: '2026-08-16',
+		rental_days: 2,
+		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
+		pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
+		order_items: [{ product_id: chair, qty: 50, unit_price: 2500 }],
+		transport_cost: 0,
+		deposit_amount: 0,
+		status: 'DELIVERED'
+	});
+	await reportIncident(
+		db,
+		{
+			order_id: order,
+			incident_description: 'No volvieron',
+			items: [{ product_id: chair, qty, outcome }]
+		},
+		DRIVER
+	);
+	return order;
+}
+
+test('/inventario/nuevo opens the names-only picker and has no search box or row yet', async () => {
+	const html = await newPage();
+	expect(html).toContain('Buscar producto para contar…');
+	expect(html).toContain('1 productos en el catálogo');
+	expect(html).not.toContain('Buscar otro producto');
+	expect(html).not.toContain('Contado');
+});
+
+test('«Sugeridos» is a read-only list: totals per outcome, zeros left out, orders sorted', async () => {
+	expect(await newPage()).toContain('No hay novedades');
+	const first = await reportChairs('LOST', 2);
+	const second = await reportChairs('RECOVERABLE', 1);
+	const html = await newPage();
+	expect(html).toContain('Productos con novedades recientes.');
+	expect(html).toContain(
+		`Silla Tiffany dorada (Perdido 2, Recuperable 1 · Pedidos #${first}, #${second})`
+	);
+	expect(html).not.toContain('Inservible');
+	expect(html).not.toMatch(/<li[^>]*>\s*<button/);
+});
+
+test('sending with no product shows «Elige el producto que contaste»', async () => {
+	const body = new FormData();
+	body.set('items', '[]');
+	const request = new Request('http://localhost/inventario/nuevo?/enviar', {
+		method: 'POST',
+		body
+	});
+	const result = await newActions.enviar!(eventFor('/nuevo', MANAGER, { request }) as never);
+	expect(result).toMatchObject({
+		status: 400,
+		data: { errors: { items: 'Elige el producto que contaste' } }
+	});
+	const html = await newPage((result as { data: unknown }).data);
+	expect(html).toContain('Elige el producto que contaste');
 });
 
 async function detailOf(user: Actor): Promise<string> {

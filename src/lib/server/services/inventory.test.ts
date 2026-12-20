@@ -87,10 +87,7 @@ test('the items: at least one, whole counted quantities, known keys, a product o
 });
 
 test('a warehouse login sends a count pending approval, changing no product', async () => {
-	const items = [
-		{ product_id: CHAIR, counted_qty: 792 },
-		{ product_id: TABLECLOTH, counted_qty: 120 }
-	];
+	const items = [{ product_id: CHAIR, counted_qty: 792 }];
 	const productEvents = countProductEvents();
 	const result = await submitCount(db, { items }, WAREHOUSE);
 	expect(result).toEqual({ ok: true, id: expect.any(Number) });
@@ -110,8 +107,7 @@ test('a warehouse login sends a count pending approval, changing no product', as
 	});
 	const row = database.prepare('select inventory_items from inventory_counts').get();
 	expect(JSON.parse(String(row?.inventory_items))).toEqual([
-		{ product_id: CHAIR, name: 'Silla Tiffany dorada', system_qty: 800, counted_qty: 792 },
-		{ product_id: TABLECLOTH, name: 'Mantel blanco 3×3', system_qty: 120, counted_qty: 120 }
+		{ product_id: CHAIR, name: 'Silla Tiffany dorada', system_qty: 800, counted_qty: 792 }
 	]);
 	expect([stock(CHAIR), stock(TABLECLOTH)]).toEqual([800, 120]);
 	const events = database
@@ -138,11 +134,23 @@ test('a driver sends one too; sales gets a 403 and saves nothing', async () => {
 	expect(countRows()).toBe(1);
 });
 
-test('no rows, a repeated product or one that does not exist save nothing', async () => {
+test('a count holds exactly one product: none or several are refused', async () => {
 	expect(await submitCount(db, { items: [] }, WAREHOUSE)).toMatchObject({
+		ok: false,
+		errors: { items: 'Elige el producto que contaste' }
+	});
+	const two = [
+		{ product_id: CHAIR, counted_qty: 1 },
+		{ product_id: TABLECLOTH, counted_qty: 2 }
+	];
+	expect(await submitCount(db, { items: two }, WAREHOUSE)).toMatchObject({
 		ok: false,
 		errors: { items: expect.any(String) }
 	});
+	expect(countRows()).toBe(0);
+});
+
+test('a repeated product or one that does not exist saves nothing', async () => {
 	const twice = [
 		{ product_id: CHAIR, counted_qty: 1 },
 		{ product_id: CHAIR, counted_qty: 2 }
@@ -156,11 +164,29 @@ test('no rows, a repeated product or one that does not exist save nothing', asyn
 	expect(countRows()).toBe(0);
 });
 
+/** Counts sent before Phase 41 hold several products: widen a one-item count the way old data looks. */
 async function send(...counted: [number, number][]): Promise<number> {
-	const items = counted.map(([product, qty]) => ({ product_id: product, counted_qty: qty }));
+	const [first, ...rest] = counted;
+	const items = [{ product_id: first[0], counted_qty: first[1] }];
 	const result = await submitCount(db, { items }, WAREHOUSE);
 	if (!result.ok) {
 		throw new Error(result.message);
+	}
+	if (0 < rest.length) {
+		const widened = counted.map(([product, qty]) => {
+			const row = database
+				.prepare('select name, total_quantity from products where id = ?')
+				.get(product);
+			return {
+				product_id: product,
+				name: String(row?.name),
+				system_qty: Number(row?.total_quantity),
+				counted_qty: qty
+			};
+		});
+		database
+			.prepare('update inventory_counts set inventory_items = ? where id = ?')
+			.run(JSON.stringify(widened), result.id);
 	}
 	return result.id;
 }
@@ -739,23 +765,26 @@ async function suggested(): Promise<number[]> {
 	return (await getSuggestedProducts(db, WAREHOUSE)).map((row) => row.product_id);
 }
 
-test('a recoverable incident suggests its product with its units and orders; reversed or lost-only ones do not', async () => {
+test('every incident outcome suggests its product with its totals and sorted orders; reversed ones do not', async () => {
 	expect(await getSuggestedProducts(db, DRIVER)).toEqual([]);
-	await loseChairs(4);
 	const reversed = await loseChairs(2, 'RECOVERABLE');
 	await reverseIncident(db, { id: reversed, reason: 'Error' }, MANAGER);
 	expect(await suggested()).toEqual([]);
-	const ten = await rentChairs();
-	await reportOn(ten, 10, 'RECOVERABLE');
-	const three = await rentChairs();
-	await reportOn(three, 3, 'RECOVERABLE');
+	const first = await rentChairs();
+	await reportOn(first, 10, 'RECOVERABLE');
+	const second = await rentChairs();
+	await reportOn(second, 3, 'RECOVERABLE');
+	await reportOn(second, 4, 'LOST');
+	await reportOn(first, 1, 'UNRECOVERABLE');
 	expect(await getSuggestedProducts(db, WAREHOUSE)).toEqual([
 		{
 			product_id: CHAIR,
 			name: 'Silla Tiffany dorada',
-			total_quantity: 796,
+			total_quantity: 795,
+			lost: 4,
+			unrecoverable: 1,
 			recoverable: 13,
-			order_ids: [ten, three]
+			order_ids: [first, second]
 		}
 	]);
 });

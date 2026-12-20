@@ -16,13 +16,12 @@ test('the product picker tints the hovered and the keyboard-focused result', () 
 	expect(tinted).toContain('background: var(--surface-highlight)');
 });
 
-test.each([
-	'./ProductPicker.svelte',
-	'../personal/nuevo/+page.svelte',
-	'../inventario/nuevo/+page.svelte'
-])('the search magnifier in %s paints above the input', (file) => {
-	expect(rule(style(file), '.search > :global(.icon)')).toMatch(/z-index:\s*1;/);
-});
+test.each(['./ProductPicker.svelte', '../personal/nuevo/+page.svelte'])(
+	'the search magnifier in %s paints above the input',
+	(file) => {
+		expect(rule(style(file), '.search > :global(.icon)')).toMatch(/z-index:\s*1;/);
+	}
+);
 
 test('product lines render closed in the `lineas` group, with no code-driven open', () => {
 	const line = (productId: number) => ({

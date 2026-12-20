@@ -1,19 +1,29 @@
-<script lang="ts">
+<script lang="ts" module>
+	import type { CatalogProduct } from '#lib/server/services/products.ts';
+
+	type Pickable = Pick<
+		CatalogProduct,
+		'id' | 'name' | 'variantGroup' | 'variantName' | 'rentalPrice'
+	>;
+</script>
+
+<script lang="ts" generics="T extends Pickable">
 	import Icon from '#lib/components/Icon.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import SearchInput from '#lib/components/SearchInput.svelte';
 	import { formatPesos, matchesEveryWord } from '#lib/format.ts';
-	import type { CatalogProduct } from '#lib/server/services/products.ts';
 	import { isOtherProductQuery, moveThroughResults, OTHER_PRODUCT } from './order-form';
 
 	interface Props {
-		products: CatalogProduct[];
+		products: T[];
 		/** Second line of each result (availability); shown unless `namesOnly`. */
 		availabilityText?: ((productId: number) => string) | undefined;
 		/** Product names only: no price, no availability, no «Otro producto». */
 		namesOnly?: boolean;
+		/** Text of the button that opens the search. */
+		triggerLabel?: string;
 		query?: string;
-		onpick: (product: CatalogProduct) => void;
+		onpick: (product: T) => void;
 		onpickother?: () => void;
 	}
 
@@ -21,6 +31,7 @@
 		products,
 		availabilityText,
 		namesOnly = false,
+		triggerLabel = 'Buscar producto para agregar…',
 		query = $bindable(''),
 		onpick,
 		onpickother
@@ -41,7 +52,7 @@
 
 	let dialog: HTMLDialogElement | undefined = $state();
 
-	function choose(product: CatalogProduct) {
+	function choose(product: T) {
 		dialog?.close();
 		onpick(product);
 	}
@@ -178,7 +189,7 @@
 		onclick={openDialog}
 	>
 		<Icon name="search" />
-		<span>Buscar producto para agregar…</span>
+		<span>{triggerLabel}</span>
 	</button>
 	<p class="meta search__hint hint" id="product-search-hint">
 		Ctrl+K abre esta búsqueda desde cualquier campo.
