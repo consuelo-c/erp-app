@@ -445,11 +445,11 @@ test('loads two pending counts sharing a product, one stale, and a rejected one'
 	}
 	const { counts } = await listCounts(openSeededD1(), {}, MANAGER);
 	expect(
-		counts.map(({ id, status, staleCount, overlapIds }) => [id, status, staleCount, overlapIds])
+		counts.map(({ id, status, isStale, overlapIds }) => [id, status, isStale, overlapIds])
 	).toEqual([
-		[2, 'PENDING_APPROVAL', 1, [1]],
-		[1, 'PENDING_APPROVAL', 0, [2]],
-		[3, 'REJECTED', 0, []]
+		[2, 'PENDING_APPROVAL', true, [1]],
+		[1, 'PENDING_APPROVAL', false, [2]],
+		[3, 'REJECTED', false, []]
 	]);
 	const rejected = readAll('inventory_counts').find((count) => 'REJECTED' === count.status);
 	expect([rejected?.reviewed_by, rejected?.reviewed_at, rejected?.review_note].every(Boolean)).toBe(

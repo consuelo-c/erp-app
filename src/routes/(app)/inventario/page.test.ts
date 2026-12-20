@@ -57,14 +57,54 @@ async function listOf(search = '', user: Actor = MANAGER): Promise<string> {
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
-test('every counting role sees the list: Conteo #N, Contado por, Productos and Estado', async () => {
+test('every counting role sees the list: Fecha, Producto, Contado, Contado por and Estado', async () => {
 	for (const actor of [MANAGER, WAREHOUSE, DRIVER]) {
 		const html = await listOf('', actor);
-		expect(html).toMatch(/Conteo[\s\S]*Fecha[\s\S]*Contado por[\s\S]*Productos[\s\S]*Estado/);
-		expect(html).toMatch(new RegExp(`href="/inventario/${countId}"[^>]*>\\s*Conteo #${countId}`));
+		expect(html).toMatch(/Fecha[\s\S]*Producto[\s\S]*Contado[\s\S]*Contado por[\s\S]*Estado/);
+		expect(html).not.toContain('Conteo #');
+		expect(html).not.toContain('Productos');
+		expect(html).toMatch(new RegExp(`href="/inventario/${countId}"[^>]*>\\s*Silla Tiffany dorada`));
+		expect(html).toMatch(/>\d{1,2} [a-z]{3} \d{4}</);
+		expect(html).toMatch(/class="num[^"]*"[^>]*>\s*790\s*</);
 		expect(html).toContain('warehouse');
 		expect(html).toContain('Pendiente');
 	}
+});
+
+test('Contado shows the corrected quantity when the reviewer set one', async () => {
+	await db
+		.prepare('update inventory_counts set inventory_items = ? where id = ?')
+		.bind(
+			JSON.stringify([
+				{
+					product_id: chair,
+					name: 'Silla Tiffany dorada',
+					system_qty: 800,
+					counted_qty: 790,
+					corrected_qty: 785
+				}
+			]),
+			countId
+		)
+		.run();
+	const html = await listOf();
+	expect(html).toMatch(/class="num[^"]*"[^>]*>\s*785\s*</);
+	expect(html).not.toMatch(/class="num[^"]*"[^>]*>\s*790\s*</);
+});
+
+test('a stale count reads «Desactualizado»', async () => {
+	await db.prepare('update products set total_quantity = 700 where id = ?').bind(chair).run();
+	expect(await listOf()).toContain('Desactualizado');
+});
+
+test('overlapping pending counts warn with one or several counts', async () => {
+	const send = (qty: number) =>
+		submitCount(db, { items: [{ product_id: chair, counted_qty: qty }] }, WAREHOUSE);
+	await send(791);
+	expect(await listOf()).toContain('⚠ Hay otro conteo pendiente de este producto');
+	await send(792);
+	const html = await listOf();
+	expect(html).toContain('⚠ Hay 2 conteos pendientes de este producto');
 });
 
 test('«Nuevo conteo» sits by the title and opens /inventario/nuevo', async () => {
@@ -83,7 +123,7 @@ test('the filters are Desde, Hasta, text and Estado, and they narrow the list', 
 	expect(html).toContain('Revertido');
 	expect(await listOf('?texto=zzz')).toContain('Ningún conteo coincide');
 	expect(await listOf('?estado=APPROVED')).toContain('Ningún conteo coincide');
-	expect(await listOf('?texto=tiffany')).toContain(`Conteo #${countId}`);
+	expect(await listOf('?texto=tiffany')).toContain(`href="/inventario/${countId}"`);
 });
 
 test('sales does not open the list', async () => {

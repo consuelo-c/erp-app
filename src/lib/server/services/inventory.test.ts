@@ -19,6 +19,7 @@ import {
 	reverseCount,
 	submitCount
 } from './inventory';
+import type { InventoryItem } from './inventory';
 import { createExtension, type OrderStatus } from './orders';
 import { adjustStock, STOCK_FIXED } from './stock';
 
@@ -233,13 +234,13 @@ async function reportOn(order: number, lost: number, outcome = 'LOST'): Promise<
 	return incident.id;
 }
 
-function count(id: number): Record<string, unknown> & { inventory_items: object[] } {
+function count(id: number): Record<string, unknown> & { inventory_items: InventoryItem[] } {
 	const row = database.prepare('select * from inventory_counts where id = ?').get(id);
 	return { ...row, inventory_items: JSON.parse(String(row?.inventory_items)) };
 }
 
 function applied(id: number): (boolean | undefined)[] {
-	return count(id).inventory_items.map((item: { applied?: boolean }) => item.applied);
+	return count(id).inventory_items.map((item) => item.applied ?? undefined);
 }
 
 function events(entityType: string, action: string) {
@@ -676,15 +677,17 @@ test('the list: pending first, then the rest, each newest first, with stale item
 	expect(page).toMatchObject({ total: 4, pageCount: 1 });
 	expect(page.counts).toEqual(
 		[
-			{ id: latest, status: 'PENDING_APPROVAL', staleCount: 0, overlapIds: [newer] },
-			{ id: newer, status: 'PENDING_APPROVAL', staleCount: 1, overlapIds: [latest, older] },
-			{ id: older, status: 'PENDING_APPROVAL', staleCount: 1, overlapIds: [newer] },
-			{ id: reviewed, status: 'APPROVED', staleCount: 0, overlapIds: [] }
+			{ id: latest, status: 'PENDING_APPROVAL', isStale: false, overlapIds: [newer] },
+			{ id: newer, status: 'PENDING_APPROVAL', isStale: true, overlapIds: [latest, older] },
+			{ id: older, status: 'PENDING_APPROVAL', isStale: true, overlapIds: [newer] },
+			{ id: reviewed, status: 'APPROVED', isStale: false, overlapIds: [] }
 		].map((row) => ({
 			...row,
 			createdAt: expect.any(Number),
 			createdBy: 'warehouse',
-			productCount: count(row.id).inventory_items.length
+			productId: count(row.id).inventory_items[0].product_id,
+			productName: count(row.id).inventory_items[0].name,
+			counted: count(row.id).inventory_items[0].counted_qty
 		}))
 	);
 });
