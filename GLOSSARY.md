@@ -82,8 +82,12 @@ _Avoid_: DV, security code
 A bill grouping one client's orders, paid in one payment for its whole balance. It holds no money of its own: its payment is recorded on each of its orders. Its orders take no Pago of their own, but can take a deposit, give it back and be charged for their incidents: none of that counts in the cuenta. Breakage may also be billed as a new order, on the same cuenta or a new one.
 _Avoid_: invoice
 
+**Fecha del servicio**:
+The date a **Cuenta de cobro** bills for: the latest event date among its orders, cancelled ones included. It follows its orders; the day it was issued is not it.
+_Avoid_: fecha de emisión, fecha de la cuenta
+
 **Cuenta de cobro en contabilidad**:
-A cuenta de cobro accounting already has: from day 11 of the month after it was issued (the day is a setting), nothing it bills can change, for any role. Cancelling one of its orders is the only exception.
+A cuenta de cobro accounting already has: from day 11 of the month after its **Fecha del servicio** (the day is a setting), nothing it bills can change, for any role. Cancelling one of its orders is the only exception.
 _Avoid_: cerrada, bloqueada, congelada
 
 **Pagado**:
