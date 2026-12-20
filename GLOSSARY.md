@@ -150,7 +150,7 @@ The rows an order's money reads as (Total, Pagado, Saldo or A favor del cliente,
 ## Inventory
 
 **Count**:
-A partial physical count of what the company owns, sent by whoever counted it and applied to the inventory only when the manager or admin approves it.
+A physical count of one product the company owns, sent by whoever counted it and applied to the inventory only when the manager or admin approves it.
 _Avoid_: stocktake, audit
 
 **Corrected quantity**:
