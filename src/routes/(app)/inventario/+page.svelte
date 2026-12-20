@@ -9,19 +9,13 @@
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import { formatInstant } from '#lib/datetime.ts';
+	import { formatCivilDate, getInstantDate } from '#lib/datetime.ts';
 	import { INVENTORY_COUNT_STATUS_LABELS } from '#lib/labels.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.counts.filters);
-
-	const listFormat = new Intl.ListFormat('es');
-
-	function plural(quantity: number, singular: string, pluralForm: string): string {
-		return `${quantity} ${1 === quantity ? singular : pluralForm}`;
-	}
 
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
@@ -71,42 +65,39 @@
 		<table class="table">
 			<thead>
 				<tr>
-					<th>Conteo</th>
 					<th>Fecha</th>
+					<th>Producto</th>
+					<th class="num">Contado</th>
 					<th>Contado por</th>
-					<th class="num">Productos</th>
 					<th>Estado</th>
 				</tr>
 			</thead>
 			<tbody>
 				{#each data.counts.counts as count (count.id)}
 					<tr>
-						<td class="nowrap">
+						<td class="date nowrap">{formatCivilDate(getInstantDate(count.createdAt))}</td>
+						<td class="product">
 							<a
 								class="row-link"
 								href={resolve('/(app)/inventario/[id]', { id: String(count.id) })}
 							>
-								Conteo #{count.id}
+								{count.productName}
 							</a>
 						</td>
-						<td class="nowrap">{formatInstant(count.createdAt)}</td>
-						<td>{count.createdBy}</td>
-						<td class="num">{count.productCount}</td>
-						<td>
+						<td class="num counted">{count.counted}</td>
+						<td class="by">{count.createdBy}</td>
+						<td class="status">
 							<Badge tone={INVENTORY_COUNT_STATUS_TONES[count.status]}>
 								{INVENTORY_COUNT_STATUS_LABELS[count.status]}
 							</Badge>
-							{#if count.staleCount}
-								<p class="warning">
-									{plural(count.staleCount, 'desactualizado', 'desactualizados')}
-								</p>
+							{#if count.isStale}
+								<p class="warning">Desactualizado</p>
 							{/if}
 							{#if count.overlapIds.length}
 								<p class="warning">
-									⚠ Comparte productos con {1 === count.overlapIds.length
-										? 'el conteo'
-										: 'los conteos'}
-									{listFormat.format(count.overlapIds.map((id) => `#${id}`))}
+									⚠ {1 === count.overlapIds.length
+										? 'Hay otro conteo pendiente'
+										: `Hay ${count.overlapIds.length} conteos pendientes`} de este producto
 								</p>
 							{/if}
 						</td>
@@ -178,6 +169,60 @@
 
 	.table th.num {
 		text-align: right;
+	}
+
+	@media (width <= 600px) {
+		.table thead {
+			display: none;
+		}
+
+		.table,
+		.table tbody {
+			display: block;
+		}
+
+		.table tbody tr {
+			display: grid;
+			grid-template-areas:
+				'product product counted'
+				'date by by'
+				'status status status';
+			grid-template-columns: auto 1fr auto;
+			padding: var(--space-4);
+			border-bottom: var(--border-w-hair) solid var(--border-default);
+		}
+
+		.table td {
+			padding: 0;
+			border-bottom: 0;
+		}
+
+		.product {
+			grid-area: product;
+			font-weight: var(--weight-semibold);
+		}
+
+		.counted {
+			grid-area: counted;
+		}
+
+		.date {
+			grid-area: date;
+		}
+
+		.by {
+			grid-area: by;
+		}
+
+		.by::before {
+			margin-inline: var(--space-2);
+			content: '·';
+		}
+
+		.status {
+			grid-area: status;
+			margin-top: var(--space-2);
+		}
 	}
 
 	.table td {

@@ -522,8 +522,10 @@ export type CountSummary = {
 	status: InventoryCountStatus;
 	createdAt: number;
 	createdBy: string;
-	productCount: number;
-	staleCount: number;
+	productId: number;
+	productName: string;
+	counted: number;
+	isStale: boolean;
 	overlapIds: number[];
 };
 
@@ -532,7 +534,7 @@ type ParsedCount = { row: CountRow; items: InventoryItem[] };
 async function pendingFlags(
 	db: D1Database,
 	pending: ParsedCount[]
-): Promise<Map<number, Pick<CountSummary, 'staleCount' | 'overlapIds'>>> {
+): Promise<Map<number, Pick<CountSummary, 'isStale' | 'overlapIds'>>> {
 	const products = await readProducts(
 		db,
 		pending.flatMap(({ items }) => items)
@@ -544,7 +546,7 @@ async function pendingFlags(
 		pending.map(({ row, items }) => [
 			row.id,
 			{
-				staleCount: items.filter((item) => isStale(item, current(item))).length,
+				isStale: items.some((item) => isStale(item, current(item))),
 				overlapIds: pending
 					.filter((other) => other.row.id !== row.id && shares(items, other.items))
 					.map((other) => other.row.id)
@@ -599,8 +601,10 @@ async function summarize(db: D1Database, rows: CountRow[]): Promise<CountSummary
 		status: row.status,
 		createdAt: row.created_at,
 		createdBy: row.created_by,
-		productCount: items.length,
-		...(flags.get(row.id) ?? { staleCount: 0, overlapIds: [] })
+		productId: items[0].product_id,
+		productName: items[0].name,
+		counted: appliedQuantity(items[0]),
+		...(flags.get(row.id) ?? { isStale: false, overlapIds: [] })
 	}));
 }
 
