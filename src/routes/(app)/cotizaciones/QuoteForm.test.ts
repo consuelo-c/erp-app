@@ -122,7 +122,10 @@ test('a manager editing in the season sees the notice and an enabled «Guardar»
 			props: { options: managerOptions, quote: savedQuote as never, form: null }
 		}).body
 	);
-	expect(body).toContain(`${NOTICE}</p>`);
+	expect(body).toContain(
+		`<div class="notice notice--warning svelte-1nuqjc0" role="alert">⚠ ${NOTICE} Puedes continuar igual.</div>`
+	);
+	expect(body).not.toContain(`${NOTICE}</p>`);
 	expect(body).not.toMatch(SAVE_DISABLED);
 });
 
