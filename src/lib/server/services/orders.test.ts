@@ -4271,7 +4271,8 @@ const billedChanges: [string, () => object][] = [
 	['order_items', () => ({ order_items: [...order1043.order_items, aguardiente] })],
 	['discount_percent', () => ({ discount_percent: 20 })],
 	['transport_cost', () => ({ transport_cost: 1 })],
-	['rental_days', () => ({ rental_days: 3 })]
+	['rental_days', () => ({ rental_days: 3 })],
+	['event_date', () => ({ event_date: '2026-08-20' })]
 ];
 const changeOf = (field: string) => billedChanges.find(([name]) => field === name)![1]();
 
@@ -4306,12 +4307,11 @@ describe.each(billedChanges.map(([field]) => field))(
 	}
 );
 
-test('a frozen order still saves its dates, addresses, observations, deposit and typed name, its billed columns identical', async () => {
+test('a frozen order still saves its delivery and pickup dates, addresses, observations, deposit and typed name, its billed columns identical', async () => {
 	const [id] = await billedInAugust();
 	vi.setSystemTime(FIRST_FROZEN_DAY);
 	const before = await read(id);
 	const typed = {
-		event_date: '2026-08-20',
 		delivery_date: '2026-08-19',
 		pickup_date: '2026-08-21',
 		client_name: 'Luz M. Restrepo',
@@ -4323,7 +4323,7 @@ test('a frozen order still saves its dates, addresses, observations, deposit and
 	expect(await updateOrder(db, { ...order1043, id, ...typed }, MANAGER)).toEqual({ ok: true, id });
 	const after = await read(id);
 	expect(after).toMatchObject({
-		eventDate: '2026-08-20',
+		eventDate: before.eventDate,
 		deliveryDate: '2026-08-19',
 		pickupDate: '2026-08-21',
 		observations: 'Portón blanco',

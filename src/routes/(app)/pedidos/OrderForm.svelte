@@ -578,6 +578,7 @@
 						id="event-date"
 						type="date"
 						aria-invalid={undefined !== errorOf('event_date') || isSeasonRefused}
+						readonly={isFrozen}
 						bind:value={eventDate}
 						oninput={changeEventDate}
 					/>
@@ -825,8 +826,8 @@
 				<Notice tone="warning">
 					{#if billing.isInAccounting}
 						{accountingMessage(billing.receivableId)}: el cliente, los productos, los precios, el
-						descuento, el transporte y los días cobrados ya no se pueden cambiar. Si falta algo,
-						hazlo en otro pedido.
+						descuento, el transporte, los días cobrados y la fecha del evento ya no se pueden
+						cambiar. Si falta algo, hazlo en otro pedido.
 					{:else}
 						Este pedido está en la cuenta de cobro Nº {billing.receivableId}: reimprímala si ya la
 						entregó.
