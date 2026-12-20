@@ -101,7 +101,7 @@
 						{#snippet head()}
 							<b>Nº {receivable.id}</b>
 						{/snippet}
-						<p class="meta">{receivable.clientName} · {formatLongDay(receivable.issueDate)}</p>
+						<p class="meta">{receivable.clientName} · {formatLongDay(receivable.serviceDate)}</p>
 						<div class="card__amounts">
 							<span class="card__amount">{formatPesos(receivable.total)}</span>
 							{#if receivable.isVoid}
@@ -123,7 +123,7 @@
 					<tr>
 						<th class="num">Nº</th>
 						<th>Cliente</th>
-						<th>Fecha de emisión</th>
+						<th>Fecha del servicio</th>
 						<th class="num">Total</th>
 						<th class="num">Saldo</th>
 						<th class="edit" aria-label="Editar"></th>
@@ -141,7 +141,7 @@
 								</a>
 							</td>
 							<td>{receivable.clientName}</td>
-							<td class="nowrap">{formatLongDay(receivable.issueDate)}</td>
+							<td class="nowrap">{formatLongDay(receivable.serviceDate)}</td>
 							<td class="num nowrap"><b>{formatPesos(receivable.total)}</b></td>
 							{#if receivable.isVoid}
 								<td class="num nowrap secondary">Anulada</td>

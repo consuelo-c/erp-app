@@ -54,6 +54,7 @@ import {
 	buildMoneyStatement,
 	issueRefusal,
 	readMoneyFiguresOf,
+	RECEIVABLE_SERVICE_DATE_SQL,
 	type MoneyStatement
 } from './order-money';
 import { queryAvailability, type Availability } from './inventory';
@@ -721,7 +722,7 @@ export type Billing = {
 	receivableId: number;
 	clientId: number;
 	hasOtherOrders: boolean;
-	issueDate: string;
+	serviceDate: string;
 	lastOpenDay: string;
 	isInAccounting: boolean;
 };
@@ -735,12 +736,12 @@ async function findBilling(
 	}
 	const row = await db
 		.prepare(
-			`select client_id as clientId, issue_date as issueDate, exists (select 1 from orders
+			`select client_id as clientId, ${RECEIVABLE_SERVICE_DATE_SQL} as serviceDate, exists (select 1 from orders
 			where receivable_id = receivables.id and id <> ?) as hasOtherOrders
 			from receivables where id = ?`
 		)
 		.bind(id, receivableId)
-		.first<{ clientId: number; issueDate: string; hasOtherOrders: number }>();
+		.first<{ clientId: number; serviceDate: string; hasOtherOrders: number }>();
 	if (null === row) {
 		return null;
 	}
@@ -748,7 +749,7 @@ async function findBilling(
 		receivableId,
 		...row,
 		hasOtherOrders: 1 === row.hasOtherOrders,
-		...(await readFreeze(db, row.issueDate))
+		...(await readFreeze(db, row.serviceDate))
 	};
 }
 

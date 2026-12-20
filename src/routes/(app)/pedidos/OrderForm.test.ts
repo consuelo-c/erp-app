@@ -380,7 +380,7 @@ function renderBilled(isInAccounting: boolean): string {
 		receivableId: 9,
 		clientId: 1,
 		hasOtherOrders: false,
-		issueDate: '2026-12-05',
+		serviceDate: '2026-12-05',
 		lastOpenDay: '2027-01-10',
 		isInAccounting
 	};

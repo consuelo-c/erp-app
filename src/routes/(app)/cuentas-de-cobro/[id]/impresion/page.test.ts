@@ -25,7 +25,7 @@ function orderOf(id: number, lineCount = 2): PrintedOrder {
 
 const base: ReceivablePrintout = {
 	id: 4794,
-	issueDate: '2026-10-13',
+	serviceDate: '2026-10-13',
 	paymentTerms: 'Contado',
 	client: {
 		contactId: 7,

@@ -522,10 +522,18 @@ test('changing the client changes client_id and its snapshot together, both logg
 	expect(unknown).toMatchObject({ ok: false, errors: { client_id: expect.any(String) } });
 });
 
+// Order 1043's event is on 15 August, so its cuenta stays open through 10 September
+const IN_AUGUST = new Date('2026-08-20T15:00:00Z');
+
 async function billed(
 	status: OrderStatus = 'CONFIRMED',
 	others: number[] = []
 ): Promise<[number, number]> {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+	vi.setSystemTime(IN_AUGUST);
 	const id = await create({ status });
 	const result = await issueReceivable(
 		db,
@@ -4230,18 +4238,10 @@ test('the form options say which roles can specify an exact time in Despachos', 
 	}
 });
 
-const ISSUED_ON = new Date('2026-12-05T15:00:00Z');
-const LAST_OPEN_DAY = new Date('2027-01-10T22:00:00Z');
-const FIRST_FROZEN_DAY = new Date('2027-01-11T05:00:00Z');
+const LAST_OPEN_DAY = new Date('2026-09-10T22:00:00Z');
+const FIRST_FROZEN_DAY = new Date('2026-09-11T05:00:00Z');
 
-async function billedIssuedOnDecember5(
-	status: OrderStatus = 'CONFIRMED'
-): Promise<[number, number]> {
-	vi.useFakeTimers({ toFake: ['Date'] });
-	onTestFinished(() => {
-		vi.useRealTimers();
-	});
-	vi.setSystemTime(ISSUED_ON);
+async function billedInAugust(status: OrderStatus = 'CONFIRMED'): Promise<[number, number]> {
 	return billed(status);
 }
 
@@ -4276,10 +4276,10 @@ const billedChanges: [string, () => object][] = [
 const changeOf = (field: string) => billedChanges.find(([name]) => field === name)![1]();
 
 describe.each(billedChanges.map(([field]) => field))(
-	'a cuenta issued on 5 December, its order changing %s',
+	'a cuenta serviced in August, its order changing %s',
 	(field) => {
-		test('saves on 10 January, the last open day', async () => {
-			const [id] = await billedIssuedOnDecember5();
+		test('saves on 10 September, the last open day', async () => {
+			const [id] = await billedInAugust();
 			vi.setSystemTime(LAST_OPEN_DAY);
 			const changed = { ...order1043, id, ...changeOf(field) };
 			expect(await updateOrder(db, changed, SALES)).toEqual({
@@ -4289,7 +4289,7 @@ describe.each(billedChanges.map(([field]) => field))(
 		});
 
 		test('is refused from 11 January for every role, the message on that field', async () => {
-			const [id, receivableId] = await billedIssuedOnDecember5();
+			const [id, receivableId] = await billedInAugust();
 			vi.setSystemTime(FIRST_FROZEN_DAY);
 			const message = `La cuenta de cobro Nº ${receivableId} ya está en contabilidad`;
 			const before = orderRow(id);
@@ -4307,7 +4307,7 @@ describe.each(billedChanges.map(([field]) => field))(
 );
 
 test('a frozen order still saves its dates, addresses, observations, deposit and typed name, its billed columns identical', async () => {
-	const [id] = await billedIssuedOnDecember5();
+	const [id] = await billedInAugust();
 	vi.setSystemTime(FIRST_FROZEN_DAY);
 	const before = await read(id);
 	const typed = {
@@ -4348,7 +4348,7 @@ test('a frozen order still saves its dates, addresses, observations, deposit and
 });
 
 test("a frozen order's notes, status, extension, incident and payments still work", async () => {
-	const [id, receivableId] = await billedIssuedOnDecember5('DELIVERED');
+	const [id, receivableId] = await billedInAugust('DELIVERED');
 	vi.setSystemTime(FIRST_FROZEN_DAY);
 	expect(
 		await addNote(db, { subject: 'ORDER', id, text: 'Llamó el cliente' }, SALES)
@@ -4364,7 +4364,7 @@ test("a frozen order's notes, status, extension, incident and payments still wor
 });
 
 test('an order on a frozen cuenta can still be cancelled, and corrected into and out of «Cancelado»', async () => {
-	const [id] = await billedIssuedOnDecember5();
+	const [id] = await billedInAugust();
 	vi.setSystemTime(FIRST_FROZEN_DAY);
 	expect(await cancelOrder(db, { id, reason: 'El cliente desistió' }, SALES)).toEqual({
 		ok: true,
@@ -4386,7 +4386,7 @@ test('the freeze refusal comes before «Retire el pedido de la cuenta de cobro�
 	onTestFinished(() => {
 		vi.useRealTimers();
 	});
-	vi.setSystemTime(ISSUED_ON);
+	vi.setSystemTime(IN_AUGUST);
 	const issued = await issueReceivable(
 		db,
 		{ orders: [await create(), other], payment_terms: 'Contado' },
@@ -4426,16 +4426,35 @@ test('an order on no cuenta reads neither receivables nor settings when it saves
 	expect(statements.filter((sql) => /receivables|from settings/.test(sql))).toEqual([]);
 });
 
-test("the order form's billing carries the issue date and the freeze", async () => {
-	const [id, receivableId] = await billedIssuedOnDecember5();
+test("the billing's service date is the latest event of the cuenta's orders, and the freeze follows it", async () => {
+	const other = await create({
+		event_date: '2026-10-20',
+		delivery_date: '2026-10-19',
+		pickup_date: '2026-10-21'
+	});
+	const [id, receivableId] = await billed('CONFIRMED', [other]);
+	const billingOf = async () => getOrderBilling(db, await read(id), SALES);
+	vi.setSystemTime(FIRST_FROZEN_DAY);
+	expect(await billingOf()).toMatchObject({
+		receivableId,
+		serviceDate: '2026-10-20',
+		lastOpenDay: '2026-11-10',
+		isInAccounting: false
+	});
+	vi.setSystemTime(new Date('2026-11-11T05:00:00Z'));
+	expect(await billingOf()).toMatchObject({ isInAccounting: true });
+});
+
+test("the order form's billing carries the service date and the freeze", async () => {
+	const [id, receivableId] = await billedInAugust();
 	const billingOf = async () => getOrderBilling(db, await read(id), SALES);
 	vi.setSystemTime(LAST_OPEN_DAY);
 	expect(await billingOf()).toEqual({
 		receivableId,
 		clientId: LUZ_MARINA,
 		hasOtherOrders: false,
-		issueDate: '2026-12-05',
-		lastOpenDay: '2027-01-10',
+		serviceDate: '2026-08-15',
+		lastOpenDay: '2026-09-10',
 		isInAccounting: false
 	});
 	vi.setSystemTime(FIRST_FROZEN_DAY);
