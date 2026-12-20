@@ -1,8 +1,8 @@
 import { addDays, getTodaysDate } from './datetime';
 
-export function getLastOpenDay(issueDate: string, freezeDay: number): string {
-	const firstOfIssueMonth = `${issueDate.slice(0, 7)}-01`;
-	const nextMonth = addDays(firstOfIssueMonth, 31).slice(0, 7);
+export function getLastOpenDay(serviceDate: string, freezeDay: number): string {
+	const firstOfServiceMonth = `${serviceDate.slice(0, 7)}-01`;
+	const nextMonth = addDays(firstOfServiceMonth, 31).slice(0, 7);
 	return `${nextMonth}-${String(freezeDay).padStart(2, '0')}`;
 }
 

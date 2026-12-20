@@ -764,13 +764,13 @@ async function orderOnCuentaFrozenAt(
 	onTestFinished(() => {
 		vi.useRealTimers();
 	});
-	vi.setSystemTime(new Date('2026-12-05T15:00:00Z'));
+	vi.setSystemTime(new Date('2026-08-20T15:00:00Z'));
 	const id = await newOrder({ status: 'CANCELLED' === status ? 'CONFIRMED' : status });
 	const receivableId = await fixture.receivable([id]);
 	if ('CANCELLED' === status) {
 		await cancelOrder(db, { id, reason: 'El cliente desistió' }, SALES);
 	}
-	vi.setSystemTime(new Date(frozen ? '2027-01-11T05:00:00Z' : '2027-01-10T22:00:00Z'));
+	vi.setSystemTime(new Date(frozen ? '2026-09-11T05:00:00Z' : '2026-09-10T22:00:00Z'));
 	return [id, receivableId];
 }
 

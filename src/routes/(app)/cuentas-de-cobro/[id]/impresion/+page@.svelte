@@ -146,7 +146,7 @@
 			<div class="print-small print-page">{index + 1} de {pages.length}</div>
 
 			{#if 0 === index}
-				<div class="print-date">Medellín, {formatSpelledDate(printout.issueDate)}</div>
+				<div class="print-date">Medellín, {formatSpelledDate(printout.serviceDate)}</div>
 			{/if}
 			<h1 class="print-title">{title}</h1>
 			{#if 0 === index}

@@ -97,6 +97,9 @@
 	<h2 class="section-title">Cuenta de cobro</h2>
 	<ul class="detail-list">
 		<li class="detail-list__row--plain">
+			<span>Fecha del servicio</span><span>{formatLongDay(receivable.serviceDate)}</span>
+		</li>
+		<li class="detail-list__row--plain">
 			<span>Fecha de emisión</span><span>{formatLongDay(receivable.issueDate)}</span>
 		</li>
 		<li class="detail-list__row--plain">

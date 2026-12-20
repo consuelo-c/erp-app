@@ -326,7 +326,7 @@ test('attributes hold payment_terms and no other key', () => {
 
 test('editing adds an order and removes another, keeping number, client and issue date', async () => {
 	const id = await issued([ORDER_A, ORDER_B]);
-	vi.setSystemTime(new Date('2026-11-20T15:00:00Z'));
+	vi.setSystemTime(new Date('2026-11-10T15:00:00Z'));
 	expect(await edit(id, [ORDER_A, ORDER_C])).toEqual({ ok: true, id });
 	expect(linkOf(ORDER_A)).toBe(id);
 	expect(linkOf(ORDER_B)).toBeNull();
@@ -541,6 +541,7 @@ test('the detail carries its fields and orders, and hides an automatic document'
 	const { id, first, second } = await billedPair();
 	expect(await detailOf(id)).toMatchObject({
 		id,
+		serviceDate: '2026-10-10',
 		issueDate: '2026-11-01',
 		paymentTerms: 'Contado',
 		client: { name: 'Postobón S.A.', phone: '573104428890', whatsapp: null, documentId: null },
@@ -557,6 +558,47 @@ test("the detail reads the client's username live from the contact, phone or not
 	const { id } = await billedPair();
 	await fixture.editContact(POSTOBON, { ...REAL_DOCUMENT, phone: '', whatsapp: 'PostobonSA' });
 	expect((await detailOf(id)).client).toMatchObject({ phone: null, whatsapp: 'PostobonSA' });
+});
+
+test('the service date is the latest event date of every order, cancelled ones included', async () => {
+	const first = await orderFor({ event_date: '2026-10-10' });
+	const second = await orderFor({ event_date: '2026-10-25' });
+	const id = await issued([first, second]);
+	await cancel(second);
+	expect((await detailOf(id)).serviceDate).toBe('2026-10-25');
+});
+
+test('adding a later order, removing the latest one or editing an event date moves the service date', async () => {
+	const first = await orderFor({ event_date: '2026-10-10' });
+	const second = await orderFor({ event_date: '2026-10-20' });
+	const third = await orderFor({ event_date: '2026-10-30' });
+	const id = await issued([first, second]);
+	expect((await detailOf(id)).serviceDate).toBe('2026-10-20');
+	await edit(id, [first, second, third]);
+	expect((await detailOf(id)).serviceDate).toBe('2026-10-30');
+	await edit(id, [first, second]);
+	expect((await detailOf(id)).serviceDate).toBe('2026-10-20');
+	database.prepare("update orders set event_date = '2026-10-02' where id = ?").run(second);
+	expect((await detailOf(id)).serviceDate).toBe('2026-10-10');
+});
+
+test('the printout and the list carry the service date, not the issue date', async () => {
+	const id = await issued([await orderFor({ event_date: '2026-10-25' })]);
+	expect(await getReceivablePrintout(db, id, MANAGER)).toMatchObject({ serviceDate: '2026-10-25' });
+	expect((await listReceivables(db, {}, MANAGER)).receivables[0]).toMatchObject({
+		serviceDate: '2026-10-25'
+	});
+});
+
+test('the freeze follows the month after the service date, whenever the cuenta was issued', async () => {
+	const id = await issued([await orderFor({ event_date: '2026-12-20' })]);
+	vi.setSystemTime(new Date('2027-01-10T22:00:00Z'));
+	expect(await detailOf(id)).toMatchObject({ lastOpenDay: '2027-01-10', allows: { edit: null } });
+	expect(await edit(id, [await orderFor({ event_date: '2026-12-21' })])).toMatchObject({
+		ok: true
+	});
+	vi.setSystemTime(new Date('2027-01-11T05:00:00Z'));
+	expect(await edit(id, [ORDER_A])).toMatchObject({ ok: false });
 });
 
 test('a cuenta that does not exist, or a tampered id, reads as none', async () => {
@@ -597,7 +639,7 @@ test('the list goes newest first, with the client, date, total and balance of ea
 	expect(page.receivables[1]).toEqual({
 		id: postobon,
 		clientName: 'Postobón S.A.',
-		issueDate: '2026-11-01',
+		serviceDate: '2026-10-10',
 		total: 500000,
 		balance: 300000,
 		isVoid: false
@@ -652,10 +694,10 @@ test('?pendiente=1 keeps a balance above 0, leaving out the paid and the credit'
 
 async function issuedOn(date: string): Promise<number> {
 	vi.setSystemTime(new Date(`${date}T17:00:00Z`));
-	return issued([await orderFor()]);
+	return issued([await orderFor({ event_date: date })]);
 }
 
-test('?desde= and ?hasta= keep the cuentas issued in the range, both days included', async () => {
+test('?desde= and ?hasta= keep the cuentas serviced in the range, both days included', async () => {
 	const october = await issuedOn('2026-10-31');
 	const first = await issuedOn('2026-11-01');
 	const middle = await issuedOn('2026-11-15');
@@ -667,6 +709,13 @@ test('?desde= and ?hasta= keep the cuentas issued in the range, both days includ
 	expect(await listIds({ to: '2026-11-01' })).toEqual([first, october]);
 	expect(await listIds()).toEqual([december, last, middle, first, october]);
 	expect(await listIds({ from: '', to: 'ayer' })).toHaveLength(5);
+});
+
+test('the list goes by service date, newest first, number descending on a tie', async () => {
+	const late = await issued([await orderFor({ event_date: '2026-10-20' })]);
+	const early = await issued([await orderFor({ event_date: '2026-10-05' })]);
+	const tie = await issued([await orderFor({ event_date: '2026-10-20' })]);
+	expect(await listIds()).toEqual([tie, late, early]);
 });
 
 test('the filters combine', async () => {
@@ -1273,10 +1322,10 @@ test('an issue with no order ticked is refused in Spanish', async () => {
 	});
 });
 
-const OPEN_LAST_DAY = new Date('2026-12-10T22:00:00Z');
-const FROZEN_FIRST_DAY = new Date('2026-12-11T05:00:00Z');
+const OPEN_LAST_DAY = new Date('2026-11-10T22:00:00Z');
+const FROZEN_FIRST_DAY = new Date('2026-11-11T05:00:00Z');
 
-test('a cuenta issued on 1 November saves on 10 December, for every role, and is refused from the 11th', async () => {
+test('a cuenta serviced in October saves on 10 November, for every role, and is refused from the 11th', async () => {
 	const id = await issued([ORDER_A, ORDER_B]);
 	vi.setSystemTime(OPEN_LAST_DAY);
 	for (const actor of [ADMIN, MANAGER, SALES]) {
@@ -1309,7 +1358,7 @@ test("changing the setting moves a cuenta's freeze, in either direction", async 
 	const id = await issued([ORDER_A]);
 	vi.setSystemTime(FROZEN_FIRST_DAY);
 	expect(await detailOf(id)).toMatchObject({
-		lastOpenDay: '2026-12-10',
+		lastOpenDay: '2026-11-10',
 		allows: { edit: `La cuenta de cobro Nº ${id} ya está en contabilidad` }
 	});
 	await updateSystemSettings(
@@ -1317,7 +1366,7 @@ test("changing the setting moves a cuenta's freeze, in either direction", async 
 		{ modules: ['RECEIVABLES'], values: { RECEIVABLES_FREEZE_DAY: '15' } },
 		ADMIN
 	);
-	expect(await detailOf(id)).toMatchObject({ lastOpenDay: '2026-12-15', allows: { edit: null } });
+	expect(await detailOf(id)).toMatchObject({ lastOpenDay: '2026-11-15', allows: { edit: null } });
 	expect(await edit(id, [ORDER_A])).toEqual({ ok: true, id });
 	await updateSystemSettings(
 		db,
@@ -1350,7 +1399,7 @@ test('a deposit taken, charged and given back on a cuenta in contabilidad leaves
 	const post = (fields: object) =>
 		recordPayment(
 			db,
-			{ pedido: String(first), payment_method: 'CASH', movement_date: '2026-12-11', ...fields },
+			{ pedido: String(first), payment_method: 'CASH', movement_date: '2026-11-11', ...fields },
 			SALES
 		);
 	const charge = { mode: 'CHARGE_INCIDENT', description: 'Silla perdida' };
@@ -1366,7 +1415,7 @@ test('a deposit taken, charged and given back on a cuenta in contabilidad leaves
 			printout: await getReceivablePrintout(db, id, SALES)
 		}).toEqual(before);
 	}
-	await paid(id, { amount: '$1.360.000', movement_date: '2026-12-11' });
+	await paid(id, { amount: '$1.360.000', movement_date: '2026-11-11' });
 	expect(await detailOf(id)).toMatchObject({ paid: 1360000, balance: 0 });
 });
 

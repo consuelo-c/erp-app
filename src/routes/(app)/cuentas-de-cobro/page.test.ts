@@ -9,7 +9,7 @@ vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/cuentas-de
 const receivable: ReceivableSummary = {
 	id: 1250,
 	clientName: 'Postobón S.A.',
-	issueDate: '2026-10-14',
+	serviceDate: '2026-10-14',
 	total: 480000,
 	balance: 480000,
 	isVoid: false
@@ -59,4 +59,11 @@ test('with no cuentas at all, no form', () => {
 	const html = listOf({ page: 1 }, []);
 	expect(html).toContain('Aún no hay cuentas de cobro.');
 	expect(html).not.toContain('<form');
+});
+
+test('the date column reads «Fecha del servicio», in the table and in the mobile cards', () => {
+	const html = listOf({ page: 1 });
+	expect(html).toMatch(/<th[^>]*>Fecha del servicio<\/th>/);
+	expect(html).not.toContain('Fecha de emisión');
+	expect(html.match(/14 oct 2026/g)).toHaveLength(2);
 });

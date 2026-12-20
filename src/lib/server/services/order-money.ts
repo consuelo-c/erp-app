@@ -10,6 +10,10 @@ export const NET_INSTALLMENTS_SQL = `coalesce((select sum(amount) from cash_move
 	where entity_type = 'ORDER' and entity_id = orders.id
 	and concept in ${INSTALLMENT_CONCEPTS_SQL}), 0)`;
 
+/** The latest event date among a cuenta's orders, every status included. Never stored. */
+export const RECEIVABLE_SERVICE_DATE_SQL = `(select max(event_date) from orders
+	where receivable_id = receivables.id)`;
+
 export const BALANCE_DUE_SQL = `order_total - ${NET_INSTALLMENTS_SQL}`;
 
 const DEPOSIT_HELD_SQL = `coalesce((select sum(amount) from cash_movements

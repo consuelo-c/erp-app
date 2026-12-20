@@ -125,11 +125,21 @@ test("the cuenta's page shows the client's address, the one its printout shows",
 	expect(printout?.client.address).toBe('Calle 52 #47-42, Apto 301');
 });
 
+test('the page shows «Fecha del servicio» with «Fecha de emisión» under it', async () => {
+	const clientId = await fixture.contact();
+	const early = await fixture.order({ client_id: clientId, event_date: '2026-10-10' });
+	const late = await fixture.order({ client_id: clientId, event_date: '2026-10-20' });
+	const id = await fixture.receivable([early, late]);
+	const { body } = await detailOf(id);
+	expect(body).toMatch(
+		/Fecha del servicio<\/span><span>[^<]*20 oct 2026[\s\S]*Fecha de emisión<\/span><span>/
+	);
+});
+
 test('the page says until when the cuenta can change, then since when it is in accounting', async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	try {
-		vi.setSystemTime(new Date('2026-12-15T15:00:00Z'));
-		const id = await fixture.receivable([orderId]);
+		const id = await fixture.receivable([await fixture.order({ event_date: '2026-12-20' })]);
 		vi.setSystemTime(new Date('2027-01-10T15:00:00Z'));
 		const open = (await detailOf(id)).body;
 		expect(open).toContain('Se puede cambiar hasta el');
@@ -148,13 +158,14 @@ test('the page says until when the cuenta can change, then since when it is in a
 test("a frozen cuenta's edit URL redirects to its detail", async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	try {
-		const id = await fixture.receivable([orderId]);
+		const frozenOrder = await fixture.order({ event_date: '2026-12-20' });
+		const id = await fixture.receivable([frozenOrder]);
 		const event = (user: Actor) => ({
 			locals: { user },
 			params: { id: String(id) }
 		});
 		expect(await loadEdit(event(ADMIN) as never)).toMatchObject({
-			receivable: { checkedOrderIds: [orderId] }
+			receivable: { checkedOrderIds: [frozenOrder] }
 		});
 		vi.setSystemTime(new Date('2027-03-01T15:00:00Z'));
 		const caught = await Promise.resolve(loadEdit(event(ADMIN) as never)).catch(

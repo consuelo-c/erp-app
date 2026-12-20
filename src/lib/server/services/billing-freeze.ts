@@ -4,9 +4,9 @@ import { readSettings } from './settings';
 
 export type Freeze = { lastOpenDay: string; isInAccounting: boolean };
 
-export async function readFreeze(db: D1Database, issueDate: string): Promise<Freeze> {
+export async function readFreeze(db: D1Database, serviceDate: string): Promise<Freeze> {
 	const { RECEIVABLES_FREEZE_DAY: freezeDay } = await readSettings(db, ['RECEIVABLES_FREEZE_DAY']);
-	const lastOpenDay = getLastOpenDay(issueDate, freezeDay);
+	const lastOpenDay = getLastOpenDay(serviceDate, freezeDay);
 	return { lastOpenDay, isInAccounting: isInAccounting(lastOpenDay) };
 }
 

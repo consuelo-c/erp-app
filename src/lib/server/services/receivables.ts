@@ -16,7 +16,8 @@ import {
 	INSTALLMENT_CONCEPTS_SQL,
 	isBillable,
 	issueRefusal,
-	NET_INSTALLMENTS_SQL
+	NET_INSTALLMENTS_SQL,
+	RECEIVABLE_SERVICE_DATE_SQL
 } from './order-money';
 import {
 	orderAttributesSchema,
@@ -54,7 +55,7 @@ type EligibleOrder = {
 	order_total: number;
 };
 
-type ReceivableRow = { id: number; client_id: number; issue_date: string; attributes: string };
+type ReceivableRow = { id: number; client_id: number; attributes: string };
 
 const NOT_FOUND: Refusal = messageRefusal('Esa cuenta de cobro no existe.');
 
@@ -184,9 +185,17 @@ export async function issueReceivable(
 	return { ok: true, id: results[0].meta.last_row_id };
 }
 
+async function findServiceDate(db: D1Database, id: number): Promise<string> {
+	const row = await db
+		.prepare(`select ${RECEIVABLE_SERVICE_DATE_SQL} as serviceDate from receivables where id = ?`)
+		.bind(id)
+		.first<{ serviceDate: string }>();
+	return row!.serviceDate;
+}
+
 async function findRow(db: D1Database, id: number): Promise<ReceivableRow | null> {
 	const row = await db
-		.prepare('select id, client_id, issue_date, attributes from receivables where id = ?')
+		.prepare('select id, client_id, attributes from receivables where id = ?')
 		.bind(id)
 		.first<ReceivableRow>();
 	if (null !== row) {
@@ -270,7 +279,7 @@ export async function updateReceivable(
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	if ((await readFreeze(db, row.issue_date)).isInAccounting) {
+	if ((await readFreeze(db, await findServiceDate(db, id))).isInAccounting) {
 		return accountingRefusal(id);
 	}
 	const eligible = await findEligibleOrders(db, { clientId: row.client_id, receivableId: id });
@@ -387,6 +396,7 @@ export type ReceivableClient = {
 
 export type ReceivableDetail = {
 	id: number;
+	serviceDate: string;
 	issueDate: string;
 	paymentTerms: string;
 	client: ReceivableClient & { address: string };
@@ -411,6 +421,7 @@ type ClientRow = {
 type DetailRow = ClientRow & {
 	id: number;
 	issue_date: string;
+	service_date: string;
 	attributes: string;
 	contact_attributes: string;
 	total: number;
@@ -422,7 +433,7 @@ type DetailRow = ClientRow & {
 async function findDetailRow(db: D1Database, id: number): Promise<DetailRow | null> {
 	return db
 		.prepare(
-			`select receivables.id, issue_date, receivables.attributes, contacts.id as contact_id, full_name, phone, whatsapp, document_id,
+			`select receivables.id, issue_date, ${RECEIVABLE_SERVICE_DATE_SQL} as service_date, receivables.attributes, contacts.id as contact_id, full_name, phone, whatsapp, document_id,
 			contacts.attributes as contact_attributes,
 			${RECEIVABLE_TOTAL_SQL} as total, ${RECEIVABLE_PAID_SQL} as paid,
 			${RECEIVABLE_BALANCE_SQL} as balance, ${RECEIVABLE_VOID_SQL} as is_void
@@ -471,11 +482,11 @@ function toClient(row: ClientRow): ReceivableClient {
 
 function toDetail(
 	row: DetailRow
-): Omit<ReceivableDetail, 'orders' | 'payments' | 'allows' | 'lastOpenDay'> {
+): Omit<ReceivableDetail, 'orders' | 'payments' | 'allows' | 'lastOpenDay' | 'issueDate'> {
 	const attributes = receivableAttributesSchema.parse(JSON.parse(row.attributes));
 	return {
 		id: row.id,
-		issueDate: row.issue_date,
+		serviceDate: row.service_date,
 		paymentTerms: attributes.payment_terms,
 		client: { ...toClient(row), address: toAddress(row.contact_attributes) },
 		total: row.total,
@@ -504,12 +515,13 @@ export async function getReceivableDetail(
 	if (null === row) {
 		return null;
 	}
-	const { lastOpenDay, isInAccounting } = await readFreeze(db, row.issue_date);
+	const { lastOpenDay, isInAccounting } = await readFreeze(db, row.service_date);
 	const allows = {
 		payment: settlementRefusal(shares),
 		edit: isInAccounting ? accountingMessage(row.id) : null
 	};
-	return { ...toDetail(row), orders, payments, lastOpenDay, allows };
+	const issueDate = row.issue_date;
+	return { ...toDetail(row), issueDate, orders, payments, lastOpenDay, allows };
 }
 
 export type PrintedOrder = {
@@ -524,7 +536,7 @@ export type PrintedOrder = {
 
 export type ReceivablePrintout = {
 	id: number;
-	issueDate: string;
+	serviceDate: string;
 	paymentTerms: string;
 	client: ReceivableClient & { address: string };
 	orders: PrintedOrder[];
@@ -686,7 +698,7 @@ export type ReceivableFilters = z.output<typeof listSchema>;
 export type ReceivableSummary = {
 	id: number;
 	clientName: string;
-	issueDate: string;
+	serviceDate: string;
 	total: number;
 	balance: number;
 	isVoid: boolean;
@@ -705,8 +717,13 @@ function whereOf(filters: ReceivableFilters) {
 		? { sql: `(${RECEIVABLE_BALANCE_SQL}) > 0`, params: [] }
 		: null;
 	const from =
-		undefined === filters.from ? null : { sql: 'issue_date >= ?', params: [filters.from] };
-	const to = undefined === filters.to ? null : { sql: 'issue_date <= ?', params: [filters.to] };
+		undefined === filters.from
+			? null
+			: { sql: `${RECEIVABLE_SERVICE_DATE_SQL} >= ?`, params: [filters.from] };
+	const to =
+		undefined === filters.to
+			? null
+			: { sql: `${RECEIVABLE_SERVICE_DATE_SQL} <= ?`, params: [filters.to] };
 	return listWhere(
 		[pending, from, to].filter((clause) => null !== clause),
 		{ text: filters.text, clause: search, idSql: 'receivables.id' }
@@ -736,10 +753,10 @@ export async function listReceivables(
 	const filters = { ...parsed, page };
 	const { results } = await db
 		.prepare(
-			`select receivables.id, full_name as clientName, issue_date as issueDate,
+			`select receivables.id, full_name as clientName, ${RECEIVABLE_SERVICE_DATE_SQL} as serviceDate,
 			${RECEIVABLE_TOTAL_SQL} as total, ${RECEIVABLE_BALANCE_SQL} as balance,
 			${RECEIVABLE_VOID_SQL} as isVoid
-			${source} order by receivables.id desc limit ? offset ?`
+			${source} order by serviceDate desc, receivables.id desc limit ? offset ?`
 		)
 		.bind(...params, RECEIVABLES_PAGE_SIZE, offset)
 		.all<Omit<ReceivableSummary, 'isVoid'> & { isVoid: number }>();

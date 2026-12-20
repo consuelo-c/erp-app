@@ -132,7 +132,7 @@ export const SETTINGS = {
 		label: 'Último día para cambiar una cuenta de cobro',
 		unit: null,
 		placeholder: '10',
-		hint: 'De 1 a 28. Es el día del mes siguiente a su emisión: desde el día siguiente, la cuenta de cobro ya no se puede cambiar.',
+		hint: 'De 1 a 28. Es el día del mes siguiente a su fecha del servicio: desde el día siguiente, la cuenta de cobro ya no se puede cambiar.',
 		schema: z.coerce
 			.number(FREEZE_DAY_MESSAGE)
 			.int(FREEZE_DAY_MESSAGE)
