@@ -36,6 +36,6 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, result);
 		}
-		redirect(303, resolve('/(app)/inventario/[id]', { id: String(result.id) }));
+		redirect(303, resolve('/(app)/inventario'));
 	}
 };

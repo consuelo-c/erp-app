@@ -1,5 +1,5 @@
 import { POLICIES } from '#lib/roles.ts';
-import { requireRole } from '#lib/server/actor.ts';
+import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
 import { rememberFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { listCounts } from '#lib/server/services/inventory.ts';
@@ -16,5 +16,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		status: params.get('estado'),
 		page: params.get('pagina') ?? undefined
 	};
-	return { counts: await listCounts(getDb(), input, locals.user) };
+	return {
+		counts: await listCounts(getDb(), input, locals.user),
+		canReview: hasAnyRole(locals.user, POLICIES.inventoryReview)
+	};
 };

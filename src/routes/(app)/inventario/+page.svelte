@@ -77,12 +77,16 @@
 					<tr>
 						<td class="date nowrap">{formatCivilDate(getInstantDate(count.createdAt))}</td>
 						<td class="product">
-							<a
-								class="row-link"
-								href={resolve('/(app)/inventario/[id]', { id: String(count.id) })}
-							>
+							{#if data.canReview}
+								<a
+									class="row-link"
+									href={resolve('/(app)/inventario/[id]', { id: String(count.id) })}
+								>
+									<b>{count.productName}</b>
+								</a>
+							{:else}
 								<b>{count.productName}</b>
-							</a>
+							{/if}
 						</td>
 						<td class="num counted">{count.counted}</td>
 						<td class="by">{count.createdBy}</td>
