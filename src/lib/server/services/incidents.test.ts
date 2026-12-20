@@ -345,32 +345,12 @@ test('incidents reverse in any order; the flag stays while one is active; twice 
 	]);
 });
 
-/** Counts sent before Phase 41 hold several products: widen a one-item count the way old data looks. */
 async function count(counted: [number, number][], approve = true): Promise<number> {
-	const [first] = counted;
-	const items = [{ product_id: first[0], counted_qty: first[1] }];
-	const result = await submitCount(db, { items }, WAREHOUSE);
-	if (!result.ok) {
-		throw new Error(result.message);
-	}
-	const widened = counted.map(([product, qty]) => {
-		const row = fixture.database
-			.prepare('select name, total_quantity from products where id = ?')
-			.get(product);
-		return {
-			product_id: product,
-			name: String(row?.name),
-			system_qty: Number(row?.total_quantity),
-			counted_qty: qty
-		};
-	});
-	fixture.database
-		.prepare('update inventory_counts set inventory_items = ? where id = ?')
-		.run(JSON.stringify(widened), result.id);
+	const id = await fixture.legacyCount(counted);
 	if (approve) {
-		expect(await approveCount(db, { id: result.id }, MANAGER)).toMatchObject({ ok: true });
+		expect(await approveCount(db, { id }, MANAGER)).toMatchObject({ ok: true });
 	}
-	return result.id;
+	return id;
 }
 
 const FIXED = 'Un conteo aprobado después ya fijó Silla Tiffany dorada';

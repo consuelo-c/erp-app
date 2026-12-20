@@ -81,7 +81,7 @@
 								class="row-link"
 								href={resolve('/(app)/inventario/[id]', { id: String(count.id) })}
 							>
-								{count.productName}
+								<b>{count.productName}</b>
 							</a>
 						</td>
 						<td class="num counted">{count.counted}</td>

@@ -55,7 +55,12 @@ type EligibleOrder = {
 	order_total: number;
 };
 
-type ReceivableRow = { id: number; client_id: number; attributes: string };
+type ReceivableRow = {
+	id: number;
+	client_id: number;
+	attributes: string;
+	service_date: string;
+};
 
 const NOT_FOUND: Refusal = messageRefusal('Esa cuenta de cobro no existe.');
 
@@ -185,17 +190,12 @@ export async function issueReceivable(
 	return { ok: true, id: results[0].meta.last_row_id };
 }
 
-async function findServiceDate(db: D1Database, id: number): Promise<string> {
-	const row = await db
-		.prepare(`select ${RECEIVABLE_SERVICE_DATE_SQL} as serviceDate from receivables where id = ?`)
-		.bind(id)
-		.first<{ serviceDate: string }>();
-	return row!.serviceDate;
-}
-
 async function findRow(db: D1Database, id: number): Promise<ReceivableRow | null> {
 	const row = await db
-		.prepare('select id, client_id, attributes from receivables where id = ?')
+		.prepare(
+			`select id, client_id, attributes, ${RECEIVABLE_SERVICE_DATE_SQL} as service_date
+			from receivables where id = ?`
+		)
 		.bind(id)
 		.first<ReceivableRow>();
 	if (null !== row) {
@@ -279,7 +279,7 @@ export async function updateReceivable(
 	if (null === row) {
 		return NOT_FOUND;
 	}
-	if ((await readFreeze(db, await findServiceDate(db, id))).isInAccounting) {
+	if ((await readFreeze(db, row.service_date)).isInAccounting) {
 		return accountingRefusal(id);
 	}
 	const eligible = await findEligibleOrders(db, { clientId: row.client_id, receivableId: id });
@@ -520,8 +520,7 @@ export async function getReceivableDetail(
 		payment: settlementRefusal(shares),
 		edit: isInAccounting ? accountingMessage(row.id) : null
 	};
-	const issueDate = row.issue_date;
-	return { ...toDetail(row), issueDate, orders, payments, lastOpenDay, allows };
+	return { ...toDetail(row), issueDate: row.issue_date, orders, payments, lastOpenDay, allows };
 }
 
 export type PrintedOrder = {

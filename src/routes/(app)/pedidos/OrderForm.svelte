@@ -75,6 +75,7 @@
 	import ClientSearch from './ClientSearch.svelte';
 	import OrderLines from './OrderLines.svelte';
 	import OrderTotals from './OrderTotals.svelte';
+	import SeasonNotice from './SeasonNotice.svelte';
 
 	interface Props {
 		options: OrderFormOptions;
@@ -583,9 +584,7 @@
 						oninput={changeEventDate}
 					/>
 					{#if eventDateNotice}
-						<div class="season-notice">
-							<Notice tone="warning">⚠ {eventDateNotice} Puedes continuar igual.</Notice>
-						</div>
+						<SeasonNotice message={eventDateNotice} />
 					{/if}
 				</Field>
 				<Field label="Días cobrados" id="rental-days" error={errorOf('rental_days')}>
@@ -1069,9 +1068,5 @@
 			padding-left: var(--space-12);
 			border-left: var(--border-w-hair) solid var(--border-default);
 		}
-	}
-
-	.season-notice {
-		margin-top: var(--space-3);
 	}
 </style>
