@@ -156,7 +156,10 @@ test('a quote outside every season converts with no season message', () => {
 test('a manager converting an in-season quote gets the notice and an enabled «Guardar»', () => {
 	const managerOptions = { ...seasonOptions, canBookVacationSeason: true };
 	const body = withoutComments(renderQuoted(null, { eventDate: IN_SEASON }, managerOptions));
-	expect(body).toContain(`${NOTICE}</p>`);
+	expect(body).toContain(
+		`<div class="notice notice--warning svelte-1nuqjc0" role="alert">⚠ ${NOTICE} Puedes continuar igual.</div>`
+	);
+	expect(body).not.toContain(`${NOTICE}</p>`);
 	expect(body).not.toContain('No se toman pedidos');
 	expect(body).toMatch(SAVE);
 	expect(body).not.toMatch(/<button[^>]*disabled[^>]*>\s*Guardar pedido/);

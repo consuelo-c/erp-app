@@ -335,7 +335,7 @@
 	const eventDateError = $derived(
 		errorOf('event_date') ?? (isSeasonRefused ? seasonCheck?.message : undefined)
 	);
-	const eventDateHint = $derived('NOTICE' === seasonCheck?.kind ? seasonCheck.message : '');
+	const eventDateNotice = $derived('NOTICE' === seasonCheck?.kind ? seasonCheck.message : '');
 	const eventDateWarnings = $derived(
 		null === original ? findEventDateWarnings({ eventDate, deliveryDate, pickupDate }) : []
 	);
@@ -573,7 +573,7 @@
 		<section class="section">
 			<h2 class="section-title">Información del evento</h2>
 			<div class="field-row">
-				<Field label="Fecha del evento" id="event-date" error={eventDateError} hint={eventDateHint}>
+				<Field label="Fecha del evento" id="event-date" error={eventDateError}>
 					<Input
 						id="event-date"
 						type="date"
@@ -582,6 +582,11 @@
 						bind:value={eventDate}
 						oninput={changeEventDate}
 					/>
+					{#if eventDateNotice}
+						<div class="season-notice">
+							<Notice tone="warning">⚠ {eventDateNotice} Puedes continuar igual.</Notice>
+						</div>
+					{/if}
 				</Field>
 				<Field label="Días cobrados" id="rental-days" error={errorOf('rental_days')}>
 					<Input
@@ -1064,5 +1069,9 @@
 			padding-left: var(--space-12);
 			border-left: var(--border-w-hair) solid var(--border-default);
 		}
+	}
+
+	.season-notice {
+		margin-top: var(--space-3);
 	}
 </style>

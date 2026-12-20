@@ -131,7 +131,7 @@
 	const eventDateError = $derived(
 		errorOf('event_date') ?? (isSeasonRefused ? seasonCheck?.message : undefined)
 	);
-	const eventDateHint = $derived('NOTICE' === seasonCheck?.kind ? seasonCheck.message : '');
+	const eventDateNotice = $derived('NOTICE' === seasonCheck?.kind ? seasonCheck.message : '');
 
 	const isTransportPending = $derived('' === draft.transport.trim());
 	const rentalDayCount = $derived(parseQuantity(draft.rentalDays) || 0);
@@ -271,7 +271,7 @@
 		</div>
 
 		<div class="field-row">
-			<Field label="Fecha del evento" id="event-date" error={eventDateError} hint={eventDateHint}>
+			<Field label="Fecha del evento" id="event-date" error={eventDateError}>
 				<Input
 					id="event-date"
 					type="date"
@@ -279,6 +279,11 @@
 					aria-invalid={undefined !== errorOf('event_date') || isSeasonRefused}
 					bind:value={eventDate}
 				/>
+				{#if eventDateNotice}
+					<div class="season-notice">
+						<Notice tone="warning">⚠ {eventDateNotice} Puedes continuar igual.</Notice>
+					</div>
+				{/if}
 			</Field>
 			<Field
 				label="Válida hasta"
@@ -487,5 +492,9 @@
 			padding-left: var(--space-12);
 			border-left: var(--border-w-hair) solid var(--border-default);
 		}
+	}
+
+	.season-notice {
+		margin-top: var(--space-3);
 	}
 </style>
