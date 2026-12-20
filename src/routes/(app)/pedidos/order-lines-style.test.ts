@@ -10,14 +10,14 @@ const rule = (css: string, selector: string) =>
 	new RegExp(`${selector.replace(/[.\\[\]()]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 
 test('the product picker tints the hovered and the keyboard-focused result', () => {
-	const css = style('./OrderLines.svelte');
+	const css = style('./ProductPicker.svelte');
 	const tinted = rule(css, '.result:focus-visible');
 	expect(css).toMatch(/\.result:hover,\s*\.result:focus-visible\s*\{/);
 	expect(tinted).toContain('background: var(--surface-highlight)');
 });
 
 test.each([
-	'./OrderLines.svelte',
+	'./ProductPicker.svelte',
 	'../personal/nuevo/+page.svelte',
 	'../inventario/nuevo/+page.svelte'
 ])('the search magnifier in %s paints above the input', (file) => {
@@ -50,7 +50,7 @@ test('product lines render closed in the `lineas` group, with no code-driven ope
 });
 
 test("the picker's result list keeps its scroll from chaining to the page behind", () => {
-	expect(rule(style('./OrderLines.svelte'), '.picker__list')).toContain(
+	expect(rule(style('./ProductPicker.svelte'), '.picker__list')).toContain(
 		'overscroll-behavior: contain'
 	);
 });
