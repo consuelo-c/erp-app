@@ -823,6 +823,7 @@ function changedBilledFields(order: OrderInput, saved: Order): string[] {
 	const changed = changedLines(order.order_items, saved.items);
 	const scalars = [
 		['client_id', order.client_id, saved.clientId],
+		['event_date', order.event_date, saved.eventDate],
 		['rental_days', order.rental_days, saved.rentalDays],
 		['transport_cost', order.transport_cost, saved.transportCost],
 		['discount_percent', order.discount_percent, shownDiscountPercent(saved)]
@@ -842,6 +843,7 @@ function keepBilled(resolved: ResolvedOrder, { row, document }: EditedOrder): Re
 	};
 	const billed = {
 		client_id: row.client_id,
+		event_date: row.event_date,
 		order_items: row.order_items,
 		rental_days: row.rental_days,
 		items_total: row.items_total,

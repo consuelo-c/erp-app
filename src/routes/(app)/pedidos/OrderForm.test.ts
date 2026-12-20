@@ -394,6 +394,8 @@ function renderBilled(isInAccounting: boolean): string {
 
 test('a frozen order shows its billed fields read-only, no product selector, and the notice naming the cuenta', () => {
 	const body = renderBilled(true);
+	expect(body).toMatch(/<input[^>]*id="event-date"[^>]*readonly/);
+	expect(body).toContain('la fecha del evento');
 	expect(body).toMatch(/<input[^>]*id="rental-days"[^>]*readonly/);
 	expect(body).toMatch(/<input[^>]*id="discount"[^>]*readonly/);
 	expect(body).toMatch(/<input[^>]*id="transport"[^>]*readonly/);
@@ -410,6 +412,7 @@ test('a frozen order shows its billed fields read-only, no product selector, and
 test('before the freeze, the billed order form and its notice are as always', () => {
 	const body = renderBilled(false);
 	expect(body).not.toMatch(/<input[^>]*id="rental-days"[^>]*readonly/);
+	expect(body).not.toMatch(/<input[^>]*id="event-date"[^>]*readonly/);
 	expect(body).toContain('Quitar Silla');
 	expect(body).toContain('Buscar producto para agregar');
 	expect(body).toContain('Este pedido está en la cuenta de cobro Nº 9: reimprímala si ya la');
