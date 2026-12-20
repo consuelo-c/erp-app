@@ -2,7 +2,7 @@ import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
-import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { reportIncident } from '#lib/server/services/incidents.ts';
 import { submitCount } from '#lib/server/services/inventory.ts';
@@ -63,11 +63,24 @@ test('every counting role sees the list: Fecha, Producto, Contado, Contado por a
 		expect(html).toMatch(/Fecha[\s\S]*Producto[\s\S]*Contado[\s\S]*Contado por[\s\S]*Estado/);
 		expect(html).not.toContain('Conteo #');
 		expect(html).not.toContain('Productos');
-		expect(html).toMatch(new RegExp(`href="/inventario/${countId}"[^>]*><b>Silla Tiffany dorada`));
+		expect(html).toContain('Silla Tiffany dorada');
 		expect(html).toMatch(/>\d{1,2} [a-z]{3} \d{4}</);
 		expect(html).toMatch(/class="num[^"]*"[^>]*>\s*790\s*</);
 		expect(html).toContain('warehouse');
 		expect(html).toContain('Pendiente');
+	}
+});
+
+test('only roles that can review link a row to its count', async () => {
+	for (const actor of [ADMIN, MANAGER]) {
+		const html = await listOf('', actor);
+		expect(html).toMatch(new RegExp(`href="/inventario/${countId}"[^>]*><b>Silla Tiffany dorada`));
+	}
+	for (const actor of [WAREHOUSE, DRIVER]) {
+		const html = await listOf('', actor);
+		expect(html).not.toContain(`href="/inventario/${countId}"`);
+		expect(html).not.toContain('row-link');
+		expect(html).toContain('Silla Tiffany dorada');
 	}
 });
 
@@ -133,7 +146,7 @@ test('sales does not open the list', async () => {
 	expect(isHttpError(thrown, 403)).toBe(true);
 });
 
-test('/inventario/nuevo has no «Guardar y aprobar», and sending redirects to the count', async () => {
+test('/inventario/nuevo has no «Guardar y aprobar», and sending redirects to the list', async () => {
 	for (const actor of [MANAGER, WAREHOUSE]) {
 		const data = await loadNew(eventFor('/nuevo', actor) as never);
 		const html = withoutComments(render(NewPage, { props: { data, form: null } as never }).body);
@@ -150,7 +163,7 @@ test('/inventario/nuevo has no «Guardar y aprobar», and sending redirects to t
 		newActions.enviar!(eventFor('/nuevo', MANAGER, { request }) as never)
 	).catch((error: unknown) => error);
 	expect(isRedirect(thrown)).toBe(true);
-	expect(thrown).toMatchObject({ status: 303, location: `/inventario/${countId + 1}` });
+	expect(thrown).toMatchObject({ status: 303, location: '/inventario' });
 });
 
 async function newPage(form: unknown = null): Promise<string> {
