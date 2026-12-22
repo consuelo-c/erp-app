@@ -291,7 +291,7 @@ Big, plain and full width on phones, so the next step is hard to miss.
 
 ### Inputs and fields
 
-- **Field:** a 12px semibold Secondary Gray label above, the control, then an italic 12px hint or a semibold 12px error in red.
+- **Field:** a 12px semibold Secondary Gray label above, the control, then an italic 12px hint or a semibold 12px error in red. An optional aside (a small 12px link, such as "Todas las fechas") sits on the label's line, pushed to the right.
 - **Input / Select / Textarea:** white, 1.5px Hairline border, 10px radius, 16px text, 12px × 14px padding. Focus: ink border. Invalid: red border, with a 2px red outline on focus.
 
 ### Chips
@@ -326,6 +326,10 @@ The Brand's messages on screen: semibold 13px text on its pair, 8px radius, a 1.
 ### Detail list
 
 Label–value rows at least 48px tall, value semibold and right aligned, under a 2px ink top rule, with hairline dividers. A strong row (a total) is bold on both sides.
+
+### Sortable table header
+
+The office lists (pedidos, cuentas de cobro) sort by their headers: a column header that is a link, in the table's bold 12px Secondary Gray, with a 14px icon after the label. Unsorted: a faint up-down chevron (45% opacity). Sorted: the label turns ink and the icon becomes a solid up or down arrow. Hover underlines it in ink; focus draws a 2px ink outline. Numeric columns align right. It carries `aria-sort` and keeps the rest of the query.
 
 ### Signature: Punch tile
 
