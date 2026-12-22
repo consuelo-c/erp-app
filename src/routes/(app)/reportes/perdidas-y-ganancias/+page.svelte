@@ -97,7 +97,7 @@
 		<ScreenHeader title="Pérdidas y ganancias" />
 	{/snippet}
 
-	<ListSearchForm dates={{ from: report.from, to: report.to }} />
+	<ListSearchForm dates={{ from: report.from, to: report.to, isRequired: true }} />
 	<p class="meta period desktop-only">
 		{formatPeriod(report.from, report.to)} · por fecha del movimiento, como Caja
 	</p>

@@ -1,4 +1,6 @@
-export type SortDirection = 'asc' | 'desc';
+export const SORT_DIRECTIONS = ['asc', 'desc'] as const;
+
+export type SortDirection = (typeof SORT_DIRECTIONS)[number];
 
 export type ActiveSort = { column: string; direction: SortDirection };
 

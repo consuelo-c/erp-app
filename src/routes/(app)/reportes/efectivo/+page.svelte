@@ -89,7 +89,7 @@
 		<ScreenHeader title="Entregas de efectivo" />
 	{/snippet}
 
-	<ListSearchForm dates={{ from: filters.from, to: filters.to }} {fields} />
+	<ListSearchForm dates={{ from: filters.from, to: filters.to, isRequired: true }} {fields} />
 	<p class="meta count">{countLabel}</p>
 
 	{#if 0 === data.handovers.length}

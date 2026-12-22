@@ -12,6 +12,7 @@
 		to: string | undefined;
 		fromLabel?: string;
 		toLabel?: string;
+		isRequired?: boolean;
 	}
 
 	interface TextField {
@@ -32,7 +33,9 @@
 	const keptParameters = $derived(
 		Object.entries(kept).filter((entry): entry is [string, string] => undefined !== entry[1])
 	);
-	const hasDates = $derived(Boolean(dates?.from || dates?.to));
+	const canShowAllDates = $derived(
+		undefined !== dates && !dates.isRequired && Boolean(dates.from || dates.to)
+	);
 	const allDatesHref = $derived.by(() => {
 		const others = [...page.url.searchParams].filter(
 			([name]) => !['pagina', 'desde', 'hasta'].includes(name)
@@ -115,7 +118,7 @@
 			<Field
 				label={dates.toLabel ?? 'Hasta'}
 				id="search-hasta"
-				aside={hasDates ? allDates : undefined}
+				aside={canShowAllDates ? allDates : undefined}
 			>
 				<Input id="search-hasta" name="hasta" type="date" value={dates.to ?? ''} />
 			</Field>

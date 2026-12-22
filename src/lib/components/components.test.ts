@@ -194,6 +194,11 @@ test('with a date set, «Todas las fechas» sits on the Hasta label line, emptyi
 	expect(dates.match(/Todas las fechas/g)).toHaveLength(1);
 });
 
+test('a required range, which its screen defaults, never offers «Todas las fechas»', () => {
+	const [dates] = searchFormOf({ dates: { ...RANGE, isRequired: true } });
+	expect(dates).not.toContain('Todas las fechas');
+});
+
 test('with no date set, «Todas las fechas» is not rendered', () => {
 	const [dates] = searchFormOf({ dates: { from: undefined, to: undefined } });
 	expect(dates).not.toContain('Todas las fechas');

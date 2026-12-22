@@ -27,7 +27,7 @@ import {
 	type PaymentRow
 } from './orders';
 import { orderItemsSchema, readDiscount, type OrderItem } from './priced-documents';
-import { accountingRefusal, freezeOn, readFreeze, readFreezeDay } from './billing-freeze';
+import { accountingRefusal, computeFreeze, readFreeze, readFreezeDay } from './billing-freeze';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
 const paymentTermsSchema = z.string().trim().min(1, 'Escribe la forma de pago');
@@ -743,7 +743,7 @@ function toSummary(row: SummaryRow, freezeDay: number): ReceivableSummary {
 	return {
 		...row,
 		isVoid: 1 === row.isVoid,
-		isInAccounting: freezeOn(row.serviceDate, freezeDay).isInAccounting
+		isInAccounting: computeFreeze(row.serviceDate, freezeDay).isInAccounting
 	};
 }
 

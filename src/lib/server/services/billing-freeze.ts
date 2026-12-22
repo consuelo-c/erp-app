@@ -10,10 +10,10 @@ export async function readFreezeDay(db: D1Database): Promise<number> {
 }
 
 export async function readFreeze(db: D1Database, serviceDate: string): Promise<Freeze> {
-	return freezeOn(serviceDate, await readFreezeDay(db));
+	return computeFreeze(serviceDate, await readFreezeDay(db));
 }
 
-export function freezeOn(serviceDate: string, freezeDay: number): Freeze {
+export function computeFreeze(serviceDate: string, freezeDay: number): Freeze {
 	const lastOpenDay = getLastOpenDay(serviceDate, freezeDay);
 	return { lastOpenDay, isInAccounting: isInAccounting(lastOpenDay) };
 }
