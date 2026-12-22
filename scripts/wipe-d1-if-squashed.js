@@ -113,9 +113,7 @@ async function wipe(database, objects, skipConfirmation) {
 		process.exit(1);
 	}
 	dropObjects(database, objects);
-	console.log(
-		`Wiped ${database.name}. The next \`wrangler d1 migrations apply\` starts from scratch.`
-	);
+	console.log(`Wiped ${database.name}. The next \`cf d1 migrations apply\` starts from scratch.`);
 }
 
 async function main() {

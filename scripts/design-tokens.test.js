@@ -3,7 +3,6 @@ import { expect, test } from 'vitest';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-// DESIGN.md frontmatter: nested `key: value` lines indented by two spaces.
 function parseFrontmatter(text) {
 	const root = {};
 	const stack = [{ indent: -1, node: root }];
@@ -34,8 +33,7 @@ function parseRoot(css) {
 	return properties;
 }
 
-// Case, #333 vs #333333, and spacing inside rgb()/rgba() don't matter.
-function normalize(value) {
+function normalizeCssValue(value) {
 	let result = String(value).trim().toLowerCase().replace(/['"]/g, '').replace(/\s+/g, ' ');
 	result = result.replace(/#([0-9a-f])([0-9a-f])([0-9a-f])\b/g, '#$1$1$2$2$3$3');
 	result = result.replace(/rgba?\(([^)]*)\)/g, (_, inside) => {
@@ -54,10 +52,9 @@ const properties = parseRoot(read('../src/app.css'));
 const colorProperty = { 'brand-yellow-hover': '--action-primary-bg-hover' };
 const spacingProperty = (name) => (/^\d+$/.test(name) ? `--space-${name}` : `--${name}`);
 
-// Resolves `var(--x)` references so an alias compares by its final value.
-function resolve(value) {
+function resolveVariableReferences(value) {
 	return value.replace(/var\((--[\w-]+)\)/g, (_, name) =>
-		resolve(properties[name] ?? `var(${name})`)
+		resolveVariableReferences(properties[name] ?? `var(${name})`)
 	);
 }
 
@@ -72,14 +69,12 @@ for (const [name, value] of Object.entries(design.spacing)) {
 	expectations.push([`spacing.${name}`, spacingProperty(name), value]);
 }
 for (const [role, { fontSize, fontWeight, lineHeight }] of Object.entries(design.typography)) {
-	// `--type-<role>` is the shorthand `weight size/line-height family`.
 	expectations.push([
 		`typography.${role}`,
 		`--type-${role}`,
 		`${fontWeight} ${fontSize}/${lineHeight} ${design.typography[role].fontFamily}`
 	]);
 }
-// Float, from DESIGN.md's Elevation prose.
 expectations.push(['Float', '--shadow-dialog', '0 8px 24px rgba(51, 51, 51, 0.16)']);
 
 test.each(expectations)('DESIGN.md %s matches %s in app.css', (token, property, expected) => {
@@ -88,8 +83,8 @@ test.each(expectations)('DESIGN.md %s matches %s in app.css', (token, property, 
 		actual,
 		`${property} is missing from app.css (DESIGN.md ${token}: ${expected})`
 	).toBeDefined();
-	const code = normalize(resolve(actual));
+	const code = normalizeCssValue(resolveVariableReferences(actual));
 	expect(code, `DESIGN.md ${token} is ${expected} but app.css ${property} is ${actual}`).toBe(
-		normalize(expected)
+		normalizeCssValue(expected)
 	);
 });

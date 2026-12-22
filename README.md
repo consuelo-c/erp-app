@@ -48,13 +48,12 @@ Needed to deploy from GitHub. Go to _My Profile -> API Tokens -> Create Token ->
 
 ```bash
 npx wrangler login
-npx wrangler whoami # Make sure it's the right account
 npm run env:create
 ```
 
 `env:create` creates the database `consueloc-erp-db` and the bucket `consueloc-erp-arch` in the account. `cf` doesn't edit the config, so copy by hand:
 
-- The `Account ID` (from `wrangler whoami`) into `cloudflare.config.ts`'s `accountId`. It's public, and lives in the file, not in an environment variable, so a deploy can't land in the wrong account.
+- The `Account ID` (Cloudflare dashboard, _Workers & Pages_ overview) into `cloudflare.config.ts`'s `accountId`. It's public, and lives in the file, not in an environment variable, so a deploy can't land in the wrong account.
 - The database's ID, printed by `env:create`, into `cloudflare.config.ts`'s `env.DB.id`, and into the `package.json` scripts and the workflows, where the `cf` flags need the UUID literally.
 
 ## GitHub
@@ -102,7 +101,7 @@ There is a single environment: `main` is production. This assumes [Cloudflare](#
 | `CLOUDFLARE_API_TOKEN` | Lets GitHub Actions deploy to Cloudflare               | GitHub Secrets                             | `gh secret set CLOUDFLARE_API_TOKEN`      |
 | `ADMIN_PASSWORD`       | The password the Worker creates the `admin` login with | Worker secret                              | `npx wrangler secret put ADMIN_PASSWORD`  |
 | `PASSWORD_PEPPER`      | A random value mixed into every password's hash        | Worker secret                              | `npx wrangler secret put PASSWORD_PEPPER` |
-| `accountId`            | Which Cloudflare account to deploy to                  | `cloudflare.config.ts`                     | Copied from `npx wrangler whoami`         |
+| `accountId`            | Which Cloudflare account to deploy to                  | `cloudflare.config.ts`                     | Copied from the Cloudflare dashboard      |
 | `DB.id`                | Which D1 database the Worker uses                      | `cloudflare.config.ts`, scripts, workflows | Printed by `npm run env:create`           |
 
 The `DB` and `BUCKET` bindings and the secrets' names are declared in `cloudflare.config.ts`; declaring a secret there never sets its value. `app.consueloc.com` isn't in the config: the domain stays in the dashboard.
@@ -189,7 +188,7 @@ Check in the browser at `https://app.consueloc.com`:
 
 ## Backups
 
-`backup-d1.yml` exports the production database every other day and uploads it, gzipped, to the private bucket `consueloc-erp-arch`. To back up on demand, before a risky migration: `gh workflow run backup-d1.yml --ref main --repo consuelo-c/erp-app`.
+`backup-d1.yml` exports the production database and uploads it, gzipped, to the private bucket `consueloc-erp-arch`. To back up on demand, before a risky migration: `gh workflow run backup-d1.yml --ref main --repo consuelo-c/erp-app`.
 
 > [!WARNING]
 > Dumps expire 60 days after upload. If the backups fail for 60 days in a row, **no backup is left**: don't ignore the workflow's failure emails.
