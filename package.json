@@ -18,10 +18,10 @@
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"db:generate": "drizzle-kit generate",
-		"db:reset": "rm -rf .cloudflare/state/v3/d1 && wrangler d1 migrations apply consueloc-erp-db --local --persist-to .cloudflare/state && npm run db:seed",
-		"db:seed": "wrangler d1 execute consueloc-erp-db --local --persist-to .cloudflare/state --file scripts/settings-defaults.sql && wrangler d1 execute consueloc-erp-db --local --persist-to .cloudflare/state --file scripts/catalog.sql && wrangler d1 execute consueloc-erp-db --local --persist-to .cloudflare/state --file scripts/sample-data.sql",
+		"db:reset": "rm -rf .cloudflare/state/v3/d1 && cf d1 migrations apply 0af29ce1-8c74-466c-878f-9ad7d3371a00 --local && npm run db:seed",
+		"db:seed": "cf d1 query 0af29ce1-8c74-466c-878f-9ad7d3371a00 --local --sql:file scripts/settings-defaults.sql && cf d1 query 0af29ce1-8c74-466c-878f-9ad7d3371a00 --local --sql:file scripts/catalog.sql && cf d1 query 0af29ce1-8c74-466c-878f-9ad7d3371a00 --local --sql:file scripts/sample-data.sql",
 		"db:export": "wrangler d1 export consueloc-erp-db --remote --output db-export.sql",
-		"env:create": "wrangler d1 create consueloc-erp-db && wrangler r2 bucket create consueloc-erp-arch",
+		"env:create": "cf d1 create --name consueloc-erp-db && cf r2 buckets create --name consueloc-erp-arch",
 		"verify": "lint-staged --diff=origin/main...HEAD --fail-on-changes"
 	},
 	"devDependencies": {

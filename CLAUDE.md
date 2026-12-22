@@ -13,7 +13,7 @@ SvelteKit app for Banquetes Consuelo C, an event rental business in Medellín, d
 
 ## Always
 
-- **Claude takes the work from a branch to a green pull request; the developer merges.** Claude branches, commits, pushes, creates issues and pull requests, and runs `npm run test`, `lint`, `typecheck` and `db:generate`, as the `allow` list in `.claude/settings.json` permits. Never `gh pr merge`, a force push, a push to `main`, or deleting an issue (the `deny` list). npm install, wrangler writes, `db:reset`, priorities and board moves stay the developer's: propose the exact command and wait for the developer to say it ran. Issue bodies are written out in full, never compressed by a skill
+- **Claude takes the work from a branch to a green pull request; the developer merges.** Claude branches, commits, pushes, creates issues and pull requests, and runs `npm run test`, `lint`, `typecheck` and `db:generate`, as the `allow` list in `.claude/settings.json` permits. Never `gh pr merge`, a force push, a push to `main`, or deleting an issue (the `deny` list). npm install, Wrangler and `cf` D1/R2 commands, `db:reset`, priorities and board moves stay the developer's: propose the exact command and wait for the developer to say it ran. Issue bodies are written out in full, never compressed by a skill
 - **Language.** Everything in English: chat, code, docs, `README.md`, issues, comments, specs, pull requests and commits. Spanish only in the app's user-facing UI. Closed issues and old pull requests stay as they are
 - **Scope.** Build what the ticket needs to work end to end, glue included; a feature or screen another ticket or a later phase owns gets a stub, not an implementation
 - **No project state here or in Claude Code memory.** The plan and the state live in the issues: maps, specs and tickets
@@ -31,8 +31,8 @@ SvelteKit app for Banquetes Consuelo C, an event rental business in Medellín, d
 
 ## Stack
 
-- D1 (binding `DB`) and R2 (binding `BUCKET`), declared in `cloudflare.config.ts` (`wrangler.jsonc` is slimmed, only for the Wrangler D1 commands). A single environment: `main` is production
-- Drizzle is only used to generate migrations (`src/lib/server/db/schema.ts` → `migrations/`); they are applied with `wrangler d1 migrations apply`
+- D1 (binding `DB`) and R2 (binding `BUCKET`), declared in `cloudflare.config.ts`. A single environment: `main` is production
+- Drizzle is only used to generate migrations (`src/lib/server/db/schema.ts` → `migrations/`); they are applied with `cf d1 migrations apply`
 
 ## Folder structure
 

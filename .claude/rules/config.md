@@ -1,11 +1,11 @@
 ---
 paths:
-  - 'wrangler.jsonc'
   - 'cloudflare.config.ts'
 ---
 
 # Config rules
 
-- Identifiers come from the CLI's output or `wrangler d1 info`, never from memory; after editing, run `npm run typecheck` (it regenerates `.cloudflare/types`); `cloudflare.config.ts` and `wrangler.jsonc` name the same Worker, account, database and bucket (a test checks it).
+- Identifiers come from the CLI's output (`cf d1 list`/`cf d1 get`), never from memory; after editing, run `npm run typecheck` (it regenerates `.cloudflare/types`).
+- The database UUID is also literal in `package.json` and the workflows (`cf` flags need it): changing the database means updating it there too.
 - The file stores identity (`account_id`, `database_id`, names), never access: secrets go to `wrangler secret`, `.dev.vars` or GitHub Secrets.
 - R2 is never public: no public URL, no domain on the bucket.

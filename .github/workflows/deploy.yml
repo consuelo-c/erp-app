@@ -29,7 +29,7 @@ jobs:
       - run: npx vitest run
       - run: npm run lint
       - run: npm run typecheck
-      - run: npx wrangler d1 migrations apply consueloc-erp-db --remote
-      - run: npx wrangler d1 execute consueloc-erp-db --remote --file scripts/settings-defaults.sql
+      - run: npx cf d1 migrations apply 0af29ce1-8c74-466c-878f-9ad7d3371a00
+      - run: npx cf d1 query 0af29ce1-8c74-466c-878f-9ad7d3371a00 --sql:file scripts/settings-defaults.sql
       - run: npm run build
       - run: npx cf deploy --prebuilt
