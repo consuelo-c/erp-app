@@ -1,6 +1,6 @@
 # erp-app
 
-SvelteKit app for Banquetes Consuelo C, a party rental business in Medellín, deployed as a Cloudflare Worker.
+SvelteKit app for Banquetes Consuelo C, an event rental business in Medellín, deployed as a Cloudflare Worker.
 
 - [Branding](https://github.com/consuelo-c/branding)
 - [Design Artifact](https://claude.ai/artifact/TBE5f1FaBxQJxkKwncJspg)
