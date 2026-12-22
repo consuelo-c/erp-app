@@ -75,7 +75,7 @@ jobs:
           key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         run: npm ci
-      - run: npx cf d1 migrations apply 0af29ce1-8c74-466c-878f-9ad7d3371a00
-      - run: npx cf d1 query 0af29ce1-8c74-466c-878f-9ad7d3371a00 --sql:file scripts/settings-defaults.sql
+      - run: node scripts/d1.js migrations apply --remote
+      - run: node scripts/d1.js query --remote --sql:file scripts/settings-defaults.sql
       - run: npm run build
       - run: npx cf deploy --prebuilt
