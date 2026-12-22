@@ -1,22 +1,25 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
 	import Field from '#lib/components/Field.svelte';
-	import IconButton from '#lib/components/IconButton.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import SortHeader from '#lib/components/SortHeader.svelte';
 	import { formatLongDay, formatPeriod } from '#lib/datetime.ts';
 	import { formatPesos } from '#lib/format.ts';
+	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
+	const sort = $derived(getActiveSort(filters));
 
 	const period = $derived(describePeriod(filters.from, filters.to));
 	const applied = $derived(
@@ -67,6 +70,7 @@
 	{:else}
 		<ListSearchForm
 			dates={{ from: filters.from, to: filters.to }}
+			kept={getSortParameters(filters)}
 			text={{
 				label: 'Nombre, teléfono, usuario (WA) o número',
 				placeholder: 'Ej. Postobón, 604 576 o 1250',
@@ -100,6 +104,9 @@
 					<Card href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(receivable.id) })}>
 						{#snippet head()}
 							<b>Nº {receivable.id}</b>
+							{#if receivable.isInAccounting}
+								<Badge tone="info">En contabilidad</Badge>
+							{/if}
 						{/snippet}
 						<p class="meta">{receivable.clientName} · {formatLongDay(receivable.serviceDate)}</p>
 						<div class="card__amounts">
@@ -121,12 +128,12 @@
 			<table class="table desktop-only">
 				<thead>
 					<tr>
-						<th class="num">Nº</th>
+						<SortHeader label="Nº" column="id" active={sort} isNumeric />
 						<th>Cliente</th>
-						<th>Fecha del servicio</th>
+						<SortHeader label="Fecha del servicio" column="date" active={sort} />
 						<th class="num">Total</th>
 						<th class="num">Saldo</th>
-						<th class="edit" aria-label="Editar"></th>
+						<th aria-label="Contabilidad"></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -152,15 +159,10 @@
 							{:else}
 								<td class="num nowrap"><b>{formatPesos(receivable.balance)}</b></td>
 							{/if}
-							<td class="num edit">
-								<IconButton
-									icon="edit"
-									label="Editar cuenta de cobro Nº {receivable.id}"
-									title="Editar cuenta de cobro Nº {receivable.id}"
-									href={resolve('/(app)/cuentas-de-cobro/[id]/editar', {
-										id: String(receivable.id)
-									})}
-								/>
+							<td>
+								{#if receivable.isInAccounting}
+									<Badge tone="info">En contabilidad</Badge>
+								{/if}
 							</td>
 						</tr>
 					{/each}
@@ -222,7 +224,7 @@
 		border-collapse: collapse;
 	}
 
-	.table th {
+	.table :global(th) {
 		padding: var(--space-3) var(--space-4);
 		font-size: var(--text-label);
 		font-weight: var(--weight-bold);
@@ -241,11 +243,6 @@
 	.table .num {
 		font-variant-numeric: tabular-nums;
 		text-align: right;
-	}
-
-	.table .edit {
-		width: 44px;
-		padding-block: 0;
 	}
 
 	.secondary {
@@ -273,11 +270,6 @@
 		position: absolute;
 		inset: 0;
 		content: '';
-	}
-
-	.edit :global(.icon-btn) {
-		position: relative;
-		z-index: 1;
 	}
 
 	@container (width >= 1024px) {

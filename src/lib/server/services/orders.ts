@@ -42,8 +42,10 @@ import {
 	IN_IDS_SQL,
 	listWhere,
 	optional,
+	orderBySql,
 	paginate,
 	searchTextSchema,
+	sortFields,
 	withThisWeek,
 	type Clause
 } from '../query';
@@ -1409,8 +1411,19 @@ const listSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
 	hasIncident: optional(z.literal('1').transform(() => true)),
+	...sortFields(['id', 'date', 'status']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
+
+const STATUS_RANK_SQL = `case status ${ORDER_STATUSES.map(
+	(status, rank) => `when '${status}' then ${rank}`
+).join(' ')} end`;
+
+const LIST_SORTS = {
+	columns: { id: 'id', date: 'event_date', status: STATUS_RANK_SQL },
+	latestFirst: 'date',
+	idSql: 'id'
+} as const;
 
 export type OrderFilters = z.output<typeof listSchema>;
 
@@ -1503,7 +1516,7 @@ export async function listOrders(
 			has_incident, json_extract(delivery_attributes, '$.method') as delivery_method,
 			order_total, ${BALANCE_DUE_SQL} as balance_due, receivable_id,
 			${hasNotesSql('ORDER')} as has_notes
-			from orders where ${where} order by event_date desc, id desc limit ? offset ?`
+			from orders where ${where} order by ${orderBySql(parsed, LIST_SORTS)} limit ? offset ?`
 		)
 		.bind(...params, ORDERS_PAGE_SIZE, offset)
 		.all<SummaryRow>();

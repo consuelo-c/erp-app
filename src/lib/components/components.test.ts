@@ -1,6 +1,6 @@
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import AccordionMenu from './AccordionMenu.svelte';
 import ActionMenu from './ActionMenu.svelte';
 import BreBBlock from './BreBBlock.svelte';
@@ -17,6 +17,10 @@ import FormBanner from './FormBanner.svelte';
 import HelpCallout from './HelpCallout.svelte';
 import Select from './Select.svelte';
 import Textarea from './Textarea.svelte';
+
+vi.mock('$app/state', () => ({
+	page: { url: new URL('http://localhost/pedidos?texto=luz&desde=2026-10-01&orden=id&pagina=2') }
+}));
 
 const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
 
@@ -174,12 +178,34 @@ test('ListSearchForm labels every field above it, the dates with their own label
 		/<label[^>]*for="search-desde"[^>]*>Entregas desde<\/label>\s*<input[^>]*id="search-desde"/
 	);
 	expect(dates).toMatch(
-		/<label[^>]*for="search-hasta"[^>]*>Entregas hasta<\/label>\s*<input[^>]*id="search-hasta"/
+		/<label[^>]*for="search-hasta"[^>]*>Entregas hasta<\/label>[\s\S]*?<input[^>]*id="search-hasta"/
 	);
 	expect(last).toMatch(
 		/<label[^>]*for="search-texto"[^>]*>Producto<\/label>[\s\S]*id="search-texto"/
 	);
 	expect(searchFormOf({ dates: RANGE })[0]).toMatch(/>Desde<\/label>[\s\S]*>Hasta<\/label>/);
+});
+
+test('with a date set, «Todas las fechas» sits on the Hasta label line, emptying both dates and keeping the rest', () => {
+	const [dates] = searchFormOf({ dates: { from: '2026-10-01', to: undefined } });
+	expect(dates).toMatch(
+		/<div class="field__head[^"]*"><label[^>]*for="search-hasta"[^>]*>Hasta<\/label>\s*<a class="search-form__all-dates[^"]*" href="\?texto=luz&amp;orden=id&amp;desde=&amp;hasta="[^>]*>Todas las fechas<\/a>/
+	);
+	expect(dates.match(/Todas las fechas/g)).toHaveLength(1);
+});
+
+test('with no date set, «Todas las fechas» is not rendered', () => {
+	const [dates] = searchFormOf({ dates: { from: undefined, to: undefined } });
+	expect(dates).not.toContain('Todas las fechas');
+	expect(dates).not.toContain('field__head');
+});
+
+test('ListSearchForm carries the kept params as hidden inputs, skipping the unset ones', () => {
+	const body = render(ListSearchForm, {
+		props: { dates: RANGE, kept: { orden: 'id', dir: undefined } }
+	}).body;
+	expect(body).toMatch(/<input type="hidden" name="orden" value="id"/);
+	expect(body).not.toContain('name="dir"');
 });
 
 test('ListSearchForm with only dates or only a text field ends that one row with «Buscar»', () => {

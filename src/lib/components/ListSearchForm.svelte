@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import { page } from '$app/state';
 	import Field from './Field.svelte';
 	import Icon from './Icon.svelte';
 	import Input from './Input.svelte';
@@ -23,9 +24,35 @@
 		dates?: DateRange;
 		text?: TextField;
 		fields?: Snippet;
+		kept?: Record<string, string | undefined>;
 	}
 
-	let { dates, text, fields }: Props = $props();
+	let { dates, text, fields, kept = {} }: Props = $props();
+
+	const keptParameters = $derived(
+		Object.entries(kept).filter((entry): entry is [string, string] => undefined !== entry[1])
+	);
+	const hasDates = $derived(Boolean(dates?.from || dates?.to));
+	const allDatesHref = $derived.by(() => {
+		const others = [...page.url.searchParams].filter(
+			([name]) => !['pagina', 'desde', 'hasta'].includes(name)
+		);
+		return `?${new URLSearchParams([...others, ['desde', ''], ['hasta', '']])}`;
+	});
+
+	function showAllDates(event: MouseEvent) {
+		if (!form) {
+			return;
+		}
+		event.preventDefault();
+		for (const name of ['desde', 'hasta']) {
+			const input = form.elements.namedItem(name);
+			if (input instanceof HTMLInputElement) {
+				input.value = '';
+			}
+		}
+		form.requestSubmit();
+	}
 
 	let form: HTMLFormElement | undefined = $state();
 
@@ -64,6 +91,11 @@
 	</button>
 {/snippet}
 
+{#snippet allDates()}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a query-only href keeps the current route -->
+	<a class="search-form__all-dates" href={allDatesHref} onclick={showAllDates}>Todas las fechas</a>
+{/snippet}
+
 <form
 	class="search-form"
 	method="GET"
@@ -72,12 +104,19 @@
 	oninput={compareWithApplied}
 	onchange={compareWithApplied}
 >
+	{#each keptParameters as [name, value] (name)}
+		<input type="hidden" {name} {value} />
+	{/each}
 	{#if dates}
 		<div class="search-form__row search-form__row--dates">
 			<Field label={dates.fromLabel ?? 'Desde'} id="search-desde">
 				<Input id="search-desde" name="desde" type="date" value={dates.from ?? ''} />
 			</Field>
-			<Field label={dates.toLabel ?? 'Hasta'} id="search-hasta">
+			<Field
+				label={dates.toLabel ?? 'Hasta'}
+				id="search-hasta"
+				aside={hasDates ? allDates : undefined}
+			>
 				<Input id="search-hasta" name="hasta" type="date" value={dates.to ?? ''} />
 			</Field>
 			{#if !hasLastRow}{@render submit()}{/if}
@@ -136,6 +175,11 @@
 
 	.search-form > .search-form__row--text > :global(:first-child) {
 		flex: 1000 1 12rem;
+	}
+
+	.search-form__all-dates {
+		font-size: var(--text-label);
+		white-space: nowrap;
 	}
 
 	.search-form > .search-form__row > .search-form__submit {

@@ -61,3 +61,18 @@ test("SALES still gets the no-permission screen in Caja's entry form", async () 
 		await expect(run(handler, 'SALES')).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
 	}
 });
+
+test('the list reads its sort from ?orden= and ?dir=, and remembers it with the other filters', async () => {
+	useTestEnvironment({ DB: createFixture().db });
+	const saved: string[] = [];
+	const event = {
+		...eventFor('SALES'),
+		cookies: { get: () => undefined, set: (_: string, value: string) => saved.push(value) },
+		url: new URL('https://erp.test/cuentas-de-cobro?orden=id&dir=asc&texto=post')
+	};
+	const page = (await (loadList as (event: never) => unknown)(event as never)) as {
+		filters: object;
+	};
+	expect(page.filters).toMatchObject({ sort: 'id', direction: 'asc', text: 'post' });
+	expect(saved).toEqual(['orden=id&dir=asc&texto=post']);
+});

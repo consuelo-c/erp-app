@@ -9,6 +9,24 @@ export function optional<T extends z.ZodType>(schema: T) {
 		.catch(undefined);
 }
 
+export const SORT_DIRECTIONS = ['asc', 'desc'] as const;
+
+export function sortFields<const Column extends string>(columns: readonly [Column, ...Column[]]) {
+	return {
+		sort: optional(z.enum(columns)),
+		direction: optional(z.enum(SORT_DIRECTIONS))
+	};
+}
+
+export function orderBySql<Column extends string>(
+	filters: { sort?: Column; direction?: (typeof SORT_DIRECTIONS)[number] },
+	sorts: { columns: Record<Column, string>; latestFirst: Column; idSql: string }
+): string {
+	const column = sorts.columns[filters.sort ?? sorts.latestFirst];
+	const direction = undefined === filters.sort ? 'desc' : (filters.direction ?? 'asc');
+	return `${column} ${direction}, ${sorts.idSql} ${direction}`;
+}
+
 export function withThisWeek(input: unknown): Record<string, unknown> {
 	const given = (input ?? {}) as Record<string, unknown>;
 	const week = getThisWeek();

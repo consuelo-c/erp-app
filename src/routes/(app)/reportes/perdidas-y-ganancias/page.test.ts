@@ -1,8 +1,12 @@
 import { render } from 'svelte/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { ProfitAndLoss } from '#lib/server/services/reports.ts';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Page from './+page.svelte';
+
+vi.mock('$app/state', () => ({
+	page: { url: new URL('http://localhost/reportes/perdidas-y-ganancias') }
+}));
 
 const line = { amount: 0, concepts: [] };
 
