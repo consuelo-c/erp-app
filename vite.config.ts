@@ -32,6 +32,7 @@ export default defineConfig({
 							new URL('./src/lib/server/test-workers.ts', import.meta.url)
 						)
 					},
+					setupFiles: ['./src/lib/server/test-page-state.ts'],
 					environment: 'node',
 					include: [
 						'src/**/*.{test,spec}.{js,ts}',

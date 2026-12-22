@@ -8,9 +8,6 @@ import { withoutComments } from '#lib/test-html.ts';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 
-const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/nomina') } }));
-vi.mock('$app/state', () => state);
-
 const WEEK = '2026-10-12';
 
 let db: D1Database;

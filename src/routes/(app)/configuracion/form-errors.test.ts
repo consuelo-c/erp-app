@@ -1,6 +1,6 @@
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { ADMIN, createFixture } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
@@ -12,8 +12,6 @@ import { load as loadHolidays } from './festivos/+page.server';
 import HolidaysPage from './festivos/+page.svelte';
 import { load as loadSettings } from './+page.server';
 import SettingsPage from './+page.svelte';
-
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/configuracion') } }));
 
 let db: D1Database;
 

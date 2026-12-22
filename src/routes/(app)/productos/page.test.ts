@@ -1,11 +1,8 @@
 import { render } from 'svelte/server';
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import type { ListedProduct } from '#lib/server/services/products.ts';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Page from './+page.svelte';
-
-const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/productos') } }));
-vi.mock('$app/state', () => state);
 
 const product: ListedProduct = {
 	id: 7,
