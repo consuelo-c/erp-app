@@ -8,7 +8,7 @@ The ERP for a party rental business in Medellín. One name per concept: the code
 The company's logo, colors, font, radii, voice and messages, kept in `consuelo-c/branding`. It knows nothing about the app and wins over it.
 
 **Design System**:
-The app's own tokens, components and layout rules, on top of the brand, specified in `DESIGN.md` and built in the code. `DESIGN.md` wins over the code: a design change updates it first, and code that disagrees with it gets fixed. It wins over the canvas.
+The app's own tokens, components and layout rules, on top of the brand, specified in `DESIGN.md` (a map; the full text is in `.impeccable/design-full.md`) and built in the code. `DESIGN.md` wins over the code: a design change updates it first, and code that disagrees with it gets fixed. It wins over the canvas.
 _Avoid_: style guide, UI kit
 
 **Canvas**:
