@@ -1,8 +1,8 @@
 # ERP Banquetes Consuelo C
 
-The ERP for Banquetes Consuelo C, an event rental business in Medellín: a SvelteKit app on a Cloudflare Worker with D1 and R2, live at <https://app.consueloc.com>. This guide takes a new developer from an empty machine to a merged pull request. The rules the agents follow are in [`CLAUDE.md`](CLAUDE.md) and `.claude/rules/`, the design system in [`DESIGN.md`](DESIGN.md), the ticket and triage conventions in [`docs/agents/`](docs/agents/), and the vocabulary in [`GLOSSARY.md`](GLOSSARY.md).
+The ERP for Banquetes Consuelo C, an event rental business in Medellín: a SvelteKit app on a Cloudflare Worker with D1 and R2, live at <https://app.consueloc.com>. The rules the agents follow are in [`CLAUDE.md`](CLAUDE.md) and `.claude/rules/`, the design system in [`DESIGN.md`](DESIGN.md), the ticket and triage conventions in [`docs/agents/`](docs/agents/), and the vocabulary in [`GLOSSARY.md`](GLOSSARY.md). The code map is `CLAUDE.md`'s [Folder structure](CLAUDE.md#folder-structure).
 
-## 1. Tools to install
+## 1. Requirements
 
 | Tool                                                            | Why                                                                       |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -45,6 +45,10 @@ echo "PASSWORD_PEPPER=$(openssl rand -base64 32)" >> .dev.vars
 
 The `DB` and `BUCKET` bindings and the secrets' names are declared in `cloudflare.config.ts`; declaring a secret never sets its value. After editing that file, run `npm run typecheck` to regenerate the types in `.cloudflare/types`.
 
+`ADMIN_PASSWORD` is only read while the `admin` login doesn't exist: changing it later has no effect until `npm run db:reset`.
+
+Before any remote command (`db:query:remote`, `db:export`, `wrangler secret put`, restore), sign in to Cloudflare: `npx wrangler login` for `wrangler`, `npx cf login` for `cf` and the `db:*` scripts. If a script still can't authenticate, set `CLOUDFLARE_API_TOKEN` in the environment (not confirmed here).
+
 ## 4. Agent skills
 
 Claude Code works here with [Matt Pocock's skills](https://github.com/mattpocock/skills) and Impeccable (design). They are installed per machine and git-ignored (`.agents/`, `.claude/skills/`). Commands to run from the repository root:
@@ -57,11 +61,12 @@ npx impeccable skills install
 
 `experimental_install` restores the skills pinned in `skills-lock.json` (`agent-browser`, `svelte-code-writer`, `svelte-core-bestpractices`). Start every Claude session with `claude --permission-mode auto`. The phase workflow (`/wayfinder`, `/to-spec`, `/to-tickets`, `/implement-spec`) and the one-off one (`/triage`, `/implement`) are in [`CLAUDE.md`](CLAUDE.md).
 
-## 5. How GitHub is set up
+## 5. Git workflow
 
-Every error you can hit here comes from one of these:
+Before going through the traditional _Git Branch -> Git Add -> Git Commit -> Git Push -> GH Merge -> GH Deploy_ workflow, consider the following:
 
-- **`main` is protected by a ruleset** (_Settings -> Rules -> Rulesets_): it can't be deleted or force-pushed, and it only changes through a pull request. A `git push origin main` is rejected for that reason. The required `test`, `lint` and `typecheck` status checks are still pending (they can only be added after Actions has run once).
+- **`main` is protected by a ruleset** (_Settings -> Rules -> Rulesets_): it can't be deleted or force-pushed, and it only changes through a pull request. A `git push origin main` is rejected for that reason. The required status check is `test`, Verify's main job (pending: it can only be added after Actions has run once). Don't add `lint` or `typecheck`: they only run in Deploy after the merge, so they would block every PR.
+- **Work comes from the [Issues](https://github.com/consuelo-c/erp-app/issues) and [Milestones](https://github.com/consuelo-c/erp-app/milestones).** The agents open the pull requests and the developer merges.
 - **Every change is a branch and a pull request.** Branches are `<type>/<issue>-<slug>` with `feat`, `fix`, `chore` or `docs`, for example `fix/412-order-total` ([`.claude/rules/git.md`](.claude/rules/git.md)). Open it with `gh pr create`.
 - **Commit messages go through commitlint** (conventional commits: `type: subject`). A message like `fixed stuff` is rejected by the `commit-msg` hook. Every subject ends with its issue number, for example `fix: the total ignores the deposit (#412)`.
 - **The pre-commit hook** runs `gitleaks` on the staged files, then `lint-staged`: ESLint, Prettier and Stylelint fix the staged files and `vitest related` runs their tests. A commit fails if a check does; fix the cause and commit again, never `--no-verify`.
@@ -75,7 +80,7 @@ npm run db:reset   # a fresh local database with sample data, see section 7
 npm run dev        # http://localhost:5173
 ```
 
-Log in as `admin` with `ADMIN_PASSWORD`'s value from `.dev.vars`. These logins come with the sample data:
+Run the tests with `npm run test` (or `npm run test:watch`). Log in as `admin` with `ADMIN_PASSWORD`'s value from `.dev.vars`. These logins come with the sample data:
 
 | Login           | Role          | Employee               |
 | --------------- | ------------- | ---------------------- |
@@ -112,7 +117,11 @@ npm run db:query:remote -- "SELECT count(*) AS orders FROM orders"
 npm run db:query -- "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
 ```
 
-## 9. ER diagram of the tables
+## 9. Change the schema
+
+Edit `src/lib/server/db/schema.ts`, run `npm run db:generate` and `npm run db:migrate`, then commit `migrations/` (append-only; production applies them on the next deploy).
+
+## 10. ER diagram of the tables
 
 `scripts/er-diagram.js` applies `migrations/` to an in-memory SQLite database and prints a Mermaid `erDiagram` (tables, columns, primary and foreign keys). It needs no install and no local database. Paste the output into <https://mermaid.live>, or into a `mermaid` code fence in a Markdown file that GitHub or VS Code previews:
 
@@ -122,9 +131,9 @@ npm run db:diagram | pbcopy   # macOS; elsewhere, redirect to a file
 
 The schema's source is `src/lib/server/db/schema.ts`.
 
-## 10. Configure the app
+## 11. Configure the app
 
-The seed adds the defaults; the company's own values are set by hand with the `admin` login, in the _Admin_ menu. Every screen reads these:
+The seed adds the defaults; the company's own values are set by hand with the `admin` login, in the _Admin_ menu. The screens that print or calculate read these:
 
 | What                                                                   | Menu path                          | Notes                                                                |
 | ---------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
@@ -140,7 +149,7 @@ The seed adds the defaults; the company's own values are set by hand with the `a
 
 The defaults come from `scripts/settings-defaults.sql`, applied on every deploy (it only adds missing keys). In production, also load the catalog once, with `node scripts/d1.js query --remote --sql:file scripts/catalog.sql`: `deploy.yml` never applies it, because a product renamed in _Productos_ would come back as a duplicate.
 
-## 11. Deploy, roll back, back up
+## 12. Deploy, roll back, back up
 
 A deploy is a merge to `main`. To run it by hand: `gh workflow run deploy.yml --ref main` and `gh run watch --exit-status`. One-time Cloudflare work (the Worker secrets, `app.consueloc.com` and the `/login` rate-limit rule) lives in the dashboard.
 
@@ -149,6 +158,8 @@ A deploy is a merge to `main`. To run it by hand: `gh workflow run deploy.yml --
 
 - **Roll back:** `npx wrangler rollback`, or the dashboard. It only moves the code, the migrations stay applied, so the fix goes forward through `main`.
 - **Back up:** `backup-d1.yml` exports the database to the private bucket `consueloc-erp-arch` (`backups/d1/`) and dumps expire after 60 days. On demand: `gh workflow run backup-d1.yml --ref main`. A dump right now: `npm run db:export` writes `db-export.sql`.
-- **Restore:** download the dump from the bucket (`npx wrangler r2 object get consueloc-erp-arch/backups/d1/<file>.sql.gz --file dump.sql.gz --remote`, then `gunzip`) and load it into an **empty** database with `npx cf d1 query <database-id> --sql:file dump.sql`. To restore production, empty or re-create `consueloc-erp-db` first and update its ID in `cloudflare.config.ts`.
+- **Restore:** download the dump from the bucket (`npx wrangler r2 object get consueloc-erp-arch/backups/d1/<file>.sql.gz --file dump.sql.gz --remote`, then `gunzip`) and load it into an **empty** database with `node scripts/d1.js query --remote --sql:file dump.sql`. To restore production, empty or re-create `consueloc-erp-db` first, then update its ID in `cloudflare.config.ts` before loading.
+
+## 13. Design
 
 The design canvas, [Consuelo C ERP Canvas](https://claude.ai/artifact/TBE5f1FaBxQJxkKwncJspg), is private: open it signed into Claude. The brand lives in [`consuelo-c/branding`](https://github.com/consuelo-c/branding).
