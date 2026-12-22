@@ -1,8 +1,10 @@
 import { render } from 'svelte/server';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { QuotePage, QuoteSummary } from '#lib/server/services/quotes.ts';
 import Page from './+page.svelte';
+
+vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/cotizaciones') } }));
 
 const quote: QuoteSummary = {
 	id: 1043,

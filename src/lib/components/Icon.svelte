@@ -52,7 +52,10 @@
 		| 'user-x'
 		| 'user-plus'
 		| 'sticky-note'
-		| 'clipboard-list';
+		| 'clipboard-list'
+		| 'arrow-up'
+		| 'arrow-down'
+		| 'chevrons-up-down';
 
 	interface Props {
 		name: IconName;

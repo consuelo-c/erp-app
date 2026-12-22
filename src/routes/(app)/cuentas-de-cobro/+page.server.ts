@@ -1,3 +1,4 @@
+import { DIRECTION_PARAM, SORT_PARAM } from '#lib/list-sort.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { rememberFilters } from '#lib/server/list-filters.ts';
@@ -15,6 +16,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		hasBalance: params.get('pendiente'),
 		from: params.get('desde'),
 		to: params.get('hasta'),
+		sort: params.get(SORT_PARAM),
+		direction: params.get(DIRECTION_PARAM),
 		page: params.get('pagina') ?? undefined
 	};
 	return listReceivables(db, input, locals.user);

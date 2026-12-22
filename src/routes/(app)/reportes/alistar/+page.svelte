@@ -51,7 +51,7 @@
 	{/if}
 
 	<ListSearchForm
-		dates={{ from: report.from, to: report.to }}
+		dates={{ from: report.from, to: report.to, isRequired: true }}
 		text={{ label: 'Producto', value: data.text }}
 	/>
 

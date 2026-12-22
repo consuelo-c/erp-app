@@ -642,8 +642,59 @@ test('the list goes newest first, with the client, date, total and balance of ea
 		serviceDate: '2026-10-10',
 		total: 500000,
 		balance: 300000,
-		isVoid: false
+		isVoid: false,
+		isInAccounting: false
 	});
+});
+
+async function issuedOnDates(): Promise<{ october: number; september: number; twin: number }> {
+	const october = await issued([await orderFor({ event_date: '2026-10-10' })]);
+	const september = await issued([await orderFor({ event_date: '2026-09-20' })]);
+	const twin = await issued([await orderFor({ event_date: '2026-10-10' })]);
+	return { october, september, twin };
+}
+
+test('?sort=id lists by number, ascending or descending, whatever the service date', async () => {
+	const { october, september, twin } = await issuedOnDates();
+	expect(await listIds({ sort: 'id', direction: 'asc' })).toEqual([october, september, twin]);
+	expect(await listIds({ sort: 'id', direction: 'desc' })).toEqual([twin, september, october]);
+});
+
+test('?sort=date lists by service date, ties broken by number in the same direction', async () => {
+	const { october, september, twin } = await issuedOnDates();
+	expect(await listIds({ sort: 'date', direction: 'asc' })).toEqual([september, october, twin]);
+	expect(await listIds({ sort: 'date', direction: 'desc' })).toEqual([twin, october, september]);
+});
+
+test('with no sort, or a tampered one, the list keeps its date-descending order', async () => {
+	const { october, september, twin } = await issuedOnDates();
+	const latestFirst = [twin, october, september];
+	expect(await listIds()).toEqual(latestFirst);
+	expect(await listIds({ sort: 'status', direction: 'asc' })).toEqual(latestFirst);
+	const tampered = await listReceivables(db, { sort: 'x', direction: 'up' }, MANAGER);
+	expect(tampered.receivables.map(({ id }) => id)).toEqual(latestFirst);
+	expect(tampered.filters).toEqual({ page: 1 });
+	const sorted = await listReceivables(db, { sort: 'id', direction: 'desc' }, MANAGER);
+	expect(sorted.filters).toMatchObject({ sort: 'id', direction: 'desc' });
+});
+
+test('each cuenta in the list says whether it is en contabilidad, by its service date and the setting', async () => {
+	const { october, september } = await issuedOnDates();
+	vi.setSystemTime(new Date('2026-11-05T15:00:00Z'));
+	const inAccounting = async () =>
+		Object.fromEntries(
+			(await listReceivables(db, {}, MANAGER)).receivables.map((each) => [
+				each.id,
+				each.isInAccounting
+			])
+		);
+	expect(await inAccounting()).toMatchObject({ [october]: false, [september]: true });
+	await updateSystemSettings(
+		db,
+		{ modules: ['RECEIVABLES'], values: { RECEIVABLES_FREEZE_DAY: '3' } },
+		ADMIN
+	);
+	expect(await inAccounting()).toMatchObject({ [october]: true, [september]: true });
 });
 
 test('?texto= finds the contact by a name in another word order, or digits of the phone', async () => {

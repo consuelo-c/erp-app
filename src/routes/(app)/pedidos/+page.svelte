@@ -12,15 +12,18 @@
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import SortHeader from '#lib/components/SortHeader.svelte';
 	import { formatLongDay } from '#lib/datetime.ts';
 	import { formatPesos } from '#lib/format.ts';
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS } from '#lib/labels.ts';
+	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import type { OrderSummary } from '#lib/server/services/orders.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
+	const sort = $derived(getActiveSort(filters));
 
 	const isFiltered = $derived(
 		[filters.text, filters.from, filters.to, filters.hasIncident].some(
@@ -71,6 +74,7 @@
 	{:else}
 		<ListSearchForm
 			dates={{ from: filters.from, to: filters.to }}
+			kept={getSortParameters(filters)}
 			text={{
 				label: 'Nombre, teléfono, usuario (WA) o número',
 				placeholder: 'Ej. Restrepo, 310 442 o 604',
@@ -112,7 +116,11 @@
 							<span class="card__amount">{formatPesos(order.orderTotal)}</span>
 							{#if null !== order.receivableId}
 								<span class="meta">CC Nº {order.receivableId}</span>
-							{:else if 0 !== order.balanceDue}
+							{:else if order.balanceDue < 0}
+								<span class="meta credit">Saldo a favor {formatPesos(-order.balanceDue)}</span>
+							{:else if 0 === order.balanceDue}
+								<span class="meta">Pagado</span>
+							{:else}
 								<span class="meta">Saldo {formatPesos(order.balanceDue)}</span>
 							{/if}
 						</div>
@@ -123,10 +131,10 @@
 			<table class="table desktop-only">
 				<thead>
 					<tr>
-						<th>#</th>
+						<SortHeader label="#" column="id" active={sort} />
 						<th>Cliente</th>
-						<th>Evento</th>
-						<th>Estado</th>
+						<SortHeader label="Evento" column="date" active={sort} />
+						<SortHeader label="Estado" column="status" active={sort} />
 						<th>Método de entrega</th>
 						<th class="num">Total</th>
 						<th class="num">Saldo</th>
@@ -145,13 +153,15 @@
 							<td>{@render badges(order)}</td>
 							<td>{DELIVERY_METHOD_LABELS[order.deliveryMethod]}</td>
 							<td class="num nowrap"><b>{formatPesos(order.orderTotal)}</b></td>
-							<td class="num nowrap balance">
-								{#if null !== order.receivableId}
-									CC Nº {order.receivableId}
-								{:else if 0 !== order.balanceDue}
-									{formatPesos(order.balanceDue)}
-								{/if}
-							</td>
+							{#if null !== order.receivableId}
+								<td class="num nowrap secondary">CC Nº {order.receivableId}</td>
+							{:else if order.balanceDue < 0}
+								<td class="num nowrap credit">A favor {formatPesos(-order.balanceDue)}</td>
+							{:else if 0 === order.balanceDue}
+								<td class="num nowrap secondary">Pagado</td>
+							{:else}
+								<td class="num nowrap secondary">{formatPesos(order.balanceDue)}</td>
+							{/if}
 						</tr>
 					{/each}
 				</tbody>
@@ -214,7 +224,7 @@
 		border-collapse: collapse;
 	}
 
-	.table th {
+	.table :global(th) {
 		padding: var(--space-3) var(--space-4);
 		font-size: var(--text-label);
 		font-weight: var(--weight-bold);
@@ -235,8 +245,12 @@
 		text-align: right;
 	}
 
-	.balance {
+	.secondary {
 		color: var(--text-secondary);
+	}
+
+	.credit {
+		color: var(--success-fg);
 	}
 
 	.nowrap {

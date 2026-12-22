@@ -7,16 +7,24 @@
 		id: string;
 		hint?: string | Snippet;
 		error?: string | Snippet;
+		aside?: Snippet;
 		children: Snippet;
 	}
 
-	let { label, id, hint, error, children }: Props = $props();
+	let { label, id, hint, error, aside, children }: Props = $props();
 
 	const edit = clearOnEdit(() => error);
 </script>
 
 <div class={['field', error && 'field--invalid']} oninput={edit} onchange={edit}>
-	<label class="field__label" for={id}>{label}</label>
+	{#if aside}
+		<div class="field__head">
+			<label class="field__label" for={id}>{label}</label>
+			{@render aside()}
+		</div>
+	{:else}
+		<label class="field__label" for={id}>{label}</label>
+	{/if}
 	{@render children()}
 	{#if error}
 		<p class="field__error">{@render message(error)}</p>
@@ -44,6 +52,18 @@
 		margin-bottom: var(--space-3);
 		font: var(--type-label);
 		color: var(--text-secondary);
+	}
+
+	.field__head {
+		display: flex;
+		gap: var(--space-3);
+		align-items: baseline;
+		justify-content: space-between;
+		margin-bottom: var(--space-3);
+	}
+
+	.field__head > .field__label {
+		margin-bottom: 0;
 	}
 
 	.field__hint {

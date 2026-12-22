@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
+import { SORT_DIRECTIONS, type SortDirection } from '#lib/list-sort.ts';
 
 export const IN_IDS_SQL = 'in (select value from json_each(?))';
 
@@ -7,6 +8,22 @@ export function optional<T extends z.ZodType>(schema: T) {
 	return z
 		.preprocess((value) => ('' === value || null === value ? undefined : value), schema.optional())
 		.catch(undefined);
+}
+
+export function sortFields<const Column extends string>(columns: readonly [Column, ...Column[]]) {
+	return {
+		sort: optional(z.enum(columns)),
+		direction: optional(z.enum(SORT_DIRECTIONS))
+	};
+}
+
+export function orderBySql<Column extends string>(
+	filters: { sort?: Column; direction?: SortDirection },
+	sorts: { columns: Record<Column, string>; latestFirst: Column; idSql: string }
+): string {
+	const column = sorts.columns[filters.sort ?? sorts.latestFirst];
+	const direction = undefined === filters.sort ? 'desc' : (filters.direction ?? 'asc');
+	return `${column} ${direction}, ${sorts.idSql} ${direction}`;
 }
 
 export function withThisWeek(input: unknown): Record<string, unknown> {

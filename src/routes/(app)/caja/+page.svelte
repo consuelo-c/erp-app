@@ -77,7 +77,7 @@
 	{/snippet}
 
 	<ListSearchForm
-		dates={{ from: filters.from, to: filters.to }}
+		dates={{ from: filters.from, to: filters.to, isRequired: true }}
 		text={{ label: 'Nombre o descripción', placeholder: 'Ej. Almacén Éxito', value: filters.text }}
 	>
 		{#snippet fields()}

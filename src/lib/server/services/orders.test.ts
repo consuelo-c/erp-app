@@ -1411,6 +1411,96 @@ test('an empty or tampered value is ignored, not an error', async () => {
 	expect(page.filters).toEqual({ page: 1 });
 });
 
+async function createFourWithAnEarlyLast(): Promise<number[]> {
+	const [luzMarina, jorge, september] = await createThree();
+	const early = await create({
+		event_date: '2026-08-01',
+		delivery_date: '2026-07-31',
+		pickup_date: '2026-08-02'
+	});
+	return [luzMarina, jorge, september, early];
+}
+
+test('?sort=id lists by number, ascending or descending, whatever the dates', async () => {
+	const [luzMarina, jorge, september, early] = await createFourWithAnEarlyLast();
+	expect(await listIds({ sort: 'id', direction: 'asc' })).toEqual([
+		luzMarina,
+		jorge,
+		september,
+		early
+	]);
+	expect(await listIds({ sort: 'id', direction: 'desc' })).toEqual([
+		early,
+		september,
+		jorge,
+		luzMarina
+	]);
+	expect(await listIds({ sort: 'id' })).toEqual([luzMarina, jorge, september, early]);
+});
+
+test('?sort=date lists by event date, ties broken by number in the same direction', async () => {
+	const [luzMarina, jorge, september, early] = await createFourWithAnEarlyLast();
+	const twin = await create();
+	expect(await listIds({ sort: 'date', direction: 'asc' })).toEqual([
+		early,
+		luzMarina,
+		twin,
+		jorge,
+		september
+	]);
+	expect(await listIds({ sort: 'date', direction: 'desc' })).toEqual([
+		september,
+		jorge,
+		twin,
+		luzMarina,
+		early
+	]);
+});
+
+test('?sort=status follows the lifecycle, not the alphabet, ties by number', async () => {
+	const [luzMarina, jorge, september, early] = await createFourWithAnEarlyLast();
+	await fixture.advanceTo(luzMarina, 'DELIVERED');
+	await fixture.advanceTo(early, 'PICKED');
+	await cancelOrder(db, { id: jorge, reason: 'El cliente canceló' }, SALES);
+	expect(await listIds({ sort: 'status', direction: 'asc' })).toEqual([
+		september,
+		early,
+		luzMarina,
+		jorge
+	]);
+	expect(await listIds({ sort: 'status', direction: 'desc' })).toEqual([
+		jorge,
+		luzMarina,
+		early,
+		september
+	]);
+});
+
+test('the sort combines with the filters, and is returned with them', async () => {
+	const [, jorge, september] = await createFourWithAnEarlyLast();
+	const page = await listOrders(
+		db,
+		{ from: '2026-08-20', to: '', sort: 'id', direction: 'asc' },
+		SALES
+	);
+	expect(page.orders.map(({ id }) => id)).toEqual([jorge, september]);
+	expect(page.filters).toMatchObject({ sort: 'id', direction: 'asc' });
+});
+
+test('with no sort, or a tampered one, the list keeps its date-descending order', async () => {
+	const [luzMarina, jorge, september, early] = await createFourWithAnEarlyLast();
+	const latestFirst = [september, jorge, luzMarina, early];
+	expect(await listIds()).toEqual(latestFirst);
+	expect(await listIds({ sort: 'client_name', direction: 'asc' })).toEqual(latestFirst);
+	const tampered = await listOrders(
+		db,
+		{ ...ANY_DELIVERY, sort: 'id; drop table orders', direction: 'up' },
+		SALES
+	);
+	expect(tampered.orders.map(({ id }) => id)).toEqual(latestFirst);
+	expect(tampered.filters).toEqual({ page: 1 });
+});
+
 test('the list is paginated in SQL, a page past the last showing the last', async () => {
 	const ids = [];
 	for (let i = 0; i <= ORDERS_PAGE_SIZE; i += 1) {

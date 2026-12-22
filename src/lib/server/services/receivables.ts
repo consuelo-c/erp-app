@@ -7,7 +7,7 @@ import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, type Diff } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
-import { listWhere, optional, paginate, searchTextSchema } from '../query';
+import { listWhere, optional, orderBySql, paginate, searchTextSchema, sortFields } from '../query';
 import { recordReceivableInstallments } from './cash';
 import { contactAttributesSchema, isAutoDocument, searchClause } from './contacts';
 import {
@@ -27,7 +27,7 @@ import {
 	type PaymentRow
 } from './orders';
 import { orderItemsSchema, readDiscount, type OrderItem } from './priced-documents';
-import { accountingRefusal, readFreeze } from './billing-freeze';
+import { accountingRefusal, computeFreeze, readFreeze, readFreezeDay } from './billing-freeze';
 import { COMPANY_SETTINGS, readSettings, type CompanySettings } from './settings';
 
 const paymentTermsSchema = z.string().trim().min(1, 'Escribe la forma de pago');
@@ -689,8 +689,15 @@ const listSchema = z.object({
 	hasBalance: optional(z.literal('1').transform(() => true)),
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
+	...sortFields(['id', 'date']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
+
+const LIST_SORTS = {
+	columns: { id: 'receivables.id', date: 'serviceDate' },
+	latestFirst: 'date',
+	idSql: 'receivables.id'
+} as const;
 
 export type ReceivableFilters = z.output<typeof listSchema>;
 
@@ -701,7 +708,10 @@ export type ReceivableSummary = {
 	total: number;
 	balance: number;
 	isVoid: boolean;
+	isInAccounting: boolean;
 };
+
+type SummaryRow = Omit<ReceivableSummary, 'isVoid' | 'isInAccounting'> & { isVoid: number };
 
 export type ReceivablePage = {
 	receivables: ReceivableSummary[];
@@ -729,8 +739,12 @@ function whereOf(filters: ReceivableFilters) {
 	);
 }
 
-function toSummary(row: Omit<ReceivableSummary, 'isVoid'> & { isVoid: number }): ReceivableSummary {
-	return { ...row, isVoid: 1 === row.isVoid };
+function toSummary(row: SummaryRow, freezeDay: number): ReceivableSummary {
+	return {
+		...row,
+		isVoid: 1 === row.isVoid,
+		isInAccounting: computeFreeze(row.serviceDate, freezeDay).isInAccounting
+	};
 }
 
 export async function listReceivables(
@@ -755,9 +769,11 @@ export async function listReceivables(
 			`select receivables.id, full_name as clientName, ${RECEIVABLE_SERVICE_DATE_SQL} as serviceDate,
 			${RECEIVABLE_TOTAL_SQL} as total, ${RECEIVABLE_BALANCE_SQL} as balance,
 			${RECEIVABLE_VOID_SQL} as isVoid
-			${source} order by serviceDate desc, receivables.id desc limit ? offset ?`
+			${source} order by ${orderBySql(parsed, LIST_SORTS)} limit ? offset ?`
 		)
 		.bind(...params, RECEIVABLES_PAGE_SIZE, offset)
-		.all<Omit<ReceivableSummary, 'isVoid'> & { isVoid: number }>();
-	return { receivables: results.map(toSummary), total, pageCount, filters };
+		.all<SummaryRow>();
+	const freezeDay = await readFreezeDay(db);
+	const receivables = results.map((row) => toSummary(row, freezeDay));
+	return { receivables, total, pageCount, filters };
 }
