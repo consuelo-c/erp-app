@@ -115,6 +115,8 @@ test("wrangler and the wipe script are the developer's, however they are run", (
 	expect(check('env CI=1 npx wrangler deploy')).toMatch(/wrangler/);
 	expect(check(`bash -c 'npx -y wrangler deploy'`)).toMatch(/wrangler/);
 	expect(check('node ./scripts/wipe-d1-if-squashed.js --remote --yes')).toMatch(/wipe-d1/);
+	expect(check('node scripts/d1.js query --remote --sql "SELECT 1"')).toMatch(/d1\.js/);
+	expect(check('npx --yes node ./scripts/d1.js migrations apply --local')).toMatch(/d1\.js/);
 	expect(check('npm run typecheck')).toBeNull();
 	expect(check('npx vitest run')).toBeNull();
 	expect(check('rg wrangler src')).toBeNull();

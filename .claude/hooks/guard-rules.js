@@ -453,10 +453,10 @@ function checkMove(words, context) {
 	return firstReason(operands(words), (target) => checkDeleteTarget(target, context, 'mv'));
 }
 
-// Production's database is the company's record: wrangler, `cf d1`/`cf r2` and the wipe script are the developer's.
+// Production's database is the company's record: wrangler, `cf d1`/`cf r2`, `scripts/d1.js` and the wipe script are the developer's.
 // The deny list only matches the typed prefix, so this catches them behind a runner's flags.
 const WRANGLER_RUNNERS = ['npx', 'npm', 'pnpm', 'pnpx', 'yarn', 'bun', 'bunx', 'node'];
-const WRANGLER_WORD = /^(wrangler(@.*)?|wrangler\.js|wipe-d1-if-squashed\.js)$/;
+const WRANGLER_WORD = /^(wrangler(@.*)?|wrangler\.js|wipe-d1-if-squashed\.js|d1\.js)$/;
 
 function checkWrangler(words) {
 	const word = words.find((word) => WRANGLER_WORD.test(basename(word.text)));
