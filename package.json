@@ -4,9 +4,9 @@
 	"version": "0.0.1",
 	"type": "module",
 	"scripts": {
-		"dev": "set -a && . ./.dev.vars && set +a && vite dev",
+		"dev": "vite dev",
 		"build": "vite build",
-		"preview": "set -a && . ./.dev.vars && set +a && vite preview",
+		"preview": "vite preview",
 		"prepare": "husky",
 		"typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p src/service-worker/tsconfig.json --noEmit",
 		"lint": "run-p lint:*",

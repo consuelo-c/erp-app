@@ -1,7 +1,13 @@
 import { defineConfig } from 'vitest/config';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
+
+// adapter-cloudflare looks for .dev.vars next to .svelte-kit/cloudflare/wrangler.json, not at the root
+if (existsSync('.dev.vars')) {
+	process.loadEnvFile('.dev.vars');
+}
 
 export default defineConfig({
 	plugins: [
