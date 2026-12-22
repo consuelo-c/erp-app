@@ -266,8 +266,6 @@ Flat. What sits on the page is outlined by a border; only what floats over it (m
 - **Float** (`0 8px 24px rgba(51, 51, 51, 0.16)`, the Brand's `shadow-lg`): modals, action menus, help callouts, product picker.
 - **Paper** (`0 4px 20px rgb(0 0 0 / 15%)`): printouts previewed on screen.
 
-> The code's `--shadow-dialog` is `0 8px 24px rgb(0 0 0 / 12%)`; it is to be brought to the Brand's value above.
-
 ### Named Rules
 
 **The Border Holds Rule.** Cards, chips and inputs are outlined by a 1.5px Hairline border, not a shadow: a soft shadow vanishes on a phone in sunlight. This departs from the Brand's "shadows instead of borders" and is pending a Brand amendment; until the branding repo is changed, raise it before building on it.
@@ -313,8 +311,6 @@ The Brand's messages on screen: semibold 13px text on its pair, 8px radius, a 1.
 ### Navigation
 
 - **Bottom bar (phones):** white, a hairline top border, icons over 11px labels, the current one bold in ink. Sticky at the bottom. Inactive items are in Secondary Gray (#6B6B6B).
-
-> The code renders inactive items in Disabled Gray (#A3A3A3), which the Brand keeps for disabled text; it is to be brought to Secondary Gray.
 
 - **Sidebar (1024px and up):** Night background, the logo in white, an accordion of sections with 14px semibold Night Text items and 8px radius.
 

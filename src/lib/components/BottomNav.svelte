@@ -49,7 +49,7 @@
 		min-height: 44px;
 		padding: 0;
 		font: var(--type-nav);
-		color: var(--text-disabled);
+		color: var(--text-secondary);
 		white-space: nowrap;
 		text-decoration: none;
 		cursor: pointer;
@@ -64,7 +64,7 @@
 	}
 
 	.bottom-nav__item:hover {
-		color: var(--text-disabled);
+		color: var(--text-secondary);
 	}
 
 	.bottom-nav__item[aria-current='page'] {
