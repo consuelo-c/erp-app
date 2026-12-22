@@ -115,7 +115,23 @@ test("wrangler and the wipe script are the developer's, however they are run", (
 	expect(check('env CI=1 npx wrangler deploy')).toMatch(/wrangler/);
 	expect(check(`bash -c 'npx -y wrangler deploy'`)).toMatch(/wrangler/);
 	expect(check('node ./scripts/wipe-d1-if-squashed.js --remote --yes')).toMatch(/wipe-d1/);
+	expect(check('node scripts/d1.js query --remote --sql "SELECT 1"')).toMatch(/d1\.js/);
+	expect(check('npx --yes node ./scripts/d1.js migrations apply --local')).toMatch(/d1\.js/);
 	expect(check('npm run typecheck')).toBeNull();
 	expect(check('npx vitest run')).toBeNull();
 	expect(check('rg wrangler src')).toBeNull();
+});
+
+test("cf d1 and cf r2 are the developer's, however they are run", () => {
+	expect(check('cf d1 list')).toMatch(/cf d1/);
+	expect(check('cf r2 buckets list')).toMatch(/cf r2/);
+	expect(check('npx --yes cf d1 migrations apply x')).toMatch(/cf d1/);
+	expect(check('npm exec -- cf r2 objects put k --bucket-name b --file f')).toMatch(/cf r2/);
+	expect(check('npm exec cf@1 d1 list')).toMatch(/cf d1/);
+	expect(check('pnpm dlx cf d1 list')).toMatch(/cf d1/);
+	expect(check('./node_modules/.bin/cf d1 query x --local')).toMatch(/cf d1/);
+	expect(check('env CI=1 npx cf d1 list')).toMatch(/cf d1/);
+	expect(check(`bash -c 'npx -y cf r2 buckets list'`)).toMatch(/cf r2/);
+	expect(check('npx cf deploy --prebuilt --dry-run')).toBeNull();
+	expect(check('cf deploy')).toBeNull();
 });

@@ -1,13 +1,11 @@
 import { render } from 'svelte/server';
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { withoutComments } from '#lib/test-html.ts';
 import CotizacionesPage from './cotizaciones/+page.svelte';
 import EfectivoPage from './efectivo/+page.svelte';
 import EtiquetasPage from './configuracion/etiquetas/+page.svelte';
 import LoginsPage from './logins/+page.svelte';
 import PersonalPage from './personal/+page.svelte';
-
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/x') } }));
 
 function html(component: never, data: unknown): string {
 	return withoutComments(render(component, { props: { data } as never }).body);

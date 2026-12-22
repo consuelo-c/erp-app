@@ -453,18 +453,36 @@ function checkMove(words, context) {
 	return firstReason(operands(words), (target) => checkDeleteTarget(target, context, 'mv'));
 }
 
-// Production's database is the company's record: wrangler and the wipe script are the developer's.
+// Production's database is the company's record: wrangler, `cf d1`/`cf r2`, `scripts/d1.js` and the wipe script are the developer's.
 // The deny list only matches the typed prefix, so this catches them behind a runner's flags.
 const WRANGLER_RUNNERS = ['npx', 'npm', 'pnpm', 'pnpx', 'yarn', 'bun', 'bunx', 'node'];
-const WRANGLER_WORD = /^(wrangler(@.*)?|wrangler\.js|wipe-d1-if-squashed\.js)$/;
+const WRANGLER_WORD = /^(wrangler(@.*)?|wrangler\.js|wipe-d1-if-squashed\.js|d1\.js)$/;
 
 function checkWrangler(words) {
 	const word = words.find((word) => WRANGLER_WORD.test(basename(word.text)));
-	return word ? `${word.text} is the developer's to run; propose the exact command.` : null;
+	return word
+		? `${word.text} is the developer's to run; propose the exact command.`
+		: checkCfBehindRunner(words);
+}
+
+// `cf` runs against remote by default: its D1 and R2 commands are the developer's, `cf deploy` and the rest are not.
+const CF_WORD = /^cf(@.*)?$/;
+const CF_GUARDED = new Set(['d1', 'r2']);
+
+function checkCf([subcommand]) {
+	return subcommand && CF_GUARDED.has(subcommand.text)
+		? `cf ${subcommand.text} is the developer's to run; propose the exact command.`
+		: null;
+}
+
+function checkCfBehindRunner(words) {
+	const at = words.findIndex((word) => CF_WORD.test(basename(word.text)));
+	return -1 === at ? null : checkCf(words.slice(at + 1));
 }
 
 const VERB_CHECKS = {
 	wrangler: () => "wrangler is the developer's; propose the exact command.",
+	cf: checkCf,
 	...Object.fromEntries(WRANGLER_RUNNERS.map((runner) => [runner, checkWrangler])),
 	find: checkFind,
 	git: checkGit,

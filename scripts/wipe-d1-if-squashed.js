@@ -3,9 +3,9 @@ import { readdirSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { LOCAL_DIRECTORY, runLocalQuery } from './d1.js';
 
 const USAGE = 'Usage: node scripts/wipe-d1-if-squashed.js --remote | --local [--yes]';
-const LOCAL_STATE_PATH = '.cloudflare/state';
 const LIST_OBJECTS_SQL =
 	"select type, name from sqlite_master where type in ('table', 'view') and name not glob 'sqlite_*' and name not glob '_cf_*'";
 
@@ -22,27 +22,23 @@ function describeDatabase(database) {
 }
 
 export function executeArguments(database, sql) {
-	const persistence = '--local' === database.target ? ['--persist-to', LOCAL_STATE_PATH] : [];
-	return [
-		'wrangler',
-		'd1',
-		'execute',
-		database.name,
-		database.target,
-		...persistence,
-		'--command',
-		sql
-	];
+	const local = '--local' === database.target ? ['--local'] : [];
+	return ['cf', 'd1', 'query', database.id, '--sql', sql, ...local];
 }
 
 function executeSql(database, sql) {
-	const output = execFileSync('npx', [...executeArguments(database, sql), '--json'], {
-		encoding: 'utf8'
-	});
+	if ('--local' === database.target) {
+		return runLocalQuery(LOCAL_DIRECTORY, ['--sql', sql]);
+	}
+	const output = execFileSync('npx', executeArguments(database, sql), { encoding: 'utf8' });
 	return JSON.parse(output)[0].results;
 }
 
 function printQuery(database, sql) {
+	if ('--local' === database.target) {
+		console.log(JSON.stringify(executeSql(database, sql), null, 2));
+		return;
+	}
 	execFileSync('npx', executeArguments(database, sql), { stdio: 'inherit' });
 }
 
@@ -61,9 +57,10 @@ function parseOptions() {
 	return { target: values.remote ? '--remote' : '--local', skipConfirmation: Boolean(values.yes) };
 }
 
-async function readDatabaseName() {
-	const { unstable_readConfig } = await import('wrangler');
-	return unstable_readConfig({}).d1_databases[0].database_name;
+async function readDatabase() {
+	const { default: config } = await import('../cloudflare.config.ts');
+	const { id, name } = config.worker.env.DB;
+	return { id, name };
 }
 
 function readMigrationFiles() {
@@ -124,14 +121,12 @@ async function wipe(database, objects, skipConfirmation) {
 		process.exit(1);
 	}
 	dropObjects(database, objects);
-	console.log(
-		`Wiped ${database.name}. The next \`wrangler d1 migrations apply\` starts from scratch.`
-	);
+	console.log(`Wiped ${database.name}. The next \`cf d1 migrations apply\` starts from scratch.`);
 }
 
 async function main() {
 	const { target, skipConfirmation } = parseOptions();
-	const database = { name: await readDatabaseName(), target };
+	const database = { ...(await readDatabase()), target };
 	console.log(`Checking ${describeDatabase(database)} against migrations/.`);
 
 	const { objects, applied, orderCount } = inspectDatabase(database);

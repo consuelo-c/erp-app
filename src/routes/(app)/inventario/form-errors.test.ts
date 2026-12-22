@@ -1,5 +1,5 @@
 import { render } from 'svelte/server';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { createFixture, MANAGER, WAREHOUSE } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { approveCount, submitCount } from '#lib/server/services/inventory.ts';
@@ -8,9 +8,6 @@ import { load as loadNew } from './nuevo/+page.server';
 import NewPage from './nuevo/+page.svelte';
 import { load as loadCount } from './[id]/+page.server';
 import CountPage from './[id]/+page.svelte';
-
-const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/inventario') } }));
-vi.mock('$app/state', () => state);
 
 let db: D1Database;
 let chair: number;

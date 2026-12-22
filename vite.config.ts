@@ -1,7 +1,12 @@
 import { defineConfig } from 'vitest/config';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
+
+if (existsSync('.dev.vars')) {
+	process.loadEnvFile('.dev.vars');
+}
 
 export default defineConfig({
 	plugins: [
@@ -26,6 +31,7 @@ export default defineConfig({
 							new URL('./src/lib/server/test-workers.ts', import.meta.url)
 						)
 					},
+					setupFiles: ['./src/lib/server/test-page-state.ts'],
 					environment: 'node',
 					include: [
 						'src/**/*.{test,spec}.{js,ts}',

@@ -18,20 +18,27 @@ test('refuses after a squash when orders has rows', () => {
 	expect(resolveMigrationDrift(['0000_skeleton.sql'], files, 1)).toBe('refuse');
 });
 
-test('the local call shares the state `vite dev` reads, the remote call has no state path', () => {
-	const local = executeArguments({ name: 'db', target: '--local' }, 'select 1');
-	expect(local).toEqual([
-		'wrangler',
+test('the local call adds --local and runs against the UUID, not the name', () => {
+	const database = { id: 'uuid-1', name: 'db', target: '--local' };
+	expect(executeArguments(database, 'select 1')).toEqual([
+		'cf',
 		'd1',
-		'execute',
-		'db',
-		'--local',
-		'--persist-to',
-		'.cloudflare/state',
-		'--command',
+		'query',
+		'uuid-1',
+		'--sql',
+		'select 1',
+		'--local'
+	]);
+});
+
+test('the remote call adds no flag', () => {
+	const database = { id: 'uuid-1', name: 'db', target: '--remote' };
+	expect(executeArguments(database, 'select 1')).toEqual([
+		'cf',
+		'd1',
+		'query',
+		'uuid-1',
+		'--sql',
 		'select 1'
 	]);
-	expect(executeArguments({ name: 'db', target: '--remote' }, 'select 1')).not.toContain(
-		'--persist-to'
-	);
 });

@@ -23,6 +23,15 @@ jobs:
       - run: npm run verify
       - run: npm run build
       - run: npx cf deploy --prebuilt --dry-run
+
+  lockfile:
+    runs-on: ubuntu-latest
+    outputs:
+      has-changes: ${{ steps.lockfile-diff.outputs.has-changes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - id: lockfile-diff
         run: |
           if git diff --quiet origin/main...HEAD -- package-lock.json; then
@@ -30,9 +39,57 @@ jobs:
           else
             echo "has-changes=true" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.lockfile-diff.outputs.has-changes == 'true'
-        run: npm run test
-      - if: steps.lockfile-diff.outputs.has-changes == 'true'
-        run: npm run lint
-      - if: steps.lockfile-diff.outputs.has-changes == 'true'
-        run: npm run typecheck
+
+  lockfile-test:
+    needs: lockfile
+    if: needs.lockfile.outputs.has-changes == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: npm ci
+      - run: npm run test
+
+  lockfile-lint:
+    needs: lockfile
+    if: needs.lockfile.outputs.has-changes == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: npm ci
+      - run: npm run lint
+
+  lockfile-typecheck:
+    needs: lockfile
+    if: needs.lockfile.outputs.has-changes == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: npm ci
+      - run: npm run typecheck

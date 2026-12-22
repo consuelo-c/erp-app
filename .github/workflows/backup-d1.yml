@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: d3898719718f3c05aa6c5bb85a15ea95
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -25,4 +26,4 @@ jobs:
         run: echo "file=consueloc-erp-db-$(date -u +%Y-%m-%dT%H-%M-%SZ).sql" >> "$GITHUB_OUTPUT"
       - run: npx wrangler d1 export consueloc-erp-db --remote --output "$RUNNER_TEMP/${{ steps.name.outputs.file }}"
       - run: gzip "$RUNNER_TEMP/${{ steps.name.outputs.file }}"
-      - run: npx wrangler r2 object put "consueloc-erp-arch/backups/d1/${{ steps.name.outputs.file }}.gz" --file "$RUNNER_TEMP/${{ steps.name.outputs.file }}.gz" --content-type application/gzip --remote
+      - run: npx cf r2 objects put "backups/d1/${{ steps.name.outputs.file }}.gz" --bucket-name consueloc-erp-arch --file "$RUNNER_TEMP/${{ steps.name.outputs.file }}.gz" --content-type application/gzip
