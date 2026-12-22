@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { LOCAL_DIRECTORY, runLocalQuery } from './d1.js';
 
 const USAGE = 'Usage: node scripts/wipe-d1-if-squashed.js --remote | --local [--yes]';
 const LIST_OBJECTS_SQL =
@@ -26,11 +27,18 @@ export function executeArguments(database, sql) {
 }
 
 function executeSql(database, sql) {
+	if ('--local' === database.target) {
+		return runLocalQuery(LOCAL_DIRECTORY, ['--sql', sql]);
+	}
 	const output = execFileSync('npx', executeArguments(database, sql), { encoding: 'utf8' });
 	return JSON.parse(output)[0].results;
 }
 
 function printQuery(database, sql) {
+	if ('--local' === database.target) {
+		console.log(JSON.stringify(executeSql(database, sql), null, 2));
+		return;
+	}
 	execFileSync('npx', executeArguments(database, sql), { stdio: 'inherit' });
 }
 

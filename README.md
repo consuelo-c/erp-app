@@ -96,7 +96,7 @@ The app is used mostly on phones. In the browser's developer tools, switch to a 
 
 ## 7. Reset, seed and drop the local database
 
-Local data lives in `.cloudflare/state`, shared by `vite dev`. The `db:*` scripts go through `scripts/d1.js`, which reads the database ID from `cloudflare.config.ts` and refuses to run without an explicit `--local` or `--remote`.
+Local data lives in `.cloudflare/state`, shared by `vite dev`. Local queries run through Node's `node:sqlite` (`cf d1 query` has no `--local`); local migrations still go through `cf`. The `db:*` scripts go through `scripts/d1.js`, which reads the database ID from `cloudflare.config.ts` and refuses to run without an explicit `--local` or `--remote`.
 
 ```bash
 npm run db:reset    # drop, migrate and seed: a clean slate
