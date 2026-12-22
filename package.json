@@ -22,6 +22,7 @@
 		"db:migrate": "node scripts/d1.js migrations apply --local",
 		"db:seed": "node scripts/d1.js query --local --sql:file scripts/settings-defaults.sql && node scripts/d1.js query --local --sql:file scripts/catalog.sql && node scripts/d1.js query --local --sql:file scripts/sample-data.sql",
 		"db:reset": "npm run db:drop && npm run db:migrate && npm run db:seed",
+		"db:diagram": "node scripts/er-diagram.js",
 		"db:query": "node scripts/d1.js query --local --sql",
 		"db:query:remote": "node scripts/d1.js query --remote --sql",
 		"db:export": "wrangler d1 export consueloc-erp-db --remote --output db-export.sql",

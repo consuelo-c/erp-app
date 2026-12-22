@@ -1,13 +1,22 @@
 # ERP Banquetes Consuelo C
 
-## Requirements
+The ERP for Banquetes Consuelo C, an event rental business in Medellín: a SvelteKit app on a Cloudflare Worker with D1 and R2, live at <https://app.consueloc.com>. This guide takes a new developer from an empty machine to a merged pull request. The rules the agents follow are in [`CLAUDE.md`](CLAUDE.md) and `.claude/rules/`, the design system in [`DESIGN.md`](DESIGN.md), the ticket and triage conventions in [`docs/agents/`](docs/agents/), and the vocabulary in [`GLOSSARY.md`](GLOSSARY.md).
 
-- Node 24 and npm (a version manager such as mise or nvm works)
-- The `gh` command
-- A Cloudflare account and a GitHub account
-- A Claude account with access to the design canvas (see [Design](#design))
+## 1. Tools to install
 
-## Local development
+| Tool                                                            | Why                                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `git`                                                           | The repository, with an SSH key added to your GitHub account              |
+| Node 24 and `npm`                                               | The version CI uses (`node-version: 24`); `mise` or `nvm` can pin it      |
+| [`gh`](https://cli.github.com)                                  | Issues, pull requests, checks and workflows; sign in with `gh auth login` |
+| [`gitleaks`](https://github.com/gitleaks/gitleaks)              | The pre-commit hook scans staged files for secrets and fails without it   |
+| `openssl`                                                       | Generates the password pepper (already on macOS and Linux)                |
+| [Claude Code](https://code.claude.com)                          | The agents plan and write the work, see [section 4](#4-agent-skills)      |
+| [`agent-browser`](https://github.com/vercel-labs/agent-browser) | Optional: the browser checks the agents run                               |
+
+You also need accounts on GitHub, Cloudflare and Claude (the design canvas below is a private Claude artifact).
+
+## 2. Clone and install
 
 ```bash
 git clone git@github.com:consuelo-c/erp-app.git
@@ -15,209 +24,58 @@ cd erp-app
 npm ci
 ```
 
+`npm ci` also installs the git hooks (`prepare` runs `husky`).
+
+## 3. Environment variables
+
 Create the root `.dev.vars` (one file, no `.env`; it stays out of the repository, and `npm run dev` and `npm run preview` read it). Use a `PASSWORD_PEPPER` different from production's:
 
 ```bash
-echo "ADMIN_PASSWORD=..." >> .dev.vars
+echo "ADMIN_PASSWORD=choose-one" >> .dev.vars
 echo "PASSWORD_PEPPER=$(openssl rand -base64 32)" >> .dev.vars
 ```
 
-Create the local database, with the sample data, and start the app:
+| Name                   | What it's for                                          | Where it lives                   | How it's set                              |
+| ---------------------- | ------------------------------------------------------ | -------------------------------- | ----------------------------------------- |
+| `ADMIN_PASSWORD`       | The password the Worker creates the `admin` login with | `.dev.vars`, and a Worker secret | `npx wrangler secret put ADMIN_PASSWORD`  |
+| `PASSWORD_PEPPER`      | A random value mixed into every password's hash        | `.dev.vars`, and a Worker secret | `npx wrangler secret put PASSWORD_PEPPER` |
+| `CLOUDFLARE_API_TOKEN` | Lets GitHub Actions deploy to Cloudflare               | GitHub Secrets                   | `gh secret set CLOUDFLARE_API_TOKEN`      |
+| `accountId`            | Which Cloudflare account to deploy to                  | `cloudflare.config.ts`           | Copied from the Cloudflare dashboard      |
+| `DB.id`                | Which D1 database the Worker uses                      | `cloudflare.config.ts`           | Printed by `npm run env:create`           |
+
+The `DB` and `BUCKET` bindings and the secrets' names are declared in `cloudflare.config.ts`; declaring a secret never sets its value. After editing that file, run `npm run typecheck` to regenerate the types in `.cloudflare/types`.
+
+## 4. Agent skills
+
+Claude Code works here with [Matt Pocock's skills](https://github.com/mattpocock/skills) and Impeccable (design). They are installed per machine and git-ignored (`.agents/`, `.claude/skills/`). Commands to run from the repository root:
 
 ```bash
-npm run db:reset
-npm run dev
+npx skills add mattpocock/skills
+npx skills experimental_install
+npx impeccable skills install
 ```
 
-Log in as `admin` with `ADMIN_PASSWORD`'s value. After editing `cloudflare.config.ts`, run `npm run typecheck` to regenerate the types (`.cloudflare/types`).
+`experimental_install` restores the skills pinned in `skills-lock.json` (`agent-browser`, `svelte-code-writer`, `svelte-core-bestpractices`). Start every Claude session with `claude --permission-mode auto`. The phase workflow (`/wayfinder`, `/to-spec`, `/to-tickets`, `/implement-spec`) and the one-off one (`/triage`, `/implement`) are in [`CLAUDE.md`](CLAUDE.md).
 
-## Cloudflare
+## 5. How GitHub is set up
 
-### Create the `API Token`
+Every error you can hit here comes from one of these:
 
-Needed to deploy from GitHub. Go to _My Profile -> API Tokens -> Create Token -> Create Custom Token_ and add the `Edit` permission, of type `Account`, to:
+- **`main` is protected by a ruleset** (_Settings -> Rules -> Rulesets_): it can't be deleted or force-pushed, and it only changes through a pull request. A `git push origin main` is rejected for that reason. The required `test`, `lint` and `typecheck` status checks are still pending (they can only be added after Actions has run once).
+- **Every change is a branch and a pull request.** Branches are `<type>/<issue>-<slug>` with `feat`, `fix`, `chore` or `docs`, for example `fix/412-order-total` ([`.claude/rules/git.md`](.claude/rules/git.md)). Open it with `gh pr create`.
+- **Commit messages go through commitlint** (conventional commits: `type: subject`). A message like `fixed stuff` is rejected by the `commit-msg` hook. Every subject ends with its issue number, for example `fix: the total ignores the deposit (#412)`.
+- **The pre-commit hook** runs `gitleaks` on the staged files, then `lint-staged`: ESLint, Prettier and Stylelint fix the staged files and `vitest related` runs their tests. A commit fails if a check does; fix the cause and commit again, never `--no-verify`.
+- **Verify runs on every pull request** (`.github/workflows/verify.yml`): `npm run verify` re-runs the lint-staged checks over the whole diff against `origin/main` and fails if they would change a file, then `npm run build` and `cf deploy --dry-run`. Run `npm run test`, `npm run lint` and `npm run typecheck` before you push.
+- **Every merge to `main` deploys to production** (`.github/workflows/deploy.yml`): test, lint and typecheck, then the migrations, `scripts/settings-defaults.sql`, the build and the deploy. Review before you merge.
 
-- Workers Scripts
-- D1
-- Workers R2 Storage
-
-> [!CAUTION]
-> Copy the `API Token`: it is never shown again, and the GitHub secret needs it
-
-### Create the D1 database and the R2 bucket
+## 6. Run the app and test it in a browser
 
 ```bash
-npx wrangler login
-npm run env:create
+npm run db:reset   # a fresh local database with sample data, see section 7
+npm run dev        # http://localhost:5173
 ```
 
-`env:create` creates the database `consueloc-erp-db` and the bucket `consueloc-erp-arch` in the account. `cf` doesn't edit the config, so copy by hand:
-
-- The `Account ID` (Cloudflare dashboard, _Workers & Pages_ overview) into `cloudflare.config.ts`'s `accountId`. It's public, and lives in the file, not in an environment variable, so a deploy can't land in the wrong account.
-- The database's ID, printed by `env:create`, into `cloudflare.config.ts`'s `env.DB.id`, and into the `package.json` scripts and the workflows, where the `cf` flags need the UUID literally.
-
-## GitHub
-
-The repository is assumed to exist.
-
-### Protect the `main` branch
-
-Go to _Settings -> Rules -> Rulesets -> New branch ruleset_ and create a rule with these parameters:
-
-- _Enforcement status_: `Active`
-- Branch `main`
-- _Restrict deletions_ and _Block force pushes_
-- _Require a pull request before merging_
-- **Pending**: _Require status checks to pass_ with the `test`, `lint` and `typecheck` jobs
-
-> [!NOTE]
-> The pending rule can only be created after GitHub Actions has run once
-
-### Add Cloudflare's `API Token` as a secret
-
-```bash
-gh secret set CLOUDFLARE_API_TOKEN # Have the token at hand
-gh secret list
-```
-
-### Let `gh` read and edit projects
-
-```bash
-gh auth login
-gh auth refresh -s project,read:project
-```
-
-## Deploy
-
-> [!NOTE]
-> The app has been in production since November 23, 2026 (the first real order). Production data is the company's record: nothing wipes or truncates it, and `migrations/` is append-only.
-
-There is a single environment: `main` is production. This assumes [Cloudflare](#cloudflare) and [GitHub](#github) are done.
-
-### Secrets and identifiers
-
-| Name                   | What it's for                                          | Where it lives                             | How it's set                              |
-| ---------------------- | ------------------------------------------------------ | ------------------------------------------ | ----------------------------------------- |
-| `CLOUDFLARE_API_TOKEN` | Lets GitHub Actions deploy to Cloudflare               | GitHub Secrets                             | `gh secret set CLOUDFLARE_API_TOKEN`      |
-| `ADMIN_PASSWORD`       | The password the Worker creates the `admin` login with | Worker secret                              | `npx wrangler secret put ADMIN_PASSWORD`  |
-| `PASSWORD_PEPPER`      | A random value mixed into every password's hash        | Worker secret                              | `npx wrangler secret put PASSWORD_PEPPER` |
-| `accountId`            | Which Cloudflare account to deploy to                  | `cloudflare.config.ts`                     | Copied from the Cloudflare dashboard      |
-| `DB.id`                | Which D1 database the Worker uses                      | `cloudflare.config.ts`, scripts, workflows | Printed by `npm run env:create`           |
-
-The `DB` and `BUCKET` bindings and the secrets' names are declared in `cloudflare.config.ts`; declaring a secret there never sets its value. `app.consueloc.com` isn't in the config: the domain stays in the dashboard.
-
-### Worker secrets
-
-Stored in the Worker and kept across deploys, so this is done once. Without them nobody can log in. List which exist, then create the missing ones (`wrangler` asks for the password in the terminal; the pepper is generated with `openssl`):
-
-```bash
-npx wrangler secret list
-npx wrangler secret put ADMIN_PASSWORD
-openssl rand -base64 32 | npx wrangler secret put PASSWORD_PEPPER
-```
-
-> [!CAUTION]
-> If `PASSWORD_PEPPER` is already listed, **never regenerate it**: every user loses access. Keeping `openssl`'s output in Bitwarden may be a good idea.
-
-> [!IMPORTANT]
-> `ADMIN_PASSWORD` is only read while the `admin` login doesn't exist, that is, until the first login attempt. After that, change the password in the app, in _Logins → `admin` → Cambiar contraseña_.
-
-### Cloudflare's dashboard
-
-Two things don't live in the repository. Do them after the first deploy, because before it there's no Worker to point at.
-
-- **The app's domain.** _Workers & Pages -> `consueloc-erp` -> Settings -> Domains & Routes -> Add -> Custom domain_: `app.consueloc.com`. Cloudflare creates the DNS record and the certificate, which can take a few minutes.
-- **The login attempts limit.** _`consueloc.com` -> Security -> WAF -> Rate limiting rules_: a rule covering `POST` requests to `app.consueloc.com/login`. The free plan includes one rule.
-
-### First-run data
-
-A new install starts with no business data. Every deploy applies `scripts/settings-defaults.sql` (it only adds missing keys), and the Worker creates `admin` on the first login. By hand, only on an empty database, before the first order:
-
-- **`COMPANY_WHATSAPP` and `TERMS_CONDITIONS`** arrive empty: fill them in from _Configuración_.
-- **The catalog**, once. `deploy.yml` never applies it: a product renamed in _Productos_ would come back as a duplicate. A name that already exists is skipped, so running it again is harmless.
-
-  ```bash
-  npx cf d1 query 0af29ce1-8c74-466c-878f-9ad7d3371a00 --sql:file scripts/catalog.sql
-  ```
-
-- **Document numbers**, in _Admin → Numeración_ with the `ADMIN` role, so the first documents follow the paper numbering. A number can be raised above the last one used, and lowered again while no document has used it. Each change is recorded in _Reportes → Auditoría_.
-
-> [!CAUTION]
-> `scripts/sample-data.sql` is for development only. Never run it in production.
-
-### Deploy
-
-`deploy.yml` runs on every merge to `main`, or with `gh workflow run`. Neither works while it's disabled:
-
-```bash
-gh workflow list --all --repo consuelo-c/erp-app
-gh workflow enable deploy.yml --repo consuelo-c/erp-app
-gh workflow run deploy.yml --ref main --repo consuelo-c/erp-app
-gh run watch --exit-status --repo consuelo-c/erp-app
-```
-
-> [!IMPORTANT]
-> While the workflow is enabled, **every merge to `main` deploys to production**. To deploy only on purpose, disable it again when done: `gh workflow disable deploy.yml --repo consuelo-c/erp-app`
-
-While it's disabled, deploy from the terminal, from `main`, in this order:
-
-```bash
-npx cf d1 migrations apply 0af29ce1-8c74-466c-878f-9ad7d3371a00
-npx cf d1 query 0af29ce1-8c74-466c-878f-9ad7d3371a00 --sql:file scripts/settings-defaults.sql
-npm run build
-npx cf deploy --prebuilt
-```
-
-### Rollback
-
-Roll the Worker back to its previous version, from the dashboard or with `npx wrangler rollback`. `main` keeps the code and the fix goes forward. A rollback only moves the code: migrations stay applied.
-
-### After a deploy
-
-Check in the browser at `https://app.consueloc.com`:
-
-- [ ] The `/` page loads and shows the logo and the «Empleados» link
-- [ ] `/login` lets you in with `admin` and the password stored in `ADMIN_PASSWORD`
-- [ ] D1 read (open a list), D1 write (save something small) and R2 (open or upload a file) work
-- [ ] _Productos_ shows the imported catalog
-- [ ] _Configuración_ shows the company's details
-- [ ] An installed device picks up the new service worker and its precache
-
-> [!WARNING]
-> Don't create test orders in production. An order takes a number from the `orders` sequence, so a test order would leave a gap in the paper numbering, and it would stay in the company's record, which is never deleted.
-
-## Backups
-
-`backup-d1.yml` exports the production database and uploads it, gzipped, to the private bucket `consueloc-erp-arch`. To back up on demand, before a risky migration: `gh workflow run backup-d1.yml --ref main --repo consuelo-c/erp-app`.
-
-> [!WARNING]
-> Dumps expire 60 days after upload. If the backups fail for 60 days in a row, **no backup is left**: don't ignore the workflow's failure emails.
-
-### Get a dump
-
-Download it from the dashboard (_R2 -> `consueloc-erp-arch` -> `backups/d1/`_), or from the terminal with the key of the one you want. For a fresh dump right now, `npm run db:export` writes `db-export.sql`.
-
-```bash
-npx wrangler r2 object get consueloc-erp-arch/backups/d1/consueloc-erp-db-2026-11-25T08-00-00Z.sql.gz --file dump.sql.gz --remote
-gunzip dump.sql.gz
-```
-
-### Restore it
-
-Load it into an **empty** database: the dump creates the tables, so it fails on one that already has them. To check a dump, create a scratch database first (`npx cf d1 create --name <scratch-name>`) and use its ID:
-
-```bash
-npx cf d1 query <database-id> --sql:file dump.sql
-```
-
-> [!CAUTION]
-> To restore production, `consueloc-erp-db` must be emptied or re-created first; if it's re-created, update its ID in `cloudflare.config.ts`, `package.json` and the workflows.
-
-## Test with the sample data
-
-Local data lives in `.cloudflare/state`, shared by `vite dev` and every local `cf` command (they pass `--local`). Run `npm run db:reset` to start from a clean slate: it also runs `npm run db:seed`, which loads `scripts/sample-data.sql` after the settings and the catalog. Everything lives in **October 2026**, read as if today were **Wednesday 14 October**: open each screen on those dates, not on today's.
-
-### Logins
+Log in as `admin` with `ADMIN_PASSWORD`'s value from `.dev.vars`. These logins come with the sample data:
 
 | Login           | Role          | Employee               |
 | --------------- | ------------- | ---------------------- |
@@ -227,68 +85,70 @@ Local data lives in `.cloudflare/state`, shared by `vite dev` and every local `c
 | `bodega`        | Warehouse     | Jhon Fredy Osorio      |
 | `conductor`     | Driver        | Luis Alberto Mejía     |
 
-The sample logins have no password. Sign in as `admin` (see [Local development](#local-development)) and give each one a password in _Logins → login → Cambiar contraseña_.
+The sample logins have no password: as `admin`, give each one a password in _Admin -> Logins -> login -> Cambiar contraseña_. The data lives in **October 2026**, read as if today were Wednesday 14 October: open each screen on those dates, for example `/pedidos?desde=2026-10-01&hasta=2026-10-18`.
 
-### Where the data is
+The app is used mostly on phones. In the browser's developer tools, switch to a phone-width viewport (390×844) to see the bottom bar and the card layouts, and check every screen at that size and at desktop width (1280×900).
 
-| Module               | Dates                                                  | Where to look                                                                 |
-| -------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| Orders and Despachos | 55 orders, deliveries and pickups from 1 to 18 October | `/pedidos`, `/despachos` (move to the day), `/pedidos/disponibilidad`         |
-| Inventory counts     | Two pending counts and one rejected count              | `/inventario`                                                                 |
-| Quotes               | Six quotes, created from 10 September to 14 October    | `/cotizaciones`                                                               |
-| Cuentas de cobro     | Nº 4794 to 4796, issued from 9 to 14 October           | `/cuentas-de-cobro`                                                           |
-| Caja                 | Movements from 22 September to 8 December              | `/caja` (Reportes → Movimientos caja), `/reportes/perdidas-y-ganancias`       |
-| Entregas de efectivo | 22 entregas from 9 to 15 October                       | `/efectivo`, `/efectivo/[persona]`, `/efectivo/entrega`, `/reportes/efectivo` |
-| Hours and payroll    | Punches from 10 to 18 October                          | `/horas` (the week of Monday 12), `/nomina` (Saturday 10 to Friday 16)        |
+## 7. Reset, seed and drop the local database
 
-Details worth knowing:
-
-- **Orders.** Statuses read as of Wednesday 14: orders picked up before it are completed, after it confirmed, and a few are cancelled. #1043, #1047 (delivered, to try editing and an extension) and #1051 are the Design Brief's. #1043 and #1031 deliver at the same date and time, and chairs and tables are short on Friday 16, so each warning shows. Monday 12 is a holiday with trips.
-- **Cuentas de cobro.** Postobón's. Nº 4794 bills #1060 and #1061 and is unpaid; Nº 4795 (#1073) was paid and then the order was cancelled, so it reads «Anulada»; Nº 4796 (#1074) has an advance and prints «ABONOS» and «SALDO A PAGAR». #1072 is unbilled, to try «Emitir cuenta de cobro». The next one issued is Nº 4797.
-- **Entregas de efectivo.** `/efectivo` shows Luis with $120.400 and Natalia with $110.000 to hand in. `/reportes/efectivo` over October has two pages. One entrega has no receiver, so it reads «Caja». #1043's $200.000 deposit goes from Luis to Natalia on 13 October and from Natalia to Gloria on 14 October. Each row opens `/efectivo/[persona]`; «Registrar entrega», on both, opens `/efectivo/entrega`. Sign in as `conductor` or `representante` to see only their own row on `/efectivo`, and set their statement's range to October to see their own tab.
-- **Depósitos de clientes.** Past the deposits cutover (7 December), Natalia takes #1025's $50.000 cash deposit on 7 December, refunded by transfer on the 8th, so it moves to her Por entregar as «devuelto por transferencia», and holds #1027's $50.000 deposit, taken on the 8th. Until 8 December is today, open her statement with `?hasta=2026-12-08`.
-- **Payroll.** Nobody has a settlement: Nómina works out the draft for the week of Saturday 10 when it opens. That week fills every overtime and surcharge row: night work, daytime and night overtime, recargo festivo on Sunday 11 and Monday 12, and holiday overtime. Nobody punched on Thursday 15.
-
-### Printouts
-
-The half-letter printouts (Remisión and quote) place the lines in two columns. These sample documents test the page breaks:
-
-| Document    | Lines | Sheets                                                 |
-| ----------- | ----- | ------------------------------------------------------ |
-| Quote #4    | 20    | One. The longest document that fits on one sheet       |
-| Order #1075 | 20    | Two. The totals and signature move to the second sheet |
-| Order #1076 | 30    | Two. The totals and signature move to the second sheet |
-| Quote #5    | 30    | Two. The totals move to the second sheet               |
-| Order #1077 | 50    | Two                                                    |
-| Quote #6    | 50    | Two                                                    |
-
-The other orders and quotes fit on one sheet.
-
-## Design
-
-The brand lives in [`consuelo-c/branding`](https://github.com/consuelo-c/branding), the Design System in the code (`DESIGN.md`), and the screens and printouts in the canvas, [Consuelo C ERP Canvas](https://claude.ai/artifact/TBE5f1FaBxQJxkKwncJspg): one page per section, with its frames.
-
-The canvas is a private artifact: only the Claude account that created it and the people it's shared with, from the artifact itself, can see it. Open the link while signed into Claude; to change a screen, open it in its editor and ask in the chat. The artifact gallery is at <https://claude.ai/code/artifacts>.
-
-## Development workflow
-
-Every session runs in this repository with Claude Code and [Matt Pocock's skills](https://github.com/mattpocock/skills), configured in `docs/agents/` and `CLAUDE.md`. Claude takes the work to a green pull request; the developer merges. Start each session in auto mode (project settings can't turn it on; without the flag a startup hook reminds you):
+Local data lives in `.cloudflare/state`, shared by `vite dev`. The `db:*` scripts go through `scripts/d1.js`, which reads the database ID from `cloudflare.config.ts` and refuses to run without an explicit `--local` or `--remote`.
 
 ```bash
-claude --permission-mode auto
+npm run db:reset    # drop, migrate and seed: a clean slate
+npm run db:drop     # delete the local database
+npm run db:migrate  # apply migrations/ to the local database
+npm run db:seed     # settings defaults, catalog and sample data
 ```
 
-### A phase
+`scripts/sample-data.sql` is for development only: never run it in production.
 
-1. Create the `Phase NN` milestone, then `/wayfinder` with a loose description: Claude grills you and charts the map.
-2. `/wayfinder <map>` in a fresh session per ticket, until no ticket is left on the map.
-3. `/to-spec` publishes the spec, after confirming the test seams with you.
-4. `/to-tickets #<spec>`: review the slices and their blocking edges.
-5. `/implement-spec #<spec>` builds it unattended; answer on the spec any question Claude posts about a gap in the planning.
-6. Review the pull request and merge it; close the map and the milestone.
+## 8. Query the database
 
-### One-off work
+Pass the SQL after `--`, quoted. `db:query` reads the local database and `db:query:remote` reads **production**: use it only for `SELECT`.
 
-1. Create the issue, then `/triage #N`.
-2. `/implement #N` in a fresh session.
-3. Review the pull request and merge it.
+```bash
+npm run db:query -- "SELECT key, value FROM settings WHERE key LIKE 'COMPANY_%'"
+npm run db:query:remote -- "SELECT count(*) AS orders FROM orders"
+npm run db:query -- "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
+```
+
+## 9. ER diagram of the tables
+
+`scripts/er-diagram.js` applies `migrations/` to an in-memory SQLite database and prints a Mermaid `erDiagram` (tables, columns, primary and foreign keys). It needs no install and no local database. Paste the output into <https://mermaid.live>, or into a `mermaid` code fence in a Markdown file that GitHub or VS Code previews:
+
+```bash
+npm run db:diagram | pbcopy   # macOS; elsewhere, redirect to a file
+```
+
+The schema's source is `src/lib/server/db/schema.ts`.
+
+## 10. Configure the app
+
+The seed adds the defaults; the company's own values are set by hand with the `admin` login, in the _Admin_ menu. Every screen reads these:
+
+| What                                                                   | Menu path                          | Notes                                                                |
+| ---------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
+| Company name, address, phone and **WhatsApp number**                   | _Admin -> Configuración_           | Also the quote validity days and the freeze day for cuentas de cobro |
+| **Payment QR** and key for Bre-B                                       | _Admin -> Pagos Bre-B_             | Both arrive empty                                                    |
+| **Terms and conditions** printed on orders                             | _Admin -> Términos_                | Arrives empty                                                        |
+| **Payroll values** (minimum wage, factors, night hours, contributions) | _Admin -> Nómina_                  | Defaults for 2026                                                    |
+| Holidays                                                               | _Admin -> Festivos_                | Seeded for 2026 and 2027; add later years before they start          |
+| Vacation seasons                                                       | _Admin -> Temporada de vacaciones_ | Arrives empty                                                        |
+| **Document numbering**                                                 | _Admin -> Numeración_              | So the first documents follow the paper numbering                    |
+| Contact labels                                                         | _Admin -> Etiquetas_               |                                                                      |
+| In-app help text                                                       | _Admin -> Editar ayuda_            |                                                                      |
+
+The defaults come from `scripts/settings-defaults.sql`, applied on every deploy (it only adds missing keys). In production, also load the catalog once, with `node scripts/d1.js query --remote --sql:file scripts/catalog.sql`: `deploy.yml` never applies it, because a product renamed in _Productos_ would come back as a duplicate.
+
+## 11. Deploy, roll back, back up
+
+A deploy is a merge to `main`. To run it by hand: `gh workflow run deploy.yml --ref main` and `gh run watch --exit-status`. One-time Cloudflare work (the Worker secrets, `app.consueloc.com` and the `/login` rate-limit rule) lives in the dashboard.
+
+> [!CAUTION]
+> The app has been in production since November 23, 2026. Its data is the company's record: nothing wipes or truncates it, and `migrations/` is append-only. Never regenerate `PASSWORD_PEPPER` (every user loses access), and don't create test orders in production: they leave gaps in the paper numbering.
+
+- **Roll back:** `npx wrangler rollback`, or the dashboard. It only moves the code, the migrations stay applied, so the fix goes forward through `main`.
+- **Back up:** `backup-d1.yml` exports the database to the private bucket `consueloc-erp-arch` (`backups/d1/`) and dumps expire after 60 days. On demand: `gh workflow run backup-d1.yml --ref main`. A dump right now: `npm run db:export` writes `db-export.sql`.
+- **Restore:** download the dump from the bucket (`npx wrangler r2 object get consueloc-erp-arch/backups/d1/<file>.sql.gz --file dump.sql.gz --remote`, then `gunzip`) and load it into an **empty** database with `npx cf d1 query <database-id> --sql:file dump.sql`. To restore production, empty or re-create `consueloc-erp-db` first and update its ID in `cloudflare.config.ts`.
+
+The design canvas, [Consuelo C ERP Canvas](https://claude.ai/artifact/TBE5f1FaBxQJxkKwncJspg), is private: open it signed into Claude. The brand lives in [`consuelo-c/branding`](https://github.com/consuelo-c/branding).
