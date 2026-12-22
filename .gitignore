@@ -32,4 +32,6 @@ vite.config.ts.timestamp-*
 
 # Skills installed with `npx skills`
 .agents
-.claude/skills
+.claude/skills/*
+!.claude/skills/browser-check/
+.claude/agents/impeccable-*.md
