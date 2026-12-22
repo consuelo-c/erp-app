@@ -206,7 +206,7 @@ Rules:
 - Do keep typed text at 16px so phones don't zoom.
 - Do use the status ramp's pairs for order status, and the Brand's four pairs for messages.
 - Do use the shared components and `app.css` tokens; a new value goes in `app.css` and here first.
-  Components (18): Buttons, Inputs and fields, Chips, Cards, Badges, Notices, Navigation, Dialogs, Detail list, Signature: Punch tile, Primary Button, Secondary Button, Field, Chip, Card, Status Badges, Warning Notice, Bottom Bar
+  Components (19): Buttons, Inputs and fields, Chips, Cards, Badges, Notices, Navigation, Dialogs, Detail list, Sortable table header, Signature: Punch tile, Primary Button, Secondary Button, Field, Chip, Card, Status Badges, Warning Notice, Bottom Bar
   Map: GLOSSARY.md
   Map: src/app.css
   Map: src/lib/components/

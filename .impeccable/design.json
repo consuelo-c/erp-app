@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-12-22T13:27:33.522889+00:00",
+	"generatedAt": "2026-12-22T18:13:24.095516+00:00",
 	"title": "Design System: Banquetes Consuelo C ERP",
 	"extensions": {
 		"colorMeta": {
@@ -483,7 +483,7 @@
 			"name": "Field",
 			"kind": "input",
 			"refersTo": "input",
-			"description": "Label above, input, then a hint or an error.",
+			"description": "Label above (with an optional link aside on its line), input, then a hint or an error.",
 			"html": "<label class=\"ds-field\"><span class=\"ds-field__label\">Fecha del evento</span><input class=\"ds-input\" value=\"vie 14 ago 2026\"><span class=\"ds-field__hint\">La franja se elige abajo</span></label>",
 			"css": ".ds-field{display:block;font-family:'Work Sans',sans-serif}.ds-field__label{display:block;margin-bottom:6px;font:600 12px/1.3 'Work Sans',sans-serif;color:#6B6B6B}.ds-input{box-sizing:border-box;width:100%;padding:12px 14px;font:400 16px/1.3 'Work Sans',sans-serif;color:#333;background:#fff;border:1.5px solid #E5E5E5;border-radius:10px;outline:none}.ds-input:hover{border-color:#A3A3A3}.ds-input:focus-visible{border-color:#333}.ds-field__hint{display:block;margin-top:6px;font-size:12px;font-style:italic;color:#6B6B6B}"
 		},
@@ -526,6 +526,13 @@
 			"description": "Phone navigation, sticky at the bottom.",
 			"html": "<nav class=\"ds-nav\"><a class=\"ds-nav__i\" aria-current=\"page\" href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"/><path d=\"M15 18H9\"/><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/></svg>Despachos</a><a class=\"ds-nav__i\" href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/></svg>Efectivo</a></nav>",
 			"css": ".ds-nav{display:flex;padding:8px 4px 22px;background:#fff;border-top:1px solid #E5E5E5}.ds-nav__i{display:flex;flex:1;flex-direction:column;align-items:center;gap:3px;min-height:44px;font:400 11px/1.2 'Work Sans',sans-serif;color:#6B6B6B;text-decoration:none}.ds-nav__i:hover{color:#333}.ds-nav__i:focus-visible{outline:2px solid #333;outline-offset:2px}.ds-nav__i:active{color:#333}.ds-nav__i[aria-current=page]{font-weight:700;color:#333}"
+		},
+		{
+			"name": "Sort Header",
+			"kind": "custom",
+			"description": "A table column header that links to its sort: faint chevrons unsorted, ink label and arrow when sorted.",
+			"html": "<table class=\"ds-sort-table\"><thead><tr><th class=\"ds-sort\" aria-sort=\"ascending\"><a class=\"ds-sort__link ds-sort__link--active\" href=\"#\">Evento<svg class=\"ds-sort__icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg></a></th><th class=\"ds-sort\"><a class=\"ds-sort__link\" href=\"#\">Estado<svg class=\"ds-sort__icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m7 15 5 5 5-5\"/><path d=\"m7 9 5-5 5 5\"/></svg></a></th><th class=\"ds-sort ds-sort--num\"><a class=\"ds-sort__link\" href=\"#\">Total<svg class=\"ds-sort__icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m7 15 5 5 5-5\"/><path d=\"m7 9 5-5 5 5\"/></svg></a></th></tr></thead></table>",
+			"css": ".ds-sort-table{border-collapse:collapse;font-family:'Work Sans',sans-serif}.ds-sort{padding:6px 8px;font:700 12px/1.5 'Work Sans',sans-serif;color:#6B6B6B;text-align:left;border-bottom:1.5px solid #E5E5E5}.ds-sort--num{text-align:right}.ds-sort__link{display:inline-flex;gap:4px;align-items:center;color:inherit;text-decoration:none}.ds-sort__icon{opacity:.45}.ds-sort__link--active{color:#333}.ds-sort__link--active .ds-sort__icon{opacity:1}.ds-sort__link:hover{color:#333;text-decoration:underline}.ds-sort__link:focus-visible{outline:2px solid #333;outline-offset:2px}.ds-sort__link:active{color:#1E1E1E}"
 		}
 	],
 	"narrative": {
