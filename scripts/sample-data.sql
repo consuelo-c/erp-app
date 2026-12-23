@@ -453,7 +453,6 @@ SELECT sample.column1,
 			'counter_name', (SELECT contacts.full_name FROM contacts WHERE contacts.document_id = sample.column5),
 			'snapshot', json_object('stock', sample.column8, 'on_rent', 0, 'lost', 0, 'unrecoverable', 0, 'recoverable', 0)
 		),
-		-- json_patch drops a key whose patch value is null: the optional keys are left out
 		json_object(
 			'note', sample.column7,
 			'reviewer_name', CASE WHEN sample.column3 = 'PENDING' THEN NULL ELSE (SELECT contacts.full_name FROM contacts WHERE contacts.document_id = '43562781') END,

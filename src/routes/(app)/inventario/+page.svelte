@@ -2,6 +2,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { onDestroy } from 'svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -11,6 +12,7 @@
 	import Select from '#lib/components/Select.svelte';
 	import { catalogName, sortCatalog } from '#lib/catalog.ts';
 	import { formatInstantDate } from '#lib/datetime.ts';
+	import type { Refused } from '#lib/form-errors.svelte.ts';
 	import { formatInteger } from '#lib/format.ts';
 	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
 	import type { CountSheetProduct } from '#lib/server/services/inventory.ts';
@@ -29,24 +31,52 @@
 	let selected = $state<CountSheetProduct | null>(null);
 	let isOpen = $state(false);
 	let isReviewing = $state(false);
-	let refused = $state<{ message?: string; errors?: Record<string, string> } | null>(null);
+	let refused = $state<Refused>(null);
 	let flashed = $state<number | null>(null);
+	let loadFailed = $state(false);
+	let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
-	async function openCount(productId: number, tap: string) {
-		const response = await fetch(resolve('/(app)/inventario/[id]', { id: String(productId) }));
-		if (!response.ok) {
+	function isReviewable(read: CountSheetProduct): boolean {
+		return null !== read.pending && null === read.allows.approve;
+	}
+
+	function canCount(read: CountSheetProduct): boolean {
+		return null === read.allows.count || null === read.allows.edit;
+	}
+
+	async function openCount(productId: number) {
+		loadFailed = false;
+		try {
+			const response = await fetch(resolve('/(app)/inventario/[id]', { id: String(productId) }));
+			if (!response.ok) {
+				throw new Error(String(response.status));
+			}
+			const read: CountSheetProduct = await response.json();
+			if (!isReviewable(read) && !canCount(read)) {
+				await invalidateAll();
+				return;
+			}
+			refused = null;
+			isReviewing = isReviewable(read);
+			selected = read;
+			isOpen = true;
+		} catch {
+			loadFailed = true;
 			await invalidateAll();
-			return;
 		}
-		refused = null;
-		isReviewing = 'review' === tap;
-		selected = await response.json();
-		isOpen = true;
 	}
 
 	function isTappable(tap: string): boolean {
 		return 'none' !== tap;
 	}
+
+	function flash(productId: number) {
+		clearTimeout(flashTimer);
+		flashed = productId;
+		flashTimer = setTimeout(() => (flashed = null), 1600);
+	}
+
+	onDestroy(() => clearTimeout(flashTimer));
 
 	const sendCount: SubmitFunction = () => {
 		return async ({ result, update }) => {
@@ -58,8 +88,7 @@
 			await update({ reset: false });
 			if ('success' === result.type) {
 				isOpen = false;
-				flashed = Number(result.data?.saved);
-				setTimeout(() => (flashed = null), 1600);
+				flash(Number(result.data?.saved));
 			}
 		};
 	};
@@ -87,6 +116,9 @@
 			<p><strong>Aún no hay productos</strong></p>
 		</div>
 	{:else}
+		{#if loadFailed}
+			<p class="load-failed" role="alert">No se pudo abrir el conteo. Intenta de nuevo.</p>
+		{/if}
 		<ListSearchForm
 			text={{
 				label: 'Nombre o variante',
@@ -138,11 +170,14 @@
 								data-tap={'none' === product.tap ? undefined : product.tap}
 								tabindex={isTappable(product.tap) ? 0 : undefined}
 								role={isTappable(product.tap) ? 'button' : undefined}
-								onclick={isTappable(product.tap)
-									? () => openCount(product.id, product.tap)
-									: undefined}
+								onclick={isTappable(product.tap) ? () => openCount(product.id) : undefined}
 								onkeydown={isTappable(product.tap)
-									? (event) => 'Enter' === event.key && openCount(product.id, product.tap)
+									? (event) => {
+											if ('Enter' === event.key || ' ' === event.key) {
+												event.preventDefault();
+												openCount(product.id);
+											}
+										}
 									: undefined}
 							>
 								<td class="sticky">
@@ -208,6 +243,10 @@
 		place-content: center;
 		height: 100%;
 		text-align: center;
+	}
+
+	.load-failed {
+		color: var(--error-fg);
 	}
 
 	.none {

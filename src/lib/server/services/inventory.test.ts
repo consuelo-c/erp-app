@@ -451,11 +451,11 @@ test('sending refuses a product that already has a pending count, and allows one
 		ok: false,
 		message: 'Este producto ya tiene un conteo pendiente'
 	});
-	database.prepare("update product_counts set status = 'REJECTED'").run();
-	expect(await submitCount(db, { productId: CHAIR, quantity: 6 }, WAREHOUSE)).toMatchObject({
-		ok: true
-	});
-	database.prepare("update product_counts set status = 'APPROVED'").run();
+	const pendingId = Number(database.prepare('select id from product_counts').get()?.id);
+	await rejectCount(db, { id: pendingId }, MANAGER);
+	const resent = await submitCount(db, { productId: CHAIR, quantity: 6 }, WAREHOUSE);
+	expect(resent).toMatchObject({ ok: true });
+	await approveCount(db, { id: resent.ok ? resent.id : 0 }, MANAGER);
 	expect(await submitCount(db, { productId: CHAIR, quantity: 7 }, WAREHOUSE)).toMatchObject({
 		ok: true
 	});
@@ -520,11 +520,24 @@ test('editing refuses someone else’s count, a reviewed one and a bad quantity'
 		ok: false,
 		errors: { quantity: expect.any(String) }
 	});
-	database.prepare("update product_counts set status = 'APPROVED'").run();
+	await approveCount(db, { id }, MANAGER);
 	expect(await editCount(db, { id, quantity: 5 }, WAREHOUSE)).toMatchObject({ ok: false });
 	expect(await editCount(db, { id: 9999, quantity: 5 }, WAREHOUSE)).toMatchObject({ ok: false });
 	expect(countRow(id).details.quantity).toBe(790);
 });
+
+function staleRead(source: D1Database, id: number): D1Database {
+	const stale = database.prepare('select * from product_counts where id = ?').get(id);
+	return new Proxy(source, {
+		get: (target, key) =>
+			'prepare' === key
+				? (sql: string) =>
+						sql.includes('from product_counts where id = ?')
+							? { bind: () => ({ first: async () => stale }) }
+							: target.prepare(sql)
+				: Reflect.get(target, key).bind(target)
+	});
+}
 
 async function pendingCount(actor = WAREHOUSE, quantity = 790): Promise<number> {
 	const sent = await submitCount(db, { productId: CHAIR, quantity, note: 'Dos flojas' }, actor);
@@ -595,6 +608,55 @@ test('a count is reviewed once: a second approve or reject is refused', async ()
 	expect(await approveCount(db, { id: second }, MANAGER)).toMatchObject({ ok: false });
 	expect(await approveCount(db, { id: 9999 }, MANAGER)).toMatchObject({ ok: false });
 	expect(stock(CHAIR)).toBe(790);
+});
+
+test('a review that loses the race writes nothing and gets the same refusal', async () => {
+	const id = await pendingCount();
+	const blind = staleRead(db, id);
+	await approveCount(db, { id }, MANAGER);
+	const eventsBefore = database.prepare('select count(*) as total from events').get();
+	for (const result of [
+		await approveCount(blind, { id }, ADMIN),
+		await rejectCount(blind, { id }, ADMIN)
+	]) {
+		expect(result).toMatchObject({ ok: false, message: 'Este conteo ya fue revisado' });
+	}
+	expect(database.prepare('select count(*) as total from events').get()).toEqual(eventsBefore);
+	expect(countRow(id).status).toBe('APPROVED');
+	expect(stock(CHAIR)).toBe(790);
+});
+
+test('an edit that loses the race to a review writes nothing and gets the refusal', async () => {
+	const id = await pendingCount();
+	const blind = staleRead(db, id);
+	await approveCount(db, { id }, MANAGER);
+	expect(await editCount(blind, { id, quantity: 5 }, WAREHOUSE)).toMatchObject({
+		ok: false,
+		message: 'Este conteo ya fue revisado'
+	});
+	expect(countRow(id).details.quantity).toBe(790);
+	expect(productEvents('PRODUCT_COUNT', 'EDITED')).toHaveLength(0);
+});
+
+test('editing with the same values is a successful no-op', async () => {
+	const id = await pendingCount();
+	const [{ total: before }] = database.prepare('select count(*) as total from events').all() as {
+		total: number;
+	}[];
+	expect(await editCount(db, { id, quantity: 790, note: 'Dos flojas' }, WAREHOUSE)).toEqual({
+		ok: true
+	});
+	const [{ total }] = database.prepare('select count(*) as total from events').all() as {
+		total: number;
+	}[];
+	expect(total).toBe(before);
+});
+
+test('editing a count whose product was deactivated is refused', async () => {
+	const id = await pendingCount();
+	await fixture.editProduct(CHAIR, { active: 'off' });
+	expect(await editCount(db, { id, quantity: 5 }, WAREHOUSE)).toMatchObject({ ok: false });
+	expect(countRow(id).details.quantity).toBe(790);
 });
 
 test('reviewing is a 403 without inventoryReview', async () => {

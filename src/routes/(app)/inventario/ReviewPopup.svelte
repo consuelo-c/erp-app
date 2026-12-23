@@ -8,17 +8,19 @@
 	import { formatInstantDate } from '#lib/datetime.ts';
 	import {
 		createFormErrors,
+		type Refused,
 		provideFormErrors,
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
 	import { formatInteger } from '#lib/format.ts';
 	import type { CountSheetProduct } from '#lib/server/services/inventory.ts';
 	import CountHistory from './CountHistory.svelte';
+	import NovedadesText from './NovedadesText.svelte';
 
 	interface Props {
 		product: CountSheetProduct;
 		open: boolean;
-		refused: { message?: string; errors?: Record<string, string> } | null;
+		refused: Refused;
 		onsubmit: SubmitFunction;
 		onedit: () => void;
 	}
@@ -52,15 +54,6 @@
 	const formId = `${id}-form`;
 
 	const snapshot = $derived(pending?.snapshot);
-	const novedades = $derived(
-		snapshot
-			? [
-					['perdidas', snapshot.lost],
-					['irrecuperables', snapshot.unrecoverable],
-					['recuperables', snapshot.recoverable]
-				].filter(([, units]) => 0 !== units)
-			: []
-	);
 </script>
 
 <Popup bind:open eyebrow="Revisar conteo" title={product.name}>
@@ -86,13 +79,7 @@
 					<li><span>Alquilados</span><span>{formatInteger(snapshot.on_rent)}</span></li>
 					<li>
 						<span>Novedades</span>
-						<span>
-							{#if 0 === novedades.length}0{:else}
-								{#each novedades as [label, units], index (label)}
-									{index ? ' · ' : ''}{formatInteger(Number(units))} {label}
-								{/each}
-							{/if}
-						</span>
+						<span><NovedadesText novedades={snapshot} /></span>
 					</li>
 				</ul>
 			{/if}

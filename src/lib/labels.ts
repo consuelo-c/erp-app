@@ -10,7 +10,7 @@ import type {
 	IncidentStatus,
 	ResponsibleParty
 } from './server/services/incidents';
-import type { ProductCountStatus } from './server/services/inventory';
+import type { Novedades, ProductCountStatus } from './server/services/inventory';
 import type { NumberSeries } from './server/services/numbering';
 import type { DeliveryMethod, OrderStatus, ReturnMethod } from './server/services/orders';
 import type { Category } from './server/services/products';
@@ -224,6 +224,12 @@ export const INCIDENT_OUTCOME_LABELS: Record<IncidentOutcome, string> = {
 	LOST: 'Perdido',
 	UNRECOVERABLE: 'Inservible',
 	RECOVERABLE: 'Recuperable'
+};
+
+export const NOVEDAD_KIND_LABELS: Record<keyof Novedades, string> = {
+	lost: 'perdidas',
+	unrecoverable: 'irrecuperables',
+	recoverable: 'recuperables'
 };
 
 export const INCIDENT_STATUS_LABELS: Record<IncidentStatus, string> = {

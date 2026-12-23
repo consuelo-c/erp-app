@@ -182,7 +182,7 @@ test('the popup endpoint returns the product’s read as JSON', async () => {
 
 test('the popup endpoint is a 404 for a missing or inactive product and a 401 without a login', async () => {
 	await fixture.editProduct(glass, { active: 'off' });
-	for (const id of [String(glass), '9999', 'abc']) {
+	for (const id of [String(glass), '9999', 'abc', '1.5', '0', '-3', '']) {
 		const caught = await thrown(() =>
 			GET({ locals: { user: WAREHOUSE }, params: { id } } as never)
 		);

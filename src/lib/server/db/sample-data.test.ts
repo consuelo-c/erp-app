@@ -227,7 +227,6 @@ test('loads a login per role, each on its employee, with no password', async () 
 	}
 });
 
-// A count is created by the login that counted it, so a row can be «own» on the sheet.
 test('every row is created by system and writes no events', () => {
 	const tables = [
 		'products',

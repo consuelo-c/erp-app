@@ -314,7 +314,7 @@ async function readProduct(
 	return row ? { name: row.name, stock: row.total_quantity, active: 1 === row.active } : null;
 }
 
-const idSchema = z.coerce.number().int().positive();
+export const countIdSchema = z.coerce.number().int().positive();
 
 const QUANTITY_REFUSED = 'Escribe un número entero de 0 o más';
 
@@ -325,9 +325,13 @@ const quantitySchema = z.preprocess(
 
 const noteSchema = z.string().nullish();
 
-const sendSchema = z.object({ productId: idSchema, quantity: quantitySchema, note: noteSchema });
+const sendSchema = z.object({
+	productId: countIdSchema,
+	quantity: quantitySchema,
+	note: noteSchema
+});
 
-const editSchema = z.object({ id: idSchema, quantity: quantitySchema, note: noteSchema });
+const editSchema = z.object({ id: countIdSchema, quantity: quantitySchema, note: noteSchema });
 
 export async function getCountSheetProduct(
 	db: D1Database,
@@ -485,11 +489,14 @@ async function retakenDetails(
 	db: D1Database,
 	actor: Actor,
 	{ row, quantity, note }: { row: SheetCountRow; quantity: number; note: string | null | undefined }
-): Promise<CountDetails> {
+): Promise<CountDetails | Refusal> {
 	const product = await readProduct(db, row.product_id);
+	if (null === product || !product.active) {
+		return messageRefusal(NO_PRODUCT);
+	}
 	const snapshot = await readSnapshot(db, actor, {
 		productId: row.product_id,
-		stock: product?.stock ?? 0
+		stock: product.stock
 	});
 	return countDetailsSchema.parse({
 		...readDetails(row),
@@ -499,6 +506,31 @@ async function retakenDetails(
 	});
 }
 
+function stillPendingGuard(db: D1Database, id: number, createdBy?: string): D1PreparedStatement {
+	const ownerCheck = undefined === createdBy ? '' : ' or created_by <> ?';
+	const bindings = undefined === createdBy ? [id] : [id, createdBy];
+	return db
+		.prepare(
+			`update product_counts set status = null where id = ? and (status <> 'PENDING'${ownerCheck})`
+		)
+		.bind(...bindings);
+}
+
+async function batchWhileStillPending(
+	db: D1Database,
+	statements: D1PreparedStatement[]
+): Promise<boolean> {
+	try {
+		await db.batch(statements);
+		return true;
+	} catch (error) {
+		if (String(error).includes('NOT NULL constraint failed: product_counts.status')) {
+			return false;
+		}
+		throw error;
+	}
+}
+
 function readCount(db: D1Database, id: number): Promise<SheetCountRow | null> {
 	return db
 		.prepare(
@@ -506,6 +538,21 @@ function readCount(db: D1Database, id: number): Promise<SheetCountRow | null> {
 		)
 		.bind(id)
 		.first<SheetCountRow>();
+}
+
+function editStatements(
+	db: D1Database,
+	{ row, actor, details }: { row: SheetCountRow; actor: Actor; details: CountDetails }
+): D1PreparedStatement[] {
+	return auditedUpdate(db, {
+		table: 'product_counts',
+		entityType: 'PRODUCT_COUNT',
+		actor,
+		id: row.id,
+		current: { details: row.details },
+		changes: { details: JSON.stringify(details) },
+		jsonColumns: ['details']
+	});
 }
 
 export async function editCount(
@@ -525,22 +572,23 @@ export async function editCount(
 		return messageRefusal(reason ?? NO_PENDING);
 	}
 	const details = await retakenDetails(db, actor, { row, quantity, note });
-	const statements = auditedUpdate(db, {
-		table: 'product_counts',
-		entityType: 'PRODUCT_COUNT',
-		actor,
-		id,
-		current: { details: row.details },
-		changes: { details: JSON.stringify(details) },
-		jsonColumns: ['details']
-	});
-	await db.batch(statements);
-	return { ok: true };
+	if ('ok' in details) {
+		return details;
+	}
+	const statements = editStatements(db, { row, actor, details });
+	if (0 === statements.length) {
+		return { ok: true };
+	}
+	const isSaved = await batchWhileStillPending(db, [
+		stillPendingGuard(db, id, actor.username),
+		...statements
+	]);
+	return isSaved ? { ok: true } : messageRefusal(NOT_PENDING);
 }
 
-const reviewSchema = z.object({ id: idSchema });
+const reviewSchema = z.object({ id: countIdSchema });
 
-const rejectSchema = z.object({ id: idSchema, note: noteSchema });
+const rejectSchema = z.object({ id: countIdSchema, note: noteSchema });
 
 function reviewUpdate(db: D1Database, { row, actor, status }: ReviewOf, details: CountDetails) {
 	return auditedUpdate(db, {
@@ -587,20 +635,18 @@ type ReviewOf = {
 
 async function reviewPending(
 	db: D1Database,
-	{
-		id,
-		actor,
-		status,
-		note
-	}: { id: number; actor: Actor; status: ReviewOf['status']; note?: string | null }
+	{ id, actor, status, note }: Omit<ReviewOf, 'row'> & { id: number }
 ): Promise<SaveResult<{ id: number }>> {
 	const row = await readCount(db, id);
 	const reason = reviewReason(row);
 	if (null !== reason || null === row) {
 		return messageRefusal(reason ?? NO_PENDING);
 	}
-	await db.batch(await review(db, { row, actor, status, note }));
-	return { ok: true, id };
+	const isSaved = await batchWhileStillPending(db, [
+		stillPendingGuard(db, id),
+		...(await review(db, { row, actor, status, note }))
+	]);
+	return isSaved ? { ok: true, id } : messageRefusal(NOT_PENDING);
 }
 
 export async function approveCount(

@@ -3,7 +3,7 @@ import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { rememberFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
-import type { Refusal, SaveResult } from '#lib/server/result.ts';
+import type { SaveResult } from '#lib/server/result.ts';
 import {
 	approveCount,
 	editCount,
@@ -25,9 +25,10 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 
 function saved(result: SaveResult, productId: unknown) {
 	if (!result.ok) {
-		return fail(400, { message: (result as Refusal).message, errors: (result as Refusal).errors });
+		return fail(400, { message: result.message, errors: result.errors });
 	}
-	return { saved: Number(productId) };
+	const saved = Number(productId);
+	return { saved: Number.isFinite(saved) && 'string' === typeof productId ? saved : null };
 }
 
 export const actions: Actions = {

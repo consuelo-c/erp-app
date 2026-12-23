@@ -9,6 +9,7 @@
 	import { formatInstantDate } from '#lib/datetime.ts';
 	import {
 		createFormErrors,
+		type Refused,
 		provideFormErrors,
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
@@ -16,11 +17,12 @@
 	import type { CountSheetProduct } from '#lib/server/services/inventory.ts';
 
 	import CountHistory from './CountHistory.svelte';
+	import NovedadesText from './NovedadesText.svelte';
 
 	interface Props {
 		product: CountSheetProduct;
 		open: boolean;
-		refused: { message?: string; errors?: Record<string, string> } | null;
+		refused: Refused;
 		onsubmit: SubmitFunction;
 	}
 
@@ -37,15 +39,6 @@
 	const id = $props.id();
 	const formId = `${id}-form`;
 
-	const kinds = $derived(
-		(
-			[
-				['Perdidas', product.novedades.lost],
-				['Irrecuperables', product.novedades.unrecoverable],
-				['Recuperables', product.novedades.recoverable]
-			] as [string, number][]
-		).filter(([, units]) => 0 !== units)
-	);
 	const last = $derived(product.approved);
 </script>
 
@@ -69,13 +62,7 @@
 		<li><span>Actualmente alquilados</span><span>{formatInteger(product.onRent)}</span></li>
 		<li>
 			<span>En novedades</span>
-			<span>
-				{#if 0 === kinds.length}0{:else}
-					{#each kinds as [label, units], index (label)}
-						{index ? ' · ' : ''}{formatInteger(units)} {label.toLowerCase()}
-					{/each}
-				{/if}
-			</span>
+			<span><NovedadesText novedades={product.novedades} /></span>
 		</li>
 	</ul>
 
