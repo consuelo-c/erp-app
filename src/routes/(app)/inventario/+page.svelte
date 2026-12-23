@@ -11,7 +11,7 @@
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { catalogName, sortCatalog } from '#lib/catalog.ts';
-	import { formatInstantDate } from '#lib/datetime.ts';
+	import { formatCivilDate, getInstantDate } from '#lib/datetime.ts';
 	import type { Refused } from '#lib/form-errors.svelte.ts';
 	import { formatInteger } from '#lib/format.ts';
 	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
@@ -151,6 +151,7 @@
 					<thead>
 						<tr>
 							<th class="sticky">Producto</th>
+							<th class="num">En sistema</th>
 							<th class="num">Cantidad</th>
 							<th>Contó</th>
 							<th>Contado</th>
@@ -197,9 +198,10 @@
 										<span class="flag flag--rejected">✕ Conteo rechazado</span>
 									{/if}
 								</td>
+								<td class="num">{formatInteger(product.stock)}</td>
 								<td class="num">{count ? formatInteger(count.quantity) : '—'}</td>
 								<td>{count?.counter ?? '—'}</td>
-								<td>{count ? formatInstantDate(count.sentAt) : '—'}</td>
+								<td>{count ? formatCivilDate(getInstantDate(count.sentAt)) : '—'}</td>
 								<td class="notes">{count ? (count.note ?? '') : '—'}</td>
 							</tr>
 						{/each}

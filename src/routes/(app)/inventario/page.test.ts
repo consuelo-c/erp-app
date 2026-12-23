@@ -60,9 +60,11 @@ test('a visitor with no login gets a 401', async () => {
 	expect(isHttpError(error, 401)).toBe(true);
 });
 
-test('the sheet has the five columns and no header action', async () => {
+test('the sheet has the six columns and no header action', async () => {
 	const html = await sheetOf();
-	expect(html).toMatch(/Producto[\s\S]*Cantidad[\s\S]*Contó[\s\S]*Contado[\s\S]*Notas/);
+	expect(html).toMatch(
+		/Producto[\s\S]*En sistema[\s\S]*Cantidad[\s\S]*Contó[\s\S]*Contado[\s\S]*Notas/
+	);
 	expect(html).not.toContain('list-action');
 	expect(html).toContain('<h1');
 	expect(html).toContain('Conteos');
@@ -71,6 +73,7 @@ test('the sheet has the five columns and no header action', async () => {
 test('a product never counted shows a dash in every column', async () => {
 	const html = await sheetOf('?texto=silla');
 	expect(html.match(/—/g)).toHaveLength(4);
+	expect(html).toContain('>800<');
 	expect(html).not.toContain('Conteo pendiente');
 	expect(html).not.toContain('Conteo rechazado');
 });
@@ -80,7 +83,7 @@ test('an approved count fills the columns with the counter, the date and the not
 	const html = await sheetOf('?texto=silla');
 	expect(html).toContain('>790<');
 	expect(html).toContain('>warehouse<');
-	expect(html).toMatch(/\d+ de \w+ de \d{4}/);
+	expect(html).toMatch(/\d+ \w+ \d{4}/);
 	expect(html).toContain('Dos con el asiento flojo');
 	expect(html).not.toContain('—');
 });

@@ -62,6 +62,7 @@ export type CountSheetRow = {
 	category: Category;
 	variantGroup: string | null;
 	variantName: string | null;
+	stock: number;
 	approved: { quantity: number; counter: string; note: string | null; sentAt: number } | null;
 	pending: { quantity: number; counter: string; isOwn: boolean } | null;
 	isRejected: boolean;
@@ -76,6 +77,7 @@ type SheetProductRow = {
 	category: Category;
 	variant_group: string | null;
 	variant_name: string | null;
+	total_quantity: number;
 };
 
 type SheetCountRow = {
@@ -88,7 +90,7 @@ type SheetCountRow = {
 };
 
 const SHEET_PRODUCTS_SQL =
-	'select id, name, category, variant_group, variant_name from products where active = 1';
+	'select id, name, category, variant_group, variant_name, total_quantity from products where active = 1';
 
 const SHEET_COUNTS_SQL = `select id, product_id, status, details, created_at, created_by from product_counts
 	where status = 'PENDING'
@@ -151,6 +153,7 @@ function sheetRow(
 		category: product.category,
 		variantGroup: product.variant_group,
 		variantName: product.variant_name,
+		stock: product.total_quantity,
 		approved: approvedOf(counts.find((row) => 'APPROVED' === row.status)),
 		pending,
 		isRejected: 'REJECTED' === latest?.status,

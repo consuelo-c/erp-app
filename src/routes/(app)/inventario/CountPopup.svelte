@@ -40,6 +40,10 @@
 	const formId = `${id}-form`;
 
 	const last = $derived(product.approved);
+
+	function focusField(field: HTMLInputElement) {
+		queueMicrotask(() => field.focus());
+	}
 </script>
 
 <Popup bind:open eyebrow="Contar" title={product.name}>
@@ -92,6 +96,7 @@
 					autocomplete="off"
 					aria-invalid={undefined !== errors.of('quantity')}
 					bind:value={quantity}
+					{@attach focusField}
 				/>
 			</Field>
 			<Field label="Notas (opcional)" id="{id}-note">
@@ -117,6 +122,10 @@
 	.facts > li {
 		min-height: 36px;
 		font-size: var(--text-sm);
+	}
+
+	:global(.popup__actions > .btn.btn) {
+		max-width: none;
 	}
 
 	.fields {
