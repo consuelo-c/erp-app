@@ -10,7 +10,10 @@
 	const VARIANTS = [
 		{ key: 'A', name: 'Outlined tiles' },
 		{ key: 'B', name: 'Segmented, square vs pill' },
-		{ key: 'C', name: 'Raised keys, flag badges' }
+		{ key: 'C', name: 'Raised keys, flag badges' },
+		{ key: 'B2', name: 'B, selected: ink outline' },
+		{ key: 'B3', name: 'B, selected: slate tint' },
+		{ key: 'B4', name: 'B, selected: sand tint' }
 	];
 
 	const variant = $derived(
@@ -36,31 +39,50 @@
 	let onlyIncidents = $state(false);
 	let filters = $state({ Entregas: true, Recogidas: true, Otros: false });
 
-	const BRAND_NOTES: Record<string, string[]> = {
-		A: [
-			'New neutral: neutral-500 #8A8A8A (3.45:1 on white, 3.2:1 on #F7F7F7) for control borders. neutral-400 #A3A3A3 is 2.5:1 and fails.',
-			'New yellow-pressed #E0B600 beside brand-yellow-hover.',
-			'Confirmado tint: brand-yellow-tint fill + brand-yellow 1px border. brand-yellow usage note changes: "action and the Confirmado border".',
-			'Font, weights (500 now used on controls), voice: unchanged.'
+	const BRAND_NOTES: Record<string, string[]> = Object.fromEntries([
+		[
+			'A',
+			[
+				'New neutral: neutral-500 #8A8A8A (3.45:1 on white, 3.2:1 on #F7F7F7) for control borders. neutral-400 #A3A3A3 is 2.5:1 and fails.',
+				'New yellow-pressed #E0B600 beside brand-yellow-hover.',
+				'Confirmado tint: brand-yellow-tint fill + brand-yellow 1px border. brand-yellow usage note changes: "action and the Confirmado border".',
+				'Font, weights (500 now used on controls), voice: unchanged.'
+			]
 		],
-		B: [
-			'Same neutral-500 #8A8A8A and yellow-pressed #E0B600 as A.',
-			'Links become ink with a 2px brand-yellow underline (yellow as a rule, already allowed). Blue leaves the brand except info messages: a usage-note change the website inherits.',
-			'Radius: controls take radius-input (10px), the pill (20px) is reserved for status. A new rule in the brand "Forma" section.',
-			'Font and voice unchanged.'
+		[
+			'B',
+			[
+				'Same neutral-500 #8A8A8A and yellow-pressed #E0B600 as A.',
+				'Links become ink with a 2px brand-yellow underline (yellow as a rule, already allowed). Blue leaves the brand except info messages: a usage-note change the website inherits.',
+				'Radius: controls take radius-input (10px), the pill (20px) is reserved for status. A new rule in the brand "Forma" section.',
+				'Font and voice unchanged.'
+			]
 		],
-		C: [
-			'Same neutral-500 #8A8A8A, plus neutral-600 #6B6B6B as the key edge.',
-			'Uppercase tracked labels: a new type rule (Work Sans 600, +0.04em). The website would inherit it for its section kickers.',
-			'Badges lose their pill: radius-sm 6px with a 3px left flag in the strong color.',
-			'Voice unchanged.'
+		[
+			'C',
+			[
+				'Same neutral-500 #8A8A8A, plus neutral-600 #6B6B6B as the key edge.',
+				'Uppercase tracked labels: a new type rule (Work Sans 600, +0.04em). The website would inherit it for its section kickers.',
+				'Badges lose their pill: radius-sm 6px with a 3px left flag in the strong color.',
+				'Voice unchanged.'
+			]
+		]
+	]);
+
+	const SELECTED_NOTES: Record<string, string[]> = {
+		B2: ['Selected: white fill, 2px ink border, 600 weight, ✓. No new hue.'],
+		B3: [
+			'New hue "selection": slate #3E5C8F (6.6:1 on white) with tint #E8EDF5. A brand token the website can use for its active nav/tabs. Greyer than info blue #1D4ED8, but still blue family.'
+		],
+		B4: [
+			'New hue "selection": sand #7A5A2E (6.3:1 on white) with tint #F4ECDF, kin to the existing surface-canvas #EFEAE0. Warm, far from every status hue; a brand token the website inherits.'
 		]
 	};
 </script>
 
 <svelte:head><title>PROTOTYPE · controls #1213</title></svelte:head>
 
-<div class={['proto', `v-${variant}`]}>
+<div class={['proto', `v-${variant.charAt(0)}`, `sel-${variant}`]}>
 	<header class="proto__top">
 		<p class="proto__tag">PROTOTYPE · #1213 · variant {variant}</p>
 		<h1 class="title-screen">Pedido #1042</h1>
@@ -302,7 +324,9 @@
 	<section class="sheet">
 		<h2 class="title-section">What variant {variant} asks of the brand</h2>
 		<ul class="body">
-			{#each BRAND_NOTES[variant] as note (note)}<li>{note}</li>{/each}
+			{#each [...BRAND_NOTES[variant.charAt(0)], ...(SELECTED_NOTES[variant] ?? [])] as note (note)}<li>
+					{note}
+				</li>{/each}
 		</ul>
 	</section>
 </div>
@@ -1000,6 +1024,28 @@
 
 	.v-C .badge--confirmed {
 		border-left-color: var(--brand-yellow) !important;
+	}
+
+	/* ---------- B2-B4: softer selected ---------- */
+	.proto.sel-B2 :is(.chip--on, .seg--on, .page-btn--on) {
+		color: var(--brand-ink) !important;
+		background: #fff !important;
+		border-color: var(--brand-ink) !important;
+		box-shadow: inset 0 0 0 1px var(--brand-ink);
+	}
+
+	.proto.sel-B3 :is(.chip--on, .seg--on, .page-btn--on) {
+		color: #2b4170 !important;
+		background: #e8edf5 !important;
+		border-color: #3e5c8f !important;
+		box-shadow: inset 0 0 0 1px #3e5c8f;
+	}
+
+	.proto.sel-B4 :is(.chip--on, .seg--on, .page-btn--on) {
+		color: #5e4321 !important;
+		background: #f4ecdf !important;
+		border-color: #7a5a2e !important;
+		box-shadow: inset 0 0 0 1px #7a5a2e;
 	}
 
 	/* ---------- status ramp (all variants), Confirmado as the pale yellow tint ---------- */
