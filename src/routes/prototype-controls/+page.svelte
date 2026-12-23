@@ -790,21 +790,31 @@
 		display: grid;
 		grid-auto-columns: 1fr;
 		grid-auto-flow: column;
-		overflow: hidden;
-		background: var(--surface-subtle);
-		border: 1.5px solid var(--n500);
-		border-radius: var(--radius-input);
 	}
 
 	.v-B .seg__item {
 		min-height: 48px;
 		padding: 0 8px;
+		margin-left: -1.5px;
 		font: 500 15px/1.2 var(--font-sans);
-		border-left: 1.5px solid var(--n500);
+		background: var(--surface-subtle);
+		border: 1.5px solid var(--n500);
+		border-radius: 0;
 	}
 
 	.v-B .seg__item:first-child {
-		border-left: 0;
+		margin-left: 0;
+		border-radius: var(--radius-input) 0 0 var(--radius-input);
+	}
+
+	.v-B .seg__item:last-child {
+		border-radius: 0 var(--radius-input) var(--radius-input) 0;
+	}
+
+	.v-B .seg__item:hover,
+	.v-B .seg__item.seg--on,
+	.v-B .seg__item:has(input:focus-visible) {
+		z-index: 1;
 	}
 
 	.v-B .chip:hover,
