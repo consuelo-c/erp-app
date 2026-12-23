@@ -2,12 +2,14 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import {
+	approveCount,
 	countDetailsSchema,
 	editCount,
 	getCountSheetProduct,
 	getUnitsOnRent,
 	listCountSheet,
 	queryAvailability,
+	rejectCount,
 	submitCount
 } from './inventory';
 import { reportIncident, reverseIncident } from './incidents';
@@ -522,4 +524,84 @@ test('editing refuses someone else’s count, a reviewed one and a bad quantity'
 	expect(await editCount(db, { id, quantity: 5 }, WAREHOUSE)).toMatchObject({ ok: false });
 	expect(await editCount(db, { id: 9999, quantity: 5 }, WAREHOUSE)).toMatchObject({ ok: false });
 	expect(countRow(id).details.quantity).toBe(790);
+});
+
+async function pendingCount(actor = WAREHOUSE, quantity = 790): Promise<number> {
+	const sent = await submitCount(db, { productId: CHAIR, quantity, note: 'Dos flojas' }, actor);
+	return sent.ok ? sent.id : 0;
+}
+
+test('approving sets the stock to the counted quantity, logged as «Cantidad fijada por conteo»', async () => {
+	const id = await pendingCount();
+	expect(await approveCount(db, { id }, MANAGER)).toEqual({ ok: true, id });
+	expect(stock(CHAIR)).toBe(790);
+	const row = countRow(id);
+	expect(row.status).toBe('APPROVED');
+	expect(row.details.reviewer_name).toBe('manager');
+	const reviewed = database
+		.prepare('select reviewed_by, reviewed_at from product_counts where id = ?')
+		.get(id);
+	expect(reviewed).toMatchObject({ reviewed_by: 'manager', reviewed_at: expect.any(Number) });
+	const [adjusted] = database
+		.prepare(
+			"select reason, before, after from events where entity_type = 'PRODUCT' and entity_id = ? and action = 'INVENTORY_ADJUSTED' order by id desc"
+		)
+		.all(CHAIR);
+	expect(adjusted).toMatchObject({ reason: 'Cantidad fijada por conteo' });
+	expect(productEvents('PRODUCT_COUNT', 'APPROVED')).toHaveLength(1);
+	expect((await rowOf(CHAIR))?.approved).toMatchObject({ quantity: 790 });
+});
+
+test('a reviewer may approve their own count, and a stock that moved after the count does not block it', async () => {
+	const id = await pendingCount(MANAGER, 700);
+	await adjustStock(db, MANAGER, { productId: CHAIR, delta: -50 }).then((statements) =>
+		db.batch(statements)
+	);
+	expect(stock(CHAIR)).toBe(750);
+	expect(await approveCount(db, { id }, MANAGER)).toMatchObject({ ok: true });
+	expect(stock(CHAIR)).toBe(700);
+});
+
+test('rejecting stores the optional note, leaves the stock and shows in the popup’s last 5', async () => {
+	const id = await pendingCount();
+	expect(await rejectCount(db, { id, note: ' Faltó bodega 2 ' }, MANAGER)).toEqual({
+		ok: true,
+		id
+	});
+	expect(stock(CHAIR)).toBe(800);
+	const row = countRow(id);
+	expect(row.status).toBe('REJECTED');
+	expect(row.details).toMatchObject({ reviewer_name: 'manager', rejection_note: 'Faltó bodega 2' });
+	expect((await popup())?.history[0]).toMatchObject({
+		status: 'REJECTED',
+		rejectionNote: 'Faltó bodega 2'
+	});
+	expect(productEvents('PRODUCT_COUNT', 'REJECTED')).toHaveLength(1);
+	const other = await pendingCount(SALES, 5);
+	expect(await rejectCount(db, { id: other }, ADMIN)).toMatchObject({ ok: true });
+	expect(countRow(other).details.rejection_note).toBeUndefined();
+});
+
+test('a count is reviewed once: a second approve or reject is refused', async () => {
+	const id = await pendingCount();
+	await approveCount(db, { id }, MANAGER);
+	expect(await approveCount(db, { id }, ADMIN)).toMatchObject({
+		ok: false,
+		message: 'Este conteo ya fue revisado'
+	});
+	expect(await rejectCount(db, { id }, ADMIN)).toMatchObject({ ok: false });
+	const second = await pendingCount(WAREHOUSE, 5);
+	await rejectCount(db, { id: second }, MANAGER);
+	expect(await approveCount(db, { id: second }, MANAGER)).toMatchObject({ ok: false });
+	expect(await approveCount(db, { id: 9999 }, MANAGER)).toMatchObject({ ok: false });
+	expect(stock(CHAIR)).toBe(790);
+});
+
+test('reviewing is a 403 without inventoryReview', async () => {
+	const id = await pendingCount();
+	for (const actor of [WAREHOUSE, SALES, DRIVER]) {
+		await expect(approveCount(db, { id }, actor)).rejects.toMatchObject({ status: 403 });
+		await expect(rejectCount(db, { id }, actor)).rejects.toMatchObject({ status: 403 });
+	}
+	expect(countRow(id).status).toBe('PENDING');
 });

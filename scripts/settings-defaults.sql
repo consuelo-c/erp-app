@@ -161,14 +161,16 @@ Si un mismo producto volvió de dos formas, agrégalo dos veces: por ejemplo, 4 
 
 ## ¿Cómo hago un conteo físico?
 
-En **Inventario › Conteo físico**:
+En **Conteos** ves una hoja con todos los productos, como la hoja de papel de la bodega. Cada fila muestra el último conteo aprobado: cantidad, quién contó, cuándo y las notas.
 
-1. Escribe en cada producto **el total de la empresa**: lo que hay en bodega más lo que está en alquiler. Cada fila te muestra lo que dice el sistema y lo que está en alquiler, para que compares.
-2. Para contar un producto que no está en la lista, búscalo en «Buscar otro producto».
-3. Lo que dejes en blanco no se cuenta. Cada variante cuenta por separado: las sillas blancas y las doradas son dos productos.
-4. Toca «Enviar para aprobación» y confirma.
+1. Toca el producto que vas a contar. Se abre «Contar» con lo que dice el sistema, lo que está en alquiler y las novedades desde el último conteo.
+2. Escribe en «Cantidad contada» **el total de la empresa**: lo que hay en bodega más lo que está en alquiler. Cada variante cuenta por separado: las sillas blancas y las doradas son dos productos.
+3. Si quieres, escribe una nota, por ejemplo «Un mantel tiene manchas».
+4. Toca «Enviar conteo».
 
-Después de enviarlo no se puede editar. El inventario cambia cuando el Gerente o el Administrador lo aprueba.
+El producto queda con «Conteo pendiente» hasta que el Gerente o el Administrador lo revise. Mientras tanto no se puede contar otra vez, pero quien lo envió puede tocarlo y corregirlo. El inventario cambia cuando el conteo se aprueba. Si lo rechazan, el producto aparece con «Conteo rechazado» y el motivo queda en «Últimos conteos»: vuelve a contarlo.
+
+Para el Gerente y el Administrador: toca un producto con conteo pendiente para abrir «Revisar conteo». Ves la cantidad contada, la diferencia frente al sistema y lo que había al contar. «Aprobar» deja el inventario en la cantidad contada; «Rechazar» pide un motivo, que es opcional. Un conteo se revisa una sola vez: si quedó mal, se cuenta de nuevo.
 
 ## ¿Qué es la lista de sugeridos?
 

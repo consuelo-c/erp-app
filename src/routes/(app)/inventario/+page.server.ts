@@ -4,7 +4,13 @@ import { requireRole } from '#lib/server/actor.ts';
 import { rememberFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import type { Refusal, SaveResult } from '#lib/server/result.ts';
-import { editCount, listCountSheet, submitCount } from '#lib/server/services/inventory.ts';
+import {
+	approveCount,
+	editCount,
+	listCountSheet,
+	rejectCount,
+	submitCount
+} from '#lib/server/services/inventory.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
@@ -44,5 +50,17 @@ export const actions: Actions = {
 			note: form.get('note')
 		};
 		return saved(await editCount(getDb(), input, locals.user), form.get('productId'));
+	},
+	approve: async ({ locals, request }) => {
+		requireRole(locals.user, POLICIES.inventoryReview);
+		const form = await request.formData();
+		const result = await approveCount(getDb(), { id: form.get('id') }, locals.user);
+		return saved(result, form.get('productId'));
+	},
+	reject: async ({ locals, request }) => {
+		requireRole(locals.user, POLICIES.inventoryReview);
+		const form = await request.formData();
+		const input = { id: form.get('id'), note: form.get('note') };
+		return saved(await rejectCount(getDb(), input, locals.user), form.get('productId'));
 	}
 };

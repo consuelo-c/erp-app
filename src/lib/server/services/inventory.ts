@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
-import { auditedInsert, auditedUpdate } from '../audit';
+import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
+import { setStock, STOCK_FIXED } from './stock';
 import { CATEGORIES, matchesSearch, type Category } from './products';
 
 export const PRODUCT_COUNT_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
@@ -535,6 +536,97 @@ export async function editCount(
 	});
 	await db.batch(statements);
 	return { ok: true };
+}
+
+const reviewSchema = z.object({ id: idSchema });
+
+const rejectSchema = z.object({ id: idSchema, note: noteSchema });
+
+function reviewUpdate(db: D1Database, { row, actor, status }: ReviewOf, details: CountDetails) {
+	return auditedUpdate(db, {
+		table: 'product_counts',
+		entityType: 'PRODUCT_COUNT',
+		actor,
+		id: row.id,
+		action: status,
+		current: { status: row.status, reviewed_by: null, reviewed_at: null, details: row.details },
+		changes: {
+			status,
+			reviewed_by: actor.username,
+			reviewed_at: nowInSeconds(),
+			details: JSON.stringify(details)
+		},
+		jsonColumns: ['details']
+	});
+}
+
+async function review(db: D1Database, input: ReviewOf): Promise<D1PreparedStatement[]> {
+	const { row, actor, status, note } = input;
+	const details = countDetailsSchema.parse({
+		...readDetails(row),
+		reviewer_name: await counterName(db, actor),
+		rejection_note: note ?? undefined
+	});
+	const stock =
+		'APPROVED' === status
+			? await setStock(db, actor, {
+					productId: row.product_id,
+					quantity: details.quantity,
+					reason: STOCK_FIXED
+				})
+			: [];
+	return [...reviewUpdate(db, input, details), ...stock];
+}
+
+type ReviewOf = {
+	row: SheetCountRow;
+	actor: Actor;
+	status: 'APPROVED' | 'REJECTED';
+	note?: string | null;
+};
+
+async function reviewPending(
+	db: D1Database,
+	{
+		id,
+		actor,
+		status,
+		note
+	}: { id: number; actor: Actor; status: ReviewOf['status']; note?: string | null }
+): Promise<SaveResult<{ id: number }>> {
+	const row = await readCount(db, id);
+	const reason = reviewReason(row);
+	if (null !== reason || null === row) {
+		return messageRefusal(reason ?? NO_PENDING);
+	}
+	await db.batch(await review(db, { row, actor, status, note }));
+	return { ok: true, id };
+}
+
+export async function approveCount(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.inventoryReview);
+	const parsed = reviewSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	return reviewPending(db, { id: parsed.data.id, actor, status: 'APPROVED' });
+}
+
+export async function rejectCount(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.inventoryReview);
+	const parsed = rejectSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	return reviewPending(db, { ...parsed.data, actor, status: 'REJECTED' });
 }
 
 const RESERVING_STATUSES = [

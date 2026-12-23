@@ -15,6 +15,7 @@
 	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
 	import type { CountSheetProduct } from '#lib/server/services/inventory.ts';
 	import CountPopup from './CountPopup.svelte';
+	import ReviewPopup from './ReviewPopup.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -27,22 +28,24 @@
 
 	let selected = $state<CountSheetProduct | null>(null);
 	let isOpen = $state(false);
+	let isReviewing = $state(false);
 	let refused = $state<{ message?: string; errors?: Record<string, string> } | null>(null);
 	let flashed = $state<number | null>(null);
 
-	async function openCount(productId: number) {
+	async function openCount(productId: number, tap: string) {
 		const response = await fetch(resolve('/(app)/inventario/[id]', { id: String(productId) }));
 		if (!response.ok) {
 			await invalidateAll();
 			return;
 		}
 		refused = null;
+		isReviewing = 'review' === tap;
 		selected = await response.json();
 		isOpen = true;
 	}
 
-	function isCountable(tap: string): boolean {
-		return 'count' === tap || 'edit' === tap;
+	function isTappable(tap: string): boolean {
+		return 'none' !== tap;
 	}
 
 	const sendCount: SubmitFunction = () => {
@@ -133,11 +136,13 @@
 									flashed === product.id && 'row--flash'
 								]}
 								data-tap={'none' === product.tap ? undefined : product.tap}
-								tabindex={isCountable(product.tap) ? 0 : undefined}
-								role={isCountable(product.tap) ? 'button' : undefined}
-								onclick={isCountable(product.tap) ? () => openCount(product.id) : undefined}
-								onkeydown={isCountable(product.tap)
-									? (event) => 'Enter' === event.key && openCount(product.id)
+								tabindex={isTappable(product.tap) ? 0 : undefined}
+								role={isTappable(product.tap) ? 'button' : undefined}
+								onclick={isTappable(product.tap)
+									? () => openCount(product.id, product.tap)
+									: undefined}
+								onkeydown={isTappable(product.tap)
+									? (event) => 'Enter' === event.key && openCount(product.id, product.tap)
 									: undefined}
 							>
 								<td class="sticky">
@@ -176,7 +181,20 @@
 
 {#if selected}
 	{#key selected}
-		<CountPopup product={selected} bind:open={isOpen} {refused} onsubmit={sendCount} />
+		{#if isReviewing}
+			<ReviewPopup
+				product={selected}
+				bind:open={isOpen}
+				{refused}
+				onsubmit={sendCount}
+				onedit={() => {
+					refused = null;
+					isReviewing = false;
+				}}
+			/>
+		{:else}
+			<CountPopup product={selected} bind:open={isOpen} {refused} onsubmit={sendCount} />
+		{/if}
 	{/key}
 {/if}
 

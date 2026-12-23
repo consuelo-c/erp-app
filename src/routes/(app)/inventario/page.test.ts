@@ -246,6 +246,49 @@ test('the edit action fixes one’s own count and refuses someone else’s with 
 	expect(refused.data.message).toBe('Solo quien contó puede editar este conteo');
 });
 
+test('the approve and reject actions review a count and answer with its product', async () => {
+	await actions.send(post(WAREHOUSE, { productId: String(chair), quantity: '790' }) as never);
+	const id = String(await pendingId(chair));
+	expect(await actions.approve(post(MANAGER, { id, productId: String(chair) }) as never)).toEqual({
+		saved: chair
+	});
+	expect(
+		(await loaded('', WAREHOUSE)).products.find((row) => row.id === chair)?.approved
+	).toMatchObject({ quantity: 790 });
+	await actions.send(post(WAREHOUSE, { productId: String(chair), quantity: '5' }) as never);
+	const next = String(await pendingId(chair));
+	expect(
+		await actions.reject(post(ADMIN, { id: next, productId: String(chair), note: 'Mal' }) as never)
+	).toEqual({ saved: chair });
+	expect((await loaded('', WAREHOUSE)).products.find((row) => row.id === chair)?.isRejected).toBe(
+		true
+	);
+});
+
+test('the approve and reject actions map a refusal to fail(400)', async () => {
+	await actions.send(post(WAREHOUSE, { productId: String(chair), quantity: '790' }) as never);
+	const id = String(await pendingId(chair));
+	await actions.approve(post(MANAGER, { id, productId: String(chair) }) as never);
+	for (const action of [actions.approve, actions.reject]) {
+		const result = (await action(
+			post(MANAGER, { id, productId: String(chair) }) as never
+		)) as ActionFailure<{ message: string }>;
+		expect(result.status).toBe(400);
+		expect(result.data.message).toBe('Este conteo ya fue revisado');
+	}
+});
+
+test('the review actions are a 403 without inventoryReview and a 401 without a login', async () => {
+	for (const action of [actions.approve, actions.reject]) {
+		expect(
+			isHttpError(await thrown(() => action(post(WAREHOUSE, { id: '1' }) as never)), 403)
+		).toBe(true);
+		expect(isHttpError(await thrown(() => action(post(null, { id: '1' }) as never)), 401)).toBe(
+			true
+		);
+	}
+});
+
 test('the actions are a 401 without a login', async () => {
 	for (const action of [actions.send, actions.edit]) {
 		const caught = await thrown(() =>
