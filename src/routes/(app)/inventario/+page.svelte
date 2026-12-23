@@ -1,27 +1,105 @@
 <script lang="ts">
+	import type { SubmitFunction } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
-	import Badge, { INVENTORY_COUNT_STATUS_TONES } from '#lib/components/Badge.svelte';
+	import { onDestroy } from 'svelte';
+	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
-	import ListAction from '#lib/components/ListAction.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
-	import Pagination from '#lib/components/Pagination.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import { catalogName, sortCatalog } from '#lib/catalog.ts';
 	import { formatCivilDate, getInstantDate } from '#lib/datetime.ts';
-	import { INVENTORY_COUNT_STATUS_LABELS } from '#lib/labels.ts';
+	import type { Refused } from '#lib/form-errors.svelte.ts';
+	import { formatInteger } from '#lib/format.ts';
+	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
+	import type { CountSheetProduct } from '#lib/server/services/inventory.ts';
+	import CountPopup from './CountPopup.svelte';
+	import ReviewPopup from './ReviewPopup.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const filters = $derived(data.counts.filters);
+	const products = $derived(sortCatalog(data.products));
 
-	function pageHref(pageNumber: number): string {
-		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
-		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
-		return `?${new URLSearchParams([...kept, ...turned])}`;
+	const filters = $derived(data.filters);
+	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
+	const isEmpty = $derived(!isFiltered && 0 === products.length);
+
+	let selected = $state<CountSheetProduct | null>(null);
+	let isOpen = $state(false);
+	let isReviewing = $state(false);
+	let refused = $state<Refused>(null);
+	let flashed = $state<number | null>(null);
+	let loadFailed = $state(false);
+	let flashTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function isReviewable(read: CountSheetProduct): boolean {
+		return null !== read.pending && null === read.allows.approve;
 	}
+
+	function canCount(read: CountSheetProduct): boolean {
+		return null === read.allows.count || null === read.allows.edit;
+	}
+
+	async function openCount(productId: number) {
+		loadFailed = false;
+		try {
+			const response = await fetch(resolve('/(app)/inventario/[id]', { id: String(productId) }));
+			if (!response.ok) {
+				throw new Error(String(response.status));
+			}
+			const read: CountSheetProduct = await response.json();
+			if (!isReviewable(read) && !canCount(read)) {
+				await invalidateAll();
+				return;
+			}
+			refused = null;
+			isReviewing = isReviewable(read);
+			selected = read;
+			isOpen = true;
+		} catch {
+			loadFailed = true;
+			await invalidateAll();
+		}
+	}
+
+	function isTappable(tap: string): boolean {
+		return 'none' !== tap;
+	}
+
+	function flash(productId: number) {
+		clearTimeout(flashTimer);
+		flashed = productId;
+		flashTimer = setTimeout(() => (flashed = null), 1600);
+	}
+
+	onDestroy(() => clearTimeout(flashTimer));
+
+	const sendCount: SubmitFunction = () => {
+		return async ({ result, update }) => {
+			if ('failure' === result.type) {
+				refused = result.data ?? null;
+				await invalidateAll();
+				return;
+			}
+			await update({ reset: false });
+			if ('success' === result.type) {
+				isOpen = false;
+				flash(Number(result.data?.saved));
+			}
+		};
+	};
+
+	const noneText = $derived.by(() => {
+		const { search, category } = filters;
+		const among = category ? ` en ${CATEGORY_LABELS[category]}` : '';
+		return '' === search
+			? `Aún no hay productos${among}.`
+			: `Nada coincide con «${search}»${among}.`;
+	});
 </script>
 
 <svelte:head>
@@ -30,134 +108,171 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Conteos">
-			{#snippet actions()}
-				<ListAction label="Nuevo conteo" href={resolve('/(app)/inventario/nuevo')} />
-			{/snippet}
-		</ScreenHeader>
+		<ScreenHeader title="Conteos" />
 	{/snippet}
 
-	<ListSearchForm
-		dates={{ from: filters.from ?? '', to: filters.to ?? '' }}
-		text={{
-			label: 'Contado por o producto',
-			placeholder: 'Quién contó o nombre del producto',
-			value: filters.text
-		}}
-	>
-		{#snippet fields()}
-			<Field label="Estado" id="search-estado">
-				<Select id="search-estado" name="estado" value={filters.status ?? ''}>
-					<option value="">Todos</option>
-					{#each Object.entries(INVENTORY_COUNT_STATUS_LABELS) as [status, label] (status)}
-						<option value={status}>{label}</option>
-					{/each}
-				</Select>
-			</Field>
-		{/snippet}
-	</ListSearchForm>
-
-	{#if 0 === data.counts.counts.length}
+	{#if isEmpty}
 		<div class="empty">
-			<p class="meta">Ningún conteo coincide con la búsqueda.</p>
+			<p><strong>Aún no hay productos</strong></p>
 		</div>
 	{:else}
-		<table class="table">
-			<thead>
-				<tr>
-					<th>Fecha</th>
-					<th>Producto</th>
-					<th class="num">Contado</th>
-					<th>Contado por</th>
-					<th>Estado</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each data.counts.counts as count (count.id)}
-					<tr>
-						<td class="date nowrap">{formatCivilDate(getInstantDate(count.createdAt))}</td>
-						<td class="product">
-							{#if data.canReview}
-								<a
-									class="row-link"
-									href={resolve('/(app)/inventario/[id]', { id: String(count.id) })}
-								>
-									<b>{count.productName}</b>
-								</a>
-							{:else}
-								<b>{count.productName}</b>
-							{/if}
-						</td>
-						<td class="num counted">{count.counted}</td>
-						<td class="by">{count.createdBy}</td>
-						<td class="status">
-							<Badge tone={INVENTORY_COUNT_STATUS_TONES[count.status]}>
-								{INVENTORY_COUNT_STATUS_LABELS[count.status]}
-							</Badge>
-							{#if count.isStale}
-								<p class="warning">Desactualizado</p>
-							{/if}
-							{#if count.overlapIds.length}
-								<p class="warning">
-									⚠ {1 === count.overlapIds.length
-										? 'Hay otro conteo pendiente'
-										: `Hay ${count.overlapIds.length} conteos pendientes`} de este producto
-								</p>
-							{/if}
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+		{#if loadFailed}
+			<p class="load-failed" role="alert">No se pudo abrir el conteo. Intenta de nuevo.</p>
+		{/if}
+		<ListSearchForm
+			text={{
+				label: 'Nombre o variante',
+				placeholder: 'Ej. Silla Tiffany',
+				value: filters.search
+			}}
+		>
+			{#snippet fields()}
+				<Field label="Categoría" id="search-categoria">
+					<Select id="search-categoria" name="categoria" value={filters.category ?? ''}>
+						<option value="">Todas</option>
+						{#each Object.entries(CATEGORY_LABELS) as [category, label] (category)}
+							<option value={category}>{label}</option>
+						{/each}
+					</Select>
+				</Field>
+			{/snippet}
+		</ListSearchForm>
 
-		<div class="pages">
-			<Pagination current={filters.page} count={data.counts.pageCount} href={pageHref} />
-		</div>
+		{#if 0 === products.length}
+			<div class="none">
+				<p class="meta">{noneText}</p>
+				<Button href="{resolve('/(app)/inventario')}?limpiar" variant="secondary" inline>
+					Ver todos
+				</Button>
+			</div>
+		{:else}
+			<div class="scroll">
+				<table class="table">
+					<thead>
+						<tr>
+							<th class="sticky">Producto</th>
+							<th class="num">En sistema</th>
+							<th class="num">Cantidad</th>
+							<th>Contó</th>
+							<th>Contado</th>
+							<th>Notas</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each products as product (product.id)}
+							{@const category = CATEGORY_LABELS[product.category]}
+							{@const count = product.approved}
+							<tr
+								class={[
+									'row',
+									'none' !== product.tap && 'row--tap',
+									flashed === product.id && 'row--flash'
+								]}
+								data-tap={'none' === product.tap ? undefined : product.tap}
+								tabindex={isTappable(product.tap) ? 0 : undefined}
+								role={isTappable(product.tap) ? 'button' : undefined}
+								onclick={isTappable(product.tap) ? () => openCount(product.id) : undefined}
+								onkeydown={isTappable(product.tap)
+									? (event) => {
+											if ('Enter' === event.key || ' ' === event.key) {
+												event.preventDefault();
+												openCount(product.id);
+											}
+										}
+									: undefined}
+							>
+								<td class="sticky">
+									<span class="name">
+										<span class="hint" title={category}>
+											<Icon name={CATEGORY_ICONS[product.category]} />
+											<span class="visually-hidden">{category}</span>
+										</span>
+										{catalogName(product)}
+									</span>
+									{#if product.pending}
+										<span class="flag flag--pending">
+											⚠ Conteo pendiente: {formatInteger(product.pending.quantity)} por {product
+												.pending.counter}
+										</span>
+									{:else if product.isRejected}
+										<span class="flag flag--rejected">✕ Conteo rechazado</span>
+									{/if}
+								</td>
+								<td class="num">{formatInteger(product.stock)}</td>
+								<td class="num">{count ? formatInteger(count.quantity) : '—'}</td>
+								<td>{count?.counter ?? '—'}</td>
+								<td>{count ? formatCivilDate(getInstantDate(count.sentAt)) : '—'}</td>
+								<td class="notes">{count ? (count.note ?? '') : '—'}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+			<p class="meta count">
+				{formatInteger(products.length)}
+				{1 === products.length ? 'producto' : 'productos'}
+			</p>
+		{/if}
 	{/if}
 </Screen>
+
+{#if selected}
+	{#key selected}
+		{#if isReviewing}
+			<ReviewPopup
+				product={selected}
+				bind:open={isOpen}
+				{refused}
+				onsubmit={sendCount}
+				onedit={() => {
+					refused = null;
+					isReviewing = false;
+				}}
+			/>
+		{:else}
+			<CountPopup product={selected} bind:open={isOpen} {refused} onsubmit={sendCount} />
+		{/if}
+	{/key}
+{/if}
 
 <style>
 	p {
 		margin: 0;
 	}
 
-	.table tbody tr {
-		position: relative;
+	.empty {
+		display: grid;
+		place-content: center;
+		height: 100%;
+		text-align: center;
 	}
 
-	.row-link {
-		color: inherit;
-		text-decoration: none;
+	.load-failed {
+		color: var(--error-fg);
 	}
 
-	.row-link::after {
-		position: absolute;
-		inset: 0;
-		content: '';
+	.none {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-8);
+		align-items: center;
+		padding-top: var(--space-14);
+		text-align: center;
 	}
 
-	.nowrap {
-		white-space: nowrap;
+	.scroll {
+		overflow-x: auto;
 	}
 
-	.num {
+	.count {
+		margin: var(--space-4) 0 var(--space-10);
 		text-align: right;
-	}
-
-	.warning {
-		margin-top: var(--space-2);
-		font-size: var(--text-sm);
-		font-weight: var(--weight-semibold);
-		color: var(--warning-fg);
-	}
-
-	.pages {
-		margin-top: var(--space-8);
 	}
 
 	.table {
 		width: 100%;
 		font-size: var(--text-md);
+		white-space: nowrap;
 		border-collapse: collapse;
 	}
 
@@ -165,81 +280,86 @@
 		padding: var(--space-3) var(--space-4);
 		font-size: var(--text-label);
 		font-weight: var(--weight-bold);
-		line-height: 1.5;
 		color: var(--text-secondary);
 		text-align: left;
+		background: var(--surface-page);
 		border-bottom: var(--border-w-strong) solid var(--border-strong);
 	}
 
-	.table th.num {
-		text-align: right;
-	}
-
-	@media (width <= 600px) {
-		.table thead {
-			display: none;
-		}
-
-		.table,
-		.table tbody {
-			display: block;
-		}
-
-		.table tbody tr {
-			display: grid;
-			grid-template-areas:
-				'product product counted'
-				'date by by'
-				'status status status';
-			grid-template-columns: auto 1fr auto;
-			padding: var(--space-4);
-			border-bottom: var(--border-w-hair) solid var(--border-default);
-		}
-
-		.table td {
-			padding: 0;
-			border-bottom: 0;
-		}
-
-		.product {
-			grid-area: product;
-			font-weight: var(--weight-semibold);
-		}
-
-		.counted {
-			grid-area: counted;
-		}
-
-		.date {
-			grid-area: date;
-		}
-
-		.by {
-			grid-area: by;
-		}
-
-		.by::before {
-			margin-inline: var(--space-2);
-			content: '·';
-		}
-
-		.status {
-			grid-area: status;
-			margin-top: var(--space-2);
-		}
-	}
-
 	.table td {
-		padding: var(--space-4);
-		vertical-align: top;
+		height: 48px;
+		padding: var(--space-3) var(--space-4);
+		background: var(--surface-page);
 		border-bottom: var(--border-w-hair) solid var(--border-default);
 	}
 
-	.empty {
+	.num {
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+	}
+
+	.sticky {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		max-width: 52vw;
+		white-space: normal;
+		box-shadow: 1px 0 0 var(--border-default);
+	}
+
+	.name {
 		display: flex;
-		flex-direction: column;
+		gap: var(--space-3);
 		align-items: center;
-		margin-top: var(--space-12);
-		text-align: center;
+		font-weight: var(--weight-semibold);
+	}
+
+	.hint {
+		display: inline-flex;
+	}
+
+	.flag {
+		display: block;
+		margin-top: var(--space-1);
+		font-size: var(--text-label);
+		font-weight: var(--weight-semibold);
+	}
+
+	.flag--pending {
+		color: var(--warning-fg);
+	}
+
+	.flag--rejected {
+		color: var(--error-fg);
+	}
+
+	.notes {
+		max-width: 220px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		color: var(--text-secondary);
+	}
+
+	.row--tap {
+		cursor: pointer;
+	}
+
+	.row--flash td {
+		animation: flash 1.6s ease-out;
+	}
+
+	@keyframes flash {
+		from {
+			background: var(--warning-bg);
+		}
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		white-space: nowrap;
+		clip-path: inset(50%);
 	}
 </style>

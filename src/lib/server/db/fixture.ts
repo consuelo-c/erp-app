@@ -8,7 +8,12 @@ import type { SaveResult } from '../result';
 import { recordLinkedMovement, type CashConcept } from '../services/cash';
 import { createContact, getContact, updateContact } from '../services/contacts';
 import { createEmployee } from '../services/employees';
-import { submitCount } from '../services/inventory';
+import {
+	approveCount,
+	rejectCount,
+	submitCount,
+	type ProductCountStatus
+} from '../services/inventory';
 import { createLogin, getLogin } from '../services/logins';
 import {
 	advanceOrder,
@@ -365,34 +370,36 @@ async function employee(context: Context, fields: EmployeeFields): Promise<Actor
 	};
 }
 
-async function legacyCount(
-	{ db, database }: ReturnType<typeof createMemoryD1>,
-	counted: [number, number][]
+type CountFields = {
+	quantity: number;
+	status?: ProductCountStatus;
+	actor?: Actor;
+	reviewer?: Actor;
+	note?: string;
+	rejection_note?: string;
+};
+
+async function productCount(
+	{ db }: Context,
+	productId: number,
+	fields: CountFields
 ): Promise<number> {
-	const [[firstProduct, firstQty]] = counted;
-	const result = await submitCount(
+	const { status = 'APPROVED', actor = WAREHOUSE, reviewer = MANAGER } = fields;
+	const sent = await submitCount(
 		db,
-		{ items: [{ product_id: firstProduct, counted_qty: firstQty }] },
-		WAREHOUSE
+		{ productId, quantity: fields.quantity, note: fields.note },
+		actor
 	);
-	if (!result.ok) {
-		throw new Error(`legacyCount(): ${result.message}`);
+	if (!sent.ok) {
+		throw new Error(`fixture count refused: ${JSON.stringify(sent)}`);
 	}
-	const items = counted.map(([product, qty]) => {
-		const row = database
-			.prepare('select name, total_quantity from products where id = ?')
-			.get(product);
-		return {
-			product_id: product,
-			name: String(row?.name),
-			system_qty: Number(row?.total_quantity),
-			counted_qty: qty
-		};
-	});
-	database
-		.prepare('update inventory_counts set inventory_items = ? where id = ?')
-		.run(JSON.stringify(items), result.id);
-	return result.id;
+	if ('APPROVED' === status) {
+		await approveCount(db, { id: sent.id }, reviewer);
+	}
+	if ('REJECTED' === status) {
+		await rejectCount(db, { id: sent.id, note: fields.rejection_note }, reviewer);
+	}
+	return sent.id;
 }
 
 export function createFixture({ catalog = false }: { catalog?: boolean } = {}) {
@@ -421,7 +428,7 @@ export function createFixture({ catalog = false }: { catalog?: boolean } = {}) {
 			paymentAs(context, { orderId, actor }, fields),
 		receivable: (orderIds: number[], fields?: Fields) => receivable(context, orderIds, fields),
 		employee: (fields: EmployeeFields) => employee(context, fields),
-		legacyCount: (counted: [number, number][]) => legacyCount({ db, database }, counted)
+		count: (productId: number, fields: CountFields) => productCount(context, productId, fields)
 	};
 }
 

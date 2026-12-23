@@ -1,756 +1,199 @@
 import { z } from 'zod';
-import { addDays, getDayStartInstant } from '#lib/datetime.ts';
-import { fold } from '#lib/format.ts';
 import { POLICIES } from '#lib/roles.ts';
-import { hasAnyRole, requireRole, type Actor } from '../actor';
+import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
-import { hasStockMovedSince, setStock, STOCK_FIXED, STOCK_UNFIXED } from './stock';
-import { containing, foldedSql, optional, paginate, searchTextSchema, type Clause } from '../query';
-import { fieldsRefusal, invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
+import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
+import { setStock, STOCK_FIXED } from './stock';
+import { CATEGORIES, matchesSearch, type Category } from './products';
 
-export const INVENTORY_COUNT_STATUSES = [
-	'PENDING_APPROVAL',
-	'APPROVED',
-	'REJECTED',
-	'REVERSED'
-] as const;
+export const PRODUCT_COUNT_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 
-export type InventoryCountStatus = (typeof INVENTORY_COUNT_STATUSES)[number];
+export type ProductCountStatus = (typeof PRODUCT_COUNT_STATUSES)[number];
 
-const idSchema = z.number().int().positive();
-const countedSchema = z
-	.number('Escribe la cantidad')
-	.int('La cantidad es un número entero')
-	.min(0, 'La cantidad es 0 o más');
+const wholeSchema = z.number().int().min(0);
 
-const AT_LEAST_ONE = 'Escribe la cantidad de al menos un producto';
-
-function hasDistinctProducts(items: { product_id: number }[]): boolean {
-	return new Set(items.map((item) => item.product_id)).size === items.length;
-}
-
-const CHOOSE_PRODUCT = 'Elige el producto que contaste';
-const ONE_PRODUCT = 'Un conteo lleva un solo producto';
-const ONCE_PER_COUNT = 'Ese producto ya está en el conteo';
-
-export const inventoryItemsSchema = z
-	.array(
-		z.strictObject({
-			product_id: idSchema,
-			name: z.string().min(1),
-			system_qty: z.number().int(),
-			counted_qty: countedSchema,
-			corrected_qty: countedSchema.optional(),
-			removed: z.literal(true).optional(),
-			applied: z.boolean().nullish()
-		})
-	)
-	.min(1, AT_LEAST_ONE)
-	.refine(hasDistinctProducts, ONCE_PER_COUNT);
-
-export type InventoryItem = z.infer<typeof inventoryItemsSchema>[number];
-
-function appliedQuantity(item: InventoryItem): number {
-	return item.corrected_qty ?? item.counted_qty;
-}
-
-const editsSchema = z
-	.array(
-		z.union([
-			z.strictObject({ product_id: idSchema, corrected_qty: countedSchema }),
-			z.strictObject({ product_id: idSchema, removed: z.literal(true) })
-		])
-	)
-	.refine(hasDistinctProducts, ONCE_PER_COUNT)
-	.default([]);
-
-type Edits = z.infer<typeof editsSchema>;
-
-const countSchema = z.object({
-	items: z
-		.array(z.strictObject({ product_id: idSchema, counted_qty: countedSchema }))
-		.min(1, CHOOSE_PRODUCT)
-		.max(1, ONE_PRODUCT)
+export const countDetailsSchema = z.strictObject({
+	quantity: wholeSchema,
+	note: z
+		.string()
+		.trim()
+		.transform((note) => note || undefined)
+		.optional(),
+	counter_name: z.string().min(1),
+	snapshot: z.strictObject({
+		stock: z.number().int(),
+		on_rent: wholeSchema,
+		lost: wholeSchema,
+		unrecoverable: wholeSchema,
+		recoverable: wholeSchema
+	}),
+	reviewer_name: z.string().min(1).optional(),
+	rejection_note: z
+		.string()
+		.trim()
+		.transform((note) => note || undefined)
+		.optional()
 });
 
-type ProductNow = { id: number; name: string; total_quantity: number };
+export type CountDetails = z.output<typeof countDetailsSchema>;
 
-async function readProducts(
-	db: D1Database,
-	items: { product_id: number }[]
-): Promise<Map<number, ProductNow>> {
-	const { results } = await db
-		.prepare(
-			'select id, name, total_quantity from products where id in (select value from json_each(?))'
-		)
-		.bind(JSON.stringify(items.map((item) => item.product_id)))
-		.all<ProductNow>();
-	return new Map(results.map((product) => [product.id, product]));
-}
+export type CountTap = 'count' | 'edit' | 'review' | 'none';
 
-async function resolveItems(
-	db: D1Database,
-	items: z.infer<typeof countSchema>['items']
-): Promise<InventoryItem[] | Refusal> {
-	const products = await readProducts(db, items);
-	const errors: Record<string, string> = {};
-	const resolved = items.map((item, index) => {
-		const product = products.get(item.product_id);
-		if (undefined === product) {
-			errors[`items.${index}.product_id`] = 'Ese producto no existe';
-		}
-		return {
-			product_id: item.product_id,
-			name: product?.name ?? '',
-			system_qty: product?.total_quantity ?? 0,
-			counted_qty: item.counted_qty
-		};
-	});
-	if (0 < Object.keys(errors).length) {
-		return fieldsRefusal(errors);
+export function tapOf(pending: { isOwn: boolean } | null, isReviewer: boolean): CountTap {
+	if (null === pending) {
+		return 'count';
 	}
-	return inventoryItemsSchema.parse(resolved);
-}
-
-export async function submitCount(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<SaveResult<{ id: number }>> {
-	requireRole(actor, POLICIES.inventoryCount);
-	const parsed = countSchema.safeParse(input);
-	if (!parsed.success) {
-		return invalid(parsed.error);
+	if (isReviewer) {
+		return 'review';
 	}
-	const items = await resolveItems(db, parsed.data.items);
-	if ('ok' in items) {
-		return items;
-	}
-	const values = { status: 'PENDING_APPROVAL', inventory_items: JSON.stringify(items) };
-	const write = { table: 'inventory_counts', entityType: 'INVENTORY_COUNT', actor, values };
-	const results = await db.batch(auditedInsert(db, write));
-	return { ok: true, id: results[0].meta.last_row_id };
+	return pending.isOwn ? 'edit' : 'none';
 }
 
-export function isStale(item: InventoryItem, currentTotal: number): boolean {
-	return item.system_qty !== currentTotal;
-}
+const sheetFiltersSchema = z.object({
+	search: z.string().trim().catch(''),
+	category: z.enum(CATEGORIES).optional().catch(undefined)
+});
 
-export type Overlap = { id: number; createdAt: number; createdBy: string; products: string[] };
+export type CountSheetFilters = z.output<typeof sheetFiltersSchema>;
 
-export type ApprovalPreview = {
-	changes: { product_id: number; name: string; from: number; to: number; isCorrected: boolean }[];
-	stale: { product_id: number; name: string; system_qty: number; current: number }[];
-	removed: { product_id: number; name: string }[];
-	overlaps: Overlap[];
+export type CountSheetRow = {
+	id: number;
+	name: string;
+	category: Category;
+	variantGroup: string | null;
+	variantName: string | null;
+	stock: number;
+	approved: { quantity: number; counter: string; note: string | null; sentAt: number } | null;
+	pending: { quantity: number; counter: string; isOwn: boolean } | null;
+	isRejected: boolean;
+	tap: CountTap;
 };
 
-type Plan = ApprovalPreview & { items: InventoryItem[]; products: Map<number, ProductNow> };
+export type CountSheet = { products: CountSheetRow[]; filters: CountSheetFilters };
 
-async function findOverlaps(
-	db: D1Database,
-	items: InventoryItem[],
-	countId: number | null
-): Promise<Overlap[]> {
-	const { results } = await db
-		.prepare(
-			"select * from inventory_counts where status = 'PENDING_APPROVAL' and id is not ? and exists (select 1 from json_each(inventory_items) where json_extract(value, '$.product_id') in (select value from json_each(?))) order by id"
-		)
-		.bind(countId, JSON.stringify(items.map((item) => item.product_id)))
-		.all<CountRow>();
-	const names = new Map(items.map((item) => [item.product_id, item.name]));
-	return results.map((row) => ({
-		id: row.id,
-		createdAt: row.created_at,
-		createdBy: row.created_by,
-		products: parseItems(row).flatMap((item) => names.get(item.product_id) ?? [])
-	}));
-}
-
-function editItems(items: InventoryItem[], edits: Edits): InventoryItem[] | Refusal {
-	const byProduct = new Map(edits.map((edit) => [edit.product_id, edit]));
-	if (edits.some((edit) => items.every((item) => item.product_id !== edit.product_id))) {
-		return messageRefusal('Ese producto no está en el conteo');
-	}
-	return items.map((item) => {
-		const edit = byProduct.get(item.product_id);
-		if (undefined === edit) {
-			return item;
-		}
-		if ('removed' in edit) {
-			return { ...item, removed: true };
-		}
-		return edit.corrected_qty === item.counted_qty
-			? item
-			: { ...item, corrected_qty: edit.corrected_qty };
-	});
-}
-
-const pick = (item: InventoryItem) => ({ product_id: item.product_id, name: item.name });
-
-function changesOf(
-	items: InventoryItem[],
-	current: (item: InventoryItem) => number
-): ApprovalPreview['changes'] {
-	return items
-		.filter((item) => item.applied && appliedQuantity(item) !== current(item))
-		.map((item) => ({
-			...pick(item),
-			from: current(item),
-			to: appliedQuantity(item),
-			isCorrected: undefined !== item.corrected_qty
-		}));
-}
-
-async function planApproval(
-	db: D1Database,
-	items: InventoryItem[],
-	countId: number | null
-): Promise<Plan> {
-	const kept = items.filter((item) => !item.removed);
-	const [products, overlaps] = await Promise.all([
-		readProducts(db, items),
-		findOverlaps(db, kept, countId)
-	]);
-	const current = (item: InventoryItem) => products.get(item.product_id)?.total_quantity ?? 0;
-	const isSkippedStale = (item: InventoryItem) => !item.removed && isStale(item, current(item));
-	const planned = items.map((item) => ({
-		...item,
-		applied: !item.removed && !isStale(item, current(item))
-	}));
-	return {
-		items: planned,
-		products,
-		changes: changesOf(planned, current),
-		stale: planned
-			.filter(isSkippedStale)
-			.map((item) => ({ ...pick(item), system_qty: item.system_qty, current: current(item) })),
-		removed: planned.filter((item) => item.removed).map(pick),
-		overlaps
-	};
-}
-
-function staleCorrection({ items, stale }: Plan): Refusal | null {
-	const corrected = items.find(
-		(item) =>
-			undefined !== item.corrected_qty &&
-			stale.some((other) => other.product_id === item.product_id)
-	);
-	return undefined === corrected
-		? null
-		: messageRefusal(`${corrected.name} está desactualizado: solo se puede eliminar`);
-}
-
-type CountRow = {
+type SheetProductRow = {
 	id: number;
-	status: InventoryCountStatus;
-	inventory_items: string;
-	review_note: string | null;
-	reviewed_by: string | null;
-	reviewed_at: number | null;
-	reversal_reason: string | null;
-	reversed_by: string | null;
-	reversed_at: number | null;
+	name: string;
+	category: Category;
+	variant_group: string | null;
+	variant_name: string | null;
+	total_quantity: number;
+};
+
+type SheetCountRow = {
+	id: number;
+	product_id: number;
+	status: ProductCountStatus;
+	details: string;
 	created_at: number;
 	created_by: string;
 };
 
-function parseItems(row: CountRow): InventoryItem[] {
-	return inventoryItemsSchema.parse(JSON.parse(row.inventory_items));
-}
+const SHEET_PRODUCTS_SQL =
+	'select id, name, category, variant_group, variant_name, total_quantity from products where active = 1';
 
-const countIdSchema = z.coerce.number().int().positive();
+const SHEET_COUNTS_SQL = `select id, product_id, status, details, created_at, created_by from product_counts
+	where status = 'PENDING'
+	or id in (select max(id) from product_counts where status = 'APPROVED' group by product_id)
+	or id in (select max(id) from product_counts group by product_id)`;
 
-const noteSchema = z
-	.string()
-	.trim()
-	.nullish()
-	.transform((note) => note || null);
-
-const reviewSchema = z.object({ id: countIdSchema, note: noteSchema });
-
-const approvalSchema = reviewSchema.extend({ edits: editsSchema });
-
-async function findPending(db: D1Database, id: number): Promise<CountRow | Refusal> {
-	const row = await db
-		.prepare('select * from inventory_counts where id = ?')
-		.bind(id)
-		.first<CountRow>();
-	if (null === row) {
-		return messageRefusal('Ese conteo no existe');
+function groupByProduct(rows: SheetCountRow[]): Map<number, SheetCountRow[]> {
+	const grouped = new Map<number, SheetCountRow[]>();
+	for (const row of rows) {
+		grouped.set(row.product_id, [...(grouped.get(row.product_id) ?? []), row]);
 	}
-	return 'PENDING_APPROVAL' === row.status ? row : messageRefusal('Ese conteo ya fue revisado');
+	return grouped;
 }
 
-async function planReview(db: D1Database, row: CountRow, edits: Edits): Promise<Plan | Refusal> {
-	const items = editItems(parseItems(row), edits);
-	if ('ok' in items) {
-		return items;
-	}
-	const plan = await planApproval(db, items, row.id);
-	return staleCorrection(plan) ?? plan;
+function readDetails(row: SheetCountRow): CountDetails {
+	return countDetailsSchema.parse(JSON.parse(row.details));
 }
 
-export async function previewApproval(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<ApprovalPreview | Refusal> {
-	requireRole(actor, POLICIES.inventoryReview);
-	const byId = z.object({ id: countIdSchema, edits: editsSchema }).safeParse(input);
-	if (byId.success) {
-		const row = await findPending(db, byId.data.id);
-		if ('ok' in row) {
-			return row;
-		}
-		const plan = await planReview(db, row, byId.data.edits);
-		return 'ok' in plan ? plan : toPreview(plan);
-	}
-	const parsed = countSchema.safeParse(input);
-	if (!parsed.success) {
-		return invalid(parsed.error);
-	}
-	const items = await resolveItems(db, parsed.data.items);
-	return 'ok' in items ? items : toPreview(await planApproval(db, items, null));
-}
-
-function toPreview({ changes, stale, removed, overlaps }: Plan): ApprovalPreview {
-	return { changes, stale, removed, overlaps };
-}
-
-type Review = {
-	row: CountRow;
-	status: 'APPROVED' | 'REJECTED';
-	note: string | null;
-	items?: InventoryItem[];
-};
-
-function reviewStatements(db: D1Database, actor: Actor, review: Review): D1PreparedStatement[] {
-	const { row, status, note, items } = review;
-	const current = {
-		status: row.status,
-		inventory_items: row.inventory_items,
-		review_note: row.review_note,
-		reviewed_by: row.reviewed_by,
-		reviewed_at: row.reviewed_at
-	};
-	const changes = {
-		status,
-		inventory_items: items
-			? JSON.stringify(inventoryItemsSchema.parse(items))
-			: row.inventory_items,
-		review_note: note,
-		reviewed_by: actor.username,
-		reviewed_at: nowInSeconds()
-	};
-	const write = { table: 'inventory_counts', entityType: 'INVENTORY_COUNT', id: row.id };
-	return auditedUpdate(db, {
-		...write,
-		actor,
-		action: status,
-		current,
-		changes,
-		reason: note ?? undefined
-	});
-}
-
-async function adjustmentStatements(
-	db: D1Database,
-	actor: Actor,
-	{
-		items,
-		quantity,
-		reason
-	}: {
-		items: InventoryItem[];
-		quantity: (item: InventoryItem) => number;
-		reason: typeof STOCK_FIXED | typeof STOCK_UNFIXED;
-	}
-): Promise<D1PreparedStatement[]> {
-	const applied = items.filter((item) => item.applied);
-	const writes = await Promise.all(
-		applied.map((item) =>
-			setStock(db, actor, { productId: item.product_id, quantity: quantity(item), reason })
-		)
-	);
-	return writes.flat();
-}
-
-const NOTHING_APPLIED =
-	'Ningún producto se aplica: todos están desactualizados o eliminados. Este conteo solo se puede rechazar';
-
-async function approve(
-	db: D1Database,
-	{ row, note, edits }: { row: CountRow; note: string | null; edits: Edits },
-	actor: Actor
-): Promise<SaveResult<{ id: number }>> {
-	const plan = await planReview(db, row, edits);
-	if ('ok' in plan) {
-		return plan;
-	}
-	if (plan.items.every((item) => !item.applied)) {
-		return messageRefusal(NOTHING_APPLIED);
-	}
-	await db.batch([
-		...(await adjustmentStatements(db, actor, {
-			items: plan.items,
-			quantity: appliedQuantity,
-			reason: STOCK_FIXED
-		})),
-		...reviewStatements(db, actor, { row, status: 'APPROVED', note, items: plan.items })
-	]);
-	return { ok: true, id: row.id };
-}
-
-export async function approveCount(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<SaveResult<{ id: number }>> {
-	requireRole(actor, POLICIES.inventoryReview);
-	const parsed = approvalSchema.safeParse(input);
-	if (!parsed.success) {
-		return invalid(parsed.error);
-	}
-	const { id, note, edits } = parsed.data;
-	const row = await findPending(db, id);
-	return 'ok' in row ? row : approve(db, { row, note, edits }, actor);
-}
-
-export async function rejectCount(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<SaveResult<{ id: number }>> {
-	requireRole(actor, POLICIES.inventoryReview);
-	const parsed = reviewSchema.safeParse(input);
-	if (!parsed.success) {
-		return invalid(parsed.error);
-	}
-	const row = await findPending(db, parsed.data.id);
-	if ('ok' in row) {
-		return row;
-	}
-	await db.batch(reviewStatements(db, actor, { row, status: 'REJECTED', note: parsed.data.note }));
-	return { ok: true, id: row.id };
-}
-
-type ReversibleRow = CountRow & { approval: number | null };
-
-function findReversible(db: D1Database, id: number): Promise<ReversibleRow | null> {
-	return db
-		.prepare(
-			"select inventory_counts.*, (select max(id) from events where entity_type = 'INVENTORY_COUNT' and entity_id = inventory_counts.id and action = 'APPROVED') as approval from inventory_counts where id = ?"
-		)
-		.bind(id)
-		.first<ReversibleRow>();
-}
-
-async function reversalBlock(db: D1Database, row: ReversibleRow): Promise<string | null> {
-	if ('APPROVED' !== row.status || null === row.approval) {
-		return 'Solo se revierte un conteo aprobado';
-	}
-	const applied = parseItems(row).filter((item) => item.applied);
-	const moved = await hasStockMovedSince(db, [
-		{ id: row.id, productIds: applied.map((item) => item.product_id), eventId: row.approval }
-	]);
-	const name = applied.find((item) => item.product_id === moved.get(row.id))?.name;
-	return undefined === name
-		? null
-		: `${name} ya tuvo otro movimiento de inventario después de este conteo`;
-}
-
-const reversalSchema = z.object({
-	id: countIdSchema,
-	reason: z.string('Escribe el motivo').trim().min(1, 'Escribe el motivo')
-});
-
-async function reversalStatements(
-	db: D1Database,
-	actor: Actor,
-	{ row, reason }: { row: CountRow; reason: string }
-): Promise<D1PreparedStatement[]> {
-	const items = parseItems(row);
-	const current = {
-		status: row.status,
-		reversal_reason: null,
-		reversed_by: null,
-		reversed_at: null
-	};
-	const changes = {
-		status: 'REVERSED',
-		reversal_reason: reason,
-		reversed_by: actor.username,
-		reversed_at: nowInSeconds()
-	};
-	const write = { table: 'inventory_counts', entityType: 'INVENTORY_COUNT', action: 'REVERSED' };
-	return [
-		...auditedUpdate(db, { ...write, actor, id: row.id, current, changes, reason }),
-		...(await adjustmentStatements(db, actor, {
-			items,
-			quantity: (item) => item.system_qty,
-			reason: STOCK_UNFIXED
-		}))
-	];
-}
-
-export async function reverseCount(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<SaveResult<{ id: number }>> {
-	requireRole(actor, POLICIES.inventoryReview);
-	const parsed = reversalSchema.safeParse(input);
-	if (!parsed.success) {
-		return invalid(parsed.error);
-	}
-	const { id, reason } = parsed.data;
-	const row = await findReversible(db, id);
-	if (null === row) {
-		return messageRefusal('Ese conteo no existe');
-	}
-	const block = await reversalBlock(db, row);
-	if (null !== block) {
-		return messageRefusal(block);
-	}
-	await db.batch(await reversalStatements(db, actor, { row, reason }));
-	return { ok: true, id };
-}
-
-export type CountSummary = {
-	id: number;
-	status: InventoryCountStatus;
-	createdAt: number;
-	createdBy: string;
-	productId: number;
-	productName: string;
-	counted: number;
-	isStale: boolean;
-	overlapIds: number[];
-};
-
-type ParsedCount = { row: CountRow; items: InventoryItem[] };
-
-async function pendingFlags(
-	db: D1Database,
-	pending: ParsedCount[]
-): Promise<Map<number, Pick<CountSummary, 'isStale' | 'overlapIds'>>> {
-	const products = await readProducts(
-		db,
-		pending.flatMap(({ items }) => items)
-	);
-	const current = (item: InventoryItem) => products.get(item.product_id)?.total_quantity ?? 0;
-	const shares = (mine: InventoryItem[], theirs: InventoryItem[]) =>
-		mine.some((item) => theirs.some((other) => other.product_id === item.product_id));
-	return new Map(
-		pending.map(({ row, items }) => [
-			row.id,
-			{
-				isStale: items.some((item) => isStale(item, current(item))),
-				overlapIds: pending
-					.filter((other) => other.row.id !== row.id && shares(items, other.items))
-					.map((other) => other.row.id)
-			}
-		])
-	);
-}
-
-export const COUNTS_PAGE_SIZE = 20;
-
-const countsFiltersSchema = z.object({
-	from: optional(z.iso.date()),
-	to: optional(z.iso.date()),
-	text: optional(searchTextSchema),
-	status: optional(z.enum(INVENTORY_COUNT_STATUSES)),
-	page: z.coerce.number().int().min(1).catch(1)
-});
-
-export type CountsFilters = z.output<typeof countsFiltersSchema>;
-
-export type CountsPage = {
-	filters: CountsFilters;
-	counts: CountSummary[];
-	total: number;
-	pageCount: number;
-};
-
-function countsClauses({ from, to, text, status }: CountsFilters): Clause[] {
-	const words = undefined === text ? [] : fold(text).split(/\s+/).filter(Boolean);
-	const candidates: (Clause | null)[] = [
-		from ? { sql: 'created_at >= ?', params: [getDayStartInstant(from)] } : null,
-		to ? { sql: 'created_at < ?', params: [getDayStartInstant(addDays(to, 1))] } : null,
-		status ? { sql: 'status = ?', params: [status] } : null,
-		...words.map((word) => ({
-			sql: `${foldedSql('created_by')} like ? escape '\\' or exists (
-				select 1 from json_each(inventory_counts.inventory_items)
-				where ${foldedSql("json_extract(value, '$.name')")} like ? escape '\\')`,
-			params: [containing(word), containing(word)]
-		}))
-	];
-	return candidates.filter((clause) => null !== clause);
-}
-
-async function summarize(db: D1Database, rows: CountRow[]): Promise<CountSummary[]> {
-	const counts = rows.map((row) => ({ row, items: parseItems(row) }));
-	const flags = await pendingFlags(
-		db,
-		counts.filter(({ row }) => 'PENDING_APPROVAL' === row.status)
-	);
-	return counts.map(({ row, items }) => ({
-		id: row.id,
-		status: row.status,
-		createdAt: row.created_at,
-		createdBy: row.created_by,
-		productId: items[0].product_id,
-		productName: items[0].name,
-		counted: appliedQuantity(items[0]),
-		...(flags.get(row.id) ?? { isStale: false, overlapIds: [] })
-	}));
-}
-
-export async function listCounts(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<CountsPage> {
-	requireRole(actor, POLICIES.inventoryCount);
-	const filters = countsFiltersSchema.parse(input ?? {});
-	const clauses = countsClauses(filters);
-	const where = clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1';
-	const params = clauses.flatMap((clause) => clause.params);
-	const counted = await db
-		.prepare(`select count(*) as total from inventory_counts where ${where}`)
-		.bind(...params)
-		.first<{ total: number }>();
-	const total = counted!.total;
-	const { page, pageCount, offset } = paginate(total, filters.page, COUNTS_PAGE_SIZE);
-	const { results } = await db
-		.prepare(
-			`select * from inventory_counts where ${where}
-			order by status = 'PENDING_APPROVAL' desc, id desc limit ? offset ?`
-		)
-		.bind(...params, COUNTS_PAGE_SIZE, offset)
-		.all<CountRow>();
-	return { filters: { ...filters, page }, counts: await summarize(db, results), total, pageCount };
-}
-
-export type CountDetail = {
-	id: number;
-	status: InventoryCountStatus;
-	items: InventoryItem[];
-	createdAt: number;
-	createdBy: string;
-	reviewNote: string | null;
-	reviewedBy: string | null;
-	reviewedAt: number | null;
-	reversalReason: string | null;
-	reversedBy: string | null;
-	reversedAt: number | null;
-	preview: ApprovalPreview | null;
-	reversalBlock: string | null;
-	allows: { review: boolean };
-};
-
-export async function getCount(
-	db: D1Database,
-	input: unknown,
-	actor: Actor | null
-): Promise<CountDetail | null> {
-	requireRole(actor, POLICIES.inventoryCount);
-	const review = hasAnyRole(actor, POLICIES.inventoryReview);
-	const parsed = countIdSchema.safeParse(input);
-	const row = parsed.success ? await findReversible(db, parsed.data) : null;
-	if (null === row) {
+function approvedOf(row: SheetCountRow | undefined): CountSheetRow['approved'] {
+	if (undefined === row) {
 		return null;
 	}
-	const items = parseItems(row);
+	const details = readDetails(row);
 	return {
-		id: row.id,
-		status: row.status,
-		items,
-		createdAt: row.created_at,
-		createdBy: row.created_by,
-		reviewNote: row.review_note,
-		reviewedBy: row.reviewed_by,
-		reviewedAt: row.reviewed_at,
-		reversalReason: row.reversal_reason,
-		reversedBy: row.reversed_by,
-		reversedAt: row.reversed_at,
-		...(await reviewOnly(db, row, review)),
-		allows: { review }
+		quantity: details.quantity,
+		counter: details.counter_name,
+		note: details.note ?? null,
+		sentAt: row.created_at
 	};
 }
 
-async function reviewOnly(
-	db: D1Database,
-	row: ReversibleRow,
-	review: boolean
-): Promise<Pick<CountDetail, 'preview' | 'reversalBlock'>> {
-	if (!review) {
-		return { preview: null, reversalBlock: null };
+function pendingOf(row: SheetCountRow | undefined, actor: Actor): CountSheetRow['pending'] {
+	if (undefined === row) {
+		return null;
 	}
+	const details = readDetails(row);
 	return {
-		preview:
-			'PENDING_APPROVAL' === row.status
-				? toPreview(await planApproval(db, parseItems(row), row.id))
-				: null,
-		reversalBlock: 'APPROVED' === row.status ? await reversalBlock(db, row) : null
+		quantity: details.quantity,
+		counter: details.counter_name,
+		isOwn: row.created_by === actor.username
 	};
 }
 
-export type SuggestedProduct = {
-	product_id: number;
-	name: string;
-	total_quantity: number;
-	lost: number;
-	unrecoverable: number;
-	recoverable: number;
-	order_ids: number[];
-};
+function sheetRow(
+	product: SheetProductRow,
+	counts: SheetCountRow[],
+	reader: { actor: Actor; isReviewer: boolean }
+): CountSheetRow {
+	const pending = pendingOf(
+		counts.find((row) => 'PENDING' === row.status),
+		reader.actor
+	);
+	const latest = counts.reduce<SheetCountRow | null>(
+		(last, row) => (null === last || last.id < row.id ? row : last),
+		null
+	);
+	return {
+		id: product.id,
+		name: product.name,
+		category: product.category,
+		variantGroup: product.variant_group,
+		variantName: product.variant_name,
+		stock: product.total_quantity,
+		approved: approvedOf(counts.find((row) => 'APPROVED' === row.status)),
+		pending,
+		isRejected: 'REJECTED' === latest?.status,
+		tap: tapOf(pending, reader.isReviewer)
+	};
+}
 
-const SUGGESTED_SQL = `with verified as (
-		select json_extract(item.value, '$.product_id') as product_id, max(events.id) as approval
-		from inventory_counts join events on events.entity_type = 'INVENTORY_COUNT' and events.entity_id = inventory_counts.id and events.action = 'APPROVED', json_each(inventory_counts.inventory_items) as item
-		where inventory_counts.status = 'APPROVED' and json_extract(item.value, '$.applied') = 1
-		group by 1
-	), pending as (
-		select json_extract(item.value, '$.product_id') as product_id, json_extract(item.value, '$.qty') as qty, json_extract(item.value, '$.outcome') as outcome, incidents.order_id
-		from incidents join events on events.entity_type = 'INCIDENT' and events.entity_id = incidents.id and events.action = 'CREATED', json_each(incidents.incident_items) as item
-		left join verified on verified.product_id = json_extract(item.value, '$.product_id')
-		where incidents.status = 'ACTIVE' and events.id > coalesce(verified.approval, 0)
-	)
-	select products.id as product_id, products.name, products.total_quantity, sum(pending.qty) filter (where pending.outcome = 'LOST') as lost, sum(pending.qty) filter (where pending.outcome = 'UNRECOVERABLE') as unrecoverable, sum(pending.qty) filter (where pending.outcome = 'RECOVERABLE') as recoverable, json_group_array(distinct pending.order_id) as order_ids
-	from pending join products on products.id = pending.product_id
-	group by products.id order by products.name`;
-
-export async function getSuggestedProducts(
+export async function listCountSheet(
 	db: D1Database,
+	input: unknown,
 	actor: Actor | null
-): Promise<SuggestedProduct[]> {
+): Promise<CountSheet> {
 	requireRole(actor, POLICIES.inventoryCount);
-	const { results } = await db.prepare(SUGGESTED_SQL).all<
-		Omit<SuggestedProduct, 'order_ids' | 'lost' | 'unrecoverable' | 'recoverable'> & {
-			lost: number | null;
-			unrecoverable: number | null;
-			recoverable: number | null;
-			order_ids: string;
-		}
-	>();
-	return results.map((row) => ({
-		...row,
-		lost: row.lost ?? 0,
-		unrecoverable: row.unrecoverable ?? 0,
-		recoverable: row.recoverable ?? 0,
-		order_ids: z
-			.array(z.number())
-			.parse(JSON.parse(row.order_ids))
-			.sort((left, right) => left - right)
-	}));
+	const filters = sheetFiltersSchema.parse(input ?? {});
+	const [products, counts] = await Promise.all([
+		db.prepare(SHEET_PRODUCTS_SQL).all<SheetProductRow>(),
+		db.prepare(SHEET_COUNTS_SQL).all<SheetCountRow>()
+	]);
+	const byProduct = groupByProduct(counts.results);
+	const isReviewer = hasAnyRole(actor, POLICIES.inventoryReview);
+	const rows = products.results
+		.filter(({ category }) => undefined === filters.category || category === filters.category)
+		.filter((product) =>
+			matchesSearch(
+				{
+					name: product.name,
+					variantGroup: product.variant_group,
+					variantName: product.variant_name
+				},
+				filters.search
+			)
+		)
+		.map((product) => sheetRow(product, byProduct.get(product.id) ?? [], { actor, isReviewer }));
+	return { products: rows, filters };
 }
 
 export async function getUnitsOnRent(
 	db: D1Database,
-	actor: Actor | null
+	actor: Actor | null,
+	productId: number | null = null
 ): Promise<Record<number, number>> {
 	requireRole(actor, POLICIES.inventoryCount);
 	const { results } = await db
@@ -760,26 +203,479 @@ export async function getUnitsOnRent(
 			left join orders as original on original.id = json_extract(orders.attributes, '$.parent_order_id')
 			where orders.status in ('OUT_FOR_DELIVERY', 'DELIVERED', 'OUT_FOR_PICKUP')
 			and json_extract(line.value, '$.product_id') > 0
+			and (?1 is null or json_extract(line.value, '$.product_id') = ?1)
 			and (original.id is null or original.status not in ('DELIVERED', 'OUT_FOR_PICKUP'))
 			group by 1`
 		)
+		.bind(productId)
 		.all<{ product_id: number; qty: number }>();
 	return Object.fromEntries(results.map((row) => [row.product_id, row.qty]));
 }
 
-export type CountableProduct = { product_id: number; name: string; total_quantity: number };
+const NO_PENDING = 'Este producto no tiene un conteo pendiente';
+const ALREADY_PENDING = 'Este producto ya tiene un conteo pendiente';
+const NOT_PENDING = 'Este conteo ya fue revisado';
+const ONLY_COUNTER = 'Solo quien contó puede editar este conteo';
+const NO_PRODUCT = 'Ese producto no existe o está inactivo';
 
-export async function listCountableProducts(
+type Counted = { status: ProductCountStatus; created_by: string };
+
+function editReason(count: Counted | null, actor: Actor): string | null {
+	if (null === count) {
+		return NO_PENDING;
+	}
+	if ('PENDING' !== count.status) {
+		return NOT_PENDING;
+	}
+	return count.created_by === actor.username ? null : ONLY_COUNTER;
+}
+
+function reviewReason(count: Counted | null): string | null {
+	if (null === count) {
+		return NO_PENDING;
+	}
+	return 'PENDING' === count.status ? null : NOT_PENDING;
+}
+
+export type Novedades = { lost: number; unrecoverable: number; recoverable: number };
+
+export type CountSnapshot = CountDetails['snapshot'];
+
+export type CountHistoryRow = {
+	id: number;
+	sentAt: number;
+	counter: string;
+	quantity: number;
+	status: ProductCountStatus;
+	rejectionNote: string | null;
+};
+
+export type CountSheetProduct = {
+	id: number;
+	name: string;
+	stock: number;
+	approved: NonNullable<CountSheetRow['approved']> | null;
+	onRent: number;
+	novedades: Novedades;
+	pending: {
+		id: number;
+		quantity: number;
+		note: string | null;
+		counter: string;
+		sentAt: number;
+		snapshot: CountSnapshot;
+		isOwn: boolean;
+	} | null;
+	history: CountHistoryRow[];
+	allows: Record<'count' | 'edit' | 'approve' | 'reject', string | null>;
+};
+
+const NOVEDADES_SQL = `select
+		coalesce(sum(json_extract(item.value, '$.qty')) filter (where json_extract(item.value, '$.outcome') = 'LOST'), 0) as lost,
+		coalesce(sum(json_extract(item.value, '$.qty')) filter (where json_extract(item.value, '$.outcome') = 'UNRECOVERABLE'), 0) as unrecoverable,
+		coalesce(sum(json_extract(item.value, '$.qty')) filter (where json_extract(item.value, '$.outcome') = 'RECOVERABLE'), 0) as recoverable
+	from incidents
+	join events on events.entity_type = 'INCIDENT' and events.entity_id = incidents.id and events.action = 'CREATED',
+		json_each(incidents.incident_items) as item
+	where incidents.status = 'ACTIVE'
+		and json_extract(item.value, '$.product_id') = ?1
+		and events.id > coalesce((
+			select max(approval.id) from events as approval
+			join product_counts on product_counts.id = approval.entity_id
+			where approval.entity_type = 'PRODUCT_COUNT' and approval.action = 'APPROVED'
+				and product_counts.product_id = ?1
+		), 0)`;
+
+const COUNTS_OF_PRODUCT_SQL =
+	'select id, product_id, status, details, created_at, created_by from product_counts where product_id = ?';
+
+async function readNovedades(db: D1Database, productId: number): Promise<Novedades> {
+	const row = await db.prepare(NOVEDADES_SQL).bind(productId).first<Novedades>();
+	return row ?? { lost: 0, unrecoverable: 0, recoverable: 0 };
+}
+
+async function readSnapshot(
 	db: D1Database,
+	actor: Actor,
+	{ productId, stock }: { productId: number; stock: number }
+): Promise<CountSnapshot> {
+	const [onRent, novedades] = await Promise.all([
+		getUnitsOnRent(db, actor, productId),
+		readNovedades(db, productId)
+	]);
+	return { stock, on_rent: onRent[productId] ?? 0, ...novedades };
+}
+
+async function readProduct(
+	db: D1Database,
+	productId: number
+): Promise<{ name: string; stock: number; active: boolean } | null> {
+	const row = await db
+		.prepare('select name, total_quantity, active from products where id = ?')
+		.bind(productId)
+		.first<{ name: string; total_quantity: number; active: number }>();
+	return row ? { name: row.name, stock: row.total_quantity, active: 1 === row.active } : null;
+}
+
+export const countIdSchema = z.coerce.number().int().positive();
+
+const QUANTITY_REFUSED = 'Escribe un número entero de 0 o más';
+
+const quantitySchema = z.preprocess(
+	(value) => ('string' === typeof value && /^\s*\d+\s*$/.test(value) ? Number(value) : value),
+	z.number(QUANTITY_REFUSED).int(QUANTITY_REFUSED).min(0, QUANTITY_REFUSED)
+);
+
+const noteSchema = z.string().nullish();
+
+const sendSchema = z.object({
+	productId: countIdSchema,
+	quantity: quantitySchema,
+	note: noteSchema
+});
+
+const editSchema = z.object({ id: countIdSchema, quantity: quantitySchema, note: noteSchema });
+
+export async function getCountSheetProduct(
+	db: D1Database,
+	input: { productId: number },
 	actor: Actor | null
-): Promise<CountableProduct[]> {
+): Promise<CountSheetProduct | null> {
 	requireRole(actor, POLICIES.inventoryCount);
-	const { results } = await db
+	const product = await readProduct(db, input.productId);
+	if (null === product || !product.active) {
+		return null;
+	}
+	const [counts, onRent, novedades] = await Promise.all([
+		db
+			.prepare(`${COUNTS_OF_PRODUCT_SQL} order by id desc`)
+			.bind(input.productId)
+			.all<SheetCountRow>(),
+		getUnitsOnRent(db, actor, input.productId),
+		readNovedades(db, input.productId)
+	]);
+	return {
+		id: input.productId,
+		name: product.name,
+		stock: product.stock,
+		onRent: onRent[input.productId] ?? 0,
+		novedades,
+		...countsOf(counts.results, actor)
+	};
+}
+
+function allowsOf(pending: SheetCountRow | null, actor: Actor): CountSheetProduct['allows'] {
+	const reviewer = refusedFor(actor, POLICIES.inventoryReview, reviewReason(pending));
+	return {
+		count: null === pending ? null : ALREADY_PENDING,
+		edit: editReason(pending, actor),
+		approve: reviewer,
+		reject: reviewer
+	};
+}
+
+function countsOf(
+	rows: SheetCountRow[],
+	actor: Actor
+): Pick<CountSheetProduct, 'approved' | 'pending' | 'history' | 'allows'> {
+	const pendingRow = rows.find((row) => 'PENDING' === row.status) ?? null;
+	return {
+		approved: approvedOf(rows.find((row) => 'APPROVED' === row.status)),
+		pending: pendingRow ? pendingDetail(pendingRow, actor) : null,
+		history: rows.slice(0, 5).map(historyOf),
+		allows: allowsOf(pendingRow, actor)
+	};
+}
+
+function pendingDetail(
+	row: SheetCountRow,
+	actor: Actor
+): NonNullable<CountSheetProduct['pending']> {
+	const details = readDetails(row);
+	return {
+		id: row.id,
+		quantity: details.quantity,
+		note: details.note ?? null,
+		counter: details.counter_name,
+		sentAt: row.created_at,
+		snapshot: details.snapshot,
+		isOwn: row.created_by === actor.username
+	};
+}
+
+function historyOf(row: SheetCountRow): CountHistoryRow {
+	const details = readDetails(row);
+	return {
+		id: row.id,
+		sentAt: row.created_at,
+		counter: details.counter_name,
+		quantity: details.quantity,
+		status: row.status,
+		rejectionNote: details.rejection_note ?? null
+	};
+}
+
+async function counterName(db: D1Database, actor: Actor): Promise<string> {
+	if (null === actor.employeeId) {
+		return actor.username;
+	}
+	const row = await db
 		.prepare(
-			'select id as product_id, name, total_quantity from products where active = 1 order by name collate nocase'
+			'select contacts.full_name from employees join contacts on contacts.id = employees.contact_id where employees.id = ?'
 		)
-		.all<CountableProduct>();
-	return results;
+		.bind(actor.employeeId)
+		.first<{ full_name: string }>();
+	return row?.full_name ?? actor.username;
+}
+
+const ALREADY_PENDING_REFUSAL = (): Refusal => messageRefusal(ALREADY_PENDING);
+
+async function batchUnlessAlreadyPending(
+	db: D1Database,
+	statements: D1PreparedStatement[]
+): Promise<D1Result[] | null> {
+	try {
+		return await db.batch(statements);
+	} catch (error) {
+		if (String(error).includes('UNIQUE constraint failed')) {
+			return null;
+		}
+		throw error;
+	}
+}
+
+async function checkSendable(
+	db: D1Database,
+	productId: number
+): Promise<{ stock: number } | Refusal> {
+	const product = await readProduct(db, productId);
+	if (null === product || !product.active) {
+		return messageRefusal(NO_PRODUCT);
+	}
+	const pending = await db
+		.prepare("select 1 as found from product_counts where product_id = ? and status = 'PENDING'")
+		.bind(productId)
+		.first();
+	return null === pending ? { stock: product.stock } : ALREADY_PENDING_REFUSAL();
+}
+
+export async function submitCount(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.inventoryCount);
+	const parsed = sendSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	const { productId, quantity, note } = parsed.data;
+	const sendable = await checkSendable(db, productId);
+	if ('ok' in sendable) {
+		return sendable;
+	}
+	const details = countDetailsSchema.parse({
+		quantity,
+		note: note ?? undefined,
+		counter_name: await counterName(db, actor),
+		snapshot: await readSnapshot(db, actor, { productId, stock: sendable.stock })
+	});
+	const values = { product_id: productId, status: 'PENDING', details: JSON.stringify(details) };
+	const write = { table: 'product_counts', entityType: 'PRODUCT_COUNT', actor, values };
+	const results = await batchUnlessAlreadyPending(db, auditedInsert(db, write));
+	return null === results
+		? ALREADY_PENDING_REFUSAL()
+		: { ok: true, id: results[0].meta.last_row_id };
+}
+
+async function retakenDetails(
+	db: D1Database,
+	actor: Actor,
+	{ row, quantity, note }: { row: SheetCountRow; quantity: number; note: string | null | undefined }
+): Promise<CountDetails | Refusal> {
+	const product = await readProduct(db, row.product_id);
+	if (null === product || !product.active) {
+		return messageRefusal(NO_PRODUCT);
+	}
+	const snapshot = await readSnapshot(db, actor, {
+		productId: row.product_id,
+		stock: product.stock
+	});
+	return countDetailsSchema.parse({
+		...readDetails(row),
+		quantity,
+		note: note ?? undefined,
+		snapshot
+	});
+}
+
+function stillPendingGuard(db: D1Database, id: number, createdBy?: string): D1PreparedStatement {
+	const ownerCheck = undefined === createdBy ? '' : ' or created_by <> ?';
+	const bindings = undefined === createdBy ? [id] : [id, createdBy];
+	return db
+		.prepare(
+			`update product_counts set status = null where id = ? and (status <> 'PENDING'${ownerCheck})`
+		)
+		.bind(...bindings);
+}
+
+async function batchWhileStillPending(
+	db: D1Database,
+	statements: D1PreparedStatement[]
+): Promise<boolean> {
+	try {
+		await db.batch(statements);
+		return true;
+	} catch (error) {
+		if (String(error).includes('NOT NULL constraint failed: product_counts.status')) {
+			return false;
+		}
+		throw error;
+	}
+}
+
+function readCount(db: D1Database, id: number): Promise<SheetCountRow | null> {
+	return db
+		.prepare(
+			'select id, product_id, status, details, created_at, created_by from product_counts where id = ?'
+		)
+		.bind(id)
+		.first<SheetCountRow>();
+}
+
+function editStatements(
+	db: D1Database,
+	{ row, actor, details }: { row: SheetCountRow; actor: Actor; details: CountDetails }
+): D1PreparedStatement[] {
+	return auditedUpdate(db, {
+		table: 'product_counts',
+		entityType: 'PRODUCT_COUNT',
+		actor,
+		id: row.id,
+		current: { details: row.details },
+		changes: { details: JSON.stringify(details) },
+		jsonColumns: ['details']
+	});
+}
+
+export async function editCount(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult> {
+	requireRole(actor, POLICIES.inventoryCount);
+	const parsed = editSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	const { id, quantity, note } = parsed.data;
+	const row = await readCount(db, id);
+	const reason = editReason(row, actor);
+	if (null !== reason || null === row) {
+		return messageRefusal(reason ?? NO_PENDING);
+	}
+	const details = await retakenDetails(db, actor, { row, quantity, note });
+	if ('ok' in details) {
+		return details;
+	}
+	const statements = editStatements(db, { row, actor, details });
+	if (0 === statements.length) {
+		return { ok: true };
+	}
+	const isSaved = await batchWhileStillPending(db, [
+		stillPendingGuard(db, id, actor.username),
+		...statements
+	]);
+	return isSaved ? { ok: true } : messageRefusal(NOT_PENDING);
+}
+
+const reviewSchema = z.object({ id: countIdSchema });
+
+const rejectSchema = z.object({ id: countIdSchema, note: noteSchema });
+
+function reviewUpdate(db: D1Database, { row, actor, status }: ReviewOf, details: CountDetails) {
+	return auditedUpdate(db, {
+		table: 'product_counts',
+		entityType: 'PRODUCT_COUNT',
+		actor,
+		id: row.id,
+		action: status,
+		current: { status: row.status, reviewed_by: null, reviewed_at: null, details: row.details },
+		changes: {
+			status,
+			reviewed_by: actor.username,
+			reviewed_at: nowInSeconds(),
+			details: JSON.stringify(details)
+		},
+		jsonColumns: ['details']
+	});
+}
+
+async function review(db: D1Database, input: ReviewOf): Promise<D1PreparedStatement[]> {
+	const { row, actor, status, note } = input;
+	const details = countDetailsSchema.parse({
+		...readDetails(row),
+		reviewer_name: await counterName(db, actor),
+		rejection_note: note ?? undefined
+	});
+	const stock =
+		'APPROVED' === status
+			? await setStock(db, actor, {
+					productId: row.product_id,
+					quantity: details.quantity,
+					reason: STOCK_FIXED
+				})
+			: [];
+	return [...reviewUpdate(db, input, details), ...stock];
+}
+
+type ReviewOf = {
+	row: SheetCountRow;
+	actor: Actor;
+	status: 'APPROVED' | 'REJECTED';
+	note?: string | null;
+};
+
+async function reviewPending(
+	db: D1Database,
+	{ id, actor, status, note }: Omit<ReviewOf, 'row'> & { id: number }
+): Promise<SaveResult<{ id: number }>> {
+	const row = await readCount(db, id);
+	const reason = reviewReason(row);
+	if (null !== reason || null === row) {
+		return messageRefusal(reason ?? NO_PENDING);
+	}
+	const isSaved = await batchWhileStillPending(db, [
+		stillPendingGuard(db, id),
+		...(await review(db, { row, actor, status, note }))
+	]);
+	return isSaved ? { ok: true, id } : messageRefusal(NOT_PENDING);
+}
+
+export async function approveCount(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.inventoryReview);
+	const parsed = reviewSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	return reviewPending(db, { id: parsed.data.id, actor, status: 'APPROVED' });
+}
+
+export async function rejectCount(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.inventoryReview);
+	const parsed = rejectSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	return reviewPending(db, { ...parsed.data, actor, status: 'REJECTED' });
 }
 
 const RESERVING_STATUSES = [

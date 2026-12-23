@@ -3,12 +3,14 @@ import type { Category, Product } from '#lib/server/services/products.ts';
 
 const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS) as Category[];
 
-export function catalogName(product: Product): string {
+type Catalogued = Pick<Product, 'name' | 'category' | 'variantGroup' | 'variantName'>;
+
+export function catalogName(product: Catalogued): string {
 	const { name, variantGroup, variantName } = product;
 	return null === variantGroup ? name : `${variantGroup} · ${variantName}`;
 }
 
-export function sortCatalog<P extends Product>(products: P[]): P[] {
+export function sortCatalog<P extends Catalogued>(products: P[]): P[] {
 	return products.toSorted(
 		(first, second) =>
 			CATEGORY_ORDER.indexOf(first.category) - CATEGORY_ORDER.indexOf(second.category) ||

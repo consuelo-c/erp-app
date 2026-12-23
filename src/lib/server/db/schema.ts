@@ -284,25 +284,25 @@ export const incidents = sqliteTable(
 	]
 );
 
-export const inventoryCounts = sqliteTable(
-	'inventory_counts',
+export const productCounts = sqliteTable(
+	'product_counts',
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
+		productId: integer('product_id')
+			.notNull()
+			.references(() => products.id),
 		status: text('status').notNull(),
-		inventoryItems: text('inventory_items').notNull(),
-		reviewNote: text('review_note'),
 		reviewedBy: text('reviewed_by'),
 		reviewedAt: integer('reviewed_at'),
-		reversalReason: text('reversal_reason'),
-		reversedBy: text('reversed_by'),
-		reversedAt: integer('reversed_at'),
+		details: text('details').notNull(),
 		...auditColumns
 	},
 	(table) => [
-		check(
-			'inventory_counts_status',
-			sql`${table.status} IN ('PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'REVERSED')`
-		)
+		index('product_counts_product_id_created_at').on(table.productId, table.createdAt),
+		uniqueIndex('product_counts_pending')
+			.on(table.productId)
+			.where(sql`${table.status} = 'PENDING'`),
+		check('product_counts_status', sql`${table.status} IN ('PENDING', 'APPROVED', 'REJECTED')`)
 	]
 );
 

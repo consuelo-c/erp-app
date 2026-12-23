@@ -2,7 +2,7 @@ import { getContext, setContext, tick } from 'svelte';
 import type { SubmitFunction } from '$app/forms';
 import { CHECK_FIELDS } from './check-fields';
 
-type Refused = { message?: string; errors?: Record<string, string> } | null | undefined;
+export type Refused = { message?: string; errors?: Record<string, string> } | null | undefined;
 
 export function createFormErrors(read: () => Refused) {
 	let errors = $derived<Record<string, string>>({ ...read()?.errors });

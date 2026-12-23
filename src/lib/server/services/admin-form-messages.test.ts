@@ -1,10 +1,9 @@
 import { SETTINGS } from '#lib/settings.ts';
 import { beforeEach, expect, test } from 'vitest';
-import { ADMIN, createFixture, MANAGER, TEST_PEPPER } from '../db/fixture';
+import { ADMIN, createFixture, TEST_PEPPER } from '../db/fixture';
 import type { SaveResult } from '../result';
 import { createContact, createLabel, renameLabel, updateContact } from './contacts';
 import { createEmployee, endEmployment, rehire, updateEmployee } from './employees';
-import { reverseCount, submitCount } from './inventory';
 import { createLogin, reassignLogin, setPassword, updateRoles } from './logins';
 import { createProduct, updateProduct } from './products';
 import {
@@ -68,15 +67,6 @@ test('the personal forms refuse an empty post in Spanish', async () => {
 	);
 	await expectSpanish(endEmployment(db, { id: '1', ...blank('end') }, ADMIN));
 	await expectSpanish(rehire(db, { id: '1', ...blank('start') }, ADMIN));
-});
-
-test('the inventario forms refuse an empty post in Spanish', async () => {
-	await expectSpanish(submitCount(db, { items: [] }, ADMIN));
-	await expectSpanish(
-		submitCount(db, { items: [{ product_id: 1, counted_qty: undefined }] }, ADMIN)
-	);
-	await expectSpanish(reverseCount(db, { id: '1', ...blank('reason') }, MANAGER));
-	await expectSpanish(reverseCount(db, { id: '1' }, MANAGER));
 });
 
 test('the productos and contactos forms refuse an empty post in Spanish', async () => {

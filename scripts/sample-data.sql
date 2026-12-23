@@ -441,25 +441,33 @@ WHERE NOT EXISTS (
 )
 ORDER BY sample.column1;
 
-INSERT INTO inventory_counts (id, status, inventory_items, review_note, reviewed_by, reviewed_at, created_at, created_by, updated_at, updated_by)
-VALUES
-	(1, 'PENDING_APPROVAL',
-		json_array(
-			json_object('product_id', (SELECT id FROM products WHERE name = 'Sillas Tiffany'), 'name', 'Sillas Tiffany', 'system_qty', 800, 'counted_qty', 796),
-			json_object('product_id', (SELECT id FROM products WHERE name = 'Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino'), 'name', 'Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino', 'system_qty', 56, 'counted_qty', 55)
+INSERT INTO product_counts (id, product_id, status, reviewed_by, reviewed_at, details, created_at, created_by, updated_at, updated_by)
+SELECT sample.column1,
+	(SELECT id FROM products WHERE name = sample.column2),
+	sample.column3,
+	CASE WHEN sample.column3 = 'PENDING' THEN NULL ELSE 'gerente' END,
+	CASE WHEN sample.column3 = 'PENDING' THEN NULL ELSE unixepoch() - sample.column9 + 3600 END,
+	json_patch(
+		json_object(
+			'quantity', sample.column6,
+			'counter_name', (SELECT contacts.full_name FROM contacts WHERE contacts.document_id = sample.column5),
+			'snapshot', json_object('stock', sample.column8, 'on_rent', 0, 'lost', 0, 'unrecoverable', 0, 'recoverable', 0)
 		),
-		NULL, NULL, NULL, unixepoch(), 'system', unixepoch(), 'system'),
-	(2, 'PENDING_APPROVAL',
-		json_array(
-			json_object('product_id', (SELECT id FROM products WHERE name = 'Sillas Tiffany'), 'name', 'Sillas Tiffany', 'system_qty', 800, 'counted_qty', 795),
-			json_object('product_id', (SELECT id FROM products WHERE name = 'Copas para Vino Tinto'), 'name', 'Copas para Vino Tinto', 'system_qty', 905, 'counted_qty', 897)
-		),
-		NULL, NULL, NULL, unixepoch(), 'system', unixepoch(), 'system'),
-	(3, 'REJECTED',
-		json_array(
-			json_object('product_id', (SELECT id FROM products WHERE name = 'Samovares 12 Litros'), 'name', 'Samovares 12 Litros', 'system_qty', 18, 'counted_qty', 15)
-		),
-		'Faltó contar los de la bodega 2: hay que contar otra vez.', 'gerente', unixepoch(), unixepoch(), 'system', unixepoch(), 'system')
+		json_object(
+			'note', sample.column7,
+			'reviewer_name', CASE WHEN sample.column3 = 'PENDING' THEN NULL ELSE (SELECT contacts.full_name FROM contacts WHERE contacts.document_id = '43562781') END,
+			'rejection_note', CASE WHEN sample.column3 = 'REJECTED' THEN 'Faltó contar los de la bodega 2: hay que contar otra vez.' END
+		)
+	),
+	unixepoch() - sample.column9, sample.column4, unixepoch() - sample.column9, sample.column4
+FROM (VALUES
+	(1, 'Sillas Tiffany', 'APPROVED', 'bodega', '1128401956', 796, 'Cuatro con el asiento flojo.', 800, 864000),
+	(2, 'Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino', 'APPROVED', 'conductor', '71698342', 56, NULL, 56, 691200),
+	(3, 'Manteles para Mesas Redondas de 1.20 diámetro — Blanco lino', 'PENDING', 'bodega', '1128401956', 55, NULL, 56, 7200),
+	(4, 'Copas para Vino Tinto', 'PENDING', 'gerente', '43562781', 897, 'Contadas dos veces.', 905, 3600),
+	(5, 'Samovares 12 Litros', 'REJECTED', 'bodega', '1128401956', 15, NULL, 18, 172800)
+) AS sample
+WHERE true
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO cash_movements (id, concept, payment_method, amount, movement_date, entity_type, entity_id, payee, attributes, reverses_id, receipt_number, created_at, created_by, updated_at, updated_by)

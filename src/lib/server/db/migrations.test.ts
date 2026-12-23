@@ -4,8 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { hashPassword, PASSWORD_ITERATIONS } from '../password';
 import { logIn } from '../services/auth';
-import { correctIncident, reportIncident, reverseIncident } from '../services/incidents';
-import { approveCount, reverseCount, submitCount } from '../services/inventory';
+import { correctIncident, reportIncident } from '../services/incidents';
 import { getReceipt, listPayrollRuns, openWeek, saveDraft, type Draft } from '../services/payroll';
 import { getContact } from '../services/contacts';
 import { getProduct } from '../services/products';
@@ -108,10 +107,10 @@ test('creates exactly the tables of the phases built so far', () => {
 		'employees',
 		'events',
 		'incidents',
-		'inventory_counts',
 		'notes',
 		'orders',
 		'payroll_runs',
+		'product_counts',
 		'products',
 		'quotes',
 		'receivables',
@@ -248,15 +247,42 @@ test('incidents: the database rejects an unknown status or responsible party', (
 	expect(() => insert('UNDETERMINED', 'CLOSED')).toThrow(/CHECK constraint failed/);
 });
 
-test('inventory_counts: the database rejects an unknown status', () => {
-	const insert = (status: string) =>
-		database
-			.prepare(
-				`insert into inventory_counts (status, inventory_items, created_at, created_by, updated_at, updated_by) values (?, '[]', ${AUDIT})`
-			)
-			.run(status);
-	expect(() => insert('WITHDRAWN')).toThrow(/CHECK constraint failed/);
-	expect(() => insert('PENDING_APPROVAL')).not.toThrow();
+test('inventory_counts is gone: the old counts are dropped, not migrated', () => {
+	expect(listTables()).not.toContain('inventory_counts');
+});
+
+function insertCount(status: string, productId = 1) {
+	return database
+		.prepare(
+			`insert into product_counts (product_id, status, details, created_at, created_by, updated_at, updated_by) values (?, ?, '{}', ${AUDIT})`
+		)
+		.run(productId, status);
+}
+
+test('product_counts: the database rejects an unknown status and an unknown product', () => {
+	insertProduct('LINENS', null, null);
+	expect(() => insertCount('WITHDRAWN')).toThrow(/CHECK constraint failed/);
+	expect(() => insertCount('PENDING_APPROVAL')).toThrow(/CHECK constraint failed/);
+	expect(() => insertCount('PENDING', 99)).toThrow(/FOREIGN KEY/);
+	for (const status of ['PENDING', 'APPROVED', 'REJECTED']) {
+		expect(() => insertCount(status, 1)).not.toThrow();
+	}
+});
+
+test('product_counts: one pending count per product, any number of approved or rejected ones', () => {
+	insertProduct('LINENS', null, null);
+	insertProduct('LINENS', 'Mantel cuadrado', 'Dorado');
+	insertCount('PENDING', 1);
+	expect(() => insertCount('PENDING', 1)).toThrow(/UNIQUE/);
+	expect(() => insertCount('PENDING', 2)).not.toThrow();
+	expect(() => insertCount('APPROVED', 1)).not.toThrow();
+	expect(() => insertCount('APPROVED', 1)).not.toThrow();
+	expect(() => insertCount('REJECTED', 1)).not.toThrow();
+});
+
+test('product_counts are indexed by product and creation time', () => {
+	const indexes = database.prepare("select name from pragma_index_list('product_counts')").all();
+	expect(indexes.map((index) => index.name)).toContain('product_counts_product_id_created_at');
 });
 
 test('orders: public_token is unique and client_id must be a contact', () => {
@@ -1063,34 +1089,6 @@ test("an order's stale incident flag is worked out again by the next correction"
 		);
 	expect(row('has_incident', 'orders', id)).toBe(1);
 	expect(row('total_quantity', 'products', chairs)).toBe(500);
-});
-
-test("an incident's reversal that lands after a count's approval blocks reversing that count", async () => {
-	const fixture = createFixture();
-	const chairs = await fixture.product({ name: 'Silla Tiffany dorada', total_quantity: '800' });
-	const order = await fixture.order({
-		order_items: [{ product_id: chairs, qty: 120, unit_price: 2500 }],
-		status: 'DELIVERED'
-	});
-	const lost = [{ product_id: chairs, qty: 4, outcome: 'LOST' }];
-	const input = { order_id: order, incident_description: 'No volvieron', items: lost };
-	const reported = await reportIncident(fixture.db, input, DRIVER);
-	const incident = reported.ok ? reported.id : 0;
-	const counted = { items: [{ product_id: chairs, counted_qty: 790 }] };
-	const sent = await submitCount(fixture.db, counted, MANAGER);
-	const id = sent.ok ? sent.id : 0;
-	await approveCount(fixture.db, { id }, MANAGER);
-	const reversal = { id: incident, reason: 'Aparecieron' };
-	expect(await reverseIncident(fixture.db, reversal, MANAGER)).toMatchObject({ ok: false });
-	fixture.database
-		.prepare(
-			"insert into events (entity_type, entity_id, action, actor_username, actor_kind, created_at) values ('PRODUCT', ?, 'INVENTORY_ADJUSTED', 'manager', 'user', 0)"
-		)
-		.run(chairs);
-	expect(await reverseCount(fixture.db, { id, reason: 'Error' }, MANAGER)).toMatchObject({
-		ok: false,
-		message: 'Silla Tiffany dorada ya tuvo otro movimiento de inventario después de este conteo'
-	});
 });
 
 test('the cuenta de cobro number continues a sequence set by hand, and its orders find it', async () => {

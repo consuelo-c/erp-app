@@ -83,7 +83,7 @@ test('each role sees only what it opens; a parent with nothing to open is hidden
 	);
 	expect(outline(getMenu(['SALES']))).toEqual([
 		'Operación: Despachos, Pedidos, Cotizaciones, Alistar (Prod por fecha)',
-		'Productos/Inventario: Productos',
+		'Productos/Inventario: Productos, Conteos',
 		'Pagos/Efectivo: Cuentas de cobro, Caja, Efectivo por entregar',
 		'Nómina y Contactos: Horas, Contactos',
 		'Reportes: Subalquiler',

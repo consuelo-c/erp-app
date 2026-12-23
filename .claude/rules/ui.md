@@ -18,3 +18,4 @@ paths:
 - Meta lines join their facts with « · ».
 - A new icon comes from Lucide (24 grid, 2px stroke) and goes into `static/icons.svg`.
 - A form the canvas draws on its own is its own route, never embedded in another screen; a `Modal` only confirms or takes one field (a punch's time), never a whole form.
+- A `Popup` holds a short form opened from a row of a sheet (the Conteos sheet's count and review), never a form the canvas draws on its own; it is exempt from `UnsavedChangesGuard`, and closing it discards what was typed.

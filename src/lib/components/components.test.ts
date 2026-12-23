@@ -12,6 +12,7 @@ import ListSearchForm from './ListSearchForm.svelte';
 import { getMenu } from '#lib/navigation.ts';
 import { withoutComments } from '#lib/test-html.ts';
 import Modal from './Modal.svelte';
+import Popup from './Popup.svelte';
 import SearchInput from './SearchInput.svelte';
 import FormBanner from './FormBanner.svelte';
 import HelpCallout from './HelpCallout.svelte';
@@ -48,6 +49,25 @@ test('Modal is a native dialog labelled by its title', () => {
 	const titleId = body.match(/<h2[^>]*id="([^"]+)"/)?.[1];
 	expect(body).toContain('<dialog');
 	expect(body).toContain(`aria-labelledby="${titleId}"`);
+});
+
+test('Popup is a native dialog with an eyebrow, a title, a close button, a body and a footer', () => {
+	const { body } = render(Popup, {
+		props: {
+			eyebrow: 'Contar',
+			title: 'Mantel blanco',
+			children: text('<p>cuerpo</p>'),
+			actions: text('<button>Enviar conteo</button>')
+		}
+	});
+	const titleId = body.match(/<h2[^>]*id="([^"]+)"/)?.[1];
+	expect(body).toContain('<dialog');
+	expect(body).toContain(`aria-labelledby="${titleId}"`);
+	expect(body).toMatch(/popup__eyebrow[^>]*>Contar</);
+	expect(body).toContain('Mantel blanco');
+	expect(body).toContain('aria-label="Cerrar"');
+	expect(body).toMatch(/class="popup__body[^"]*"><p>cuerpo<\/p>/);
+	expect(body).toMatch(/class="popup__actions[^"]*"><button>Enviar conteo/);
 });
 
 test('Choice wraps its options by layout, except none', () => {

@@ -1,268 +1,318 @@
-import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { isHttpError, isRedirect, type ActionFailure } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
-import { reportIncident } from '#lib/server/services/incidents.ts';
-import { submitCount } from '#lib/server/services/inventory.ts';
-import { withoutComments } from '#lib/test-html.ts';
-import { load } from './+page.server';
+import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
+import type { listCountSheet } from '#lib/server/services/inventory.ts';
+import { GET } from './[id]/+server';
+import { actions, load } from './+page.server';
 import Page from './+page.svelte';
-import { actions as newActions } from './nuevo/+page.server';
-import { load as loadNew } from './nuevo/+page.server';
-import NewPage from './nuevo/+page.svelte';
-import { load as loadCount } from './[id]/+page.server';
-import CountPage from './[id]/+page.svelte';
 
-let db: D1Database;
 let fixture: ReturnType<typeof createFixture>;
 let chair: number;
-let countId: number;
+let tablecloth: number;
+let glass: number;
 
 beforeEach(async () => {
 	fixture = createFixture();
 	useTestEnvironment({ DB: fixture.db });
-	({ db } = fixture);
-	chair = await fixture.product({
-		name: 'Silla Tiffany dorada',
-		rental_price: '1.000',
-		total_quantity: '800'
+	chair = await fixture.product({ name: 'Silla Tiffany dorada', total_quantity: '800' });
+	tablecloth = await fixture.product({
+		name: 'Mantel blanco',
+		category: 'LINENS',
+		total_quantity: '120'
 	});
-	const sent = await submitCount(
-		db,
-		{ items: [{ product_id: chair, counted_qty: 790 }] },
-		WAREHOUSE
-	);
-	countId = sent.ok ? sent.id : 0;
+	glass = await fixture.product({ name: 'Copa de vino', category: 'GLASSWARE' });
 });
 
 const cookies = { get: () => undefined, set: () => {}, delete: () => {} };
 
-function eventFor(path: string, user: Actor | null, extra: object = {}) {
+function eventFor(search: string, user: Actor | null, saved?: string) {
 	return {
-		cookies,
+		cookies: { ...cookies, get: () => saved },
 		locals: { user },
-		url: new URL(`http://localhost/inventario${path}`),
-		params: { id: String(countId) },
-		...extra
+		url: new URL(`http://localhost/inventario${search}`)
 	};
 }
 
-async function listOf(search = '', user: Actor = MANAGER): Promise<string> {
-	const data = await load(eventFor(search, user) as never);
+type Loaded = Awaited<ReturnType<typeof listCountSheet>>;
+
+function loaded(search: string, user: Actor | null): Promise<Loaded> {
+	return load(eventFor(search, user) as never) as Promise<Loaded>;
+}
+
+async function sheetOf(search = '', user: Actor = WAREHOUSE): Promise<string> {
+	const data = await loaded(search, user);
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
-test('every counting role sees the list: Fecha, Producto, Contado, Contado por and Estado', async () => {
-	for (const actor of [MANAGER, WAREHOUSE, DRIVER]) {
-		const html = await listOf('', actor);
-		expect(html).toMatch(/Fecha[\s\S]*Producto[\s\S]*Contado[\s\S]*Contado por[\s\S]*Estado/);
-		expect(html).not.toContain('Conteo #');
-		expect(html).not.toContain('Productos');
-		expect(html).toContain('Silla Tiffany dorada');
-		expect(html).toMatch(/>\d{1,2} [a-z]{3} \d{4}</);
-		expect(html).toMatch(/class="num[^"]*"[^>]*>\s*790\s*</);
-		expect(html).toContain('warehouse');
-		expect(html).toContain('Pendiente');
+test('every role opens the sheet: warehouse, driver, sales, manager and admin', async () => {
+	for (const actor of [WAREHOUSE, DRIVER, SALES, MANAGER, ADMIN]) {
+		const data = await loaded('', actor);
+		expect(data.products).toHaveLength(3);
 	}
 });
 
-test('only roles that can review link a row to its count', async () => {
-	for (const actor of [ADMIN, MANAGER]) {
-		const html = await listOf('', actor);
-		expect(html).toMatch(new RegExp(`href="/inventario/${countId}"[^>]*><b>Silla Tiffany dorada`));
-	}
-	for (const actor of [WAREHOUSE, DRIVER]) {
-		const html = await listOf('', actor);
-		expect(html).not.toContain(`href="/inventario/${countId}"`);
-		expect(html).not.toContain('row-link');
-		expect(html).toContain('Silla Tiffany dorada');
-	}
+test('a visitor with no login gets a 401', async () => {
+	const error = await loaded('', null).catch((caught: unknown) => caught);
+	expect(isHttpError(error, 401)).toBe(true);
 });
 
-test('Contado shows the corrected quantity when the reviewer set one', async () => {
-	await db
-		.prepare('update inventory_counts set inventory_items = ? where id = ?')
-		.bind(
-			JSON.stringify([
-				{
-					product_id: chair,
-					name: 'Silla Tiffany dorada',
-					system_qty: 800,
-					counted_qty: 790,
-					corrected_qty: 785
-				}
-			]),
-			countId
-		)
-		.run();
-	const html = await listOf();
-	expect(html).toMatch(/class="num[^"]*"[^>]*>\s*785\s*</);
-	expect(html).not.toMatch(/class="num[^"]*"[^>]*>\s*790\s*</);
-});
-
-test('a stale count reads «Desactualizado»', async () => {
-	await db.prepare('update products set total_quantity = 700 where id = ?').bind(chair).run();
-	expect(await listOf()).toContain('Desactualizado');
-});
-
-test('overlapping pending counts warn with one or several counts', async () => {
-	const send = (qty: number) =>
-		submitCount(db, { items: [{ product_id: chair, counted_qty: qty }] }, WAREHOUSE);
-	await send(791);
-	expect(await listOf()).toContain('⚠ Hay otro conteo pendiente de este producto');
-	await send(792);
-	const html = await listOf();
-	expect(html).toContain('⚠ Hay 2 conteos pendientes de este producto');
-});
-
-test('«Nuevo conteo» sits by the title and opens /inventario/nuevo', async () => {
-	const html = await listOf();
+test('the sheet has the six columns and no header action', async () => {
+	const html = await sheetOf();
 	expect(html).toMatch(
-		/<h1[\s\S]*Conteos[\s\S]*href="\/inventario\/nuevo"[^>]*>[\s\S]*Nuevo conteo/
+		/Producto[\s\S]*En sistema[\s\S]*Cantidad[\s\S]*Contó[\s\S]*Contado[\s\S]*Notas/
 	);
-	expect(html).not.toContain('screen__action');
+	expect(html).not.toContain('list-action');
+	expect(html).toContain('<h1');
+	expect(html).toContain('Conteos');
 });
 
-test('the filters are Desde, Hasta, text and Estado, and they narrow the list', async () => {
-	const html = await listOf();
-	for (const label of ['Desde', 'Hasta', 'Estado', 'Todos', 'Pendiente', 'Aprobado', 'Rechazado']) {
-		expect(html).toContain(label);
-	}
-	expect(html).toContain('Revertido');
-	expect(await listOf('?texto=zzz')).toContain('Ningún conteo coincide');
-	expect(await listOf('?estado=APPROVED')).toContain('Ningún conteo coincide');
-	expect(await listOf('?texto=tiffany')).toContain(`href="/inventario/${countId}"`);
+test('a product never counted shows a dash in every column', async () => {
+	const html = await sheetOf('?texto=silla');
+	expect(html.match(/—/g)).toHaveLength(4);
+	expect(html).toContain('>800<');
+	expect(html).not.toContain('Conteo pendiente');
+	expect(html).not.toContain('Conteo rechazado');
 });
 
-test('sales does not open the list', async () => {
-	const thrown = await Promise.resolve(load(eventFor('', SALES) as never)).catch(
-		(error: unknown) => error
-	);
-	expect(isHttpError(thrown, 403)).toBe(true);
+test('an approved count fills the columns with the counter, the date and the note', async () => {
+	await fixture.count(chair, { quantity: 790, note: 'Dos con el asiento flojo' });
+	const html = await sheetOf('?texto=silla');
+	expect(html).toContain('>790<');
+	expect(html).toContain('>warehouse<');
+	expect(html).toMatch(/\d+ \w+ \d{4}/);
+	expect(html).toContain('Dos con el asiento flojo');
+	expect(html).not.toContain('—');
 });
 
-test('/inventario/nuevo has no «Guardar y aprobar», and sending redirects to the list', async () => {
-	for (const actor of [MANAGER, WAREHOUSE]) {
-		const data = await loadNew(eventFor('/nuevo', actor) as never);
-		const html = withoutComments(render(NewPage, { props: { data, form: null } as never }).body);
-		expect(html).toContain('Enviar para aprobación');
-		expect(html).not.toContain('Guardar y aprobar');
-	}
-	const body = new FormData();
-	body.set('items', JSON.stringify([{ product_id: chair, counted_qty: 700 }]));
-	const request = new Request('http://localhost/inventario/nuevo?/enviar', {
-		method: 'POST',
-		body
+test('a pending count warns under the name and leaves the approved figures in place', async () => {
+	await fixture.count(chair, { quantity: 790 });
+	await fixture.count(chair, { quantity: 118, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf('?texto=silla');
+	expect(html).toMatch(/⚠ Conteo pendiente: 118 por\s+driver/);
+	expect(html).toContain('>790<');
+});
+
+test('a rejected latest count shows the tag under the name', async () => {
+	await fixture.count(tablecloth, { quantity: 90, status: 'REJECTED' });
+	const html = await sheetOf('?texto=mantel');
+	expect(html).toContain('✕ Conteo rechazado');
+});
+
+test('a row knows what a tap opens: none for someone else’s pending count, so it is inert', async () => {
+	await fixture.count(chair, { quantity: 790, status: 'PENDING', actor: DRIVER });
+	const others = await sheetOf('?texto=silla', WAREHOUSE);
+	expect(others).not.toContain('data-tap');
+	expect(others).not.toContain('row--tap');
+	expect(await sheetOf('?texto=silla', DRIVER)).toContain('data-tap="edit"');
+	expect(await sheetOf('?texto=silla', MANAGER)).toContain('data-tap="review"');
+	expect(await sheetOf('?texto=mantel', WAREHOUSE)).toContain('data-tap="count"');
+});
+
+test('rows are ordered by category, then name, as in the catalogue', async () => {
+	const html = await sheetOf();
+	const at = (name: string) => html.indexOf(name);
+	expect(at('Silla Tiffany dorada')).toBeLessThan(at('Mantel blanco'));
+	expect(at('Mantel blanco')).toBeLessThan(at('Copa de vino'));
+});
+
+test('one GET form with the labelled text and Categoría, as /productos', async () => {
+	const html = await sheetOf('?texto=silla&categoria=CHAIRS_TABLES');
+	expect(html.match(/<form/g)).toHaveLength(1);
+	expect(searchFormLayout(html)).toEqual({
+		rows: [['Nombre o variante', 'Categoría']],
+		endsWithSubmit: true
 	});
-	const thrown = await Promise.resolve(
-		newActions.enviar!(eventFor('/nuevo', MANAGER, { request }) as never)
-	).catch((error: unknown) => error);
-	expect(isRedirect(thrown)).toBe(true);
-	expect(thrown).toMatchObject({ status: 303, location: '/inventario' });
+	expect(html).toMatch(/name="texto"[^>]*value="silla"/);
+	expect(html).toMatch(/<option value="">Todas<\/option>/);
 });
 
-async function newPage(form: unknown = null): Promise<string> {
-	const data = await loadNew(eventFor('/nuevo', MANAGER) as never);
-	return withoutComments(render(NewPage, { props: { data, form } as never }).body);
+test('a search or category filters the rows', async () => {
+	expect(await sheetOf('?categoria=LINENS')).not.toContain('Silla Tiffany dorada');
+	expect(await sheetOf('?texto=copa')).toContain('Copa de vino');
+	expect(await sheetOf('?texto=copa')).not.toContain('Mantel blanco');
+});
+
+test('no match offers «Ver todos»', async () => {
+	const html = await sheetOf('?texto=zzz');
+	expect(html).toContain('Nada coincide con «zzz»');
+	expect(html).toMatch(/href="\/inventario\?limpiar"/);
+	expect(html).toContain('Ver todos');
+});
+
+test('with no active product, the sheet is empty', async () => {
+	for (const id of [chair, tablecloth, glass]) {
+		await fixture.editProduct(id, { active: 'off' });
+	}
+	const html = await sheetOf();
+	expect(html).toContain('Aún no hay productos');
+	expect(html).not.toContain('<table');
+});
+
+test('the filters are remembered: a saved search comes back as a redirect', async () => {
+	const error = await (
+		load(eventFor('', WAREHOUSE, 'texto=silla') as never) as Promise<Loaded>
+	).catch((caught: unknown) => caught);
+	expect(isRedirect(error)).toBe(true);
+	expect((error as { location: string }).location).toBe('/inventario?texto=silla');
+});
+
+function post(user: Actor | null, fields: Record<string, string>) {
+	return {
+		locals: { user },
+		request: { formData: async () => new URLSearchParams(fields) }
+	};
 }
 
-async function reportChairs(outcome: string, qty: number) {
-	const client = await fixture.contact({ full_name: 'Luz Marina Restrepo' });
-	const address = { address_1: 'Calle 10 # 43-12', address_2: null };
-	const order = await fixture.order({
-		client_id: client,
-		client_name: 'Luz Marina Restrepo',
-		event_date: '2026-08-15',
-		delivery_date: '2026-08-14',
-		pickup_date: '2026-08-16',
-		rental_days: 2,
-		delivery_attributes: { method: 'COMPANY_DELIVERY', time: '14:00', ...address },
-		pickup_attributes: { method: 'COMPANY_PICKUP', time: '08:00', ...address },
-		order_items: [{ product_id: chair, qty: 50, unit_price: 2500 }],
-		transport_cost: 0,
-		deposit_amount: 0,
-		status: 'DELIVERED'
+test('the popup endpoint returns the product’s read as JSON', async () => {
+	await fixture.count(chair, { quantity: 790 });
+	const response = await GET({
+		locals: { user: WAREHOUSE },
+		params: { id: String(chair) }
+	} as never);
+	expect(response.status).toBe(200);
+	expect(await response.json()).toMatchObject({
+		id: chair,
+		name: 'Silla Tiffany dorada',
+		stock: 790,
+		approved: { quantity: 790 },
+		allows: { count: null }
 	});
-	await reportIncident(
-		db,
-		{
-			order_id: order,
-			incident_description: 'No volvieron',
-			items: [{ product_id: chair, qty, outcome }]
-		},
-		DRIVER
+});
+
+test('the popup endpoint is a 404 for a missing or inactive product and a 401 without a login', async () => {
+	await fixture.editProduct(glass, { active: 'off' });
+	for (const id of [String(glass), '9999', 'abc', '1.5', '0', '-3', '']) {
+		const caught = await thrown(() =>
+			GET({ locals: { user: WAREHOUSE }, params: { id } } as never)
+		);
+		expect(isHttpError(caught, 404)).toBe(true);
+	}
+	const visitor = await thrown(() =>
+		GET({
+			locals: { user: null },
+			params: { id: String(chair) }
+		} as never)
 	);
-	return order;
-}
-
-test('/inventario/nuevo opens the names-only picker and has no search box or row yet', async () => {
-	const html = await newPage();
-	expect(html).toContain('Buscar producto para contar…');
-	expect(html).toContain('1 productos en el catálogo');
-	expect(html).not.toContain('Buscar otro producto');
-	expect(html).not.toContain('Contado');
+	expect(isHttpError(visitor, 401)).toBe(true);
 });
 
-test('«Sugeridos» is a read-only list: totals per outcome, zeros left out, orders sorted', async () => {
-	expect(await newPage()).toContain('No hay novedades');
-	const first = await reportChairs('LOST', 2);
-	const second = await reportChairs('RECOVERABLE', 1);
-	const html = await newPage();
-	expect(html).toContain('Productos con novedades recientes.');
-	expect(html).toContain(
-		`Silla Tiffany dorada (Perdido 2, Recuperable 1 · Pedidos #${first}, #${second})`
+test('the send action saves a count and answers with the product it touched', async () => {
+	const result = await actions.send(
+		post(DRIVER, { productId: String(chair), quantity: '790' }) as never
 	);
-	expect(html).not.toContain('Inservible');
-	expect(html).not.toMatch(/<li[^>]*>\s*<button/);
-});
-
-test('sending with no product shows «Elige el producto que contaste»', async () => {
-	const body = new FormData();
-	body.set('items', '[]');
-	const request = new Request('http://localhost/inventario/nuevo?/enviar', {
-		method: 'POST',
-		body
+	expect(result).toEqual({ saved: chair });
+	expect(
+		(await loaded('', WAREHOUSE)).products.find((row) => row.id === chair)?.pending
+	).toMatchObject({
+		quantity: 790,
+		counter: 'driver'
 	});
-	const result = await newActions.enviar!(eventFor('/nuevo', MANAGER, { request }) as never);
-	expect(result).toMatchObject({
-		status: 400,
-		data: { errors: { items: 'Elige el producto que contaste' } }
+});
+
+test('the send action maps a refusal to fail(400)', async () => {
+	const result = (await actions.send(
+		post(WAREHOUSE, { productId: String(chair), quantity: '' }) as never
+	)) as ActionFailure<{ errors: object }>;
+	expect(result.status).toBe(400);
+	expect(result.data.errors).toHaveProperty('quantity');
+	await fixture.count(chair, { quantity: 5, status: 'PENDING' });
+	const second = (await actions.send(
+		post(DRIVER, { productId: String(chair), quantity: '6' }) as never
+	)) as ActionFailure<{ message: string }>;
+	expect(second.status).toBe(400);
+	expect(second.data.message).toBe('Este producto ya tiene un conteo pendiente');
+});
+
+test('the edit action fixes one’s own count and refuses someone else’s with fail(400)', async () => {
+	await actions.send(post(WAREHOUSE, { productId: String(chair), quantity: '790' }) as never);
+	const { products } = await loaded('', WAREHOUSE);
+	const id = String(await pendingId(chair));
+	expect(products.find((row) => row.id === chair)?.tap).toBe('edit');
+	expect(
+		await actions.edit(
+			post(WAREHOUSE, {
+				id,
+				productId: String(chair),
+				quantity: '795',
+				note: 'Recontadas'
+			}) as never
+		)
+	).toEqual({ saved: chair });
+	const refused = (await actions.edit(
+		post(DRIVER, { id, productId: String(chair), quantity: '5' }) as never
+	)) as ActionFailure<{ message: string }>;
+	expect(refused.status).toBe(400);
+	expect(refused.data.message).toBe('Solo quien contó puede editar este conteo');
+});
+
+test('the approve and reject actions review a count and answer with its product', async () => {
+	await actions.send(post(WAREHOUSE, { productId: String(chair), quantity: '790' }) as never);
+	const id = String(await pendingId(chair));
+	expect(await actions.approve(post(MANAGER, { id, productId: String(chair) }) as never)).toEqual({
+		saved: chair
 	});
-	const html = await newPage((result as { data: unknown }).data);
-	expect(html).toContain('Elige el producto que contaste');
+	expect(
+		(await loaded('', WAREHOUSE)).products.find((row) => row.id === chair)?.approved
+	).toMatchObject({ quantity: 790 });
+	await actions.send(post(WAREHOUSE, { productId: String(chair), quantity: '5' }) as never);
+	const next = String(await pendingId(chair));
+	expect(
+		await actions.reject(post(ADMIN, { id: next, productId: String(chair), note: 'Mal' }) as never)
+	).toEqual({ saved: chair });
+	expect((await loaded('', WAREHOUSE)).products.find((row) => row.id === chair)?.isRejected).toBe(
+		true
+	);
 });
 
-async function detailOf(user: Actor): Promise<string> {
-	const data = await loadCount(eventFor('/' + countId, user) as never);
-	return withoutComments(render(CountPage, { props: { data, form: null } as never }).body);
-}
-
-test('a reviewer opens the count with its actions', async () => {
-	const html = await detailOf(MANAGER);
-	expect(html).toContain('Aprobar');
-	expect(html).toContain('Rechazar');
-	expect(html).toContain('Corregido');
-});
-
-test('Bodega and Conductor open the count read-only', async () => {
-	for (const actor of [WAREHOUSE, DRIVER]) {
-		const html = await detailOf(actor);
-		expect(html).toContain('Silla Tiffany dorada');
-		expect(html).not.toContain('Aprobar');
-		expect(html).not.toContain('Rechazar');
-		expect(html).not.toContain('Revertir');
+test('the approve and reject actions map a refusal to fail(400)', async () => {
+	await actions.send(post(WAREHOUSE, { productId: String(chair), quantity: '790' }) as never);
+	const id = String(await pendingId(chair));
+	await actions.approve(post(MANAGER, { id, productId: String(chair) }) as never);
+	for (const action of [actions.approve, actions.reject]) {
+		const result = (await action(
+			post(MANAGER, { id, productId: String(chair) }) as never
+		)) as ActionFailure<{ message: string }>;
+		expect(result.status).toBe(400);
+		expect(result.data.message).toBe('Este conteo ya fue revisado');
 	}
 });
 
-test('a missing count is a 404 and sales gets a 403', async () => {
-	const missing = await Promise.resolve(
-		loadCount(eventFor('/99', MANAGER, { params: { id: '99' } }) as never)
-	).catch((error: unknown) => error);
-	expect(isHttpError(missing, 404)).toBe(true);
-	const refused = await Promise.resolve(loadCount(eventFor('/1', SALES) as never)).catch(
-		(error: unknown) => error
-	);
-	expect(isHttpError(refused, 403)).toBe(true);
+test('the review actions are a 403 without inventoryReview and a 401 without a login', async () => {
+	for (const action of [actions.approve, actions.reject]) {
+		expect(
+			isHttpError(await thrown(() => action(post(WAREHOUSE, { id: '1' }) as never)), 403)
+		).toBe(true);
+		expect(isHttpError(await thrown(() => action(post(null, { id: '1' }) as never)), 401)).toBe(
+			true
+		);
+	}
 });
+
+test('the actions are a 401 without a login', async () => {
+	for (const action of [actions.send, actions.edit]) {
+		const caught = await thrown(() =>
+			action(post(null, { productId: String(chair), quantity: '1' }) as never)
+		);
+		expect(isHttpError(caught, 401)).toBe(true);
+	}
+});
+
+function pendingId(productId: number): number {
+	const row = fixture.database
+		.prepare("select id from product_counts where product_id = ? and status = 'PENDING'")
+		.get(productId);
+	return Number(row?.id);
+}
+
+async function thrown(run: () => unknown): Promise<unknown> {
+	try {
+		await run();
+	} catch (error) {
+		return error;
+	}
+	return undefined;
+}

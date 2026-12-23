@@ -17,7 +17,6 @@ import { logIn } from './auth';
 import { recordMovement, recordOffset } from './cash';
 import { createContact } from './contacts';
 import { reportIncident, reverseIncident, setResponsibleParty } from './incidents';
-import { submitCount } from './inventory';
 import { advanceOrder, cancelOrder, getAvailability, type OrderStatus } from './orders';
 import { annulPayment, openWeek } from './payroll';
 import { createProduct } from './products';
@@ -317,8 +316,7 @@ describe('getAuditLog', () => {
 			{ orders: [await fixture.order()], payment_terms: 'Contado' },
 			MANAGER
 		);
-		const items = [{ product_id: product.id, counted_qty: 120 }];
-		const count = await submitCount(db, { items }, WAREHOUSE);
+		const countId = await fixture.count(product.id, { quantity: 120 });
 		const jhon = await fixture.employee({ roles: ['DRIVER'], full_name: 'Jhon Fredy Ospina' });
 		await fixture.payment(orderId);
 		const punch = { work_date: '2026-11-20', punch: 'morningIn', hour: '7', minute: '0' };
@@ -326,7 +324,7 @@ describe('getAuditLog', () => {
 		await saveEmployeePunch(db, punched, MANAGER);
 		await updateHelp(db, { text: '## ¿Qué hago al llegar?' }, MANAGER);
 		await failedLogin('jperez');
-		if (!billed.ok || !count.ok) {
+		if (!billed.ok) {
 			throw new Error('seeding failed');
 		}
 
@@ -355,10 +353,7 @@ describe('getAuditLog', () => {
 			href: `/cuentas-de-cobro/${billed.id}`,
 			label: `CC Nº ${billed.id}`
 		});
-		expect(await linkOf('INVENTORY_COUNT', count.id)).toEqual({
-			href: `/inventario/${count.id}`,
-			label: String(count.id)
-		});
+		expect(await linkOf('PRODUCT_COUNT', countId)).toBeNull();
 		expect(await linkOf('EMPLOYEE', jhon.employeeId)).toEqual({
 			href: `/personal/${jhon.employeeId}`,
 			label: 'Jhon Fredy Ospina'
