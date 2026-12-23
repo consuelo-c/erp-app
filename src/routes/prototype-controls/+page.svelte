@@ -217,6 +217,19 @@
 		</a>
 	</section>
 
+	<section class="sheet">
+		<h2 class="title-section">Link options (yellow underline, more obvious)</h2>
+		{#each [['L1', 'Bold ink, 3px underline'], ['L2', 'Marker band'], ['L3', 'Underline + arrow'], ['L4', 'Sand text + underline']] as [key, name] (key)}
+			<p class="body link-option">
+				<span class="row-name">{key} · {name}</span>
+				Pagado con <a class={['link', `link--${key}`]} href="#pago">Pago del 12 dic</a>; el cliente
+				es
+				<a class={['link', `link--${key}`]} href="#cliente">Laura Restrepo</a>. Hover:
+				<a class={['link', `link--${key}`, 'is-hover']} href="#cliente">Laura Restrepo</a>
+			</p>
+		{/each}
+	</section>
+
 	<div class="context">
 		<section class="phone">
 			<p class="proto__tag">In context · /pagos (390px)</p>
@@ -1034,6 +1047,82 @@
 
 	.v-C .badge--confirmed {
 		border-left-color: var(--brand-yellow) !important;
+	}
+
+	/* ---------- link options ---------- */
+	.link-option {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 6px;
+		align-items: baseline;
+		padding: 10px 0;
+		border-bottom: 1px solid var(--border-default);
+	}
+
+	.link-option .row-name {
+		flex: 0 0 200px;
+	}
+
+	.proto .link--L1 {
+		font-weight: 600;
+		color: var(--brand-ink);
+		text-decoration: underline 3px var(--brand-yellow);
+		text-underline-offset: 3px;
+	}
+
+	.proto .link--L1:hover,
+	.proto .link--L1.is-hover {
+		text-decoration-color: var(--brand-ink);
+	}
+
+	.proto .link--L2 {
+		padding: 0 2px;
+		font-weight: 600;
+		color: var(--brand-ink);
+		text-decoration: none;
+		background: linear-gradient(transparent 62%, var(--brand-yellow) 62%);
+		border-radius: 2px;
+	}
+
+	.proto .link--L2:hover,
+	.proto .link--L2.is-hover {
+		background: var(--brand-yellow);
+	}
+
+	.proto .link--L3 {
+		font-weight: 600;
+		color: var(--brand-ink);
+		text-decoration: underline 2px var(--brand-yellow);
+		text-underline-offset: 3px;
+	}
+
+	.proto .link--L3::after {
+		display: inline-block;
+		margin-left: 3px;
+		content: '→';
+	}
+
+	.proto .link--L3:hover::after,
+	.proto .link--L3.is-hover::after {
+		transform: translateX(2px);
+	}
+
+	.proto .link--L3:hover,
+	.proto .link--L3.is-hover {
+		text-decoration-color: var(--brand-ink);
+	}
+
+	.proto .link--L4 {
+		font-weight: 600;
+		color: #7a5a2e;
+		text-decoration: underline 2px var(--brand-yellow);
+		text-underline-offset: 3px;
+	}
+
+	.proto .link--L4:hover,
+	.proto .link--L4.is-hover {
+		color: #5e4321;
+		text-decoration-color: #7a5a2e;
 	}
 
 	/* ---------- B2-B4: softer selected ---------- */
