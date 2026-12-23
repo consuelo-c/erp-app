@@ -1,7 +1,16 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
-import { countDetailsSchema, getUnitsOnRent, listCountSheet, queryAvailability } from './inventory';
+import {
+	countDetailsSchema,
+	editCount,
+	getCountSheetProduct,
+	getUnitsOnRent,
+	listCountSheet,
+	queryAvailability,
+	submitCount
+} from './inventory';
+import { reportIncident, reverseIncident } from './incidents';
 import { createExtension, type OrderStatus } from './orders';
 import { adjustStock } from './stock';
 
@@ -217,4 +226,300 @@ test('two stock changes read before either is written both apply', async () => {
 	const fromCount = await adjustStock(db, MANAGER, { productId: CHAIR, delta: -3 });
 	await db.batch([...fromIncident, ...fromCount]);
 	expect(stock(CHAIR)).toBe(793);
+});
+
+function productEvents(entityType: string, action: string) {
+	return database
+		.prepare(
+			'select entity_id, actor_username, before, after from events where entity_type = ? and action = ? order by id'
+		)
+		.all(entityType, action)
+		.map((event) => ({
+			entityId: Number(event.entity_id),
+			actor: String(event.actor_username),
+			before: null === event.before ? null : JSON.parse(String(event.before)),
+			after: JSON.parse(String(event.after))
+		}));
+}
+
+function countRow(id: number) {
+	const row = database
+		.prepare('select status, details, created_by from product_counts where id = ?')
+		.get(id);
+	return {
+		status: String(row?.status),
+		created_by: String(row?.created_by),
+		details: countDetailsSchema.parse(JSON.parse(String(row?.details)))
+	};
+}
+
+async function popup(product = CHAIR, actor = WAREHOUSE) {
+	return getCountSheetProduct(db, { productId: product }, actor);
+}
+
+async function reportOn(order: number, items: { qty: number; outcome: string }[]) {
+	const input = {
+		order_id: String(order),
+		incident_description: 'Llegaron mojadas',
+		items: items.map((item) => ({ product_id: CHAIR, ...item }))
+	};
+	const result = await reportIncident(db, input, WAREHOUSE);
+	if (!result.ok) {
+		throw new Error(result.message);
+	}
+	return result.id;
+}
+
+test('the popup read: stock, last count, units on rent and the pending count', async () => {
+	await fixture.count(CHAIR, { quantity: 790, note: 'Dos flojas', actor: SALES });
+	await rentChairs(120, 'DELIVERED');
+	await fixture.count(CHAIR, { quantity: 118, status: 'PENDING', actor: DRIVER });
+	const read = await popup(CHAIR, WAREHOUSE);
+	expect(read).toMatchObject({
+		id: CHAIR,
+		name: 'Silla Tiffany dorada',
+		stock: 790,
+		onRent: 120,
+		approved: { quantity: 790, counter: 'sales', note: 'Dos flojas', sentAt: expect.any(Number) },
+		pending: {
+			id: expect.any(Number),
+			quantity: 118,
+			counter: 'driver',
+			isOwn: false,
+			note: null,
+			sentAt: expect.any(Number)
+		},
+		novedades: { lost: 0, unrecoverable: 0, recoverable: 0 }
+	});
+	expect(read?.pending?.snapshot).toMatchObject({ stock: 790 });
+});
+
+test('the popup read is null for a missing or inactive product', async () => {
+	expect(await popup(TABLECLOTH)).toBeNull();
+	expect(await popup(9999)).toBeNull();
+});
+
+test('the popup shows a product never counted with no approved, pending or history', async () => {
+	expect(await popup()).toMatchObject({ approved: null, pending: null, history: [], onRent: 0 });
+});
+
+test('novedades count active incident items reported after the latest approved count', async () => {
+	const order = await rentChairs(100, 'DELIVERED');
+	await reportOn(order, [{ qty: 4, outcome: 'LOST' }]);
+	await fixture.count(CHAIR, { quantity: 700 });
+	await reportOn(order, [
+		{ qty: 3, outcome: 'LOST' },
+		{ qty: 2, outcome: 'UNRECOVERABLE' },
+		{ qty: 5, outcome: 'RECOVERABLE' }
+	]);
+	const reversed = await reportOn(order, [{ qty: 7, outcome: 'LOST' }]);
+	await reverseIncident(db, { id: String(reversed), reason: 'Aparecieron' }, MANAGER);
+	expect((await popup())?.novedades).toEqual({ lost: 3, unrecoverable: 2, recoverable: 5 });
+	await fixture.count(CHAIR, { quantity: 690 });
+	expect((await popup())?.novedades).toEqual({ lost: 0, unrecoverable: 0, recoverable: 0 });
+});
+
+test('the history is the last 5 counts, newest first, with the rejection reason', async () => {
+	for (const quantity of [1, 2, 3, 4]) {
+		await fixture.count(CHAIR, { quantity });
+	}
+	await fixture.count(CHAIR, {
+		quantity: 5,
+		status: 'REJECTED',
+		rejection_note: 'Faltó bodega 2',
+		actor: SALES
+	});
+	await fixture.count(CHAIR, { quantity: 6, status: 'PENDING' });
+	const { history } = (await popup())!;
+	expect(history.map((count) => count.quantity)).toEqual([6, 5, 4, 3, 2]);
+	expect(history[0]).toMatchObject({
+		status: 'PENDING',
+		counter: 'warehouse',
+		rejectionNote: null
+	});
+	expect(history[1]).toMatchObject({
+		status: 'REJECTED',
+		counter: 'sales',
+		rejectionNote: 'Faltó bodega 2'
+	});
+});
+
+test('allows: count while nothing is pending, edit on one’s own pending, review for managers', async () => {
+	expect((await popup())?.allows).toEqual({
+		count: null,
+		edit: expect.any(String),
+		approve: 'Tu rol no permite hacerlo',
+		reject: 'Tu rol no permite hacerlo'
+	});
+	await fixture.count(CHAIR, { quantity: 5, status: 'PENDING', actor: WAREHOUSE });
+	expect((await popup(CHAIR, WAREHOUSE))?.allows).toMatchObject({
+		count: expect.any(String),
+		edit: null
+	});
+	expect((await popup(CHAIR, DRIVER))?.allows).toMatchObject({
+		count: expect.any(String),
+		edit: 'Solo quien contó puede editar este conteo'
+	});
+	expect((await popup(CHAIR, MANAGER))?.allows).toMatchObject({
+		approve: null,
+		reject: null,
+		edit: expect.any(String)
+	});
+	const own = await fixture.product({ name: 'Mantel', category: 'LINENS' });
+	await fixture.count(own, { quantity: 5, status: 'PENDING', actor: MANAGER });
+	expect((await popup(own, MANAGER))?.allows).toMatchObject({
+		edit: null,
+		approve: null,
+		reject: null
+	});
+});
+
+test('the popup read is a 401 or 403 without access', async () => {
+	await expect(getCountSheetProduct(db, { productId: CHAIR }, null)).rejects.toMatchObject({
+		status: 401
+	});
+	await expect(
+		getCountSheetProduct(db, { productId: CHAIR }, actorWith('GUEST' as never))
+	).rejects.toMatchObject({ status: 403 });
+});
+
+test('units on rent can be read for one product', async () => {
+	await rentChairs(100, 'DELIVERED');
+	expect(await getUnitsOnRent(db, WAREHOUSE, CHAIR)).toEqual({ [CHAIR]: 100 });
+	expect(await getUnitsOnRent(db, WAREHOUSE, 9999)).toEqual({});
+});
+
+test('sending stores the counter, the snapshot and a CREATED event', async () => {
+	const order = await rentChairs(100, 'DELIVERED');
+	await reportOn(order, [
+		{ qty: 4, outcome: 'LOST' },
+		{ qty: 2, outcome: 'RECOVERABLE' }
+	]);
+	const result = await submitCount(
+		db,
+		{ productId: String(CHAIR), quantity: ' 790 ', note: ' Dos flojas ' },
+		SALES
+	);
+	if (!result.ok) {
+		throw new Error(result.message);
+	}
+	expect(countRow(result.id)).toEqual({
+		status: 'PENDING',
+		created_by: 'sales',
+		details: {
+			quantity: 790,
+			note: 'Dos flojas',
+			counter_name: 'sales',
+			snapshot: { stock: 796, on_rent: 100, lost: 4, unrecoverable: 0, recoverable: 2 }
+		}
+	});
+	expect(productEvents('PRODUCT_COUNT', 'CREATED')).toHaveLength(1);
+	expect((await popup())?.pending).toMatchObject({
+		id: result.id,
+		quantity: 790,
+		note: 'Dos flojas'
+	});
+});
+
+test('the counter’s name is their employee’s name when the login has one', async () => {
+	const actor = await fixture.employee({ full_name: 'Marlon Giraldo', roles: ['WAREHOUSE'] });
+	const result = await submitCount(db, { productId: CHAIR, quantity: 5 }, actor);
+	expect(result.ok && countRow(result.id).details.counter_name).toBe('Marlon Giraldo');
+});
+
+test('sending refuses a bad quantity on the quantity field and a missing product', async () => {
+	for (const quantity of ['', 'abc', -1, 1.5, '2.5', undefined]) {
+		const result = await submitCount(db, { productId: CHAIR, quantity }, WAREHOUSE);
+		expect(result).toMatchObject({ ok: false, errors: { quantity: expect.any(String) } });
+	}
+	expect(await submitCount(db, { productId: CHAIR, quantity: 0 }, WAREHOUSE)).toMatchObject({
+		ok: true
+	});
+	for (const productId of [TABLECLOTH, 9999]) {
+		expect(await submitCount(db, { productId, quantity: 3 }, WAREHOUSE)).toMatchObject({
+			ok: false
+		});
+	}
+});
+
+test('sending refuses a product that already has a pending count, and allows one after a review', async () => {
+	await fixture.count(CHAIR, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	const refused = await submitCount(db, { productId: CHAIR, quantity: 6 }, WAREHOUSE);
+	expect(refused).toMatchObject({
+		ok: false,
+		message: 'Este producto ya tiene un conteo pendiente'
+	});
+	database.prepare("update product_counts set status = 'REJECTED'").run();
+	expect(await submitCount(db, { productId: CHAIR, quantity: 6 }, WAREHOUSE)).toMatchObject({
+		ok: true
+	});
+	database.prepare("update product_counts set status = 'APPROVED'").run();
+	expect(await submitCount(db, { productId: CHAIR, quantity: 7 }, WAREHOUSE)).toMatchObject({
+		ok: true
+	});
+});
+
+test('a count that loses the race to the unique index gets the same refusal, not an error', async () => {
+	await fixture.count(CHAIR, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	const blind = new Proxy(db, {
+		get: (target, key) =>
+			'prepare' === key
+				? (sql: string) =>
+						sql.includes('as found')
+							? { bind: () => ({ first: async () => null }) }
+							: target.prepare(sql)
+				: Reflect.get(target, key).bind(target)
+	});
+	expect(await submitCount(blind, { productId: CHAIR, quantity: 6 }, WAREHOUSE)).toMatchObject({
+		ok: false,
+		message: 'Este producto ya tiene un conteo pendiente'
+	});
+});
+
+test('sending is a 403 for a login without inventoryCount', async () => {
+	await expect(
+		submitCount(db, { productId: CHAIR, quantity: 5 }, actorWith('GUEST' as never))
+	).rejects.toMatchObject({ status: 403 });
+	await expect(
+		editCount(db, { id: 1, quantity: 5 }, actorWith('GUEST' as never))
+	).rejects.toMatchObject({ status: 403 });
+});
+
+test('editing changes one’s own pending count, retakes the snapshot and keeps the old values', async () => {
+	const sent = await submitCount(
+		db,
+		{ productId: CHAIR, quantity: 790, note: 'Dos flojas' },
+		WAREHOUSE
+	);
+	const id = sent.ok ? sent.id : 0;
+	await rentChairs(50, 'DELIVERED');
+	expect(await editCount(db, { id, quantity: '795', note: ' ' }, WAREHOUSE)).toEqual({ ok: true });
+	const { details } = countRow(id);
+	expect(details).toMatchObject({
+		quantity: 795,
+		counter_name: 'warehouse',
+		snapshot: { on_rent: 50 }
+	});
+	expect(details.note).toBeUndefined();
+	const [event] = productEvents('PRODUCT_COUNT', 'EDITED');
+	expect(event.entityId).toBe(id);
+	expect(event.before).toMatchObject({ 'details.quantity': 790, 'details.note': 'Dos flojas' });
+	expect(event.after).toMatchObject({ 'details.quantity': 795, 'details.note': null });
+});
+
+test('editing refuses someone else’s count, a reviewed one and a bad quantity', async () => {
+	const sent = await submitCount(db, { productId: CHAIR, quantity: 790 }, WAREHOUSE);
+	const id = sent.ok ? sent.id : 0;
+	expect(await editCount(db, { id, quantity: 5 }, MANAGER)).toMatchObject({
+		ok: false,
+		message: 'Solo quien contó puede editar este conteo'
+	});
+	expect(await editCount(db, { id, quantity: -2 }, WAREHOUSE)).toMatchObject({
+		ok: false,
+		errors: { quantity: expect.any(String) }
+	});
+	database.prepare("update product_counts set status = 'APPROVED'").run();
+	expect(await editCount(db, { id, quantity: 5 }, WAREHOUSE)).toMatchObject({ ok: false });
+	expect(await editCount(db, { id: 9999, quantity: 5 }, WAREHOUSE)).toMatchObject({ ok: false });
+	expect(countRow(id).details.quantity).toBe(790);
 });

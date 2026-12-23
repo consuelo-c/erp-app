@@ -1,9 +1,11 @@
+import { fail } from '@sveltejs/kit';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { rememberFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
-import { listCountSheet } from '#lib/server/services/inventory.ts';
-import type { PageServerLoad } from './$types';
+import type { Refusal, SaveResult } from '#lib/server/result.ts';
+import { editCount, listCountSheet, submitCount } from '#lib/server/services/inventory.ts';
+import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.inventoryCount);
@@ -13,4 +15,34 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		category: url.searchParams.get('categoria') ?? undefined
 	};
 	return listCountSheet(getDb(), input, locals.user);
+};
+
+function saved(result: SaveResult, productId: unknown) {
+	if (!result.ok) {
+		return fail(400, { message: (result as Refusal).message, errors: (result as Refusal).errors });
+	}
+	return { saved: Number(productId) };
+}
+
+export const actions: Actions = {
+	send: async ({ locals, request }) => {
+		requireRole(locals.user, POLICIES.inventoryCount);
+		const form = await request.formData();
+		const input = {
+			productId: form.get('productId'),
+			quantity: form.get('quantity'),
+			note: form.get('note')
+		};
+		return saved(await submitCount(getDb(), input, locals.user), input.productId);
+	},
+	edit: async ({ locals, request }) => {
+		requireRole(locals.user, POLICIES.inventoryCount);
+		const form = await request.formData();
+		const input = {
+			id: form.get('id'),
+			quantity: form.get('quantity'),
+			note: form.get('note')
+		};
+		return saved(await editCount(getDb(), input, locals.user), form.get('productId'));
+	}
 };

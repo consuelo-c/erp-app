@@ -1,4 +1,4 @@
-import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { isHttpError, isRedirect, type ActionFailure } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
@@ -6,7 +6,8 @@ import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/se
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import type { listCountSheet } from '#lib/server/services/inventory.ts';
-import { load } from './+page.server';
+import { GET } from './[id]/+server';
+import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
 let fixture: ReturnType<typeof createFixture>;
@@ -155,3 +156,117 @@ test('the filters are remembered: a saved search comes back as a redirect', asyn
 	expect(isRedirect(error)).toBe(true);
 	expect((error as { location: string }).location).toBe('/inventario?texto=silla');
 });
+
+function post(user: Actor | null, fields: Record<string, string>) {
+	return {
+		locals: { user },
+		request: { formData: async () => new URLSearchParams(fields) }
+	};
+}
+
+test('the popup endpoint returns the product’s read as JSON', async () => {
+	await fixture.count(chair, { quantity: 790 });
+	const response = await GET({
+		locals: { user: WAREHOUSE },
+		params: { id: String(chair) }
+	} as never);
+	expect(response.status).toBe(200);
+	expect(await response.json()).toMatchObject({
+		id: chair,
+		name: 'Silla Tiffany dorada',
+		stock: 790,
+		approved: { quantity: 790 },
+		allows: { count: null }
+	});
+});
+
+test('the popup endpoint is a 404 for a missing or inactive product and a 401 without a login', async () => {
+	await fixture.editProduct(glass, { active: 'off' });
+	for (const id of [String(glass), '9999', 'abc']) {
+		const caught = await thrown(() =>
+			GET({ locals: { user: WAREHOUSE }, params: { id } } as never)
+		);
+		expect(isHttpError(caught, 404)).toBe(true);
+	}
+	const visitor = await thrown(() =>
+		GET({
+			locals: { user: null },
+			params: { id: String(chair) }
+		} as never)
+	);
+	expect(isHttpError(visitor, 401)).toBe(true);
+});
+
+test('the send action saves a count and answers with the product it touched', async () => {
+	const result = await actions.send(
+		post(DRIVER, { productId: String(chair), quantity: '790' }) as never
+	);
+	expect(result).toEqual({ saved: chair });
+	expect(
+		(await loaded('', WAREHOUSE)).products.find((row) => row.id === chair)?.pending
+	).toMatchObject({
+		quantity: 790,
+		counter: 'driver'
+	});
+});
+
+test('the send action maps a refusal to fail(400)', async () => {
+	const result = (await actions.send(
+		post(WAREHOUSE, { productId: String(chair), quantity: '' }) as never
+	)) as ActionFailure<{ errors: object }>;
+	expect(result.status).toBe(400);
+	expect(result.data.errors).toHaveProperty('quantity');
+	await fixture.count(chair, { quantity: 5, status: 'PENDING' });
+	const second = (await actions.send(
+		post(DRIVER, { productId: String(chair), quantity: '6' }) as never
+	)) as ActionFailure<{ message: string }>;
+	expect(second.status).toBe(400);
+	expect(second.data.message).toBe('Este producto ya tiene un conteo pendiente');
+});
+
+test('the edit action fixes one’s own count and refuses someone else’s with fail(400)', async () => {
+	await actions.send(post(WAREHOUSE, { productId: String(chair), quantity: '790' }) as never);
+	const { products } = await loaded('', WAREHOUSE);
+	const id = String(await pendingId(chair));
+	expect(products.find((row) => row.id === chair)?.tap).toBe('edit');
+	expect(
+		await actions.edit(
+			post(WAREHOUSE, {
+				id,
+				productId: String(chair),
+				quantity: '795',
+				note: 'Recontadas'
+			}) as never
+		)
+	).toEqual({ saved: chair });
+	const refused = (await actions.edit(
+		post(DRIVER, { id, productId: String(chair), quantity: '5' }) as never
+	)) as ActionFailure<{ message: string }>;
+	expect(refused.status).toBe(400);
+	expect(refused.data.message).toBe('Solo quien contó puede editar este conteo');
+});
+
+test('the actions are a 401 without a login', async () => {
+	for (const action of [actions.send, actions.edit]) {
+		const caught = await thrown(() =>
+			action(post(null, { productId: String(chair), quantity: '1' }) as never)
+		);
+		expect(isHttpError(caught, 401)).toBe(true);
+	}
+});
+
+function pendingId(productId: number): number {
+	const row = fixture.database
+		.prepare("select id from product_counts where product_id = ? and status = 'PENDING'")
+		.get(productId);
+	return Number(row?.id);
+}
+
+async function thrown(run: () => unknown): Promise<unknown> {
+	try {
+		await run();
+	} catch (error) {
+		return error;
+	}
+	return undefined;
+}

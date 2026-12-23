@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { SubmitFunction } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
@@ -11,6 +13,8 @@
 	import { formatInstantDate } from '#lib/datetime.ts';
 	import { formatInteger } from '#lib/format.ts';
 	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
+	import type { CountSheetProduct } from '#lib/server/services/inventory.ts';
+	import CountPopup from './CountPopup.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -20,6 +24,42 @@
 	const filters = $derived(data.filters);
 	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
 	const isEmpty = $derived(!isFiltered && 0 === products.length);
+
+	let selected = $state<CountSheetProduct | null>(null);
+	let isOpen = $state(false);
+	let refused = $state<{ message?: string; errors?: Record<string, string> } | null>(null);
+	let flashed = $state<number | null>(null);
+
+	async function openCount(productId: number) {
+		const response = await fetch(resolve('/(app)/inventario/[id]', { id: String(productId) }));
+		if (!response.ok) {
+			await invalidateAll();
+			return;
+		}
+		refused = null;
+		selected = await response.json();
+		isOpen = true;
+	}
+
+	function isCountable(tap: string): boolean {
+		return 'count' === tap || 'edit' === tap;
+	}
+
+	const sendCount: SubmitFunction = () => {
+		return async ({ result, update }) => {
+			if ('failure' === result.type) {
+				refused = result.data ?? null;
+				await invalidateAll();
+				return;
+			}
+			await update({ reset: false });
+			if ('success' === result.type) {
+				isOpen = false;
+				flashed = Number(result.data?.saved);
+				setTimeout(() => (flashed = null), 1600);
+			}
+		};
+	};
 
 	const noneText = $derived.by(() => {
 		const { search, category } = filters;
@@ -87,8 +127,18 @@
 							{@const category = CATEGORY_LABELS[product.category]}
 							{@const count = product.approved}
 							<tr
-								class={['row', 'none' !== product.tap && 'row--tap']}
+								class={[
+									'row',
+									'none' !== product.tap && 'row--tap',
+									flashed === product.id && 'row--flash'
+								]}
 								data-tap={'none' === product.tap ? undefined : product.tap}
+								tabindex={isCountable(product.tap) ? 0 : undefined}
+								role={isCountable(product.tap) ? 'button' : undefined}
+								onclick={isCountable(product.tap) ? () => openCount(product.id) : undefined}
+								onkeydown={isCountable(product.tap)
+									? (event) => 'Enter' === event.key && openCount(product.id)
+									: undefined}
 							>
 								<td class="sticky">
 									<span class="name">
@@ -123,6 +173,12 @@
 		{/if}
 	{/if}
 </Screen>
+
+{#if selected}
+	{#key selected}
+		<CountPopup product={selected} bind:open={isOpen} {refused} onsubmit={sendCount} />
+	{/key}
+{/if}
 
 <style>
 	p {
@@ -227,6 +283,16 @@
 
 	.row--tap {
 		cursor: pointer;
+	}
+
+	.row--flash td {
+		animation: flash 1.6s ease-out;
+	}
+
+	@keyframes flash {
+		from {
+			background: var(--warning-bg);
+		}
 	}
 
 	.visually-hidden {
