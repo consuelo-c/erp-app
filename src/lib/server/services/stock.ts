@@ -48,7 +48,7 @@ export async function setStock(
 		productId,
 		quantity,
 		reason
-	}: { productId: number; quantity: number; reason: typeof STOCK_FIXED | typeof STOCK_UNFIXED }
+	}: { productId: number; quantity: number; reason: typeof STOCK_FIXED }
 ): Promise<D1PreparedStatement[]> {
 	const current = await readQuantity(db, productId);
 	if (null === current) {
@@ -67,21 +67,16 @@ export async function setStock(
 }
 
 export type StockQuestion = { id: number; productIds: number[]; eventId: number };
-type Kind = 'ANY' | 'FIXED';
 
 async function firstMoved(
 	db: D1Database,
-	questions: StockQuestion[],
-	kind: Kind
+	questions: StockQuestion[]
 ): Promise<Map<number, number>> {
 	const asked = questions.filter((question) => 0 < question.productIds.length);
 	if (0 === asked.length) {
 		return new Map();
 	}
-	const counted =
-		'ANY' === kind
-			? 'count(*)'
-			: `sum(case events.reason when '${STOCK_FIXED}' then 1 when '${STOCK_UNFIXED}' then -1 else 0 end)`;
+	const counted = `sum(case events.reason when '${STOCK_FIXED}' then 1 when '${STOCK_UNFIXED}' then -1 else 0 end)`;
 	const { results } = await db
 		.prepare(
 			`select question.id, (select product.value from json_each(question.product_ids) as product
@@ -98,16 +93,9 @@ async function firstMoved(
 	);
 }
 
-export function hasStockMovedSince(
-	db: D1Database,
-	questions: StockQuestion[]
-): Promise<Map<number, number>> {
-	return firstMoved(db, questions, 'ANY');
-}
-
 export function hasStockBeenFixedSince(
 	db: D1Database,
 	questions: StockQuestion[]
 ): Promise<Map<number, number>> {
-	return firstMoved(db, questions, 'FIXED');
+	return firstMoved(db, questions);
 }

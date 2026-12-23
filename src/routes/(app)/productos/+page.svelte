@@ -16,7 +16,7 @@
 	import { formatCivilDate, getInstantDate } from '#lib/datetime.ts';
 	import { formatInteger, formatPesos } from '#lib/format.ts';
 	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
-	import { catalogName, sortCatalog } from './catalog';
+	import { catalogName, sortCatalog } from '#lib/catalog.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

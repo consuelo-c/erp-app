@@ -4,11 +4,12 @@ import { readTripTimeKind } from '#lib/franja.ts';
 import { nextOperationalStatus, type OperationalStatus } from '#lib/orders.ts';
 import type { Role } from '#lib/roles.ts';
 import type { Actor } from '../actor';
+import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
 import type { SaveResult } from '../result';
 import { recordLinkedMovement, type CashConcept } from '../services/cash';
 import { createContact, getContact, updateContact } from '../services/contacts';
 import { createEmployee } from '../services/employees';
-import { submitCount } from '../services/inventory';
+import { countDetailsSchema, type ProductCountStatus } from '../services/inventory';
 import { createLogin, getLogin } from '../services/logins';
 import {
 	advanceOrder,
@@ -18,6 +19,7 @@ import {
 	rescheduleTrips,
 	type OrderStatus
 } from '../services/orders';
+import { setStock, STOCK_FIXED } from '../services/stock';
 import { recordPayment } from '../services/payments';
 import { payRun, saveDraft } from '../services/payroll';
 import { createProduct, getProduct, updateProduct } from '../services/products';
@@ -365,34 +367,93 @@ async function employee(context: Context, fields: EmployeeFields): Promise<Actor
 	};
 }
 
-async function legacyCount(
-	{ db, database }: ReturnType<typeof createMemoryD1>,
-	counted: [number, number][]
-): Promise<number> {
-	const [[firstProduct, firstQty]] = counted;
-	const result = await submitCount(
-		db,
-		{ items: [{ product_id: firstProduct, counted_qty: firstQty }] },
-		WAREHOUSE
-	);
-	if (!result.ok) {
-		throw new Error(`legacyCount(): ${result.message}`);
-	}
-	const items = counted.map(([product, qty]) => {
-		const row = database
-			.prepare('select name, total_quantity from products where id = ?')
-			.get(product);
-		return {
-			product_id: product,
-			name: String(row?.name),
-			system_qty: Number(row?.total_quantity),
-			counted_qty: qty
-		};
+type CountFields = {
+	quantity: number;
+	status?: ProductCountStatus;
+	actor?: Actor;
+	reviewer?: Actor;
+	note?: string;
+	rejection_note?: string;
+};
+
+async function sentCount(
+	{ db }: Context,
+	productId: number,
+	fields: CountFields
+): Promise<{ id: number; details: string }> {
+	const actor = fields.actor ?? WAREHOUSE;
+	const stock = await db
+		.prepare('select total_quantity from products where id = ?')
+		.bind(productId)
+		.first<{ total_quantity: number }>();
+	const snapshot = {
+		stock: stock?.total_quantity ?? 0,
+		on_rent: 0,
+		lost: 0,
+		unrecoverable: 0,
+		recoverable: 0
+	};
+	const details = countDetailsSchema.parse({
+		quantity: fields.quantity,
+		note: fields.note,
+		counter_name: actor.username,
+		snapshot
 	});
-	database
-		.prepare('update inventory_counts set inventory_items = ? where id = ?')
-		.run(JSON.stringify(items), result.id);
-	return result.id;
+	const values = { product_id: productId, status: 'PENDING', details: JSON.stringify(details) };
+	const write = { table: 'product_counts', entityType: 'PRODUCT_COUNT', actor, values };
+	const [inserted] = await db.batch(auditedInsert(db, write));
+	return { id: inserted.meta.last_row_id, details: values.details };
+}
+
+function reviewStatements(
+	{ db }: Context,
+	sent: { id: number; details: string },
+	review: { status: 'APPROVED' | 'REJECTED'; reviewer: Actor; details: string }
+): D1PreparedStatement[] {
+	const { status, reviewer, details } = review;
+	return auditedUpdate(db, {
+		table: 'product_counts',
+		entityType: 'PRODUCT_COUNT',
+		actor: reviewer,
+		id: sent.id,
+		action: status,
+		current: { status: 'PENDING', reviewed_by: null, reviewed_at: null, details: sent.details },
+		changes: { status, reviewed_by: reviewer.username, reviewed_at: nowInSeconds(), details }
+	});
+}
+
+async function reviewedCount(
+	context: Context,
+	sent: { id: number; productId: number; details: string },
+	fields: CountFields & { status: 'APPROVED' | 'REJECTED' }
+): Promise<void> {
+	const { status, reviewer = MANAGER } = fields;
+	const reviewed = countDetailsSchema.parse({
+		...JSON.parse(sent.details),
+		reviewer_name: reviewer.username,
+		rejection_note: fields.rejection_note
+	});
+	const details = JSON.stringify(reviewed);
+	const statements = reviewStatements(context, sent, { status, reviewer, details });
+	const { productId, quantity } = { ...sent, ...fields };
+	const stock =
+		'APPROVED' === status
+			? await setStock(context.db, reviewer, { productId, quantity, reason: STOCK_FIXED })
+			: [];
+	await context.db.batch([...statements, ...stock]);
+}
+
+async function productCount(
+	context: Context,
+	productId: number,
+	fields: CountFields
+): Promise<number> {
+	const sent = await sentCount(context, productId, fields);
+	const { status = 'APPROVED' } = fields;
+	if ('PENDING' !== status) {
+		await reviewedCount(context, { ...sent, productId }, { ...fields, status });
+	}
+	return sent.id;
 }
 
 export function createFixture({ catalog = false }: { catalog?: boolean } = {}) {
@@ -421,7 +482,7 @@ export function createFixture({ catalog = false }: { catalog?: boolean } = {}) {
 			paymentAs(context, { orderId, actor }, fields),
 		receivable: (orderIds: number[], fields?: Fields) => receivable(context, orderIds, fields),
 		employee: (fields: EmployeeFields) => employee(context, fields),
-		legacyCount: (counted: [number, number][]) => legacyCount({ db, database }, counted)
+		count: (productId: number, fields: CountFields) => productCount(context, productId, fields)
 	};
 }
 

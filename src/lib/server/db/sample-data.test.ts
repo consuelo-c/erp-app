@@ -14,7 +14,7 @@ import { getCashStatement, listHandovers, listHoldingPeople } from '../services/
 import { SETTINGS } from '#lib/settings.ts';
 import { checkDigitOf, contactAttributesSchema, isAutoDocument } from '../services/contacts';
 import { employeeAttributesSchema } from '../services/employees';
-import { inventoryItemsSchema, listCounts } from '../services/inventory';
+import { countDetailsSchema, listCountSheet } from '../services/inventory';
 import {
 	deliveryAttributesSchema,
 	orderAttributesSchema,
@@ -227,6 +227,7 @@ test('loads a login per role, each on its employee, with no password', async () 
 	}
 });
 
+// A count is created by the login that counted it, so a row can be «own» on the sheet.
 test('every row is created by system and writes no events', () => {
 	const tables = [
 		'products',
@@ -235,7 +236,6 @@ test('every row is created by system and writes no events', () => {
 		'users',
 		'timesheets',
 		'orders',
-		'inventory_counts',
 		'cash_movements',
 		'quotes',
 		'receivables',
@@ -437,24 +437,28 @@ function openSeededD1() {
 	return db;
 }
 
-test('loads two pending counts sharing a product, one stale, and a rejected one', async () => {
-	for (const count of readAll('inventory_counts')) {
-		expect(inventoryItemsSchema.safeParse(JSON.parse(String(count.inventory_items))).success).toBe(
-			true
-		);
+test('loads counts in every state, each details parsed by the service schema', async () => {
+	const counts = readAll('product_counts');
+	for (const count of counts) {
+		expect(countDetailsSchema.safeParse(JSON.parse(String(count.details))).success).toBe(true);
 	}
-	const { counts } = await listCounts(openSeededD1(), {}, MANAGER);
-	expect(
-		counts.map(({ id, status, isStale, overlapIds }) => [id, status, isStale, overlapIds])
-	).toEqual([
-		[2, 'PENDING_APPROVAL', true, [1]],
-		[1, 'PENDING_APPROVAL', false, [2]],
-		[3, 'REJECTED', false, []]
-	]);
-	const rejected = readAll('inventory_counts').find((count) => 'REJECTED' === count.status);
-	expect([rejected?.reviewed_by, rejected?.reviewed_at, rejected?.review_note].every(Boolean)).toBe(
-		true
+	const logins = readAll('users').map((user) => user.username);
+	expect(counts.every((count) => logins.includes(count.created_by))).toBe(true);
+	const reviewed = counts.filter((count) => 'PENDING' !== count.status);
+	expect(reviewed.every((count) => count.reviewed_by && count.reviewed_at)).toBe(true);
+	const { products } = await listCountSheet(
+		openSeededD1(),
+		{},
+		{ ...MANAGER, username: 'gerente' }
 	);
+	const row = (name: string) => products.find((product) => product.name === name);
+	expect(row('Sillas Tiffany')).toMatchObject({ approved: { quantity: 796 }, tap: 'count' });
+	expect(row('Copas para Vino Tinto')).toMatchObject({
+		pending: { quantity: 897, isOwn: true },
+		tap: 'review'
+	});
+	expect(row('Samovares 12 Litros')).toMatchObject({ isRejected: true, approved: null });
+	expect(products.filter((product) => product.pending)).toHaveLength(2);
 	expect(readAll('payroll_runs')).toEqual([]);
 });
 

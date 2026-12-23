@@ -239,10 +239,14 @@ export type ProductFilters = z.output<typeof listSchema>;
 
 export type ProductList = { products: ListedProduct[]; filters: ProductFilters };
 
-function matches(product: Product, search: string): boolean {
+export function matchesSearch(
+	product: Pick<Product, 'name' | 'variantGroup' | 'variantName'>,
+	search: string
+): boolean {
 	const { name, variantGroup, variantName } = product;
+	const folded = fold(search);
 	return [name, variantGroup, variantName].some(
-		(text) => null !== text && fold(text).includes(search)
+		(text) => null !== text && fold(text).includes(folded)
 	);
 }
 
@@ -253,7 +257,6 @@ export async function listProducts(
 ): Promise<ProductList> {
 	requireRole(actor, POLICIES.products);
 	const filters = listSchema.parse(input ?? {});
-	const search = fold(filters.search);
 	const { results } = await db
 		.prepare(SELECT_LISTED_PRODUCT)
 		.all<ProductRow & { quantity_updated_at: number; has_notes: number }>();
@@ -264,7 +267,7 @@ export async function listProducts(
 			hasNotes: 1 === row.has_notes
 		}))
 		.filter(({ category }) => undefined === filters.category || category === filters.category)
-		.filter((product) => matches(product, search))
+		.filter((product) => matchesSearch(product, filters.search))
 		.sort((first, second) => first.name.localeCompare(second.name, 'es'));
 	return { products, filters };
 }

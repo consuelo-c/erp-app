@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import type { InventoryCountStatus } from '#lib/server/services/inventory.ts';
+	import type { ProductCountStatus } from '#lib/server/services/inventory.ts';
 	import type { OrderStatus } from '#lib/server/services/orders.ts';
 	import type { QuoteState } from '#lib/quotes.ts';
 
@@ -31,14 +31,13 @@
 			CANCELLED: 'cancelled'
 		};
 
-	export const INVENTORY_COUNT_STATUS_TONES: Record<
-		InventoryCountStatus,
-		'info' | 'success' | 'error' | 'draft'
+	export const PRODUCT_COUNT_STATUS_TONES: Record<
+		ProductCountStatus,
+		'info' | 'success' | 'error'
 	> = {
-		PENDING_APPROVAL: 'info',
+		PENDING: 'info',
 		APPROVED: 'success',
-		REJECTED: 'error',
-		REVERSED: 'draft'
+		REJECTED: 'error'
 	};
 </script>
 

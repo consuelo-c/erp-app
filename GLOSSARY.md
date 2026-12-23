@@ -150,12 +150,8 @@ The rows an order's money reads as (Total, Pagado, Saldo or A favor del cliente,
 ## Inventory
 
 **Count**:
-A physical count of one product the company owns, sent by whoever counted it and applied to the inventory only when the manager or admin approves it.
+A physical count of every unit of one product the company owns, sent by whoever counted it and applied to the inventory only when the manager or admin approves it, even one they counted themselves. An approved count is final: a wrong one is fixed by counting the product again.
 _Avoid_: stocktake, audit
-
-**Corrected quantity**:
-The quantity the reviewer sets on a counted product before approving its count, applied instead of what was counted. What the counter sent stays on the count beside it. Shown as «Corregido».
-_Avoid_: approved quantity, adjusted quantity
 
 **Incident**:
 Damage or loss found on an order's return, each product with what happened to it (lost, unrecoverable, recoverable). Whoever reported it can correct or reverse it until the manager sets who is responsible; from then on only the manager can reverse it. Shown as «Novedad».

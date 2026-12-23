@@ -13,7 +13,6 @@ import {
 	reverseIncident,
 	setResponsibleParty
 } from './incidents';
-import { approveCount, reverseCount, submitCount } from './inventory';
 import { advanceOrder, getOrderDetail, type OrderStatus } from './orders';
 import { getProduct, updateProduct } from './products';
 
@@ -235,8 +234,7 @@ test('a mixed incident subtracts only the lost and unusable, each product once, 
 
 test('a deactivated product is still reported, and inventory may go negative', async () => {
 	const id = await createOrderIn('DELIVERED');
-	const sent = await submitCount(db, { items: [{ product_id: CHAIR, counted_qty: 2 }] }, MANAGER);
-	await approveCount(db, { id: sent.ok ? sent.id : 0 }, MANAGER);
+	await fixture.count(CHAIR, { quantity: 2 });
 	await deactivate(CHAIR);
 	expect(await getProduct(db, CHAIR, MANAGER)).toMatchObject({ isActive: false });
 	expect(await report(id, [{ product_id: CHAIR, qty: 5, outcome: 'LOST' }])).toMatchObject({
@@ -345,12 +343,10 @@ test('incidents reverse in any order; the flag stays while one is active; twice 
 	]);
 });
 
-async function count(counted: [number, number][], approve = true): Promise<number> {
-	const id = await fixture.legacyCount(counted);
-	if (approve) {
-		expect(await approveCount(db, { id }, MANAGER)).toMatchObject({ ok: true });
+async function count(counted: [number, number][], status: 'APPROVED' | 'PENDING' = 'APPROVED') {
+	for (const [product, quantity] of counted) {
+		await fixture.count(product, { quantity, status });
 	}
-	return id;
 }
 
 const FIXED = 'Un conteo aprobado después ya fijó Silla Tiffany dorada';
@@ -373,27 +369,11 @@ test('a count that applied the lost product, approved after the incident, blocks
 	expect(hasIncident(id)).toBe(1);
 });
 
-test('the same count, reversed since, allows it', async () => {
+test('a pending count, or an approved one of another product, allows it', async () => {
 	const id = await createOrderIn('COMPLETED');
+	await count([[CHAIR, 480]], 'PENDING');
 	const incident = await reported(id, [{ product_id: CHAIR, qty: 4, outcome: 'LOST' }]);
-	const counted = await count([[CHAIR, 490]]);
-	await reverseCount(db, { id: counted, reason: 'Mal contado' }, MANAGER);
-	expect(await reversalBlock(id)).toBeNull();
-	expect(await reverse(incident)).toMatchObject({ ok: true });
-	expect(stock(CHAIR)).toBe(500);
-});
-
-test('a count approved after it that applied only another product, or a stale skip, allows it', async () => {
-	const id = await createOrderIn('COMPLETED');
-	const stale = await count(
-		[
-			[CHAIR, 480],
-			[TABLECLOTH, 497]
-		],
-		false
-	);
-	const incident = await reported(id, [{ product_id: CHAIR, qty: 4, outcome: 'LOST' }]);
-	expect(await approveCount(db, { id: stale }, MANAGER)).toMatchObject({ ok: true });
+	await count([[TABLECLOTH, 497]]);
 	expect(await reversalBlock(id)).toBeNull();
 	expect(await reverse(incident)).toMatchObject({ ok: true });
 	expect([stock(CHAIR), stock(TABLECLOTH)]).toEqual([500, 497]);

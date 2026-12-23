@@ -78,6 +78,13 @@
       "when": 1797390706607,
       "tag": "0010_quotes_attributes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797997388559,
+      "tag": "0011_far_hex",
+      "breakpoints": true
     }
   ]
 }

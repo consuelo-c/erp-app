@@ -26,6 +26,7 @@ export const EVENT_ENTITY_TYPES = [
 	'RECEIVABLE',
 	'INCIDENT',
 	'INVENTORY_COUNT',
+	'PRODUCT_COUNT',
 	'NOTE',
 	'SETTINGS'
 ] as const;
@@ -122,8 +123,7 @@ const RECORD_PAGES = {
 	CONTACT: ['/(app)/contactos/[id]', null],
 	PRODUCT: ['/(app)/productos/[id]', null],
 	USER: ['/(app)/logins/[id]', null],
-	EMPLOYEE: ['/(app)/personal/[id]', null],
-	INVENTORY_COUNT: ['/(app)/inventario/[id]', '']
+	EMPLOYEE: ['/(app)/personal/[id]', null]
 } as const;
 
 function hasRecordPage(type: string): type is keyof typeof RECORD_PAGES {

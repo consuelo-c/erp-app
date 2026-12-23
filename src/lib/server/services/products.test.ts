@@ -3,7 +3,6 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { CHECK_FIELDS } from '../../check-fields';
-import { approveCount, submitCount } from './inventory';
 import {
 	createProduct,
 	getProduct,
@@ -271,16 +270,13 @@ test('the list narrows by text and category, each variant on its own', async () 
 });
 
 test('the list dates each product by the last event that changed its total_quantity', async () => {
-	({ db, database, product } = createFixture({ catalog: true }));
+	const fixture = createFixture({ catalog: true });
+	({ db, database, product } = fixture);
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(1_900_000_000_000);
 	const id = await product(chair);
 	vi.setSystemTime(2_000_000_000_000);
-	const count = { items: [{ product_id: id, counted_qty: 100 }] };
-	const sent = await submitCount(db, count, MANAGER);
-	expect(await approveCount(db, { id: sent.ok ? sent.id : 0 }, MANAGER)).toMatchObject({
-		ok: true
-	});
+	await fixture.count(id, { quantity: 100 });
 	vi.setSystemTime(2_100_000_000_000);
 	await updateProduct(db, { ...chair, id, rental_price: '9.000' }, MANAGER);
 	const seeded = database

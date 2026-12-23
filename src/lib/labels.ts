@@ -10,7 +10,7 @@ import type {
 	IncidentStatus,
 	ResponsibleParty
 } from './server/services/incidents';
-import type { InventoryCountStatus } from './server/services/inventory';
+import type { ProductCountStatus } from './server/services/inventory';
 import type { NumberSeries } from './server/services/numbering';
 import type { DeliveryMethod, OrderStatus, ReturnMethod } from './server/services/orders';
 import type { Category } from './server/services/products';
@@ -231,11 +231,10 @@ export const INCIDENT_STATUS_LABELS: Record<IncidentStatus, string> = {
 	REVERSED: 'Revertida'
 };
 
-export const INVENTORY_COUNT_STATUS_LABELS: Record<InventoryCountStatus, string> = {
-	PENDING_APPROVAL: 'Pendiente',
+export const PRODUCT_COUNT_STATUS_LABELS: Record<ProductCountStatus, string> = {
+	PENDING: 'Pendiente',
 	APPROVED: 'Aprobado',
-	REJECTED: 'Rechazado',
-	REVERSED: 'Revertido'
+	REJECTED: 'Rechazado'
 };
 
 export const EVENT_ENTITY_TYPE_LABELS: Record<EventEntityType, string> = {
@@ -252,6 +251,7 @@ export const EVENT_ENTITY_TYPE_LABELS: Record<EventEntityType, string> = {
 	RECEIVABLE: 'Cuenta de cobro',
 	INCIDENT: 'Novedad',
 	INVENTORY_COUNT: 'Conteo',
+	PRODUCT_COUNT: 'Conteo',
 	NOTE: 'Nota',
 	SETTINGS: 'Configuración'
 };
