@@ -59,7 +59,7 @@
 
 	@media (width < 360px) {
 		.bottom-nav__item {
-			font-size: 10px;
+			font-size: var(--text-xs);
 		}
 	}
 

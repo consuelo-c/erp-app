@@ -158,7 +158,7 @@
 
 <div class="form-stack">
 	{#if isOther}
-		<Choice legend="Concepto" layout="scroll" error={errorOf('concept')}>
+		<Choice legend="Concepto" error={errorOf('concept')}>
 			{#each mode.concepts ?? [] as option (option)}
 				<Chip
 					type="radio"
@@ -338,7 +338,7 @@
 		hint="La ve todo el equipo, nunca el cliente."
 		error={errorOf('notes')}
 	>
-		<Input id="notes" name="notes" />
+		<Textarea id="notes" name="notes" />
 	</Field>
 </div>
 

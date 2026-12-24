@@ -363,7 +363,6 @@
 		gap: var(--space-2);
 		align-items: center;
 		line-height: 1.35;
-		color: var(--link);
 		text-align: left;
 	}
 

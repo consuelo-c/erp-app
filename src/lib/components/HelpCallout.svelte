@@ -184,7 +184,7 @@
 		min-width: 48px;
 		min-height: 48px;
 		margin-right: -16px;
-		font-size: 24px;
+		font-size: var(--text-3xl);
 		color: inherit;
 		cursor: pointer;
 		background: none;

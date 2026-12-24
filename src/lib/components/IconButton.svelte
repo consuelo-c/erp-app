@@ -28,6 +28,7 @@
 
 <style>
 	.icon-btn {
+		box-sizing: border-box;
 		display: inline-flex;
 		flex: none;
 		align-items: center;
@@ -40,16 +41,30 @@
 		cursor: pointer;
 		background: none;
 		border: 0;
+		border-radius: var(--radius-input);
+	}
+
+	.icon-btn:disabled {
+		color: var(--text-disabled);
+		cursor: default;
+	}
+
+	.icon-btn:focus-visible {
+		outline: none;
+		box-shadow: var(--focus-ring);
+	}
+
+	.icon-btn:hover:not(:disabled) {
+		background: var(--control-hover-bg);
+	}
+
+	.icon-btn:active:not(:disabled) {
+		background: var(--control-pressed-bg);
 	}
 
 	.icon-btn--lg {
 		min-width: var(--tap-min);
 		min-height: var(--tap-min);
 		margin: -11px;
-	}
-
-	.icon-btn:disabled {
-		color: var(--text-disabled);
-		cursor: default;
 	}
 </style>

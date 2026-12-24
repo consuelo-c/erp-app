@@ -37,6 +37,7 @@
 	let chosen = $state<OfferedMode | null>(null);
 	let isBlocked = $state(false);
 
+	const MAX_BAR_OPTIONS = 4;
 	const OFFLINE = 'Sin conexión. Registra el pago cuando tengas señal.';
 
 	const modes = $derived(offer.ok ? offer.modes : []);
@@ -113,7 +114,11 @@
 		>
 			<FormBanner message={isOffline ? OFFLINE : errors.banner} />
 			{#if null !== order}
-				<Choice legend="¿Qué vas a registrar?" layout="scroll" error={errors.of('mode')}>
+				<Choice
+					legend="¿Qué vas a registrar?"
+					layout={modes.length <= MAX_BAR_OPTIONS ? 'grid' : 'scroll'}
+					error={errors.of('mode')}
+				>
 					{#each modes as option (option.mode)}
 						<Chip
 							type="radio"
@@ -148,8 +153,8 @@
 			{/key}
 
 			<div class="screen__action">
-				<Button type="submit" disabled={isOffline || isBlocked}>Guardar pago</Button>
 				<Button href={data.volver} variant="secondary">Cancelar</Button>
+				<Button type="submit" disabled={isOffline || isBlocked}>Guardar pago</Button>
 			</div>
 		</form>
 	{/if}

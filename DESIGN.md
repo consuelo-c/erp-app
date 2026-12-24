@@ -4,6 +4,7 @@ description: The working tool of an event rental business, carried between offic
 colors:
   brand-yellow: '#FFD313'
   brand-yellow-hover: '#F2C500'
+  brand-yellow-pressed: '#E0B600'
   brand-yellow-tint: '#FFFBEB'
   brand-ink: '#333333'
   neutral-0: '#FFFFFF'
@@ -11,6 +12,7 @@ colors:
   neutral-200: '#E5E5E5'
   neutral-300: '#D4D4D4'
   neutral-400: '#A3A3A3'
+  neutral-500: '#8A8A8A'
   neutral-600: '#6B6B6B'
   neutral-900: '#1E1E1E'
   success-fg: '#1B7F4B'
@@ -21,12 +23,14 @@ colors:
   error-fg: '#B3261E'
   error-bg: '#FEE2E2'
   info-fg: '#1D4ED8'
-  info-fg-hover: '#1B3FAE'
   info-bg: '#DBEAFE'
   teal-fg: '#0F766E'
   teal-bg: '#CCFBF1'
   violet-fg: '#6D28D9'
   violet-bg: '#EDE9FE'
+  sand: '#7A5A2E'
+  sand-hover: '#5E4321'
+  sand-tint: '#F4ECDF'
 typography:
   net:
     fontFamily: 'Work Sans, sans-serif'
@@ -40,14 +44,14 @@ typography:
     lineHeight: 1.2
   screen-title:
     fontFamily: 'Work Sans, sans-serif'
-    fontSize: '19px'
+    fontSize: '26px'
     fontWeight: 700
-    lineHeight: 1.25
+    lineHeight: 1.15
   section-title:
     fontFamily: 'Work Sans, sans-serif'
-    fontSize: '16px'
+    fontSize: '20px'
     fontWeight: 700
-    lineHeight: 1.3
+    lineHeight: 1.25
   amount:
     fontFamily: 'Work Sans, sans-serif'
     fontSize: '17px'
@@ -81,7 +85,7 @@ typography:
   badge:
     fontFamily: 'Work Sans, sans-serif'
     fontSize: '12px'
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 1.2
   nav:
     fontFamily: 'Work Sans, sans-serif'
@@ -94,7 +98,6 @@ rounded:
   input: '10px'
   card: '12px'
   net: '14px'
-  chip: '16px'
   dialog: '16px'
   pill: '20px'
 spacing:
@@ -123,10 +126,12 @@ components:
     padding: '16px'
   button-primary-hover:
     backgroundColor: '{colors.brand-yellow-hover}'
+  button-primary-pressed:
+    backgroundColor: '{colors.brand-yellow-pressed}'
   button-secondary:
     backgroundColor: 'transparent'
     textColor: '{colors.brand-ink}'
-    rounded: '{rounded.card}'
+    rounded: '{rounded.input}'
     padding: '14px'
   button-disabled:
     backgroundColor: '{colors.neutral-50}'
@@ -142,23 +147,25 @@ components:
     rounded: '{rounded.card}'
     padding: '14px 16px'
   chip:
-    backgroundColor: '{colors.neutral-0}'
+    backgroundColor: '{colors.neutral-50}'
     textColor: '{colors.brand-ink}'
-    rounded: '{rounded.chip}'
+    rounded: '{rounded.input}'
+    height: '44px'
     padding: '7px 14px'
   chip-selected:
-    backgroundColor: '{colors.brand-ink}'
-    textColor: '{colors.neutral-0}'
+    backgroundColor: '{colors.sand-tint}'
+    textColor: '{colors.sand-hover}'
   badge:
     backgroundColor: '{colors.neutral-50}'
     textColor: '{colors.neutral-600}'
     typography: '{typography.badge}'
     rounded: '{rounded.pill}'
-    padding: '4px 12px'
+    padding: '3px 10px 3px 8px'
   list-action:
+    backgroundColor: '{colors.brand-yellow}'
     textColor: '{colors.brand-ink}'
     rounded: '{rounded.input}'
-    height: '36px'
+    height: '44px'
     padding: '0 12px'
   sidebar:
     backgroundColor: '{colors.neutral-900}'
@@ -176,18 +183,20 @@ components:
 <!-- impeccable:design-map -->
 
 Name: Banquetes Consuelo C ERP
-Colors: primary: brand-yellow #FFD313; neutral: neutral-0 #FFFFFF; semantic: success-fg #1B7F4B; primary: brand-yellow-hover #F2C500; primary: brand-yellow-tint #FFFBEB; primary: brand-ink #333333 (+19 more in the sidecar)
+Colors: primary: brand-yellow #FFD313; neutral: neutral-0 #FFFFFF; semantic: success-fg #1B7F4B; primary: brand-yellow-hover #F2C500; primary: brand-yellow-pressed #E0B600; primary: brand-yellow-tint #FFFBEB; primary: brand-ink #333333; interactive: sand #7A5A2E (+22 more in the sidecar)
 Fonts: Work Sans (net, total, screen-title, section-title, amount, button, input, body, meta, label, badge, nav)
-Type sizes: net 30px, total 22px, screen-title 19px, section-title 16px, amount 17px, button 17px, input 16px, body 15px, meta 13px, label 12px, badge 12px, nav 11px
+Type sizes: net 30px, total 22px, screen-title 26px, section-title 20px, amount 17px, button 17px, input 16px, body 15px, meta 13px, label 12px, badge 12px, nav 11px
 Spacing: 1 2px, 2 4px, 3 6px, 4 8px, 5 10px, 6 12px, 7 14px, 8 16px, 9 18px, 10 20px, 11 22px, 12 24px, 14 32px, screen-pad-x 20px, field-gap 14px, section-gap 20px
-Radius: sm 6px, md 8px, input 10px, card 12px, net 14px, chip 16px, dialog 16px, pill 20px
+Radius: sm 6px, md 8px, input 10px, card 12px, net 14px, dialog 16px, pill 20px
 North Star: "The Dispatch Clipboard"
 Rules:
 
-- The Next Action Rule. Yellow marks what to do next.
+- The Next Action Rule. Solid yellow marks an action to take, and nothing else.
+- The Shape Rule. Controls (chips, segments, pages) are square-cornered at 10px; only status badges are pills.
+- The Sand Rule. Selected means sand: a tint, a sand outline, dark sand text and a ✓. Links (anchors and `button.link`) are sand text with a yellow underline and the shared focus ring; blue is for information only.
 - The Ink Floor Rule. Text on white is never lighter than Secondary Gray (#6B6B6B); Disabled Gray is for disabled things only.
 - The Bold Number Rule. Money and quantities that matter are bold; the label beside them is not.
-- The Border Holds Rule. Cards, chips and inputs are outlined by a 1.5px Hairline border, not a shadow: a soft shadow vanishes on a phone in sunlight.
+- The Border Holds Rule. Cards, chips and inputs are outlined by a 1.5px border (Hairline, or Control Gray #8A8A8A on controls), not a shadow: a soft shadow vanishes on a phone in sunlight.
   Elevation:
 - Float: 0 8px 24px rgba(51, 51, 51, 0.16)
 - Paper: 0 4px 20px rgb(0 0 0 / 15%)
@@ -196,12 +205,17 @@ Rules:
 - Don't set text on white lighter than #6B6B6B; #A3A3A3 is for disabled things.
 - Don't outline a card with a shadow alone; shadows are for what floats.
 - Don't add gradients, textures, illustrations, emojis or celebratory motion.
+- Don't use blue or yellow for a link, or a pill for a control.
 - Don't add a second accent color; teal and violet belong to the status ramp only.
 - Don't use a hard-coded hex, size or radius in a component; use the token.
   Do:
-- Do use yellow (#FFD313) only for the action to take and the Confirmed status.
+- Do use solid yellow (#FFD313) only for the action to take; Confirmed is a pale yellow tint with a yellow border.
+- Do give every control a resting fill, a 3:1 border, hover and pressed steps, and the shared focus ring.
+- Do use a single choice of up to four options as a full-width segmented bar whose labels may wrap to two lines; more than four stay chips in a scrollable row.
+- Do make Cancelar a 16px text button; an outlined secondary only beside an input («Buscar»).
 - Do put one primary action per screen, at the bottom, full width on phones.
-- Do label every field above it in 12px semibold Secondary Gray (#6B6B6B).
+- Do put the primary last, on the right, with the DOM in the same order; on phones stack it full width on top. Dialogs stay a row, safe button first. A destructive confirm keeps yellow and names the act («Borrar marcas»), never «Sí», never red. Exceptions: a lone button, real alternatives («Guardar borrador / Pagar»), «Buscar» beside an input.
+- Do label every field and group above it in 15px medium ink, 8px above the control and 24px between groups.
 - Do keep taps at 48px, never under 44px.
 - Do keep typed text at 16px so phones don't zoom.
 - Do use the status ramp's pairs for order status, and the Brand's four pairs for messages.

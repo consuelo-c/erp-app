@@ -49,9 +49,9 @@
 
 	.field__label {
 		display: block;
-		margin-bottom: var(--space-3);
-		font: var(--type-label);
-		color: var(--text-secondary);
+		margin-bottom: var(--space-4);
+		font: var(--type-form-label);
+		color: var(--brand-ink);
 	}
 
 	.field__head {

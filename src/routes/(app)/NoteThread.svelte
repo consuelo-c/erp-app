@@ -81,7 +81,7 @@
 							·
 							<button
 								type="button"
-								class="notes__change"
+								class="link"
 								disabled={isOffline}
 								onclick={() => startChange(note)}
 							>
@@ -172,19 +172,5 @@
 		font-size: var(--text-base);
 		line-height: 1.4;
 		white-space: pre-line;
-	}
-
-	.notes__change {
-		padding: 0;
-		font: inherit;
-		color: var(--link);
-		cursor: pointer;
-		background: none;
-		border: 0;
-	}
-
-	.notes__change:disabled {
-		color: var(--text-secondary);
-		cursor: not-allowed;
 	}
 </style>

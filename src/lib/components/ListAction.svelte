@@ -31,21 +31,28 @@
 		align-items: center;
 		min-width: 0;
 		max-width: 100%;
-		height: 2.25rem;
+		height: 44px;
 		padding: 0 var(--space-6);
-		font: var(--weight-semibold) var(--text-sm) / 1.2 var(--font-sans);
+		font: var(--weight-semibold) var(--text-base) / 1.2 var(--font-sans);
 		color: var(--action-primary-fg);
 		text-decoration: none;
 		cursor: pointer;
-		background: color-mix(in srgb, var(--action-primary-bg) 60%, transparent);
+		background: var(--action-primary-bg);
 		border: 0;
 		border-radius: var(--radius-input);
 	}
 
-	@media (hover: hover) {
-		.list-action:hover {
-			background: var(--action-primary-bg);
-		}
+	.list-action:hover {
+		background: var(--action-primary-bg-hover);
+	}
+
+	.list-action:active {
+		background: var(--action-primary-bg-pressed);
+	}
+
+	.list-action:focus-visible {
+		outline: none;
+		box-shadow: var(--focus-ring);
 	}
 
 	.list-action__label {

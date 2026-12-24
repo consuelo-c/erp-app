@@ -28,7 +28,7 @@
 <span class="warning">
 	{heading}
 	{#each matches as match (match.id)}
-		<a class="match" href={resolve('/(app)/contactos/[id]', { id: String(match.id) })}>
+		<a class="match link" href={resolve('/(app)/contactos/[id]', { id: String(match.id) })}>
 			{match.fullName}
 		</a>
 	{/each}

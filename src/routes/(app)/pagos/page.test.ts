@@ -120,6 +120,7 @@ test('the office gets the mode picker, Otro as a method and a future date', asyn
 	for (const label of ['Pago', 'Depósito de garantía', 'Otro concepto']) {
 		expect(body).toContain(label);
 	}
+	expect(body).toMatch(/class="choice__options choice__bar/);
 	expect(body).toContain('value="OTHER"');
 	expect(inputOf(body, 'movement_date')).not.toContain('max=');
 });

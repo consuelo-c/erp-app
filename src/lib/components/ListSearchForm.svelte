@@ -3,7 +3,6 @@
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import Field from './Field.svelte';
-	import Icon from './Icon.svelte';
 	import Input from './Input.svelte';
 	import SearchInput from './SearchInput.svelte';
 
@@ -87,16 +86,16 @@
 	<button
 		class={['search-form__submit', isSearchChanged && 'search-form__submit--changed']}
 		type="submit"
-		aria-label="Buscar"
-		title="Buscar"
 	>
-		<Icon name="search" />
+		Buscar
 	</button>
 {/snippet}
 
 {#snippet allDates()}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a query-only href keeps the current route -->
-	<a class="search-form__all-dates" href={allDatesHref} onclick={showAllDates}>Todas las fechas</a>
+	<a class="search-form__all-dates link" href={allDatesHref} onclick={showAllDates}>
+		Todas las fechas
+	</a>
 {/snippet}
 
 <form
@@ -191,15 +190,23 @@
 		flex: none;
 		align-items: center;
 		justify-content: center;
-		width: var(--tap-min);
 		height: var(--tap-min);
-		padding: 0;
+		padding: 0 var(--space-7);
 		margin: 0;
+		font: var(--weight-semibold) var(--text-input) / 1.2 var(--font-sans);
 		color: var(--text-body);
 		cursor: pointer;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
+		background: transparent;
+		border: var(--border-w) solid var(--control-border);
 		border-radius: var(--radius-input);
+	}
+
+	.search-form > .search-form__row > .search-form__submit:hover {
+		background: var(--control-hover-bg);
+	}
+
+	.search-form > .search-form__row > .search-form__submit:active {
+		background: var(--control-pressed-bg);
 	}
 
 	.search-form > .search-form__row > .search-form__submit--changed {
@@ -209,21 +216,18 @@
 		border-color: var(--action-primary-bg);
 	}
 
-	@media (hover: hover) {
-		.search-form > .search-form__row > .search-form__submit:hover {
-			background: var(--surface-subtle);
-			border-color: var(--border-strong);
-		}
+	.search-form > .search-form__row > .search-form__submit--changed:hover {
+		background: var(--action-primary-bg-hover);
+		border-color: var(--action-primary-bg-hover);
+	}
 
-		.search-form > .search-form__row > .search-form__submit--changed:hover {
-			background: var(--action-primary-bg-hover);
-			border-color: var(--action-primary-bg-hover);
-		}
+	.search-form > .search-form__row > .search-form__submit--changed:active {
+		background: var(--action-primary-bg-pressed);
+		border-color: var(--action-primary-bg-pressed);
 	}
 
 	.search-form > .search-form__row > .search-form__submit:focus-visible {
-		outline: var(--border-w-strong) solid var(--border-strong);
-		outline-offset: var(--space-1);
-		border-color: var(--border-strong);
+		outline: none;
+		box-shadow: var(--focus-ring);
 	}
 </style>

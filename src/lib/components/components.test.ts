@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
 import AccordionMenu from './AccordionMenu.svelte';
 import ActionMenu from './ActionMenu.svelte';
+import Badge, { ORDER_STATUS_TONES } from './Badge.svelte';
 import BreBBlock from './BreBBlock.svelte';
 import Button from './Button.svelte';
 import Choice from './Choice.svelte';
@@ -84,6 +85,19 @@ test('Choice wraps its options by layout, except none', () => {
 	expect(free.body).not.toContain('choice__options');
 });
 
+test('Choice draws only the grid layout as a segmented bar', () => {
+	const chips = text('<label class="chip"></label>');
+	const bodyOf = (layout: 'grid' | 'scroll' | 'stack' | 'none') =>
+		render(Choice, { props: { layout, children: chips } }).body;
+	expect(bodyOf('grid')).toMatch(/class="choice__options choice__bar[^"]*"><label/);
+	expect(bodyOf('stack')).toMatch(/class="choice__stack[^"]*"><label/);
+	expect(bodyOf('scroll')).toMatch(/class="chip-row[^"]*"><label/);
+	for (const layout of ['stack', 'scroll', 'none'] as const) {
+		expect(bodyOf(layout)).not.toContain('choice__bar');
+	}
+	expect(bodyOf('none')).not.toContain('choice__group');
+});
+
 test('SearchInput shows a «Limpiar» ✕ button inside the field only while it has text', () => {
 	const bodyOf = (value: string) =>
 		withoutComments(render(SearchInput, { props: { id: 'buscar', value } }).body);
@@ -162,14 +176,20 @@ test('ActionMenu: a link marked `reload` loads the whole page', () => {
 	expect(body).not.toMatch(/<a[^>]*href="\/cuentas-de-cobro\/1\/editar"[^>]*data-sveltekit-reload/);
 });
 
+test('ListSearchForm renders a submit button with the visible text «Buscar»', () => {
+	const body = withoutComments(
+		render(ListSearchForm, { props: { text: { label: 'Nombre' } } }).body
+	);
+	expect(body).toMatch(/<button[^>]*type="submit"[^>]*>\s*Buscar\s*<\/button>/);
+});
+
 function searchFormOf(props: Record<string, unknown>): string[] {
 	const body = withoutComments(render(ListSearchForm, { props }).body);
 	return body.split(/<div class="search-form__row[^"]*">/).slice(1);
 }
 
 const RANGE = { from: '2026-10-01', to: '2026-10-31' };
-const SUBMIT =
-	/<button[^>]*type="submit"[^>]*aria-label="Buscar"[^>]*>[\s\S]*?<\/button>\s*<\/div>\s*<\/form>/;
+const SUBMIT = /<button[^>]*type="submit"[^>]*>[\s\S]*?Buscar<\/button>\s*<\/div>\s*<\/form>/;
 
 test('ListSearchForm puts the dates first on their own row, then the text and extra fields, «Buscar» last', () => {
 	const select = text('<div class="field"><select name="concepto"></select></div>');
@@ -183,9 +203,7 @@ test('ListSearchForm puts the dates first on their own row, then the text and ex
 		/name="desde"[^>]*value="2026-10-01"[\s\S]*name="hasta"[^>]*value="2026-10-31"/
 	);
 	expect(dates).not.toContain('type="submit"');
-	expect(last).toMatch(
-		/name="texto"[^>]*value="luz"[\s\S]*name="concepto"[\s\S]*aria-label="Buscar"/
-	);
+	expect(last).toMatch(/name="texto"[^>]*value="luz"[\s\S]*name="concepto"[\s\S]*type="submit"/);
 	expect(last).toMatch(SUBMIT);
 });
 
@@ -413,4 +431,14 @@ test('HelpCallout is a button named by its label, with the content, link include
 	});
 	expect(body).toMatch(/<button[^>]*aria-label="Qué se copió"/);
 	expect(body).toContain('<a href="/x">la cotización</a>');
+});
+
+test('Badge renders its tone class, Confirmado included', () => {
+	const confirmed = render(Badge, {
+		props: { tone: ORDER_STATUS_TONES.CONFIRMED, children: text('Confirmado') }
+	}).body;
+	expect(confirmed).toContain('badge badge--confirmed');
+	expect(confirmed).toContain('Confirmado');
+	const draft = render(Badge, { props: { tone: 'draft', children: text('Borrador') } }).body;
+	expect(draft).toContain('badge--draft');
 });
