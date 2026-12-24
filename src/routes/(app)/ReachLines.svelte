@@ -56,7 +56,6 @@
 		display: flex;
 		gap: var(--space-12);
 		align-items: center;
-		color: var(--link);
 	}
 
 	.reach-lines__value {

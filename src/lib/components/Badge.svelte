@@ -56,12 +56,23 @@
 
 <style>
 	.badge {
-		display: inline-block;
-		padding: var(--space-2) var(--space-6);
+		display: inline-flex;
+		gap: 6px;
+		align-items: center;
+		padding: 3px 10px 3px 8px;
 		font: var(--type-badge);
 		color: var(--neutral-600);
 		white-space: nowrap;
 		background: var(--neutral-50);
+		border-radius: var(--radius-pill);
+	}
+
+	.badge::before {
+		flex: none;
+		width: 7px;
+		height: 7px;
+		content: '';
+		background: var(--badge-dot, currentcolor);
 		border-radius: var(--radius-pill);
 	}
 
@@ -88,11 +99,15 @@
 	.badge--draft {
 		color: var(--status-draft-fg);
 		background: var(--status-draft-bg);
+		box-shadow: inset 0 0 0 1px var(--border-default);
 	}
 
 	.badge--confirmed {
 		color: var(--status-confirmed-fg);
 		background: var(--status-confirmed-bg);
+		box-shadow: inset 0 0 0 1px var(--status-confirmed-border);
+
+		--badge-dot: var(--status-confirmed-dot);
 	}
 
 	.badge--picked {

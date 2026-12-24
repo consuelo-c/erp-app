@@ -128,7 +128,7 @@
 		</div>
 		{#if !isToday}
 			<a
-				class="day__today"
+				class="link"
 				href="{resolve('/(app)/despachos')}?{new URLSearchParams({ fecha: day.today })}"
 			>
 				Volver a hoy
@@ -359,10 +359,6 @@
 		margin: calc(-1 * var(--space-4)) 0 var(--space-7);
 		font-size: var(--text-sm);
 		color: var(--text-secondary);
-	}
-
-	.day__today {
-		font-weight: var(--weight-semibold);
 	}
 
 	.day__picker {

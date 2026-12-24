@@ -247,7 +247,6 @@
 		position: relative;
 		z-index: 1;
 		display: inline-flex;
-		color: var(--link);
 	}
 
 	.page-link :global(.icon-btn) {

@@ -93,7 +93,9 @@
 
 {#snippet allDates()}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a query-only href keeps the current route -->
-	<a class="search-form__all-dates" href={allDatesHref} onclick={showAllDates}>Todas las fechas</a>
+	<a class="search-form__all-dates link" href={allDatesHref} onclick={showAllDates}>
+		Todas las fechas
+	</a>
 {/snippet}
 
 <form

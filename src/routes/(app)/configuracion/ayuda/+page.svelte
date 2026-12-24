@@ -31,15 +31,9 @@
 		{#snippet notice()}
 			{#if form?.saved}
 				<Notice tone="success">
-					✓ Guardado · <a class="help-link" href={resolve('/(app)/ayuda')}>Ver en Ayuda</a>
+					✓ Guardado · <a class="link" href={resolve('/(app)/ayuda')}>Ver en Ayuda</a>
 				</Notice>
 			{/if}
 		{/snippet}
 	</MarkdownEditor>
 </Screen>
-
-<style>
-	.help-link {
-		font-weight: var(--weight-semibold);
-	}
-</style>

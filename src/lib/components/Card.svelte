@@ -16,7 +16,7 @@
 <svelte:element
 	this={href ? 'a' : 'div'}
 	{href}
-	class={['card', dimmed && 'card--dimmed', modified && 'card--modified']}
+	class={['card', href && 'card-link', dimmed && 'card--dimmed', modified && 'card--modified']}
 >
 	{#if modified}
 		<div class="card__notice">
@@ -44,16 +44,6 @@
 
 	a.card {
 		cursor: pointer;
-	}
-
-	a.card:hover {
-		color: inherit;
-	}
-
-	@media (hover: hover) {
-		a.card:hover {
-			border-color: var(--neutral-400);
-		}
 	}
 
 	.card--dimmed {

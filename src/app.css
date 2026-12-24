@@ -184,12 +184,51 @@ body {
 	background: var(--surface-page);
 }
 
-a {
+/* Plain links only: anchors drawn as controls (Button, ListAction, Sidebar, BottomNav,
+   Pagination, cards, rows) carry a class and keep their own look. */
+a:not([class]),
+a.link {
+	font-weight: var(--weight-semibold);
 	color: var(--link);
+	text-decoration: underline var(--brand-yellow) 2px;
+	text-underline-offset: 3px;
 }
 
-a:hover {
+a:not([class]):hover,
+a.link:hover {
 	color: var(--link-hover);
+	text-decoration-color: var(--sand);
+}
+
+.card-link {
+	position: relative;
+	padding-right: var(--space-14);
+}
+
+.card-link::after {
+	position: absolute;
+	top: 50%;
+	right: var(--space-7);
+	font-size: var(--text-2xl);
+	line-height: 1;
+	color: var(--text-secondary);
+	content: '›';
+	transform: translateY(-50%);
+}
+
+a.card-link:hover {
+	background: var(--surface-subtle);
+	border-color: var(--neutral-500);
+}
+
+a.card-link:active {
+	background: var(--neutral-50);
+	border-color: var(--brand-ink);
+}
+
+a.card-link:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
 }
 
 .section-title {
@@ -343,10 +382,6 @@ a:hover {
 
 .prose strong {
 	font-weight: var(--weight-bold);
-}
-
-.prose a {
-	font-weight: var(--weight-semibold);
 }
 
 .prose ul,

@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
 import AccordionMenu from './AccordionMenu.svelte';
 import ActionMenu from './ActionMenu.svelte';
+import Badge, { ORDER_STATUS_TONES } from './Badge.svelte';
 import BreBBlock from './BreBBlock.svelte';
 import Button from './Button.svelte';
 import Choice from './Choice.svelte';
@@ -430,4 +431,14 @@ test('HelpCallout is a button named by its label, with the content, link include
 	});
 	expect(body).toMatch(/<button[^>]*aria-label="Qué se copió"/);
 	expect(body).toContain('<a href="/x">la cotización</a>');
+});
+
+test('Badge renders its tone class, Confirmado included', () => {
+	const confirmed = render(Badge, {
+		props: { tone: ORDER_STATUS_TONES.CONFIRMED, children: text('Confirmado') }
+	}).body;
+	expect(confirmed).toContain('badge badge--confirmed');
+	expect(confirmed).toContain('Confirmado');
+	const draft = render(Badge, { props: { tone: 'draft', children: text('Borrador') } }).body;
+	expect(draft).toContain('badge--draft');
 });
