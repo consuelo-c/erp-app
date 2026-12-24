@@ -18,6 +18,7 @@
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS } from '#lib/labels.ts';
 	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import type { OrderSummary } from '#lib/server/services/orders.ts';
+	import { proto } from '#lib/prototype-state.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -57,6 +58,13 @@
 	</span>
 {/snippet}
 
+{#snippet savedChip()}
+	<span class="saved saved--{proto.variant}">
+		Filtros guardados ·
+		<a class="saved__clear" href="{resolve('/(app)/pedidos')}?limpiar">Limpiar</a>
+	</span>
+{/snippet}
+
 <Screen>
 	{#snippet header()}
 		<ScreenHeader title="Pedidos">
@@ -65,6 +73,7 @@
 			{/snippet}
 		</ScreenHeader>
 		<p class="meta origin">Un pedido se crea al convertir una cotización.</p>
+		{#if 'C' === proto.variant}<div class="saved-row">{@render savedChip()}</div>{/if}
 	{/snippet}
 
 	{#if isEmpty}
@@ -72,6 +81,7 @@
 			<p>Aún no hay pedidos.</p>
 		</div>
 	{:else}
+		{#if 'B' === proto.variant}<div class="saved-top">{@render savedChip()}</div>{/if}
 		<ListSearchForm
 			dates={{ from: filters.from, to: filters.to }}
 			kept={getSortParameters(filters)}
@@ -93,7 +103,10 @@
 				</Field>
 			{/snippet}
 		</ListSearchForm>
-		<p class="meta count">{countLabel}</p>
+		<p class="meta count">
+			{countLabel}{#if 'A' === proto.variant}
+				· {@render savedChip()}{/if}
+		</p>
 
 		{#if 0 === data.orders.length}
 			<div class="none">
@@ -175,6 +188,42 @@
 </Screen>
 
 <style>
+	/* stylelint-disable */
+	.saved {
+		display: inline-flex;
+		gap: var(--space-2);
+		align-items: center;
+		padding: 2px 4px 2px 10px;
+		font: var(--weight-semibold) 13px / 1.2 var(--font-sans);
+		color: var(--selected-fg);
+		background: var(--selected-bg);
+		border: 1px solid var(--selected-border);
+		border-radius: 999px;
+	}
+
+	.saved__clear {
+		display: inline-flex;
+		align-items: center;
+		min-height: 28px;
+		padding: 0 8px;
+		color: var(--brand-ink);
+		text-decoration: underline;
+	}
+
+	.saved--C {
+		border-radius: var(--radius-md);
+	}
+
+	.saved-top {
+		margin-bottom: var(--space-6);
+	}
+
+	.saved-row {
+		padding: 0
+			max(var(--screen-pad-x), calc((100% - var(--content-max-w)) / 2 + var(--screen-pad-x)));
+		margin-bottom: var(--space-4);
+	}
+
 	p {
 		margin: 0;
 	}

@@ -6,6 +6,11 @@
 	import { page } from '$app/state';
 	import { online } from 'svelte/reactivity/window';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+	import PrototypeActionMenu, {
+		type PrototypeActionGroup
+	} from '#lib/components/PrototypeActionMenu.svelte';
+	import PrototypeNextSteps, { type NextStep } from '#lib/components/PrototypeNextSteps.svelte';
+	import { proto } from '#lib/prototype-state.svelte.ts';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
@@ -104,6 +109,87 @@
 		)
 	]);
 
+	const nextSteps: NextStep[] = $derived(
+		([] as (NextStep | false | null)[])
+			.concat(
+				null !== nextStatus && null === (allows?.status ?? null)
+					? {
+							label: `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}`,
+							icon: 'check' as const,
+							onclick: startAdvance
+						}
+					: false,
+				null === (allows?.payment ?? null)
+					? { label: 'Cobrar', icon: 'wallet' as const, href: paymentHref() }
+					: false
+			)
+			.filter((step): step is NextStep => Boolean(step))
+	);
+
+	const nextContext = $derived(
+		nextStatus
+			? `Ahora: ${ORDER_STATUS_LABELS[order.status]} · Sigue: ${ORDER_STATUS_LABELS[nextStatus]}`
+			: `Estado: ${ORDER_STATUS_LABELS[order.status]}`
+	);
+
+	const menuGroups: PrototypeActionGroup[] = $derived([
+		{
+			label: 'Ver',
+			actions: [
+				item(
+					{
+						label: 'Historial',
+						icon: 'file',
+						href: keepOrigin(resolve('/(app)/despachos/[id]/historial', { id }))
+					},
+					null
+				),
+				item(
+					{
+						label: 'Ver en Pedidos',
+						icon: 'clipboard',
+						href: resolve('/(app)/pedidos/[id]', { id })
+					},
+					holdsAnyRole(data.roles, POLICIES.orders) ? null : ORDERS_REFUSED
+				)
+			]
+		},
+		{
+			label: 'Editar',
+			actions: [
+				item(
+					{
+						label: 'Programar despacho/recogida',
+						icon: 'calendar-plus',
+						href: keepOrigin(resolve('/(app)/despachos/[id]/fechas', { id }))
+					},
+					allows?.reschedule ?? null
+				)
+			]
+		},
+		{
+			label: 'Notas',
+			actions: [
+				item(
+					{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
+					null
+				),
+				item(
+					{ label: 'Reportar novedad', icon: 'alert', href: reportHref },
+					allows ? allows.incident : null
+				)
+			]
+		},
+		{
+			label: 'Peligro',
+			isDanger: true,
+			actions: [
+				item({ label: 'Corregir estado (prototipo)', icon: 'repeat', onclick: () => {} }, null),
+				item({ label: 'Cancelar pedido (prototipo)', icon: 'ban', onclick: () => {} }, null)
+			]
+		}
+	]);
+
 	type Item = OrderDetailData['items'][number];
 	const hasChecklist = $derived(null !== nextStatus);
 	let ticked = $derived(loadChecklist(id, order.status));
@@ -174,7 +260,12 @@
 						<Badge tone="error">Con novedad</Badge>
 					{/if}
 				</span>
-				<ActionMenu actions={menuActions} />
+				{#if '0' === proto.variant}
+					<ActionMenu actions={menuActions} />
+				{:else}
+					<PrototypeNextSteps steps={nextSteps} variant={proto.variant} place="inline" />
+					<PrototypeActionMenu groups={menuGroups} variant={proto.variant} />
+				{/if}
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}
@@ -217,6 +308,13 @@
 		{/snippet}
 	</OrderDetail>
 </Screen>
+
+<PrototypeNextSteps
+	steps={'0' === proto.variant ? [] : nextSteps}
+	variant={proto.variant}
+	place="pinned"
+	context={nextContext}
+/>
 
 {#if nextStatus}
 	<Modal
