@@ -59,7 +59,7 @@ npx skills experimental_install
 npx impeccable skills install
 ```
 
-`experimental_install` restores the skills pinned in `skills-lock.json` (`agent-browser`, `svelte-code-writer`, `svelte-core-bestpractices`). Start every Claude session with `claude --permission-mode auto`. The phase workflow (`/wayfinder`, `/to-spec`, `/to-tickets`, `/implement-spec`) and the one-off one (`/triage`, `/implement`) are in [`CLAUDE.md`](CLAUDE.md).
+`experimental_install` restores the skills pinned in `skills-lock.json` (`agent-browser`, `svelte-code-writer`, `svelte-core-bestpractices`). Claude sessions start in auto mode through `"defaultMode": "auto"` in your global `~/.claude/settings.json`; project settings can't set it. The phase workflow (`/wayfinder`, `/to-spec`, `/to-tickets`, `/implement-spec`) and the one-off one (`/triage`, `/implement`) are in [`CLAUDE.md`](CLAUDE.md).
 
 ## 5. Git workflow
 

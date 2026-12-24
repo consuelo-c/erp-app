@@ -22,7 +22,7 @@ SvelteKit app for Banquetes Consuelo C, an event rental business in Medellín, d
 
 ## When to read what
 
-- **Sessions** — every one is launched with `claude --permission-mode auto` (project settings can't turn it on; without it, `defaultMode` is `default` and a startup hook warns). Grilling asks with AskUserQuestion, one question per call, the recommended option first; this replaces the `grilling` skill's numbered rounds. The archive is read-only: the guard hook denies any write to a local `erp-planning` clone
+- **Sessions** — every one starts in auto mode, set by `defaultMode` in the developer's global settings (project settings can't turn it on). A startup hook reports whether the dev server is up. Grilling asks with AskUserQuestion, one question per call, the recommended option first; this replaces the `grilling` skill's numbered rounds. The archive is read-only: the guard hook denies any write to a local `erp-planning` clone
 - **Building a phase** — the workflow in [Agent skills](#agent-skills): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement-spec`. Asked to build a phase any other way, suggest it
 - **Starting a ticket** — its spec (the parent issue) and the decisions on the phase map; extending a frozen phase's code, its `erp-planning:phase-NN/planning.md` (the phase found through its `Phase NN` milestone), after the code
 - **Building a screen** — only the canvas pages (`project/<page>`, read with the Artifact tool) of the screens its issue names; ask before reading another of the same phase (in an `/implement-spec` run, build without it and say so)
