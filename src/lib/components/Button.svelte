@@ -48,11 +48,12 @@
 
 	.btn--secondary {
 		padding: var(--space-7);
-		font-size: var(--text-input);
+		font-size: var(--text-lg);
 		font-weight: var(--weight-semibold);
-		color: var(--text-body);
+		color: var(--brand-ink);
 		background: transparent;
-		border-color: var(--action-secondary-border);
+		border-color: transparent;
+		border-radius: var(--radius-input);
 	}
 
 	.btn--xl {
@@ -81,16 +82,9 @@
 		}
 	}
 
-	@media (hover: hover) {
-		.btn:hover:not(:disabled, [aria-disabled='true']) {
-			background: var(--action-primary-bg-hover);
-			border-color: var(--action-primary-bg-hover);
-		}
-
-		.btn--secondary:hover:not(:disabled, [aria-disabled='true']) {
-			background: var(--surface-subtle);
-			border-color: var(--action-secondary-border);
-		}
+	.btn:focus-visible {
+		outline: none;
+		box-shadow: var(--focus-ring);
 	}
 
 	.btn:disabled,
@@ -99,5 +93,32 @@
 		cursor: default;
 		background: var(--neutral-50);
 		border-color: var(--border-default);
+	}
+
+	.btn--secondary:disabled,
+	.btn--secondary[aria-disabled='true'] {
+		background: transparent;
+		border-color: transparent;
+	}
+
+	.btn:hover:not(:disabled, [aria-disabled='true']) {
+		background: var(--action-primary-bg-hover);
+		border-color: var(--action-primary-bg-hover);
+	}
+
+	.btn:active:not(:disabled, [aria-disabled='true']) {
+		background: var(--action-primary-bg-pressed);
+		border-color: var(--action-primary-bg-pressed);
+	}
+
+	.btn--secondary:hover:not(:disabled, [aria-disabled='true']) {
+		text-decoration: underline;
+		background: var(--control-hover-bg);
+		border-color: transparent;
+	}
+
+	.btn--secondary:active:not(:disabled, [aria-disabled='true']) {
+		background: var(--control-pressed-bg);
+		border-color: transparent;
 	}
 </style>

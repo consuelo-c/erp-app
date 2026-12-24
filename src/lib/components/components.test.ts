@@ -175,14 +175,20 @@ test('ActionMenu: a link marked `reload` loads the whole page', () => {
 	expect(body).not.toMatch(/<a[^>]*href="\/cuentas-de-cobro\/1\/editar"[^>]*data-sveltekit-reload/);
 });
 
+test('ListSearchForm renders a submit button with the visible text «Buscar»', () => {
+	const body = withoutComments(
+		render(ListSearchForm, { props: { text: { label: 'Nombre' } } }).body
+	);
+	expect(body).toMatch(/<button[^>]*type="submit"[^>]*>\s*Buscar\s*<\/button>/);
+});
+
 function searchFormOf(props: Record<string, unknown>): string[] {
 	const body = withoutComments(render(ListSearchForm, { props }).body);
 	return body.split(/<div class="search-form__row[^"]*">/).slice(1);
 }
 
 const RANGE = { from: '2026-10-01', to: '2026-10-31' };
-const SUBMIT =
-	/<button[^>]*type="submit"[^>]*aria-label="Buscar"[^>]*>[\s\S]*?<\/button>\s*<\/div>\s*<\/form>/;
+const SUBMIT = /<button[^>]*type="submit"[^>]*>[\s\S]*?Buscar<\/button>\s*<\/div>\s*<\/form>/;
 
 test('ListSearchForm puts the dates first on their own row, then the text and extra fields, «Buscar» last', () => {
 	const select = text('<div class="field"><select name="concepto"></select></div>');
@@ -196,9 +202,7 @@ test('ListSearchForm puts the dates first on their own row, then the text and ex
 		/name="desde"[^>]*value="2026-10-01"[\s\S]*name="hasta"[^>]*value="2026-10-31"/
 	);
 	expect(dates).not.toContain('type="submit"');
-	expect(last).toMatch(
-		/name="texto"[^>]*value="luz"[\s\S]*name="concepto"[\s\S]*aria-label="Buscar"/
-	);
+	expect(last).toMatch(/name="texto"[^>]*value="luz"[\s\S]*name="concepto"[\s\S]*type="submit"/);
 	expect(last).toMatch(SUBMIT);
 });
 
