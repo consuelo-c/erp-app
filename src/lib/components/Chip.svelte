@@ -28,7 +28,7 @@
 		min-height: 44px;
 		padding: var(--chip-pad-md);
 		margin: 0;
-		font: 500 15px / 1.2 var(--font-sans);
+		font: 500 var(--text-base) / 1.2 var(--font-sans);
 		color: var(--text-body);
 		white-space: nowrap;
 		cursor: pointer;
@@ -47,7 +47,6 @@
 		background: var(--control-pressed-bg);
 	}
 
-	/* the ✓ follows the native input, so it shows whether or not the caller binds state */
 	.chip:has(input:checked)::before {
 		margin-right: var(--space-2);
 		content: '✓';
@@ -90,6 +89,12 @@
 	.chip:has(input:checked:focus-visible) {
 		box-shadow:
 			inset 0 0 0 var(--border-w-hair) var(--selected-border),
+			var(--focus-ring);
+	}
+
+	.chip--error:has(input:checked:focus-visible) {
+		box-shadow:
+			inset 0 0 0 var(--border-w-hair) var(--error-fg),
 			var(--focus-ring);
 	}
 

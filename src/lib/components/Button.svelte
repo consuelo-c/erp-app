@@ -48,7 +48,7 @@
 
 	.btn--secondary {
 		padding: var(--space-7);
-		font-size: var(--text-lg);
+		font-size: var(--text-input);
 		font-weight: var(--weight-semibold);
 		color: var(--brand-ink);
 		background: transparent;

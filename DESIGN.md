@@ -193,7 +193,7 @@ Rules:
 
 - The Next Action Rule. Solid yellow marks an action to take, and nothing else.
 - The Shape Rule. Controls (chips, segments, pages) are square-cornered at 10px; only status badges are pills.
-- The Sand Rule. Selected means sand: a tint, a sand outline, dark sand text and a ✓. Links are sand text with a yellow underline; blue is for information only.
+- The Sand Rule. Selected means sand: a tint, a sand outline, dark sand text and a ✓. Links (anchors and `button.link`) are sand text with a yellow underline and the shared focus ring; blue is for information only.
 - The Ink Floor Rule. Text on white is never lighter than Secondary Gray (#6B6B6B); Disabled Gray is for disabled things only.
 - The Bold Number Rule. Money and quantities that matter are bold; the label beside them is not.
 - The Border Holds Rule. Cards, chips and inputs are outlined by a 1.5px border (Hairline, or Control Gray #8A8A8A on controls), not a shadow: a soft shadow vanishes on a phone in sunlight.
@@ -211,8 +211,8 @@ Rules:
   Do:
 - Do use solid yellow (#FFD313) only for the action to take; Confirmed is a pale yellow tint with a yellow border.
 - Do give every control a resting fill, a 3:1 border, hover and pressed steps, and the shared focus ring.
-- Do use a single choice of up to four options as a full-width segmented bar.
-- Do make Cancelar a text button; an outlined secondary only beside an input («Buscar»).
+- Do use a single choice of up to four options as a full-width segmented bar whose labels may wrap to two lines; more than four stay chips in a scrollable row.
+- Do make Cancelar a 16px text button; an outlined secondary only beside an input («Buscar»).
 - Do put one primary action per screen, at the bottom, full width on phones.
 - Do label every field and group above it in 15px medium ink, 8px above the control and 24px between groups.
 - Do keep taps at 48px, never under 44px.

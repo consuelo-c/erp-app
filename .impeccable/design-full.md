@@ -298,7 +298,7 @@ Rounded, never sharp, never fully soft, and the shape tells a control from a sta
 Big, plain and full width on phones, so the next step is hard to miss.
 
 - **Primary:** yellow fill and border, ink text, bold 17px, 16px padding, 12px radius. Hover: Hover Yellow. Pressed (`:active`): Pressed Yellow. Hover applies on every device, not only where a pointer hovers, so a phone shows the press.
-- **Secondary (Cancelar):** a text button: ink, semibold 17px, no border, transparent, 14px padding, 10px radius, quieter than the primary beside it. Hover: Control Hover fill and an ink underline. Pressed: Control Pressed fill.
+- **Secondary (Cancelar):** a text button: ink, semibold 16px, no border, transparent, 14px padding, 10px radius, quieter than the primary beside it. Hover: Control Hover fill and an ink underline. Pressed: Control Pressed fill.
 - **The outlined exception:** a secondary button beside an input («Buscar», in `ListSearchForm`) keeps a 1.5px Control Gray outline, 10px radius, semibold 16px, with the control hover and pressed fills. It shows the word, not just the icon. When the search changed it turns primary yellow.
 - **Focus:** the shared focus ring on every variant.
 - **Sizes:** `xl` (18px, 17px padding) for the one action of a field screen; `md` (16px, 14px); `sm` (13px, 9px); `inline` for buttons that sit in text.
@@ -326,7 +326,7 @@ Filters and choices. A chip is a control, so it is square-cornered (10px, `radiu
 
 A group of chips with a legend in the form-label type, 8px above its options and 24px from the next group.
 
-- **Segmented bar** (`grid`, rendered as `.choice__bar`): one full-width row at 48px (`--tap-min`). Each segment keeps its own 1.5px border and overlaps its neighbour by one border; the inside is square and the first and last take the bar's 10px outer corners. The hovered, selected or focused segment is raised (`z-index`) so its outline is drawn whole and follows the corner. A single choice (radio) of up to four options is a bar, so «¿Qué vas a registrar?» and Método look alike.
+- **Segmented bar** (`grid`, rendered as `.choice__bar`): one full-width row at 48px (`--tap-min`). Each segment keeps its own 1.5px border and overlaps its neighbour by one border; the inside is square and the first and last take the bar's 10px outer corners. The hovered, selected or focused segment is raised (`z-index`) so its outline is drawn whole and follows the corner. A segment may wrap its label onto two centred lines, shrinking instead of widening the bar, and keeps at least 48px. A single choice (radio) of up to four options is a bar, so «¿Qué vas a registrar?» and Método look alike; when that screen offers five modes it falls back to chips in a scrollable row.
 - **Chips:** a radio set of more than four options, and every multiple choice (checkbox), stays chips in a scrollable row (`scroll`). `stack` keeps chips stacked at 48px.
 
 ### Pagination
@@ -335,7 +335,7 @@ Page numbers and the «‹ Anterior» and «Siguiente ›» steps take the chip'
 
 ### Cards
 
-A white block with a 1.5px Hairline border and 12px radius, 14px × 16px padding, 10px apart. A card that opens on tap carries `.card-link`: a trailing › chevron in Secondary Gray; hover a Control Gray border and Subtle Surface fill; pressed a Neutral 50 fill and an ink border; the focus ring. **Dimmed** (55% opacity) for inactive records; **Modified** (2px warning border) for a record changed since it was printed or sent.
+A white block with a 1.5px Hairline border and 12px radius, 14px × 16px padding, 10px apart. A card that opens on tap carries `.card-link`: a trailing › chevron in Secondary Gray, with room reserved in the card's right padding so the content never runs under it; hover a Control Gray border and Subtle Surface fill; pressed a Neutral 50 fill and an ink border; the focus ring. **Dimmed** (55% opacity) for inactive records; **Modified** (2px warning border) for a record changed since it was printed or sent.
 
 ### Badges
 
@@ -343,7 +343,7 @@ The only pills (20px, `radius-pill`): 12px semibold text in a semantic pair or a
 
 ### Links
 
-One style: sand text at 600 with a 2px yellow underline offset 3px. Hover: Sand Hover text and a sand underline. It applies to plain anchors (`a:not([class])`) and `a.link`; anchors drawn as controls (buttons, list actions, navigation, pagination, card links) carry a class and keep their own look. Blue is for information only.
+One style: sand text at 600 with a 2px yellow underline offset 3px. Hover: Sand Hover text and a sand underline. It applies to plain anchors (`a:not([class])`), `a.link` and `button.link` (a button that acts like a link, with its chrome reset and a Secondary Gray disabled state); the keyboard focus draws the shared focus ring instead of the browser outline; anchors drawn as controls (buttons, list actions, navigation, pagination, card links) carry a class and keep their own look. Blue is for information only.
 
 ### Notices
 
@@ -379,7 +379,7 @@ The driver's and warehouse's clock-in button: a full-width white tile with a 2px
 - **Do** use solid yellow (#FFD313) only for the action to take; Confirmed is a pale yellow tint with a yellow border.
 - **Do** give every control a resting fill, a 3:1 border, hover and pressed steps, the shared focus ring and visible disabled and error states.
 - **Do** show a single choice of up to four options as a full-width segmented bar.
-- **Do** make Cancelar a text button; outline a secondary only beside an input («Buscar»).
+- **Do** make Cancelar a 16px text button; outline a secondary only beside an input («Buscar»).
 - **Do** put one primary action per screen, at the bottom, full width on phones.
 - **Do** label every field and choice group above it in 15px medium ink, 8px above the control and 24px between groups.
 - **Do** keep taps at 48px, never under 44px.

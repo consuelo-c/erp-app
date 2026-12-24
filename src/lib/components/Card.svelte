@@ -43,6 +43,7 @@
 	}
 
 	a.card {
+		padding-right: var(--space-14);
 		cursor: pointer;
 	}
 

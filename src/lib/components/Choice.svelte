@@ -100,8 +100,8 @@
 		gap: var(--space-4);
 	}
 
-	/* the segmented bar: segments overlap by one border, square inside, rounded at the bar's ends */
 	.choice__bar {
+		grid-auto-columns: minmax(0, 1fr);
 		gap: 0;
 	}
 
@@ -109,6 +109,8 @@
 		justify-content: center;
 		min-height: var(--tap-min);
 		margin-left: calc(-1 * var(--border-w));
+		text-align: center;
+		white-space: normal;
 		border-radius: 0;
 	}
 
@@ -125,7 +127,6 @@
 		border-radius: var(--radius-input);
 	}
 
-	/* the raised segment draws its whole outline, corners included */
 	.choice__bar > :global(.chip:hover),
 	.choice__bar > :global(.chip:has(input:checked)) {
 		z-index: 1;

@@ -59,7 +59,7 @@
 		place-items: center;
 		min-width: 44px;
 		height: 44px;
-		font: 500 15px / 1.2 var(--font-sans);
+		font: 500 var(--text-base) / 1.2 var(--font-sans);
 		font-variant-numeric: tabular-nums;
 		color: var(--text-body);
 		text-decoration: none;
@@ -86,10 +86,10 @@
 
 	a.pagination__item:focus-visible,
 	a.pagination__step:focus-visible {
+		outline: none;
 		box-shadow: var(--focus-ring);
 	}
 
-	/* the current page is a position, not a choice: sand without the ✓ */
 	.pagination__item--current {
 		font-weight: var(--weight-semibold);
 		color: var(--selected-fg);

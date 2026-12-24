@@ -33,7 +33,7 @@
 		max-width: 100%;
 		height: 44px;
 		padding: 0 var(--space-6);
-		font: var(--weight-semibold) 15px / 1.2 var(--font-sans);
+		font: var(--weight-semibold) var(--text-base) / 1.2 var(--font-sans);
 		color: var(--action-primary-fg);
 		text-decoration: none;
 		cursor: pointer;

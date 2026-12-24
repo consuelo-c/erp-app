@@ -289,21 +289,6 @@
 					"#ECEFF8"
 				]
 			},
-			"info-fg-hover": {
-				"role": "semantic",
-				"displayName": "Info Fg Hover",
-				"canonical": "#1B3FAE",
-				"tonalRamp": [
-					"#151E37",
-					"#122A73",
-					"#193BA3",
-					"#214DD4",
-					"#4E73E4",
-					"#839DEC",
-					"#B8C7F4",
-					"#EDEFF8"
-				]
-			},
 			"info-bg": {
 				"role": "semantic",
 				"displayName": "Info Bg",
@@ -419,11 +404,11 @@
 			},
 			"label": {
 				"displayName": "Label",
-				"purpose": "field labels in Secondary Gray; status badges."
+				"purpose": "table column headers and captions in Secondary Gray."
 			},
 			"badge": {
 				"displayName": "Badge",
-				"purpose": "field labels in Secondary Gray; status badges."
+				"purpose": "status badges."
 			},
 			"nav": {
 				"displayName": "Nav",
@@ -469,7 +454,7 @@
 			"refersTo": "button-primary",
 			"description": "The one action to take on a screen; full width on phones.",
 			"html": "<button class=\"ds-btn\">Guardar pago</button>",
-			"css": ".ds-btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;max-width:260px;padding:16px;font:700 17px/1.2 'Work Sans',sans-serif;color:#333;background:#FFD313;border:1.5px solid #FFD313;border-radius:12px;cursor:pointer}.ds-btn:hover{background:#F2C500;border-color:#F2C500}.ds-btn:focus-visible{outline:2px solid #333;outline-offset:2px}.ds-btn:active{background:#F2C500}"
+			"css": ".ds-btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;max-width:260px;padding:16px;font:700 17px/1.2 'Work Sans',sans-serif;color:#333;background:#FFD313;border:1.5px solid #FFD313;border-radius:12px;cursor:pointer}.ds-btn:hover{background:#F2C500;border-color:#F2C500}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-btn:active{background:#E0B600;border-color:#E0B600}"
 		},
 		{
 			"name": "Secondary Button",
@@ -477,7 +462,7 @@
 			"refersTo": "button-secondary",
 			"description": "An alternative action; shares a row in halves on phones.",
 			"html": "<button class=\"ds-btn-secondary\">Ver pedido</button>",
-			"css": ".ds-btn-secondary{box-sizing:border-box;width:100%;max-width:260px;padding:14px;font:600 16px/1.2 'Work Sans',sans-serif;color:#333;background:transparent;border:1.5px solid #333;border-radius:12px;cursor:pointer}.ds-btn-secondary:hover{background:#F7F7F7}.ds-btn-secondary:focus-visible{outline:2px solid #333;outline-offset:2px}.ds-btn-secondary:active{background:#E5E5E5}"
+			"css": ".ds-btn-secondary{box-sizing:border-box;width:100%;max-width:260px;padding:14px;font:600 16px/1.2 'Work Sans',sans-serif;color:#333;background:transparent;border:1.5px solid transparent;border-radius:10px;cursor:pointer}.ds-btn-secondary:hover{background:#EFEFEF;text-decoration:underline}.ds-btn-secondary:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-btn-secondary:active{background:#E5E5E5}"
 		},
 		{
 			"name": "Field",
@@ -485,7 +470,7 @@
 			"refersTo": "input",
 			"description": "Label above (with an optional link aside on its line), input, then a hint or an error.",
 			"html": "<label class=\"ds-field\"><span class=\"ds-field__label\">Fecha del evento</span><input class=\"ds-input\" value=\"vie 14 ago 2026\"><span class=\"ds-field__hint\">La franja se elige abajo</span></label>",
-			"css": ".ds-field{display:block;font-family:'Work Sans',sans-serif}.ds-field__label{display:block;margin-bottom:6px;font:600 12px/1.3 'Work Sans',sans-serif;color:#6B6B6B}.ds-input{box-sizing:border-box;width:100%;padding:12px 14px;font:400 16px/1.3 'Work Sans',sans-serif;color:#333;background:#fff;border:1.5px solid #E5E5E5;border-radius:10px;outline:none}.ds-input:hover{border-color:#A3A3A3}.ds-input:focus-visible{border-color:#333}.ds-field__hint{display:block;margin-top:6px;font-size:12px;font-style:italic;color:#6B6B6B}"
+			"css": ".ds-field{display:block;font-family:'Work Sans',sans-serif}.ds-field__label{display:block;margin-bottom:8px;font:500 15px/1.3 'Work Sans',sans-serif;color:#333}.ds-input{box-sizing:border-box;width:100%;padding:12px 14px;font:400 16px/1.3 'Work Sans',sans-serif;color:#333;background:#fff;border:1.5px solid #E5E5E5;border-radius:10px;outline:none}.ds-input:hover{border-color:#A3A3A3}.ds-input:focus-visible{border-color:#333}.ds-field__hint{display:block;margin-top:6px;font-size:12px;font-style:italic;color:#6B6B6B}"
 		},
 		{
 			"name": "Chip",
@@ -493,7 +478,7 @@
 			"refersTo": "chip",
 			"description": "Filters and single choices in a scrollable row.",
 			"html": "<span class=\"ds-chips\"><button class=\"ds-chip ds-chip--on\">Mañana</button><button class=\"ds-chip\">Tarde</button></span>",
-			"css": ".ds-chips{display:flex;gap:8px}.ds-chip{padding:7px 14px;font:400 13px/1.2 'Work Sans',sans-serif;color:#333;background:#fff;border:1.5px solid #E5E5E5;border-radius:16px;cursor:pointer}.ds-chip:hover{border-color:#A3A3A3}.ds-chip:focus-visible{outline:2px solid #333;outline-offset:2px}.ds-chip:active,.ds-chip--on{font-weight:600;color:#fff;background:#333;border-color:#333}"
+			"css": ".ds-chips{display:flex;gap:8px}.ds-chip{min-height:44px;padding:7px 14px;font:500 15px/1.2 'Work Sans',sans-serif;color:#333;background:#F7F7F7;border:1.5px solid #8A8A8A;border-radius:10px;cursor:pointer}.ds-chip:hover{background:#EFEFEF;border-color:#333}.ds-chip:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-chip:active{background:#E5E5E5}.ds-chip--on{font-weight:600;color:#5E4321;background:#F4ECDF;border-color:#7A5A2E;box-shadow:inset 0 0 0 1px #7A5A2E}.ds-chip--on::before{margin-right:4px;content:'✓'}"
 		},
 		{
 			"name": "Card",
@@ -501,15 +486,15 @@
 			"refersTo": "card",
 			"description": "A record on a list: bordered, never shadowed.",
 			"html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-card__head\"><strong>Pedido 1042</strong><span class=\"ds-badge\">Confirmado</span></span><span class=\"ds-card__meta\">María Gómez · vie 14 ago 2026</span></a>",
-			"css": ".ds-card{box-sizing:border-box;display:block;padding:14px 16px;font-family:'Work Sans',sans-serif;color:#333;text-decoration:none;background:#fff;border:1.5px solid #E5E5E5;border-radius:12px}.ds-card:hover{border-color:#A3A3A3}.ds-card:focus-visible{outline:2px solid #333;outline-offset:2px}.ds-card:active{background:#F7F7F7}.ds-card__head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:15px}.ds-card__meta{font:400 13px/1.4 'Work Sans',sans-serif;color:#6B6B6B}.ds-badge{padding:4px 12px;font:700 12px/1.2 'Work Sans',sans-serif;color:#333;background:#FFD313;border-radius:20px}"
+			"css": ".ds-card{box-sizing:border-box;display:block;padding:14px 16px;font-family:'Work Sans',sans-serif;color:#333;text-decoration:none;background:#fff;border:1.5px solid #E5E5E5;border-radius:12px}.ds-card:hover{background:#F7F7F7;border-color:#8A8A8A}.ds-card:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-card:active{background:#FAFAFA;border-color:#333}.ds-card__head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:15px}.ds-card__meta{font:400 13px/1.4 'Work Sans',sans-serif;color:#6B6B6B}.ds-badge{display:inline-flex;gap:6px;align-items:center;padding:3px 10px 3px 8px;font:600 12px/1.2 'Work Sans',sans-serif;color:#333;background:#FFFBEB;border-radius:20px;box-shadow:inset 0 0 0 1px #FFD313}.ds-badge::before{width:7px;height:7px;content:'';background:#FFD313;border-radius:20px}"
 		},
 		{
 			"name": "Status Badges",
 			"kind": "custom",
 			"refersTo": "badge",
 			"description": "The order status ramp, draft to cancelled.",
-			"html": "<span class=\"ds-row\"><span class=\"ds-b\" style=\"color:#6B6B6B;background:#F7F7F7\">Borrador</span><span class=\"ds-b\" style=\"color:#333;background:#FFD313\">Confirmado</span><span class=\"ds-b\" style=\"color:#B45309;background:#FEF3C7\">Alistado</span><span class=\"ds-b\" style=\"color:#1D4ED8;background:#DBEAFE\">En entrega</span><span class=\"ds-b\" style=\"color:#0F766E;background:#CCFBF1\">Entregado</span><span class=\"ds-b\" style=\"color:#6D28D9;background:#EDE9FE\">En recogida</span><span class=\"ds-b\" style=\"color:#1B7F4B;background:#DCFCE7\">Completado</span><span class=\"ds-b\" style=\"color:#B3261E;background:#FEE2E2\">Cancelado</span></span>",
-			"css": ".ds-row{display:flex;flex-wrap:wrap;gap:6px}.ds-b{display:inline-block;padding:4px 12px;font:700 12px/1.2 'Work Sans',sans-serif;white-space:nowrap;border-radius:20px}"
+			"html": "<span class=\"ds-row\"><span class=\"ds-b\" style=\"color:#6B6B6B;background:#F7F7F7\">Borrador</span><span class=\"ds-b\" style=\"color:#333;background:#FFFBEB;box-shadow:inset 0 0 0 1px #FFD313\">Confirmado</span><span class=\"ds-b\" style=\"color:#B45309;background:#FEF3C7\">Alistado</span><span class=\"ds-b\" style=\"color:#1D4ED8;background:#DBEAFE\">En entrega</span><span class=\"ds-b\" style=\"color:#0F766E;background:#CCFBF1\">Entregado</span><span class=\"ds-b\" style=\"color:#6D28D9;background:#EDE9FE\">En recogida</span><span class=\"ds-b\" style=\"color:#1B7F4B;background:#DCFCE7\">Completado</span><span class=\"ds-b\" style=\"color:#B3261E;background:#FEE2E2\">Cancelado</span></span>",
+			"css": ".ds-row{display:flex;flex-wrap:wrap;gap:6px}.ds-b{display:inline-block;padding:3px 10px 3px 8px;font:600 12px/1.2 'Work Sans',sans-serif;white-space:nowrap;border-radius:20px}"
 		},
 		{
 			"name": "Warning Notice",
@@ -537,7 +522,7 @@
 	],
 	"narrative": {
 		"northStar": "The Dispatch Clipboard",
-		"overview": "The ERP is a working tool carried between the office, the truck and the warehouse. Like a clipboard on a delivery run, it has to read at a glance in sunlight, in one hand, by someone who isn't comfortable with software, and still hold every peso and every chair exactly. Everything on a screen is either the record or the next thing to do with it.\n\nThe page is white and ink. Yellow is the brand's only accent, and here it means one thing: the action to take. It fills the primary button and the list actions, and marks the Confirmed status, and nothing else. The screens are dense but never cramped: plain labels over every field, generous tap targets, one primary action per screen, at the bottom where the thumb is. Events range from weddings to funerals, so nothing is festive by default: no decoration, gradients, illustrations or celebratory motion.\n\nOn a phone the app is one column with a bottom bar; on a tablet or desktop (container 1024px and up) a dark sidebar takes over navigation and the content centers at 1120px. Printouts are sheets of paper drawn on screen and printed as is.",
+		"overview": "The ERP is a working tool carried between the office, the truck and the warehouse. Like a clipboard on a delivery run, it has to read at a glance in sunlight, in one hand, by someone who isn't comfortable with software, and still hold every peso and every chair exactly. Everything on a screen is either the record or the next thing to do with it.\n\nThe page is white and ink. Yellow is the brand's only accent, and here it means one thing: the action to take. Solid yellow fills the primary button and the list actions, and nothing else; it also underlines links, and Confirmed takes only a pale tint of it. The screens are dense but never cramped: plain labels over every field, generous tap targets, one primary action per screen, at the bottom where the thumb is. Events range from weddings to funerals, so nothing is festive by default: no decoration, gradients, illustrations or celebratory motion.\n\nOn a phone the app is one column with a bottom bar; on a tablet or desktop (container 1024px and up) a dark sidebar takes over navigation and the content centers at 1120px. Printouts are sheets of paper drawn on screen and printed as is.",
 		"keyCharacteristics": [
 			"White surfaces, ink text, yellow only for the next action",
 			"One primary action per screen, full width on phones",
@@ -548,7 +533,7 @@
 		"rules": [
 			{
 				"name": "The Next Action Rule",
-				"body": "Yellow marks what to do next. If a yellow element isn't something to press or the Confirmed status, it's wrong.",
+				"body": "Yellow marks what to do next. If a solid yellow element isn't something to press, it's wrong.",
 				"section": "colors"
 			},
 			{
@@ -568,9 +553,9 @@
 			}
 		],
 		"dos": [
-			"**Do** use yellow (#FFD313) only for the action to take and the Confirmed status.",
+			"**Do** use yellow (#FFD313) only for the action to take; Confirmed is a pale yellow tint with a yellow border.",
 			"**Do** put one primary action per screen, at the bottom, full width on phones.",
-			"**Do** label every field above it in 12px semibold Secondary Gray (#6B6B6B).",
+			"**Do** label every field and group above it in 15px medium ink, 8px above the control and 24px between groups.",
 			"**Do** keep taps at 48px, never under 44px.",
 			"**Do** keep typed text at 16px so phones don't zoom.",
 			"**Do** use the status ramp's pairs for order status, and the Brand's four pairs for messages.",
