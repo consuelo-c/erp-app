@@ -109,21 +109,20 @@
 		)
 	]);
 
-	const nextSteps: NextStep[] = $derived(
-		([] as (NextStep | false | null)[])
-			.concat(
-				null !== nextStatus && null === (allows?.status ?? null)
-					? {
-							label: `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}`,
-							icon: 'check' as const,
-							onclick: startAdvance
-						}
-					: false,
-				null === (allows?.payment ?? null)
-					? { label: 'Cobrar', icon: 'wallet' as const, href: paymentHref() }
-					: false
-			)
-			.filter((step): step is NextStep => Boolean(step))
+	const primaryStep: NextStep | undefined = $derived(
+		null !== nextStatus && null === (allows?.status ?? null)
+			? {
+					label: `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}`,
+					icon: 'check',
+					onclick: startAdvance
+				}
+			: undefined
+	);
+
+	const secondaryStep: NextStep | undefined = $derived(
+		null === (allows?.payment ?? null)
+			? { label: 'Cobrar', icon: 'wallet', href: paymentHref() }
+			: undefined
 	);
 
 	const nextContext = $derived(
@@ -263,7 +262,6 @@
 				{#if '0' === proto.variant}
 					<ActionMenu actions={menuActions} />
 				{:else}
-					<PrototypeNextSteps steps={nextSteps} variant={proto.variant} place="inline" />
 					<PrototypeActionMenu groups={menuGroups} variant={proto.variant} />
 				{/if}
 			{/snippet}
@@ -307,14 +305,10 @@
 			{/if}
 		{/snippet}
 	</OrderDetail>
+	{#if '0' !== proto.variant}
+		<PrototypeNextSteps primary={primaryStep} secondary={secondaryStep} context={nextContext} />
+	{/if}
 </Screen>
-
-<PrototypeNextSteps
-	steps={'0' === proto.variant ? [] : nextSteps}
-	variant={proto.variant}
-	place="pinned"
-	context={nextContext}
-/>
 
 {#if nextStatus}
 	<Modal

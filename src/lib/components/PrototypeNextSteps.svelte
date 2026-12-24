@@ -15,17 +15,15 @@
 	import Icon from './Icon.svelte';
 
 	interface Props {
-		steps: NextStep[];
-		variant: string;
-		place: 'inline' | 'pinned';
+		primary?: NextStep;
+		secondary?: NextStep;
 		context?: string;
 	}
 
-	let { steps, variant, place, context }: Props = $props();
+	let { primary, secondary, context }: Props = $props();
 </script>
 
-{#snippet button(step: NextStep, index: number)}
-	{@const kind = 0 === index ? 'step--primary' : 'step--secondary'}
+{#snippet button(step: NextStep, kind: string)}
 	{#if step.href}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() -->
 		<a class="step {kind}" href={step.href}><Icon name={step.icon} />{step.label}</a>
@@ -36,55 +34,46 @@
 	{/if}
 {/snippet}
 
-{#if steps.length}
-	<div class="steps steps--{place} steps--{variant}">
-		{#if 'pinned' === place && 'C' === variant && context}
+{#if primary || secondary}
+	<section class="steps" aria-label="Siguiente paso">
+		{#if context}
 			<p class="steps__context">{context}</p>
 		{/if}
 		<div class="steps__row">
-			{#each steps as step, index (step.label)}
-				{@render button(step, index)}
-			{/each}
+			{#if secondary}{@render button(secondary, 'step--secondary')}{/if}
+			{#if primary}{@render button(primary, 'step--primary')}{/if}
 		</div>
-	</div>
+	</section>
 {/if}
 
 <style>
 	/* stylelint-disable */
-	.steps--inline {
-		display: none;
-	}
-
-	.steps--inline .steps__row {
-		display: flex;
-		flex-direction: row-reverse;
-		gap: var(--space-4);
-	}
-
-	.steps--pinned {
-		position: sticky;
-		bottom: var(--proto-bar-h, 0px);
-		z-index: 25;
-		padding: var(--space-5) var(--screen-pad-x) var(--space-5);
-		background: var(--surface-card);
+	.steps {
+		margin-top: var(--space-10);
+		padding-top: var(--space-8);
 		border-top: var(--border-w-hair) solid var(--border-default);
-		box-shadow: 0 -4px 16px rgb(0 0 0 / 6%);
+	}
+
+	.steps__context {
+		margin: 0 0 var(--space-5);
+		font: var(--type-meta);
+		color: var(--text-secondary);
 	}
 
 	.steps__row {
 		display: flex;
+		flex-direction: column-reverse;
 		gap: var(--space-4);
 	}
 
 	.step {
 		box-sizing: border-box;
 		display: inline-flex;
-		flex: 1;
 		gap: var(--space-4);
 		align-items: center;
 		justify-content: center;
 		min-height: 52px;
-		padding: 0 var(--space-7);
+		padding: 0 var(--space-8);
 		font: var(--weight-bold) 16px / 1.2 var(--font-sans);
 		color: var(--brand-ink);
 		white-space: nowrap;
@@ -112,42 +101,21 @@
 		background: var(--control-hover-bg);
 	}
 
-	/* A: primary takes more room, side by side */
-	.steps--A.steps--pinned .step--primary {
-		flex: 1.6;
-	}
-
-	/* B: stacked, primary on top, secondary a text button */
-	.steps--B.steps--pinned .steps__row {
-		flex-direction: column;
-		gap: var(--space-1);
-	}
-
-	.steps--B.steps--pinned .step--secondary {
-		min-height: 44px;
-		border-color: transparent;
-	}
-
-	/* C: a context line above, buttons side by side */
-	.steps__context {
-		margin: 0 0 var(--space-4);
-		font: var(--type-meta);
-		color: var(--text-secondary);
-	}
-
 	@container (width >= 1024px) {
-		.steps--pinned {
-			display: none;
+		.steps {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-end;
 		}
 
-		.steps--inline {
-			display: block;
+		.steps__row {
+			flex-direction: row;
+			justify-content: flex-end;
 		}
 
-		.steps--inline .step {
-			flex: none;
-			min-height: 44px;
-			font-size: 15px;
+		.step {
+			min-width: 200px;
+			max-width: var(--button-max-w);
 		}
 	}
 </style>
