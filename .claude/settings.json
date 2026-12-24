@@ -33,7 +33,10 @@
 			"Bash(gh pr edit:*)",
 			"Bash(gh run list:*)",
 			"Bash(gh run view:*)",
-			"Bash(gh project item-list:*)"
+			"Bash(gh project item-list:*)",
+			"Bash(curl * http://localhost:*)",
+			"Bash(curl * http://127.0.0.1:*)",
+			"Bash(agent-browser:*)"
 		],
 		"deny": [
 			"Bash(gh issue delete:*)",
@@ -102,7 +105,7 @@
 				"hooks": [
 					{
 						"type": "command",
-						"command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/mode-reminder.js\"",
+						"command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/local-server-check.js\"",
 						"timeout": 5
 					}
 				]

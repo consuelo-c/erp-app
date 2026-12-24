@@ -14,7 +14,7 @@ SvelteKit app for Banquetes Consuelo C, an event rental business in Medellín, d
 ## Always
 
 - **Claude takes the work from a branch to a green pull request; the developer merges.** Claude branches, commits, pushes, creates issues and pull requests, and runs `npm run test`, `lint`, `typecheck` and `db:generate`, as the `allow` list in `.claude/settings.json` permits. Never `gh pr merge`, a force push, a push to `main`, or deleting an issue (the `deny` list). npm install, Wrangler and `cf` D1/R2 commands, `db:reset`, priorities and board moves stay the developer's: propose the exact command and wait for the developer to say it ran. Issue bodies are written out in full, never compressed by a skill
-- **Language.** Everything in English: chat, code, docs, `README.md`, issues, comments, specs, pull requests and commits. Spanish only in the app's user-facing UI. Closed issues and old pull requests stay as they are
+- **Language.** Everything in English, in plain language (ISO 24495-1:2023): chat, code, docs, `README.md`, issues, comments, specs, pull requests and commits. Spanish only in the app's user-facing UI. Closed issues and old pull requests stay as they are
 - **Scope.** Build what the ticket needs to work end to end, glue included; a feature or screen another ticket or a later phase owns gets a stub, not an implementation
 - **No project state here or in Claude Code memory.** The plan and the state live in the issues: maps, specs and tickets
 - **Rejected requests.** The reason goes in the issue's closing comment, never in an `.out-of-scope/` folder
@@ -22,7 +22,7 @@ SvelteKit app for Banquetes Consuelo C, an event rental business in Medellín, d
 
 ## When to read what
 
-- **Sessions** — every one is launched with `claude --permission-mode auto` (project settings can't turn it on; without it, `defaultMode` is `default` and a startup hook warns). Grilling asks with AskUserQuestion, one question per call, the recommended option first; this replaces the `grilling` skill's numbered rounds. The archive is read-only: the guard hook denies any write to a local `erp-planning` clone
+- **Sessions** — every one starts in auto mode, set by `defaultMode` in the developer's global settings (project settings can't turn it on). A startup hook reports whether the dev server is up. Grilling asks with AskUserQuestion, one question per call, the recommended option first; this replaces the `grilling` skill's numbered rounds. The archive is read-only: the guard hook denies any write to a local `erp-planning` clone
 - **Building a phase** — the workflow in [Agent skills](#agent-skills): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement-spec`. Asked to build a phase any other way, suggest it
 - **Starting a ticket** — its spec (the parent issue) and the decisions on the phase map; extending a frozen phase's code, its `erp-planning:phase-NN/planning.md` (the phase found through its `Phase NN` milestone), after the code
 - **Building a screen** — only the canvas pages (`project/<page>`, read with the Artifact tool) of the screens its issue names; ask before reading another of the same phase (in an `/implement-spec` run, build without it and say so)
@@ -66,6 +66,7 @@ Single-context. See `docs/agents/domain.md`.
 
 These override the skill's defaults:
 
+- **Before the first ticket.** While the developer is still at the terminal: if the session-start context says the dev server is down, ask them to start `npm run dev` and check once more. Implementer subagents never probe it; their brief names the URL, and the browser pass reuses it.
 - **Sequential, in this tree.** One ticket at a time, each in a fresh implementer subagent using `/tdd`, working in this tree on the integration branch: no worktrees, no merger subagents.
 - **Gaps.** A ticket that hits a gap, ambiguity or contradiction in the planning stops without committing, posts the question as a comment on the spec issue, and sends a push notification; it and the tickets it blocks wait, the rest go on. The developer's answer is recorded on the spec issue.
 - **Test seams.** The seams the spec names count as confirmed. Where it names none, the implementer picks the highest existing seam that shows the behavior and names it in the commit body.
