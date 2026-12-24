@@ -475,7 +475,7 @@ a.card-link:focus-visible {
 
 .screen__action {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: wrap-reverse;
 	gap: var(--space-5);
 	width: 100%;
 	padding-bottom: var(--space-5);
@@ -488,6 +488,10 @@ a.card-link:focus-visible {
 
 .screen__action > .btn--secondary {
 	flex: 1 1 calc(50% - var(--space-5) / 2);
+}
+
+.screen__action > .btn--secondary:only-child {
+	flex-basis: 100%;
 }
 
 .screen__action > form,

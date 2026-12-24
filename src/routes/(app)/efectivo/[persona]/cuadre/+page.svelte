@@ -7,6 +7,7 @@
 	import Input from '#lib/components/Input.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import {
 		createFormErrors,
@@ -80,7 +81,7 @@
 			{/if}
 
 			<Field label="Nota (opcional)" id="note">
-				<Input id="note" name="note" placeholder="Ej. Contado con Carlos en la oficina" />
+				<Textarea id="note" name="note" placeholder="Ej. Contado con Carlos en la oficina" />
 			</Field>
 		</div>
 

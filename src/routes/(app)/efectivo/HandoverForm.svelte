@@ -7,6 +7,7 @@
 	import Input from '#lib/components/Input.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import LatestCuadreNotice from '../LatestCuadreNotice.svelte';
 	import {
@@ -170,7 +171,7 @@
 			</p>
 
 			<Field label="Nota (opcional)" id="note" error={errorOf('note')}>
-				<Input id="note" name="note" placeholder="Ej. Viene con el sobre del #1061" />
+				<Textarea id="note" name="note" placeholder="Ej. Viene con el sobre del #1061" />
 			</Field>
 		</div>
 

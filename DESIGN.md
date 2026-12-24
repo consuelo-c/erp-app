@@ -214,6 +214,7 @@ Rules:
 - Do use a single choice of up to four options as a full-width segmented bar whose labels may wrap to two lines; more than four stay chips in a scrollable row.
 - Do make Cancelar a 16px text button; an outlined secondary only beside an input («Buscar»).
 - Do put one primary action per screen, at the bottom, full width on phones.
+- Do put the primary last, on the right, with the DOM in the same order; on phones stack it full width on top. Dialogs stay a row, safe button first. A destructive confirm keeps yellow and names the act («Borrar marcas»), never «Sí», never red. Exceptions: a lone button, real alternatives («Guardar borrador / Pagar»), «Buscar» beside an input.
 - Do label every field and group above it in 15px medium ink, 8px above the control and 24px between groups.
 - Do keep taps at 48px, never under 44px.
 - Do keep typed text at 16px so phones don't zoom.

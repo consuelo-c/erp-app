@@ -153,8 +153,8 @@
 			{/key}
 
 			<div class="screen__action">
-				<Button type="submit" disabled={isOffline || isBlocked}>Guardar pago</Button>
 				<Button href={data.volver} variant="secondary">Cancelar</Button>
+				<Button type="submit" disabled={isOffline || isBlocked}>Guardar pago</Button>
 			</div>
 		</form>
 	{/if}

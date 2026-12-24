@@ -270,7 +270,7 @@ Printouts use their own smaller scale (9.5px to 20px, `--print-*` in `app.css`),
 - **Shell.** Below a 1024px container width: one column, the screen above a sticky bottom bar. From 1024px: a 260px dark sidebar on the left, no bottom bar.
 - **Screen.** Header, body and an optional footer. Content is padded 20px each side and centered at 1120px max. The header sits 56px from the top, with a 36px round back button.
 - **Spacing.** A 2px-based scale (2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 32px). Fields stack 14px apart, sections 20px, controls 10px; a form label sits 8px above its control and groups of fields or choices 24px apart.
-- **Actions.** Primary actions sit at the bottom of the screen (`.screen__action` or the screen footer): full width on phones, secondary buttons sharing a row in halves. From 1024px they align right, buttons capped at 260px.
+- **Actions.** Primary actions sit at the bottom of the screen (`.screen__action` or the screen footer): full width on phones, secondary buttons sharing a row in halves. From 1024px they align right, buttons capped at 260px. Order: the primary is last, on the right, and the DOM follows the same order so Tab reaches the secondary first; on phones the stack puts the primary on top, each button full width, and a lone secondary is full width too.
 - **Targets.** 48px minimum for taps (rows of a detail list, modal buttons, segments and stacked choices), never under 44px (chips, list actions, icon buttons, bottom-bar items).
 - **Breakpoints.** Container queries at 1024px for the shell and actions; one 360px media query shrinks bottom-bar labels.
 
@@ -301,6 +301,7 @@ Big, plain and full width on phones, so the next step is hard to miss.
 - **Secondary (Cancelar):** a text button: ink, semibold 16px, no border, transparent, 14px padding, 10px radius, quieter than the primary beside it. Hover: Control Hover fill and an ink underline. Pressed: Control Pressed fill.
 - **The outlined exception:** a secondary button beside an input («Buscar», in `ListSearchForm`) keeps a 1.5px Control Gray outline, 10px radius, semibold 16px, with the control hover and pressed fills. It shows the word, not just the icon. When the search changed it turns primary yellow.
 - **Focus:** the shared focus ring on every variant.
+- **Order:** dismiss or secondary on the left, primary last on the right, DOM in that order. On phones they stack full width with the primary on top. Exceptions: a lone button; real alternatives such as «Guardar borrador / Pagar» (the primary still last); a secondary that opens a destructive confirm stays a lone text button; «Buscar» beside an input.
 - **Sizes:** `xl` (18px, 17px padding) for the one action of a field screen; `md` (16px, 14px); `sm` (13px, 9px); `inline` for buttons that sit in text.
 - **Disabled:** Subtle Surface fill, Hairline border, Disabled Gray text.
 - **Icon button:** no chrome at rest, a 44px (or 48px for `lg`) hit area at 10px radius that doesn't grow the layout (negative margins keep the icon aligned). Hover: Control Hover fill. Pressed: Control Pressed fill. Focus ring.
@@ -357,7 +358,7 @@ The Brand's messages on screen: semibold 13px text on its pair, 8px radius, a 1.
 
 ### Dialogs
 
-- **Modal:** white, 2px ink border, 16px radius, Float shadow over the scrim, 360px max, 22px padding; buttons share a row, each at least 48px tall.
+- **Modal:** white, 2px ink border, 16px radius, Float shadow over the scrim, 360px max, 22px padding; buttons share a row, each at least 48px tall, on phones too. The safe button comes first, so it takes the initial focus, and the primary is last. A destructive confirm keeps the yellow fill with a label naming the act («Borrar marcas»), never «Sí», and there is no red button.
 - **Bottom sheet:** full width from the bottom, top corners at 16px, the screen-title type for its heading.
 
 ### Detail list

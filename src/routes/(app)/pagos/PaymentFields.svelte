@@ -338,7 +338,7 @@
 		hint="La ve todo el equipo, nunca el cliente."
 		error={errorOf('notes')}
 	>
-		<Input id="notes" name="notes" />
+		<Textarea id="notes" name="notes" />
 	</Field>
 </div>
 

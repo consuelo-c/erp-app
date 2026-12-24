@@ -11,6 +11,7 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import {
 		createFormErrors,
@@ -156,14 +157,14 @@
 				hint="La ve todo el equipo, nunca el empleado."
 				error={errorOf('notes')}
 			>
-				<Input id="notes" name="notes" />
+				<Textarea id="notes" name="notes" />
 			</Field>
 
 			<p class="note">Al registrar el pago la liquidación queda congelada.</p>
 
 			<div class="screen__action">
-				<Button type="submit" disabled={isOffline}>Guardar pago</Button>
 				<Button href={data.volver} variant="secondary">Cancelar</Button>
+				<Button type="submit" disabled={isOffline}>Guardar pago</Button>
 			</div>
 		</form>
 	{/if}
