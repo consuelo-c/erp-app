@@ -98,7 +98,6 @@ rounded:
   input: '10px'
   card: '12px'
   net: '14px'
-  chip: '16px'
   dialog: '16px'
   pill: '20px'
 spacing:
@@ -148,7 +147,7 @@ components:
   chip:
     backgroundColor: '{colors.neutral-0}'
     textColor: '{colors.brand-ink}'
-    rounded: '{rounded.chip}'
+    rounded: '{rounded.input}'
     padding: '7px 14px'
   chip-selected:
     backgroundColor: '{colors.brand-ink}'

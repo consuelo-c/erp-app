@@ -113,7 +113,7 @@
 		>
 			<FormBanner message={isOffline ? OFFLINE : errors.banner} />
 			{#if null !== order}
-				<Choice legend="¿Qué vas a registrar?" layout="scroll" error={errors.of('mode')}>
+				<Choice legend="¿Qué vas a registrar?" error={errors.of('mode')}>
 					{#each modes as option (option.mode)}
 						<Chip
 							type="radio"

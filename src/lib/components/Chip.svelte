@@ -25,38 +25,72 @@
 		display: inline-flex;
 		flex: none;
 		align-items: center;
+		min-height: 44px;
 		padding: var(--chip-pad-md);
 		margin: 0;
-		font: var(--weight-regular) var(--text-sm) / 1.2 var(--font-sans);
+		font: 500 15px / 1.2 var(--font-sans);
 		color: var(--text-body);
 		white-space: nowrap;
 		cursor: pointer;
 		user-select: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-chip);
+		background: var(--control-bg);
+		border: var(--border-w) solid var(--control-border);
+		border-radius: var(--radius-input);
+	}
+
+	.chip:hover {
+		background: var(--control-hover-bg);
+		border-color: var(--brand-ink);
+	}
+
+	.chip:active {
+		background: var(--control-pressed-bg);
+	}
+
+	/* the ✓ follows the native input, so it shows whether or not the caller binds state */
+	.chip:has(input:checked)::before {
+		margin-right: var(--space-2);
+		content: '✓';
 	}
 
 	.chip:has(input:checked) {
 		font-weight: var(--weight-semibold);
-		color: var(--neutral-0);
-		background: var(--neutral-800);
-		border-color: var(--neutral-800);
+		color: var(--selected-fg);
+		background: var(--selected-bg);
+		border-color: var(--selected-border);
+		box-shadow: inset 0 0 0 var(--border-w-hair) var(--selected-border);
 	}
 
-	.chip--error {
+	.chip--error,
+	.chip--error:hover,
+	.chip--error:active,
+	.chip--error:has(input:checked) {
 		color: var(--error-fg);
+		background: var(--error-bg);
 		border-color: var(--error-fg);
 	}
 
 	.chip--error:has(input:checked) {
-		background: var(--error-fg);
-		border-color: var(--error-fg);
+		box-shadow: inset 0 0 0 var(--border-w-hair) var(--error-fg);
+	}
+
+	.chip:has(input:disabled) {
+		color: var(--text-disabled);
+		pointer-events: none;
+		cursor: default;
+		background: var(--neutral-50);
+		border-color: var(--border-default);
+		box-shadow: none;
 	}
 
 	.chip:has(input:focus-visible) {
-		outline: var(--border-w-strong) solid var(--border-strong);
-		outline-offset: var(--space-1);
+		box-shadow: var(--focus-ring);
+	}
+
+	.chip:has(input:checked:focus-visible) {
+		box-shadow:
+			inset 0 0 0 var(--border-w-hair) var(--selected-border),
+			var(--focus-ring);
 	}
 
 	.chip input {

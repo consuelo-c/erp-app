@@ -158,7 +158,7 @@
 
 <div class="form-stack">
 	{#if isOther}
-		<Choice legend="Concepto" layout="scroll" error={errorOf('concept')}>
+		<Choice legend="Concepto" error={errorOf('concept')}>
 			{#each mode.concepts ?? [] as option (option)}
 				<Chip
 					type="radio"

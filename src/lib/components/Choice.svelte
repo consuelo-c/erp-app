@@ -24,7 +24,11 @@
 
 	const edit = clearOnEdit(() => error);
 
-	const OPTIONS_CLASSES = { grid: 'choice__options', scroll: 'chip-row', stack: 'choice__stack' };
+	const OPTIONS_CLASSES = {
+		grid: 'choice__options choice__bar',
+		scroll: 'chip-row',
+		stack: 'choice__stack'
+	};
 </script>
 
 <fieldset {...rest} class={['choice', error && 'choice--invalid']} oninput={edit} onchange={edit}>
@@ -96,14 +100,39 @@
 		gap: var(--space-4);
 	}
 
-	.choice__options > :global(.chip) {
-		justify-content: center;
-		min-height: var(--tap-min);
+	/* the segmented bar: segments overlap by one border, square inside, rounded at the bar's ends */
+	.choice__bar {
+		gap: 0;
 	}
 
-	.choice__options > :global(.chip:has(input:disabled)) {
-		color: var(--text-disabled);
-		cursor: default;
+	.choice__bar > :global(.chip) {
+		justify-content: center;
+		min-height: var(--tap-min);
+		margin-left: calc(-1 * var(--border-w));
+		border-radius: 0;
+	}
+
+	.choice__bar > :global(.chip:first-child) {
+		margin-left: 0;
+		border-radius: var(--radius-input) 0 0 var(--radius-input);
+	}
+
+	.choice__bar > :global(.chip:last-child) {
+		border-radius: 0 var(--radius-input) var(--radius-input) 0;
+	}
+
+	.choice__bar > :global(.chip:only-child) {
+		border-radius: var(--radius-input);
+	}
+
+	/* the raised segment draws its whole outline, corners included */
+	.choice__bar > :global(.chip:hover),
+	.choice__bar > :global(.chip:has(input:checked)) {
+		z-index: 1;
+	}
+
+	.choice__bar > :global(.chip:has(input:focus-visible)) {
+		z-index: 2;
 	}
 
 	.choice__stack {

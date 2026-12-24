@@ -179,7 +179,7 @@
 			use:enhance={assign.submit(keepMessage)}
 		>
 			<FormBanner message={assign.errors.banner} />
-			<Choice legend="Responsable" layout="scroll" error={assign.errors.of('responsible_party')}>
+			<Choice legend="Responsable" error={assign.errors.of('responsible_party')}>
 				{#each parties as [value, label] (value)}
 					<Chip
 						type="radio"

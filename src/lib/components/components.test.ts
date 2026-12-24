@@ -84,6 +84,19 @@ test('Choice wraps its options by layout, except none', () => {
 	expect(free.body).not.toContain('choice__options');
 });
 
+test('Choice draws only the grid layout as a segmented bar', () => {
+	const chips = text('<label class="chip"></label>');
+	const bodyOf = (layout: 'grid' | 'scroll' | 'stack' | 'none') =>
+		render(Choice, { props: { layout, children: chips } }).body;
+	expect(bodyOf('grid')).toMatch(/class="choice__options choice__bar[^"]*"><label/);
+	expect(bodyOf('stack')).toMatch(/class="choice__stack[^"]*"><label/);
+	expect(bodyOf('scroll')).toMatch(/class="chip-row[^"]*"><label/);
+	for (const layout of ['stack', 'scroll', 'none'] as const) {
+		expect(bodyOf(layout)).not.toContain('choice__bar');
+	}
+	expect(bodyOf('none')).not.toContain('choice__group');
+});
+
 test('SearchInput shows a «Limpiar» ✕ button inside the field only while it has text', () => {
 	const bodyOf = (value: string) =>
 		withoutComments(render(SearchInput, { props: { id: 'buscar', value } }).body);
