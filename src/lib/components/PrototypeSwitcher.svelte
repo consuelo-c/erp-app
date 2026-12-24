@@ -25,7 +25,7 @@
 		const url = new URL(page.url.href);
 		url.searchParams.set('variant', next.key);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- throwaway prototype
-		goto(url, { replaceState: true });
+		goto(url, { replace: true });
 	}
 
 	function onkeydown(event: KeyboardEvent) {
