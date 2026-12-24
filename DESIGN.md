@@ -4,6 +4,7 @@ description: The working tool of an event rental business, carried between offic
 colors:
   brand-yellow: '#FFD313'
   brand-yellow-hover: '#F2C500'
+  brand-yellow-pressed: '#E0B600'
   brand-yellow-tint: '#FFFBEB'
   brand-ink: '#333333'
   neutral-0: '#FFFFFF'
@@ -11,6 +12,7 @@ colors:
   neutral-200: '#E5E5E5'
   neutral-300: '#D4D4D4'
   neutral-400: '#A3A3A3'
+  neutral-500: '#8A8A8A'
   neutral-600: '#6B6B6B'
   neutral-900: '#1E1E1E'
   success-fg: '#1B7F4B'
@@ -21,12 +23,14 @@ colors:
   error-fg: '#B3261E'
   error-bg: '#FEE2E2'
   info-fg: '#1D4ED8'
-  info-fg-hover: '#1B3FAE'
   info-bg: '#DBEAFE'
   teal-fg: '#0F766E'
   teal-bg: '#CCFBF1'
   violet-fg: '#6D28D9'
   violet-bg: '#EDE9FE'
+  sand: '#7A5A2E'
+  sand-hover: '#5E4321'
+  sand-tint: '#F4ECDF'
 typography:
   net:
     fontFamily: 'Work Sans, sans-serif'
@@ -40,14 +44,14 @@ typography:
     lineHeight: 1.2
   screen-title:
     fontFamily: 'Work Sans, sans-serif'
-    fontSize: '19px'
+    fontSize: '26px'
     fontWeight: 700
-    lineHeight: 1.25
+    lineHeight: 1.15
   section-title:
     fontFamily: 'Work Sans, sans-serif'
-    fontSize: '16px'
+    fontSize: '20px'
     fontWeight: 700
-    lineHeight: 1.3
+    lineHeight: 1.25
   amount:
     fontFamily: 'Work Sans, sans-serif'
     fontSize: '17px'
@@ -81,7 +85,7 @@ typography:
   badge:
     fontFamily: 'Work Sans, sans-serif'
     fontSize: '12px'
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 1.2
   nav:
     fontFamily: 'Work Sans, sans-serif'

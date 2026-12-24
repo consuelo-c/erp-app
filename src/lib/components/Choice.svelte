@@ -51,11 +51,15 @@
 		border: 0;
 	}
 
+	.choice + :global(.choice) {
+		margin-top: var(--space-12);
+	}
+
 	.choice__legend {
 		padding: 0;
-		margin-bottom: var(--space-3);
-		font: var(--type-label);
-		color: var(--text-secondary);
+		margin-bottom: var(--space-4);
+		font: var(--type-form-label);
+		color: var(--brand-ink);
 	}
 
 	.choice__hint {
