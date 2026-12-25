@@ -11,6 +11,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import FormBanner from '#lib/components/FormBanner.svelte';
 	import Modal from '#lib/components/Modal.svelte';
+	import NextStep from '#lib/components/NextStep.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -57,6 +58,31 @@
 		})}`
 	);
 
+	const advanceStep = $derived(
+		nextStatus
+			? item(
+					{
+						label: `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}`,
+						icon: 'check',
+						group: 'edit',
+						onclick: startAdvance
+					},
+					allows?.status ?? null
+				)
+			: false
+	);
+	const paymentStep = $derived(
+		item(
+			{ label: 'Cobrar o devolver', icon: 'wallet', group: 'money', href: paymentHref() },
+			allows?.payment ?? null
+		)
+	);
+	const stepContext = $derived(
+		nextStatus
+			? `Ahora: ${ORDER_STATUS_LABELS[order.status]} · Sigue: ${ORDER_STATUS_LABELS[nextStatus]}`
+			: `Ahora: ${ORDER_STATUS_LABELS[order.status]}`
+	);
+
 	const menuActions: (MenuAction | false)[] = $derived([
 		item(
 			{
@@ -69,25 +95,12 @@
 		),
 		item(
 			{
-				label: nextStatus ? `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}` : 'Cambiar estado',
-				icon: 'check',
-				group: 'edit',
-				onclick: startAdvance
-			},
-			allows?.status ?? null
-		),
-		item(
-			{
 				label: 'Programar despacho/recogida',
 				icon: 'clock',
 				group: 'edit',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/fechas', { id }))
 			},
 			allows?.reschedule ?? null
-		),
-		item(
-			{ label: 'Cobrar o devolver', icon: 'wallet', group: 'money', href: paymentHref() },
-			allows?.payment ?? null
 		),
 		item(
 			{
@@ -204,6 +217,7 @@
 			reportHref: allows && null === allows.incident ? reportHref : null
 		}}
 		productSubline="unit"
+		productsLast
 		checklist={hasChecklist ? { isTicked, toggle: toggleLine } : undefined}
 		bind:isAddNoteOpen
 		addNoteMessage={form?.addNoteMessage}
@@ -224,10 +238,13 @@
 								? ''
 								: ` · Datos de las ${formatInstantTime(data.capturedAt)}`}
 						</strong>
-						Las acciones del menú «…» necesitan señal.
+						Las acciones necesitan señal.
 					</Notice>
 				</div>
 			{/if}
+		{/snippet}
+		{#snippet nextStep()}
+			<NextStep context={stepContext} secondary={paymentStep} primary={advanceStep} />
 		{/snippet}
 	</OrderDetail>
 </Screen>

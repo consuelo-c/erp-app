@@ -42,6 +42,7 @@
 			showMoney?: boolean;
 		};
 		productSubline: 'unit' | 'list';
+		productsLast?: boolean;
 		checklist?: { isTicked: (item: Item) => boolean; toggle: (item: Item) => void };
 		pedidos?: { readsCashBook: boolean };
 		isAddNoteOpen: boolean;
@@ -50,6 +51,7 @@
 		isOffline?: boolean;
 		leadNotices?: Snippet;
 		trailingNotices?: Snippet;
+		nextStep?: Snippet;
 	}
 
 	let {
@@ -60,6 +62,7 @@
 		incidents,
 		incidentCards,
 		productSubline,
+		productsLast = false,
 		checklist,
 		pedidos,
 		isAddNoteOpen = $bindable(),
@@ -67,7 +70,8 @@
 		changeNoteMessage,
 		isOffline = false,
 		leadNotices,
-		trailingNotices
+		trailingNotices,
+		nextStep
 	}: Props = $props();
 
 	const delivery = $derived(order.delivery);
@@ -143,6 +147,26 @@
 			rel="noopener"
 		/>
 	</span>
+{/snippet}
+
+{#snippet products()}
+	<h2 class="section-title">Productos ({productsCount})</h2>
+	<ul class="detail-list">
+		{#each sortLinesByName(order.items) as item (item.product_id)}
+			{@const isTicked = checklist?.isTicked(item) ?? false}
+			<li class={['detail-list__row--plain', { 'line--ticked': isTicked }]}>
+				{#if checklist}
+					<label class="line__check">
+						<input type="checkbox" checked={isTicked} onchange={() => checklist.toggle(item)} />
+						{@render lineName(item)}
+					</label>
+				{:else}
+					{@render lineName(item)}
+				{/if}
+				<span>{formatPesos(item.line_total)}</span>
+			</li>
+		{/each}
+	</ul>
 {/snippet}
 
 {@render leadNotices?.()}
@@ -264,23 +288,9 @@
 	</li>
 </ul>
 
-<h2 class="section-title">Productos ({productsCount})</h2>
-<ul class="detail-list">
-	{#each sortLinesByName(order.items) as item (item.product_id)}
-		{@const isTicked = checklist?.isTicked(item) ?? false}
-		<li class={['detail-list__row--plain', { 'line--ticked': isTicked }]}>
-			{#if checklist}
-				<label class="line__check">
-					<input type="checkbox" checked={isTicked} onchange={() => checklist.toggle(item)} />
-					{@render lineName(item)}
-				</label>
-			{:else}
-				{@render lineName(item)}
-			{/if}
-			<span>{formatPesos(item.line_total)}</span>
-		</li>
-	{/each}
-</ul>
+{#if !productsLast}
+	{@render products()}
+{/if}
 
 <h2 class="section-title">Totales</h2>
 <ul class="detail-list">
@@ -335,6 +345,12 @@
 	changeMessage={changeNoteMessage}
 	{isOffline}
 />
+
+{#if productsLast}
+	{@render products()}
+{/if}
+
+{@render nextStep?.()}
 
 <style>
 	p {

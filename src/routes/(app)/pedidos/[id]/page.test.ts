@@ -195,6 +195,13 @@ test("«Totales» names the discount's percentage beside its pesos", async () =>
 	expect(body).toContain('<span>Descuento (10 %)</span> <span>−$5.000</span>');
 });
 
+test('the pedido keeps Productos before Totales and Notas, with no next-step block', async () => {
+	const body = withoutComments(await detailAt(await newOrder(), ''));
+	expect(body.indexOf('Productos (')).toBeLessThan(body.indexOf('Totales'));
+	expect(body.indexOf('Totales')).toBeLessThan(body.indexOf('Notas internas'));
+	expect(body).not.toContain('Siguiente paso');
+});
+
 test('«Productos» lists the lines by name, each «Nombre × cantidad» with the prices not bold', async () => {
 	const mantel = await fixture.product({ name: 'mantel blanco', rental_price: '8000' });
 	const arbol = await fixture.product({ name: 'Árbol de luces', rental_price: '30000' });

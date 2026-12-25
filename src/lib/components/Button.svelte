@@ -3,7 +3,7 @@
 
 	type Props = HTMLButtonAttributes &
 		HTMLAnchorAttributes & {
-			variant?: 'primary' | 'secondary';
+			variant?: 'primary' | 'secondary' | 'outlined';
 			size?: 'xl' | 'md' | 'sm';
 			inline?: boolean;
 		};
@@ -13,6 +13,7 @@
 	const classes = $derived([
 		'btn',
 		'secondary' === variant && 'btn--secondary',
+		'outlined' === variant && 'btn--outlined',
 		size && `btn--${size}`,
 		inline && 'btn--inline'
 	]);
@@ -54,6 +55,13 @@
 		background: transparent;
 		border-color: transparent;
 		border-radius: var(--radius-input);
+	}
+
+	.btn--outlined {
+		font-weight: var(--weight-semibold);
+		color: var(--brand-ink);
+		background: var(--surface-card);
+		border-color: var(--action-secondary-border);
 	}
 
 	.btn--xl {
@@ -109,6 +117,16 @@
 	.btn:active:not(:disabled, [aria-disabled='true']) {
 		background: var(--action-primary-bg-pressed);
 		border-color: var(--action-primary-bg-pressed);
+	}
+
+	.btn--outlined:hover:not(:disabled, [aria-disabled='true']) {
+		background: var(--control-hover-bg);
+		border-color: var(--action-secondary-border);
+	}
+
+	.btn--outlined:active:not(:disabled, [aria-disabled='true']) {
+		background: var(--control-pressed-bg);
+		border-color: var(--action-secondary-border);
 	}
 
 	.btn--secondary:hover:not(:disabled, [aria-disabled='true']) {

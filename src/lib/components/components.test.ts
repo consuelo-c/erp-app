@@ -11,6 +11,7 @@ import Choice from './Choice.svelte';
 import Field from './Field.svelte';
 import ListAction from './ListAction.svelte';
 import ListSearchForm from './ListSearchForm.svelte';
+import NextStep from './NextStep.svelte';
 import { getMenu } from '#lib/navigation.ts';
 import { withoutComments } from '#lib/test-html.ts';
 import Modal from './Modal.svelte';
@@ -560,4 +561,27 @@ test('BottomNav marks «Más» current only when no slot is', () => {
 	const elsewhere = render(BottomNav, { props: { items: items(undefined) } }).body;
 	expect(elsewhere.match(/aria-current="page"/g)).toHaveLength(1);
 	expect(elsewhere).toMatch(/<button[^>]*aria-current="page"/);
+});
+
+test('NextStep: renders nothing with no action, the context line otherwise', () => {
+	expect(withoutComments(render(NextStep, { props: { context: 'Ahora: Listo' } }).body)).toBe('');
+	const { body } = render(NextStep, {
+		props: { context: 'Ahora: Listo · Sigue: En ruta', primary: { label: 'Marcar', href: '/x' } }
+	});
+	expect(body).toContain('aria-label="Siguiente paso"');
+	expect(body).toContain('Ahora: Listo · Sigue: En ruta');
+});
+
+test('NextStep: the secondary comes before the primary, and a disabled action shows its reason', () => {
+	const { body } = render(NextStep, {
+		props: {
+			secondary: { label: 'Cobrar', href: '/pagos' },
+			primary: { label: 'Marcar', disabled: true, reason: 'Sin conexión.' }
+		}
+	});
+	expect(body.indexOf('Cobrar')).toBeGreaterThan(-1);
+	expect(body.indexOf('Cobrar')).toBeLessThan(body.indexOf('Marcar'));
+	expect(body).toMatch(/<a [^>]*href="\/pagos"[^>]*btn--outlined/);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Marcar/);
+	expect(body).toContain('Sin conexión.');
 });
