@@ -212,15 +212,15 @@ Rules:
 - Do use solid yellow (#FFD313) only for the action to take; Confirmed is a pale yellow tint with a yellow border.
 - Do give every control a resting fill, a 3:1 border, hover and pressed steps, and the shared focus ring.
 - Do use a single choice of up to four options as a full-width segmented bar whose labels may wrap to two lines; more than four stay chips in a scrollable row.
-- Do make Cancelar a 16px text button; an outlined secondary only beside an input («Buscar»).
-- Do put one primary action per screen, at the bottom, full width on phones.
-- Do put the primary last, on the right, with the DOM in the same order; on phones stack it full width on top. Dialogs stay a row, safe button first. A destructive confirm keeps yellow and names the act («Borrar marcas»), never «Sí», never red. Exceptions: a lone button, real alternatives («Guardar borrador / Pagar»), «Buscar» beside an input.
+- Do make Cancelar a 16px text button; an outlined secondary only beside an input («Buscar») or in a next-step pair.
+- Do put one primary action per screen, at the end of the content, in the page flow, never pinned; full width on phones.
+- Do make a next-step pair an outlined secondary plus the yellow primary, the same width, capped at 260px, with the primary last, on the right, and the DOM in the same order; on phones stack it full width on top. Dialogs stay a row, safe button first. A destructive confirm keeps yellow and names the act («Borrar marcas»), never «Sí», never red. Exceptions: a lone button, real alternatives («Guardar borrador / Pagar»), «Buscar» beside an input.
 - Do label every field and group above it in 15px medium ink, 8px above the control and 24px between groups.
 - Do keep taps at 48px, never under 44px.
 - Do keep typed text at 16px so phones don't zoom.
 - Do use the status ramp's pairs for order status, and the Brand's four pairs for messages.
 - Do use the shared components and `app.css` tokens; a new value goes in `app.css` and here first.
-  Components (19): Buttons, Inputs and fields, Chips, Cards, Badges, Notices, Navigation, Dialogs, Detail list, Sortable table header, Signature: Punch tile, Primary Button, Secondary Button, Field, Chip, Card, Status Badges, Warning Notice, Bottom Bar
+  Components (19): Buttons, Inputs and fields, Chips, Cards, Badges, Notices, Navigation (Sidebar, Bottom Bar, «⋯» menu, Saved-filters chip), Dialogs, Detail list, Sortable table header, Signature: Punch tile, Primary Button, Secondary Button, Field, Chip, Card, Status Badges, Warning Notice, Bottom Bar
   Map: GLOSSARY.md
   Map: src/app.css
   Map: src/lib/components/

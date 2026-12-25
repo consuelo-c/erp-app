@@ -89,7 +89,7 @@ typography:
     lineHeight: 1.2
   nav:
     fontFamily: 'Work Sans, sans-serif'
-    fontSize: '11px'
+    fontSize: '12px'
     fontWeight: 400
     lineHeight: 1.2
 rounded:
@@ -257,7 +257,7 @@ An order's status is a Badge with its own pair: Draft (gray on #F7F7F7), Confirm
 - **Meta** (400, 13px, 1.4): secondary lines in Secondary Gray, joined with « · ».
 - **Form label** (500, 15px, 1.3, `--type-form-label`, ink): the label of a field and the legend of a choice group.
 - **Label / Badge** (600, 12px): table column headers and captions in Secondary Gray (`--type-label`); status badges (`--type-badge`).
-- **Nav** (400, 11px; bold when current): bottom-bar labels only.
+- **Nav** (400, 12px; semibold when current): bottom-bar labels only.
 
 Printouts use their own smaller scale (9.5px to 20px, `--print-*` in `app.css`), sized for a half-letter sheet.
 
@@ -270,7 +270,7 @@ Printouts use their own smaller scale (9.5px to 20px, `--print-*` in `app.css`),
 - **Shell.** Below a 1024px container width: one column, the screen above a sticky bottom bar. From 1024px: a 260px dark sidebar on the left, no bottom bar.
 - **Screen.** Header, body and an optional footer. Content is padded 20px each side and centered at 1120px max. The header sits 56px from the top, with a 36px round back button.
 - **Spacing.** A 2px-based scale (2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 32px). Fields stack 14px apart, sections 20px, controls 10px; a form label sits 8px above its control and groups of fields or choices 24px apart.
-- **Actions.** Primary actions sit at the bottom of the screen (`.screen__action` or the screen footer): full width on phones, secondary buttons sharing a row in halves. From 1024px they align right, buttons capped at 260px. Order: the primary is last, on the right, and the DOM follows the same order so Tab reaches the secondary first; on phones the stack puts the primary on top, each button full width, and a lone secondary is full width too.
+- **Actions.** The screen's primary action sits at the end of the content, in the page flow, never pinned (a form's save in `.screen__action`, a detail screen's next step in the next-step block): full width on phones, a secondary beside it in halves. From 1024px they align right, buttons capped at 260px. Order: the primary is last, on the right, and the DOM follows the same order so Tab reaches the secondary first; on phones the stack puts the primary on top, each button full width, and a lone secondary is full width too.
 - **Targets.** 48px minimum for taps (rows of a detail list, modal buttons, segments and stacked choices), never under 44px (chips, list actions, icon buttons, bottom-bar items).
 - **Breakpoints.** Container queries at 1024px for the shell and actions; one 360px media query shrinks bottom-bar labels.
 
@@ -352,9 +352,15 @@ The Brand's messages on screen: semibold 13px text on its pair, 8px radius, a 1.
 
 ### Navigation
 
-- **Bottom bar (phones):** white, a hairline top border, icons over 11px labels, the current one bold in ink. Sticky at the bottom. Inactive items are in Secondary Gray (#6B6B6B).
+- **Bottom bar (phones):** white, a hairline top border, icons over 12px labels, sticky at the bottom. Inactive items are in Secondary Gray (#6B6B6B). Mark B: the current slot is a sand-tint block over the whole slot, its label semibold in Sand Hover. «Más» is current only when no other slot is.
 
-- **Sidebar (1024px and up):** Night background, the logo in white, an accordion of sections with 14px semibold Night Text items and 8px radius.
+- **Sidebar C (1024px and up):** Night background, 260px, sticky at the full viewport height. The logo in white on top, a scrolling accordion of sections in the middle, a pinned footer at the bottom (avatar, name, «Ayuda», «Cerrar sesión»). Section rows are 44px with 15px semibold Night Text; the open section's pages hang from a 2px rail line, and the current page is a sand-tint chip with a sand mark on the rail, in Sand Hover. Several sections can be open; the open ones are remembered on the device. A section may carry a small uppercase subheading over a run of pages. The phone's «Más» drawer uses the same accordion and footer, with 48px rows.
+
+- **«⋯» menu:** the screen's secondary actions, a dropdown on every screen size, never a bottom sheet. Rows are 48px, in groups separated by hairlines: view, edit, money, notes, danger; danger is last and in the danger text color. A disabled row says why under its label. The list is capped to the space above the bottom bar (or the viewport edge) and scrolls.
+
+- **Next step:** a detail screen's next step sits in a block at the end of its content, in the page flow, under a hairline: an optional context line, then an outlined secondary and the yellow primary, the same width and capped at 260px (stacked on phones, right-aligned from 1024px). A disabled action shows its reason in small text under the button.
+
+- **Saved-filters chip:** a pill in the Confirmed tint on a list's count line, «Filtros guardados · Limpiar», shown when the list restored the filters remembered on the device; «Limpiar» drops them and shows the whole list.
 
 ### Dialogs
 
@@ -380,8 +386,8 @@ The driver's and warehouse's clock-in button: a full-width white tile with a 2px
 - **Do** use solid yellow (#FFD313) only for the action to take; Confirmed is a pale yellow tint with a yellow border.
 - **Do** give every control a resting fill, a 3:1 border, hover and pressed steps, the shared focus ring and visible disabled and error states.
 - **Do** show a single choice of up to four options as a full-width segmented bar.
-- **Do** make Cancelar a 16px text button; outline a secondary only beside an input («Buscar»).
-- **Do** put one primary action per screen, at the bottom, full width on phones.
+- **Do** make Cancelar a 16px text button; outline a secondary only beside an input («Buscar») or in a next-step pair (an outlined secondary plus the yellow primary, the same width, capped at 260px).
+- **Do** put one primary action per screen, at the end of the content, in the page flow, never pinned; full width on phones.
 - **Do** label every field and choice group above it in 15px medium ink, 8px above the control and 24px between groups.
 - **Do** keep taps at 48px, never under 44px.
 - **Do** keep typed text at 16px so phones don't zoom.
