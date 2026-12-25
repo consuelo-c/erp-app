@@ -25,18 +25,21 @@
 		{
 			label: 'Imprimir',
 			icon: 'printer',
+			group: 'view',
 			href: resolve('/(app)/cuentas-de-cobro/[id]/impresion', { id }),
 			reload: true
 		},
 		null === receivable.allows.edit && {
 			label: 'Editar',
 			icon: 'edit',
+			group: 'edit',
 			href: resolve('/(app)/cuentas-de-cobro/[id]/editar', { id })
 		},
 		allowedAction(
 			{
 				label: 'Registrar pago',
 				icon: 'wallet',
+				group: 'money',
 				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({ cuenta: id })}`
 			},
 			receivable.allows.payment

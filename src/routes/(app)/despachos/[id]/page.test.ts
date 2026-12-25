@@ -330,12 +330,12 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» over it
 
 const MENU = [
 	'Historial',
+	'Ver en Pedidos',
 	'Marcar como',
 	'Programar despacho/recogida',
 	'Cobrar o devolver',
 	'Reportar novedad',
-	'Agregar nota',
-	'Ver en Pedidos'
+	'Agregar nota'
 ];
 
 function positions(html: string, labels: string[]): number[] {
@@ -343,7 +343,7 @@ function positions(html: string, labels: string[]): number[] {
 }
 
 test.each([DRIVER, MANAGER])(
-	'«Historial» opens the menu, then «Marcar como …», with no big button, and no «Imprimir», for %#',
+	'«Historial» opens the menu, in groups, with «Marcar como …» and no big button, and no «Imprimir», for %#',
 	async (user) => {
 		const id = await newOrder({ status: 'DELIVERED' });
 		const html = withoutComments(await detailAt(id, '', user));

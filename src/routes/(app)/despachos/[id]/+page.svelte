@@ -62,6 +62,7 @@
 			{
 				label: 'Historial',
 				icon: 'file',
+				group: 'view',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/historial', { id }))
 			},
 			null
@@ -70,6 +71,7 @@
 			{
 				label: nextStatus ? `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}` : 'Cambiar estado',
 				icon: 'check',
+				group: 'edit',
 				onclick: startAdvance
 			},
 			allows?.status ?? null
@@ -78,28 +80,40 @@
 			{
 				label: 'Programar despacho/recogida',
 				icon: 'clock',
+				group: 'edit',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/fechas', { id }))
 			},
 			allows?.reschedule ?? null
 		),
 		item(
-			{ label: 'Cobrar o devolver', icon: 'wallet', href: paymentHref() },
+			{ label: 'Cobrar o devolver', icon: 'wallet', group: 'money', href: paymentHref() },
 			allows?.payment ?? null
 		),
 		item(
 			{
 				label: 'Reportar novedad',
 				icon: 'alert',
+				group: 'notes',
 				href: reportHref
 			},
 			allows ? allows.incident : null
 		),
 		item(
-			{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
+			{
+				label: 'Agregar nota',
+				icon: 'sticky-note',
+				group: 'notes',
+				onclick: () => (isAddNoteOpen = true)
+			},
 			null
 		),
 		item(
-			{ label: 'Ver en Pedidos', icon: 'clipboard', href: resolve('/(app)/pedidos/[id]', { id }) },
+			{
+				label: 'Ver en Pedidos',
+				icon: 'clipboard',
+				group: 'view',
+				href: resolve('/(app)/pedidos/[id]', { id })
+			},
 			holdsAnyRole(data.roles, POLICIES.orders) ? null : ORDERS_REFUSED
 		)
 	]);

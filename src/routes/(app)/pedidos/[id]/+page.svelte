@@ -92,14 +92,21 @@
 		{
 			label: 'Imprimir',
 			icon: 'printer',
+			group: 'view',
 			href: resolve('/(app)/pedidos/[id]/impresion', { id })
 		},
-		{ label: 'Historial', icon: 'file', href: resolve('/(app)/pedidos/[id]/historial', { id }) },
+		{
+			label: 'Historial',
+			icon: 'file',
+			group: 'view',
+			href: resolve('/(app)/pedidos/[id]/historial', { id })
+		},
 		!!data.publicToken &&
 			allowedAction(
 				{
 					label: 'Copiar enlace del cliente',
 					icon: 'copy',
+					group: 'view',
 					onclick: () => data.publicToken && copyClientLink(data.publicToken)
 				},
 				allows.clientLink
@@ -108,18 +115,25 @@
 			{
 				label: 'Ver en Despachos',
 				icon: 'truck',
+				group: 'view',
 				href: resolve('/(app)/despachos/[id]', { id })
 			},
 			allows.despachos
 		),
 		allowedAction(
-			{ label: 'Editar', icon: 'edit', href: resolve('/(app)/pedidos/[id]/editar', { id }) },
+			{
+				label: 'Editar',
+				icon: 'edit',
+				group: 'edit',
+				href: resolve('/(app)/pedidos/[id]/editar', { id })
+			},
 			allows.edit
 		),
 		allowedAction(
 			{
 				label: 'Crear extensión',
 				icon: 'calendar-plus',
+				group: 'edit',
 				href: resolve('/(app)/pedidos/[id]/extension', { id })
 			},
 			allows.extend
@@ -127,12 +141,14 @@
 		{
 			label: 'Cotizar de nuevo',
 			icon: 'repeat',
+			group: 'edit',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?pedido=${id}`
 		},
 		allowedAction(
 			{
 				label: 'Cobrar o devolver',
 				icon: 'wallet',
+				group: 'money',
 				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({
 					pedido: id,
 					volver: resolve('/(app)/pedidos/[id]', { id })
@@ -144,17 +160,34 @@
 			{
 				label: 'Emitir cuenta de cobro',
 				icon: 'receipt',
+				group: 'money',
 				href: `${resolve('/(app)/cuentas-de-cobro/nueva')}?pedido=${id}`
 			},
 			allows.receivable
 		),
-		allowedAction({ label: 'Reportar novedad', icon: 'alert', href: reportHref }, allows.incident),
-		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
 		allowedAction(
-			{ label: 'Corregir estado', icon: 'edit', onclick: () => (isCorrectOpen = true) },
+			{ label: 'Reportar novedad', icon: 'alert', group: 'notes', href: reportHref },
+			allows.incident
+		),
+		{
+			label: 'Agregar nota',
+			icon: 'sticky-note',
+			group: 'notes',
+			onclick: () => (isAddNoteOpen = true)
+		},
+		allowedAction(
+			{
+				label: 'Corregir estado',
+				icon: 'wrench',
+				group: 'danger',
+				onclick: () => (isCorrectOpen = true)
+			},
 			allows.correctStatus
 		),
-		allowedAction({ label: 'Cancelar pedido', icon: 'ban', onclick: startCancel }, allows.cancel)
+		allowedAction(
+			{ label: 'Cancelar pedido', icon: 'ban', group: 'danger', onclick: startCancel },
+			allows.cancel
+		)
 	]);
 
 	function closeOnSuccess(close: () => void): SubmitFunction {

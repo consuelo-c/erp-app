@@ -66,11 +66,13 @@
 		{
 			label: 'Imprimir',
 			icon: 'printer',
+			group: 'view',
 			href: resolve('/(app)/cotizaciones/[id]/impresion', { id })
 		},
 		{
 			label: 'Historial',
 			icon: 'file',
+			group: 'view',
 			href: resolve('/(app)/cotizaciones/[id]/historial', { id })
 		},
 		!!data.publicToken &&
@@ -78,23 +80,31 @@
 				{
 					label: 'Copiar enlace del cliente',
 					icon: 'copy',
+					group: 'view',
 					onclick: () => data.publicToken && copyClientLink(data.publicToken)
 				},
 				quote.allows.clientLink
 			),
 		allowedAction(
-			{ label: 'Editar', icon: 'edit', href: resolve('/(app)/cotizaciones/[id]/editar', { id }) },
+			{
+				label: 'Editar',
+				icon: 'edit',
+				group: 'edit',
+				href: resolve('/(app)/cotizaciones/[id]/editar', { id })
+			},
 			quote.allows.edit
 		),
 		{
 			label: 'Cotizar de nuevo',
 			icon: 'repeat',
+			group: 'edit',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?desde=${id}`
 		},
 		allowedAction(
 			{
 				label: 'Convertir en pedido',
 				icon: 'file-check',
+				group: 'edit',
 				href: `${resolve('/(app)/pedidos/nuevo')}?cotizacion=${id}`
 			},
 			quote.allows.convert
@@ -102,9 +112,15 @@
 		null === quote.allows.cancel && {
 			label: 'Cancelar cotización',
 			icon: 'ban',
+			group: 'danger',
 			onclick: startCancel
 		},
-		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
+		{
+			label: 'Agregar nota',
+			icon: 'sticky-note',
+			group: 'notes',
+			onclick: () => (isAddNoteOpen = true)
+		}
 	]);
 </script>
 

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { allowedAction, ROLE_REFUSED } from './allows';
 
-const action = { label: 'Editar', icon: 'edit', href: '/pedidos/1/editar' } as const;
+const action = { label: 'Editar', icon: 'edit', group: 'edit', href: '/pedidos/1/editar' } as const;
 
 test('an allowed item stays as it is', () => {
 	expect(allowedAction(action, null)).toBe(action);

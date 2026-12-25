@@ -55,7 +55,8 @@
 		| 'clipboard-list'
 		| 'arrow-up'
 		| 'arrow-down'
-		| 'chevrons-up-down';
+		| 'chevrons-up-down'
+		| 'wrench';
 
 	interface Props {
 		name: IconName;

@@ -24,7 +24,12 @@
 			{#snippet actions()}
 				<ActionMenu
 					actions={[
-						{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
+						{
+							label: 'Agregar nota',
+							icon: 'sticky-note',
+							group: 'notes',
+							onclick: () => (isAddNoteOpen = true)
+						}
 					]}
 				/>
 			{/snippet}

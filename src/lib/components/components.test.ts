@@ -114,10 +114,16 @@ test('ActionMenu: a «…» button, each action a row with its icon and full nam
 	const { body } = render(ActionMenu, {
 		props: {
 			actions: [
-				{ label: 'Imprimir', icon: 'printer', href: '/pedidos/1/impresion' },
+				{ label: 'Imprimir', icon: 'printer', group: 'view', href: '/pedidos/1/impresion' },
 				false,
-				{ label: 'Cancelar pedido', icon: 'close', onclick: () => {} },
-				{ label: 'Registrar pago', icon: 'wallet', href: '/despachos/1/pago', disabled: true }
+				{ label: 'Cancelar pedido', icon: 'close', group: 'danger', onclick: () => {} },
+				{
+					label: 'Registrar pago',
+					icon: 'wallet',
+					group: 'money',
+					href: '/despachos/1/pago',
+					disabled: true
+				}
 			]
 		}
 	});
@@ -144,6 +150,7 @@ test('ActionMenu: a disabled item with a reason reads it as a second line and ne
 				{
 					label: 'Registrar pago',
 					icon: 'wallet',
+					group: 'money',
 					href: '/pedidos/1/pago',
 					disabled: true,
 					reason: 'Este pedido ya está pagado.'
@@ -158,6 +165,45 @@ test('ActionMenu: a disabled item with a reason reads it as a second line and ne
 	expect(html).not.toContain('href="/pedidos/1/pago"');
 });
 
+test('ActionMenu: rows sorted by group, one hairline between non-empty groups, none at the ends, danger last', () => {
+	const { body } = render(ActionMenu, {
+		props: {
+			actions: [
+				{ label: 'Eliminar', icon: 'trash', group: 'danger', onclick: () => {} },
+				{ label: 'Nota B', icon: 'sticky-note', group: 'notes', onclick: () => {} },
+				{ label: 'Editar', icon: 'edit', group: 'edit', onclick: () => {} },
+				{ label: 'Historial', icon: 'file', group: 'view', onclick: () => {} },
+				{ label: 'Imprimir', icon: 'printer', group: 'view', onclick: () => {} },
+				{ label: 'Cobrar', icon: 'wallet', group: 'danger', onclick: () => {} }
+			]
+		}
+	});
+	const html = withoutComments(body);
+	const order = [
+		...html.matchAll(/Historial|Imprimir|Editar|Nota B|Eliminar|Cobrar|role="separator"/g)
+	].map(([found]) => found);
+	expect(order).toEqual([
+		'Historial',
+		'Imprimir',
+		'role="separator"',
+		'Editar',
+		'role="separator"',
+		'Nota B',
+		'role="separator"',
+		'Eliminar',
+		'Cobrar'
+	]);
+});
+
+test('ActionMenu: the toggle announces a popup and the list stays a disclosure', () => {
+	const { body } = render(ActionMenu, {
+		props: { actions: [{ label: 'Editar', icon: 'edit', group: 'edit', onclick: () => {} }] }
+	});
+	const html = withoutComments(body);
+	expect(html).toMatch(/<button[^>]*aria-haspopup="true"/);
+	expect(html).not.toContain('role="menu"');
+});
+
 test('ActionMenu renders nothing for an empty list', () => {
 	const { body } = render(ActionMenu, { props: { actions: [false] } });
 	expect(withoutComments(body).trim()).toBe('');
@@ -167,8 +213,14 @@ test('ActionMenu: a link marked `reload` loads the whole page', () => {
 	const { body } = render(ActionMenu, {
 		props: {
 			actions: [
-				{ label: 'Imprimir', icon: 'printer', href: '/cuentas-de-cobro/1/impresion', reload: true },
-				{ label: 'Editar', icon: 'edit', href: '/cuentas-de-cobro/1/editar' }
+				{
+					label: 'Imprimir',
+					icon: 'printer',
+					group: 'view',
+					href: '/cuentas-de-cobro/1/impresion',
+					reload: true
+				},
+				{ label: 'Editar', icon: 'edit', group: 'edit', href: '/cuentas-de-cobro/1/editar' }
 			]
 		}
 	});
@@ -359,7 +411,7 @@ test('ListAction: extra actions go in the «…» menu beside the button', () =>
 		props: {
 			label: 'Nuevo',
 			href: '/x',
-			more: [{ label: 'Ver todo', icon: 'file', href: '/todo' }]
+			more: [{ label: 'Ver todo', icon: 'file', group: 'view', href: '/todo' }]
 		}
 	});
 	expect(body).toContain('Más acciones');

@@ -26,9 +26,24 @@
 
 	const menuActions: MenuAction[] = $derived([
 		employee.isEmployed
-			? { label: 'Terminar contrato', icon: 'user-x', onclick: () => (endOpen = true) }
-			: { label: 'Reingresar', icon: 'user-plus', onclick: () => (rehireOpen = true) },
-		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
+			? {
+					label: 'Terminar contrato',
+					icon: 'user-x',
+					group: 'danger',
+					onclick: () => (endOpen = true)
+				}
+			: {
+					label: 'Reingresar',
+					icon: 'user-plus',
+					group: 'edit',
+					onclick: () => (rehireOpen = true)
+				},
+		{
+			label: 'Agregar nota',
+			icon: 'sticky-note',
+			group: 'notes',
+			onclick: () => (isAddNoteOpen = true)
+		}
 	]);
 
 	const saveRefusal = $derived(form?.from ? null : form);

@@ -174,6 +174,7 @@
 							? {
 									label: 'Imprimir comprobante',
 									icon: 'printer',
+									group: 'view',
 									href: receiptHref(draft.runId)
 								}
 							: false,
@@ -181,22 +182,26 @@
 							? {
 									label: 'Ver movimiento en Caja',
 									icon: 'external-link',
+									group: 'view',
 									href: resolve('/(app)/caja/[id]', { id: String(paymentMovementId) })
 								}
 							: false,
 						hasRun && {
 							label: 'Historial',
 							icon: 'file',
+							group: 'view',
 							href: resolve('/(app)/nomina/[id]/historial', { id: String(draft?.runId) })
 						},
 						hasRun && {
 							label: 'Agregar nota',
 							icon: 'sticky-note',
+							group: 'notes',
 							onclick: () => (isAddNoteOpen = true)
 						},
 						null !== paymentMovementId && {
 							label: 'Anular pago',
 							icon: 'ban',
+							group: 'danger',
 							onclick: () => {
 								annul.reset();
 								isAnnulOpen = true;

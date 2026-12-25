@@ -82,33 +82,52 @@
 		null === movement.allows.print && {
 			label: printReceiptLabel,
 			icon: 'printer',
+			group: 'view',
 			href: receiptHref
 		},
-		null === movement.allows.edit && { label: 'Editar', icon: 'edit', href: editHref },
+		null === movement.allows.edit && {
+			label: 'Editar',
+			icon: 'edit',
+			group: 'edit',
+			href: editHref
+		},
 		'PAYROLL' === movement.concept &&
 			null !== movement.settlement &&
 			data.canOpenPayroll && {
 				label: 'Ver comprobante de nómina',
 				icon: 'printer',
+				group: 'view',
 				href: resolve('/(app)/nomina/[id]/comprobante', { id: String(movement.settlement.runId) })
 			},
-		undefined !== originHref && { label: 'Ver origen', icon: 'external-link', href: originHref },
+		undefined !== originHref && {
+			label: 'Ver origen',
+			icon: 'external-link',
+			group: 'view',
+			href: originHref
+		},
 		'PAYROLL' === movement.concept
 			? null !== movement.settlement &&
 				data.canOpenPayroll && {
 					label: 'Anular pago en la liquidación',
 					icon: 'external-link',
+					group: 'danger',
 					href: resolve('/(app)/nomina/[id]', { id: String(movement.settlement.runId) })
 				}
 			: allowedAction(
 					{
 						label: 'Registrar movimiento contrario',
 						icon: 'repeat',
+						group: 'money',
 						href: `${resolve('/(app)/pagos')}?${new URLSearchParams({ movimiento: id, modo: 'corregir' })}`
 					},
 					movement.allows.offset
 				),
-		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
+		{
+			label: 'Agregar nota',
+			icon: 'sticky-note',
+			group: 'notes',
+			onclick: () => (isAddNoteOpen = true)
+		}
 	]);
 </script>
 
