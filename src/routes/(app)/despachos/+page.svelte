@@ -12,6 +12,7 @@
 	import { readTripTime } from '#lib/franja.ts';
 	import { addDays, formatInstantTime, formatLongDay, formatShortDay } from '#lib/datetime.ts';
 	import {
+		moneyLines,
 		ALL_DISPATCH_FILTERS,
 		DIRECTION_FILTERS,
 		filterDispatchRows,
@@ -57,8 +58,23 @@
 		{ key: '0', name: 'Hoy: 5 casillas' },
 		{ key: 'A', name: 'Chips, ninguno marcado' },
 		{ key: 'B', name: 'Dos menús' },
-		{ key: 'C', name: 'Un chip «Filtrar»' }
+		{ key: 'C', name: 'Un chip «Filtrar»' },
+		{ key: 'D', name: 'Lista por dirección, sin tarjetas' }
 	];
+	const DIRECTIONS = ['delivery', 'pickup'] as const;
+	const DIRECTION_TITLES = { delivery: 'Entregas', pickup: 'Recogidas' };
+
+	function metaOf(row: DispatchRow): string {
+		const money = moneyLines(row, row.direction).map((line) => `${line.label} ${line.amount}`);
+		const extensions = row.extensionIds.map((extensionId) => `Sigue en #${extensionId}`);
+		return [`#${row.id}`, ...money, ...extensions].join(' · ');
+	}
+
+	function goToDay(event: Event & { currentTarget: HTMLInputElement }) {
+		const url = new URL(page.url.href);
+		url.searchParams.set('fecha', event.currentTarget.value);
+		globalThis.location.assign(url);
+	}
 	const variant = $derived(page.url.searchParams.get('variant') ?? 'A');
 
 	let chipDirections = $state<DirectionFilter[]>([]);
@@ -178,6 +194,78 @@
 		</div>
 	{/if}
 
+	{#if 'D' === variant}
+		<div class="d-bar">
+			<div class="day__nav">
+				{@render dayArrow('‹', 'Día anterior', addDays(day.date, -1))}
+				<label class="d-bar__day">
+					{isToday ? 'Hoy' : formatShortDay(day.date)}
+					<input
+						class="d-bar__picker"
+						type="date"
+						value={day.date}
+						aria-label="Escoger día"
+						disabled={isOffline}
+						onchange={goToDay}
+					/>
+				</label>
+				{@render dayArrow('›', 'Día siguiente', addDays(day.date, 1))}
+			</div>
+			{#if !isToday}
+				<a class="link" href="{resolve('/(app)/despachos')}?{new URLSearchParams({ fecha: day.today })}">Hoy</a>
+			{/if}
+			<div class="d-bar__filter">{@render filterChip()}</div>
+		</div>
+
+		<div class="d-cols">
+			{#each DIRECTIONS as direction (direction)}
+				{@const group = rows.filter((row) => direction === row.direction)}
+				<section class="d-col">
+					<h2 class="d-col__title">
+						{DIRECTION_TITLES[direction]} <span class="d-col__count">{group.length}</span>
+					</h2>
+					{#each group as row (`${row.direction}-${row.id}`)}
+						{@const whatsapp = whatsappHref(row)}
+						<div class="d-row">
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- rowHref() builds it with resolve() -->
+							<a class="d-row__link" href={rowHref(row)}>
+								<span class={['d-row__time', row.isLate && 'd-row__time--late']}>{when(row)}</span>
+								<span class="d-row__body">
+									<span class="d-row__top">
+										<b class="d-row__client">{row.clientName}</b>
+										{#if row.hasNotes}<NotesMark />{/if}
+									</span>
+									<span class="d-row__address">
+										{isCompanyTrip(row) ? row.address1 : methodLabel(row)}
+									</span>
+									<span class="d-row__meta">{metaOf(row)}</span>
+									{#if row.modifiedAfterStaging}
+										<span class="d-row__warn">Modificado después de separado</span>
+									{/if}
+								</span>
+								<span class="d-row__badges">
+									<Badge tone={ORDER_STATUS_TONES[row.status]}>{ORDER_STATUS_LABELS[row.status]}</Badge>
+									{#if row.hasIncident}<Badge tone="error">Con novedad</Badge>{/if}
+								</span>
+							</a>
+							{#if row.clientPhone || whatsapp}
+								<span class="d-row__reach">
+									{#if row.clientPhone}
+										<IconButton icon="phone" label="Llamar a {row.clientName}" href={phoneHref(row.clientPhone)} />
+									{/if}
+									{#if whatsapp}
+										<IconButton icon="whatsapp" label="WhatsApp a {row.clientName}" href={whatsapp} target="_blank" rel="noopener" />
+									{/if}
+								</span>
+							{/if}
+						</div>
+					{:else}
+						<p class="d-empty">{0 === day.rows.length ? 'Nada este día.' : 'Ninguna con estos filtros.'}</p>
+					{/each}
+				</section>
+			{/each}
+		</div>
+	{:else}
 	<div class="day">
 		<div class="day__nav">
 			{@render dayArrow('‹', 'Día anterior', addDays(day.date, -1))}
@@ -266,64 +354,7 @@
 			</Select>
 		</div>
 	{:else}
-		<div class="proto-filter">
-			<div class="chip-row">
-				<button
-					type="button"
-					class={['proto-chip', 'proto-chip--button', 0 < activeCount && 'proto-chip--on']}
-					aria-expanded={isPanelOpen}
-					onclick={() => (isPanelOpen = !isPanelOpen)}
-				>
-					Filtrar{0 < activeCount ? ` · ${activeCount}` : ''}
-					<span aria-hidden="true">{isPanelOpen ? '▴' : '▾'}</span>
-				</button>
-				{#if menuDirection}
-					<button type="button" class="proto-chip proto-chip--on" onclick={() => (menuDirection = '')}>
-						{DIRECTION_FILTER_LABELS[menuDirection]} <span aria-hidden="true">×</span>
-					</button>
-				{/if}
-				{#if menuMover}
-					<button type="button" class="proto-chip proto-chip--on" onclick={() => (menuMover = '')}>
-						{MOVER_FILTER_LABELS[menuMover]} <span aria-hidden="true">×</span>
-					</button>
-				{/if}
-			</div>
-			{#if isPanelOpen}
-				<div class="proto-panel">
-					<fieldset class="proto-panel__group">
-						<legend>Dirección</legend>
-						<div class="proto-seg">
-							<label class="proto-seg__item">
-								<input type="radio" bind:group={menuDirection} value="" />Todas
-							</label>
-							{#each DIRECTION_FILTERS as direction (direction)}
-								<label class="proto-seg__item">
-									<input type="radio" bind:group={menuDirection} value={direction} />
-									{DIRECTION_FILTER_LABELS[direction]}
-								</label>
-							{/each}
-						</div>
-					</fieldset>
-					<fieldset class="proto-panel__group">
-						<legend>Quién transporta</legend>
-						<div class="proto-seg">
-							<label class="proto-seg__item">
-								<input type="radio" bind:group={menuMover} value="" />Todos
-							</label>
-							{#each MOVER_FILTERS as mover (mover)}
-								<label class="proto-seg__item">
-									<input type="radio" bind:group={menuMover} value={mover} />
-									{MOVER_FILTER_LABELS[mover]}
-								</label>
-							{/each}
-						</div>
-					</fieldset>
-					<button type="button" class="link proto-panel__done" onclick={() => (isPanelOpen = false)}>
-						Listo
-					</button>
-				</div>
-			{/if}
-		</div>
+		{@render filterChip()}
 	{/if}
 	{#if isFiltered}
 		<p class="count">Mostrando {rows.length} de {day.rows.length} despachos</p>
@@ -398,8 +429,70 @@
 		</p>
 	{/each}
 	</div>
+	{/if}
 	<PrototypeSwitcher variants={PROTO_VARIANTS} />
 </Screen>
+
+{#snippet filterChip()}
+		<div class="proto-filter">
+			<div class="chip-row">
+				<button
+					type="button"
+					class={['proto-chip', 'proto-chip--button', 0 < activeCount && 'proto-chip--on']}
+					aria-expanded={isPanelOpen}
+					onclick={() => (isPanelOpen = !isPanelOpen)}
+				>
+					Filtrar{0 < activeCount ? ` · ${activeCount}` : ''}
+					<span aria-hidden="true">{isPanelOpen ? '▴' : '▾'}</span>
+				</button>
+				{#if menuDirection}
+					<button type="button" class="proto-chip proto-chip--on" onclick={() => (menuDirection = '')}>
+						{DIRECTION_FILTER_LABELS[menuDirection]} <span aria-hidden="true">×</span>
+					</button>
+				{/if}
+				{#if menuMover}
+					<button type="button" class="proto-chip proto-chip--on" onclick={() => (menuMover = '')}>
+						{MOVER_FILTER_LABELS[menuMover]} <span aria-hidden="true">×</span>
+					</button>
+				{/if}
+			</div>
+			{#if isPanelOpen}
+				<div class="proto-panel">
+					<fieldset class="proto-panel__group">
+						<legend>Dirección</legend>
+						<div class="proto-seg">
+							<label class="proto-seg__item">
+								<input type="radio" bind:group={menuDirection} value="" />Todas
+							</label>
+							{#each DIRECTION_FILTERS as direction (direction)}
+								<label class="proto-seg__item">
+									<input type="radio" bind:group={menuDirection} value={direction} />
+									{DIRECTION_FILTER_LABELS[direction]}
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+					<fieldset class="proto-panel__group">
+						<legend>Quién transporta</legend>
+						<div class="proto-seg">
+							<label class="proto-seg__item">
+								<input type="radio" bind:group={menuMover} value="" />Todos
+							</label>
+							{#each MOVER_FILTERS as mover (mover)}
+								<label class="proto-seg__item">
+									<input type="radio" bind:group={menuMover} value={mover} />
+									{MOVER_FILTER_LABELS[mover]}
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+					<button type="button" class="link proto-panel__done" onclick={() => (isPanelOpen = false)}>
+						Listo
+					</button>
+				</div>
+			{/if}
+		</div>
+{/snippet}
 
 {#snippet dayArrow(glyph: string, label: string, date: string)}
 	{#if isOffline}
@@ -416,6 +509,175 @@
 {/snippet}
 
 <style>
+	/* PROTOTYPE (#1231) variant D */
+	.d-bar {
+		display: flex;
+		gap: var(--space-4) var(--space-6);
+		align-items: center;
+		margin-bottom: var(--space-8);
+	}
+
+	.d-bar__day {
+		position: relative;
+		min-width: 6.5rem;
+		font-size: var(--text-base);
+		font-weight: var(--weight-semibold);
+		text-align: center;
+		cursor: pointer;
+	}
+
+	.d-bar__picker {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		cursor: pointer;
+		opacity: 0;
+	}
+
+	.d-bar__filter {
+		margin-left: auto;
+	}
+
+	.d-bar__filter .proto-filter {
+		margin: 0;
+	}
+
+	.d-bar__filter .proto-panel {
+		right: 0;
+		left: auto;
+		width: min(90vw, 420px);
+	}
+
+	.d-cols {
+		display: grid;
+		gap: var(--space-10);
+	}
+
+	.d-col__title {
+		display: flex;
+		gap: var(--space-3);
+		align-items: baseline;
+		padding-bottom: var(--space-3);
+		margin: 0;
+		font-size: var(--text-lg);
+		border-bottom: var(--border-w-strong) solid var(--border-strong);
+	}
+
+	.d-col__count {
+		font-size: var(--text-base);
+		font-weight: var(--weight-regular);
+		color: var(--text-secondary);
+	}
+
+	.d-row {
+		position: relative;
+		border-bottom: var(--border-w-hair) solid var(--border-default);
+	}
+
+	.d-row__link {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas: 'time badges' 'body body';
+		gap: var(--space-2) var(--space-5);
+		align-items: start;
+		padding: var(--space-6) 0 var(--space-6);
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.d-row__link:hover .d-row__client {
+		text-decoration: underline;
+	}
+
+	.d-row__time {
+		grid-area: time;
+		font-size: var(--text-sm);
+		font-weight: var(--weight-semibold);
+		line-height: 1.35;
+	}
+
+	.d-row__time--late {
+		color: var(--warning-fg);
+	}
+
+	.d-row__body {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		grid-area: body;
+		min-width: 0;
+		padding-right: 96px;
+	}
+
+	.d-row__top {
+		display: flex;
+		gap: var(--space-3);
+		align-items: center;
+	}
+
+	.d-row__client {
+		font-size: var(--text-base);
+	}
+
+	.d-row__address {
+		font-size: var(--text-sm);
+	}
+
+	.d-row__meta {
+		font-size: var(--text-sm);
+		color: var(--text-secondary);
+	}
+
+	.d-row__warn {
+		font-size: var(--text-sm);
+		font-weight: var(--weight-semibold);
+		color: var(--warning-fg);
+	}
+
+	.d-row__badges {
+		grid-area: badges;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		align-items: flex-end;
+	}
+
+	.d-row__reach {
+		position: absolute;
+		right: 0;
+		bottom: var(--space-4);
+		display: flex;
+		gap: var(--space-2);
+		color: var(--text-secondary);
+	}
+
+	.d-row__reach :global(.icon-btn) {
+		color: var(--text-secondary);
+	}
+
+	.d-empty {
+		padding: var(--space-7) 0;
+		font-size: var(--text-sm);
+		color: var(--text-secondary);
+	}
+
+	@container (width >= 1024px) {
+		.d-row__link {
+			grid-template-columns: 6rem minmax(0, 1fr) auto;
+			grid-template-areas: 'time body badges';
+		}
+
+		.d-row__body {
+			padding-right: 0;
+		}
+
+		.d-cols {
+			grid-template-columns: 1fr 1fr;
+			gap: var(--space-12);
+			align-items: start;
+		}
+	}
+
 	/* PROTOTYPE (#1231) */
 	.proto-chips {
 		flex-wrap: wrap;
