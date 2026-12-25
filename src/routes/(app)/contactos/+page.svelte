@@ -8,6 +8,7 @@
 	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
+	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -122,7 +123,10 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="note">{countLabel}</p>
+			<div class="note">
+				<p>{countLabel}</p>
+				{#if data.filtersRestored}<SavedFilters />{/if}
+			</div>
 			<div class="pages">
 				<Pagination current={filters.page} count={data.pageCount} href={pageHref} />
 			</div>
@@ -218,6 +222,10 @@
 	}
 
 	.note {
+		display: flex;
+		gap: var(--space-6);
+		align-items: center;
+		justify-content: space-between;
 		margin-top: var(--space-6);
 	}
 </style>

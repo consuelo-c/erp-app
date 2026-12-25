@@ -7,6 +7,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -208,10 +209,13 @@
 					</tbody>
 				</table>
 			</div>
-			<p class="meta count">
-				{formatInteger(products.length)}
-				{1 === products.length ? 'producto' : 'productos'}
-			</p>
+			<div class="count">
+				<p class="meta">
+					{formatInteger(products.length)}
+					{1 === products.length ? 'producto' : 'productos'}
+				</p>
+				{#if data.filtersRestored}<SavedFilters />{/if}
+			</div>
 		{/if}
 	{/if}
 </Screen>
@@ -265,8 +269,11 @@
 	}
 
 	.count {
+		display: flex;
+		gap: var(--space-6);
+		align-items: center;
+		justify-content: space-between;
 		margin: var(--space-4) 0 var(--space-10);
-		text-align: right;
 	}
 
 	.table {

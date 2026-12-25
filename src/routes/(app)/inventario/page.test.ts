@@ -157,7 +157,7 @@ test('the filters are remembered: a saved search comes back as a redirect', asyn
 		load(eventFor('', WAREHOUSE, 'texto=silla') as never) as Promise<Loaded>
 	).catch((caught: unknown) => caught);
 	expect(isRedirect(error)).toBe(true);
-	expect((error as { location: string }).location).toBe('/inventario?texto=silla');
+	expect((error as { location: string }).location).toBe('/inventario?texto=silla&restaurado=');
 });
 
 function post(user: Actor | null, fields: Record<string, string>) {

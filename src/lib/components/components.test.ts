@@ -21,6 +21,7 @@ import FormBanner from './FormBanner.svelte';
 import HelpCallout from './HelpCallout.svelte';
 import Drawer from './Drawer.svelte';
 import Sidebar from './Sidebar.svelte';
+import SavedFilters from './SavedFilters.svelte';
 import Select from './Select.svelte';
 import Textarea from './Textarea.svelte';
 
@@ -584,4 +585,10 @@ test('NextStep: the secondary comes before the primary, and a disabled action sh
 	expect(body).toMatch(/<a [^>]*href="\/pagos"[^>]*btn--outlined/);
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Marcar/);
 	expect(body).toContain('Sin conexión.');
+});
+
+test('SavedFilters: «Filtros guardados · Limpiar», Limpiar a link to ?limpiar', () => {
+	const { body } = render(SavedFilters);
+	expect(body).toContain('Filtros guardados');
+	expect(body).toMatch(/<a [^>]*href="\?limpiar"[^>]*>Limpiar<\/a>/);
 });

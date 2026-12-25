@@ -1,7 +1,7 @@
 import { DIRECTION_PARAM, SORT_PARAM } from '#lib/list-sort.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
-import { rememberFilters } from '#lib/server/list-filters.ts';
+import { isRestored, rememberFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { listReceivables } from '#lib/server/services/receivables.ts';
 import type { PageServerLoad } from './$types';
@@ -20,5 +20,5 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		direction: params.get(DIRECTION_PARAM),
 		page: params.get('pagina') ?? undefined
 	};
-	return listReceivables(db, input, locals.user);
+	return { ...(await listReceivables(db, input, locals.user)), filtersRestored: isRestored(url) };
 };

@@ -7,6 +7,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
+	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -95,7 +96,10 @@
 	{/snippet}
 
 	<ListSearchForm dates={{ from: filters.from, to: filters.to, isRequired: true }} {fields} />
-	<p class="meta count">{countLabel}</p>
+	<div class="count">
+		<p class="meta">{countLabel}</p>
+		{#if data.filtersRestored}<SavedFilters />{/if}
+	</div>
 
 	{#if 0 === data.handovers.length}
 		<div class="none">
@@ -192,6 +196,10 @@
 	}
 
 	.count {
+		display: flex;
+		gap: var(--space-6);
+		align-items: center;
+		justify-content: space-between;
 		margin-bottom: var(--space-7);
 	}
 

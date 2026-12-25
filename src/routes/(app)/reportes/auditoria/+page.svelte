@@ -6,6 +6,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
+	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -163,6 +164,7 @@
 			<p class="meta phone-only">{[period, countLabel].filter(Boolean).join(' · ')}</p>
 			<p class="meta desktop-only">{countLabel}</p>
 			<Button variant="secondary" size="sm" inline href={clearHref}>Limpiar filtros</Button>
+			{#if data.filtersRestored}<span class="restored"><SavedFilters /></span>{/if}
 		</div>
 
 		<div class="events">
@@ -191,6 +193,10 @@
 		gap: var(--space-7);
 		align-items: center;
 		margin: 0 0 var(--space-4);
+	}
+
+	.restored {
+		margin-inline-start: auto;
 	}
 
 	.none {

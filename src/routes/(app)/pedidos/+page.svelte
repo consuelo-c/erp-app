@@ -9,6 +9,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
+	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -64,7 +65,11 @@
 				<ListAction label="Nueva cotización" href={resolve('/(app)/cotizaciones/nueva')} />
 			{/snippet}
 		</ScreenHeader>
-		<p class="meta origin">Un pedido se crea al convertir una cotización.</p>
+		<p class="meta origin">
+			Un pedido se crea al convertir <a class="origin__link" href={resolve('/(app)/cotizaciones')}>
+				una cotización
+			</a>.
+		</p>
 	{/snippet}
 
 	{#if isEmpty}
@@ -93,7 +98,10 @@
 				</Field>
 			{/snippet}
 		</ListSearchForm>
-		<p class="meta count">{countLabel}</p>
+		<div class="count">
+			<p class="meta">{countLabel}</p>
+			{#if data.filtersRestored}<SavedFilters />{/if}
+		</div>
 
 		{#if 0 === data.orders.length}
 			<div class="none">
@@ -184,6 +192,10 @@
 	}
 
 	.count {
+		display: flex;
+		gap: var(--space-6);
+		align-items: center;
+		justify-content: space-between;
 		margin-bottom: var(--space-7);
 	}
 
@@ -278,6 +290,11 @@
 			calc((100% - var(--content-max-w)) / 2 + var(--screen-pad-x))
 		);
 		margin: calc(-1 * var(--space-4)) 0 var(--space-6);
+	}
+
+	.origin a {
+		color: inherit;
+		text-decoration: underline;
 	}
 
 	@container (width >= 1024px) {

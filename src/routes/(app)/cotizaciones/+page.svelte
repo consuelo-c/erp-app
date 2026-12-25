@@ -8,6 +8,7 @@
 	import IconButton from '#lib/components/IconButton.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
+	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -70,7 +71,10 @@
 				value: filters.text
 			}}
 		/>
-		<p class="meta count">{countLabel}</p>
+		<div class="count">
+			<p class="meta">{countLabel}</p>
+			{#if data.filtersRestored}<SavedFilters />{/if}
+		</div>
 
 		{#if 0 === data.quotes.length}
 			<div class="none">
@@ -179,6 +183,10 @@
 	}
 
 	.count {
+		display: flex;
+		gap: var(--space-6);
+		align-items: center;
+		justify-content: space-between;
 		margin-bottom: var(--space-7);
 	}
 
