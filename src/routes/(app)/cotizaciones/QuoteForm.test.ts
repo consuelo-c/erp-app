@@ -13,7 +13,9 @@ const options = {
 const AFTER = 'Si es el mismo cliente, ábrelo y edítalo en vez de crear otro.';
 
 test("«Nombre» and «Teléfono» are the shared fields, posted in the form's own payload, with no warning yet", () => {
-	const body = render(QuoteForm, { props: { options, quote: null, form: null } }).body;
+	const body = render(QuoteForm, {
+		props: { options, quote: null, cancelHref: '/cotizaciones', form: null }
+	}).body;
 	expect(body).toMatch(/<input[^>]*id="client-name"[^>]*placeholder="Ej\. Postobón S\.A\."/);
 	expect(body).toMatch(
 		/<input[^>]*id="phone"[^>]*type="tel"[^>]*placeholder="310 442 8890"[^>]*autocomplete="off"/
@@ -39,8 +41,9 @@ function renderWithAddress(address1: string | null): string {
 		observations: null
 	};
 	const copy = { source: { kind: 'QUOTE', id: 1 }, draft, removed: [] };
-	return render(QuoteForm, { props: { options, quote: null, copy: copy as never, form: null } })
-		.body;
+	return render(QuoteForm, {
+		props: { options, quote: null, copy: copy as never, cancelHref: '/cotizaciones', form: null }
+	}).body;
 }
 
 test('«Lugar del evento» shows the Google Maps pin, in a new tab, only once it has text', () => {
@@ -58,11 +61,15 @@ const CHECK = 'Revisa los campos marcados en rojo antes de guardar.';
 
 function renderRefused(errors: Record<string, string>, message = CHECK): string {
 	const form = { message, errors };
-	return withoutComments(render(QuoteForm, { props: { options, quote: null, form } }).body);
+	return withoutComments(
+		render(QuoteForm, { props: { options, quote: null, cancelHref: '/cotizaciones', form } }).body
+	);
 }
 
 test('the browser validates nothing: the form is novalidate, so its required controls raise no browser popup', () => {
-	const body = render(QuoteForm, { props: { options, quote: null, form: null } }).body;
+	const body = render(QuoteForm, {
+		props: { options, quote: null, cancelHref: '/cotizaciones', form: null }
+	}).body;
 	expect(body).toMatch(/<form[^>]*\snovalidate/);
 	expect(body).toMatch(/<input[^>]*id="event-date"[^>]*required/);
 });
@@ -110,7 +117,9 @@ const savedQuote = {
 };
 
 test('Ventas on a new quote with no date sees no season message', () => {
-	const body = render(QuoteForm, { props: { options: seasonOptions, quote: null, form: null } });
+	const body = render(QuoteForm, {
+		props: { options: seasonOptions, quote: null, cancelHref: '/cotizaciones', form: null }
+	});
 	expect(body.body).not.toContain('temporada de vacaciones');
 	expect(body.body).not.toMatch(SAVE_DISABLED);
 });
@@ -119,7 +128,12 @@ test('a manager editing in the season sees the notice and an enabled «Guardar»
 	const managerOptions = { ...seasonOptions, canBookVacationSeason: true };
 	const body = withoutComments(
 		render(QuoteForm, {
-			props: { options: managerOptions, quote: savedQuote as never, form: null }
+			props: {
+				options: managerOptions,
+				quote: savedQuote as never,
+				cancelHref: '/cotizaciones',
+				form: null
+			}
 		}).body
 	);
 	expect(body.replaceAll(/ svelte-\w+/g, '')).toContain(
@@ -131,14 +145,21 @@ test('a manager editing in the season sees the notice and an enabled «Guardar»
 
 test('Ventas editing an in-season saved quote sees neither', () => {
 	const body = render(QuoteForm, {
-		props: { options: seasonOptions, quote: savedQuote as never, form: null }
+		props: {
+			options: seasonOptions,
+			quote: savedQuote as never,
+			cancelHref: '/cotizaciones',
+			form: null
+		}
 	}).body;
 	expect(body).not.toContain('temporada de vacaciones');
 	expect(body).not.toMatch(SAVE_DISABLED);
 });
 
 test('the quote form has one product selector button and one search field', () => {
-	const body = render(QuoteForm, { props: { options, quote: null, form: null } }).body;
+	const body = render(QuoteForm, {
+		props: { options, quote: null, cancelHref: '/cotizaciones', form: null }
+	}).body;
 	expect(body.match(/<button[^>]*aria-keyshortcuts="Control\+K"/g)).toHaveLength(1);
 	expect(body.match(/<input[^>]*aria-label="Buscar producto"/g)).toHaveLength(1);
 });

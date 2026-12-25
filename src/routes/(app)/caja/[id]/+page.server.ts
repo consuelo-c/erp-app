@@ -1,4 +1,6 @@
 import { error } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
+import { getSafeVolver } from '#lib/navigation.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '#lib/server/actor.ts';
 import { addNoteAction, changeNoteAction } from '#lib/server/note-actions.ts';
@@ -43,6 +45,7 @@ export const load: PageServerLoad = async (event) => {
 	const { movement, actor } = await readableMovement(event);
 	const isJustRecorded = 'registrado' === event.url.searchParams.get('aviso');
 	return {
+		volver: getSafeVolver(event.url.searchParams.get('volver'), resolve('/(app)/caja')),
 		movement,
 		canOpenPayroll: hasAnyRole(actor, POLICIES.payroll),
 		envelope: isJustRecorded ? await getEnvelopeAfterSaving(getDb(), movement, actor) : null

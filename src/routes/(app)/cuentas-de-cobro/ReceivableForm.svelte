@@ -24,10 +24,11 @@
 		receivable: ReceivableForm;
 		hint: string;
 		submitLabel: string;
+		cancelHref: string;
 		failure?: { message: string; errors: Record<string, string> } | null;
 	}
 
-	let { receivable, hint, submitLabel, failure }: Props = $props();
+	let { receivable, hint, submitLabel, cancelHref, failure }: Props = $props();
 
 	const client = $derived(receivable.client);
 	const linkedOrderIds = $derived(receivable.linkedOrderIds);
@@ -138,6 +139,7 @@
 	</ul>
 
 	<div class="screen__action">
+		<Button href={cancelHref} variant="secondary">Cancelar</Button>
 		<Button type="submit">{submitLabel}</Button>
 	</div>
 </form>

@@ -53,10 +53,11 @@
 		quote: QuoteDetail | null;
 		copy?: QuoteDuplicate | null;
 		isClientBanned?: boolean;
+		cancelHref: string;
 		form: { message: string; errors: Record<string, string> } | null | undefined;
 	}
 
-	let { options, quote, copy = null, isClientBanned = false, form }: Props = $props();
+	let { options, quote, copy = null, isClientBanned = false, cancelHref, form }: Props = $props();
 
 	const FORM_ID = 'quote-form';
 
@@ -414,6 +415,7 @@
 		/>
 
 		<div class="screen__action">
+			<Button href={cancelHref} variant="secondary">Cancelar</Button>
 			<Button type="submit" disabled={isSaving || isSeasonRefused}>Guardar cotización</Button>
 		</div>
 	</div>

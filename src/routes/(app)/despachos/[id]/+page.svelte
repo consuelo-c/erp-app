@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { getSafeVolver, withVolver } from '#lib/navigation.ts';
 	import { online } from 'svelte/reactivity/window';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
@@ -125,7 +126,7 @@
 				label: 'Ver en Pedidos',
 				icon: 'clipboard',
 				group: 'view',
-				href: resolve('/(app)/pedidos/[id]', { id })
+				href: withVolver(resolve('/(app)/pedidos/[id]', { id }), page.url)
 			},
 			holdsAnyRole(data.roles, POLICIES.orders) ? null : ORDERS_REFUSED
 		)
@@ -168,10 +169,15 @@
 	};
 
 	const originSearch = $derived.by(() => {
-		const kept = [...page.url.searchParams].filter(([name]) => 'pago' !== name);
+		const kept = [...page.url.searchParams].filter(([name]) => !['pago', 'volver'].includes(name));
 		return 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
 	});
-	const backHref = $derived(`${resolve('/(app)/despachos')}${originSearch}`);
+	const backHref = $derived(
+		getSafeVolver(
+			page.url.searchParams.get('volver'),
+			`${resolve('/(app)/despachos')}${originSearch}`
+		)
+	);
 
 	function paymentHref(): string {
 		const volver = keepOrigin(resolve('/(app)/despachos/[id]', { id }));

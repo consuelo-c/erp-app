@@ -62,7 +62,9 @@ test('the edit form carries the client contact id', async () => {
 test('the form saves from the shared action row', async () => {
 	const orderId = await fixture.order();
 	const { body } = await issueForm(orderId);
-	expect(body).toMatch(/<div class="screen__action"><button type="submit" class="btn[^"]*">/);
+	expect(body).toMatch(
+		/<div class="screen__action"><a[^>]*>Cancelar<\/a> <button type="submit" class="btn[^"]*">/
+	);
 });
 
 test('a refusal shows the banner first and outlines the wrong control and group', async () => {

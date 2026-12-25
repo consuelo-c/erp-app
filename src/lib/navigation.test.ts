@@ -8,6 +8,7 @@ import {
 	getMenu,
 	getPageNumbers,
 	getSafeVolver,
+	withVolver,
 	type MenuEntry
 } from './navigation';
 
@@ -251,4 +252,15 @@ test('the pagination shows the first, the last and the neighbors of the current 
 	expect(getPageNumbers(5, 8)).toEqual([1, null, 4, 5, 6, 7, 8]);
 	expect(getPageNumbers(4, 8)).toEqual([1, 2, 3, 4, 5, null, 8]);
 	expect(getPageNumbers(8, 8)).toEqual([1, null, 7, 8]);
+});
+
+test('withVolver adds the current path and search, without the one-time notices', () => {
+	const current = { pathname: '/despachos/5', search: '?q=mesa&pago=9&aviso=editado' };
+	expect(withVolver('/pedidos/5', current)).toBe('/pedidos/5?volver=%2Fdespachos%2F5%3Fq%3Dmesa');
+	expect(withVolver('/pedidos/5?x=1', { pathname: '/caja', search: '' })).toBe(
+		'/pedidos/5?x=1&volver=%2Fcaja'
+	);
+	expect(
+		getSafeVolver(new URLSearchParams(withVolver('/p', current).split('?')[1]).get('volver'), '/')
+	).toBe('/despachos/5?q=mesa');
 });

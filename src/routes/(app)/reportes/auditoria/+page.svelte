@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { withVolver } from '#lib/navigation.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
@@ -103,7 +104,7 @@
 			<span class="event__link">
 				{#if event.link}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the service builds it with resolve() -->
-					<a href={event.link.href}>{event.link.label}</a>
+					<a href={withVolver(event.link.href, page.url)}>{event.link.label}</a>
 				{:else}
 					<span class="meta">sin página</span>
 				{/if}

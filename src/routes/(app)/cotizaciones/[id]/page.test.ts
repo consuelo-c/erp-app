@@ -23,7 +23,8 @@ async function detailOf(id: number, search = ''): Promise<string> {
 	state.page.url = new URL(`http://localhost/cotizaciones/${id}${search}`);
 	const event = {
 		locals: { user: SALES },
-		params: { id: String(id) }
+		params: { id: String(id) },
+		url: state.page.url
 	};
 	const data = await load(event as never);
 	return withoutComments(render(Page, { props: { data, form: null } as never }).body);

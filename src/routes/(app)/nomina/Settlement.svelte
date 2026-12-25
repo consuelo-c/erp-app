@@ -3,6 +3,8 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { withVolver } from '#lib/navigation.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -183,7 +185,10 @@
 									label: 'Ver movimiento en Caja',
 									icon: 'external-link',
 									group: 'view',
-									href: resolve('/(app)/caja/[id]', { id: String(paymentMovementId) })
+									href: withVolver(
+										resolve('/(app)/caja/[id]', { id: String(paymentMovementId) }),
+										page.url
+									)
 								}
 							: false,
 						hasRun && {

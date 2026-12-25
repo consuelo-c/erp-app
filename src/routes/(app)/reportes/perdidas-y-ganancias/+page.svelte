@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { volverSearch } from '#lib/navigation.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
@@ -273,7 +275,11 @@
 								{#each uncollected.orders as order (order.orderId)}
 									<tr>
 										<td>
-											<a href={resolve('/(app)/pedidos/[id]', { id: String(order.orderId) })}>
+											<a
+												href="{resolve('/(app)/pedidos/[id]', {
+													id: String(order.orderId)
+												})}{volverSearch(page.url)}"
+											>
 												#{order.orderId}
 											</a>
 											<div class="meta">{order.clientName}</div>

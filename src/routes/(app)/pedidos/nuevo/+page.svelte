@@ -18,7 +18,13 @@
 		<ScreenHeader title="Nuevo pedido" backHref={resolve('/(app)/pedidos')} />
 	{/snippet}
 	{#if null === data.refusal}
-		<OrderForm options={data.options} order={null} conversion={data.conversion} {form} />
+		<OrderForm
+			options={data.options}
+			order={null}
+			conversion={data.conversion}
+			cancelHref={resolve('/(app)/pedidos')}
+			{form}
+		/>
 	{:else}
 		<Notice tone="info">
 			{data.refusal}

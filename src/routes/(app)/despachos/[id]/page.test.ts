@@ -606,7 +606,7 @@ test('despachos: a billed order names its cuenta in a notice, linked for each ro
 	const id = await newOrder();
 	const receivableId = await fixture.receivable([id]);
 	const notice = `Cuenta de cobro Nº ${receivableId}`;
-	const link = `href="/cuentas-de-cobro/${receivableId}"`;
+	const link = `href="/cuentas-de-cobro/${receivableId}?volver=`;
 	const asStaff = withoutComments(await detailAt(id, '', SALES));
 	expect(asStaff).toContain(link);
 	expect(asStaff.match(new RegExp(notice, 'g'))?.length).toBeGreaterThanOrEqual(2);
@@ -677,7 +677,7 @@ test.each([ADMIN, MANAGER, SALES])(
 		const id = await newOrder();
 		const html = withoutComments(await detailAt(id, '', user));
 		expect(html).toMatch(
-			new RegExp(`<a[^>]*href="/pedidos/${id}"[^>]*>(?:(?!</a>)[^])*Ver en Pedidos`)
+			new RegExp(`<a[^>]*href="/pedidos/${id}\\?volver=[^"]*"[^>]*>(?:(?!</a>)[^])*Ver en Pedidos`)
 		);
 	}
 );

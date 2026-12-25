@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { volverSearch } from '#lib/navigation.ts';
 	import { formatLongDay } from '#lib/datetime.ts';
 	import { formatReceiptNumber, formatSignedPesos } from '#lib/format.ts';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '#lib/labels.ts';
@@ -44,7 +46,11 @@
 			<li class="payment">
 				<div class="payment__head">
 					{#if readsCashBook}
-						<a href={resolve('/(app)/caja/[id]', { id: String(payment.id) })}>
+						<a
+							href="{resolve('/(app)/caja/[id]', { id: String(payment.id) })}{volverSearch(
+								page.url
+							)}"
+						>
 							{paymentTitle(payment)}
 						</a>
 					{:else}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { volverSearch } from '#lib/navigation.ts';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
@@ -130,7 +131,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Cotización #{quote.id}" backHref={resolve('/(app)/cotizaciones')}>
+		<ScreenHeader title="Cotización #{quote.id}" backHref={data.volver}>
 			{#snippet actions()}
 				<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
 				<ActionMenu actions={menuActions} />
@@ -153,7 +154,13 @@
 		<div class="lead-notice">
 			<Notice tone="info">
 				Convertida en el pedido
-				<a href={resolve('/(app)/pedidos/[id]', { id: String(quote.orderId) })}>#{quote.orderId}</a>
+				<a
+					href="{resolve('/(app)/pedidos/[id]', { id: String(quote.orderId) })}{volverSearch(
+						page.url
+					)}"
+				>
+					#{quote.orderId}
+				</a>
 			</Notice>
 		</div>
 	{/if}

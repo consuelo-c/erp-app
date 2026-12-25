@@ -34,6 +34,7 @@
 			receivable={data.receivable}
 			hint="Los pedidos del cliente que no están cancelados ni en otra cuenta de cobro. Debe quedar al menos uno marcado."
 			submitLabel="Emitir cuenta de cobro"
+			cancelHref={closeHref}
 			failure={form}
 		/>
 	{:else}

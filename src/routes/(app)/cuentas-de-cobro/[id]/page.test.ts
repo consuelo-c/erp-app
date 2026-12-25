@@ -67,7 +67,9 @@ test('each payment links to its movement in Caja for every Caja reader, with no 
 	for (const user of [ADMIN, MANAGER, SALES]) {
 		const { data, body } = await detailOf(id, user);
 		expect(data).toMatchObject({ readsCashBook: true });
-		expect(body).toMatch(new RegExp(`<a[^>]*href="/caja/${paymentId}"[^>]*>[\\s\\S]*?Pago`));
+		expect(body).toMatch(
+			new RegExp(`<a[^>]*href="/caja/${paymentId}\\?[^"]*"[^>]*>[\\s\\S]*?Pago`)
+		);
 		expect(body).not.toContain('Imprimir recibo');
 		expect(body).not.toContain('/caja/comprobante');
 	}

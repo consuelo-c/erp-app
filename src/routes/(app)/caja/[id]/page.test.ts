@@ -142,7 +142,7 @@ test('«Registrar movimiento contrario» and «Ver origen» are in the «…», 
 		}).body
 	);
 	expect(payment).toMatch(
-		new RegExp(`<a[^>]*href="/pedidos/${orderId}"[^>]*>[\\s\\S]*?Ver origen`)
+		new RegExp(`<a[^>]*href="/pedidos/${orderId}\\?[^"]*"[^>]*>[\\s\\S]*?Ver origen`)
 	);
 	expect(payment).not.toContain('screen__action');
 });
@@ -327,4 +327,27 @@ test('a PAYROLL movement offers its liquidación to annul instead of «Corregir�
 	const html = await screenOf(null, MANAGER, '2');
 	expect(html).not.toContain('modo=corregir');
 	expect(html).not.toContain('Registrar movimiento contrario');
+});
+
+test('«Ver origen» carries Caja as volver, and Volver returns to the screen it came from', async () => {
+	const orderId = await fixture.order();
+	const paymentId = await fixture.payment(orderId);
+	state.page.url = new URL(`http://localhost/caja/${paymentId}?mes=2026-10`);
+	const event = { ...eventFor({}, { id: String(paymentId) }), url: state.page.url };
+	const html = withoutComments(
+		render(Page, { props: { data: await load(event as never) } as never }).body
+	);
+	expect(html).toContain(
+		`href="/pedidos/${orderId}?volver=${encodeURIComponent(`/caja/${paymentId}?mes=2026-10`)}"`
+	);
+	const back = {
+		...event,
+		url: new URL(`http://localhost/caja/${paymentId}?volver=%2Fpedidos%2F${orderId}`)
+	};
+	expect(await load(back as never)).toMatchObject({ volver: `/pedidos/${orderId}` });
+	const refused = {
+		...event,
+		url: new URL(`http://localhost/caja/${paymentId}?volver=%2F%2Fevil.example`)
+	};
+	expect(await load(refused as never)).toMatchObject({ volver: '/caja' });
 });

@@ -23,6 +23,7 @@
 		options={data.options}
 		order={null}
 		original={data.original}
+		cancelHref={resolve('/(app)/pedidos/[id]', { id: String(data.original.id) })}
 		isClientBanned={data.original.isClientBanned}
 		{form}
 	/>

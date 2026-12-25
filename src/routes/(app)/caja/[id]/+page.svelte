@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
+	import { withVolver } from '#lib/navigation.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Notice from '#lib/components/Notice.svelte';
@@ -56,10 +57,13 @@
 
 	const originHref = $derived.by(() => {
 		if (null !== movement.receivableId) {
-			return resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) });
+			return withVolver(
+				resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) }),
+				page.url
+			);
 		}
 		if (null !== movement.orderId) {
-			return resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) });
+			return withVolver(resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) }), page.url);
 		}
 		if (movement.settlement && data.canOpenPayroll) {
 			return resolve('/(app)/nomina/[id]', { id: String(movement.settlement.runId) });
@@ -137,7 +141,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader {title} backHref={resolve('/(app)/caja')}>
+		<ScreenHeader {title} backHref={data.volver}>
 			{#snippet actions()}
 				<ActionMenu actions={menuActions} />
 			{/snippet}

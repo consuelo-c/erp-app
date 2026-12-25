@@ -31,6 +31,7 @@
 		receivable={data.receivable}
 		hint="Debe quedar al menos un pedido marcado."
 		submitLabel="Guardar cambios"
+		cancelHref={resolve('/(app)/cuentas-de-cobro/[id]', { id })}
 		failure={form}
 	/>
 </Screen>

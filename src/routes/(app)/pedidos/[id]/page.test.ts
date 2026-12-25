@@ -250,7 +250,7 @@ test('a billed order reads its own Pagado and Saldo and «Cuenta de cobro Nº N�
 		'Depósito acordado $200.000',
 		'Depósito recibido $0'
 	]);
-	expect(body).toContain(`href="/cuentas-de-cobro/${receivableId}"`);
+	expect(body).toContain(`href="/cuentas-de-cobro/${receivableId}?volver=`);
 	expect(body).not.toContain('Saldo pendiente en cuenta de cobro');
 	expect(body).not.toContain('Pagado · cuenta de cobro');
 });
@@ -572,7 +572,9 @@ test('each payment links to its movement in Caja for every Caja reader, with no 
 	const paymentId = await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
 	for (const user of [ADMIN, MANAGER, SALES]) {
 		const body = withoutComments(await detailAt(id, '', user));
-		expect(body).toMatch(new RegExp(`<a[^>]*href="/caja/${paymentId}"[^>]*>[\\s\\S]*?Pago`));
+		expect(body).toMatch(
+			new RegExp(`<a[^>]*href="/caja/${paymentId}\\?[^"]*"[^>]*>[\\s\\S]*?Pago`)
+		);
 		expect(body).not.toContain('Imprimir recibo');
 		expect(body).not.toContain('/caja/comprobante');
 	}
@@ -733,7 +735,7 @@ test('pedidos: a billed order names its cuenta in a notice, linked for each role
 	const id = await newOrder();
 	const receivableId = await fixture.receivable([id]);
 	const notice = `Cuenta de cobro Nº ${receivableId}`;
-	const link = `href="/cuentas-de-cobro/${receivableId}"`;
+	const link = `href="/cuentas-de-cobro/${receivableId}?volver=`;
 	const asStaff = withoutComments(await detailAt(id, '', SALES));
 	expect(asStaff).toContain(link);
 	expect(asStaff.match(new RegExp(notice, 'g'))?.length).toBeGreaterThanOrEqual(2);
@@ -877,4 +879,29 @@ test('Historial reads «Estado corregido» with from, to and motivo', async () =
 	);
 	expect(body).toContain('Estado corregido: de Entregado a Confirmado');
 	expect(body).toContain('Error de la bodega');
+});
+
+function backLink(body: string): string | undefined {
+	return body.match(/<a [^>]*href="([^"]*)"[^>]*aria-label="Volver"/)?.[1];
+}
+
+test('Volver goes back to the screen the pedido was opened from, filters included', async () => {
+	const id = await newOrder();
+	const origin = '/caja/7?mes=2026-10';
+	const body = await detailAt(id, `?${new URLSearchParams({ volver: origin })}`);
+	expect(backLink(body)?.replaceAll('&amp;', '&')).toBe(origin);
+});
+
+test.each(['', '?volver=//evil.example/x', '?volver=https://evil.example', '?volver='])(
+	'Volver falls back to Pedidos when volver is missing or refused (%j)',
+	async (query) => {
+		expect(backLink(await detailAt(await newOrder(), query))).toBe('/pedidos');
+	}
+);
+
+test('the links into other areas carry the current path and search as volver', async () => {
+	const id = await newOrder();
+	const body = await detailAt(id, '?q=mesa');
+	const volver = encodeURIComponent(`/pedidos/${id}?q=mesa`);
+	expect(body).toContain(`href="/despachos/${id}?volver=${volver}"`);
 });

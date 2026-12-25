@@ -118,6 +118,9 @@
 	</Modal>
 
 	<div class="screen__action">
+		<Button href={resolve('/(app)/logins/[id]', { id: String(login.id) })} variant="secondary">
+			Cancelar
+		</Button>
 		<Button type="button" form="reassign" onclick={askToConfirm}>Reasignar</Button>
 	</div>
 </Screen>

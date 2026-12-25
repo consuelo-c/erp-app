@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
+	import { volverSearch } from '#lib/navigation.ts';
 	import { resolve } from '$app/paths';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
@@ -209,7 +210,11 @@
 	<div class="lead-notice">
 		<Notice tone="info">
 			{#if canOpenReceivables}
-				<a href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(order.receivableId) })}>
+				<a
+					href="{resolve('/(app)/cuentas-de-cobro/[id]', {
+						id: String(order.receivableId)
+					})}{volverSearch(page.url)}"
+				>
 					Cuenta de cobro Nº {order.receivableId}
 				</a>
 			{:else}

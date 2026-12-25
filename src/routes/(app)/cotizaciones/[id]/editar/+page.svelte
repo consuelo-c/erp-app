@@ -22,6 +22,7 @@
 	<QuoteForm
 		options={data.options}
 		quote={data.quote}
+		cancelHref={resolve('/(app)/cotizaciones/[id]', { id: String(data.quote.id) })}
 		isClientBanned={data.quote.isClientBanned}
 		{form}
 	/>

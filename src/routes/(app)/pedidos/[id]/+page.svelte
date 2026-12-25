@@ -6,6 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
+	import { volverSearch, withVolver } from '#lib/navigation.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -116,7 +117,7 @@
 				label: 'Ver en Despachos',
 				icon: 'truck',
 				group: 'view',
-				href: resolve('/(app)/despachos/[id]', { id })
+				href: withVolver(resolve('/(app)/despachos/[id]', { id }), page.url)
 			},
 			allows.despachos
 		),
@@ -207,7 +208,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Pedido #{order.id}" backHref={resolve('/(app)/pedidos')}>
+		<ScreenHeader title="Pedido #{order.id}" backHref={data.volver}>
 			{#snippet actions()}
 				<span class="badges">
 					<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
@@ -253,7 +254,11 @@
 				<div class="lead-notice">
 					<Notice tone="info">
 						Desde la cotización
-						<a href={resolve('/(app)/cotizaciones/[id]', { id: String(data.quoteId) })}>
+						<a
+							href="{resolve('/(app)/cotizaciones/[id]', {
+								id: String(data.quoteId)
+							})}{volverSearch(page.url)}"
+						>
 							#{data.quoteId}
 						</a>
 					</Notice>

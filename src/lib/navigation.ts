@@ -204,6 +204,21 @@ export function getSafeVolver(volver: string | null | undefined, fallback: strin
 	return isAppPath ? volver : fallback;
 }
 
+const NOTICE_PARAMS = ['aviso', 'guardado', 'pago'];
+
+export function volverSearch(current: { pathname: string; search: string }): string {
+	const kept = [...new URLSearchParams(current.search)].filter(
+		([name]) => !NOTICE_PARAMS.includes(name)
+	);
+	const search = 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
+	return `?${new URLSearchParams({ volver: `${current.pathname}${search}` })}`;
+}
+
+export function withVolver(href: string, current: { pathname: string; search: string }): string {
+	const search = volverSearch(current);
+	return href.includes('?') ? `${href}&${search.slice(1)}` : `${href}${search}`;
+}
+
 export type BarSlot = { label: string; icon: IconName; href: string };
 
 const BAR: BarSlot[] = [

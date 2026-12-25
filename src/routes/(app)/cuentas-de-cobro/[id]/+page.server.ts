@@ -1,4 +1,6 @@
 import { error } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
+import { getSafeVolver } from '#lib/navigation.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';
@@ -18,5 +20,10 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		{ order: receivable, movementId: url.searchParams.get('pago') },
 		locals.user
 	);
-	return { receivable, readsCashBook: hasAnyRole(locals.user, POLICIES.readsCashBook), envelope };
+	return {
+		volver: getSafeVolver(url.searchParams.get('volver'), resolve('/(app)/cuentas-de-cobro')),
+		receivable,
+		readsCashBook: hasAnyRole(locals.user, POLICIES.readsCashBook),
+		envelope
+	};
 };

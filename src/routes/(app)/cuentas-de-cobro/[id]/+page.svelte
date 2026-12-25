@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { volverSearch } from '#lib/navigation.ts';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
@@ -72,10 +73,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader
-			title="Cuenta de cobro Nº {receivable.id}"
-			backHref={resolve('/(app)/cuentas-de-cobro')}
-		>
+		<ScreenHeader title="Cuenta de cobro Nº {receivable.id}" backHref={data.volver}>
 			{#snippet actions()}
 				<ActionMenu actions={menuActions} />
 			{/snippet}
@@ -126,7 +124,13 @@
 		{#each receivable.orders as order (order.id)}
 			<li>
 				<span>
-					<a href={resolve('/(app)/pedidos/[id]', { id: String(order.id) })}>Pedido #{order.id}</a>
+					<a
+						href="{resolve('/(app)/pedidos/[id]', { id: String(order.id) })}{volverSearch(
+							page.url
+						)}"
+					>
+						Pedido #{order.id}
+					</a>
 					{#if order.isCancelled}
 						<Badge tone="cancelled">Cancelado</Badge>
 					{/if}

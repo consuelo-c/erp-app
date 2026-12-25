@@ -85,6 +85,7 @@
 		billing?: Billing | null;
 		isClientBanned?: boolean;
 		locks?: { delivery: boolean; pickup: boolean };
+		cancelHref: string;
 		form:
 			| { message: string; errors: Record<string, string>; shortages?: Shortage[] }
 			| null
@@ -99,6 +100,7 @@
 		billing = null,
 		isClientBanned = false,
 		locks = { delivery: false, pickup: false },
+		cancelHref,
 		form
 	}: Props = $props();
 
@@ -841,6 +843,7 @@
 		{/if}
 
 		<div class="screen__action">
+			<Button href={cancelHref} variant="secondary">Cancelar</Button>
 			<Button type="submit" disabled={isSaving || isSeasonRefused}>
 				{original ? 'Guardar extensión' : 'Guardar pedido'}
 			</Button>
