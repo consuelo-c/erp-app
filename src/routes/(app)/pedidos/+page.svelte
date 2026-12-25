@@ -103,9 +103,8 @@
 				</Field>
 			{/snippet}
 		</ListSearchForm>
-		<p class="meta count">
-			{countLabel}{#if 'A' === proto.variant}
-				· {@render savedChip()}{/if}
+		<p class={['meta count', 'A' === proto.variant && 'count--chip']}>
+			<span>{countLabel}</span>{#if 'A' === proto.variant}{@render savedChip()}{/if}
 		</p>
 
 		{#if 0 === data.orders.length}
@@ -234,6 +233,13 @@
 
 	.count {
 		margin-bottom: var(--space-7);
+	}
+
+	.count--chip {
+		display: flex;
+		gap: var(--space-4);
+		align-items: center;
+		justify-content: space-between;
 	}
 
 	.badges {
