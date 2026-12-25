@@ -6,7 +6,7 @@ const sw = self as unknown as ServiceWorkerGlobalScope;
 
 const CACHE_NAME = `shell-${version}`;
 const SHELL_PAGE = '/';
-const BROWSER_SHELLS = ['/despachos', '/reportes/alistar'];
+const BROWSER_SHELLS = ['/despachos', '/alistar'];
 const STATIC_ASSETS = new Set([...toPathnames(immutable), ...toPathnames(assets)]);
 
 async function cacheShell() {

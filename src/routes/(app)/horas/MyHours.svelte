@@ -14,12 +14,12 @@
 </script>
 
 <svelte:head>
-	<title>Mis horas · Banquetes Consuelo C</title>
+	<title>Mi semana · Banquetes Consuelo C</title>
 </svelte:head>
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Mis horas" />
+		<ScreenHeader title="Mi semana" />
 	{/snippet}
 
 	{#if null === data.hours}

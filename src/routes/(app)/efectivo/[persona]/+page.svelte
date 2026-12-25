@@ -30,7 +30,7 @@
 			null === allows.history && {
 				label: 'Ver entregas anteriores',
 				icon: 'receipt',
-				href: `${resolve('/(app)/reportes/efectivo')}?${new URLSearchParams({ persona: employeeId })}`
+				href: `${resolve('/(app)/entregas-de-efectivo')}?${new URLSearchParams({ persona: employeeId })}`
 			}
 		]}
 	/>

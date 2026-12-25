@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { fade, fly } from 'svelte/transition';
+	import { resolve } from '$app/paths';
 	import type { MenuEntry } from '#lib/navigation.ts';
 	import AccordionMenu from './AccordionMenu.svelte';
 	import Button from './Button.svelte';
@@ -51,7 +52,10 @@
 				{/snippet}
 			</LogoutButton>
 		</div>
-		<div class="drawer__menu"><AccordionMenu {menu} {currentHref} /></div>
+		<div class="drawer__menu">
+			<AccordionMenu {menu} {currentHref} />
+			<a class="drawer__help" href={resolve('/(app)/ayuda')}><Icon name="help" />Ayuda</a>
+		</div>
 	</div>
 {/if}
 
@@ -101,6 +105,18 @@
 		margin: 0;
 		font: var(--weight-semibold) var(--text-label) / 1.2 var(--font-sans);
 		color: var(--neutral-400);
+	}
+
+	.drawer__help {
+		box-sizing: border-box;
+		display: flex;
+		gap: var(--space-6);
+		align-items: center;
+		padding: var(--space-6);
+		margin-top: var(--space-1);
+		font: var(--weight-semibold) var(--text-md) / 1.2 var(--font-sans);
+		color: var(--text-on-dark);
+		text-decoration: none;
 	}
 
 	.drawer__menu {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { MenuEntry } from '#lib/navigation.ts';
 	import AccordionMenu from './AccordionMenu.svelte';
 	import Icon from './Icon.svelte';
@@ -20,6 +21,7 @@
 	<div class="sidebar__nav"><AccordionMenu {menu} {currentHref} /></div>
 	<div class="sidebar__nav sidebar__foot">
 		{#if username}<div class="sidebar__session">Sesión: {username}</div>{/if}
+		<a class="sidebar__item" href={resolve('/(app)/ayuda')}><Icon name="help" />Ayuda</a>
 		<LogoutButton>
 			{#snippet trigger(open)}
 				<button class="sidebar__item" type="button" onclick={open}>
@@ -72,6 +74,7 @@
 		font: var(--weight-semibold) var(--text-md) / 1.2 var(--font-sans);
 		color: var(--text-on-dark);
 		text-align: left;
+		text-decoration: none;
 		cursor: pointer;
 		background: none;
 		border: 0;

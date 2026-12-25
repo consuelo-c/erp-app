@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
 	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
-	import { findPageLabel } from '#lib/navigation.ts';
+	import { findPageLabel, findSection } from '#lib/navigation.ts';
 
 	const isForbidden = $derived(403 === page.status);
 	const isOffline = $derived(503 === page.status);
@@ -22,7 +21,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader {title} backHref={resolve('/(app)/despachos')} />
+		<ScreenHeader {title} backHref={findSection(page.url.pathname).href} />
 	{/snippet}
 
 	{#if isForbidden}

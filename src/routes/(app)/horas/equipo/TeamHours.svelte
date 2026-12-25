@@ -42,12 +42,12 @@
 {/snippet}
 
 <svelte:head>
-	<title>Horas del equipo · Banquetes Consuelo C</title>
+	<title>Equipo · Banquetes Consuelo C</title>
 </svelte:head>
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Planilla horas" />
+		<ScreenHeader title="Equipo" />
 	{/snippet}
 
 	<WeekPicker

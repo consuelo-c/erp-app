@@ -305,12 +305,23 @@ test('AccordionMenu opens only the parent holding the current page, its pages th
 	const menu = getMenu(['ADMIN']);
 	const { body } = render(AccordionMenu, { props: { menu, currentHref: '/caja' } });
 	const expandedStates = getButtons(body).map((tag) => tag.match(/aria-expanded="(\w+)"/)?.[1]);
-	expect(expandedStates).toEqual(
-		menu.map(({ label }) => ('Pagos/Efectivo' === label ? 'true' : 'false'))
-	);
-	expect(getLinkHrefs(body)).toEqual(['/cuentas-de-cobro', '/caja', '/efectivo']);
+	expect(expandedStates).toEqual(menu.map(({ label }) => ('Dinero' === label ? 'true' : 'false')));
+	expect(getLinkHrefs(body)).toEqual([
+		'/cuentas-de-cobro',
+		'/caja',
+		'/efectivo',
+		'/entregas-de-efectivo'
+	]);
 	expect(body.match(/aria-current="page"/g)).toHaveLength(1);
 	expect(body).toMatch(/<a [^>]*href="\/caja"[^>]*aria-current="page"/);
+});
+
+test('AccordionMenu draws the «Nómina» subheading once, before its first page', () => {
+	const menu = getMenu(['ADMIN']);
+	const { body } = render(AccordionMenu, { props: { menu, currentHref: '/configuracion' } });
+	expect(body.match(/accordion__subheading[^>]*>Nómina</g)).toHaveLength(1);
+	expect(body.indexOf('>Nómina<')).toBeLessThan(body.indexOf('Parámetros de nómina'));
+	expect(body.indexOf('Logins')).toBeLessThan(body.indexOf('>Nómina<'));
 });
 
 test('AccordionMenu with no current page opens no parent and renders no link', () => {

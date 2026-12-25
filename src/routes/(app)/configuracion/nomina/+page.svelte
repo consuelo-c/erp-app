@@ -9,12 +9,12 @@
 </script>
 
 <svelte:head>
-	<title>Configuración de nómina · Banquetes Consuelo C</title>
+	<title>Parámetros de nómina · Banquetes Consuelo C</title>
 </svelte:head>
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Nómina" />
+		<ScreenHeader title="Parámetros de nómina" />
 	{/snippet}
 
 	<SettingsForm settings={data.settings} {form}>

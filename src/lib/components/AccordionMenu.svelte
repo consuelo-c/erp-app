@@ -56,7 +56,10 @@
 				class="accordion__pages"
 				transition:slide={{ duration: prefersReducedMotion.current ? 0 : 200 }}
 			>
-				{#each parent.children as page (page.href)}
+				{#each parent.children as page, index (page.href)}
+					{#if undefined !== page.subheading && page.subheading !== parent.children[index - 1]?.subheading}
+						<p class="accordion__subheading">{page.subheading}</p>
+					{/if}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
 					<a
 						class="accordion__item accordion__item--child"
@@ -115,6 +118,14 @@
 	.accordion__item--child[aria-current='page'] {
 		padding-left: calc(2 * var(--space-6) + var(--icon-size));
 		font-weight: var(--weight-regular);
+	}
+
+	.accordion__subheading {
+		padding: var(--space-6) var(--space-6) 0 calc(2 * var(--space-6) + var(--icon-size));
+		margin: 0;
+		font: var(--weight-semibold) var(--text-label) / 1.2 var(--font-sans);
+		color: var(--neutral-400);
+		text-transform: uppercase;
 	}
 
 	.accordion__caret {

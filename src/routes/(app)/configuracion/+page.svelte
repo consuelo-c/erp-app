@@ -8,12 +8,12 @@
 </script>
 
 <svelte:head>
-	<title>Configuración general · Banquetes Consuelo C</title>
+	<title>Empresa · Banquetes Consuelo C</title>
 </svelte:head>
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Configuración" />
+		<ScreenHeader title="Empresa" />
 	{/snippet}
 
 	<SettingsForm settings={data.settings} {form} />
