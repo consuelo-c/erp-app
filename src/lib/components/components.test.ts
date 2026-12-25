@@ -1,6 +1,7 @@
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
+import BottomNav from './BottomNav.svelte';
 import AccordionMenu from './AccordionMenu.svelte';
 import ActionMenu from './ActionMenu.svelte';
 import Badge, { ORDER_STATUS_TONES } from './Badge.svelte';
@@ -545,4 +546,18 @@ test('Drawer is a modal dialog and its footer comes after the tree', () => {
 	});
 	expect(body).toContain('aria-modal="true"');
 	expect(body.indexOf('nav-footer')).toBeGreaterThan(body.lastIndexOf('accordion__item'));
+});
+
+test('BottomNav marks «Más» current only when no slot is', () => {
+	const items = (current: string | undefined) => [
+		{ label: 'Pedidos', icon: 'truck' as const, href: '/pedidos', isCurrent: 'a' === current },
+		{ label: 'Caja', icon: 'wallet' as const, href: '/caja', isCurrent: 'b' === current },
+		{ label: 'Más', icon: 'more' as const, onclick: () => {}, isFallback: true }
+	];
+	const onSlot = render(BottomNav, { props: { items: items('a') } }).body;
+	expect(onSlot.match(/aria-current="page"/g)).toHaveLength(1);
+	expect(onSlot).toMatch(/aria-current="page"[^>]*>(?:(?!<\/a>).)*Pedidos/s);
+	const elsewhere = render(BottomNav, { props: { items: items(undefined) } }).body;
+	expect(elsewhere.match(/aria-current="page"/g)).toHaveLength(1);
+	expect(elsewhere).toMatch(/<button[^>]*aria-current="page"/);
 });

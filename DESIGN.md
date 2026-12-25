@@ -89,7 +89,7 @@ typography:
     lineHeight: 1.2
   nav:
     fontFamily: 'Work Sans, sans-serif'
-    fontSize: '11px'
+    fontSize: '12px'
     fontWeight: 400
     lineHeight: 1.2
 rounded:
@@ -185,7 +185,7 @@ components:
 Name: Banquetes Consuelo C ERP
 Colors: primary: brand-yellow #FFD313; neutral: neutral-0 #FFFFFF; semantic: success-fg #1B7F4B; primary: brand-yellow-hover #F2C500; primary: brand-yellow-pressed #E0B600; primary: brand-yellow-tint #FFFBEB; primary: brand-ink #333333; interactive: sand #7A5A2E (+22 more in the sidecar)
 Fonts: Work Sans (net, total, screen-title, section-title, amount, button, input, body, meta, label, badge, nav)
-Type sizes: net 30px, total 22px, screen-title 26px, section-title 20px, amount 17px, button 17px, input 16px, body 15px, meta 13px, label 12px, badge 12px, nav 11px
+Type sizes: net 30px, total 22px, screen-title 26px, section-title 20px, amount 17px, button 17px, input 16px, body 15px, meta 13px, label 12px, badge 12px, nav 12px
 Spacing: 1 2px, 2 4px, 3 6px, 4 8px, 5 10px, 6 12px, 7 14px, 8 16px, 9 18px, 10 20px, 11 22px, 12 24px, 14 32px, screen-pad-x 20px, field-gap 14px, section-gap 20px
 Radius: sm 6px, md 8px, input 10px, card 12px, net 14px, dialog 16px, pill 20px
 North Star: "The Dispatch Clipboard"

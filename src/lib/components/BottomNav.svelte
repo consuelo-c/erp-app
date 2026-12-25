@@ -9,18 +9,21 @@
 		href?: string;
 		onclick?: () => void;
 		isCurrent?: boolean;
+		isFallback?: boolean;
 	};
 
 	let { items }: { items: Item[] } = $props();
+
+	const hasCurrent = $derived(items.some((item) => item.isCurrent));
 </script>
 
 <nav class="bottom-nav" aria-label="Principal">
 	{#each items as item (item.label)}
-		{@const current = item.isCurrent ? 'page' : undefined}
+		{@const current = item.isCurrent || (item.isFallback && !hasCurrent) ? 'page' : undefined}
 		{#if item.href}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller passes an href built with resolve() -->
 			<a class="bottom-nav__item" href={item.href} aria-current={current}>
-				<Icon name={item.icon} />{item.label}
+				<Icon name={item.icon} /><span>{item.label}</span>
 			</a>
 		{:else}
 			<button
@@ -30,7 +33,7 @@
 				onclick={item.onclick}
 				aria-current={current}
 			>
-				<Icon name={item.icon} />{item.label}
+				<Icon name={item.icon} /><span>{item.label}</span>
 			</button>
 		{/if}
 	{/each}
@@ -40,7 +43,7 @@
 	.bottom-nav {
 		display: flex;
 		flex: none;
-		padding: var(--space-4) var(--space-2) var(--space-11);
+		padding: var(--space-3) var(--space-2) var(--space-11);
 		background: var(--surface-card);
 		border-top: var(--border-w-hair) solid var(--border-default);
 	}
@@ -49,12 +52,13 @@
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		gap: 3px;
+		gap: var(--space-1);
 		align-items: center;
 		justify-content: center;
 		min-width: 0;
-		min-height: 44px;
-		padding: 0;
+		min-height: 52px;
+		padding: var(--space-2) 0;
+		margin: 0 var(--space-1);
 		font: var(--type-nav);
 		color: var(--text-secondary);
 		white-space: nowrap;
@@ -62,12 +66,7 @@
 		cursor: pointer;
 		background: none;
 		border: 0;
-	}
-
-	@media (width < 360px) {
-		.bottom-nav__item {
-			font-size: var(--text-xs);
-		}
+		border-radius: var(--radius-net);
 	}
 
 	.bottom-nav__item:hover {
@@ -75,7 +74,8 @@
 	}
 
 	.bottom-nav__item[aria-current='page'] {
-		font-weight: var(--weight-bold);
-		color: var(--text-body);
+		font-weight: var(--weight-semibold);
+		color: var(--sand-hover);
+		background: var(--sand-tint);
 	}
 </style>

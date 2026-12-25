@@ -40,7 +40,7 @@
 					id: 'more-button',
 					icon: 'more' as const,
 					onclick: openMore,
-					isCurrent: !barSlots.some(({ isCurrent }) => isCurrent)
+					isFallback: true
 				}
 	]);
 
