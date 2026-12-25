@@ -40,3 +40,10 @@ test('a Caja movement’s detail is accepted too', () => {
 	expect(getReturnHref('/caja/7?x=1', office)).toBe('/pedidos/12');
 	expect(getReturnHref('/caja/x', office)).toBe('/pedidos/12');
 });
+
+test('the order’s Pedidos detail is accepted with the origin it was opened from', () => {
+	const origin = '/pedidos/12?volver=%2Fcaja%2F7';
+	expect(getReturnHref(origin, office)).toBe(origin);
+	expect(getReturnHref('/pedidos/12?volver=%2F%2Fevil.example', office)).toBe('/pedidos/12');
+	expect(getReturnHref('/pedidos/12?volver=%2Fcaja%2F7&x=1', office)).toBe('/pedidos/12');
+});

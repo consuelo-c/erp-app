@@ -27,9 +27,9 @@ const NO_FILTERS: OrderPage['filters'] = { page: 1 };
 function listOf(
 	orders: OrderSummary[],
 	filters: OrderPage['filters'],
-	filtersRestored = false
+	hasRestoredFilters = false
 ): string {
-	const data = { orders, total: orders.length, pageCount: 1, filters, filtersRestored };
+	const data = { orders, total: orders.length, pageCount: 1, filters, hasRestoredFilters };
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 

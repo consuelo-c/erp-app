@@ -18,6 +18,6 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	};
 	return {
 		runs: await listPayrollRuns(getDb(), input, locals.user),
-		filtersRestored: isRestored(url)
+		hasRestoredFilters: isRestored(url)
 	};
 };

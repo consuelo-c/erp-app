@@ -43,7 +43,7 @@
 			showMoney?: boolean;
 		};
 		productSubline: 'unit' | 'list';
-		productsLast?: boolean;
+		isProductsLast?: boolean;
 		checklist?: { isTicked: (item: Item) => boolean; toggle: (item: Item) => void };
 		pedidos?: { readsCashBook: boolean };
 		isAddNoteOpen: boolean;
@@ -63,7 +63,7 @@
 		incidents,
 		incidentCards,
 		productSubline,
-		productsLast = false,
+		isProductsLast = false,
 		checklist,
 		pedidos,
 		isAddNoteOpen = $bindable(),
@@ -293,7 +293,7 @@
 	</li>
 </ul>
 
-{#if !productsLast}
+{#if !isProductsLast}
 	{@render products()}
 {/if}
 
@@ -351,7 +351,7 @@
 	{isOffline}
 />
 
-{#if productsLast}
+{#if isProductsLast}
 	{@render products()}
 {/if}
 

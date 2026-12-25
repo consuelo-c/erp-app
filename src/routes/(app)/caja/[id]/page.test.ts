@@ -276,12 +276,14 @@ test('the Pedido and Cuenta de cobro rows link to the order and the cuenta, for 
 	for (const user of [ADMIN, MANAGER, SALES]) {
 		const html = await screenOf(null, user, String(paymentId));
 		expect(html).toMatch(
-			new RegExp(`<span>Pedido</span>\\s*<span><a href="/pedidos/${orderId}">#${orderId}</a>`)
+			new RegExp(
+				`<span>Pedido</span>\\s*<span><a href="/pedidos/${orderId}\\?volver=[^"]*">#${orderId}</a>`
+			)
 		);
 		const billed = await screenOf(null, user, billedId);
 		expect(billed).toMatch(
 			new RegExp(
-				`<span>Cuenta de cobro</span>\\s*<span><a href="/cuentas-de-cobro/${receivableId}">Nº ${receivableId}</a>`
+				`<span>Cuenta de cobro</span>\\s*<span><a href="/cuentas-de-cobro/${receivableId}\\?volver=[^"]*">Nº ${receivableId}</a>`
 			)
 		);
 	}
@@ -340,6 +342,8 @@ test('«Ver origen» carries Caja as volver, and Volver returns to the screen it
 	expect(html).toContain(
 		`href="/pedidos/${orderId}?volver=${encodeURIComponent(`/caja/${paymentId}?mes=2026-10`)}"`
 	);
+	const link = `href="/pedidos/${orderId}?volver=${encodeURIComponent(`/caja/${paymentId}?mes=2026-10`)}"`;
+	expect(html.split(link).length - 1).toBeGreaterThanOrEqual(2);
 	const back = {
 		...event,
 		url: new URL(`http://localhost/caja/${paymentId}?volver=%2Fpedidos%2F${orderId}`)

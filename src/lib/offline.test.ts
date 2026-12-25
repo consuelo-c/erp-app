@@ -4,6 +4,8 @@ import {
 	clearDispatchCache,
 	DISPATCH_CACHE_KEY,
 	DISPATCH_FILTERS_KEY,
+	OPEN_GROUPS_KEY,
+	readOpenGroups,
 	fetchJson,
 	lineMark,
 	PRODUCTS_TO_READY_CACHE_KEY,
@@ -80,12 +82,21 @@ test("logging out clears the ticks, the filters and Alistar's copy with Despacho
 		[DISPATCH_CACHE_KEY, JSON.stringify(cache)],
 		[CHECKLIST_KEY, checklists],
 		[DISPATCH_FILTERS_KEY, '{"directions":["PICKUPS"],"movers":["CLIENT"]}'],
-		[PRODUCTS_TO_READY_CACHE_KEY, JSON.stringify(toReady)]
+		[PRODUCTS_TO_READY_CACHE_KEY, JSON.stringify(toReady)],
+		[OPEN_GROUPS_KEY, '["Dinero"]']
 	]);
 	vi.stubGlobal('localStorage', { removeItem: (key: string) => storage.delete(key) });
 	clearDispatchCache();
 	expect(storage.size).toBe(0);
 	vi.unstubAllGlobals();
+});
+
+test('the open menu groups read back as labels; broken or missing values are none', () => {
+	expect(readOpenGroups('["Dinero","Horas"]')).toEqual(['Dinero', 'Horas']);
+	expect(readOpenGroups('["Dinero",3]')).toEqual(['Dinero']);
+	expect(readOpenGroups('{"a":1}')).toEqual([]);
+	expect(readOpenGroups('["Dinero"')).toEqual([]);
+	expect(readOpenGroups(null)).toEqual([]);
 });
 
 test("Despachos' saved tiles come back as saved, an empty group included", () => {

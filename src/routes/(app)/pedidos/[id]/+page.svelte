@@ -6,7 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
-	import { volverSearch, withVolver } from '#lib/navigation.ts';
+	import { carryVolver, volverSearch, withVolver } from '#lib/navigation.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -126,7 +126,7 @@
 				label: 'Editar',
 				icon: 'edit',
 				group: 'edit',
-				href: resolve('/(app)/pedidos/[id]/editar', { id })
+				href: carryVolver(resolve('/(app)/pedidos/[id]/editar', { id }), page.url)
 			},
 			allows.edit
 		),
@@ -135,7 +135,7 @@
 				label: 'Crear extensión',
 				icon: 'calendar-plus',
 				group: 'edit',
-				href: resolve('/(app)/pedidos/[id]/extension', { id })
+				href: carryVolver(resolve('/(app)/pedidos/[id]/extension', { id }), page.url)
 			},
 			allows.extend
 		),
@@ -152,7 +152,7 @@
 				group: 'money',
 				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({
 					pedido: id,
-					volver: resolve('/(app)/pedidos/[id]', { id })
+					volver: carryVolver(resolve('/(app)/pedidos/[id]', { id }), page.url)
 				})}`
 			},
 			allows.payment

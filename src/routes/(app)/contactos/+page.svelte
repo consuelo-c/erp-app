@@ -86,6 +86,7 @@
 
 		{#if 0 === data.contacts.length}
 			<div class="none">
+				{#if data.hasRestoredFilters}<SavedFilters />{/if}
 				<p class="meta">{noneText}</p>
 				<Button href="{resolve('/(app)/contactos')}?limpiar" variant="secondary" inline>
 					Ver todos
@@ -125,7 +126,7 @@
 			</ul>
 			<div class="note">
 				<p>{countLabel}</p>
-				{#if data.filtersRestored}<SavedFilters />{/if}
+				{#if data.hasRestoredFilters}<SavedFilters />{/if}
 			</div>
 			<div class="pages">
 				<Pagination current={filters.page} count={data.pageCount} href={pageHref} />

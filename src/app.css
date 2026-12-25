@@ -81,6 +81,8 @@
 	--income: var(--success-fg);
 	--expense: var(--error-fg);
 	--scrim: rgb(0 0 0 / 35%);
+	--sidebar-hover: rgb(255 255 255 / 6%);
+	--sidebar-pressed: rgb(255 255 255 / 8%);
 	--opacity-dimmed: 0.55;
 	--font-sans: 'Work Sans', sans-serif;
 	--font-mono: ui-monospace, monospace;
@@ -154,6 +156,8 @@
 	--shadow-dialog: 0 8px 24px rgb(51 51 51 / 16%);
 	--shadow-paper: 0 4px 20px rgb(0 0 0 / 15%);
 	--tap-min: 48px;
+	--bar-item-min: 52px;
+	--avatar-size: 32px;
 	--back-btn: 36px;
 	--sidebar-w: 260px;
 	--phone-w: 402px;

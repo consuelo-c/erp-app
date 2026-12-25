@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getSafeVolver } from '#lib/navigation.ts';
+import { readVolver } from '#lib/navigation.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
 import { correctStatusAction } from '#lib/server/correct-status-action.ts';
@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		{ order, movementId: url.searchParams.get('pago') },
 		locals.user
 	);
-	const volver = getSafeVolver(url.searchParams.get('volver'), resolve('/(app)/pedidos'));
+	const volver = readVolver(url, resolve('/(app)/pedidos'));
 	return {
 		volver,
 		order,

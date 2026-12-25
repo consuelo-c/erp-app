@@ -5,7 +5,7 @@
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
-	import SavedFilters from '#lib/components/SavedFilters.svelte';
+	import ListCount from '#lib/components/ListCount.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -91,10 +91,7 @@
 			</Field>
 		{/snippet}
 	</ListSearchForm>
-	<div class="count">
-		<p class="meta">{countLabel} · {period}</p>
-		{#if data.filtersRestored}<SavedFilters />{/if}
-	</div>
+	<ListCount isRestored={data.hasRestoredFilters}>{countLabel} · {period}</ListCount>
 
 	{#if totals}
 		<div class="stat-grid">
@@ -240,14 +237,6 @@
 
 	.desktop-only {
 		display: none;
-	}
-
-	.count {
-		display: flex;
-		gap: var(--space-6);
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: var(--space-7);
 	}
 
 	.pages {

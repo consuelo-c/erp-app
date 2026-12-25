@@ -10,7 +10,9 @@ import Page from './+page.svelte';
 import { load as loadEdit } from '../[id]/editar/+page.server';
 import EditPage from '../[id]/editar/+page.svelte';
 
-vi.mock('$app/state', () => ({ page: { params: { id: '1' } } }));
+vi.mock('$app/state', () => ({
+	page: { params: { id: '1' }, url: new URL('http://localhost/cuentas-de-cobro/1/editar') }
+}));
 
 let fixture: ReturnType<typeof createFixture>;
 

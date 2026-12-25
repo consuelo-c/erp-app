@@ -1,7 +1,19 @@
 import { resolve } from '$app/paths';
+import { getSafeVolver } from '#lib/navigation.ts';
 import { holdsAnyRole, POLICIES, type Role } from '#lib/roles.ts';
 
 const CAJA_DETAIL = /^\/caja\/\d+$/;
+
+function isDetailWithOrigin(volver: string, detail: string): boolean {
+	const [path, search = ''] = volver.split('?');
+	const params = new URLSearchParams(search);
+	return (
+		detail === path &&
+		1 === [...params].length &&
+		params.has('volver') &&
+		'' !== getSafeVolver(params.get('volver'), '')
+	);
+}
 
 function isCajaDetail(href: string): boolean {
 	return CAJA_DETAIL.test(href);
@@ -25,7 +37,7 @@ export function getReturnHref(
 	const pedidos = resolve('/(app)/pedidos/[id]', { id });
 	const despachos = resolve('/(app)/despachos/[id]', { id });
 	if (null !== volver) {
-		if (pedidos === volver || isCajaDetail(volver)) {
+		if (pedidos === volver || isDetailWithOrigin(volver, pedidos) || isCajaDetail(volver)) {
 			return volver;
 		}
 		const kept = keptDespachos(volver, despachos);

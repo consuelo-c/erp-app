@@ -156,6 +156,7 @@
 
 	{#if 0 === data.events.length}
 		<div class="none">
+			{#if data.hasRestoredFilters}<SavedFilters />{/if}
 			<p class="meta">Ningún registro coincide con los filtros.</p>
 			<Button variant="secondary" inline href={clearHref}>Limpiar filtros</Button>
 		</div>
@@ -164,7 +165,7 @@
 			<p class="meta phone-only">{[period, countLabel].filter(Boolean).join(' · ')}</p>
 			<p class="meta desktop-only">{countLabel}</p>
 			<Button variant="secondary" size="sm" inline href={clearHref}>Limpiar filtros</Button>
-			{#if data.filtersRestored}<span class="restored"><SavedFilters /></span>{/if}
+			{#if data.hasRestoredFilters}<span class="restored"><SavedFilters /></span>{/if}
 		</div>
 
 		<div class="events">

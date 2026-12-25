@@ -14,5 +14,5 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		label: url.searchParams.get('etiqueta') ?? undefined,
 		page: url.searchParams.get('pagina') ?? undefined
 	};
-	return { ...(await listContacts(db, input, locals.user)), filtersRestored: isRestored(url) };
+	return { ...(await listContacts(db, input, locals.user)), hasRestoredFilters: isRestored(url) };
 };

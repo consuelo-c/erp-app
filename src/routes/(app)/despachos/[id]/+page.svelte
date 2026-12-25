@@ -4,7 +4,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { getSafeVolver, withVolver } from '#lib/navigation.ts';
+	import { getSafeVolver, ONE_TIME_PARAMS, withVolver } from '#lib/navigation.ts';
 	import { online } from 'svelte/reactivity/window';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
@@ -47,7 +47,7 @@
 
 	const ORDERS_REFUSED = 'Solo el Administrador, el Gerente o un Vendedor ven Pedidos.';
 
-	function item(action: MenuAction, refusal: string | null): MenuAction | false {
+	function offlineAwareAction(action: MenuAction, refusal: string | null): MenuAction | false {
 		const allowed = allowedAction(action, refusal);
 		return allowed && isOffline ? { ...allowed, disabled: true, reason: OFFLINE_REASON } : allowed;
 	}
@@ -61,7 +61,7 @@
 
 	const advanceStep = $derived(
 		nextStatus
-			? item(
+			? offlineAwareAction(
 					{
 						label: `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}`,
 						icon: 'check',
@@ -73,7 +73,7 @@
 			: false
 	);
 	const paymentStep = $derived(
-		item(
+		offlineAwareAction(
 			{ label: 'Cobrar o devolver', icon: 'wallet', group: 'money', href: paymentHref() },
 			allows?.payment ?? null
 		)
@@ -85,7 +85,7 @@
 	);
 
 	const menuActions: (MenuAction | false)[] = $derived([
-		item(
+		offlineAwareAction(
 			{
 				label: 'Historial',
 				icon: 'file',
@@ -94,7 +94,7 @@
 			},
 			null
 		),
-		item(
+		offlineAwareAction(
 			{
 				label: 'Programar despacho/recogida',
 				icon: 'clock',
@@ -103,7 +103,7 @@
 			},
 			allows?.reschedule ?? null
 		),
-		item(
+		offlineAwareAction(
 			{
 				label: 'Reportar novedad',
 				icon: 'alert',
@@ -112,7 +112,7 @@
 			},
 			allows ? allows.incident : null
 		),
-		item(
+		offlineAwareAction(
 			{
 				label: 'Agregar nota',
 				icon: 'sticky-note',
@@ -121,7 +121,7 @@
 			},
 			null
 		),
-		item(
+		offlineAwareAction(
 			{
 				label: 'Ver en Pedidos',
 				icon: 'clipboard',
@@ -169,7 +169,9 @@
 	};
 
 	const originSearch = $derived.by(() => {
-		const kept = [...page.url.searchParams].filter(([name]) => !['pago', 'volver'].includes(name));
+		const kept = [...page.url.searchParams].filter(
+			([name]) => ![...ONE_TIME_PARAMS, 'volver'].includes(name)
+		);
 		return 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
 	});
 	const backHref = $derived(
@@ -223,7 +225,7 @@
 			reportHref: allows && null === allows.incident ? reportHref : null
 		}}
 		productSubline="unit"
-		productsLast
+		isProductsLast
 		checklist={hasChecklist ? { isTicked, toggle: toggleLine } : undefined}
 		bind:isAddNoteOpen
 		addNoteMessage={form?.addNoteMessage}

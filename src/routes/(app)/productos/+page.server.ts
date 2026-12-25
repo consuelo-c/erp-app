@@ -16,6 +16,6 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	return {
 		...(await listProducts(db, input, locals.user)),
 		canEdit: hasAnyRole(locals.user, POLICIES.manageProducts),
-		filtersRestored: isRestored(url)
+		hasRestoredFilters: isRestored(url)
 	};
 };

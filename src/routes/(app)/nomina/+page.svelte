@@ -6,7 +6,7 @@
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
-	import SavedFilters from '#lib/components/SavedFilters.svelte';
+	import ListCount from '#lib/components/ListCount.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -52,13 +52,10 @@
 			</Field>
 		{/snippet}
 	</ListSearchForm>
-	<div class="count">
-		<p class="meta">
-			{data.runs.total}
-			{1 === data.runs.total ? 'liquidación' : 'liquidaciones'}
-		</p>
-		{#if data.filtersRestored}<SavedFilters />{/if}
-	</div>
+	<ListCount isRestored={data.hasRestoredFilters}>
+		{data.runs.total}
+		{1 === data.runs.total ? 'liquidación' : 'liquidaciones'}
+	</ListCount>
 
 	{#if 0 === data.runs.runs.length}
 		<div class="empty">
@@ -150,14 +147,6 @@
 		padding: var(--space-4);
 		vertical-align: top;
 		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.count {
-		display: flex;
-		gap: var(--space-6);
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: var(--space-7);
 	}
 
 	.empty {

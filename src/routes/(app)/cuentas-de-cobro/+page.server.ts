@@ -20,5 +20,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		direction: params.get(DIRECTION_PARAM),
 		page: params.get('pagina') ?? undefined
 	};
-	return { ...(await listReceivables(db, input, locals.user)), filtersRestored: isRestored(url) };
+	return {
+		...(await listReceivables(db, input, locals.user)),
+		hasRestoredFilters: isRestored(url)
+	};
 };

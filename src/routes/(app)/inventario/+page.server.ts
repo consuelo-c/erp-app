@@ -22,7 +22,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	};
 	return {
 		...(await listCountSheet(getDb(), input, locals.user)),
-		filtersRestored: isRestored(url)
+		hasRestoredFilters: isRestored(url)
 	};
 };
 

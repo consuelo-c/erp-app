@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getSafeVolver } from '#lib/navigation.ts';
+import { readVolver } from '#lib/navigation.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
 import { addNoteAction, changeNoteAction } from '#lib/server/note-actions.ts';
@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	}
 	const labels = await listContactLabels(db, locals.user);
 	return {
-		volver: getSafeVolver(url.searchParams.get('volver'), resolve('/(app)/contactos')),
+		volver: readVolver(url, resolve('/(app)/contactos')),
 		contact,
 		canEditLockedFields: hasAnyRole(locals.user, POLICIES.lockedContactFields),
 		labels

@@ -1,11 +1,17 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { carryVolver } from '#lib/navigation.ts';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import QuoteForm from '../../QuoteForm.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const detailHref = $derived(
+		carryVolver(resolve('/(app)/cotizaciones/[id]', { id: String(data.quote.id) }), page.url)
+	);
 </script>
 
 <svelte:head>
@@ -14,15 +20,12 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader
-			title="Editar cotización #{data.quote.id}"
-			backHref={resolve('/(app)/cotizaciones/[id]', { id: String(data.quote.id) })}
-		/>
+		<ScreenHeader title="Editar cotización #{data.quote.id}" backHref={detailHref} />
 	{/snippet}
 	<QuoteForm
 		options={data.options}
 		quote={data.quote}
-		cancelHref={resolve('/(app)/cotizaciones/[id]', { id: String(data.quote.id) })}
+		cancelHref={detailHref}
 		isClientBanned={data.quote.isClientBanned}
 		{form}
 	/>

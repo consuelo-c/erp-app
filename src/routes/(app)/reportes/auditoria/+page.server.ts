@@ -20,5 +20,5 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		page: params.get('pagina') ?? undefined
 	};
 	const log = await getAuditLog(db, input, locals.user);
-	return { ...log, today: getTodaysDate(), filtersRestored: isRestored(url) };
+	return { ...log, today: getTodaysDate(), hasRestoredFilters: isRestored(url) };
 };

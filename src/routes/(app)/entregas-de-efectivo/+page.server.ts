@@ -20,5 +20,5 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		listHandovers(db, input, locals.user),
 		listHandoverPeople(db, locals.user)
 	]);
-	return { ...list, people, filtersRestored: isRestored(url) };
+	return { ...list, people, hasRestoredFilters: isRestored(url) };
 };

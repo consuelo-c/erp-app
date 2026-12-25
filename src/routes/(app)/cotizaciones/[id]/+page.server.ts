@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getSafeVolver } from '#lib/navigation.ts';
+import { readVolver } from '#lib/navigation.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { addNoteAction, changeNoteAction } from '#lib/server/note-actions.ts';
@@ -16,7 +16,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		error(404, 'Esa cotización no existe');
 	}
 	return {
-		volver: getSafeVolver(url.searchParams.get('volver'), resolve('/(app)/cotizaciones')),
+		volver: readVolver(url, resolve('/(app)/cotizaciones')),
 		quote,
 		publicToken: await getQuotePublicToken(db, quote.id, locals.user)
 	};

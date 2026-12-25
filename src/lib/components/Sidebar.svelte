@@ -17,7 +17,7 @@
 	<div class="sidebar__brand">
 		<img class="sidebar__logo" src="/banquetes-consuelo-c-logo.svg" alt="Banquetes Consuelo C" />
 	</div>
-	<div class="sidebar__nav"><AccordionMenu {menu} {currentHref} compact /></div>
+	<div class="sidebar__nav"><AccordionMenu {menu} {currentHref} isCompact /></div>
 	<NavFooter {username} {pathname} />
 </nav>
 

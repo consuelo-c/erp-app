@@ -18,6 +18,8 @@
 </script>
 
 <script lang="ts">
+	import { getContext, tick } from 'svelte';
+	import { BOTTOM_BAR_TOP } from '#lib/bottom-bar.ts';
 	import IconComponent from './Icon.svelte';
 
 	interface Props {
@@ -27,41 +29,43 @@
 	let { actions }: Props = $props();
 
 	const shown = $derived(actions.filter((action) => false !== action));
-	const sections = $derived(
+	const groups = $derived(
 		MENU_GROUPS.map((group) => shown.filter((action) => group === action.group)).filter(
-			(rows) => rows.length
+			(groupActions) => groupActions.length
 		)
 	);
 
 	let isOpen = $state(false);
 	let maxHeight = $state<number>();
 	let root = $state<HTMLElement>();
-	let toggle = $state<HTMLButtonElement>();
+	let list = $state<HTMLElement>();
+	let toggleButton = $state<HTMLButtonElement>();
 	const listId = $props.id();
-	const GAP = 8;
+	const bottomBarTop = getContext<(() => number | undefined) | undefined>(BOTTOM_BAR_TOP);
+	const BAR_CLEARANCE = 8;
 
 	function closeOutside(event: PointerEvent) {
 		if (isOpen && !root?.contains(event.target as Node)) {
 			isOpen = false;
 			if (root?.contains(document.activeElement)) {
-				toggle?.focus();
+				toggleButton?.focus();
 			}
 		}
 	}
 
-	function toggleMenu() {
+	async function toggleMenu() {
 		isOpen = !isOpen;
-		if (isOpen && toggle) {
-			const bar = document.querySelector('.bottom-nav')?.getBoundingClientRect();
-			const floor = bar && bar.height > 0 ? bar.top : window.innerHeight;
-			maxHeight = Math.max(0, floor - toggle.getBoundingClientRect().bottom - GAP);
+		if (isOpen) {
+			await tick();
+			const floor = bottomBarTop?.() ?? window.innerHeight;
+			maxHeight = Math.max(0, floor - (list?.getBoundingClientRect().top ?? floor) - BAR_CLEARANCE);
 		}
 	}
 
 	function closeOnEscape(event: KeyboardEvent) {
 		if (isOpen && 'Escape' === event.key) {
 			isOpen = false;
-			toggle?.focus();
+			toggleButton?.focus();
 		}
 	}
 
@@ -70,7 +74,7 @@
 			return;
 		}
 		isOpen = false;
-		toggle?.focus();
+		toggleButton?.focus();
 		action.onclick?.();
 	}
 </script>
@@ -87,7 +91,7 @@
 			aria-haspopup="true"
 			aria-expanded={isOpen}
 			aria-controls={listId}
-			bind:this={toggle}
+			bind:this={toggleButton}
 			onclick={toggleMenu}
 		>
 			<IconComponent name="more" />
@@ -95,14 +99,15 @@
 		<ul
 			class="action-menu__list"
 			id={listId}
+			bind:this={list}
 			hidden={!isOpen}
 			style:max-height={undefined === maxHeight ? undefined : `${maxHeight}px`}
 		>
-			{#each sections as rows, index (rows[0].group)}
+			{#each groups as groupActions, index (groupActions[0].group)}
 				{#if index > 0}
 					<li class="action-menu__separator" role="separator"></li>
 				{/if}
-				{#each rows as action (action.label)}
+				{#each groupActions as action (action.label)}
 					<li>
 						{#if action.href && !action.disabled}
 							<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes an href built with resolve() -->
@@ -171,6 +176,7 @@
 		top: calc(100% + var(--space-2));
 		right: 0;
 		z-index: 20;
+		box-sizing: border-box;
 		min-width: 240px;
 		padding: var(--space-2);
 		margin: 0;
@@ -184,7 +190,7 @@
 	.action-menu__separator {
 		height: 1px;
 		margin: var(--space-2) 0;
-		background: var(--border-subtle);
+		background: var(--border-default);
 	}
 
 	.action-menu__list[hidden] {
@@ -211,7 +217,7 @@
 	}
 
 	.action-menu__row--danger {
-		color: var(--text-danger);
+		color: var(--error-fg);
 	}
 
 	.action-menu__row:disabled {

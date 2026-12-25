@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
-	import { withVolver } from '#lib/navigation.ts';
+	import { volverSearch, withVolver } from '#lib/navigation.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Notice from '#lib/components/Notice.svelte';
@@ -186,7 +186,11 @@
 		{#if null !== movement.orderId}
 			<li>
 				<span>Pedido</span><span>
-					<a href={resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) })}>
+					<a
+						href="{resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) })}{volverSearch(
+							page.url
+						)}"
+					>
 						#{movement.orderId}
 					</a>
 				</span>
@@ -195,7 +199,11 @@
 		{#if null !== movement.receivableId}
 			<li>
 				<span>Cuenta de cobro</span><span>
-					<a href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) })}>
+					<a
+						href="{resolve('/(app)/cuentas-de-cobro/[id]', {
+							id: String(movement.receivableId)
+						})}{volverSearch(page.url)}"
+					>
 						Nº {movement.receivableId}
 					</a>
 				</span>

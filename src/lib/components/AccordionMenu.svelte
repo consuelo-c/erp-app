@@ -1,62 +1,49 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { slide } from 'svelte/transition';
-	import { findCurrentParent, type MenuEntry } from '#lib/navigation.ts';
+	import { findCurrentParent, startsSubheading, type MenuEntry } from '#lib/navigation.ts';
+	import { loadOpenGroups, saveOpenGroups } from '#lib/offline.ts';
 	import Icon from './Icon.svelte';
 
 	interface Props {
 		menu: MenuEntry[];
 		currentHref?: string;
-		compact?: boolean;
+		isCompact?: boolean;
 	}
 
-	const STORAGE_KEY = 'menu-open-groups';
-
-	let { menu, currentHref, compact = false }: Props = $props();
+	let { menu, currentHref, isCompact = false }: Props = $props();
 
 	const currentLabel = $derived(findCurrentParent(menu, currentHref)?.label);
-	let storedOpen = $state<string[]>([]);
+	let rememberedOpen = $state<string[]>([]);
 
 	const openLabels = $derived(
-		undefined === currentLabel ? storedOpen : [...new Set([...storedOpen, currentLabel])]
+		undefined === currentLabel ? rememberedOpen : [...new Set([...rememberedOpen, currentLabel])]
 	);
 
-	function readStored(): string[] {
-		try {
-			const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
-			return Array.isArray(parsed)
-				? parsed.filter((label): label is string => 'string' === typeof label)
-				: [];
-		} catch {
-			return [];
-		}
+	function rememberOpen(labels: string[]) {
+		rememberedOpen = labels;
+		saveOpenGroups(labels);
 	}
 
-	function save(labels: string[]) {
-		storedOpen = labels;
-		try {
-			localStorage.setItem(STORAGE_KEY, JSON.stringify(labels));
-		} catch {
-			return;
-		}
-	}
-
-	$effect(() => {
-		const label = currentLabel;
-		untrack(() => {
-			save([...new Set([...readStored(), ...storedOpen, ...(undefined === label ? [] : [label])])]);
-		});
+	onMount(() => {
+		rememberedOpen = loadOpenGroups();
 	});
 
-	function toggle(label: string) {
+	$effect(() => {
+		if (undefined !== currentLabel && !rememberedOpen.includes(currentLabel)) {
+			rememberOpen([...rememberedOpen, currentLabel]);
+		}
+	});
+
+	function toggleGroup(label: string) {
 		if (label === currentLabel) {
 			return;
 		}
-		save(
-			storedOpen.includes(label)
-				? storedOpen.filter((open) => open !== label)
-				: [...storedOpen, label]
+		rememberOpen(
+			rememberedOpen.includes(label)
+				? rememberedOpen.filter((open) => open !== label)
+				: [...rememberedOpen, label]
 		);
 	}
 
@@ -65,7 +52,7 @@
 	}
 </script>
 
-<div class={['accordion', compact && 'accordion--compact']}>
+<div class={['accordion', isCompact && 'accordion--compact']}>
 	{#each menu as parent (parent.label)}
 		{@const isOpen = openLabels.includes(parent.label)}
 		{@const holdsCurrent = parent.label === currentLabel}
@@ -74,7 +61,7 @@
 			type="button"
 			aria-expanded={isOpen}
 			aria-disabled={holdsCurrent || undefined}
-			onclick={() => toggle(parent.label)}
+			onclick={() => toggleGroup(parent.label)}
 		>
 			<Icon name={parent.icon} />{parent.label}
 			<span class={['accordion__caret', isOpen && 'accordion__caret--open']} aria-hidden="true">
@@ -87,7 +74,7 @@
 				transition:slide={{ duration: prefersReducedMotion.current ? 0 : 200 }}
 			>
 				{#each parent.children as page, index (page.href)}
-					{#if undefined !== page.subheading && page.subheading !== parent.children[index - 1]?.subheading}
+					{#if startsSubheading(page, parent.children[index - 1])}
 						<p class="accordion__subheading">{page.subheading}</p>
 					{/if}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
@@ -133,12 +120,12 @@
 
 	.accordion--compact .accordion__item {
 		min-height: 44px;
-		font-size: 15px;
+		font-size: var(--text-base);
 	}
 
 	.accordion__item:hover {
 		color: var(--brand-white);
-		background: rgb(255 255 255 / 6%);
+		background: var(--sidebar-hover);
 	}
 
 	.accordion__item[aria-disabled='true'] {
@@ -165,8 +152,8 @@
 
 	.accordion__item--child[aria-current='page']::before {
 		position: absolute;
-		top: 8px;
-		bottom: 8px;
+		top: var(--space-4);
+		bottom: var(--space-4);
 		left: calc(-1 * var(--space-4) - 2px);
 		width: 2px;
 		content: '';
@@ -176,7 +163,7 @@
 	.accordion__subheading {
 		padding: var(--space-6) var(--space-6) var(--space-2);
 		margin: 0;
-		font: var(--weight-semibold) 12px / 1.2 var(--font-sans);
+		font: var(--weight-semibold) var(--text-label) / 1.2 var(--font-sans);
 		color: var(--neutral-400);
 		text-transform: uppercase;
 		letter-spacing: 0.06em;

@@ -10,20 +10,27 @@
 		flex: none;
 		gap: var(--space-2);
 		align-items: center;
-		padding: 2px 4px 2px 10px;
-		font: var(--weight-semibold) 13px / 1.2 var(--font-sans);
+		padding: var(--space-1) var(--space-2) var(--space-1) var(--space-5);
+		font: var(--weight-semibold) var(--text-sm) / 1.2 var(--font-sans);
 		color: var(--selected-fg);
 		background: var(--selected-bg);
 		border: 1px solid var(--selected-border);
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 	}
 
 	.saved__clear {
+		position: relative;
 		display: inline-flex;
 		align-items: center;
-		min-height: 28px;
-		padding: 0 8px;
+		min-height: var(--space-14);
+		padding: 0 var(--space-4);
 		color: var(--brand-ink);
 		text-decoration: underline;
+	}
+
+	.saved__clear::after {
+		position: absolute;
+		inset: calc((var(--tap-min) - 100%) / -2) 0;
+		content: '';
 	}
 </style>

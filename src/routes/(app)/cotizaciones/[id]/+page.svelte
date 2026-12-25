@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { volverSearch } from '#lib/navigation.ts';
+	import { carryVolver, volverSearch } from '#lib/navigation.ts';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
@@ -91,7 +91,7 @@
 				label: 'Editar',
 				icon: 'edit',
 				group: 'edit',
-				href: resolve('/(app)/cotizaciones/[id]/editar', { id })
+				href: carryVolver(resolve('/(app)/cotizaciones/[id]/editar', { id }), page.url)
 			},
 			quote.allows.edit
 		),

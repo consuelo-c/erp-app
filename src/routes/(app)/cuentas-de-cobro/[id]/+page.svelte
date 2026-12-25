@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { volverSearch } from '#lib/navigation.ts';
+	import { carryVolver, volverSearch } from '#lib/navigation.ts';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
@@ -34,7 +34,7 @@
 			label: 'Editar',
 			icon: 'edit',
 			group: 'edit',
-			href: resolve('/(app)/cuentas-de-cobro/[id]/editar', { id })
+			href: carryVolver(resolve('/(app)/cuentas-de-cobro/[id]/editar', { id }), page.url)
 		},
 		allowedAction(
 			{

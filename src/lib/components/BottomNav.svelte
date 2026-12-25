@@ -4,7 +4,6 @@
 
 	type Item = {
 		label: string;
-		id?: string;
 		icon: ComponentProps<typeof Icon>['name'];
 		href?: string;
 		onclick?: () => void;
@@ -15,11 +14,20 @@
 	let { items }: { items: Item[] } = $props();
 
 	const hasCurrent = $derived(items.some((item) => item.isCurrent));
+	const buttons: Record<string, HTMLButtonElement | undefined> = {};
+
+	function isCurrentItem(item: Item): boolean {
+		return !!item.isCurrent || (!!item.isFallback && !hasCurrent);
+	}
+
+	export function focusItem(label: string) {
+		buttons[label]?.focus();
+	}
 </script>
 
 <nav class="bottom-nav" aria-label="Principal">
 	{#each items as item (item.label)}
-		{@const current = item.isCurrent || (item.isFallback && !hasCurrent) ? 'page' : undefined}
+		{@const current = isCurrentItem(item) ? 'page' : undefined}
 		{#if item.href}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller passes an href built with resolve() -->
 			<a class="bottom-nav__item" href={item.href} aria-current={current}>
@@ -27,7 +35,7 @@
 			</a>
 		{:else}
 			<button
-				id={item.id}
+				bind:this={buttons[item.label]}
 				class="bottom-nav__item"
 				type="button"
 				onclick={item.onclick}
@@ -56,7 +64,7 @@
 		align-items: center;
 		justify-content: center;
 		min-width: 0;
-		min-height: 52px;
+		min-height: var(--bar-item-min);
 		padding: var(--space-2) 0;
 		margin: 0 var(--space-1);
 		font: var(--type-nav);

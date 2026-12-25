@@ -1,17 +1,27 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { setContext, tick } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { MediaQuery } from 'svelte/reactivity';
 	import BottomNav from '#lib/components/BottomNav.svelte';
 	import Drawer from '#lib/components/Drawer.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
+	import { BOTTOM_BAR_TOP } from '#lib/bottom-bar.ts';
 	import { findCurrentHref, getBarSlots, getMenu } from '#lib/navigation.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 
+	const MORE_LABEL = 'Más';
+
 	let isMoreOpen = $state(false);
+	let bottomNav = $state<ReturnType<typeof BottomNav>>();
+	let bottomBar = $state<HTMLElement>();
+
+	setContext(BOTTOM_BAR_TOP, () => {
+		const bar = bottomBar?.getBoundingClientRect();
+		return bar && 0 < bar.height ? bar.top : undefined;
+	});
 
 	afterNavigate(() => {
 		isMoreOpen = false;
@@ -36,8 +46,7 @@
 		isDrawerOpen
 			? { label: 'Cerrar', icon: 'close' as const, onclick: closeMore, isCurrent: true }
 			: {
-					label: 'Más',
-					id: 'more-button',
+					label: MORE_LABEL,
 					icon: 'more' as const,
 					onclick: openMore,
 					isFallback: true
@@ -51,7 +60,7 @@
 	async function closeMore() {
 		isMoreOpen = false;
 		await tick();
-		document.getElementById('more-button')?.focus();
+		bottomNav?.focusItem(MORE_LABEL);
 	}
 </script>
 
@@ -62,7 +71,9 @@
 		<Sidebar {menu} {currentHref} username={data.username ?? ''} pathname={page.url.pathname} />
 	</div>
 	<div class="shell__screen" inert={isDrawerOpen}>{@render children()}</div>
-	<div class="shell__bar"><BottomNav items={barItems} /></div>
+	<div class="shell__bar" bind:this={bottomBar}>
+		<BottomNav bind:this={bottomNav} items={barItems} />
+	</div>
 </div>
 
 <Drawer
@@ -77,7 +88,7 @@
 <style>
 	.skip {
 		position: absolute;
-		top: -100px;
+		top: 0;
 		left: var(--space-4);
 		z-index: 200;
 		padding: var(--space-4) var(--space-6);
@@ -85,10 +96,11 @@
 		color: var(--brand-ink);
 		background: var(--brand-yellow);
 		border-radius: var(--radius-md);
+		transform: translateY(-100%);
 	}
 
 	.skip:focus {
-		top: var(--space-4);
+		transform: translateY(var(--space-4));
 	}
 
 	.shell {

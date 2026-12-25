@@ -8,7 +8,7 @@
 	import IconButton from '#lib/components/IconButton.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
-	import SavedFilters from '#lib/components/SavedFilters.svelte';
+	import ListCount from '#lib/components/ListCount.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -71,10 +71,7 @@
 				value: filters.text
 			}}
 		/>
-		<div class="count">
-			<p class="meta">{countLabel}</p>
-			{#if data.filtersRestored}<SavedFilters />{/if}
-		</div>
+		<ListCount isRestored={data.hasRestoredFilters}>{countLabel}</ListCount>
 
 		{#if 0 === data.quotes.length}
 			<div class="none">
@@ -180,14 +177,6 @@
 
 	.desktop-only {
 		display: none;
-	}
-
-	.count {
-		display: flex;
-		gap: var(--space-6);
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: var(--space-7);
 	}
 
 	.card__amounts {

@@ -16,5 +16,5 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		to: params.get('hasta'),
 		page: params.get('pagina') ?? undefined
 	};
-	return { ...(await listQuotes(db, input, locals.user)), filtersRestored: isRestored(url) };
+	return { ...(await listQuotes(db, input, locals.user)), hasRestoredFilters: isRestored(url) };
 };

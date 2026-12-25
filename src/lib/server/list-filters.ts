@@ -1,5 +1,6 @@
 import { redirect, type Cookies } from '@sveltejs/kit';
 import { getTodaysDate } from '#lib/datetime.ts';
+import { ONE_TIME_PARAMS } from '#lib/navigation.ts';
 
 const LISTS = [
 	'pedidos',
@@ -16,7 +17,7 @@ const LISTS = [
 
 const RESTORED_MARKER = 'restaurado';
 
-const TRANSIENT = new Set(['guardado', 'aviso', 'movimiento', RESTORED_MARKER]);
+const TRANSIENT = new Set([...ONE_TIME_PARAMS, 'movimiento']);
 
 const DISPATCH_DAY_COOKIE = 'filters_despachos';
 

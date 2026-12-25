@@ -25,6 +25,6 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	return {
 		book: await getCashBook(getDb(), input, locals.user),
 		canRecord: hasAnyRole(locals.user, POLICIES.managesCash),
-		filtersRestored: isRestored(url)
+		hasRestoredFilters: isRestored(url)
 	};
 };

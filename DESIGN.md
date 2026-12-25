@@ -220,7 +220,13 @@ Rules:
 - Do keep typed text at 16px so phones don't zoom.
 - Do use the status ramp's pairs for order status, and the Brand's four pairs for messages.
 - Do use the shared components and `app.css` tokens; a new value goes in `app.css` and here first.
-  Components (19): Buttons, Inputs and fields, Chips, Cards, Badges, Notices, Navigation (Sidebar, Bottom Bar, «⋯» menu, Saved-filters chip), Dialogs, Detail list, Sortable table header, Signature: Punch tile, Primary Button, Secondary Button, Field, Chip, Card, Status Badges, Warning Notice, Bottom Bar
+  Navigation:
+- Sidebar C (1024px and up): Night, 260px, sticky at the full viewport height. Logo on top, a scrolling accordion of sections, a pinned footer (avatar, name, «Ayuda», «Cerrar sesión»). The open section's pages hang from a 2px rail; the current page is a sand-tint chip with a sand mark on the rail. Several sections can stay open, remembered on the device. The phone's «Más» drawer uses the same accordion and footer at 48px rows.
+- Bottom bar, mark B: icons over 12px labels; the current slot is a sand-tint block over the whole slot, its label semibold in Sand Hover. «Más» is current only when no other slot is.
+- «⋯» B: a dropdown on every screen size, never a bottom sheet. Rows are 48px, in groups separated by hairlines (view, edit, money, notes, danger); danger is last, in the error color. A disabled row says why under its label. The list is capped to end clearly above the bottom bar and scrolls.
+- Saved-filters chip: a pill in the sand tint on a list's count line, «Filtros guardados · Limpiar», shown whenever the list restored the filters remembered on the device, even with no rows; «Limpiar» drops them.
+- Navigation tokens in `app.css`: `--sidebar-hover` (white 6%), `--sidebar-pressed` (white 8%), `--avatar-size` 32px, `--bar-item-min` 52px.
+  Components (22): Buttons, Inputs and fields, Chips, Cards, Badges, Notices, Navigation (Sidebar, Bottom Bar, «⋯» menu), Navigation footer, Saved-filters chip, Next-step pair, Dialogs, Detail list, Sortable table header, Signature: Punch tile, Primary Button, Secondary Button, Field, Chip, Card, Status Badges, Warning Notice, Bottom Bar
   Map: GLOSSARY.md
   Map: src/app.css
   Map: src/lib/components/

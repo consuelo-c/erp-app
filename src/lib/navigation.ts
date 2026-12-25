@@ -27,6 +27,7 @@ export type MenuEntry = {
 };
 
 const DESPACHOS = resolve('/(app)/despachos');
+const DESPACHOS_LABEL = 'Despachos';
 const PAYROLL_SUBHEADING = 'Nómina';
 
 const MENU: MenuParent[] = [
@@ -34,7 +35,7 @@ const MENU: MenuParent[] = [
 		label: 'Operación',
 		icon: 'truck',
 		children: [
-			{ label: 'Despachos', href: resolve('/(app)/despachos') },
+			{ label: DESPACHOS_LABEL, href: DESPACHOS },
 			{ label: 'Pedidos', href: resolve('/(app)/pedidos'), policy: 'orders' },
 			{ label: 'Cotizaciones', href: resolve('/(app)/cotizaciones'), policy: 'quotes' },
 			{ label: 'Alistar', href: resolve('/(app)/alistar'), policy: 'productsToReady' }
@@ -191,7 +192,7 @@ export function findCurrentParent(menu: MenuEntry[], currentHref: string | undef
 
 export function findSection(pathname: string): { label: string; href: string } {
 	const page = findPageOf(getPages(MENU), pathname);
-	return { label: page?.label ?? 'Despachos', href: page?.href ?? DESPACHOS };
+	return { label: page?.label ?? DESPACHOS_LABEL, href: page?.href ?? DESPACHOS };
 }
 
 export function getSafeVolver(volver: string | null | undefined, fallback: string): string {
@@ -204,25 +205,43 @@ export function getSafeVolver(volver: string | null | undefined, fallback: strin
 	return isAppPath ? volver : fallback;
 }
 
-const NOTICE_PARAMS = ['aviso', 'guardado', 'pago'];
+type UrlLike = { searchParams: { get(name: string): string | null } };
 
-export function volverSearch(current: { pathname: string; search: string }): string {
+export function readVolver(url: UrlLike, fallback: string): string {
+	return getSafeVolver(url.searchParams.get('volver'), fallback);
+}
+
+export function carryVolver(href: string, url: UrlLike): string {
+	const volver = readVolver(url, '');
+	return '' === volver ? href : `${href}?${new URLSearchParams({ volver })}`;
+}
+
+export const ONE_TIME_PARAMS = ['aviso', 'guardado', 'pago', 'restaurado'];
+
+function volverQuery(current: { pathname: string; search: string }): string {
 	const kept = [...new URLSearchParams(current.search)].filter(
-		([name]) => !NOTICE_PARAMS.includes(name)
+		([name]) => !ONE_TIME_PARAMS.includes(name)
 	);
 	const search = 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
-	return `?${new URLSearchParams({ volver: `${current.pathname}${search}` })}`;
+	return new URLSearchParams({ volver: `${current.pathname}${search}` }).toString();
+}
+
+export function volverSearch(current: { pathname: string; search: string }): string {
+	return `?${volverQuery(current)}`;
 }
 
 export function withVolver(href: string, current: { pathname: string; search: string }): string {
-	const search = volverSearch(current);
-	return href.includes('?') ? `${href}&${search.slice(1)}` : `${href}${search}`;
+	return `${href}${href.includes('?') ? '&' : '?'}${volverQuery(current)}`;
+}
+
+export function startsSubheading(page: MenuPageLink, previous: MenuPageLink | undefined): boolean {
+	return undefined !== page.subheading && page.subheading !== previous?.subheading;
 }
 
 export type BarSlot = { label: string; icon: IconName; href: string };
 
 const BAR: BarSlot[] = [
-	{ label: 'Despachos', icon: 'truck', href: DESPACHOS },
+	{ label: DESPACHOS_LABEL, icon: 'truck', href: DESPACHOS },
 	{ label: 'Alistar', icon: 'clipboard-list', href: resolve('/(app)/alistar') },
 	{ label: 'Efectivo', icon: 'wallet', href: resolve('/(app)/efectivo') },
 	{ label: 'Horas', icon: 'clock', href: resolve('/(app)/horas') },

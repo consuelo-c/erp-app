@@ -21,6 +21,7 @@ import {
 	load as loadQuoteEdit
 } from '../../cotizaciones/[id]/editar/+page.server';
 import QuoteEditPage from '../../cotizaciones/[id]/editar/+page.svelte';
+import QuoteHistoryPage from '../../cotizaciones/[id]/historial/+page.svelte';
 import { load as loadNewQuote } from '../../cotizaciones/nueva/+page.server';
 import NewQuotePage from '../../cotizaciones/nueva/+page.svelte';
 import { actions as convertActions, load as loadConversion } from '../nuevo/+page.server';
@@ -904,4 +905,56 @@ test('the links into other areas carry the current path and search as volver', a
 	const body = await detailAt(id, '?q=mesa');
 	const volver = encodeURIComponent(`/pedidos/${id}?q=mesa`);
 	expect(body).toContain(`href="/despachos/${id}?volver=${volver}"`);
+});
+
+test('the sub-pages of a pedido opened from Caja carry volver: Editar, Extender and Cobrar o devolver', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const origin = '/caja/7?mes=2026-10';
+	const volver = new URLSearchParams({ volver: origin }).toString();
+	const menu = menuOf(withoutComments(await detailAt(id, `?${volver}`)));
+	expect(menu).toContain(`href="/pedidos/${id}/editar?${volver.replaceAll('&', '&amp;')}"`);
+	expect(menu).toContain(`href="/pedidos/${id}/extension?${volver.replaceAll('&', '&amp;')}"`);
+	const detail = `/pedidos/${id}?${volver}`;
+	const payment = new URLSearchParams({ pedido: String(id), volver: detail }).toString();
+	expect(menu).toContain(`href="/pagos?${payment.replaceAll('&', '&amp;')}"`);
+});
+
+test('Volver and Cancelar of Editar and Extender return to the pedido with its origin', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const volver = new URLSearchParams({ volver: '/caja/7' }).toString();
+	const detail = `/pedidos/${id}?${volver}`;
+	for (const route of [
+		{ page: EditPage, load: loadEdit },
+		{ page: ExtensionPage, load: loadExtension }
+	]) {
+		state.page.url = new URL(`http://localhost/pedidos/${id}/editar?${volver}`);
+		const body = await rendered(route, { id: String(id) });
+		expect(body).toContain(`href="${detail}"`);
+		expect(body.split(`href="${detail}"`).length - 1).toBeGreaterThanOrEqual(2);
+		state.page.url = new URL(`http://localhost/pedidos/${id}/editar`);
+		expect(await rendered(route, { id: String(id) })).toContain(`href="/pedidos/${id}"`);
+	}
+});
+
+test('Volver and Cancelar of a cotización’s Editar return to it with its origin', async () => {
+	const quote = await newQuote();
+	const volver = new URLSearchParams({ volver: '/pedidos/3' }).toString();
+	state.page.url = new URL(`http://localhost/cotizaciones/${quote}/editar?${volver}`);
+	const body = await rendered({ page: QuoteEditPage, load: loadQuoteEdit }, { id: String(quote) });
+	expect(body.split(`href="/cotizaciones/${quote}?${volver}"`).length - 1).toBeGreaterThanOrEqual(
+		2
+	);
+});
+
+test('the pedido a cotización became links from its Historial with Historial as volver', () => {
+	state.page.url = new URL('http://localhost/cotizaciones/5/historial');
+	const entries = [
+		{ id: 1, action: 'CONVERTED', orderId: 9, actorUsername: 'ana', createdAt: 1_760_000_000 }
+	];
+	const { body } = render(QuoteHistoryPage, {
+		props: { data: { quoteId: 5, entries } } as never
+	});
+	expect(body).toContain(
+		`href="/pedidos/9?volver=${encodeURIComponent('/cotizaciones/5/historial')}"`
+	);
 });

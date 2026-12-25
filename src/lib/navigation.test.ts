@@ -8,6 +8,8 @@ import {
 	getMenu,
 	getPageNumbers,
 	getSafeVolver,
+	readVolver,
+	volverSearch,
 	withVolver,
 	type MenuEntry
 } from './navigation';
@@ -263,4 +265,18 @@ test('withVolver adds the current path and search, without the one-time notices'
 	expect(
 		getSafeVolver(new URLSearchParams(withVolver('/p', current).split('?')[1]).get('volver'), '/')
 	).toBe('/despachos/5?q=mesa');
+});
+
+test('volver leaves out the restored marker: going back to a list does not bring its chip back', () => {
+	expect(volverSearch({ pathname: '/pedidos', search: '?texto=luz&restaurado=' })).toBe(
+		'?volver=%2Fpedidos%3Ftexto%3Dluz'
+	);
+});
+
+test('readVolver reads the safe volver of a url, else the fallback', () => {
+	expect(readVolver(new URL('https://x.test/p?volver=%2Fcaja'), '/pedidos')).toBe('/caja');
+	expect(readVolver(new URL('https://x.test/p?volver=%2F%2Fevil.com'), '/pedidos')).toBe(
+		'/pedidos'
+	);
+	expect(readVolver(new URL('https://x.test/p'), '/pedidos')).toBe('/pedidos');
 });
