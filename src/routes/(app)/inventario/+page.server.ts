@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
-import { rememberFilters } from '#lib/server/list-filters.ts';
+import { isRestored, rememberFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import type { SaveResult } from '#lib/server/result.ts';
 import {
@@ -20,7 +20,10 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		search: url.searchParams.get('texto') ?? undefined,
 		category: url.searchParams.get('categoria') ?? undefined
 	};
-	return listCountSheet(getDb(), input, locals.user);
+	return {
+		...(await listCountSheet(getDb(), input, locals.user)),
+		hasRestoredFilters: isRestored(url)
+	};
 };
 
 function saved(result: SaveResult, productId: unknown) {

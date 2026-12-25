@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { volverSearch } from '#lib/navigation.ts';
 	import { formatBalance } from '#lib/format.ts';
 	import type { MoneyRow } from '#lib/server/services/order-money.ts';
 
@@ -34,7 +36,9 @@
 		>
 			<span>
 				{#if 'receivable' === row.kind && null !== linkedReceivableId}<a
-						href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(linkedReceivableId) })}
+						href="{resolve('/(app)/cuentas-de-cobro/[id]', {
+							id: String(linkedReceivableId)
+						})}{volverSearch(page.url)}"
 					>
 						{row.label}
 					</a>{:else}{row.label}{/if}

@@ -14,7 +14,9 @@ const options = {
 const AFTER = 'Si es el mismo cliente, ábrelo y edítalo en vez de crear otro.';
 
 test("«Nombre» and «Teléfono» are the shared fields, posted in the form's own payload, with no warning yet", () => {
-	const body = render(OrderForm, { props: { options, order: null, form: null } }).body;
+	const body = render(OrderForm, {
+		props: { options, order: null, cancelHref: '/pedidos', form: null }
+	}).body;
 	expect(body).toMatch(/<input[^>]*id="client-name"[^>]*placeholder="Ej\. Luz Marina Restrepo"/);
 	expect(body).toMatch(
 		/<input[^>]*id="phone"[^>]*type="tel"[^>]*placeholder="310 442 8890"[^>]*autocomplete="off"/
@@ -54,6 +56,7 @@ function renderQuoted(
 			options: formOptions as never,
 			order: null,
 			conversion: conversion as never,
+			cancelHref: '/pedidos',
 			form: null
 		}
 	}).body;
@@ -74,11 +77,15 @@ const CHECK = 'Revisa los campos marcados en rojo antes de guardar.';
 
 function renderRefused(errors: Record<string, string>, message = CHECK): string {
 	const form = { message, errors };
-	return withoutComments(render(OrderForm, { props: { options, order: null, form } }).body);
+	return withoutComments(
+		render(OrderForm, { props: { options, order: null, cancelHref: '/pedidos', form } }).body
+	);
 }
 
 test('the browser validates nothing: the form is novalidate', () => {
-	const body = render(OrderForm, { props: { options, order: null, form: null } }).body;
+	const body = render(OrderForm, {
+		props: { options, order: null, cancelHref: '/pedidos', form: null }
+	}).body;
 	expect(body).toMatch(/<form[^>]*\snovalidate/);
 });
 
@@ -91,7 +98,7 @@ test('a refusal puts the banner first in the form, before any field', () => {
 
 test('no refusal, no banner', () => {
 	const body = withoutComments(
-		render(OrderForm, { props: { options, order: null, form: null } }).body
+		render(OrderForm, { props: { options, order: null, cancelHref: '/pedidos', form: null } }).body
 	);
 	expect(body).not.toContain('data-form-banner');
 });
@@ -192,7 +199,7 @@ const saved = {
 
 test('Ventas editing an in-season saved order sees neither refusal nor notice', () => {
 	const body = render(OrderForm, {
-		props: { options: seasonOptions, order: saved as never, form: null }
+		props: { options: seasonOptions, order: saved as never, cancelHref: '/pedidos', form: null }
 	}).body;
 	expect(body).not.toContain(REFUSAL);
 	expect(body).not.toContain(NOTICE);
@@ -201,7 +208,7 @@ test('Ventas editing an in-season saved order sees neither refusal nor notice', 
 
 test('an in-season trip date shows the season warning and «Guardar» stays enabled', () => {
 	const body = render(OrderForm, {
-		props: { options: seasonOptions, order: saved as never, form: null }
+		props: { options: seasonOptions, order: saved as never, cancelHref: '/pedidos', form: null }
 	}).body;
 	expect(body).toContain('⚠ La entrega, Mar 29 dic, es en temporada de vacaciones.');
 	expect(body).toContain('⚠ La recogida, Jue 31 dic, es en temporada de vacaciones.');
@@ -210,7 +217,13 @@ test('an in-season trip date shows the season warning and «Guardar» stays enab
 
 test("an extension keeps its order's event date with no season error", () => {
 	const body = render(OrderForm, {
-		props: { options: seasonOptions, order: null, original: saved as never, form: null }
+		props: {
+			options: seasonOptions,
+			order: null,
+			original: saved as never,
+			cancelHref: '/pedidos',
+			form: null
+		}
 	}).body;
 	expect(body).not.toContain(REFUSAL);
 	expect(body).not.toContain(NOTICE);
@@ -231,14 +244,22 @@ function renderSaved(
 	const order = { ...saved, id: 42, ...trips };
 	return withoutComments(
 		render(OrderForm, {
-			props: { options: formOptions as never, order: order as never, form: null, ...extra }
+			props: {
+				options: formOptions as never,
+				order: order as never,
+				cancelHref: '/pedidos',
+				form: null,
+				...extra
+			}
 		}).body
 	);
 }
 
 test('a manager sees a Franja and no clock, on a new order', () => {
 	const body = withoutComments(
-		render(OrderForm, { props: { options: manager, order: null, form: null } }).body
+		render(OrderForm, {
+			props: { options: manager, order: null, cancelHref: '/pedidos', form: null }
+		}).body
 	);
 	expect(body).toMatch(/<select[^>]*id="delivery-franja"/);
 	expect(body).toMatch(/<select[^>]*id="pickup-franja"/);
@@ -266,7 +287,13 @@ test('an extension starts with the original Franja, and empty when it had an exa
 	const extend = (original: object) =>
 		withoutComments(
 			render(OrderForm, {
-				props: { options: manager, order: null, original: original as never, form: null }
+				props: {
+					options: manager,
+					order: null,
+					original: original as never,
+					cancelHref: '/pedidos',
+					form: null
+				}
 			}).body
 		);
 	const withFranja = extend({ ...saved, delivery: trip('14:00'), pickup: trip('09:00') });
@@ -291,7 +318,9 @@ test('the ⓘ says it per case: saved and allowed, not saved and allowed, Ventas
 
 	const unsaved = (formOptions: object) =>
 		withoutComments(
-			render(OrderForm, { props: { options: formOptions as never, order: null, form: null } }).body
+			render(OrderForm, {
+				props: { options: formOptions as never, order: null, cancelHref: '/pedidos', form: null }
+			}).body
 		);
 	expect(unsaved(manager)).toContain(UNSAVED_CAN);
 	expect(unsaved(manager)).not.toContain('/despachos/');
@@ -329,7 +358,13 @@ test('editing an order saved with 0 shows «$0» in transport and deposit, with 
 test('an extension starts with transport and deposit blank, even from an order saved with 0', () => {
 	const body = withoutComments(
 		render(OrderForm, {
-			props: { options: manager, order: null, original: saved as never, form: null }
+			props: {
+				options: manager,
+				order: null,
+				original: saved as never,
+				cancelHref: '/pedidos',
+				form: null
+			}
 		}).body
 	);
 	for (const id of ['transport', 'deposit']) {
@@ -349,7 +384,9 @@ test('a conversion without a quoted transport says «Por acordar»; a new order 
 	expect(inputOf(renderQuoted(null, { transportCost: null }), 'transport')).toContain(
 		'placeholder="Por acordar"'
 	);
-	const fresh = render(OrderForm, { props: { options, order: null, form: null } }).body;
+	const fresh = render(OrderForm, {
+		props: { options, order: null, cancelHref: '/pedidos', form: null }
+	}).body;
 	for (const id of ['transport', 'deposit']) {
 		expect(inputOf(fresh, id)).not.toContain('placeholder="$0"');
 	}
@@ -359,11 +396,19 @@ const selectorButtons = (body: string) => body.match(/<button[^>]*aria-keyshortc
 const searchFields = (body: string) => body.match(/<input[^>]*aria-label="Buscar producto"/g);
 
 test('the order form has one product selector button and one search field, an extension none', () => {
-	const fresh = render(OrderForm, { props: { options, order: null, form: null } }).body;
+	const fresh = render(OrderForm, {
+		props: { options, order: null, cancelHref: '/pedidos', form: null }
+	}).body;
 	expect(selectorButtons(fresh)).toHaveLength(1);
 	expect(searchFields(fresh)).toHaveLength(1);
 	const extension = render(OrderForm, {
-		props: { options: manager, order: null, original: saved as never, form: null }
+		props: {
+			options: manager,
+			order: null,
+			original: saved as never,
+			cancelHref: '/pedidos',
+			form: null
+		}
 	}).body;
 	expect(selectorButtons(extension)).toBeNull();
 	expect(searchFields(extension)).toBeNull();
@@ -390,7 +435,13 @@ function renderBilled(isInAccounting: boolean): string {
 	const order = { ...saved, id: 42, items: [line], clientId: 1, transportCost: 5000 };
 	return withoutComments(
 		render(OrderForm, {
-			props: { options: manager, order: order as never, billing, form: null }
+			props: {
+				options: manager,
+				order: order as never,
+				billing,
+				cancelHref: '/pedidos',
+				form: null
+			}
 		}).body
 	);
 }

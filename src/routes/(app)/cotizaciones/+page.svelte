@@ -8,6 +8,7 @@
 	import IconButton from '#lib/components/IconButton.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
+	import ListCount from '#lib/components/ListCount.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -70,7 +71,7 @@
 				value: filters.text
 			}}
 		/>
-		<p class="meta count">{countLabel}</p>
+		<ListCount isRestored={data.hasRestoredFilters}>{countLabel}</ListCount>
 
 		{#if 0 === data.quotes.length}
 			<div class="none">
@@ -176,10 +177,6 @@
 
 	.desktop-only {
 		display: none;
-	}
-
-	.count {
-		margin-bottom: var(--space-7);
 	}
 
 	.card__amounts {

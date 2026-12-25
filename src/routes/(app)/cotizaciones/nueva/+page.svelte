@@ -19,6 +19,7 @@
 	<QuoteForm
 		options={data.options}
 		quote={null}
+		cancelHref={resolve('/(app)/cotizaciones')}
 		copy={data.copy}
 		isClientBanned={data.copy?.isClientBanned}
 		{form}

@@ -9,6 +9,8 @@
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import ListCount from '#lib/components/ListCount.svelte';
+	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -84,6 +86,7 @@
 
 		{#if 0 === products.length}
 			<div class="none">
+				{#if data.hasRestoredFilters}<SavedFilters />{/if}
 				<p class="meta">{noneText}</p>
 				<Button href="{resolve('/(app)/productos')}?limpiar" variant="secondary" inline>
 					Ver todos
@@ -156,10 +159,12 @@
 					</tbody>
 				</table>
 			</div>
-			<p class="meta count">
-				{formatInteger(products.length)}
-				{1 === products.length ? 'producto' : 'productos'}
-			</p>
+			<div class="below-table">
+				<ListCount isRestored={data.hasRestoredFilters}>
+					{formatInteger(products.length)}
+					{1 === products.length ? 'producto' : 'productos'}
+				</ListCount>
+			</div>
 		{/if}
 	{/if}
 </Screen>
@@ -193,9 +198,8 @@
 		overflow-x: auto;
 	}
 
-	.count {
-		margin: var(--space-4) 0 var(--space-10);
-		text-align: right;
+	.below-table {
+		--list-count-margin: var(--space-4) 0 var(--space-10);
 	}
 
 	.table {

@@ -10,7 +10,9 @@ import Page from './+page.svelte';
 import { load as loadEdit } from '../[id]/editar/+page.server';
 import EditPage from '../[id]/editar/+page.svelte';
 
-vi.mock('$app/state', () => ({ page: { params: { id: '1' } } }));
+vi.mock('$app/state', () => ({
+	page: { params: { id: '1' }, url: new URL('http://localhost/cuentas-de-cobro/1/editar') }
+}));
 
 let fixture: ReturnType<typeof createFixture>;
 
@@ -62,7 +64,9 @@ test('the edit form carries the client contact id', async () => {
 test('the form saves from the shared action row', async () => {
 	const orderId = await fixture.order();
 	const { body } = await issueForm(orderId);
-	expect(body).toMatch(/<div class="screen__action"><button type="submit" class="btn[^"]*">/);
+	expect(body).toMatch(
+		/<div class="screen__action"><a[^>]*>Cancelar<\/a> <button type="submit" class="btn[^"]*">/
+	);
 });
 
 test('a refusal shows the banner first and outlines the wrong control and group', async () => {

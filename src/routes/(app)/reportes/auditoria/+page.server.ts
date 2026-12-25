@@ -1,7 +1,7 @@
 import { getTodaysDate } from '#lib/datetime.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
-import { rememberFilters } from '#lib/server/list-filters.ts';
+import { isRestored, rememberFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { getAuditLog } from '#lib/server/services/reports.ts';
 import type { PageServerLoad } from './$types';
@@ -20,5 +20,5 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		page: params.get('pagina') ?? undefined
 	};
 	const log = await getAuditLog(db, input, locals.user);
-	return { ...log, today: getTodaysDate() };
+	return { ...log, today: getTodaysDate(), hasRestoredFilters: isRestored(url) };
 };

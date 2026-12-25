@@ -24,7 +24,12 @@
 			{#snippet actions()}
 				<ActionMenu
 					actions={[
-						{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
+						{
+							label: 'Agregar nota',
+							icon: 'sticky-note',
+							group: 'notes',
+							onclick: () => (isAddNoteOpen = true)
+						}
 					]}
 				/>
 			{/snippet}
@@ -41,6 +46,7 @@
 	/>
 
 	<div class="screen__action">
+		<Button href={resolve('/(app)/productos')} variant="secondary">Cancelar</Button>
 		<Button type="submit" form="product">Guardar cambios</Button>
 	</div>
 </Screen>

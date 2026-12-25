@@ -163,6 +163,7 @@
 	</EmployeeForm>
 
 	<div class="screen__action">
+		<Button href={resolve('/(app)/personal')} variant="secondary">Cancelar</Button>
 		<Button type="button" onclick={confirmCreate}>Crear empleado</Button>
 	</div>
 

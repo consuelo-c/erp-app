@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
 	import { formatInstant } from '#lib/datetime.ts';
+	import { volverSearch } from '#lib/navigation.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -40,8 +42,10 @@
 				{/if}
 				{#if null !== entry.paymentId && null !== entry.reversalId}
 					<p class="timeline__meta">
-						<a href={movementHref(entry.paymentId)}>Pago</a> ·
-						<a href={movementHref(entry.reversalId)}>Movimiento contrario</a>
+						<a href="{movementHref(entry.paymentId)}{volverSearch(page.url)}">Pago</a> ·
+						<a href="{movementHref(entry.reversalId)}{volverSearch(page.url)}">
+							Movimiento contrario
+						</a>
 					</p>
 				{/if}
 			</li>

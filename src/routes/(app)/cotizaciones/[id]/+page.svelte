@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { carryVolver, volverSearch } from '#lib/navigation.ts';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
@@ -66,11 +67,13 @@
 		{
 			label: 'Imprimir',
 			icon: 'printer',
+			group: 'view',
 			href: resolve('/(app)/cotizaciones/[id]/impresion', { id })
 		},
 		{
 			label: 'Historial',
 			icon: 'file',
+			group: 'view',
 			href: resolve('/(app)/cotizaciones/[id]/historial', { id })
 		},
 		!!data.publicToken &&
@@ -78,23 +81,31 @@
 				{
 					label: 'Copiar enlace del cliente',
 					icon: 'copy',
+					group: 'view',
 					onclick: () => data.publicToken && copyClientLink(data.publicToken)
 				},
 				quote.allows.clientLink
 			),
 		allowedAction(
-			{ label: 'Editar', icon: 'edit', href: resolve('/(app)/cotizaciones/[id]/editar', { id }) },
+			{
+				label: 'Editar',
+				icon: 'edit',
+				group: 'edit',
+				href: carryVolver(resolve('/(app)/cotizaciones/[id]/editar', { id }), page.url)
+			},
 			quote.allows.edit
 		),
 		{
 			label: 'Cotizar de nuevo',
 			icon: 'repeat',
+			group: 'edit',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?desde=${id}`
 		},
 		allowedAction(
 			{
 				label: 'Convertir en pedido',
 				icon: 'file-check',
+				group: 'edit',
 				href: `${resolve('/(app)/pedidos/nuevo')}?cotizacion=${id}`
 			},
 			quote.allows.convert
@@ -102,9 +113,15 @@
 		null === quote.allows.cancel && {
 			label: 'Cancelar cotización',
 			icon: 'ban',
+			group: 'danger',
 			onclick: startCancel
 		},
-		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
+		{
+			label: 'Agregar nota',
+			icon: 'sticky-note',
+			group: 'notes',
+			onclick: () => (isAddNoteOpen = true)
+		}
 	]);
 </script>
 
@@ -114,7 +131,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Cotización #{quote.id}" backHref={resolve('/(app)/cotizaciones')}>
+		<ScreenHeader title="Cotización #{quote.id}" backHref={data.volver}>
 			{#snippet actions()}
 				<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
 				<ActionMenu actions={menuActions} />
@@ -137,7 +154,13 @@
 		<div class="lead-notice">
 			<Notice tone="info">
 				Convertida en el pedido
-				<a href={resolve('/(app)/pedidos/[id]', { id: String(quote.orderId) })}>#{quote.orderId}</a>
+				<a
+					href="{resolve('/(app)/pedidos/[id]', { id: String(quote.orderId) })}{volverSearch(
+						page.url
+					)}"
+				>
+					#{quote.orderId}
+				</a>
 			</Notice>
 		</div>
 	{/if}

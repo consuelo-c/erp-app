@@ -279,7 +279,7 @@ test('a paid run offers «Imprimir comprobante», «Agregar nota» and its Caja 
 	const paid = await open();
 	expect(paid).toContain('Imprimir comprobante');
 	expect(paid).toContain('Agregar nota');
-	expect(paid).toContain(`href="/caja/${movementId}"`);
+	expect(paid).toContain(`href="/caja/${movementId}?volver=`);
 	expect(paid).not.toContain('Pago registrado');
 	expect(paid).not.toContain('Medio de pago');
 	expect(await open({ pago: String(movementId) })).toContain('Pago registrado');
@@ -312,8 +312,8 @@ test('«Anular pago» is the last entry of a paid run, asks a reason, reopens th
 	const html = withoutComments(render(HistoryPage, { props: { data } as never }).body);
 	expect(html).toContain('Pago anulado');
 	expect(html).toContain('Cuenta equivocada');
-	expect(html).toContain(`href="/caja/${movementId}"`);
-	expect(html).toContain(`href="/caja/${movementId + 1}"`);
+	expect(html).toContain(`href="/caja/${movementId}?volver=`);
+	expect(html).toContain(`href="/caja/${movementId + 1}?volver=`);
 });
 
 test('the settlement form is novalidate, banner first, with its wrong lines outlined', async () => {

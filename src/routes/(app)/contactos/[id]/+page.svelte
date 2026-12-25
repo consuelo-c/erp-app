@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Screen from '#lib/components/Screen.svelte';
@@ -20,11 +19,16 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title={data.contact.fullName} backHref={resolve('/(app)/contactos')}>
+		<ScreenHeader title={data.contact.fullName} backHref={data.volver}>
 			{#snippet actions()}
 				<ActionMenu
 					actions={[
-						{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
+						{
+							label: 'Agregar nota',
+							icon: 'sticky-note',
+							group: 'notes',
+							onclick: () => (isAddNoteOpen = true)
+						}
 					]}
 				/>
 			{/snippet}
@@ -49,6 +53,7 @@
 	/>
 
 	<div class="screen__action">
+		<Button href={data.volver} variant="secondary">Cancelar</Button>
 		<Button type="submit" form="contact">Guardar cambios</Button>
 	</div>
 </Screen>

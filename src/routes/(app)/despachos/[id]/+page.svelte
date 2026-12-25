@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { getSafeVolver, ONE_TIME_PARAMS, withVolver } from '#lib/navigation.ts';
 	import { online } from 'svelte/reactivity/window';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
@@ -11,6 +12,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import FormBanner from '#lib/components/FormBanner.svelte';
 	import Modal from '#lib/components/Modal.svelte';
+	import NextStep from '#lib/components/NextStep.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -45,7 +47,7 @@
 
 	const ORDERS_REFUSED = 'Solo el Administrador, el Gerente o un Vendedor ven Pedidos.';
 
-	function item(action: MenuAction, refusal: string | null): MenuAction | false {
+	function offlineAwareAction(action: MenuAction, refusal: string | null): MenuAction | false {
 		const allowed = allowedAction(action, refusal);
 		return allowed && isOffline ? { ...allowed, disabled: true, reason: OFFLINE_REASON } : allowed;
 	}
@@ -57,49 +59,75 @@
 		})}`
 	);
 
+	const advanceStep = $derived(
+		nextStatus
+			? offlineAwareAction(
+					{
+						label: `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}`,
+						icon: 'check',
+						group: 'edit',
+						onclick: startAdvance
+					},
+					allows?.status ?? null
+				)
+			: false
+	);
+	const paymentStep = $derived(
+		offlineAwareAction(
+			{ label: 'Cobrar o devolver', icon: 'wallet', group: 'money', href: paymentHref() },
+			allows?.payment ?? null
+		)
+	);
+	const stepContext = $derived(
+		nextStatus
+			? `Ahora: ${ORDER_STATUS_LABELS[order.status]} · Sigue: ${ORDER_STATUS_LABELS[nextStatus]}`
+			: `Ahora: ${ORDER_STATUS_LABELS[order.status]}`
+	);
+
 	const menuActions: (MenuAction | false)[] = $derived([
-		item(
+		offlineAwareAction(
 			{
 				label: 'Historial',
 				icon: 'file',
+				group: 'view',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/historial', { id }))
 			},
 			null
 		),
-		item(
-			{
-				label: nextStatus ? `Marcar como ${ORDER_STATUS_LABELS[nextStatus]}` : 'Cambiar estado',
-				icon: 'check',
-				onclick: startAdvance
-			},
-			allows?.status ?? null
-		),
-		item(
+		offlineAwareAction(
 			{
 				label: 'Programar despacho/recogida',
 				icon: 'clock',
+				group: 'edit',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/fechas', { id }))
 			},
 			allows?.reschedule ?? null
 		),
-		item(
-			{ label: 'Cobrar o devolver', icon: 'wallet', href: paymentHref() },
-			allows?.payment ?? null
-		),
-		item(
+		offlineAwareAction(
 			{
 				label: 'Reportar novedad',
 				icon: 'alert',
+				group: 'notes',
 				href: reportHref
 			},
 			allows ? allows.incident : null
 		),
-		item(
-			{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
+		offlineAwareAction(
+			{
+				label: 'Agregar nota',
+				icon: 'sticky-note',
+				group: 'notes',
+				onclick: () => (isAddNoteOpen = true)
+			},
 			null
 		),
-		item(
-			{ label: 'Ver en Pedidos', icon: 'clipboard', href: resolve('/(app)/pedidos/[id]', { id }) },
+		offlineAwareAction(
+			{
+				label: 'Ver en Pedidos',
+				icon: 'clipboard',
+				group: 'view',
+				href: withVolver(resolve('/(app)/pedidos/[id]', { id }), page.url)
+			},
 			holdsAnyRole(data.roles, POLICIES.orders) ? null : ORDERS_REFUSED
 		)
 	]);
@@ -141,10 +169,17 @@
 	};
 
 	const originSearch = $derived.by(() => {
-		const kept = [...page.url.searchParams].filter(([name]) => 'pago' !== name);
+		const kept = [...page.url.searchParams].filter(
+			([name]) => ![...ONE_TIME_PARAMS, 'volver'].includes(name)
+		);
 		return 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
 	});
-	const backHref = $derived(`${resolve('/(app)/despachos')}${originSearch}`);
+	const backHref = $derived(
+		getSafeVolver(
+			page.url.searchParams.get('volver'),
+			`${resolve('/(app)/despachos')}${originSearch}`
+		)
+	);
 
 	function paymentHref(): string {
 		const volver = keepOrigin(resolve('/(app)/despachos/[id]', { id }));
@@ -190,6 +225,7 @@
 			reportHref: allows && null === allows.incident ? reportHref : null
 		}}
 		productSubline="unit"
+		isProductsLast
 		checklist={hasChecklist ? { isTicked, toggle: toggleLine } : undefined}
 		bind:isAddNoteOpen
 		addNoteMessage={form?.addNoteMessage}
@@ -210,10 +246,13 @@
 								? ''
 								: ` · Datos de las ${formatInstantTime(data.capturedAt)}`}
 						</strong>
-						Las acciones del menú «…» necesitan señal.
+						Las acciones necesitan señal.
 					</Notice>
 				</div>
 			{/if}
+		{/snippet}
+		{#snippet nextStep()}
+			<NextStep context={stepContext} secondary={paymentStep} primary={advanceStep} />
 		{/snippet}
 	</OrderDetail>
 </Screen>

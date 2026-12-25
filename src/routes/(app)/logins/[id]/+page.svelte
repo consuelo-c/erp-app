@@ -34,16 +34,28 @@
 		{
 			label: 'Cambiar contraseña',
 			icon: 'key-round',
+			group: 'edit',
 			href: resolve('/(app)/logins/[id]/contrasena', { id })
 		},
 		{
 			label: 'Reasignar a otro empleado',
 			icon: 'user-pen',
+			group: 'edit',
 			href: resolve('/(app)/logins/[id]/reasignar', { id })
 		},
 		login.isActive
-			? { label: 'Desactivar', icon: 'ban', onclick: () => (deactivateOpen = true) }
-			: { label: 'Reactivar', icon: 'user-check', onclick: () => reactivateForm?.requestSubmit() }
+			? {
+					label: 'Desactivar',
+					icon: 'ban',
+					group: 'danger',
+					onclick: () => (deactivateOpen = true)
+				}
+			: {
+					label: 'Reactivar',
+					icon: 'user-check',
+					group: 'edit',
+					onclick: () => reactivateForm?.requestSubmit()
+				}
 	]);
 
 	const closeDialog: SubmitFunction = () => {

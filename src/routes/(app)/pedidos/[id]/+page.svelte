@@ -6,6 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
+	import { carryVolver, volverSearch, withVolver } from '#lib/navigation.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -92,14 +93,21 @@
 		{
 			label: 'Imprimir',
 			icon: 'printer',
+			group: 'view',
 			href: resolve('/(app)/pedidos/[id]/impresion', { id })
 		},
-		{ label: 'Historial', icon: 'file', href: resolve('/(app)/pedidos/[id]/historial', { id }) },
+		{
+			label: 'Historial',
+			icon: 'file',
+			group: 'view',
+			href: resolve('/(app)/pedidos/[id]/historial', { id })
+		},
 		!!data.publicToken &&
 			allowedAction(
 				{
 					label: 'Copiar enlace del cliente',
 					icon: 'copy',
+					group: 'view',
 					onclick: () => data.publicToken && copyClientLink(data.publicToken)
 				},
 				allows.clientLink
@@ -108,34 +116,43 @@
 			{
 				label: 'Ver en Despachos',
 				icon: 'truck',
-				href: resolve('/(app)/despachos/[id]', { id })
+				group: 'view',
+				href: withVolver(resolve('/(app)/despachos/[id]', { id }), page.url)
 			},
 			allows.despachos
 		),
 		allowedAction(
-			{ label: 'Editar', icon: 'edit', href: resolve('/(app)/pedidos/[id]/editar', { id }) },
+			{
+				label: 'Editar',
+				icon: 'edit',
+				group: 'edit',
+				href: carryVolver(resolve('/(app)/pedidos/[id]/editar', { id }), page.url)
+			},
 			allows.edit
 		),
 		allowedAction(
 			{
 				label: 'Crear extensión',
 				icon: 'calendar-plus',
-				href: resolve('/(app)/pedidos/[id]/extension', { id })
+				group: 'edit',
+				href: carryVolver(resolve('/(app)/pedidos/[id]/extension', { id }), page.url)
 			},
 			allows.extend
 		),
 		{
 			label: 'Cotizar de nuevo',
 			icon: 'repeat',
+			group: 'edit',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?pedido=${id}`
 		},
 		allowedAction(
 			{
 				label: 'Cobrar o devolver',
 				icon: 'wallet',
+				group: 'money',
 				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({
 					pedido: id,
-					volver: resolve('/(app)/pedidos/[id]', { id })
+					volver: carryVolver(resolve('/(app)/pedidos/[id]', { id }), page.url)
 				})}`
 			},
 			allows.payment
@@ -144,17 +161,34 @@
 			{
 				label: 'Emitir cuenta de cobro',
 				icon: 'receipt',
+				group: 'money',
 				href: `${resolve('/(app)/cuentas-de-cobro/nueva')}?pedido=${id}`
 			},
 			allows.receivable
 		),
-		allowedAction({ label: 'Reportar novedad', icon: 'alert', href: reportHref }, allows.incident),
-		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) },
 		allowedAction(
-			{ label: 'Corregir estado', icon: 'edit', onclick: () => (isCorrectOpen = true) },
+			{ label: 'Reportar novedad', icon: 'alert', group: 'notes', href: reportHref },
+			allows.incident
+		),
+		{
+			label: 'Agregar nota',
+			icon: 'sticky-note',
+			group: 'notes',
+			onclick: () => (isAddNoteOpen = true)
+		},
+		allowedAction(
+			{
+				label: 'Corregir estado',
+				icon: 'wrench',
+				group: 'danger',
+				onclick: () => (isCorrectOpen = true)
+			},
 			allows.correctStatus
 		),
-		allowedAction({ label: 'Cancelar pedido', icon: 'ban', onclick: startCancel }, allows.cancel)
+		allowedAction(
+			{ label: 'Cancelar pedido', icon: 'ban', group: 'danger', onclick: startCancel },
+			allows.cancel
+		)
 	]);
 
 	function closeOnSuccess(close: () => void): SubmitFunction {
@@ -174,7 +208,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Pedido #{order.id}" backHref={resolve('/(app)/pedidos')}>
+		<ScreenHeader title="Pedido #{order.id}" backHref={data.volver}>
 			{#snippet actions()}
 				<span class="badges">
 					<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
@@ -220,7 +254,11 @@
 				<div class="lead-notice">
 					<Notice tone="info">
 						Desde la cotización
-						<a href={resolve('/(app)/cotizaciones/[id]', { id: String(data.quoteId) })}>
+						<a
+							href="{resolve('/(app)/cotizaciones/[id]', {
+								id: String(data.quoteId)
+							})}{volverSearch(page.url)}"
+						>
 							#{data.quoteId}
 						</a>
 					</Notice>

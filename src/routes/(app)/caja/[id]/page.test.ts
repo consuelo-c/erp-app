@@ -142,7 +142,7 @@ test('«Registrar movimiento contrario» and «Ver origen» are in the «…», 
 		}).body
 	);
 	expect(payment).toMatch(
-		new RegExp(`<a[^>]*href="/pedidos/${orderId}"[^>]*>[\\s\\S]*?Ver origen`)
+		new RegExp(`<a[^>]*href="/pedidos/${orderId}\\?[^"]*"[^>]*>[\\s\\S]*?Ver origen`)
 	);
 	expect(payment).not.toContain('screen__action');
 });
@@ -276,12 +276,14 @@ test('the Pedido and Cuenta de cobro rows link to the order and the cuenta, for 
 	for (const user of [ADMIN, MANAGER, SALES]) {
 		const html = await screenOf(null, user, String(paymentId));
 		expect(html).toMatch(
-			new RegExp(`<span>Pedido</span>\\s*<span><a href="/pedidos/${orderId}">#${orderId}</a>`)
+			new RegExp(
+				`<span>Pedido</span>\\s*<span><a href="/pedidos/${orderId}\\?volver=[^"]*">#${orderId}</a>`
+			)
 		);
 		const billed = await screenOf(null, user, billedId);
 		expect(billed).toMatch(
 			new RegExp(
-				`<span>Cuenta de cobro</span>\\s*<span><a href="/cuentas-de-cobro/${receivableId}">Nº ${receivableId}</a>`
+				`<span>Cuenta de cobro</span>\\s*<span><a href="/cuentas-de-cobro/${receivableId}\\?volver=[^"]*">Nº ${receivableId}</a>`
 			)
 		);
 	}
@@ -327,4 +329,29 @@ test('a PAYROLL movement offers its liquidación to annul instead of «Corregir�
 	const html = await screenOf(null, MANAGER, '2');
 	expect(html).not.toContain('modo=corregir');
 	expect(html).not.toContain('Registrar movimiento contrario');
+});
+
+test('«Ver origen» carries Caja as volver, and Volver returns to the screen it came from', async () => {
+	const orderId = await fixture.order();
+	const paymentId = await fixture.payment(orderId);
+	state.page.url = new URL(`http://localhost/caja/${paymentId}?mes=2026-10`);
+	const event = { ...eventFor({}, { id: String(paymentId) }), url: state.page.url };
+	const html = withoutComments(
+		render(Page, { props: { data: await load(event as never) } as never }).body
+	);
+	expect(html).toContain(
+		`href="/pedidos/${orderId}?volver=${encodeURIComponent(`/caja/${paymentId}?mes=2026-10`)}"`
+	);
+	const link = `href="/pedidos/${orderId}?volver=${encodeURIComponent(`/caja/${paymentId}?mes=2026-10`)}"`;
+	expect(html.split(link).length - 1).toBeGreaterThanOrEqual(2);
+	const back = {
+		...event,
+		url: new URL(`http://localhost/caja/${paymentId}?volver=%2Fpedidos%2F${orderId}`)
+	};
+	expect(await load(back as never)).toMatchObject({ volver: `/pedidos/${orderId}` });
+	const refused = {
+		...event,
+		url: new URL(`http://localhost/caja/${paymentId}?volver=%2F%2Fevil.example`)
+	};
+	expect(await load(refused as never)).toMatchObject({ volver: '/caja' });
 });

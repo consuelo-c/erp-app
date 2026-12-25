@@ -86,6 +86,7 @@
 		</div>
 
 		<div class="screen__action">
+			<Button href={backHref} variant="secondary">Cancelar</Button>
 			<Button type="submit">Guardar cuadre</Button>
 		</div>
 	</form>

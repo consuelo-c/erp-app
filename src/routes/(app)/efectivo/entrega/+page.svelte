@@ -32,6 +32,7 @@
 		back={data.back}
 		latestCuadres={data.latestCuadres}
 		today={data.today}
+		cancelHref={backHref}
 		{form}
 	/>
 </Screen>

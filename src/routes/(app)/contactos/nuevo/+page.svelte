@@ -26,6 +26,7 @@
 	/>
 
 	<div class="screen__action">
+		<Button href={resolve('/(app)/contactos')} variant="secondary">Cancelar</Button>
 		<Button type="submit" form="contact">Guardar contacto</Button>
 	</div>
 </Screen>

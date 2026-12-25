@@ -9,6 +9,7 @@ type MenuPage = {
 	label: string;
 	href: string;
 	policy?: Policy;
+	subheading?: string;
 };
 
 type MenuParent = {
@@ -17,7 +18,7 @@ type MenuParent = {
 	children: MenuPage[];
 };
 
-type MenuPageLink = { label: string; href: string };
+type MenuPageLink = { label: string; href: string; subheading?: string };
 
 export type MenuEntry = {
 	label: string;
@@ -25,23 +26,23 @@ export type MenuEntry = {
 	children: MenuPageLink[];
 };
 
+const DESPACHOS = resolve('/(app)/despachos');
+const DESPACHOS_LABEL = 'Despachos';
+const PAYROLL_SUBHEADING = 'Nómina';
+
 const MENU: MenuParent[] = [
 	{
 		label: 'Operación',
 		icon: 'truck',
 		children: [
-			{ label: 'Despachos', href: resolve('/(app)/despachos') },
+			{ label: DESPACHOS_LABEL, href: DESPACHOS },
 			{ label: 'Pedidos', href: resolve('/(app)/pedidos'), policy: 'orders' },
 			{ label: 'Cotizaciones', href: resolve('/(app)/cotizaciones'), policy: 'quotes' },
-			{
-				label: 'Alistar (Prod por fecha)',
-				href: resolve('/(app)/reportes/alistar'),
-				policy: 'productsToReady'
-			}
+			{ label: 'Alistar', href: resolve('/(app)/alistar'), policy: 'productsToReady' }
 		]
 	},
 	{
-		label: 'Productos/Inventario',
+		label: 'Inventario',
 		icon: 'package',
 		children: [
 			{ label: 'Productos', href: resolve('/(app)/productos'), policy: 'products' },
@@ -49,7 +50,7 @@ const MENU: MenuParent[] = [
 		]
 	},
 	{
-		label: 'Pagos/Efectivo',
+		label: 'Dinero',
 		icon: 'wallet',
 		children: [
 			{
@@ -58,16 +59,33 @@ const MENU: MenuParent[] = [
 				policy: 'receivables'
 			},
 			{ label: 'Caja', href: resolve('/(app)/caja'), policy: 'readsCashBook' },
-			{ label: 'Efectivo por entregar', href: resolve('/(app)/efectivo'), policy: 'readsCashTab' }
+			{ label: 'Efectivo por entregar', href: resolve('/(app)/efectivo'), policy: 'readsCashTab' },
+			{
+				label: 'Entregas de efectivo',
+				href: resolve('/(app)/entregas-de-efectivo'),
+				policy: 'managesCash'
+			}
 		]
 	},
 	{
-		label: 'Nómina y Contactos',
+		label: 'Horas',
+		icon: 'clock',
+		children: [
+			{ label: 'Mi semana', href: resolve('/(app)/horas') },
+			{
+				label: 'Por empleado',
+				href: resolve('/(app)/horas/empleado'),
+				policy: 'everyonesHours'
+			},
+			{ label: 'Equipo', href: resolve('/(app)/horas/equipo'), policy: 'everyonesHours' }
+		]
+	},
+	{
+		label: 'Personas',
 		icon: 'users',
 		children: [
 			{ label: 'Personal', href: resolve('/(app)/personal'), policy: 'employees' },
 			{ label: 'Nómina', href: resolve('/(app)/nomina'), policy: 'payroll' },
-			{ label: 'Horas', href: resolve('/(app)/horas') },
 			{ label: 'Contactos', href: resolve('/(app)/contactos'), policy: 'contacts' }
 		]
 	},
@@ -75,12 +93,6 @@ const MENU: MenuParent[] = [
 		label: 'Reportes',
 		icon: 'chart',
 		children: [
-			{ label: 'Planilla horas', href: resolve('/(app)/horas/equipo'), policy: 'everyonesHours' },
-			{
-				label: 'Entregas de efectivo',
-				href: resolve('/(app)/reportes/efectivo'),
-				policy: 'managesCash'
-			},
 			{
 				label: 'Pérdidas y ganancias',
 				href: resolve('/(app)/reportes/perdidas-y-ganancias'),
@@ -95,18 +107,15 @@ const MENU: MenuParent[] = [
 		]
 	},
 	{
-		label: 'Admin',
+		label: 'Configuración',
 		icon: 'settings',
 		children: [
-			{ label: 'Configuración', href: resolve('/(app)/configuracion'), policy: 'settings' },
-			{ label: 'Nómina', href: resolve('/(app)/configuracion/nomina'), policy: 'settings' },
-			{ label: 'Festivos', href: resolve('/(app)/configuracion/festivos'), policy: 'settings' },
+			{ label: 'Empresa', href: resolve('/(app)/configuracion'), policy: 'settings' },
 			{
-				label: 'Temporada de vacaciones',
-				href: resolve('/(app)/configuracion/temporada'),
-				policy: 'settings'
+				label: 'Numeración',
+				href: resolve('/(app)/configuracion/numeracion'),
+				policy: 'numbering'
 			},
-			{ label: 'Editar ayuda', href: resolve('/(app)/configuracion/ayuda'), policy: 'settings' },
 			{ label: 'Términos', href: resolve('/(app)/configuracion/terminos'), policy: 'settings' },
 			{ label: 'Pagos Bre-B', href: resolve('/(app)/configuracion/bre-b'), policy: 'settings' },
 			{
@@ -114,15 +123,28 @@ const MENU: MenuParent[] = [
 				href: resolve('/(app)/configuracion/etiquetas'),
 				policy: 'contactLabels'
 			},
+			{ label: 'Editar ayuda', href: resolve('/(app)/configuracion/ayuda'), policy: 'settings' },
+			{ label: 'Logins', href: resolve('/(app)/logins'), policy: 'logins' },
 			{
-				label: 'Numeración',
-				href: resolve('/(app)/configuracion/numeracion'),
-				policy: 'numbering'
+				label: 'Parámetros de nómina',
+				href: resolve('/(app)/configuracion/nomina'),
+				policy: 'settings',
+				subheading: PAYROLL_SUBHEADING
 			},
-			{ label: 'Logins', href: resolve('/(app)/logins'), policy: 'logins' }
+			{
+				label: 'Festivos',
+				href: resolve('/(app)/configuracion/festivos'),
+				policy: 'settings',
+				subheading: PAYROLL_SUBHEADING
+			},
+			{
+				label: 'Temporada de vacaciones',
+				href: resolve('/(app)/configuracion/temporada'),
+				policy: 'settings',
+				subheading: PAYROLL_SUBHEADING
+			}
 		]
-	},
-	{ label: 'Ayuda', icon: 'help', children: [{ label: 'Ayuda', href: resolve('/(app)/ayuda') }] }
+	}
 ];
 
 function canOpen(page: MenuPage, roles: readonly Role[]): boolean {
@@ -133,7 +155,9 @@ export function getMenu(roles: readonly Role[]): MenuEntry[] {
 	return MENU.flatMap(({ label, icon, children }) => {
 		const openChildren = children
 			.filter((child) => canOpen(child, roles))
-			.map((child) => ({ label: child.label, href: child.href }));
+			.map(({ label, href, subheading }) =>
+				undefined === subheading ? { label, href } : { label, href, subheading }
+			);
 		return 0 === openChildren.length ? [] : [{ label, icon, children: openChildren }];
 	});
 }
@@ -166,18 +190,71 @@ export function findCurrentParent(menu: MenuEntry[], currentHref: string | undef
 		: menu.find((parent) => holdsPage(parent, currentHref));
 }
 
+export function findSection(pathname: string): { label: string; href: string } {
+	const page = findPageOf(getPages(MENU), pathname);
+	return { label: page?.label ?? DESPACHOS_LABEL, href: page?.href ?? DESPACHOS };
+}
+
+export function getSafeVolver(volver: string | null | undefined, fallback: string): string {
+	const isAppPath =
+		undefined !== volver &&
+		null !== volver &&
+		volver.startsWith('/') &&
+		!volver.startsWith('//') &&
+		!volver.includes('\\');
+	return isAppPath ? volver : fallback;
+}
+
+type UrlLike = { searchParams: { get(name: string): string | null } };
+
+export function readVolver(url: UrlLike, fallback: string): string {
+	return getSafeVolver(url.searchParams.get('volver'), fallback);
+}
+
+export function carryVolver(href: string, url: UrlLike): string {
+	const volver = readVolver(url, '');
+	return '' === volver ? href : `${href}?${new URLSearchParams({ volver })}`;
+}
+
+export const ONE_TIME_PARAMS = ['aviso', 'guardado', 'pago', 'restaurado'];
+
+function volverQuery(current: { pathname: string; search: string }): string {
+	const kept = [...new URLSearchParams(current.search)].filter(
+		([name]) => !ONE_TIME_PARAMS.includes(name)
+	);
+	const search = 0 === kept.length ? '' : `?${new URLSearchParams(kept)}`;
+	return new URLSearchParams({ volver: `${current.pathname}${search}` }).toString();
+}
+
+export function volverSearch(current: { pathname: string; search: string }): string {
+	return `?${volverQuery(current)}`;
+}
+
+export function withVolver(href: string, current: { pathname: string; search: string }): string {
+	return `${href}${href.includes('?') ? '&' : '?'}${volverQuery(current)}`;
+}
+
+export function startsSubheading(page: MenuPageLink, previous: MenuPageLink | undefined): boolean {
+	return undefined !== page.subheading && page.subheading !== previous?.subheading;
+}
+
 export type BarSlot = { label: string; icon: IconName; href: string };
 
-const BAR: BarSlot[][] = [
-	[{ label: 'Despachos', icon: 'truck', href: resolve('/(app)/despachos') }],
-	[{ label: 'Horas', icon: 'clock', href: resolve('/(app)/horas') }],
-	[{ label: 'Alistar', icon: 'clipboard-list', href: resolve('/(app)/reportes/alistar') }],
-	[{ label: 'Efectivo', icon: 'wallet', href: resolve('/(app)/efectivo') }]
+const BAR: BarSlot[] = [
+	{ label: DESPACHOS_LABEL, icon: 'truck', href: DESPACHOS },
+	{ label: 'Alistar', icon: 'clipboard-list', href: resolve('/(app)/alistar') },
+	{ label: 'Efectivo', icon: 'wallet', href: resolve('/(app)/efectivo') },
+	{ label: 'Horas', icon: 'clock', href: resolve('/(app)/horas') },
+	{ label: 'Conteos', icon: 'package', href: resolve('/(app)/inventario') },
+	{ label: 'Pedidos', icon: 'clipboard', href: resolve('/(app)/pedidos') },
+	{ label: 'Cotizaciones', icon: 'file', href: resolve('/(app)/cotizaciones') }
 ];
+
+const BAR_SIZE = 4;
 
 export function getBarSlots(menu: MenuEntry[]): BarSlot[] {
 	const hrefs = new Set(getPages(menu).map(({ href }) => href));
-	return BAR.flatMap((choices) => choices.filter(({ href }) => hrefs.has(href)).slice(0, 1));
+	return BAR.filter(({ href }) => hrefs.has(href)).slice(0, BAR_SIZE);
 }
 
 export function getPageNumbers(current: number, count: number): (number | null)[] {

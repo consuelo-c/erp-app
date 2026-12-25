@@ -15,7 +15,7 @@ export const ssr = false;
 
 export const load: PageLoad = async ({ fetch, url }) => {
 	const text = url.searchParams.get('texto') ?? '';
-	const href = `${resolve('/(app)/reportes/alistar/datos')}${url.search}`;
+	const href = `${resolve('/(app)/alistar/datos')}${url.search}`;
 	const report = await fetchJson<ProductsToReady>(fetch, href);
 	if (null === report) {
 		const cache = loadProductsToReadyCache();

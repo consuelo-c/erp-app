@@ -8,6 +8,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
+	import ListCount from '#lib/components/ListCount.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import SortHeader from '#lib/components/SortHeader.svelte';
@@ -89,7 +90,9 @@
 				</Field>
 			{/snippet}
 		</ListSearchForm>
-		<p class="meta count">{[countLabel, ...applied].join(' · ')}</p>
+		<ListCount isRestored={data.hasRestoredFilters}>
+			{[countLabel, ...applied].join(' · ')}
+		</ListCount>
 
 		{#if 0 === data.receivables.length}
 			<div class="none">
@@ -179,10 +182,6 @@
 <style>
 	p {
 		margin: 0;
-	}
-
-	.count {
-		margin-bottom: var(--space-7);
 	}
 
 	.desktop-only {

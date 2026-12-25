@@ -1,4 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
+import { readVolver } from '#lib/navigation.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { addNoteAction, changeNoteAction } from '#lib/server/note-actions.ts';
@@ -6,14 +8,18 @@ import { getDb } from '#lib/server/platform.ts';
 import { cancelQuote, getQuoteDetail, getQuotePublicToken } from '#lib/server/services/quotes.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
 	requireRole(locals.user, POLICIES.quotes);
 	const db = getDb();
 	const quote = await getQuoteDetail(db, params.id, locals.user);
 	if (null === quote) {
 		error(404, 'Esa cotización no existe');
 	}
-	return { quote, publicToken: await getQuotePublicToken(db, quote.id, locals.user) };
+	return {
+		volver: readVolver(url, resolve('/(app)/cotizaciones')),
+		quote,
+		publicToken: await getQuotePublicToken(db, quote.id, locals.user)
+	};
 };
 
 export const actions: Actions = {

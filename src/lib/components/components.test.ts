@@ -1,6 +1,7 @@
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
+import BottomNav from './BottomNav.svelte';
 import AccordionMenu from './AccordionMenu.svelte';
 import ActionMenu from './ActionMenu.svelte';
 import Badge, { ORDER_STATUS_TONES } from './Badge.svelte';
@@ -10,6 +11,7 @@ import Choice from './Choice.svelte';
 import Field from './Field.svelte';
 import ListAction from './ListAction.svelte';
 import ListSearchForm from './ListSearchForm.svelte';
+import NextStep from './NextStep.svelte';
 import { getMenu } from '#lib/navigation.ts';
 import { withoutComments } from '#lib/test-html.ts';
 import Modal from './Modal.svelte';
@@ -17,6 +19,9 @@ import Popup from './Popup.svelte';
 import SearchInput from './SearchInput.svelte';
 import FormBanner from './FormBanner.svelte';
 import HelpCallout from './HelpCallout.svelte';
+import Drawer from './Drawer.svelte';
+import Sidebar from './Sidebar.svelte';
+import SavedFilters from './SavedFilters.svelte';
 import Select from './Select.svelte';
 import Textarea from './Textarea.svelte';
 
@@ -114,10 +119,16 @@ test('ActionMenu: a «…» button, each action a row with its icon and full nam
 	const { body } = render(ActionMenu, {
 		props: {
 			actions: [
-				{ label: 'Imprimir', icon: 'printer', href: '/pedidos/1/impresion' },
+				{ label: 'Imprimir', icon: 'printer', group: 'view', href: '/pedidos/1/impresion' },
 				false,
-				{ label: 'Cancelar pedido', icon: 'close', onclick: () => {} },
-				{ label: 'Registrar pago', icon: 'wallet', href: '/despachos/1/pago', disabled: true }
+				{ label: 'Cancelar pedido', icon: 'close', group: 'danger', onclick: () => {} },
+				{
+					label: 'Registrar pago',
+					icon: 'wallet',
+					group: 'money',
+					href: '/despachos/1/pago',
+					disabled: true
+				}
 			]
 		}
 	});
@@ -144,6 +155,7 @@ test('ActionMenu: a disabled item with a reason reads it as a second line and ne
 				{
 					label: 'Registrar pago',
 					icon: 'wallet',
+					group: 'money',
 					href: '/pedidos/1/pago',
 					disabled: true,
 					reason: 'Este pedido ya está pagado.'
@@ -158,6 +170,45 @@ test('ActionMenu: a disabled item with a reason reads it as a second line and ne
 	expect(html).not.toContain('href="/pedidos/1/pago"');
 });
 
+test('ActionMenu: rows sorted by group, one hairline between non-empty groups, none at the ends, danger last', () => {
+	const { body } = render(ActionMenu, {
+		props: {
+			actions: [
+				{ label: 'Eliminar', icon: 'trash', group: 'danger', onclick: () => {} },
+				{ label: 'Nota B', icon: 'sticky-note', group: 'notes', onclick: () => {} },
+				{ label: 'Editar', icon: 'edit', group: 'edit', onclick: () => {} },
+				{ label: 'Historial', icon: 'file', group: 'view', onclick: () => {} },
+				{ label: 'Imprimir', icon: 'printer', group: 'view', onclick: () => {} },
+				{ label: 'Cobrar', icon: 'wallet', group: 'danger', onclick: () => {} }
+			]
+		}
+	});
+	const html = withoutComments(body);
+	const order = [
+		...html.matchAll(/Historial|Imprimir|Editar|Nota B|Eliminar|Cobrar|role="separator"/g)
+	].map(([found]) => found);
+	expect(order).toEqual([
+		'Historial',
+		'Imprimir',
+		'role="separator"',
+		'Editar',
+		'role="separator"',
+		'Nota B',
+		'role="separator"',
+		'Eliminar',
+		'Cobrar'
+	]);
+});
+
+test('ActionMenu: the toggle announces a popup and the list stays a disclosure', () => {
+	const { body } = render(ActionMenu, {
+		props: { actions: [{ label: 'Editar', icon: 'edit', group: 'edit', onclick: () => {} }] }
+	});
+	const html = withoutComments(body);
+	expect(html).toMatch(/<button[^>]*aria-haspopup="true"/);
+	expect(html).not.toContain('role="menu"');
+});
+
 test('ActionMenu renders nothing for an empty list', () => {
 	const { body } = render(ActionMenu, { props: { actions: [false] } });
 	expect(withoutComments(body).trim()).toBe('');
@@ -167,8 +218,14 @@ test('ActionMenu: a link marked `reload` loads the whole page', () => {
 	const { body } = render(ActionMenu, {
 		props: {
 			actions: [
-				{ label: 'Imprimir', icon: 'printer', href: '/cuentas-de-cobro/1/impresion', reload: true },
-				{ label: 'Editar', icon: 'edit', href: '/cuentas-de-cobro/1/editar' }
+				{
+					label: 'Imprimir',
+					icon: 'printer',
+					group: 'view',
+					href: '/cuentas-de-cobro/1/impresion',
+					reload: true
+				},
+				{ label: 'Editar', icon: 'edit', group: 'edit', href: '/cuentas-de-cobro/1/editar' }
 			]
 		}
 	});
@@ -305,12 +362,23 @@ test('AccordionMenu opens only the parent holding the current page, its pages th
 	const menu = getMenu(['ADMIN']);
 	const { body } = render(AccordionMenu, { props: { menu, currentHref: '/caja' } });
 	const expandedStates = getButtons(body).map((tag) => tag.match(/aria-expanded="(\w+)"/)?.[1]);
-	expect(expandedStates).toEqual(
-		menu.map(({ label }) => ('Pagos/Efectivo' === label ? 'true' : 'false'))
-	);
-	expect(getLinkHrefs(body)).toEqual(['/cuentas-de-cobro', '/caja', '/efectivo']);
+	expect(expandedStates).toEqual(menu.map(({ label }) => ('Dinero' === label ? 'true' : 'false')));
+	expect(getLinkHrefs(body)).toEqual([
+		'/cuentas-de-cobro',
+		'/caja',
+		'/efectivo',
+		'/entregas-de-efectivo'
+	]);
 	expect(body.match(/aria-current="page"/g)).toHaveLength(1);
 	expect(body).toMatch(/<a [^>]*href="\/caja"[^>]*aria-current="page"/);
+});
+
+test('AccordionMenu draws the «Nómina» subheading once, before its first page', () => {
+	const menu = getMenu(['ADMIN']);
+	const { body } = render(AccordionMenu, { props: { menu, currentHref: '/configuracion' } });
+	expect(body.match(/accordion__subheading[^>]*>Nómina</g)).toHaveLength(1);
+	expect(body.indexOf('>Nómina<')).toBeLessThan(body.indexOf('Parámetros de nómina'));
+	expect(body.indexOf('Logins')).toBeLessThan(body.indexOf('>Nómina<'));
 });
 
 test('AccordionMenu with no current page opens no parent and renders no link', () => {
@@ -348,7 +416,7 @@ test('ListAction: extra actions go in the «…» menu beside the button', () =>
 		props: {
 			label: 'Nuevo',
 			href: '/x',
-			more: [{ label: 'Ver todo', icon: 'file', href: '/todo' }]
+			more: [{ label: 'Ver todo', icon: 'file', group: 'view', href: '/todo' }]
 		}
 	});
 	expect(body).toContain('Más acciones');
@@ -441,4 +509,86 @@ test('Badge renders its tone class, Confirmado included', () => {
 	expect(confirmed).toContain('Confirmado');
 	const draft = render(Badge, { props: { tone: 'draft', children: text('Borrador') } }).body;
 	expect(draft).toContain('badge--draft');
+});
+
+test('Sidebar renders the groups, marks the current page and keeps its group open and locked', () => {
+	const menu = getMenu(['ADMIN']);
+	const { body } = render(Sidebar, {
+		props: { menu, currentHref: '/caja', username: 'maria', pathname: '/caja' }
+	});
+	for (const { label } of menu) {
+		expect(body).toContain(label);
+	}
+	expect(body).toMatch(/<a [^>]*href="\/caja"[^>]*aria-current="page"/);
+	expect(body).toMatch(
+		/<button[^>]*aria-expanded="true"[^>]*aria-disabled="true"[^>]*>(?:(?!<\/button>)[\s\S])*Dinero/
+	);
+	expect(body.match(/aria-disabled="true"/g)).toHaveLength(1);
+});
+
+test('Sidebar footer shows the initial and the labelled Ayuda and Cerrar sesión buttons', () => {
+	const menu = getMenu(['ADMIN']);
+	const home = render(Sidebar, {
+		props: { menu, currentHref: '/caja', username: 'maria', pathname: '/caja' }
+	}).body;
+	expect(home).toMatch(/nav-footer__avatar[^>]*>M</);
+	expect(home).toMatch(/<a [^>]*href="\/ayuda"[^>]*aria-label="Ayuda"[^>]*title="Ayuda"/);
+	expect(home).toMatch(/<button[^>]*aria-label="Cerrar sesión"[^>]*title="Cerrar sesión"/);
+	expect(home).not.toMatch(/<a [^>]*href="\/ayuda"[^>]*aria-current/);
+	const help = render(Sidebar, {
+		props: { menu, username: 'maria', pathname: '/ayuda' }
+	}).body;
+	expect(help).toMatch(/<a [^>]*href="\/ayuda"[^>]*aria-current="page"/);
+});
+
+test('Drawer is a modal dialog and its footer comes after the tree', () => {
+	const menu = getMenu(['DRIVER']);
+	const { body } = render(Drawer, {
+		props: { open: true, menu, currentHref: '/horas', username: 'luis', onclose: () => {} }
+	});
+	expect(body).toContain('aria-modal="true"');
+	expect(body.indexOf('nav-footer')).toBeGreaterThan(body.lastIndexOf('accordion__item'));
+});
+
+test('BottomNav marks «Más» current only when no slot is', () => {
+	const items = (current: string | undefined) => [
+		{ label: 'Pedidos', icon: 'truck' as const, href: '/pedidos', isCurrent: 'a' === current },
+		{ label: 'Caja', icon: 'wallet' as const, href: '/caja', isCurrent: 'b' === current },
+		{ label: 'Más', icon: 'more' as const, onclick: () => {}, isFallback: true }
+	];
+	const onSlot = render(BottomNav, { props: { items: items('a') } }).body;
+	expect(onSlot.match(/aria-current="page"/g)).toHaveLength(1);
+	expect(onSlot).toMatch(/aria-current="page"[^>]*>(?:(?!<\/a>).)*Pedidos/s);
+	const elsewhere = render(BottomNav, { props: { items: items(undefined) } }).body;
+	expect(elsewhere.match(/aria-current="page"/g)).toHaveLength(1);
+	expect(elsewhere).toMatch(/<button[^>]*aria-current="page"/);
+});
+
+test('NextStep: renders nothing with no action, the context line otherwise', () => {
+	expect(withoutComments(render(NextStep, { props: { context: 'Ahora: Listo' } }).body)).toBe('');
+	const { body } = render(NextStep, {
+		props: { context: 'Ahora: Listo · Sigue: En ruta', primary: { label: 'Marcar', href: '/x' } }
+	});
+	expect(body).toContain('aria-label="Siguiente paso"');
+	expect(body).toContain('Ahora: Listo · Sigue: En ruta');
+});
+
+test('NextStep: the secondary comes before the primary, and a disabled action shows its reason', () => {
+	const { body } = render(NextStep, {
+		props: {
+			secondary: { label: 'Cobrar', href: '/pagos' },
+			primary: { label: 'Marcar', disabled: true, reason: 'Sin conexión.' }
+		}
+	});
+	expect(body.indexOf('Cobrar')).toBeGreaterThan(-1);
+	expect(body.indexOf('Cobrar')).toBeLessThan(body.indexOf('Marcar'));
+	expect(body).toMatch(/<a [^>]*href="\/pagos"[^>]*btn--outlined/);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Marcar/);
+	expect(body).toContain('Sin conexión.');
+});
+
+test('SavedFilters: «Filtros guardados · Limpiar», Limpiar a link to ?limpiar', () => {
+	const { body } = render(SavedFilters);
+	expect(body).toContain('Filtros guardados');
+	expect(body).toMatch(/<a [^>]*href="\?limpiar"[^>]*>Limpiar<\/a>/);
 });

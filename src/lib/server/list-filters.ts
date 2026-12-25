@@ -1,5 +1,6 @@
 import { redirect, type Cookies } from '@sveltejs/kit';
 import { getTodaysDate } from '#lib/datetime.ts';
+import { ONE_TIME_PARAMS } from '#lib/navigation.ts';
 
 const LISTS = [
 	'pedidos',
@@ -14,7 +15,9 @@ const LISTS = [
 	'auditoria'
 ] as const;
 
-const TRANSIENT = new Set(['guardado', 'aviso', 'movimiento']);
+const RESTORED_MARKER = 'restaurado';
+
+const TRANSIENT = new Set([...ONE_TIME_PARAMS, 'movimiento']);
 
 const DISPATCH_DAY_COOKIE = 'filters_despachos';
 
@@ -33,9 +36,17 @@ export function rememberFilters(list: (typeof LISTS)[number], url: URL, cookies:
 	}
 	const saved = cookies.get(name);
 	if (saved) {
-		const query = new URLSearchParams([...new URLSearchParams(saved), ...url.searchParams]);
+		const query = new URLSearchParams([
+			...new URLSearchParams(saved),
+			...[...url.searchParams].filter(([key]) => RESTORED_MARKER !== key),
+			[RESTORED_MARKER, '']
+		]);
 		redirect(307, `${url.pathname}?${query}`);
 	}
+}
+
+export function isRestored(url: URL): boolean {
+	return url.searchParams.has(RESTORED_MARKER);
 }
 
 export function rememberDispatchDay(url: URL, cookies: Cookies): string | null {

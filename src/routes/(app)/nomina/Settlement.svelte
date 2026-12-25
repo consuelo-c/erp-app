@@ -3,6 +3,8 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { withVolver } from '#lib/navigation.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -174,6 +176,7 @@
 							? {
 									label: 'Imprimir comprobante',
 									icon: 'printer',
+									group: 'view',
 									href: receiptHref(draft.runId)
 								}
 							: false,
@@ -181,22 +184,29 @@
 							? {
 									label: 'Ver movimiento en Caja',
 									icon: 'external-link',
-									href: resolve('/(app)/caja/[id]', { id: String(paymentMovementId) })
+									group: 'view',
+									href: withVolver(
+										resolve('/(app)/caja/[id]', { id: String(paymentMovementId) }),
+										page.url
+									)
 								}
 							: false,
 						hasRun && {
 							label: 'Historial',
 							icon: 'file',
+							group: 'view',
 							href: resolve('/(app)/nomina/[id]/historial', { id: String(draft?.runId) })
 						},
 						hasRun && {
 							label: 'Agregar nota',
 							icon: 'sticky-note',
+							group: 'notes',
 							onclick: () => (isAddNoteOpen = true)
 						},
 						null !== paymentMovementId && {
 							label: 'Anular pago',
 							icon: 'ban',
+							group: 'danger',
 							onclick: () => {
 								annul.reset();
 								isAnnulOpen = true;

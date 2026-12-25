@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
+	import { volverSearch } from '#lib/navigation.ts';
 	import { resolve } from '$app/paths';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
@@ -42,6 +43,7 @@
 			showMoney?: boolean;
 		};
 		productSubline: 'unit' | 'list';
+		isProductsLast?: boolean;
 		checklist?: { isTicked: (item: Item) => boolean; toggle: (item: Item) => void };
 		pedidos?: { readsCashBook: boolean };
 		isAddNoteOpen: boolean;
@@ -50,6 +52,7 @@
 		isOffline?: boolean;
 		leadNotices?: Snippet;
 		trailingNotices?: Snippet;
+		nextStep?: Snippet;
 	}
 
 	let {
@@ -60,6 +63,7 @@
 		incidents,
 		incidentCards,
 		productSubline,
+		isProductsLast = false,
 		checklist,
 		pedidos,
 		isAddNoteOpen = $bindable(),
@@ -67,7 +71,8 @@
 		changeNoteMessage,
 		isOffline = false,
 		leadNotices,
-		trailingNotices
+		trailingNotices,
+		nextStep
 	}: Props = $props();
 
 	const delivery = $derived(order.delivery);
@@ -145,6 +150,26 @@
 	</span>
 {/snippet}
 
+{#snippet products()}
+	<h2 class="section-title">Productos ({productsCount})</h2>
+	<ul class="detail-list">
+		{#each sortLinesByName(order.items) as item (item.product_id)}
+			{@const isTicked = checklist?.isTicked(item) ?? false}
+			<li class={['detail-list__row--plain', { 'line--ticked': isTicked }]}>
+				{#if checklist}
+					<label class="line__check">
+						<input type="checkbox" checked={isTicked} onchange={() => checklist.toggle(item)} />
+						{@render lineName(item)}
+					</label>
+				{:else}
+					{@render lineName(item)}
+				{/if}
+				<span>{formatPesos(item.line_total)}</span>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
 {@render leadNotices?.()}
 
 {#if recordedPayment}
@@ -185,7 +210,11 @@
 	<div class="lead-notice">
 		<Notice tone="info">
 			{#if canOpenReceivables}
-				<a href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(order.receivableId) })}>
+				<a
+					href="{resolve('/(app)/cuentas-de-cobro/[id]', {
+						id: String(order.receivableId)
+					})}{volverSearch(page.url)}"
+				>
 					Cuenta de cobro Nº {order.receivableId}
 				</a>
 			{:else}
@@ -264,23 +293,9 @@
 	</li>
 </ul>
 
-<h2 class="section-title">Productos ({productsCount})</h2>
-<ul class="detail-list">
-	{#each sortLinesByName(order.items) as item (item.product_id)}
-		{@const isTicked = checklist?.isTicked(item) ?? false}
-		<li class={['detail-list__row--plain', { 'line--ticked': isTicked }]}>
-			{#if checklist}
-				<label class="line__check">
-					<input type="checkbox" checked={isTicked} onchange={() => checklist.toggle(item)} />
-					{@render lineName(item)}
-				</label>
-			{:else}
-				{@render lineName(item)}
-			{/if}
-			<span>{formatPesos(item.line_total)}</span>
-		</li>
-	{/each}
-</ul>
+{#if !isProductsLast}
+	{@render products()}
+{/if}
 
 <h2 class="section-title">Totales</h2>
 <ul class="detail-list">
@@ -335,6 +350,12 @@
 	changeMessage={changeNoteMessage}
 	{isOffline}
 />
+
+{#if isProductsLast}
+	{@render products()}
+{/if}
+
+{@render nextStep?.()}
 
 <style>
 	p {

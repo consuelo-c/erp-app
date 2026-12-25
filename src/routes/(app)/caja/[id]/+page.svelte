@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
+	import { volverSearch, withVolver } from '#lib/navigation.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Notice from '#lib/components/Notice.svelte';
@@ -56,10 +57,13 @@
 
 	const originHref = $derived.by(() => {
 		if (null !== movement.receivableId) {
-			return resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) });
+			return withVolver(
+				resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) }),
+				page.url
+			);
 		}
 		if (null !== movement.orderId) {
-			return resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) });
+			return withVolver(resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) }), page.url);
 		}
 		if (movement.settlement && data.canOpenPayroll) {
 			return resolve('/(app)/nomina/[id]', { id: String(movement.settlement.runId) });
@@ -82,33 +86,52 @@
 		null === movement.allows.print && {
 			label: printReceiptLabel,
 			icon: 'printer',
+			group: 'view',
 			href: receiptHref
 		},
-		null === movement.allows.edit && { label: 'Editar', icon: 'edit', href: editHref },
+		null === movement.allows.edit && {
+			label: 'Editar',
+			icon: 'edit',
+			group: 'edit',
+			href: editHref
+		},
 		'PAYROLL' === movement.concept &&
 			null !== movement.settlement &&
 			data.canOpenPayroll && {
 				label: 'Ver comprobante de nómina',
 				icon: 'printer',
+				group: 'view',
 				href: resolve('/(app)/nomina/[id]/comprobante', { id: String(movement.settlement.runId) })
 			},
-		undefined !== originHref && { label: 'Ver origen', icon: 'external-link', href: originHref },
+		undefined !== originHref && {
+			label: 'Ver origen',
+			icon: 'external-link',
+			group: 'view',
+			href: originHref
+		},
 		'PAYROLL' === movement.concept
 			? null !== movement.settlement &&
 				data.canOpenPayroll && {
 					label: 'Anular pago en la liquidación',
 					icon: 'external-link',
+					group: 'danger',
 					href: resolve('/(app)/nomina/[id]', { id: String(movement.settlement.runId) })
 				}
 			: allowedAction(
 					{
 						label: 'Registrar movimiento contrario',
 						icon: 'repeat',
+						group: 'money',
 						href: `${resolve('/(app)/pagos')}?${new URLSearchParams({ movimiento: id, modo: 'corregir' })}`
 					},
 					movement.allows.offset
 				),
-		{ label: 'Agregar nota', icon: 'sticky-note', onclick: () => (isAddNoteOpen = true) }
+		{
+			label: 'Agregar nota',
+			icon: 'sticky-note',
+			group: 'notes',
+			onclick: () => (isAddNoteOpen = true)
+		}
 	]);
 </script>
 
@@ -118,7 +141,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader {title} backHref={resolve('/(app)/caja')}>
+		<ScreenHeader {title} backHref={data.volver}>
 			{#snippet actions()}
 				<ActionMenu actions={menuActions} />
 			{/snippet}
@@ -163,7 +186,11 @@
 		{#if null !== movement.orderId}
 			<li>
 				<span>Pedido</span><span>
-					<a href={resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) })}>
+					<a
+						href="{resolve('/(app)/pedidos/[id]', { id: String(movement.orderId) })}{volverSearch(
+							page.url
+						)}"
+					>
 						#{movement.orderId}
 					</a>
 				</span>
@@ -172,7 +199,11 @@
 		{#if null !== movement.receivableId}
 			<li>
 				<span>Cuenta de cobro</span><span>
-					<a href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(movement.receivableId) })}>
+					<a
+						href="{resolve('/(app)/cuentas-de-cobro/[id]', {
+							id: String(movement.receivableId)
+						})}{volverSearch(page.url)}"
+					>
 						Nº {movement.receivableId}
 					</a>
 				</span>

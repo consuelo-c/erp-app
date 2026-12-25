@@ -311,6 +311,7 @@
 		</div>
 
 		<div class="screen__action">
+			<Button href={data.volver} variant="secondary">Cancelar</Button>
 			<Button type="button" onclick={askToConfirm}>Guardar movimiento</Button>
 		</div>
 	</form>

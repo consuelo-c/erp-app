@@ -25,12 +25,14 @@
 			null === allows.count && {
 				label: 'Cuadrar',
 				icon: 'wallet',
+				group: 'money',
 				href: resolve('/(app)/efectivo/[persona]/cuadre', { persona: employeeId })
 			},
 			null === allows.history && {
 				label: 'Ver entregas anteriores',
 				icon: 'receipt',
-				href: `${resolve('/(app)/reportes/efectivo')}?${new URLSearchParams({ persona: employeeId })}`
+				group: 'view',
+				href: `${resolve('/(app)/entregas-de-efectivo')}?${new URLSearchParams({ persona: employeeId })}`
 			}
 		]}
 	/>

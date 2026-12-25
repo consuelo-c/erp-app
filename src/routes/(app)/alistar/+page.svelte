@@ -36,12 +36,12 @@
 </script>
 
 <svelte:head>
-	<title>Alistar productos · Banquetes Consuelo C</title>
+	<title>Alistar · Banquetes Consuelo C</title>
 </svelte:head>
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Alistar productos" />
+		<ScreenHeader title="Alistar" />
 	{/snippet}
 
 	{#if null !== data.capturedAt}

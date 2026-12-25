@@ -21,6 +21,7 @@
 	<ProductForm product={null} groups={data.groups} {form} />
 
 	<div class="screen__action">
+		<Button href={resolve('/(app)/productos')} variant="secondary">Cancelar</Button>
 		<Button type="submit" form="product">Guardar producto</Button>
 	</div>
 </Screen>

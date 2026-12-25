@@ -330,6 +330,7 @@
 		{/if}
 
 		<div class="screen__action">
+			<Button href={backHref} variant="secondary">Cancelar</Button>
 			<Button type="button" onclick={askToConfirm}>
 				{incident ? 'Guardar corrección' : 'Guardar novedad'}
 			</Button>

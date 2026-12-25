@@ -24,21 +24,25 @@ const order: OrderSummary = {
 const THIS_WEEK: OrderPage['filters'] = { from: '2026-10-12', to: '2026-10-18', page: 1 };
 const NO_FILTERS: OrderPage['filters'] = { page: 1 };
 
-function listOf(orders: OrderSummary[], filters: OrderPage['filters']): string {
-	const data = { orders, total: orders.length, pageCount: 1, filters };
+function listOf(
+	orders: OrderSummary[],
+	filters: OrderPage['filters'],
+	hasRestoredFilters = false
+): string {
+	const data = { orders, total: orders.length, pageCount: 1, filters, hasRestoredFilters };
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
 const ACTION =
 	/<a class="list-action[^"]*" href="\/cotizaciones\/nueva"[^>]*>[\s\S]*?Nueva cotización<\/span><\/a>/;
-const ORIGIN = 'Un pedido se crea al convertir una cotización.';
+const ORIGIN = 'Un pedido se crea al convertir';
 
 function expectHeaderAction(body: string) {
 	expect(body).toMatch(ACTION);
 	expect(body).not.toContain('screen__action');
 	expect(body).not.toContain('Ver cotizaciones');
 	expect(body.indexOf('Nueva cotización')).toBeLessThan(body.indexOf('<main'));
-	expect(body.match(/Un pedido se crea al convertir una cotización\./g)).toHaveLength(1);
+	expect(body.match(/Un pedido se crea al convertir/g)).toHaveLength(1);
 	expect(body.indexOf(ORIGIN)).toBeLessThan(body.indexOf('<main'));
 }
 
@@ -150,4 +154,18 @@ test('Saldo reads Pagado at 0, A favor when negative, CC Nº on a cuenta, else t
 	expect(cards).toMatch(/>Saldo a favor \$\s?50\.000</);
 	expect(cards).toMatch(/>CC Nº 1250</);
 	expect(cards).toMatch(/>Saldo \$\s?120\.000</);
+});
+
+test('the hint links «una cotización» to Cotizaciones', () => {
+	expect(listOf([order], NO_FILTERS)).toMatch(
+		/Un pedido se crea al convertir\s*<a [^>]*href="\/cotizaciones"[^>]*>una cotización<\/a\s*>\./
+	);
+});
+
+test('«Filtros guardados · Limpiar» shows on the count line only when the filters were restored', () => {
+	const restored = listOf([order], THIS_WEEK, true);
+	expect(restored).toContain('Filtros guardados');
+	expect(restored).toMatch(/href="\?limpiar"/);
+	expect(restored.indexOf('1 pedido')).toBeLessThan(restored.indexOf('Filtros guardados'));
+	expect(listOf([order], THIS_WEEK)).not.toContain('Filtros guardados');
 });

@@ -241,7 +241,7 @@ function postTo(
 }
 
 test.each([WAREHOUSE, DRIVER])(
-	'«Notas internas» is the last section, and «Agregar nota» adds to it',
+	'«Notas internas» sits above «Productos», and «Agregar nota» adds to it',
 	async (actor) => {
 		const id = await newOrder();
 		expect(await postTo('agregarNota', actor, { id, text: 'Faltan copas' })).toEqual({
@@ -251,8 +251,7 @@ test.each([WAREHOUSE, DRIVER])(
 		expect(html).toContain('Agregar nota');
 		expect(html).toContain('Notas internas (1)');
 		expect(html).toContain('Faltan copas');
-		const thread = html.indexOf('Notas internas');
-		expect(html.lastIndexOf('section-title')).toBe(thread - 'section-title">'.length);
+		expect(html.indexOf('Notas internas')).toBeLessThan(html.indexOf('Productos ('));
 		expect(html).not.toContain('screen__action');
 	}
 );
@@ -330,12 +329,10 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» over it
 
 const MENU = [
 	'Historial',
-	'Marcar como',
+	'Ver en Pedidos',
 	'Programar despacho/recogida',
-	'Cobrar o devolver',
 	'Reportar novedad',
-	'Agregar nota',
-	'Ver en Pedidos'
+	'Agregar nota'
 ];
 
 function positions(html: string, labels: string[]): number[] {
@@ -343,7 +340,7 @@ function positions(html: string, labels: string[]): number[] {
 }
 
 test.each([DRIVER, MANAGER])(
-	'«Historial» opens the menu, then «Marcar como …», with no big button, and no «Imprimir», for %#',
+	'«⋯» keeps its groups without «Marcar como …» or «Cobrar o devolver», and no «Imprimir», for %#',
 	async (user) => {
 		const id = await newOrder({ status: 'DELIVERED' });
 		const html = withoutComments(await detailAt(id, '', user));
@@ -351,21 +348,24 @@ test.each([DRIVER, MANAGER])(
 		expect(html).not.toContain('/impresion');
 		expect(html).toContain('Marcar como En ruta de recogida');
 		expect(html).not.toContain('screen__action');
-		const at = positions(html, MENU);
+		const menu = html.slice(html.indexOf('action-menu__list'), html.indexOf('</ul>'));
+		expect(menu).not.toContain('Marcar como');
+		expect(menu).not.toContain('Cobrar o devolver');
+		const at = positions(menu, MENU);
 		expect(at.every((position) => 0 <= position)).toBe(true);
 		expect(at).toEqual([...at].sort((first, second) => first - second));
 	}
 );
 
-test.each([
-	['COMPLETED', 'El pedido ya está completado.'],
-	['CANCELLED', 'El pedido está cancelado.']
-])('a %s order reads «Cambiar estado», greyed with its reason', async (status, reason) => {
-	const html = withoutComments(await detailAt(await newOrder({ status })));
-	expect(html).not.toContain('Marcar como');
-	expect(html).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cambiar estado[^]*?<\/button>/);
-	expect(html).toContain(reason);
-});
+test.each(['COMPLETED', 'CANCELLED'])(
+	'a %s order has no «Marcar como …» and no «Cambiar estado»',
+	async (status) => {
+		const html = withoutComments(await detailAt(await newOrder({ status })));
+		expect(html).not.toContain('Marcar como');
+		expect(html).not.toContain('Cambiar estado');
+		expect(html).toContain(`Ahora: ${'COMPLETED' === status ? 'Completado' : 'Cancelado'}</p>`);
+	}
+);
 
 test('state reasons grey «Cobrar o devolver» and «Reportar novedad» in place', async () => {
 	const html = withoutComments(await detailAt(await newOrder({ status: 'CONFIRMED' })));
@@ -377,7 +377,7 @@ test('state reasons grey «Cobrar o devolver» and «Reportar novedad» in place
 	);
 });
 
-test('without signal every «…» item is greyed with «Sin conexión.», and the banner names the menu', async () => {
+test('without signal every «…» item and both next-step buttons are greyed with «Sin conexión.»', async () => {
 	const id = await newOrder({ status: 'DELIVERED' });
 	const order = await getOrderDetail(db, id, DRIVER);
 	const data = {
@@ -388,9 +388,36 @@ test('without signal every «…» item is greyed with «Sin conexión.», and t
 	};
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
 	const body = withoutComments(renderPage(data));
-	expect(body).toContain('Las acciones del menú «…» necesitan señal.');
+	expect(body).toContain('Las acciones necesitan señal.');
 	expect(body.match(/Sin conexión\./g)?.length).toBeGreaterThanOrEqual(5);
-	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Marcar como En ruta de recogida/);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>Marcar como En ruta de recogida/);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>Cobrar o devolver/);
+});
+
+test('the next-step block closes the screen: Totales and Notas, then Productos, then «Marcar como …» after «Cobrar o devolver»', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const html = withoutComments(await detailAt(id));
+	const order = [
+		'Totales',
+		'Notas internas',
+		'Productos (',
+		'Siguiente paso',
+		'Ahora: Entregado · Sigue: En ruta de recogida',
+		'Cobrar o devolver',
+		'Marcar como En ruta de recogida'
+	];
+	const at = positions(html, order);
+	expect(at.every((position) => 0 <= position)).toBe(true);
+	expect(at).toEqual([...at].sort((first, second) => first - second));
+	expect(html.lastIndexOf('section-title')).toBeLessThan(html.indexOf('Siguiente paso'));
+});
+
+test('a WAREHOUSE login gets «Marcar como …» but no «Cobrar o devolver»', async () => {
+	const id = await newOrder({ status: 'CONFIRMED' });
+	const html = withoutComments(await detailAt(id, '', WAREHOUSE));
+	expect(html).toContain('Siguiente paso');
+	expect(html).toContain('Marcar como Separado');
+	expect(html).not.toContain('Cobrar o devolver');
 });
 
 test('«Programar despacho/recogida» sits after the status item, greyed with its reason when no trip is left', async () => {
@@ -579,7 +606,7 @@ test('despachos: a billed order names its cuenta in a notice, linked for each ro
 	const id = await newOrder();
 	const receivableId = await fixture.receivable([id]);
 	const notice = `Cuenta de cobro Nº ${receivableId}`;
-	const link = `href="/cuentas-de-cobro/${receivableId}"`;
+	const link = `href="/cuentas-de-cobro/${receivableId}?volver=`;
 	const asStaff = withoutComments(await detailAt(id, '', SALES));
 	expect(asStaff).toContain(link);
 	expect(asStaff.match(new RegExp(notice, 'g'))?.length).toBeGreaterThanOrEqual(2);
@@ -650,7 +677,7 @@ test.each([ADMIN, MANAGER, SALES])(
 		const id = await newOrder();
 		const html = withoutComments(await detailAt(id, '', user));
 		expect(html).toMatch(
-			new RegExp(`<a[^>]*href="/pedidos/${id}"[^>]*>(?:(?!</a>)[^])*Ver en Pedidos`)
+			new RegExp(`<a[^>]*href="/pedidos/${id}\\?volver=[^"]*"[^>]*>(?:(?!</a>)[^])*Ver en Pedidos`)
 		);
 	}
 );

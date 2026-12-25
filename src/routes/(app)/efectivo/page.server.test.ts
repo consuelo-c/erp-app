@@ -346,7 +346,7 @@ test('after an entrega, the page opens on it and names its receiver', async () =
 
 test("«Ver entregas anteriores» and «Cuadrar» are the drawer's", async () => {
 	const managers = await statementBody(MANAGER, driver.employeeId ?? 0);
-	expect(managers).toContain(`href="/reportes/efectivo?persona=${driver.employeeId}"`);
+	expect(managers).toContain(`href="/entregas-de-efectivo?persona=${driver.employeeId}"`);
 	expect(managers).toContain(`href="/efectivo/${driver.employeeId}/cuadre"`);
 	const drivers = await statementBody(driver, driver.employeeId ?? 0);
 	expect(drivers).not.toContain('Ver entregas anteriores');

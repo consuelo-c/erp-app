@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { carryVolver, volverSearch } from '#lib/navigation.ts';
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
@@ -25,18 +26,21 @@
 		{
 			label: 'Imprimir',
 			icon: 'printer',
+			group: 'view',
 			href: resolve('/(app)/cuentas-de-cobro/[id]/impresion', { id }),
 			reload: true
 		},
 		null === receivable.allows.edit && {
 			label: 'Editar',
 			icon: 'edit',
-			href: resolve('/(app)/cuentas-de-cobro/[id]/editar', { id })
+			group: 'edit',
+			href: carryVolver(resolve('/(app)/cuentas-de-cobro/[id]/editar', { id }), page.url)
 		},
 		allowedAction(
 			{
 				label: 'Registrar pago',
 				icon: 'wallet',
+				group: 'money',
 				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({ cuenta: id })}`
 			},
 			receivable.allows.payment
@@ -69,10 +73,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader
-			title="Cuenta de cobro Nº {receivable.id}"
-			backHref={resolve('/(app)/cuentas-de-cobro')}
-		>
+		<ScreenHeader title="Cuenta de cobro Nº {receivable.id}" backHref={data.volver}>
 			{#snippet actions()}
 				<ActionMenu actions={menuActions} />
 			{/snippet}
@@ -123,7 +124,13 @@
 		{#each receivable.orders as order (order.id)}
 			<li>
 				<span>
-					<a href={resolve('/(app)/pedidos/[id]', { id: String(order.id) })}>Pedido #{order.id}</a>
+					<a
+						href="{resolve('/(app)/pedidos/[id]', { id: String(order.id) })}{volverSearch(
+							page.url
+						)}"
+					>
+						Pedido #{order.id}
+					</a>
 					{#if order.isCancelled}
 						<Badge tone="cancelled">Cancelado</Badge>
 					{/if}

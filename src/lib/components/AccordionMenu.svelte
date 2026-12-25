@@ -1,32 +1,50 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { slide } from 'svelte/transition';
-	import { findCurrentParent, holdsPage, type MenuEntry } from '#lib/navigation.ts';
+	import { findCurrentParent, startsSubheading, type MenuEntry } from '#lib/navigation.ts';
+	import { loadOpenGroups, saveOpenGroups } from '#lib/offline.ts';
 	import Icon from './Icon.svelte';
 
 	interface Props {
 		menu: MenuEntry[];
 		currentHref?: string;
+		isCompact?: boolean;
 	}
 
-	let { menu, currentHref }: Props = $props();
+	let { menu, currentHref, isCompact = false }: Props = $props();
 
-	function findCurrentSection(): string | undefined {
-		return findCurrentParent(menu, currentHref)?.label;
+	const currentLabel = $derived(findCurrentParent(menu, currentHref)?.label);
+	let rememberedOpen = $state<string[]>([]);
+
+	const openLabels = $derived(
+		undefined === currentLabel ? rememberedOpen : [...new Set([...rememberedOpen, currentLabel])]
+	);
+
+	function rememberOpen(labels: string[]) {
+		rememberedOpen = labels;
+		saveOpenGroups(labels);
 	}
 
-	let openLabel = $state(findCurrentSection());
-
-	$effect(() => {
-		void currentHref;
-		untrack(() => {
-			openLabel = findCurrentSection() ?? openLabel;
-		});
+	onMount(() => {
+		rememberedOpen = loadOpenGroups();
 	});
 
-	function toggle(label: string) {
-		openLabel = openLabel === label ? undefined : label;
+	$effect(() => {
+		if (undefined !== currentLabel && !rememberedOpen.includes(currentLabel)) {
+			rememberOpen([...rememberedOpen, currentLabel]);
+		}
+	});
+
+	function toggleGroup(label: string) {
+		if (label === currentLabel) {
+			return;
+		}
+		rememberOpen(
+			rememberedOpen.includes(label)
+				? rememberedOpen.filter((open) => open !== label)
+				: [...rememberedOpen, label]
+		);
 	}
 
 	function ariaCurrent(href: string) {
@@ -34,17 +52,16 @@
 	}
 </script>
 
-<div class="accordion">
+<div class={['accordion', isCompact && 'accordion--compact']}>
 	{#each menu as parent (parent.label)}
-		{@const isOpen = openLabel === parent.label}
+		{@const isOpen = openLabels.includes(parent.label)}
+		{@const holdsCurrent = parent.label === currentLabel}
 		<button
-			class={[
-				'accordion__item',
-				holdsPage(parent, currentHref) && !isOpen && 'accordion__item--holds'
-			]}
+			class="accordion__item"
 			type="button"
 			aria-expanded={isOpen}
-			onclick={() => toggle(parent.label)}
+			aria-disabled={holdsCurrent || undefined}
+			onclick={() => toggleGroup(parent.label)}
 		>
 			<Icon name={parent.icon} />{parent.label}
 			<span class={['accordion__caret', isOpen && 'accordion__caret--open']} aria-hidden="true">
@@ -56,7 +73,10 @@
 				class="accordion__pages"
 				transition:slide={{ duration: prefersReducedMotion.current ? 0 : 200 }}
 			>
-				{#each parent.children as page (page.href)}
+				{#each parent.children as page, index (page.href)}
+					{#if startsSubheading(page, parent.children[index - 1])}
+						<p class="accordion__subheading">{page.subheading}</p>
+					{/if}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
 					<a
 						class="accordion__item accordion__item--child"
@@ -86,7 +106,8 @@
 		gap: var(--space-6);
 		align-items: center;
 		width: 100%;
-		padding: var(--space-6);
+		min-height: 48px;
+		padding: 0 var(--space-6);
 		font: var(--weight-semibold) var(--text-md) / 1.2 var(--font-sans);
 		color: var(--text-on-dark);
 		text-align: left;
@@ -97,24 +118,55 @@
 		border-radius: var(--radius-md);
 	}
 
+	.accordion--compact .accordion__item {
+		min-height: 44px;
+		font-size: var(--text-base);
+	}
+
 	.accordion__item:hover {
-		color: var(--text-on-dark);
+		color: var(--brand-white);
+		background: var(--sidebar-hover);
 	}
 
-	.accordion__item--holds {
-		background: var(--neutral-800);
+	.accordion__item[aria-disabled='true'] {
+		cursor: default;
 	}
 
-	.accordion__item[aria-current='page'] {
-		font-weight: var(--weight-bold);
-		color: var(--neutral-900);
-		background: var(--brand-yellow);
+	.accordion__pages {
+		padding-left: var(--space-4);
+		margin-left: calc(var(--space-6) + var(--icon-size) / 2);
+		border-left: 2px solid var(--border-sidebar);
 	}
 
-	.accordion__item--child,
-	.accordion__item--child[aria-current='page'] {
-		padding-left: calc(2 * var(--space-6) + var(--icon-size));
+	.accordion__item--child {
+		position: relative;
 		font-weight: var(--weight-regular);
+	}
+
+	.accordion__item--child[aria-current='page'],
+	.accordion__item--child[aria-current='page']:hover {
+		font-weight: var(--weight-semibold);
+		color: var(--sand-hover);
+		background: var(--sand-tint);
+	}
+
+	.accordion__item--child[aria-current='page']::before {
+		position: absolute;
+		top: var(--space-4);
+		bottom: var(--space-4);
+		left: calc(-1 * var(--space-4) - 2px);
+		width: 2px;
+		content: '';
+		background: var(--sand);
+	}
+
+	.accordion__subheading {
+		padding: var(--space-6) var(--space-6) var(--space-2);
+		margin: 0;
+		font: var(--weight-semibold) var(--text-label) / 1.2 var(--font-sans);
+		color: var(--neutral-400);
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
 	}
 
 	.accordion__caret {

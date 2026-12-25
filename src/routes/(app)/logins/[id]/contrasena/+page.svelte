@@ -60,6 +60,9 @@
 	</form>
 
 	<div class="screen__action">
+		<Button href={resolve('/(app)/logins/[id]', { id: String(data.login.id) })} variant="secondary">
+			Cancelar
+		</Button>
 		<Button type="submit" form="password">Guardar contraseña</Button>
 	</div>
 </Screen>

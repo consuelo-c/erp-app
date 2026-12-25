@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { withVolver } from '#lib/navigation.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
+	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -103,7 +105,7 @@
 			<span class="event__link">
 				{#if event.link}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the service builds it with resolve() -->
-					<a href={event.link.href}>{event.link.label}</a>
+					<a href={withVolver(event.link.href, page.url)}>{event.link.label}</a>
 				{:else}
 					<span class="meta">sin página</span>
 				{/if}
@@ -154,6 +156,7 @@
 
 	{#if 0 === data.events.length}
 		<div class="none">
+			{#if data.hasRestoredFilters}<SavedFilters />{/if}
 			<p class="meta">Ningún registro coincide con los filtros.</p>
 			<Button variant="secondary" inline href={clearHref}>Limpiar filtros</Button>
 		</div>
@@ -162,6 +165,7 @@
 			<p class="meta phone-only">{[period, countLabel].filter(Boolean).join(' · ')}</p>
 			<p class="meta desktop-only">{countLabel}</p>
 			<Button variant="secondary" size="sm" inline href={clearHref}>Limpiar filtros</Button>
+			{#if data.hasRestoredFilters}<span class="restored"><SavedFilters /></span>{/if}
 		</div>
 
 		<div class="events">
@@ -190,6 +194,10 @@
 		gap: var(--space-7);
 		align-items: center;
 		margin: 0 0 var(--space-4);
+	}
+
+	.restored {
+		margin-inline-start: auto;
 	}
 
 	.none {

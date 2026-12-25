@@ -84,6 +84,7 @@ export function clearDispatchCache(): void {
 		localStorage.removeItem(PRODUCTS_TO_READY_CACHE_KEY);
 		localStorage.removeItem(CHECKLIST_KEY);
 		localStorage.removeItem(DISPATCH_FILTERS_KEY);
+		localStorage.removeItem(OPEN_GROUPS_KEY);
 		// eslint-disable-next-line no-empty -- localStorage may be blocked, full or missing
 	} catch {}
 }
@@ -199,6 +200,34 @@ export function loadProductsToReadyCache(): ProductsToReadyCache | null {
 export function saveProductsToReadyCache(cache: ProductsToReadyCache): void {
 	try {
 		localStorage.setItem(PRODUCTS_TO_READY_CACHE_KEY, JSON.stringify(cache));
+		// eslint-disable-next-line no-empty -- localStorage may be blocked, full or missing
+	} catch {}
+}
+
+export const OPEN_GROUPS_KEY = 'menu-open-groups';
+
+export function readOpenGroups(raw: string | null): string[] {
+	try {
+		const labels: unknown = JSON.parse(raw ?? '[]');
+		return Array.isArray(labels)
+			? labels.filter((label): label is string => 'string' === typeof label)
+			: [];
+	} catch {
+		return [];
+	}
+}
+
+export function loadOpenGroups(): string[] {
+	try {
+		return readOpenGroups(localStorage.getItem(OPEN_GROUPS_KEY));
+	} catch {
+		return [];
+	}
+}
+
+export function saveOpenGroups(labels: string[]): void {
+	try {
+		localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(labels));
 		// eslint-disable-next-line no-empty -- localStorage may be blocked, full or missing
 	} catch {}
 }

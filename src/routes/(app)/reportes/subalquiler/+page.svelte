@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { volverSearch } from '#lib/navigation.ts';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
@@ -72,7 +74,11 @@
 							{#each product.orders as order (order.id)}
 								<li>
 									<span>
-										<a href={resolve('/(app)/pedidos/[id]', { id: String(order.id) })}>
+										<a
+											href="{resolve('/(app)/pedidos/[id]', { id: String(order.id) })}{volverSearch(
+												page.url
+											)}"
+										>
 											#{order.id}
 										</a>
 										· {order.clientName}<span class="desktop-only-inline">

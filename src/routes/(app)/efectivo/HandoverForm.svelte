@@ -27,6 +27,7 @@
 		defaultReceiver: number | null;
 		depositsToReturn: number;
 		back?: number | null;
+		cancelHref: string;
 		latestCuadres: Record<number, LatestCuadre>;
 		today: string;
 		form: { message?: string; errors?: Record<string, string> } | null;
@@ -39,6 +40,7 @@
 		defaultReceiver,
 		depositsToReturn,
 		back = null,
+		cancelHref,
 		latestCuadres,
 		today,
 		form
@@ -176,6 +178,7 @@
 		</div>
 
 		<div class="screen__action">
+			<Button href={cancelHref} variant="secondary">Cancelar</Button>
 			<Button type="button" onclick={askToConfirm}>Guardar entrega</Button>
 		</div>
 	</form>

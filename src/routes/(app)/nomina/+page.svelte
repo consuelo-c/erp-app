@@ -6,6 +6,7 @@
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
+	import ListCount from '#lib/components/ListCount.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -51,6 +52,10 @@
 			</Field>
 		{/snippet}
 	</ListSearchForm>
+	<ListCount isRestored={data.hasRestoredFilters}>
+		{data.runs.total}
+		{1 === data.runs.total ? 'liquidación' : 'liquidaciones'}
+	</ListCount>
 
 	{#if 0 === data.runs.runs.length}
 		<div class="empty">

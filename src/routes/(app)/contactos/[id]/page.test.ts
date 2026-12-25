@@ -22,6 +22,7 @@ function eventFor(id: number, fields: object = {}, user = SALES) {
 	return {
 		locals: { user },
 		params: { id: String(id) },
+		url: new URL(`http://localhost/contactos/${id}`),
 		request: new Request('http://localhost', { method: 'POST', body })
 	};
 }
