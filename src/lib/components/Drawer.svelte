@@ -1,21 +1,20 @@
 <script lang="ts">
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { fade, fly } from 'svelte/transition';
-	import { resolve } from '$app/paths';
 	import type { MenuEntry } from '#lib/navigation.ts';
 	import AccordionMenu from './AccordionMenu.svelte';
-	import Button from './Button.svelte';
-	import Icon from './Icon.svelte';
-	import LogoutButton from './LogoutButton.svelte';
+	import NavFooter from './NavFooter.svelte';
 
 	interface Props {
 		open: boolean;
 		menu: MenuEntry[];
 		currentHref?: string;
 		username: string;
+		pathname?: string;
+		onclose: () => void;
 	}
 
-	let { open = $bindable(), menu, currentHref, username }: Props = $props();
+	let { open, menu, currentHref, username, pathname, onclose }: Props = $props();
 
 	const duration = $derived(prefersReducedMotion.current ? 0 : 220);
 	// eslint-disable-next-line id-length -- `x` is fly's own option
@@ -24,8 +23,12 @@
 	function closeOnEscape(event: KeyboardEvent) {
 		const isInDialog = event.target instanceof Element && null !== event.target.closest('dialog');
 		if (open && 'Escape' === event.key && !isInDialog) {
-			open = false;
+			onclose();
 		}
+	}
+
+	function focusFirst(node: HTMLElement) {
+		node.querySelector<HTMLElement>('a, button')?.focus();
 	}
 </script>
 
@@ -35,27 +38,22 @@
 	<div
 		class="drawer__scrim"
 		aria-hidden="true"
-		onclick={() => (open = false)}
+		onclick={onclose}
 		transition:fade={{ duration }}
 	></div>
-	<div class="drawer" role="dialog" aria-label="Menú" transition:fly={slideIn}>
+	<div
+		class="drawer"
+		role="dialog"
+		aria-modal="true"
+		aria-label="Menú"
+		{@attach focusFirst}
+		transition:fly={slideIn}
+	>
 		<div class="drawer__head">
 			<img class="drawer__logo" src="/banquetes-consuelo-c-logo.svg" alt="Banquetes Consuelo C" />
 		</div>
-		<div class="drawer__session">
-			{#if username}<p class="drawer__username">Sesión: <b>{username}</b></p>{/if}
-			<LogoutButton>
-				{#snippet trigger(openLogout)}
-					<Button type="button" variant="secondary" size="sm" inline onclick={openLogout}>
-						<Icon name="exit" />Cerrar sesión
-					</Button>
-				{/snippet}
-			</LogoutButton>
-		</div>
-		<div class="drawer__menu">
-			<AccordionMenu {menu} {currentHref} />
-			<a class="drawer__help" href={resolve('/(app)/ayuda')}><Icon name="help" />Ayuda</a>
-		</div>
+		<div class="drawer__menu"><AccordionMenu {menu} {currentHref} /></div>
+		<NavFooter {username} {pathname} />
 	</div>
 {/if}
 
@@ -75,14 +73,13 @@
 		display: flex;
 		flex-direction: column;
 		width: min(85vw, 340px);
-		padding: var(--space-8) var(--space-5) 96px;
-		overflow-y: auto;
+		padding: var(--space-8) 0 96px;
 		color: var(--text-on-dark);
 		background: var(--surface-sidebar);
 	}
 
 	.drawer__head {
-		padding: 0 var(--space-4) var(--space-6);
+		padding: 0 var(--space-9) var(--space-6);
 	}
 
 	.drawer__logo {
@@ -92,35 +89,10 @@
 		filter: brightness(0) invert(1);
 	}
 
-	.drawer__session {
-		display: flex;
-		gap: var(--space-6);
-		align-items: center;
-		justify-content: space-between;
-		padding: var(--space-6);
-		border-bottom: var(--border-w-hair) solid var(--border-sidebar);
-	}
-
-	.drawer__username {
-		margin: 0;
-		font: var(--weight-semibold) var(--text-label) / 1.2 var(--font-sans);
-		color: var(--neutral-400);
-	}
-
-	.drawer__help {
-		box-sizing: border-box;
-		display: flex;
-		gap: var(--space-6);
-		align-items: center;
-		padding: var(--space-6);
-		margin-top: var(--space-1);
-		font: var(--weight-semibold) var(--text-md) / 1.2 var(--font-sans);
-		color: var(--text-on-dark);
-		text-decoration: none;
-	}
-
 	.drawer__menu {
-		padding-top: var(--space-6);
-		margin-top: auto;
+		flex: 1;
+		min-height: 0;
+		padding: 0 var(--space-5);
+		overflow-y: auto;
 	}
 </style>

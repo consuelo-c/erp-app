@@ -12,7 +12,7 @@
 
 <div class="screen">
 	{@render header?.()}
-	<main class="screen__body">{@render children?.()}</main>
+	<main id="main" class="screen__body" tabindex="-1">{@render children?.()}</main>
 	{#if footer}
 		<div class="screen__footer">{@render footer()}</div>
 	{/if}

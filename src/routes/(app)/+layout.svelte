@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -36,6 +37,7 @@
 			? { label: 'Cerrar', icon: 'close' as const, onclick: closeMore, isCurrent: true }
 			: {
 					label: 'Más',
+					id: 'more-button',
 					icon: 'more' as const,
 					onclick: openMore,
 					isCurrent: !barSlots.some(({ isCurrent }) => isCurrent)
@@ -46,27 +48,49 @@
 		isMoreOpen = true;
 	}
 
-	function closeMore() {
+	async function closeMore() {
 		isMoreOpen = false;
+		await tick();
+		document.getElementById('more-button')?.focus();
 	}
 </script>
 
+<a class="skip" href="#main">Saltar al contenido</a>
+
 <div class="shell">
 	<div class="shell__sidebar" inert={isDrawerOpen}>
-		<Sidebar {menu} {currentHref} username={data.username ?? ''} />
+		<Sidebar {menu} {currentHref} username={data.username ?? ''} pathname={page.url.pathname} />
 	</div>
 	<div class="shell__screen" inert={isDrawerOpen}>{@render children()}</div>
 	<div class="shell__bar"><BottomNav items={barItems} /></div>
 </div>
 
 <Drawer
-	bind:open={() => isDrawerOpen, (open) => (isMoreOpen = open)}
+	open={isDrawerOpen}
 	{menu}
 	{currentHref}
 	username={data.username ?? ''}
+	pathname={page.url.pathname}
+	onclose={closeMore}
 />
 
 <style>
+	.skip {
+		position: absolute;
+		top: -100px;
+		left: var(--space-4);
+		z-index: 200;
+		padding: var(--space-4) var(--space-6);
+		font: var(--weight-semibold) var(--text-md) / 1.2 var(--font-sans);
+		color: var(--brand-ink);
+		background: var(--brand-yellow);
+		border-radius: var(--radius-md);
+	}
+
+	.skip:focus {
+		top: var(--space-4);
+	}
+
 	.shell {
 		display: grid;
 		grid-template:

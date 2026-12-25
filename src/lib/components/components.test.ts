@@ -17,6 +17,8 @@ import Popup from './Popup.svelte';
 import SearchInput from './SearchInput.svelte';
 import FormBanner from './FormBanner.svelte';
 import HelpCallout from './HelpCallout.svelte';
+import Drawer from './Drawer.svelte';
+import Sidebar from './Sidebar.svelte';
 import Select from './Select.svelte';
 import Textarea from './Textarea.svelte';
 
@@ -504,4 +506,43 @@ test('Badge renders its tone class, Confirmado included', () => {
 	expect(confirmed).toContain('Confirmado');
 	const draft = render(Badge, { props: { tone: 'draft', children: text('Borrador') } }).body;
 	expect(draft).toContain('badge--draft');
+});
+
+test('Sidebar renders the groups, marks the current page and keeps its group open and locked', () => {
+	const menu = getMenu(['ADMIN']);
+	const { body } = render(Sidebar, {
+		props: { menu, currentHref: '/caja', username: 'maria', pathname: '/caja' }
+	});
+	for (const { label } of menu) {
+		expect(body).toContain(label);
+	}
+	expect(body).toMatch(/<a [^>]*href="\/caja"[^>]*aria-current="page"/);
+	expect(body).toMatch(
+		/<button[^>]*aria-expanded="true"[^>]*aria-disabled="true"[^>]*>(?:(?!<\/button>)[\s\S])*Dinero/
+	);
+	expect(body.match(/aria-disabled="true"/g)).toHaveLength(1);
+});
+
+test('Sidebar footer shows the initial and the labelled Ayuda and Cerrar sesión buttons', () => {
+	const menu = getMenu(['ADMIN']);
+	const home = render(Sidebar, {
+		props: { menu, currentHref: '/caja', username: 'maria', pathname: '/caja' }
+	}).body;
+	expect(home).toMatch(/nav-footer__avatar[^>]*>M</);
+	expect(home).toMatch(/<a [^>]*href="\/ayuda"[^>]*aria-label="Ayuda"[^>]*title="Ayuda"/);
+	expect(home).toMatch(/<button[^>]*aria-label="Cerrar sesión"[^>]*title="Cerrar sesión"/);
+	expect(home).not.toMatch(/<a [^>]*href="\/ayuda"[^>]*aria-current/);
+	const help = render(Sidebar, {
+		props: { menu, username: 'maria', pathname: '/ayuda' }
+	}).body;
+	expect(help).toMatch(/<a [^>]*href="\/ayuda"[^>]*aria-current="page"/);
+});
+
+test('Drawer is a modal dialog and its footer comes after the tree', () => {
+	const menu = getMenu(['DRIVER']);
+	const { body } = render(Drawer, {
+		props: { open: true, menu, currentHref: '/horas', username: 'luis', onclose: () => {} }
+	});
+	expect(body).toContain('aria-modal="true"');
+	expect(body.indexOf('nav-footer')).toBeGreaterThan(body.lastIndexOf('accordion__item'));
 });

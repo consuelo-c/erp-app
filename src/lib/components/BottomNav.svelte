@@ -4,6 +4,7 @@
 
 	type Item = {
 		label: string;
+		id?: string;
 		icon: ComponentProps<typeof Icon>['name'];
 		href?: string;
 		onclick?: () => void;
@@ -22,7 +23,13 @@
 				<Icon name={item.icon} />{item.label}
 			</a>
 		{:else}
-			<button class="bottom-nav__item" type="button" onclick={item.onclick} aria-current={current}>
+			<button
+				id={item.id}
+				class="bottom-nav__item"
+				type="button"
+				onclick={item.onclick}
+				aria-current={current}
+			>
 				<Icon name={item.icon} />{item.label}
 			</button>
 		{/if}

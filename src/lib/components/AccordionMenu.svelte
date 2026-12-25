@@ -2,31 +2,62 @@
 	import { untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { slide } from 'svelte/transition';
-	import { findCurrentParent, holdsPage, type MenuEntry } from '#lib/navigation.ts';
+	import { findCurrentParent, type MenuEntry } from '#lib/navigation.ts';
 	import Icon from './Icon.svelte';
 
 	interface Props {
 		menu: MenuEntry[];
 		currentHref?: string;
+		compact?: boolean;
 	}
 
-	let { menu, currentHref }: Props = $props();
+	const STORAGE_KEY = 'menu-open-groups';
 
-	function findCurrentSection(): string | undefined {
-		return findCurrentParent(menu, currentHref)?.label;
+	let { menu, currentHref, compact = false }: Props = $props();
+
+	const currentLabel = $derived(findCurrentParent(menu, currentHref)?.label);
+	let storedOpen = $state<string[]>([]);
+
+	const openLabels = $derived(
+		undefined === currentLabel ? storedOpen : [...new Set([...storedOpen, currentLabel])]
+	);
+
+	function readStored(): string[] {
+		try {
+			const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+			return Array.isArray(parsed)
+				? parsed.filter((label): label is string => 'string' === typeof label)
+				: [];
+		} catch {
+			return [];
+		}
 	}
 
-	let openLabel = $state(findCurrentSection());
+	function save(labels: string[]) {
+		storedOpen = labels;
+		try {
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(labels));
+		} catch {
+			return;
+		}
+	}
 
 	$effect(() => {
-		void currentHref;
+		const label = currentLabel;
 		untrack(() => {
-			openLabel = findCurrentSection() ?? openLabel;
+			save([...new Set([...readStored(), ...storedOpen, ...(undefined === label ? [] : [label])])]);
 		});
 	});
 
 	function toggle(label: string) {
-		openLabel = openLabel === label ? undefined : label;
+		if (label === currentLabel) {
+			return;
+		}
+		save(
+			storedOpen.includes(label)
+				? storedOpen.filter((open) => open !== label)
+				: [...storedOpen, label]
+		);
 	}
 
 	function ariaCurrent(href: string) {
@@ -34,16 +65,15 @@
 	}
 </script>
 
-<div class="accordion">
+<div class={['accordion', compact && 'accordion--compact']}>
 	{#each menu as parent (parent.label)}
-		{@const isOpen = openLabel === parent.label}
+		{@const isOpen = openLabels.includes(parent.label)}
+		{@const holdsCurrent = parent.label === currentLabel}
 		<button
-			class={[
-				'accordion__item',
-				holdsPage(parent, currentHref) && !isOpen && 'accordion__item--holds'
-			]}
+			class="accordion__item"
 			type="button"
 			aria-expanded={isOpen}
+			aria-disabled={holdsCurrent || undefined}
 			onclick={() => toggle(parent.label)}
 		>
 			<Icon name={parent.icon} />{parent.label}
@@ -89,7 +119,8 @@
 		gap: var(--space-6);
 		align-items: center;
 		width: 100%;
-		padding: var(--space-6);
+		min-height: 48px;
+		padding: 0 var(--space-6);
 		font: var(--weight-semibold) var(--text-md) / 1.2 var(--font-sans);
 		color: var(--text-on-dark);
 		text-align: left;
@@ -100,32 +131,55 @@
 		border-radius: var(--radius-md);
 	}
 
+	.accordion--compact .accordion__item {
+		min-height: 44px;
+		font-size: 15px;
+	}
+
 	.accordion__item:hover {
-		color: var(--text-on-dark);
+		color: var(--brand-white);
+		background: rgb(255 255 255 / 6%);
 	}
 
-	.accordion__item--holds {
-		background: var(--neutral-800);
+	.accordion__item[aria-disabled='true'] {
+		cursor: default;
 	}
 
-	.accordion__item[aria-current='page'] {
-		font-weight: var(--weight-bold);
-		color: var(--neutral-900);
-		background: var(--brand-yellow);
+	.accordion__pages {
+		padding-left: var(--space-4);
+		margin-left: calc(var(--space-6) + var(--icon-size) / 2);
+		border-left: 2px solid var(--border-sidebar);
 	}
 
-	.accordion__item--child,
-	.accordion__item--child[aria-current='page'] {
-		padding-left: calc(2 * var(--space-6) + var(--icon-size));
+	.accordion__item--child {
+		position: relative;
 		font-weight: var(--weight-regular);
 	}
 
+	.accordion__item--child[aria-current='page'],
+	.accordion__item--child[aria-current='page']:hover {
+		font-weight: var(--weight-semibold);
+		color: var(--sand-hover);
+		background: var(--sand-tint);
+	}
+
+	.accordion__item--child[aria-current='page']::before {
+		position: absolute;
+		top: 8px;
+		bottom: 8px;
+		left: calc(-1 * var(--space-4) - 2px);
+		width: 2px;
+		content: '';
+		background: var(--sand);
+	}
+
 	.accordion__subheading {
-		padding: var(--space-6) var(--space-6) 0 calc(2 * var(--space-6) + var(--icon-size));
+		padding: var(--space-6) var(--space-6) var(--space-2);
 		margin: 0;
-		font: var(--weight-semibold) var(--text-label) / 1.2 var(--font-sans);
+		font: var(--weight-semibold) 12px / 1.2 var(--font-sans);
 		color: var(--neutral-400);
 		text-transform: uppercase;
+		letter-spacing: 0.06em;
 	}
 
 	.accordion__caret {
