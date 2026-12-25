@@ -22,6 +22,7 @@
 	import { holdsAnyRole, POLICIES } from '#lib/roles.ts';
 	import CorrectStatusSheet from '../../CorrectStatusSheet.svelte';
 	import OrderDetail from '../../OrderDetail.svelte';
+	import NextStep from '#lib/components/NextStep.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -89,6 +90,23 @@
 		})}`
 	);
 
+	const hasMoneyToMove = $derived(0 < order.money.toCollect || 0 < order.money.depositToReturn);
+	const paymentStep = $derived(
+		hasMoneyToMove &&
+			allowedAction(
+				{
+					label: 'Cobrar o devolver',
+					icon: 'wallet',
+					group: 'money',
+					href: `${resolve('/(app)/pagos')}?${new URLSearchParams({
+						pedido: id,
+						volver: carryVolver(resolve('/(app)/pedidos/[id]', { id }), page.url)
+					})}`
+				},
+				allows.payment
+			)
+	);
+
 	const menuActions: (MenuAction | false)[] = $derived([
 		{
 			label: 'Imprimir',
@@ -145,18 +163,6 @@
 			group: 'edit',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?pedido=${id}`
 		},
-		allowedAction(
-			{
-				label: 'Cobrar o devolver',
-				icon: 'wallet',
-				group: 'money',
-				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({
-					pedido: id,
-					volver: carryVolver(resolve('/(app)/pedidos/[id]', { id }), page.url)
-				})}`
-			},
-			allows.payment
-		),
 		allowedAction(
 			{
 				label: 'Emitir cuenta de cobro',
@@ -272,6 +278,11 @@
 							.cancelledBy}: {order.cancellation.reason}. Se pueden seguir registrando pagos.
 					</Notice>
 				</div>
+			{/if}
+		{/snippet}
+		{#snippet nextStep()}
+			{#if paymentStep}
+				<NextStep secondary={paymentStep} />
 			{/if}
 		{/snippet}
 	</OrderDetail>

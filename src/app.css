@@ -514,3 +514,62 @@ a.card-link:focus-visible {
 		flex: 0 1 auto;
 	}
 }
+
+/* PROTOTYPE (#1231): one DOM, two columns from 1024px */
+.od {
+	display: flex;
+	flex-direction: column;
+}
+
+.od__main,
+.od__side {
+	display: contents;
+}
+
+.od--products-last .od__products {
+	order: 2;
+}
+
+.od__step {
+	order: 3;
+}
+
+@container (width >= 1024px) {
+	.od {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 360px;
+		gap: var(--space-12);
+		align-items: start;
+	}
+
+	.od__main {
+		display: block;
+	}
+
+	.od__side {
+		position: sticky;
+		top: var(--space-7);
+		display: flex;
+		flex-direction: column;
+	}
+
+	.od__side > :first-child {
+		margin-top: 0;
+	}
+
+	.od__notes {
+		order: 4;
+	}
+}
+
+
+@container (width >= 1024px) {
+	.od .od__step .next-step {
+		margin-top: var(--space-8);
+	}
+
+	.od .od__step .next-step__row {
+		display: flex;
+		flex-direction: column-reverse;
+	}
+}

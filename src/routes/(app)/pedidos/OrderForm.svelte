@@ -3,6 +3,13 @@
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import PrototypeSwitcher from '#lib/components/PrototypeSwitcher.svelte';
+	const PROTO_VARIANTS = [
+		{ key: 'A', name: 'Total y Guardar fijos en el teléfono' },
+		{ key: 'B', name: 'Guardar al final, sin fijar' }
+	];
+	const isDocked = $derived('B' !== page.url.searchParams.get('variant'));
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import HelpCallout from '#lib/components/HelpCallout.svelte';
@@ -573,6 +580,46 @@
 			/>
 		</div>
 
+
+
+		<section class="section">
+			<h2 class="section-title">Lugar del evento (opcional)</h2>
+			<Field
+				label="Dirección"
+				id="delivery-address"
+				error={errorOf('delivery_attributes.address_1')}
+				hint={'CLIENT_PICKUP' === deliveryMethod
+					? 'La de la empresa, porque recoge el cliente. Puedes cambiarla.'
+					: draft.addressNote || '\u00a0'}
+			>
+				<div class="address" oninput={() => (draft.addressNote = '')}>
+					<div class="address__line">
+						<Input
+							id="delivery-address"
+							placeholder="Ej. Cra 43A #18-95, El Poblado"
+							aria-invalid={undefined !== errorOf('delivery_attributes.address_1')}
+							bind:value={delivery.address1}
+						/>
+						{#if delivery.address1.trim()}
+							<IconButton
+								icon="pin"
+								size="lg"
+								label="Abrir en Google Maps"
+								href={mapsHref(delivery.address1)}
+								target="_blank"
+								rel="noopener"
+							/>
+						{/if}
+					</div>
+					<Input
+						aria-label="Dirección de entrega, segunda línea"
+						placeholder="Ej. Salón Social Torre Verde, piso 2 (opcional)"
+						bind:value={delivery.address2}
+					/>
+				</div>
+			</Field>
+		</section>
+
 		<section class="section">
 			<h2 class="section-title">Información del evento</h2>
 			<div class="field-row">
@@ -602,24 +649,69 @@
 		</section>
 
 		<section class="section">
-			<h2 class="section-title">Despacho</h2>
+			<h2 class="section-title">Entrega y recogida</h2>
+			<div class="field-row">
+				<Field
+					label="↑ Entrega"
+					id="delivery-date"
+					error={errorOf('delivery_date')}
+					hint={original ? `El día siguiente a la recogida del pedido #${original.id}.` : ''}
+				>
+					<Input
+						id="delivery-date"
+						type="date"
+						disabled={null !== original || locks.delivery}
+						aria-invalid={undefined !== errorOf('delivery_date')}
+						bind:value={deliveryDate}
+						oninput={() => (isDeliveryDateTyped = true)}
+					/>
+				</Field>
+				<Field label="↓ Recogida" id="pickup-date" error={errorOf('pickup_date')}>
+					<Input
+						id="pickup-date"
+						type="date"
+						disabled={locks.pickup}
+						aria-invalid={undefined !== errorOf('pickup_date')}
+						bind:value={pickupDate}
+						oninput={() => (isPickupDateTyped = true)}
+					/>
+				</Field>
+			</div>
+			{#if schedule || eventDateWarnings.length || seasonWarnings.length}
+				<div class="warnings">
+					{#each schedule?.warnings.holidays ?? [] as holiday (holiday.trip)}
+						<Notice tone="warning">
+							⚠ La {tripLabel(holiday.trip)}, {formatShortDay(holiday.date)}, es festivo ({holiday.label}).
+							Puedes continuar igual.
+						</Notice>
+					{/each}
+					{#each eventDateWarnings as warning (warning)}
+						<Notice tone="warning">⚠ {warning}. Puedes continuar igual.</Notice>
+					{/each}
+					{#each seasonWarnings as warning (warning)}
+						<Notice tone="warning">{warning}</Notice>
+					{/each}
+				</div>
+			{/if}
+		</section>
+
+		<OrderLines
+			bind:lines={draft.lines}
+			products={options.products}
+			{availability}
+			{rangeLabel}
+			datesHint="Escribe las fechas para ver la disponibilidad"
+			rentalDays={rentalDayCount}
+			lineTotals={totals.lineTotals}
+			{errorOf}
+			{original}
+			{isFrozen}
+		/>
+
+		<section class="section">
+			<h2 class="section-title">Transporte</h2>
 			<div class="trips">
 				<div class="trip">
-					<Field
-						label="↑ Entrega"
-						id="delivery-date"
-						error={errorOf('delivery_date')}
-						hint={original ? `El día siguiente a la recogida del pedido #${original.id}.` : ''}
-					>
-						<Input
-							id="delivery-date"
-							type="date"
-							disabled={null !== original || locks.delivery}
-							aria-invalid={undefined !== errorOf('delivery_date')}
-							bind:value={deliveryDate}
-							oninput={() => (isDeliveryDateTyped = true)}
-						/>
-					</Field>
 					{@render tripTime('delivery')}
 					<Field label="Método de entrega" id="delivery-method">
 						<Select
@@ -635,52 +727,8 @@
 					{#if 'EXTERNAL_CARRIER' === deliveryMethod}
 						{@render carrierPicker('delivery-carrier', 'Transportador de la entrega', delivery)}
 					{/if}
-					<Field
-						label="Dirección de entrega"
-						id="delivery-address"
-						error={errorOf('delivery_attributes.address_1')}
-						hint={'CLIENT_PICKUP' === deliveryMethod
-							? 'La de la empresa, porque recoge el cliente. Puedes cambiarla.'
-							: draft.addressNote || '\u00a0'}
-					>
-						<div class="address" oninput={() => (draft.addressNote = '')}>
-							<div class="address__line">
-								<Input
-									id="delivery-address"
-									placeholder="Ej. Cra 43A #18-95, El Poblado"
-									aria-invalid={undefined !== errorOf('delivery_attributes.address_1')}
-									bind:value={delivery.address1}
-								/>
-								{#if delivery.address1.trim()}
-									<IconButton
-										icon="pin"
-										size="lg"
-										label="Abrir en Google Maps"
-										href={mapsHref(delivery.address1)}
-										target="_blank"
-										rel="noopener"
-									/>
-								{/if}
-							</div>
-							<Input
-								aria-label="Dirección de entrega, segunda línea"
-								placeholder="Ej. Salón Social Torre Verde, piso 2 (opcional)"
-								bind:value={delivery.address2}
-							/>
-						</div>
-					</Field>
 				</div>
 				<div class="trip">
-					<Field label="↓ Recogida" id="pickup-date" error={errorOf('pickup_date')}>
-						<Input
-							id="pickup-date"
-							type="date"
-							disabled={locks.pickup}
-							aria-invalid={undefined !== errorOf('pickup_date')}
-							bind:value={pickupDate}
-							oninput={() => (isPickupDateTyped = true)}
-						/>
-					</Field>
 					{@render tripTime('pickup')}
 					<Field label="Método de retorno" id="return-method">
 						<Select id="return-method" bind:value={returnMethod} onchange={changeReturnMethod}>
@@ -719,36 +767,7 @@
 				</div>
 			</div>
 
-			{#if schedule || eventDateWarnings.length || seasonWarnings.length}
-				<div class="warnings">
-					{#each schedule?.warnings.holidays ?? [] as holiday (holiday.trip)}
-						<Notice tone="warning">
-							⚠ La {tripLabel(holiday.trip)}, {formatShortDay(holiday.date)}, es festivo ({holiday.label}).
-							Puedes continuar igual.
-						</Notice>
-					{/each}
-					{#each eventDateWarnings as warning (warning)}
-						<Notice tone="warning">⚠ {warning}. Puedes continuar igual.</Notice>
-					{/each}
-					{#each seasonWarnings as warning (warning)}
-						<Notice tone="warning">{warning}</Notice>
-					{/each}
-				</div>
-			{/if}
 		</section>
-
-		<OrderLines
-			bind:lines={draft.lines}
-			products={options.products}
-			{availability}
-			{rangeLabel}
-			datesHint="Escribe las fechas para ver la disponibilidad"
-			rentalDays={rentalDayCount}
-			lineTotals={totals.lineTotals}
-			{errorOf}
-			{original}
-			{isFrozen}
-		/>
 
 		<section class="section">
 			<h2 class="section-title">
@@ -842,11 +861,14 @@
 			</div>
 		{/if}
 
+		<div class={['order__dock', isDocked && 'order__dock--on']}>
+		<p class="order__dock-total">Total <b>{formatPesos(totals.orderTotal)}</b></p>
 		<div class="screen__action">
 			<Button href={cancelHref} variant="secondary">Cancelar</Button>
 			<Button type="submit" disabled={isSaving || isSeasonRefused}>
 				{original ? 'Guardar extensión' : 'Guardar pedido'}
 			</Button>
+		</div>
 		</div>
 	</div>
 </form>
@@ -897,6 +919,7 @@
 {/snippet}
 
 <UnsavedChangesGuard form={FORM_ID} />
+<PrototypeSwitcher variants={PROTO_VARIANTS} />
 
 {#if form?.shortages}
 	{@const shortages = form.shortages}
@@ -1051,7 +1074,76 @@
 		}
 	}
 
-	@container (width >= 1280px) {
+	.order__dock-total {
+		display: none;
+	}
+
+	.order:has(.order__dock--on) .order__side {
+		display: contents;
+	}
+
+	.order__dock--on {
+		position: sticky;
+		bottom: 89px;
+		z-index: 5;
+		padding: var(--space-5) var(--screen-pad-x);
+		margin-inline: calc(-1 * var(--screen-pad-x));
+		background: var(--surface-card);
+		border-top: var(--border-w-hair) solid var(--border-default);
+		box-shadow: 0 -6px 16px rgb(0 0 0 / 6%);
+	}
+
+	.order__dock--on {
+		display: flex;
+		gap: var(--space-6);
+		align-items: center;
+	}
+
+	.order__dock--on .order__dock-total {
+		display: flex;
+		flex-direction: column;
+		flex: none;
+		margin: 0;
+		font-size: var(--text-sm);
+		color: var(--text-secondary);
+	}
+
+	.order__dock--on .order__dock-total b {
+		font-size: var(--text-lg);
+		color: var(--text-body);
+	}
+
+	.order__dock--on .screen__action {
+		flex: 1;
+	}
+
+	.order__dock--on .screen__action > :global(.btn--secondary) {
+		display: none;
+	}
+
+	@container (width >= 1024px) {
+		.order__dock--on {
+			display: block;
+			position: static;
+			padding: 0;
+			margin: 0;
+			background: none;
+			border: 0;
+			box-shadow: none;
+		}
+
+		.order__dock--on .order__dock-total {
+			display: none;
+		}
+
+		.order__dock--on .screen__action > :global(.btn--secondary) {
+			display: inline-flex;
+		}
+
+		.order:has(.order__dock--on) .order__side {
+			display: flex;
+		}
+
 		.order {
 			display: grid;
 			grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);

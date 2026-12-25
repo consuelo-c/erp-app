@@ -10,6 +10,7 @@
 	import FormBanner from '#lib/components/FormBanner.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import NextStep from '#lib/components/NextStep.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import { formatLongDay, getInstantDate } from '#lib/datetime.ts';
@@ -63,6 +64,18 @@
 		copyTimer = setTimeout(() => (copyNotice = null), 3000);
 	}
 
+	const convertStep = $derived(
+		allowedAction(
+			{
+				label: 'Convertir en pedido',
+				icon: 'file-check',
+				group: 'edit',
+				href: `${resolve('/(app)/pedidos/nuevo')}?cotizacion=${id}`
+			},
+			quote.allows.convert
+		)
+	);
+
 	const menuActions: (MenuAction | false)[] = $derived([
 		{
 			label: 'Imprimir',
@@ -101,15 +114,6 @@
 			group: 'edit',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?desde=${id}`
 		},
-		allowedAction(
-			{
-				label: 'Convertir en pedido',
-				icon: 'file-check',
-				group: 'edit',
-				href: `${resolve('/(app)/pedidos/nuevo')}?cotizacion=${id}`
-			},
-			quote.allows.convert
-		),
 		null === quote.allows.cancel && {
 			label: 'Cancelar cotización',
 			icon: 'ban',
@@ -165,7 +169,9 @@
 		</div>
 	{/if}
 
-	<h2 class="section-title client">{quote.client.name}</h2>
+	<div class="od">
+	<div class="od__main">
+	<h2 class="section-title client-name">{quote.client.name}</h2>
 	<div class="reach">
 		<ReachLines phone={quote.client.phone} whatsapp={quote.client.whatsapp} />
 	</div>
@@ -229,6 +235,8 @@
 		{/each}
 	</ul>
 
+	</div>
+	<aside class="od__side">
 	<h2 class="section-title">Totales</h2>
 	<ul class="detail-list">
 		<li class="detail-list__row--plain">
@@ -248,12 +256,19 @@
 		</li>
 	</ul>
 
+	<div class="od__notes">
 	<NoteThread
 		notes={quote.notes}
 		bind:isAddOpen={isAddNoteOpen}
 		addMessage={form?.addNoteMessage}
 		changeMessage={form?.changeNoteMessage}
 	/>
+	</div>
+	{#if convertStep && !convertStep.disabled}
+		<div class="od__step"><NextStep primary={convertStep} /></div>
+	{/if}
+	</aside>
+	</div>
 
 	{#if copyNotice}
 		<p class="copy-notice" role="status">{copyNotice}</p>
@@ -293,7 +308,7 @@
 		margin-bottom: var(--space-8);
 	}
 
-	.client {
+	.client-name {
 		margin-bottom: var(--space-2);
 	}
 

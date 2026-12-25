@@ -42,6 +42,8 @@ export type DispatchRow = TripFields & {
 	modifiedAfterStaging: boolean;
 	hasNotes: boolean;
 	clientName: string;
+	clientPhone: string | null;
+	clientWhatsapp: string | null;
 	date: string;
 	isLate: boolean;
 	extensionIds: number[];
@@ -82,13 +84,16 @@ function toTripFields(trip: DeliveryAttributes | PickupAttributes): TripFields {
 
 function toDispatchRow(row: Row, date: string, figures: MoneyFigures): DispatchRow {
 	const money = buildMoneyStatement(figures);
+	const client = clientAttributesSchema.parse(JSON.parse(row.client_attributes));
 	const order = {
 		id: row.id,
 		status: row.status,
 		hasIncident: 1 === row.has_incident,
 		modifiedAfterStaging: 1 === row.modified_after_staging,
 		hasNotes: 1 === row.has_notes,
-		clientName: clientAttributesSchema.parse(JSON.parse(row.client_attributes)).name,
+		clientName: client.name,
+		clientPhone: client.phone,
+		clientWhatsapp: client.whatsapp,
 		date: row.date,
 		isLate: row.date < date,
 		extensionIds: z.array(z.number()).parse(JSON.parse(row.extension_ids)),

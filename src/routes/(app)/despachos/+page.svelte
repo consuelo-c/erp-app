@@ -32,6 +32,11 @@
 	import type { DispatchRow } from '#lib/server/services/dispatch.ts';
 	import { formatNameAndReach } from '#lib/whatsapp.ts';
 	import type { PageProps } from './$types';
+	import { page } from '$app/state';
+	import PrototypeSwitcher from '#lib/components/PrototypeSwitcher.svelte';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import { whatsappUsernameHref } from '#lib/whatsapp.ts';
 
 	let { data }: PageProps = $props();
 
@@ -47,8 +52,63 @@
 	const MOVER_ICONS = { COMPANY: 'home', CARRIER: 'truck', CLIENT: 'users' } as const;
 
 	let filters = $state<DispatchFilters>(loadDispatchFilters());
-	const rows = $derived(filterDispatchRows(day.rows, filters));
-	const isFiltered = $derived(!isEveryTileTicked(filters));
+
+	const PROTO_VARIANTS = [
+		{ key: '0', name: 'Hoy: 5 casillas' },
+		{ key: 'A', name: 'Chips, ninguno marcado' },
+		{ key: 'B', name: 'Dos menús' },
+		{ key: 'C', name: 'Un chip «Filtrar»' }
+	];
+	const variant = $derived(page.url.searchParams.get('variant') ?? 'A');
+
+	let chipDirections = $state<DirectionFilter[]>([]);
+	let chipMovers = $state<MoverFilter[]>([]);
+	let menuDirection = $state<DirectionFilter | ''>('');
+	let menuMover = $state<MoverFilter | ''>('');
+	let isPanelOpen = $state(false);
+
+	function orAll<Tile>(picked: Tile[], all: readonly Tile[]): Tile[] {
+		return 0 === picked.length ? [...all] : picked;
+	}
+
+	const prototypeFilters = $derived.by((): DispatchFilters => {
+		if ('0' === variant) {
+			return filters;
+		}
+		if ('A' === variant) {
+			return {
+				directions: orAll(chipDirections, DIRECTION_FILTERS),
+				movers: orAll(chipMovers, MOVER_FILTERS)
+			};
+		}
+		return {
+			directions: orAll(menuDirection ? [menuDirection] : [], DIRECTION_FILTERS),
+			movers: orAll(menuMover ? [menuMover] : [], MOVER_FILTERS)
+		};
+	});
+	const activeCount = $derived(('' === menuDirection ? 0 : 1) + ('' === menuMover ? 0 : 1));
+
+	function clearPrototypeFilters() {
+		chipDirections = [];
+		chipMovers = [];
+		menuDirection = '';
+		menuMover = '';
+		remember(ALL_DISPATCH_FILTERS);
+	}
+
+	function phoneHref(phone: string): string {
+		return `tel:+${phone}`;
+	}
+
+	function whatsappHref(row: DispatchRow): string | null {
+		if (row.clientWhatsapp) {
+			return whatsappUsernameHref(row.clientWhatsapp);
+		}
+		return row.clientPhone ? `https://wa.me/${row.clientPhone}` : null;
+	}
+
+	const rows = $derived(filterDispatchRows(day.rows, prototypeFilters));
+	const isFiltered = $derived(!isEveryTileTicked(prototypeFilters));
 
 	function remember(chosen: DispatchFilters) {
 		filters = chosen;
@@ -146,6 +206,7 @@
 		</form>
 	</div>
 
+	{#if '0' === variant}
 	<div class="filters">
 		<div class="filters__group filters__group--direction" role="group" aria-label="Dirección">
 			{#each DIRECTION_FILTERS as direction (direction)}
@@ -170,11 +231,108 @@
 			{/each}
 		</div>
 	</div>
+	{:else if 'A' === variant}
+		<div class="chip-row proto-chips" role="group" aria-label="Filtrar despachos">
+			{#each DIRECTION_FILTERS as direction (direction)}
+				<label class="proto-chip">
+					<input type="checkbox" bind:group={chipDirections} value={direction} />
+					{DIRECTION_FILTER_ARROWS[direction]} {DIRECTION_FILTER_LABELS[direction]}
+				</label>
+			{/each}
+			<span class="proto-chips__divider" aria-hidden="true"></span>
+			{#each MOVER_FILTERS as mover (mover)}
+				<label class="proto-chip">
+					<input type="checkbox" bind:group={chipMovers} value={mover} />
+					<Icon name={MOVER_ICONS[mover]} />
+					{MOVER_FILTER_LABELS[mover]}
+				</label>
+			{/each}
+		</div>
+	{:else if 'B' === variant}
+		<div class="proto-menus">
+			<span class="meta">Dirección</span>
+			<span class="meta">Quién transporta</span>
+			<Select aria-label="Dirección" bind:value={menuDirection}>
+				<option value="">Todo</option>
+				{#each DIRECTION_FILTERS as direction (direction)}
+					<option value={direction}>{DIRECTION_FILTER_LABELS[direction]}</option>
+				{/each}
+			</Select>
+			<Select aria-label="Quién transporta" bind:value={menuMover}>
+				<option value="">Todos</option>
+				{#each MOVER_FILTERS as mover (mover)}
+					<option value={mover}>{MOVER_FILTER_LABELS[mover]}</option>
+				{/each}
+			</Select>
+		</div>
+	{:else}
+		<div class="proto-filter">
+			<div class="chip-row">
+				<button
+					type="button"
+					class={['proto-chip', 'proto-chip--button', 0 < activeCount && 'proto-chip--on']}
+					aria-expanded={isPanelOpen}
+					onclick={() => (isPanelOpen = !isPanelOpen)}
+				>
+					Filtrar{0 < activeCount ? ` · ${activeCount}` : ''}
+					<span aria-hidden="true">{isPanelOpen ? '▴' : '▾'}</span>
+				</button>
+				{#if menuDirection}
+					<button type="button" class="proto-chip proto-chip--on" onclick={() => (menuDirection = '')}>
+						{DIRECTION_FILTER_LABELS[menuDirection]} <span aria-hidden="true">×</span>
+					</button>
+				{/if}
+				{#if menuMover}
+					<button type="button" class="proto-chip proto-chip--on" onclick={() => (menuMover = '')}>
+						{MOVER_FILTER_LABELS[menuMover]} <span aria-hidden="true">×</span>
+					</button>
+				{/if}
+			</div>
+			{#if isPanelOpen}
+				<div class="proto-panel">
+					<fieldset class="proto-panel__group">
+						<legend>Dirección</legend>
+						<div class="proto-seg">
+							<label class="proto-seg__item">
+								<input type="radio" bind:group={menuDirection} value="" />Todas
+							</label>
+							{#each DIRECTION_FILTERS as direction (direction)}
+								<label class="proto-seg__item">
+									<input type="radio" bind:group={menuDirection} value={direction} />
+									{DIRECTION_FILTER_LABELS[direction]}
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+					<fieldset class="proto-panel__group">
+						<legend>Quién transporta</legend>
+						<div class="proto-seg">
+							<label class="proto-seg__item">
+								<input type="radio" bind:group={menuMover} value="" />Todos
+							</label>
+							{#each MOVER_FILTERS as mover (mover)}
+								<label class="proto-seg__item">
+									<input type="radio" bind:group={menuMover} value={mover} />
+									{MOVER_FILTER_LABELS[mover]}
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+					<button type="button" class="link proto-panel__done" onclick={() => (isPanelOpen = false)}>
+						Listo
+					</button>
+				</div>
+			{/if}
+		</div>
+	{/if}
 	{#if isFiltered}
 		<p class="count">Mostrando {rows.length} de {day.rows.length} despachos</p>
 	{/if}
 
+	<div class="proto-grid">
 	{#each rows as row (`${row.direction}-${row.id}`)}
+		{@const whatsapp = whatsappHref(row)}
+		<div class="proto-trip">
 		<Card href={rowHref(row)} modified={row.modifiedAfterStaging}>
 			{#snippet head()}
 				<b class="row__id">#{row.id}</b>
@@ -210,7 +368,19 @@
 			{#each row.extensionIds as extensionId (extensionId)}
 				<p class="row__extension">Sigue en el pedido #{extensionId}</p>
 			{/each}
+			{#if row.clientPhone || whatsapp}<div class="proto-trip__spacer"></div>{/if}
 		</Card>
+		{#if row.clientPhone || whatsapp}
+			<div class="proto-trip__reach">
+				{#if row.clientPhone}
+					<IconButton icon="phone" label="Llamar a {row.clientName}" href={phoneHref(row.clientPhone)} />
+				{/if}
+				{#if whatsapp}
+					<IconButton icon="whatsapp" label="WhatsApp a {row.clientName}" href={whatsapp} target="_blank" rel="noopener" />
+				{/if}
+			</div>
+		{/if}
+		</div>
 	{:else}
 		<p class="empty">
 			{#if 0 === day.rows.length}
@@ -220,13 +390,15 @@
 				<br /><button
 					type="button"
 					class="empty__reset"
-					onclick={() => remember(ALL_DISPATCH_FILTERS)}
+					onclick={clearPrototypeFilters}
 				>
 					Mostrar todos
 				</button>
 			{/if}
 		</p>
 	{/each}
+	</div>
+	<PrototypeSwitcher variants={PROTO_VARIANTS} />
 </Screen>
 
 {#snippet dayArrow(glyph: string, label: string, date: string)}
@@ -244,6 +416,174 @@
 {/snippet}
 
 <style>
+	/* PROTOTYPE (#1231) */
+	.proto-chips {
+		flex-wrap: wrap;
+		align-items: center;
+		padding-bottom: var(--space-2);
+		margin-bottom: var(--space-7);
+	}
+
+	.proto-chips__divider {
+		flex: none;
+		width: 1px;
+		height: 28px;
+		background: var(--border-default);
+	}
+
+	.proto-chip {
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		flex: none;
+		gap: var(--space-2);
+		align-items: center;
+		min-height: 48px;
+		padding: 0 var(--space-6);
+		font: 500 var(--text-base) / 1.2 var(--font-sans);
+		color: var(--text-body);
+		white-space: nowrap;
+		cursor: pointer;
+		background: var(--control-bg);
+		border: var(--border-w) solid var(--control-border);
+		border-radius: var(--radius-input);
+	}
+
+	.proto-chip input {
+		position: absolute;
+		pointer-events: none;
+		opacity: 0;
+	}
+
+	.proto-chip:has(input:checked)::before {
+		content: '✓';
+	}
+
+	.proto-chip:has(input:checked),
+	.proto-chip--on {
+		font-weight: var(--weight-semibold);
+		color: var(--selected-fg);
+		background: var(--selected-bg);
+		border-color: var(--selected-border);
+	}
+
+	.proto-chip :global(svg) {
+		width: 18px;
+		height: 18px;
+	}
+
+	.proto-menus {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: var(--space-1) var(--space-4);
+		max-width: 520px;
+		margin-bottom: var(--space-7);
+	}
+
+	.proto-filter {
+		position: relative;
+		margin-bottom: var(--space-7);
+	}
+
+	.proto-panel {
+		position: absolute;
+		top: calc(100% + var(--space-2));
+		left: 0;
+		z-index: 10;
+		box-sizing: border-box;
+		display: grid;
+		gap: var(--space-6);
+		width: min(100%, 420px);
+		padding: var(--space-7);
+		background: var(--surface-card);
+		border: var(--border-w) solid var(--border-default);
+		border-radius: var(--radius-card);
+		box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+	}
+
+	.proto-panel__group {
+		padding: 0;
+		margin: 0;
+		border: 0;
+	}
+
+	.proto-panel__group legend {
+		margin-bottom: var(--space-3);
+		font-size: var(--text-sm);
+		font-weight: var(--weight-semibold);
+	}
+
+	.proto-seg {
+		display: grid;
+		grid-auto-columns: 1fr;
+		grid-auto-flow: column;
+		border: var(--border-w) solid var(--control-border);
+		border-radius: var(--radius-input);
+	}
+
+	.proto-seg__item {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 48px;
+		font-size: var(--text-sm);
+		cursor: pointer;
+		background: var(--control-bg);
+	}
+
+	.proto-seg__item + .proto-seg__item {
+		border-left: var(--border-w) solid var(--control-border);
+	}
+
+	.proto-seg__item input {
+		position: absolute;
+		opacity: 0;
+	}
+
+	.proto-seg__item:has(input:checked) {
+		font-weight: var(--weight-semibold);
+		color: var(--selected-fg);
+		background: var(--selected-bg);
+	}
+
+	.proto-panel__done {
+		justify-self: end;
+		min-height: var(--tap-min);
+		font: inherit;
+		background: none;
+		border: 0;
+	}
+
+	.proto-trip {
+		position: relative;
+	}
+
+	.proto-trip__spacer {
+		height: 44px;
+	}
+
+	.proto-trip__reach {
+		position: absolute;
+		right: var(--space-6);
+		bottom: calc(var(--space-5) + var(--space-5));
+		display: flex;
+		gap: var(--space-3);
+	}
+
+	@container (width >= 1024px) {
+		.proto-grid {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 0 var(--space-6);
+			align-items: start;
+		}
+
+		.proto-grid > .empty {
+			grid-column: 1 / -1;
+		}
+	}
+
 	p {
 		margin: 0;
 	}

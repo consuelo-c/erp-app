@@ -188,14 +188,6 @@
 	</div>
 {/if}
 
-{#if pedidos}
-	{#each order.shortages as shortage (shortage.productId)}
-		<div class="lead-notice">
-			<Notice tone="warning">Faltan {shortage.short} {shortage.name} para estas fechas</Notice>
-		</div>
-	{/each}
-{/if}
-
 {#if order.parentOrderId}
 	<div class="lead-notice">
 		<Notice tone="info">
@@ -226,11 +218,25 @@
 
 {@render trailingNotices?.()}
 
-<h2 class="section-title client">{order.client.name}</h2>
+<div class={['od', isProductsLast && 'od--products-last']}>
+<div class="od__main">
+<h2 class="section-title client-name">{order.client.name}</h2>
 <div class="reach">
 	<ReachLines phone={order.client.phone} whatsapp={order.client.whatsapp} />
 </div>
 <div class="delivery-address">{@render address(delivery.address_1, delivery.address_2)}</div>
+
+{#if pedidos && order.shortages.length}
+	{@const missing = order.shortages.reduce((sum, shortage) => sum + shortage.short, 0)}
+	<details class="shortages">
+		<summary>▸ Faltan {missing} {1 === missing ? 'producto' : 'productos'} para estas fechas</summary>
+		<ul>
+			{#each order.shortages as shortage (shortage.productId)}
+				<li>Faltan {shortage.short} {shortage.name}</li>
+			{/each}
+		</ul>
+	</details>
+{/if}
 
 {#if order.extensions.length}
 	<h2 class="section-title">Extensiones</h2>
@@ -293,10 +299,26 @@
 	</li>
 </ul>
 
-{#if !isProductsLast}
-	{@render products()}
-{/if}
+<div class="od__products">{@render products()}</div>
 
+{#if incidents?.length}
+	<h2 class="section-title" id="novedades">Novedades ({incidents.length})</h2>
+	{#if incidentCards.showMoney}
+		<p class="meta incidents__money">
+			{incidentMoney.map((row) => `${row.label} ${formatBalance(row.amount ?? 0)}`).join(' · ')}
+		</p>
+	{/if}
+	<IncidentCards
+		{incidents}
+		volver={incidentCards.volver}
+		reportHref={incidentCards.reportHref}
+		buttonSize={incidentCards.buttonSize}
+		{partyHint}
+	/>
+{/if}
+</div>
+
+<aside class="od__side">
 <h2 class="section-title">Totales</h2>
 <ul class="detail-list">
 	<li class="detail-list__row--plain">
@@ -319,21 +341,13 @@
 		depositToReturn: order.money.depositToReturn
 	}}
 />
-
-{#if incidents?.length}
-	<h2 class="section-title" id="novedades">Novedades ({incidents.length})</h2>
-	{#if incidentCards.showMoney}
-		<p class="meta incidents__money">
-			{incidentMoney.map((row) => `${row.label} ${formatBalance(row.amount ?? 0)}`).join(' · ')}
-		</p>
-	{/if}
-	<IncidentCards
-		{incidents}
-		volver={incidentCards.volver}
-		reportHref={incidentCards.reportHref}
-		buttonSize={incidentCards.buttonSize}
-		{partyHint}
-	/>
+{#if 0 < order.money.toCollect}
+	{@const depositDue = order.money.concepts.SECURITY_DEPOSIT.pending}
+	<p class="meta collect-breakdown">
+		Saldo {formatBalance(
+			order.money.toCollect - depositDue
+		)} + depósito {formatBalance(depositDue)}
+	</p>
 {/if}
 
 {#if pedidos}
@@ -343,6 +357,7 @@
 	</div>
 {/if}
 
+<div class="od__notes">
 <NoteThread
 	notes={order.notes}
 	bind:isAddOpen={isAddNoteOpen}
@@ -350,14 +365,38 @@
 	changeMessage={changeNoteMessage}
 	{isOffline}
 />
+</div>
 
-{#if isProductsLast}
-	{@render products()}
-{/if}
-
-{@render nextStep?.()}
+<div class="od__step">{@render nextStep?.()}</div>
+</aside>
+</div>
 
 <style>
+	.shortages {
+		margin: 0 0 var(--space-8);
+		padding: var(--space-5) var(--space-7);
+		color: var(--warning-fg);
+		background: var(--warning-bg);
+		border-radius: var(--radius-md);
+	}
+
+	.shortages summary {
+		min-height: var(--tap-min);
+		display: flex;
+		align-items: center;
+		font-weight: var(--weight-semibold);
+		cursor: pointer;
+	}
+
+	.shortages ul {
+		margin: var(--space-3) 0 0;
+		padding-left: var(--space-8);
+	}
+
+	.collect-breakdown {
+		margin-top: var(--space-3);
+	}
+
 	p {
 		margin: 0;
 	}
@@ -375,7 +414,7 @@
 		border-radius: var(--radius-sm);
 	}
 
-	.client {
+	.client-name {
 		margin-bottom: var(--space-2);
 	}
 

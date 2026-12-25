@@ -26,6 +26,15 @@
 		return null === data.openOrderIds || data.openOrderIds.includes(orderId);
 	}
 
+	let view = $state<'days' | 'totals'>('days');
+
+	function ordersOf(day: (typeof days)[number]): ProductToReadyOrder[] {
+		const all = day.products.flatMap((product) => product.orders);
+		return all.filter(
+			(order, index) => index === all.findIndex((other) => other.orderId === order.orderId)
+		);
+	}
+
 	function clientAndTime(order: ProductToReadyOrder): string {
 		const time =
 			null === order.time
@@ -60,8 +69,16 @@
 	{:else if 0 === totals.length}
 		<p class="meta none">Ningún producto coincide con la búsqueda.</p>
 	{:else}
-		<section>
-			<h2 class="heading">Totales</h2>
+		<div class="tabs" role="tablist" aria-label="Vista">
+			<button type="button" role="tab" class="tabs__tab" aria-selected={'days' === view} onclick={() => (view = 'days')}>
+				Por día
+			</button>
+			<button type="button" role="tab" class="tabs__tab" aria-selected={'totals' === view} onclick={() => (view = 'totals')}>
+				Totales
+			</button>
+		</div>
+
+		{#if 'totals' === view}
 			<ul class="totals">
 				{#each totals as product (product.key)}
 					<li>
@@ -70,35 +87,39 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
-
-		{#each days as day (day.date)}
-			<section>
-				<h2 class="heading">{formatShortDay(day.date)}</h2>
-				{#each day.products as product (product.key)}
-					<div class="product">
-						<p class="product__row">
-							<span class="product__name">{product.name}</span>
-							<span class="product__qty">{product.qty}</span>
-						</p>
-						<ul class="orders">
-							{#each product.orders as order (order.orderId)}
-								{@const label = `Pedido ${order.orderId}`}
-								<li>
-									<span>
-										{#if canOpen(order.orderId)}
-											<a href={resolve('/(app)/despachos/[id]', { id: String(order.orderId) })}>
-												{label}
-											</a>{:else}{label}{/if}{clientAndTime(order)}
-									</span>
-									<span class="orders__qty">{order.qty}</span>
-								</li>
-							{/each}
-						</ul>
-					</div>
-				{/each}
-			</section>
-		{/each}
+		{:else}
+			{#each days as day, index (day.date)}
+				{@const orders = ordersOf(day)}
+				<details class="day" open={0 === index}>
+					<summary class="day__summary">
+						<span>{formatShortDay(day.date)}</span>
+						<span class="meta">{orders.length} {1 === orders.length ? 'pedido' : 'pedidos'}</span>
+					</summary>
+					<ul class="totals">
+						{#each day.products as product (product.key)}
+							<li>
+								<span>{product.name}</span>
+								<span class="totals__qty">{product.qty}</span>
+							</li>
+						{/each}
+					</ul>
+					<h3 class="day__orders-title">Pedidos</h3>
+					<ul class="orders">
+						{#each orders as order (order.orderId)}
+							{@const label = `Pedido ${order.orderId}`}
+							<li>
+								<span>
+									{#if canOpen(order.orderId)}
+										<a href={resolve('/(app)/despachos/[id]', { id: String(order.orderId) })}>
+											{label}
+										</a>{:else}{label}{/if}{clientAndTime(order)}
+								</span>
+							</li>
+						{/each}
+					</ul>
+				</details>
+			{/each}
+		{/if}
 	{/if}
 </Screen>
 
@@ -112,6 +133,74 @@
 
 	ul {
 		list-style: none;
+	}
+
+	/* PROTOTYPE (#1231) */
+	.tabs {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		max-width: 360px;
+		margin: var(--space-7) 0 var(--space-6);
+		border: var(--border-w) solid var(--control-border);
+		border-radius: var(--radius-input);
+	}
+
+	.tabs__tab {
+		min-height: 48px;
+		font: inherit;
+		color: var(--text-body);
+		cursor: pointer;
+		background: var(--control-bg);
+		border: 0;
+	}
+
+	.tabs__tab + .tabs__tab {
+		border-left: var(--border-w) solid var(--control-border);
+	}
+
+	.tabs__tab[aria-selected='true'] {
+		font-weight: var(--weight-semibold);
+		color: var(--selected-fg);
+		background: var(--selected-bg);
+	}
+
+	.day {
+		border-bottom: var(--border-w-hair) solid var(--border-default);
+	}
+
+	.day__summary {
+		display: flex;
+		gap: var(--space-4);
+		align-items: baseline;
+		min-height: 48px;
+		padding: var(--space-5) 0;
+		font-size: var(--text-md);
+		font-weight: var(--weight-bold);
+		cursor: pointer;
+	}
+
+	.day__summary::before {
+		content: '▸';
+	}
+
+	.day[open] .day__summary::before {
+		content: '▾';
+	}
+
+	.day__orders-title {
+		margin: var(--space-7) 0 0;
+		font-size: var(--text-sm);
+		font-weight: var(--weight-semibold);
+		color: var(--text-secondary);
+	}
+
+	.day .orders {
+		padding: 0 0 var(--space-7);
+	}
+
+	.day .orders li {
+		min-height: var(--tap-min);
+		align-items: center;
 	}
 
 	.offline {
