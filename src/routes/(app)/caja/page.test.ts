@@ -3,7 +3,7 @@ import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
-import { movementStatements, recordMovement } from '#lib/server/services/cash.ts';
+import { movementStatements, recordMovement, recordOffset } from '#lib/server/services/cash.ts';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import * as route from './+page.server';
 import Page from './+page.svelte';
@@ -51,11 +51,13 @@ async function bookOf(
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
-test('the book filters by «Desde», «Hasta», «Nombre o descripción» and «Concepto»', async () => {
+test('the book filters by «Desde», «Hasta», «Nombre o descripción», «Método» and «Concepto»', async () => {
 	const html = await bookOf();
 	const labels = [...html.matchAll(/<label[^>]*>\s*([^<]+?)\s*</g)].map(([, label]) => label);
-	expect(new Set(labels)).toEqual(new Set(['Desde', 'Hasta', 'Nombre o descripción', 'Concepto']));
-	expect(html).not.toMatch(/name="(tipo|metodo|pedido|empleado|minimo|maximo)"/);
+	expect(new Set(labels)).toEqual(
+		new Set(['Desde', 'Hasta', 'Nombre o descripción', 'Método', 'Concepto'])
+	);
+	expect(html).not.toMatch(/name="(tipo|pedido|empleado|minimo|maximo)"/);
 	expect(html).toMatch(/<select[^>]*name="concepto"/);
 	expect(html).toMatch(/<option value=""[^>]*selected[^>]*>\s*Todos\s*<\/option>/);
 });
@@ -70,17 +72,23 @@ test('the name or description narrows the book and its totals', async () => {
 });
 
 test('a filter the screen no longer has narrows nothing and is no error', async () => {
-	const html = await bookOf('?desde=2026-10-01&hasta=2026-10-31&tipo=IN&metodo=TRANSFER');
+	const html = await bookOf('?desde=2026-10-01&hasta=2026-10-31&tipo=IN&empleado=ana');
 	expect(html).toContain('href="/caja/1"');
 	expect(html).toContain('href="/caja/2"');
 });
 
+function conceptSelectOf(html: string): string {
+	return html.match(/<select[^>]*name="concepto"[\s\S]*?<\/select>/)?.[0] ?? '';
+}
+
 function optionsOf(html: string): string[] {
-	return [...html.matchAll(/<option[^>]*>\s*([^<]+?)\s*<\/option>/g)].map(([, label]) => label);
+	return [...conceptSelectOf(html).matchAll(/<option[^>]*>\s*([^<]+?)\s*<\/option>/g)].map(
+		([, label]) => label
+	);
 }
 
 function selectedOf(html: string): string | undefined {
-	return html.match(/<option[^>]*selected[^>]*>\s*([^<]+?)\s*<\/option>/)?.[1];
+	return conceptSelectOf(html).match(/<option[^>]*selected[^>]*>\s*([^<]+?)\s*<\/option>/)?.[1];
 }
 
 test('a single-concept profit-and-loss line opens the book with its concept selected', async () => {
@@ -140,7 +148,7 @@ test('the search is always there, sent with its «Buscar» icon, with no «Limpi
 	expect(searchFormLayout(html)).toEqual({
 		rows: [
 			['Desde', 'Hasta'],
-			['Nombre o descripción', 'Concepto']
+			['Nombre o descripción', 'Método', 'Concepto']
 		],
 		endsWithSubmit: true
 	});
@@ -230,4 +238,68 @@ test('a range of more than 20 movements is paged, its count reading the page', a
 	expect(second).toMatch(/Salidas<\/div>\s*<div class="stat__value[^"]*">\$\s*68\.500/);
 	expect(await bookOf('?desde=2026-10-20&hasta=2026-10-20')).toMatch(/2 movimientos · /);
 	expect(await bookOf('?desde=2026-10-20&hasta=2026-10-20')).not.toContain('página');
+});
+
+test('the method narrows the book and its band, and the meta line names it', async () => {
+	const period = '?desde=2026-10-01&hasta=2026-10-31';
+	const all = await bookOf(period);
+	expect(all).toContain('Todos los métodos');
+	expect(all).toMatch(/<select[^>]*name="metodo"[\s\S]*?Transferencia[\s\S]*?<\/select>/);
+	const html = await bookOf(`${period}&metodo=TRANSFER`);
+	expect(html).not.toContain('href="/caja/1"');
+	expect(html).not.toContain('href="/caja/2"');
+	expect(html).toMatch(/Salidas<\/div>\s*<div class="stat__value[^"]*">\$\s*0</);
+	expect(html).toContain('· Transferencia</p>');
+	expect(html).not.toContain('Todos los métodos');
+	const cash = await bookOf(`${period}&metodo=CASH`);
+	expect(cash).toContain('href="/caja/1"');
+	expect(cash).toMatch(/Salidas<\/div>\s*<div class="stat__value[^"]*">\$\s*48\.500/);
+});
+
+test('the method is remembered with the other filters', async () => {
+	const jar = new Map<string, string>();
+	const remembering = {
+		get: (name: string) => jar.get(name),
+		set: (name: string, value: string) => jar.set(name, value),
+		delete: (name: string) => jar.delete(name)
+	};
+	const eventWith = (search: string) => ({ ...eventFor(search), cookies: remembering });
+	await route.load(eventWith('?desde=2026-10-01&hasta=2026-10-31&metodo=TRANSFER') as never);
+	const thrown = await Promise.resolve()
+		.then(() => route.load(eventWith('') as never))
+		.catch((error: unknown) => error);
+	if (!isRedirect(thrown)) {
+		throw new Error('Caja from the menu should open on the remembered filters');
+	}
+	expect(new URL(thrown.location, 'http://localhost').searchParams.get('metodo')).toBe('TRANSFER');
+});
+
+test('rows are grouped under a day heading, each one a link with its recibo, method and who recorded it', async () => {
+	const html = await bookOf();
+	expect(html).not.toContain('<table');
+	expect(html).toMatch(/<h2[^>]*>\s*Mar 20 oct 2026\s*<\/h2>/);
+	expect(html).toMatch(
+		/<a[^>]*href="\/caja\/2"[^>]*>[\s\S]*?Otro ingreso[\s\S]*?Recibo 0001 · Efectivo · Registró manager[\s\S]*?<\/a>/
+	);
+	expect(html).toMatch(/<a[^>]*href="\/caja\/1"[^>]*>[\s\S]*?Registró manager/);
+});
+
+test('a movimiento contrario reads «Contrario de #N» and the movement it corrects is «Corregido»', async () => {
+	await recordOffset(
+		db,
+		{
+			reverses_id: '1',
+			description: 'Corrige el comprobante',
+			payee: 'Almacén Éxito Laureles',
+			payment_method: 'CASH',
+			movement_date: '2026-10-21',
+			notes: ''
+		},
+		MANAGER
+	);
+	const html = await bookOf();
+	expect(html).toMatch(/<a[^>]*href="\/caja\/3"[^>]*>[\s\S]*?Contrario de #0001/);
+	const corrected = html.match(/<a[^>]*href="\/caja\/1"[\s\S]*?<\/a>/)?.[0] ?? '';
+	expect(corrected).toContain('Corregido');
+	expect(html.match(/Corregido/g)).toHaveLength(1);
 });

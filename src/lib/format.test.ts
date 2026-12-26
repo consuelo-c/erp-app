@@ -3,6 +3,8 @@ import {
 	formatHours,
 	formatIdNumber,
 	formatPesos,
+	formatPesosInput,
+	formatPesosInputAt,
 	formatPesosInWords,
 	formatReceiptNumber,
 	formatSignedPesos,
@@ -55,4 +57,22 @@ test('a search matches when every typed word is in the text, in any order, accen
 	expect(matchesEveryWord('Cristalería', 'cristaleria')).toBe(true);
 	expect(matchesEveryWord('Silla Tiffany dorada', 'silla blanca')).toBe(false);
 	expect(matchesEveryWord('Silla Tiffany dorada', '   ')).toBe(true);
+});
+
+test.each([
+	['', ''],
+	['abc', ''],
+	['1', '$1'],
+	['1200', '$1.200'],
+	['1200000', '$1.200.000'],
+	['$1.200.00', '$120.000'],
+	['0012', '$12']
+])('typing «%s» in a pesos input reads «%s»', (typed, shown) => {
+	expect(formatPesosInput(typed)).toBe(shown);
+});
+
+test('formatting a typed amount keeps the caret after the same digit', () => {
+	expect(formatPesosInputAt('$1.2345', 4)).toEqual({ text: '$12.345', caret: 3 });
+	expect(formatPesosInputAt('$1.2345', 7)).toEqual({ text: '$12.345', caret: 7 });
+	expect(formatPesosInputAt('', 0)).toEqual({ text: '', caret: 0 });
 });

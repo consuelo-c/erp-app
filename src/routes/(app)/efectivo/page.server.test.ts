@@ -17,6 +17,10 @@ import FormPage from './entrega/+page.svelte';
 import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 
 const text = (body: string) => withoutComments(body).replace(/\s+/g, ' ');
+const plain = (body: string) =>
+	text(body)
+		.replace(/<[^>]+>/g, ' ')
+		.replace(/\s+/g, ' ');
 
 const TODAY = '2026-12-07';
 
@@ -125,6 +129,11 @@ async function locationAfterSaving(
 	}
 	throw new Error('The action did not redirect');
 }
+
+test('an entrega above what the giver has still saves, typed with its separators', async () => {
+	await collect(driver, '680.000');
+	expect(await locationAfterSaving('$1.200.000')).toBe('/efectivo');
+});
 
 test('nobody holding anything says so', async () => {
 	expect(await screen()).toContain('Nadie tiene efectivo por entregar.');
@@ -251,23 +260,50 @@ test('a Sales rep saving from her statement goes back to it, the receiver being 
 	expect(await statementBody(seller, seller.employeeId ?? 0)).toContain('$680.000');
 });
 
-test('the list shows Depósitos por devolver once, then each holder with Tiene and their last entrega', async () => {
+test('the list shows each holder with Tiene and their last entrega, then the total and the deposits once', async () => {
 	await collect(driver, '680.000');
 	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	await collect(seller, '50.000');
-	const body = withoutComments(await screen()).replace(/\s+/g, ' ');
+	const body = text(await screen());
 	expect(body.match(/Depósitos por devolver/g)).toHaveLength(1);
+	expect(body).toContain('Depósitos por devolver (de todos los clientes)');
 	expect(body).toContain('$300.000');
 	expect(body).toContain(`href="/efectivo/${driver.employeeId}"`);
 	expect(body).toContain(`href="/efectivo/${seller.employeeId}"`);
 	expect(body).toContain('$980.000');
 	expect(body).toContain('$50.000');
-	expect(body).toMatch(
-		/<th[^>]*>Persona<\/th> ?<th class="num[^"]*">Tiene<\/th> ?<th[^>]*>Última entrega<\/th>/
-	);
-	expect(body).not.toContain('Depósitos de clientes');
+	expect(body).toContain('Tiene');
+	expect(body).toContain('Última entrega: Nunca');
+	expect(body).toContain('Total por entregar');
+	expect(body).toContain('$1.030.000');
+	expect(body).not.toContain('<table');
 	expect(body).toContain('href="/efectivo/entrega"');
+});
+
+test('the total shows only when the list has more than one row; a driver still reads the deposits', async () => {
+	await collect(driver, '680.000');
+	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
+	const alone = text(await screen(driver));
+	expect(alone).not.toContain('Total por entregar');
+	expect(alone).toContain('Depósitos por devolver (de todos los clientes)');
+});
+
+test('«Cuadrar» ends each row for whoever counts cash, linking to that cuadre', async () => {
+	await collect(driver, '680.000');
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	expect(await screen()).toContain(`href="/efectivo/${driver.employeeId}/cuadre"`);
+	expect(await screen(driver)).not.toContain('Cuadrar');
+	expect(await screen(seller)).not.toContain('/cuadre');
+});
+
+test('the entrega form and the statement no longer carry Depósitos por devolver', async () => {
+	await collect(driver, '680.000');
+	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
+	expect(await form(receiver, `?de=${driver.employeeId}`)).not.toContain('Depósitos por devolver');
+	expect(await statementBody(MANAGER, driver.employeeId ?? 0)).not.toContain(
+		'Depósitos por devolver'
+	);
 });
 
 test('saved from /efectivo, the entrega goes back there', async () => {
@@ -296,7 +332,7 @@ test('an unreadable return field falls back to /efectivo', async () => {
 	expect(await locationAfterSaving('200.000', 'https://evil.test')).toBe('/efectivo');
 });
 
-test('Monto opens empty so the receiver counts; Tiene and Depósitos por devolver still show', async () => {
+test('Monto opens empty so the receiver counts; Tiene still shows', async () => {
 	await collect(driver, '680.000');
 	await collect(driver, '300.000', 'SECURITY_DEPOSIT');
 	const body = await form(receiver, `?de=${driver.employeeId}`);
@@ -304,7 +340,6 @@ test('Monto opens empty so the receiver counts; Tiene and Depósitos por devolve
 	expect(body).not.toContain('name="deposits"');
 	const flat = text(body);
 	expect(flat).toContain('<span>Tiene</span><span>$980.000</span>');
-	expect(flat).toContain('<span>Depósitos por devolver</span><span>$300.000</span>');
 });
 
 test('a Sales rep sees Monto empty too', async () => {
@@ -327,26 +362,40 @@ test('the live line says what the giver is left with', async () => {
 
 test('a person who never handed over reads so; their page has no date filter', async () => {
 	await collect(driver, '680.000');
-	const body = text(await statementBody(MANAGER, driver.employeeId ?? 0));
-	expect(body).toContain('Carlos Ospina quedó con $0');
+	const body = plain(await statementBody(MANAGER, driver.employeeId ?? 0));
+	expect(body).toContain('Inicio $0');
 	expect(body).toContain('Carlos Ospina nunca ha entregado efectivo.');
 	expect(body).toContain('+ Pagos de pedidos');
 	expect(body).toContain('= Tiene');
 	expect(body).not.toContain('name="desde"');
-	expect(text(await statementBody(driver, driver.employeeId ?? 0))).toContain('Usted quedó con $0');
+	expect(plain(await statementBody(driver, driver.employeeId ?? 0))).toContain('Inicio $0');
+});
+
+test('a statement opens with Inicio and hides its $0 lines', async () => {
+	await collect(driver, '680.000');
+	const body = plain(await statementBody(MANAGER, driver.employeeId ?? 0));
+	expect(body).toContain('Inicio $0');
+	expect(body).toContain('+ Pagos de pedidos');
+	expect(body).not.toContain('+ Depósitos recibidos');
+	expect(body).not.toContain('− Gastos');
+	expect(body.indexOf('Inicio')).toBeLessThan(body.indexOf('+ Pagos de pedidos'));
 });
 
 test('after an entrega, the page opens on it and names its receiver', async () => {
 	await collect(driver, '680.000');
 	await locationAfterSaving('600.000');
-	const body = text(await statementBody(MANAGER, driver.employeeId ?? 0));
-	expect(body).toContain('Carlos Ospina quedó con $80.000');
+	const body = plain(await statementBody(MANAGER, driver.employeeId ?? 0));
+	expect(body).toContain('Inicio $80.000');
 	expect(body).toContain('después de su última entrega a Gloria Cárdenas');
 });
 
 test("«Ver entregas anteriores» and «Cuadrar» are the drawer's", async () => {
 	const managers = await statementBody(MANAGER, driver.employeeId ?? 0);
-	expect(managers).toContain(`href="/entregas-de-efectivo?persona=${driver.employeeId}"`);
+	const range = `desde=2026-11-08&amp;hasta=${TODAY}`;
+	const back = encodeURIComponent(`/efectivo/${driver.employeeId}`);
+	expect(managers).toContain(
+		`href="/entregas-de-efectivo?persona=${driver.employeeId}&amp;${range}&amp;volver=${back}"`
+	);
 	expect(managers).toContain(`href="/efectivo/${driver.employeeId}/cuadre"`);
 	const drivers = await statementBody(driver, driver.employeeId ?? 0);
 	expect(drivers).not.toContain('Ver entregas anteriores');
@@ -374,8 +423,8 @@ async function saveCount(counted: string, user: Actor = MANAGER) {
 test("a cuadre saves back on the person's page, which then opens on it", async () => {
 	await collect(driver, '680.000');
 	expect(await saveCount('650.000')).toBe(`/efectivo/${driver.employeeId}`);
-	const body = text(await statementBody(MANAGER, driver.employeeId ?? 0));
-	expect(body).toContain('Carlos Ospina quedó con $650.000');
+	const body = plain(await statementBody(MANAGER, driver.employeeId ?? 0));
+	expect(body).toContain('Inicio $650.000');
 	expect(body).toContain('cuadre del');
 	expect(await saveCount('')).toMatchObject({ status: 400 });
 });
@@ -440,4 +489,31 @@ test('the entrega form load brings the giver’s latest cuadre, and none when th
 	expect(Object.values(((await load()) as { latestCuadres: object }).latestCuadres)).toEqual([
 		{ name: 'Carlos Ospina', date: TODAY, sequence: expect.any(Number) }
 	]);
+});
+
+test('the cuadre opens with its lead line, then Tiene, Efectivo contado, Diferencia and Nota', async () => {
+	await collect(driver, '680.000');
+	const body = text(
+		render(CountPage, {
+			props: {
+				data: await loadCount({
+					locals: { user: MANAGER },
+					params: { persona: String(driver.employeeId) }
+				} as never),
+				form: null
+			} as never
+		}).body
+	);
+	const lead = body.indexOf('Cuenta el efectivo de Carlos Ospina y escribe cuánto hay.');
+	const tiene = body.indexOf('<b>$680.000</b>');
+	const counted = body.indexOf('Efectivo contado');
+	const band = body.indexOf('Diferencia');
+	const note = body.indexOf('Nota (opcional)');
+	expect(lead).toBeGreaterThanOrEqual(0);
+	expect(lead).toBeLessThan(tiene);
+	expect(tiene).toBeLessThan(counted);
+	expect(counted).toBeLessThan(band);
+	expect(band).toBeLessThan(note);
+	expect(body).toContain('—');
+	expect(body).not.toContain('¿Registrar la diferencia?');
 });

@@ -355,3 +355,28 @@ test('«Ver origen» carries Caja as volver, and Volver returns to the screen it
 	};
 	expect(await load(refused as never)).toMatchObject({ volver: '/caja' });
 });
+
+test("a movimiento contrario's detail is titled with the movement it corrects", async () => {
+	await recordOffset(
+		db,
+		{
+			reverses_id: '1',
+			description: 'Corrige el comprobante',
+			payee: 'Almacén Éxito Laureles',
+			payment_method: 'CASH',
+			movement_date: '2026-10-21',
+			notes: ''
+		},
+		MANAGER
+	);
+	const offset = await screenOf(null, MANAGER, '2');
+	expect(offset).toContain('Movimiento contrario de #0001');
+	expect(await screenOf()).not.toContain('Movimiento contrario de');
+});
+
+test('the «…» hints that «Editar» changes the description and a movimiento contrario fixes the value', async () => {
+	const hint =
+		'Editar cambia la descripción. Para corregir el valor, registra un movimiento contrario.';
+	expect(await screenOf()).toContain(hint);
+	expect(await screenOf(null, SALES)).not.toContain(hint);
+});

@@ -24,9 +24,10 @@
 
 	interface Props {
 		actions: (MenuAction | false)[];
+		hint?: string;
 	}
 
-	let { actions }: Props = $props();
+	let { actions, hint }: Props = $props();
 
 	const shown = $derived(actions.filter((action) => false !== action));
 	const groups = $derived(
@@ -148,6 +149,7 @@
 					</li>
 				{/each}
 			{/each}
+			{#if hint}<li class="action-menu__hint">{hint}</li>{/if}
 		</ul>
 	</div>
 {/if}
@@ -234,6 +236,13 @@
 		max-width: 260px;
 		font-size: var(--text-sm);
 		white-space: normal;
+	}
+
+	.action-menu__hint {
+		max-width: 260px;
+		padding: var(--space-4) var(--space-6);
+		font-size: var(--text-sm);
+		color: var(--text-secondary);
 	}
 
 	.action-menu__row:hover:not(:disabled) {

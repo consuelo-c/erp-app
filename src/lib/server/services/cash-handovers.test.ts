@@ -140,7 +140,6 @@ test("Depósitos por devolver: every order's cash deposit not yet given back, le
 		bank_account: 'Bancolombia 123'
 	});
 	await collect(driver, returned, { concept: 'DEPOSIT_REFUND', amount: '300.000' });
-	expect((await statementOf(driver))?.depositsToReturn).toBe(500000);
 	expect((await listHoldingPeople(db, MANAGER)).depositsToReturn).toBe(500000);
 });
 
@@ -452,7 +451,7 @@ test('the drawer, or a Sales rep receiving their own, records an entrega; the dr
 	});
 });
 
-test('refused: an entrega of $0, a driver receiving, giving to oneself, more than Tiene', async () => {
+test('refused: an entrega of $0, a driver receiving, giving to oneself, an entrega over Tiene saves', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'] });
 	const otherDriver = await fixture.employee({ roles: ['DRIVER'] });
 	await collect(driver, await onTheRoad());
@@ -482,10 +481,6 @@ test('refused: an entrega of $0, a driver receiving, giving to oneself, more tha
 		await recordHandover(db, handover({ employee_id: String(seller.employeeId) }), seller)
 	).toMatchObject({ ok: false, message: 'Quien recibe no puede ser quien entregó' });
 	expect(await recordHandover(db, handover({ amount: '980.001' }), MANAGER)).toMatchObject({
-		ok: false,
-		errors: { amount: 'Supera lo que tiene: $980.000' }
-	});
-	expect(await recordHandover(db, handover({ amount: '980.000' }), MANAGER)).toMatchObject({
 		ok: true
 	});
 });
@@ -504,8 +499,7 @@ test('«De» lists the drivers and Sales reps holding cash, the receiver aside, 
 			{ employeeId: driver.employeeId, name: 'Carlos Ospina', balance: 300000 }
 		],
 		giver: { employeeId: driver.employeeId, balance: 300000 },
-		receivers: null,
-		depositsToReturn: 300000
+		receivers: null
 	});
 	const managersForm = await getHandoverForm(db, {}, MANAGER);
 	expect(managersForm.givers.map(({ name }) => name)).toEqual([
@@ -724,7 +718,7 @@ test('the summary lists those holding cash now, by name, with their last entrega
 				lastHandoverDate: '2026-11-02'
 			}
 		],
-		allows: { record: null }
+		allows: { record: null, count: null }
 	});
 });
 
@@ -738,7 +732,7 @@ test('a driver or Sales rep reads only their own row on the summary, even at $0;
 	});
 	expect(await listHoldingPeople(db, seller)).toMatchObject({
 		people: [{ employeeId: seller.employeeId, balance: 300000 }],
-		allows: { record: null }
+		allows: { record: null, count: ROLE_REFUSED }
 	});
 	expect(await statusOf(listHoldingPeople(db, warehouse))).toBe(403);
 });
@@ -767,7 +761,9 @@ test('the entregas list starts on the current Monday–Sunday week, newest first
 			id: 3,
 			handoverDate: '2026-11-22',
 			giver: 'Carlos Ospina',
+			giverId: driver.employeeId,
 			receiver: 'Gloria Cárdenas',
+			receiverId: expect.any(Number),
 			amount: 10000,
 			depositsAmount: 0,
 			orderIds: [],

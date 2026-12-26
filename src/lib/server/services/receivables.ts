@@ -1,13 +1,23 @@
 import { z } from 'zod';
 import { getTodaysDate } from '#lib/datetime.ts';
-import { accountingMessage } from '#lib/receivable-freeze.ts';
-import { formatPesos } from '#lib/format.ts';
+import { accountingSince } from '#lib/receivable-freeze.ts';
+import { fold, formatPesos } from '#lib/format.ts';
 import { parsePesos } from '#lib/payroll.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, type Diff } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
-import { listWhere, optional, orderBySql, paginate, searchTextSchema, sortFields } from '../query';
+import {
+	containing,
+	type Clause,
+	foldedSql,
+	listWhere,
+	optional,
+	orderBySql,
+	paginate,
+	searchTextSchema,
+	sortFields
+} from '../query';
 import { recordReceivableInstallments } from './cash';
 import { contactAttributesSchema, isAutoDocument, searchClause } from './contacts';
 import {
@@ -53,6 +63,8 @@ type EligibleOrder = {
 	receivable_id: number | null;
 	event_date: string;
 	order_total: number;
+	paid: number;
+	balance: number;
 };
 
 type ReceivableRow = {
@@ -75,7 +87,8 @@ async function findEligibleOrders(
 ): Promise<EligibleOrder[]> {
 	const { results } = await db
 		.prepare(
-			`select id, client_id, status, receivable_id, event_date, order_total from orders
+			`select id, client_id, status, receivable_id, event_date, order_total,
+			${NET_INSTALLMENTS_SQL} as paid, ${BALANCE_DUE_SQL} as balance from orders
 			where client_id = ?
 			and (${BILLABLE_ORDER_SQL} or receivable_id = ?)
 			order by event_date, id`
@@ -518,7 +531,7 @@ export async function getReceivableDetail(
 	const { lastOpenDay, isInAccounting } = await readFreeze(db, row.service_date);
 	const allows = {
 		payment: settlementRefusal(shares),
-		edit: isInAccounting ? accountingMessage(row.id) : null
+		edit: isInAccounting ? accountingSince(lastOpenDay) : null
 	};
 	return { ...toDetail(row), issueDate: row.issue_date, orders, payments, lastOpenDay, allows };
 }
@@ -593,12 +606,16 @@ export async function getReceivablePrintout(
 	return { ...toDetail(row), orders, company };
 }
 
+export type ReceivableFormOrder = ReceivableOrder & { paid: number; balance: number };
+
 export type ReceivableForm = {
 	client: ReceivableClient;
-	orders: ReceivableOrder[];
+	orders: ReceivableFormOrder[];
+	originOrderId: number | null;
 	checkedOrderIds: number[];
 	linkedOrderIds: number[];
 	paymentTerms: string;
+	freezeDay: number;
 };
 
 async function findClient(db: D1Database, clientId: number): Promise<ReceivableClient> {
@@ -614,14 +631,19 @@ async function findClient(db: D1Database, clientId: number): Promise<ReceivableC
 	return toClient(row);
 }
 
-type OrderLine = Pick<EligibleOrder, 'id' | 'event_date' | 'order_total' | 'status'>;
+type OrderLine = Pick<
+	EligibleOrder,
+	'id' | 'event_date' | 'order_total' | 'status' | 'paid' | 'balance'
+>;
 
-function toFormOrder(order: OrderLine): ReceivableOrder {
+function toFormOrder(order: OrderLine): ReceivableFormOrder {
 	return {
 		id: order.id,
 		eventDate: order.event_date,
 		orderTotal: order.order_total,
-		isCancelled: 'CANCELLED' === order.status
+		isCancelled: 'CANCELLED' === order.status,
+		paid: order.paid,
+		balance: order.balance
 	};
 }
 
@@ -643,12 +665,16 @@ export async function getReceivableIssueForm(
 	if (!isEveryOrderEligible([parsedId.data], eligible, null)) {
 		return null;
 	}
+	const origin = eligible.filter((order) => parsedId.data === order.id);
+	const others = eligible.filter((order) => parsedId.data !== order.id);
 	return {
 		client: await findClient(db, clientId),
-		orders: eligible.map(toFormOrder),
+		orders: [...origin, ...others].map(toFormOrder),
+		originOrderId: parsedId.data,
 		checkedOrderIds: [parsedId.data],
 		linkedOrderIds: [],
-		paymentTerms: 'Contado'
+		paymentTerms: 'Contado',
+		freezeDay: await readFreezeDay(db)
 	};
 }
 
@@ -674,11 +700,11 @@ export async function getReceivableEditForm(
 	return {
 		client: await findClient(db, row.client_id),
 		orders: eligible.map(toFormOrder),
-		checkedOrderIds: eligible
-			.filter((order) => row.id === order.receivable_id)
-			.map(({ id: orderId }) => orderId),
+		originOrderId: null,
+		checkedOrderIds: linked.map(({ id: orderId }) => orderId),
 		linkedOrderIds: linked.map(({ id: orderId }) => orderId),
-		paymentTerms: receivableAttributesSchema.parse(JSON.parse(row.attributes)).payment_terms
+		paymentTerms: receivableAttributesSchema.parse(JSON.parse(row.attributes)).payment_terms,
+		freezeDay: await readFreezeDay(db)
 	};
 }
 
@@ -776,4 +802,79 @@ export async function listReceivables(
 	const freezeDay = await readFreezeDay(db);
 	const receivables = results.map((row) => toSummary(row, freezeDay));
 	return { receivables, total, pageCount, filters };
+}
+
+export const PICKER_SIZE = 50;
+
+const pickerSchema = z.object({ text: optional(searchTextSchema) });
+
+export type PickerOrder = {
+	id: number;
+	clientName: string;
+	eventDate: string;
+	orderTotal: number;
+	balance: number;
+};
+
+export type PickerPage = { orders: PickerOrder[]; hasMore: boolean };
+
+function pickerSearch(text: string | undefined): Clause | null {
+	if (undefined === text) {
+		return null;
+	}
+	const number = /^#?(\d+)$/.exec(text);
+	if (null !== number) {
+		return { sql: 'orders.id = ?', params: [Number(number[1])] };
+	}
+	const words = fold(text).split(/\s+/).filter(Boolean);
+	return {
+		sql: words.map(() => `${foldedSql('contacts.full_name')} like ? escape '\\'`).join(' and '),
+		params: words.map(containing)
+	};
+}
+
+type PickerRow = {
+	id: number;
+	client_name: string;
+	event_date: string;
+	order_total: number;
+	balance: number;
+};
+
+function toPickerOrder(row: PickerRow): PickerOrder {
+	return {
+		id: row.id,
+		clientName: row.client_name,
+		eventDate: row.event_date,
+		orderTotal: row.order_total,
+		balance: row.balance
+	};
+}
+
+export async function listBillableOrders(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<PickerPage> {
+	requireRole(actor, POLICIES.receivables);
+	const parsed = pickerSchema.safeParse(input ?? {});
+	if (!parsed.success) {
+		return { orders: [], hasMore: false };
+	}
+	const search = pickerSearch(parsed.data.text);
+	const { results } = await db
+		.prepare(
+			`select orders.id, contacts.full_name as client_name, orders.event_date,
+			orders.order_total, ${BALANCE_DUE_SQL} as balance
+			from (select * from orders where ${BILLABLE_ORDER_SQL}) as orders
+			join contacts on contacts.id = orders.client_id
+			where ${search?.sql ?? '1'}
+			order by orders.event_date desc, orders.id desc limit ?`
+		)
+		.bind(...(search?.params ?? []), PICKER_SIZE + 1)
+		.all<PickerRow>();
+	return {
+		orders: results.slice(0, PICKER_SIZE).map(toPickerOrder),
+		hasMore: PICKER_SIZE < results.length
+	};
 }

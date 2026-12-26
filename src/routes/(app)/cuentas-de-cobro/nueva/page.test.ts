@@ -136,3 +136,100 @@ test('issuing a new cuenta shows neither text', async () => {
 	const { body } = await issueForm(orderId);
 	expect(body).not.toContain('Para cambiar el cliente');
 });
+
+async function orderOf(total: number, fields: Record<string, unknown> = {}) {
+	const line = { product_id: await fixture.product(), qty: 1, unit_price: total };
+	return fixture.order({ order_items: [line], ...fields });
+}
+
+async function picker(search = '') {
+	const event = {
+		locals: { user: SALES },
+		url: new URL(`http://localhost/cuentas-de-cobro/nueva${search}`)
+	};
+	const data = await load(event as never);
+	return withoutComments(render(Page, { props: { data } as never }).body);
+}
+
+test('bare /nueva asks which pedido, with the meta line and no error banner', async () => {
+	await fixture.order();
+	const body = (await picker()).replace(/\s+/g, ' ');
+	expect(body).toContain('¿De qué pedido es la cuenta de cobro?');
+	expect(body).toContain(
+		'Pedidos sin cancelar y sin otra cuenta de cobro. Después puedes sumar otros pedidos del mismo cliente.'
+	);
+	expect(body).toContain('placeholder="Número de pedido o cliente"');
+	expect(body).not.toContain('notice');
+	expect(body).not.toContain('La cuenta de cobro se emite desde un pedido');
+	expect(body).toMatch(
+		/aria-label="Cerrar"[^>]*href="\/cuentas-de-cobro"|href="\/cuentas-de-cobro"[^>]*aria-label="Cerrar"/
+	);
+});
+
+test('a row names the pedido and client, its event, total and Saldo, and opens the form', async () => {
+	const orderId = await orderOf(1976640, { event_date: '2026-12-26' });
+	const body = await picker();
+	expect(body).toMatch(new RegExp(`href="/cuentas-de-cobro/nueva\\?pedido=${orderId}"`));
+	expect(body).toContain(`Pedido #${orderId} · `);
+	expect(body).toContain('Evento Sáb 26 dic · Total $1.976.640');
+	expect(body).toContain('Saldo');
+	expect(body).toContain('$1.976.640');
+});
+
+test('a paid-up pedido shows «Pagado» instead of its Saldo and is still offered', async () => {
+	const orderId = await orderOf(500000);
+	await fixture.payment(orderId, { amount: '500.000' });
+	const body = await picker();
+	expect(body).toContain('Pagado');
+	expect(body).toContain(`pedido=${orderId}`);
+});
+
+test('?texto= narrows the picker, and more than 50 matches say so', async () => {
+	await fixture.order();
+	expect(await picker('?texto=zzzz')).toContain('Ningún pedido coincide');
+	for (let count = 0; count < 50; count++) {
+		await fixture.order();
+	}
+	expect(await picker()).toContain('Se muestran los 50 pedidos más recientes');
+});
+
+test('the form opens «Desde el pedido» linking back to the picker', async () => {
+	const orderId = await fixture.order();
+	const body = (await issueForm(orderId)).body.replace(/\s+/g, ' ');
+	expect(body).toMatch(
+		new RegExp(
+			`Desde el pedido #${orderId} · <a class="tap-link" href="/cuentas-de-cobro/nueva">Elegir otro pedido</a>`
+		)
+	);
+});
+
+test('each pedido row shows Total, Pagado and Saldo, the origin first and locked, paid ones badged', async () => {
+	const clientId = await fixture.contact();
+	const earlier = await orderOf(300000, { client_id: clientId, event_date: '2026-11-01' });
+	const origin = await orderOf(1000000, { client_id: clientId, event_date: '2026-12-26' });
+	await fixture.payment(origin, { amount: '400.000' });
+	await fixture.payment(earlier, { amount: '300.000' });
+	const body = (await issueForm(origin)).body.replace(/\s+/g, ' ');
+	expect(body.indexOf(`Pedido #${origin}`)).toBeLessThan(body.indexOf(`Pedido #${earlier}`));
+	expect(body).toContain('pedido de origen');
+	expect(body).toContain('✓');
+	expect(body).toContain('Total</span>$1.000.000');
+	expect(body).toContain('Pagado</span>$400.000');
+	expect(body).toMatch(/Saldo<\/span><b>\$600\.000<\/b>/);
+	expect(body).toMatch(/Pagado<\/span>\$300\.000/);
+	expect(body).toMatch(/badge--success[^>]*>Pagado</);
+	expect(body).toContain('Fecha del servicio 26 dic 2026 (el último evento)');
+	expect(body).toContain('En contabilidad desde el');
+	expect(body).toMatch(/<input type="hidden" name="orders" value="/);
+});
+
+test('the edit form shows the same figures per pedido', async () => {
+	const orderId = await orderOf(200000);
+	await fixture.payment(orderId, { amount: '50.000' });
+	const id = await fixture.receivable([orderId]);
+	const body = await editBody(id);
+	expect(body).toContain('Total</span>$200.000');
+	expect(body).toContain('Pagado</span>$50.000');
+	expect(body).toMatch(/Saldo<\/span><b>\$150\.000<\/b>/);
+	expect(body).not.toContain('pedido de origen');
+});

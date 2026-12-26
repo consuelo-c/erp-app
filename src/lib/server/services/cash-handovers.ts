@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
-import { formatBalance } from '#lib/format.ts';
 import { CASH_CONCEPT_LABELS } from '#lib/labels.ts';
 import type { LatestCuadre } from '#lib/latest-cuadre.ts';
 import { parsePesos } from '#lib/payroll.ts';
@@ -327,7 +326,6 @@ export type CashStatement = {
 	opening: number;
 	lines: StatementLine[];
 	closing: number;
-	depositsToReturn: number;
 	allows: { record: string | null; count: string | null; history: string | null };
 	isOwn: boolean;
 };
@@ -342,18 +340,16 @@ async function readStatement(
 ): Promise<Omit<CashStatement, 'allows' | 'isOwn'>> {
 	const found = await findAnchor(db, employeeId);
 	const since = null === found ? null : sinceAnchor(found.anchor, found.sequence);
-	const [rows, closing, depositsToReturn] = await Promise.all([
+	const [rows, closing] = await Promise.all([
 		listRowsSince(db, employeeId, since),
-		sumBalance(db, employeeId),
-		sumDepositsToReturn(db)
+		sumBalance(db, employeeId)
 	]);
 	return {
 		employeeId,
 		anchor: found?.anchor ?? null,
 		opening: found?.counted ?? closing - sumAmounts(rows),
 		lines: buildLines(rows),
-		closing,
-		depositsToReturn
+		closing
 	};
 }
 
@@ -410,7 +406,9 @@ export type HandoverListRow = {
 	id: number;
 	handoverDate: string;
 	giver: string;
+	giverId: number;
 	receiver: string | null;
+	receiverId: number | null;
 	amount: number;
 	depositsAmount: number;
 	orderIds: number[];
@@ -460,6 +458,8 @@ function handoverListWhere({ from, to, person }: HandoverListFilters) {
 type HandoverQueryRow = {
 	id: number;
 	handover_date: string;
+	employee_id: number;
+	receiver_id: number | null;
 	giver: string;
 	receiver: string | null;
 	amount: number;
@@ -482,7 +482,9 @@ function toHandoverListRow(row: HandoverQueryRow): HandoverListRow {
 		id: row.id,
 		handoverDate: row.handover_date,
 		giver: row.giver,
+		giverId: row.employee_id,
 		receiver: row.receiver,
+		receiverId: row.receiver_id,
 		amount: row.amount,
 		...readHandoverDeposits(row.attributes),
 		note: row.note
@@ -501,7 +503,8 @@ export async function listHandovers(
 	const { page, pageCount, offset } = paginate(count, applied.page, HANDOVERS_PAGE_SIZE);
 	const { results } = await db
 		.prepare(
-			`select id, handover_date, amount, attributes, note,
+			`select id, handover_date, amount, attributes, note, employee_id,
+				${RECEIVER_SQL} as receiver_id,
 				${employeeNameSql('cash_handovers.employee_id')} as giver,
 				${employeeNameSql(RECEIVER_SQL)} as receiver
 			from cash_handovers where ${where.sql}
@@ -639,7 +642,7 @@ export type HoldingRow = PersonWithTab & { lastHandoverDate: string | null };
 export type HoldingTable = {
 	depositsToReturn: number;
 	people: HoldingRow[];
-	allows: { record: string | null };
+	allows: { record: string | null; count: string | null };
 };
 
 function toHoldingRow(person: PersonHolding): HoldingRow {
@@ -658,7 +661,10 @@ export async function listHoldingPeople(
 	return {
 		depositsToReturn,
 		people: holdings.map(toHoldingRow),
-		allows: { record: refusedFor(actor, POLICIES.receivesHandovers, null) }
+		allows: {
+			record: refusedFor(actor, POLICIES.receivesHandovers, null),
+			count: refusedFor(actor, POLICIES.countsCash, null)
+		}
 	};
 }
 
@@ -699,7 +705,6 @@ export type HandoverFormRead = {
 	receivers: Receiver[] | null;
 	defaultReceiver: number | null;
 	giver: PersonWithTab | null;
-	depositsToReturn: number;
 	back: number | null;
 	latestCuadres: Record<number, LatestCuadre>;
 };
@@ -717,17 +722,15 @@ export async function getHandoverForm(
 	requireRole(actor, POLICIES.receivesHandovers);
 	const typed = handoverFormInputSchema.safeParse(input);
 	const asked = typed.success ? typed.data : {};
-	const [givers, choices, depositsToReturn] = await Promise.all([
+	const [givers, choices] = await Promise.all([
 		readGivers(db, actor),
-		readReceiverChoices(db, actor),
-		sumDepositsToReturn(db)
+		readReceiverChoices(db, actor)
 	]);
 	const chosen = givers.find(({ row }) => row.id === asked.employee_id) ?? givers.at(0);
 	return {
 		givers: givers.map(toPersonWithTab),
 		...choices,
 		giver: undefined === chosen ? null : toPersonWithTab(chosen),
-		depositsToReturn,
 		back: readBack(asked, chosen?.row.id),
 		latestCuadres: await readLatestCuadres(db, [chosen?.row.id, ...receiverIds(choices, actor)])
 	};
@@ -850,14 +853,8 @@ async function checkReceiver(
 	return { receiverId };
 }
 
-async function amountRefusal(db: D1Database, form: HandoverForm): Promise<Refusal | null> {
-	if (form.amount <= 0) {
-		return refusal('amount', 'Escribe el valor recibido');
-	}
-	const balance = await sumBalance(db, form.employee_id);
-	return balance < form.amount
-		? refusal('amount', `Supera lo que tiene: ${formatBalance(balance)}`)
-		: null;
+function amountRefusal(form: HandoverForm): Refusal | null {
+	return form.amount <= 0 ? refusal('amount', 'Escribe el valor recibido') : null;
 }
 
 export async function recordHandover(
@@ -877,7 +874,7 @@ export async function recordHandover(
 	if ('refusal' in receiver) {
 		return receiver.refusal;
 	}
-	const refusedAmount = await amountRefusal(db, form.data);
+	const refusedAmount = amountRefusal(form.data);
 	if (null !== refusedAmount) {
 		return refusedAmount;
 	}

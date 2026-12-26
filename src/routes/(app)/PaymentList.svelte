@@ -47,6 +47,7 @@
 				<div class="payment__head">
 					{#if readsCashBook}
 						<a
+							class="payment__link"
 							href="{resolve('/(app)/caja/[id]', { id: String(payment.id) })}{volverSearch(
 								page.url
 							)}"
@@ -75,6 +76,12 @@
 	.payment {
 		padding: var(--space-6) 0;
 		border-bottom: var(--border-w-hair) solid var(--border-default);
+	}
+
+	.payment__link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
 	}
 
 	.payment__meta {

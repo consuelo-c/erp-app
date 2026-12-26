@@ -182,7 +182,9 @@ test("by default the book shows this month's movements, newest first, with link 
 		recordedBy: 'manager',
 		recordedAt: expect.any(Number),
 		receiptNumber: 2,
-		hasNotes: false
+		hasNotes: false,
+		reversesReceipt: null,
+		isReversed: false
 	});
 	expect(book.entries[3]).toMatchObject({
 		payee: 'Almacén La Gloria',
@@ -203,9 +205,21 @@ test('the book narrows by its period and by the payee or description', async () 
 	expect(await bookIds({ text: '%' })).toEqual([]);
 });
 
+test('the method narrows the rows and the three totals, and an unknown method narrows nothing', async () => {
+	await seedBook();
+	const transfers = await getCashBook(db, { method: 'TRANSFER' }, MANAGER);
+	expect(transfers.entries.map((entry) => entry.id)).toEqual([4, 3]);
+	expect(transfers.totals).toEqual({ inflow: 0, outflow: 870000, net: -870000 });
+	const cash = await getCashBook(db, { method: 'CASH' }, MANAGER);
+	expect(cash.entries.map((entry) => entry.id)).toEqual([5, 1]);
+	expect(cash.totals).toEqual({ inflow: 120000, outflow: 45000, net: 75000 });
+	expect(await bookIds({ method: 'BOGUS' })).toEqual([4, 3, 5, 1]);
+	expect(await bookIds({ method: '' })).toEqual([4, 3, 5, 1]);
+});
+
 test('a remembered filter the book no longer has narrows nothing', async () => {
 	await seedBook();
-	const stale = { method: 'CASH', direction: 'IN', employee: 'ana', order: '#1', min: '1' };
+	const stale = { direction: 'IN', employee: 'ana', order: '#1', min: '1' };
 	expect(await bookIds(stale)).toEqual([4, 3, 5, 1]);
 	expect((await getCashBook(db, stale, MANAGER)).filters).toEqual({
 		from: '2026-10-01',
@@ -587,6 +601,36 @@ const typedCorrection = {
 	movement_date: '2026-10-21',
 	notes: ''
 };
+
+test('a book row names its movimiento contrario and its corrected movement', async () => {
+	await recordMovement(db, typedExpense, MANAGER);
+	await recordMovement(db, typedExpense, MANAGER);
+	await recordOffset(db, typedCorrection, MANAGER);
+	const rows = (await getCashBook(db, {}, MANAGER)).entries;
+	expect(
+		rows.map(({ id, reversesReceipt, isReversed }) => ({ id, reversesReceipt, isReversed }))
+	).toEqual([
+		{ id: 3, reversesReceipt: 1, isReversed: false },
+		{ id: 2, reversesReceipt: null, isReversed: false },
+		{ id: 1, reversesReceipt: null, isReversed: true }
+	]);
+});
+
+test('a book row says who recorded it: the contact name, «Sistema», or the username', async () => {
+	const gloria = await fixture.employee({
+		roles: ['MANAGER'],
+		full_name: 'Gloria Patricia Arango'
+	});
+	await recordMovement(db, typedExpense, gloria);
+	await recordMovement(db, typedExpense, { ...MANAGER, kind: 'system', username: 'system' });
+	await recordMovement(db, typedExpense, MANAGER);
+	const rows = (await getCashBook(db, {}, MANAGER)).entries;
+	expect(rows.map((row) => row.recordedBy)).toEqual([
+		'manager',
+		'Sistema',
+		'Gloria Patricia Arango'
+	]);
+});
 
 test('an offset keeps the concept and link, flips the amount and points at the original', async () => {
 	await recordMovement(db, typedExpense, MANAGER);

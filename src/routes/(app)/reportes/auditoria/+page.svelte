@@ -11,7 +11,7 @@
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { formatInstantTime, formatLongDay, formatPeriod, getInstantDate } from '#lib/datetime.ts';
-	import { EVENT_ACTION_LABELS, EVENT_ENTITY_TYPE_LABELS } from '#lib/labels.ts';
+	import { EVENT_ACTION_LABELS, EVENT_ENTITY_TYPE_LABELS, eventValueLabel } from '#lib/labels.ts';
 	import type { AuditEvent } from '#lib/server/services/reports.ts';
 	import type { PageProps } from './$types';
 
@@ -25,6 +25,14 @@
 		`${data.total} ${1 === data.total ? 'registro' : 'registros'} · página ${filters.page} de ${data.pageCount}`
 	);
 	const period = $derived(describePeriod(filters.from, filters.to));
+	const registroOptions = Object.entries(EVENT_ENTITY_TYPE_LABELS).filter(
+		([type]) => 'INVENTORY_COUNT' !== type
+	);
+	const isFiltered = $derived(
+		[filters.from, filters.to, filters.username, filters.entityType, filters.action].some(
+			(value) => undefined !== value
+		)
+	);
 	const clearHref = `${resolve('/(app)/reportes/auditoria')}?limpiar`;
 
 	function describePeriod(from: string | undefined, to: string | undefined): string | undefined {
@@ -52,10 +60,6 @@
 		return `${formatLongDay(getInstantDate(createdAt))} · ${formatInstantTime(createdAt)}`;
 	}
 
-	function formatValue(value: string | number | null): string {
-		return null === value ? '—' : String(value);
-	}
-
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
@@ -79,7 +83,7 @@
 	<Field label="Registro" id="search-registro">
 		<Select id="search-registro" name="registro" value={filters.entityType ?? ''}>
 			<option value="">Todos</option>
-			{#each Object.entries(EVENT_ENTITY_TYPE_LABELS) as [type, label] (type)}
+			{#each registroOptions as [type, label] (type)}
 				<option value={type}>{label}</option>
 			{/each}
 		</Select>
@@ -105,7 +109,9 @@
 			<span class="event__link">
 				{#if event.link}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the service builds it with resolve() -->
-					<a href={withVolver(event.link.href, page.url)}>{event.link.label}</a>
+					<a class="tap-link" href={withVolver(event.link.href, page.url)}>
+						{event.link.label === event.username ? 'Ver registro' : event.link.label}
+					</a>
 				{:else}
 					<span class="meta">sin página</span>
 				{/if}
@@ -118,9 +124,13 @@
 						{#each event.changes as change (change.column)}
 							<tr>
 								<td><code>{change.column}</code></td>
-								<td><code>{formatValue(change.before)}</code></td>
+								<td>
+									<code>{eventValueLabel(event.entityType, change.column, change.before)}</code>
+								</td>
 								<td aria-hidden="true">→</td>
-								<td><code>{formatValue(change.after)}</code></td>
+								<td>
+									<code>{eventValueLabel(event.entityType, change.column, change.after)}</code>
+								</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -157,14 +167,18 @@
 	{#if 0 === data.events.length}
 		<div class="none">
 			{#if data.hasRestoredFilters}<SavedFilters />{/if}
-			<p class="meta">Ningún registro coincide con los filtros.</p>
-			<Button variant="secondary" inline href={clearHref}>Limpiar filtros</Button>
+			<p class="meta">
+				Ningún registro coincide con los filtros{period ? ` (${period})` : ''}.
+			</p>
+			<Button variant="secondary" size="md" inline href={clearHref}>Limpiar filtros</Button>
 		</div>
 	{:else}
 		<div class="count">
 			<p class="meta phone-only">{[period, countLabel].filter(Boolean).join(' · ')}</p>
 			<p class="meta desktop-only">{countLabel}</p>
-			<Button variant="secondary" size="sm" inline href={clearHref}>Limpiar filtros</Button>
+			{#if isFiltered}
+				<Button variant="secondary" size="md" inline href={clearHref}>Limpiar filtros</Button>
+			{/if}
 			{#if data.hasRestoredFilters}<span class="restored"><SavedFilters /></span>{/if}
 		</div>
 

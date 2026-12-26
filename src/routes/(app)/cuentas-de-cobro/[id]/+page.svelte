@@ -5,9 +5,10 @@
 	import { allowedAction } from '#lib/allows.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Badge from '#lib/components/Badge.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
-	import { addDays, formatLongDay } from '#lib/datetime.ts';
+	import { formatLongDay } from '#lib/datetime.ts';
 	import { formatIdNumber, formatPesos } from '#lib/format.ts';
 	import PaymentNotice from '../../PaymentNotice.svelte';
 	import PaymentList from '../../PaymentList.svelte';
@@ -22,6 +23,8 @@
 	const isPaid = $derived(receivable.isVoid || receivable.balance <= 0);
 	const hasCredit = $derived(!receivable.isVoid && receivable.balance < 0);
 
+	const isRedirected = $derived('contabilidad' === page.url.searchParams.get('aviso'));
+
 	const menuActions: (MenuAction | false)[] = $derived([
 		{
 			label: 'Imprimir',
@@ -30,12 +33,15 @@
 			href: resolve('/(app)/cuentas-de-cobro/[id]/impresion', { id }),
 			reload: true
 		},
-		null === receivable.allows.edit && {
-			label: 'Editar',
-			icon: 'edit',
-			group: 'edit',
-			href: carryVolver(resolve('/(app)/cuentas-de-cobro/[id]/editar', { id }), page.url)
-		},
+		allowedAction(
+			{
+				label: 'Editar',
+				icon: 'edit',
+				group: 'edit',
+				href: carryVolver(resolve('/(app)/cuentas-de-cobro/[id]/editar', { id }), page.url)
+			},
+			receivable.allows.edit
+		),
 		allowedAction(
 			{
 				label: 'Registrar pago',
@@ -80,6 +86,10 @@
 		</ScreenHeader>
 	{/snippet}
 
+	{#if isRedirected && null !== receivable.allows.edit}
+		<div class="lead-notice"><Notice tone="info">{receivable.allows.edit}</Notice></div>
+	{/if}
+
 	{#if recordedTotal}
 		<div class="lead-notice">
 			<PaymentNotice payment={recordedTotal} rows={[]} envelope={data.envelope} />
@@ -112,8 +122,7 @@
 				{#if null === receivable.allows.edit}
 					Se puede cambiar hasta el {formatLongDay(receivable.lastOpenDay)}
 				{:else}
-					En contabilidad desde el {formatLongDay(addDays(receivable.lastOpenDay, 1))}: ya no se
-					puede cambiar
+					{receivable.allows.edit}: ya no se puede editar
 				{/if}
 			</span>
 		</li>
@@ -125,6 +134,7 @@
 			<li>
 				<span>
 					<a
+						class="tap-link"
 						href="{resolve('/(app)/pedidos/[id]', { id: String(order.id) })}{volverSearch(
 							page.url
 						)}"
@@ -145,13 +155,13 @@
 
 	<h2 class="section-title">Totales</h2>
 	<ul class="detail-list">
-		<li class="detail-list__row--strong">
+		<li class="detail-list__row--plain">
 			<span>Total</span><span>{formatPesos(receivable.total)}</span>
 		</li>
-		<li class="detail-list__row--plain">
+		<li class="detail-list__row--plain secondary">
 			<span>Pagado</span><span>{formatPesos(receivable.paid)}</span>
 		</li>
-		<li class="detail-list__row--strong">
+		<li class="detail-list__row--strong balance">
 			<span>{hasCredit ? 'Saldo a favor' : 'Saldo'}</span>
 			{#if receivable.isVoid}
 				<span class="void">Anulada</span>
@@ -195,6 +205,14 @@
 
 	.order-money .meta {
 		display: block;
+	}
+
+	.secondary {
+		color: var(--text-secondary);
+	}
+
+	.balance {
+		font-size: var(--text-xl);
 	}
 
 	.settled {

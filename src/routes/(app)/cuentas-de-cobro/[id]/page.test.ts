@@ -148,9 +148,12 @@ test('the page says until when the cuenta can change, then since when it is in a
 		expect(open).toContain('/editar"');
 		vi.setSystemTime(new Date('2027-01-11T15:00:00Z'));
 		const frozen = (await detailOf(id)).body;
-		expect(frozen).toMatch(/En contabilidad desde el[\s\S]*?11[\s\S]*?ya no se\s+puede cambiar/);
+		expect(frozen).toMatch(/En contabilidad desde el[\s\S]*?11[\s\S]*?ya no se\s+puede editar/);
 		expect(frozen).not.toContain('Se puede cambiar hasta');
 		expect(frozen).not.toContain(`/cuentas-de-cobro/${id}/editar`);
+		expect(menuOf(frozen)).toMatch(
+			/<button[^>]*disabled[^>]*>[\s\S]*?Editar[\s\S]*?En contabilidad desde el[\s\S]*?11/
+		);
 		expect(frozen).toContain(`/pagos?cuenta=${id}`);
 	} finally {
 		vi.useRealTimers();
@@ -173,8 +176,34 @@ test("a frozen cuenta's edit URL redirects to its detail", async () => {
 		const caught = await Promise.resolve(loadEdit(event(ADMIN) as never)).catch(
 			(error: unknown) => error
 		);
-		expect(caught).toMatchObject({ status: 303, location: `/cuentas-de-cobro/${id}` });
+		expect(caught).toMatchObject({
+			status: 303,
+			location: `/cuentas-de-cobro/${id}?aviso=contabilidad`
+		});
 	} finally {
 		vi.useRealTimers();
 	}
+});
+
+test('the redirect notice from /editar says since when the cuenta is in accounting', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	try {
+		const id = await fixture.receivable([await fixture.order({ event_date: '2026-12-20' })]);
+		vi.setSystemTime(new Date('2027-01-11T15:00:00Z'));
+		state.page.url = new URL(`http://localhost/cuentas-de-cobro/${id}?aviso=contabilidad`);
+		const { body } = await detailOf(id);
+		expect(body).toMatch(/role="alert"[\s\S]*?En contabilidad desde el[\s\S]*?11/);
+		state.page.url = new URL(`http://localhost/cuentas-de-cobro/${id}`);
+		expect((await detailOf(id)).body).not.toContain('role="alert"');
+	} finally {
+		state.page.url = new URL('http://localhost/cuentas-de-cobro/1');
+		vi.useRealTimers();
+	}
+});
+
+test('Saldo is emphasized and Pagado is secondary', async () => {
+	const id = await fixture.receivable([orderId]);
+	const { body } = await detailOf(id);
+	expect(body).toMatch(/detail-list__row--strong[^>]*>\s*<span>Saldo<\/span>/);
+	expect(body).toMatch(/[^"]*secondary[^>]*>\s*<span>Pagado<\/span>/);
 });

@@ -1,5 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { getLastOpenDay, isInAccounting } from './receivable-freeze';
+import {
+	accountingSince,
+	getLastOpenDay,
+	isInAccounting,
+	previewAccounting
+} from './receivable-freeze';
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -36,4 +41,27 @@ test("it is in accounting only when Bogotá's today is later than the last open 
 	expect(isInAccounting('2027-01-10')).toBe(false);
 	vi.setSystemTime(new Date('2027-01-11T05:00:00Z'));
 	expect(isInAccounting('2027-01-10')).toBe(true);
+});
+
+test('the preview serves the latest event and counts from the day after the last open day', () => {
+	expect(previewAccounting(['2026-12-20', '2026-12-26', '2026-12-01'], 10)).toEqual({
+		serviceDate: '2026-12-26',
+		accountingFrom: '2027-01-11'
+	});
+});
+
+test('ticking a later event moves the preview into the next month', () => {
+	expect(previewAccounting(['2026-12-26'], 10)?.accountingFrom).toBe('2027-01-11');
+	expect(previewAccounting(['2026-12-26', '2027-01-05'], 10)).toEqual({
+		serviceDate: '2027-01-05',
+		accountingFrom: '2027-02-11'
+	});
+});
+
+test('no ticked pedido, no preview', () => {
+	expect(previewAccounting([], 10)).toBeNull();
+});
+
+test('the accounting date reads «desde el 11 nov», the day after the last open day', () => {
+	expect(accountingSince('2026-11-10')).toBe('En contabilidad desde el 11 nov');
 });

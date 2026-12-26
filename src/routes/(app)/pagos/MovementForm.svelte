@@ -54,9 +54,11 @@
 	const errorOf = errors.of;
 
 	const lockedDirection = $derived(original ? oppositeDirection(original.amount) : null);
-	const isInflow = $derived('IN' === (lockedDirection ?? typed('direction', 'OUT')));
+	const direction = $derived(lockedDirection ?? typed('direction', ''));
+	const isInflow = $derived('IN' === direction);
+	const isOutflow = $derived('OUT' === direction);
 	const method = $derived(typed('payment_method', original?.method ?? 'CASH'));
-	const isConceptPicked = $derived(null === original && !isInflow);
+	const isConceptPicked = $derived(null === original && isOutflow);
 	const conceptKey = $derived<CashConcept>(
 		original?.concept ??
 			(isInflow ? 'OTHER_INCOME' : (typed('concept', 'OTHER_EXPENSE') as CashConcept))
@@ -104,6 +106,12 @@
 		].join(' · ');
 	}
 
+	const DIRECTION_TEXT: Record<string, { document: string; payee: string }> = {
+		IN: { document: 'recibo de caja', payee: 'Recibido de' },
+		OUT: { document: 'comprobante de egreso', payee: 'Pagado a' },
+		'': { document: 'recibo de caja o comprobante de egreso', payee: 'Pagado a / Recibido de' }
+	};
+
 	const DIRECTION_OPTIONS = [
 		['IN', 'Entrada'],
 		['OUT', 'Salida']
@@ -132,7 +140,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Movimiento" backHref={data.volver} />
+		<ScreenHeader title={original ? 'Movimiento' : 'Registrar movimiento'} backHref={data.volver} />
 	{/snippet}
 
 	<UnsavedChangesGuard form="movement" />
@@ -155,7 +163,7 @@
 			<Choice
 				legend="Tipo"
 				error={errorOf('direction')}
-				hint={isConceptPicked
+				hint={'' === direction || isConceptPicked
 					? undefined
 					: `Concepto: ${concept}${original ? ' · el tipo es el contrario del original' : ''}`}
 			>
@@ -165,7 +173,7 @@
 						name="direction"
 						{value}
 						{label}
-						checked={value === (isInflow ? 'IN' : 'OUT')}
+						checked={value === direction}
 						disabled={null !== lockedDirection && value !== lockedDirection}
 					/>
 				{/each}
@@ -190,9 +198,7 @@
 				<Field
 					label="Descripción"
 					id="description"
-					hint="Se imprime como «Concepto» en el {isInflow
-						? 'recibo de caja'
-						: 'comprobante de egreso'}."
+					hint="Se imprime como «Concepto» en el {DIRECTION_TEXT[direction].document}."
 					error={errorOf('description')}
 				>
 					<Input
@@ -205,7 +211,7 @@
 					/>
 				</Field>
 
-				<Field label={isInflow ? 'Recibido de' : 'Pagado a'} id="payee" error={errorOf('payee')}>
+				<Field label={DIRECTION_TEXT[direction].payee} id="payee" error={errorOf('payee')}>
 					<Input
 						id="payee"
 						name="payee"
@@ -257,7 +263,7 @@
 				</Field>
 			{/if}
 
-			{#if 'TRANSFER' === method}
+			{#if 'TRANSFER' === method && '' !== direction}
 				<Field
 					label={isInflow ? 'Información bancaria (opcional)' : 'Cuenta de destino'}
 					id="bank_account"

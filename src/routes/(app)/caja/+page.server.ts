@@ -20,6 +20,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		to: params.get('hasta'),
 		concepts: params.getAll('concepto'),
 		text: params.get('texto'),
+		method: params.get('metodo'),
 		page: params.get('pagina') ?? undefined
 	};
 	return {

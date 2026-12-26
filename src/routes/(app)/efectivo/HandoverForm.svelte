@@ -15,7 +15,8 @@
 		provideFormErrors,
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
-	import { formatBalance, formatPesos } from '#lib/format.ts';
+	import { formatBalance, formatPesos, formatPesosInputAt } from '#lib/format.ts';
+	import { handoverWarning } from '#lib/handover-warning.ts';
 	import { parsePesos } from '#lib/payroll.ts';
 	import type { LatestCuadre } from '#lib/latest-cuadre.ts';
 	import type { PersonWithTab, Receiver } from '#lib/server/services/cash-handovers.ts';
@@ -25,7 +26,6 @@
 		giver: PersonWithTab | null;
 		receivers: Receiver[] | null;
 		defaultReceiver: number | null;
-		depositsToReturn: number;
 		back?: number | null;
 		cancelHref: string;
 		latestCuadres: Record<number, LatestCuadre>;
@@ -38,7 +38,6 @@
 		giver,
 		receivers,
 		defaultReceiver,
-		depositsToReturn,
 		back = null,
 		cancelHref,
 		latestCuadres,
@@ -65,7 +64,8 @@
 	);
 
 	const amount = $derived(parsePesos(amountText));
-	const isOverBalance = $derived(amount > (giver?.balance ?? 0));
+	const warning = $derived(handoverWarning(amountText, giver?.balance ?? 0));
+	const remaining = $derived((giver?.balance ?? 0) - amount);
 
 	let isConfirmOpen = $state(false);
 
@@ -80,6 +80,10 @@
 		};
 	};
 </script>
+
+{#snippet over()}
+	<span class="negative">{warning}</span>
+{/snippet}
 
 <UnsavedChangesGuard form="handover" />
 
@@ -108,12 +112,15 @@
 		<li class="detail-list__row--strong">
 			<span>Tiene</span><span>{formatBalance(giver.balance)}</span>
 		</li>
-		<li class="detail-list__row--plain">
-			<span>Depósitos por devolver</span><span>{formatPesos(depositsToReturn)}</span>
-		</li>
 	</ul>
 
-	<form id="handover" method="POST" novalidate use:enhance={withBannerScroll(keepValues)}>
+	<form
+		id="handover"
+		class="handover"
+		method="POST"
+		novalidate
+		use:enhance={withBannerScroll(keepValues)}
+	>
 		<FormBanner message={errors.banner} />
 		{#if null !== back}
 			<input type="hidden" name="volver" value={back} />
@@ -140,8 +147,8 @@
 				<Field
 					label="Monto"
 					id="amount"
-					error={errorOf('amount') ??
-						(isOverBalance ? `Supera lo que tiene: ${formatBalance(giver.balance)}` : undefined)}
+					error={errorOf('amount')}
+					hint={warning ? over : undefined}
 				>
 					<Input
 						id="amount"
@@ -149,8 +156,18 @@
 						inputmode="numeric"
 						placeholder="$0"
 						bind:value={amountText}
+						oninput={(event) => {
+							const input = event.currentTarget;
+							const { text, caret } = formatPesosInputAt(
+								input.value,
+								input.selectionStart ?? input.value.length
+							);
+							input.value = text;
+							input.setSelectionRange(caret, caret);
+							amountText = text;
+						}}
 						required
-						aria-invalid={undefined !== errorOf('amount') || isOverBalance}
+						aria-invalid={undefined !== errorOf('amount')}
 					/>
 				</Field>
 				<Field label="Fecha" id="handover_date" error={errorOf('handover_date')}>
@@ -168,8 +185,8 @@
 			<LatestCuadreNotice line={latestCuadres[giver.employeeId] ?? null} date={handoverDate} />
 			<LatestCuadreNotice line={receiverLine} date={handoverDate} />
 
-			<p class="meta" aria-live="polite">
-				Queda con {formatBalance(giver.balance - amount)}
+			<p class="meta" class:negative={remaining < 0} aria-live="polite">
+				Queda con {formatBalance(remaining)}
 			</p>
 
 			<Field label="Nota (opcional)" id="note" error={errorOf('note')}>
@@ -195,7 +212,7 @@
 			{/if}
 			<li><span>Monto</span><span>{formatPesos(amount)}</span></li>
 			<li class="detail-list__row--plain">
-				<span>Queda con</span><span>{formatBalance(giver.balance - amount)}</span>
+				<span>Queda con</span><span class:negative={remaining < 0}>{formatBalance(remaining)}</span>
 			</li>
 		</ul>
 		{#snippet actions()}
@@ -208,6 +225,16 @@
 {/if}
 
 <style>
+	.giver,
+	.figures,
+	.handover {
+		max-width: 560px;
+	}
+
+	.negative {
+		color: var(--warning-fg);
+	}
+
 	.giver {
 		margin-bottom: var(--space-9);
 	}
