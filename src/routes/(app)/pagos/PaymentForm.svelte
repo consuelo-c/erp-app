@@ -23,6 +23,7 @@
 	import {
 		COLLECT_MODE,
 		collectModes,
+		isCollectConcept,
 		remainingToCollect,
 		type CollectConcept,
 		type CollectOffer,
@@ -51,23 +52,24 @@
 
 	const offered = $derived(offer.ok ? offer.modes : []);
 	const collectOffers = $derived(collectModes(offer));
-	function pendingOf(offered: ModeOffer | undefined): string {
+	function pendingAsInput(offered: ModeOffer | undefined): string {
 		const pending = offered?.limit ?? 0;
 		return 0 < pending ? formatInteger(pending) : '';
 	}
-	function initialCollect(): CollectOffer | undefined {
+	function openingCollect(): CollectOffer | undefined {
 		const asked = collectOffers.find((each) => each.mode === data.collectConcept);
 		return asked ?? collectOffers[0];
 	}
-	let collectPick = $state<CollectConcept>(initialCollect()?.mode ?? 'INSTALLMENT');
-	let typedCollect = $state(pendingOf(initialCollect()));
+	const opening = openingCollect();
+	let collectPick = $state<CollectConcept>(opening?.mode ?? 'INSTALLMENT');
+	let typedCollect = $state(pendingAsInput(opening));
 	const collectMode = $derived(
 		collectOffers.find((each) => each.mode === collectPick) ?? collectOffers[0]
 	);
 	const canCollect = $derived(null !== order && 0 < collectOffers.length);
 	const modes = $derived(
 		offered.flatMap<{ key: PickedMode; mode: ModeOffer }>((each) => {
-			if (!canCollect || !['INSTALLMENT', 'SECURITY_DEPOSIT'].includes(each.mode)) {
+			if (!canCollect || !isCollectConcept(each.mode)) {
 				return [{ key: each.mode, mode: each }];
 			}
 			return each === collectOffers[0] ? [{ key: COLLECT_MODE, mode: each }] : [];
@@ -84,12 +86,12 @@
 
 	function pickCollect(offered: CollectOffer): void {
 		collectPick = offered.mode;
-		typedCollect = pendingOf(offered);
+		typedCollect = pendingAsInput(offered);
 	}
 	const isOffline = $derived(false === online.current);
 	const errors = createFormErrors(() => form);
 	provideFormErrors(errors);
-	const shared = $derived({
+	const fieldProps = $derived({
 		money: order?.money ?? null,
 		isAmountLocked: null !== receivable,
 		clientName: receivable?.client.name ?? order!.client.name,
@@ -212,11 +214,11 @@
 						mode={shown}
 						bind:typed={typedCollect}
 						remaining={remainingToCollect(collectOffers, collectPick)}
-						{...shared}
+						{...fieldProps}
 						bind:isBlocked
 					/>
 				{:else}
-					<PaymentFields mode={shown} {...shared} bind:isBlocked />
+					<PaymentFields mode={shown} {...fieldProps} bind:isBlocked />
 				{/if}
 			{/snippet}
 

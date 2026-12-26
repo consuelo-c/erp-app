@@ -1,6 +1,6 @@
 import { resolve } from '$app/paths';
 import { getSafeVolver } from '#lib/navigation.ts';
-import type { CollectConcept } from '#lib/payment-offer.ts';
+import { COLLECT_CONCEPTS, type CollectConcept } from '#lib/payment-offer.ts';
 import { holdsAnyRole, POLICIES, type Role } from '#lib/roles.ts';
 
 const CAJA_DETAIL = /^\/caja\/\d+$/;
@@ -70,8 +70,7 @@ const COLLECT_SLUGS: Record<CollectConcept, string> = {
 };
 
 export function collectConceptOf(slug: string | null): CollectConcept | null {
-	const found = Object.entries(COLLECT_SLUGS).find(([, each]) => each === slug);
-	return undefined === found ? null : (found[0] as CollectConcept);
+	return COLLECT_CONCEPTS.find((concept) => COLLECT_SLUGS[concept] === slug) ?? null;
 }
 
 export function getCollectNextHref(
