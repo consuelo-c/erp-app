@@ -17,3 +17,9 @@ export function sortCatalog<P extends Catalogued>(products: P[]): P[] {
 			catalogName(first).localeCompare(catalogName(second), 'es')
 	);
 }
+
+export function sortCountSheet<P extends Catalogued & { pending: unknown }>(products: P[]): P[] {
+	return sortCatalog(products).toSorted(
+		(first, second) => Number(null !== second.pending) - Number(null !== first.pending)
+	);
+}

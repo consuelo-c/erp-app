@@ -119,6 +119,36 @@ test('rows are ordered by category, then name, as in the catalogue', async () =>
 	expect(at('Mantel blanco')).toBeLessThan(at('Copa de vino'));
 });
 
+test('a pending count puts its product first; the rest keep catalogue order', async () => {
+	await fixture.count(glass, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf('', MANAGER);
+	const at = (name: string) => html.indexOf(name);
+	expect(at('Copa de vino')).toBeLessThan(at('Silla Tiffany dorada'));
+	expect(at('Silla Tiffany dorada')).toBeLessThan(at('Mantel blanco'));
+});
+
+test('two pending products stay in catalogue order among themselves', async () => {
+	await fixture.count(glass, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	await fixture.count(tablecloth, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf('', WAREHOUSE);
+	const at = (name: string) => html.indexOf(name);
+	expect(at('Mantel blanco')).toBeLessThan(at('Copa de vino'));
+	expect(at('Copa de vino')).toBeLessThan(at('Silla Tiffany dorada'));
+});
+
+test('a search keeps pending products first within the results', async () => {
+	const second = await fixture.product({ name: 'Silla Zeta', total_quantity: '10' });
+	await fixture.count(second, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf('?texto=silla', MANAGER);
+	expect(html.indexOf('Silla Zeta')).toBeLessThan(html.indexOf('Silla Tiffany dorada'));
+});
+
+test('a rejected count returns to its catalogue place', async () => {
+	await fixture.count(glass, { quantity: 5, status: 'REJECTED' });
+	const html = await sheetOf('', MANAGER);
+	expect(html.indexOf('Silla Tiffany dorada')).toBeLessThan(html.indexOf('Copa de vino'));
+});
+
 test('one GET form with the labelled text and Categoría, as /productos', async () => {
 	const html = await sheetOf('?texto=silla&categoria=CHAIRS_TABLES');
 	expect(html.match(/<form/g)).toHaveLength(1);

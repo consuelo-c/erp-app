@@ -12,7 +12,7 @@
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import { catalogName, sortCatalog } from '#lib/catalog.ts';
+	import { catalogName, sortCountSheet } from '#lib/catalog.ts';
 	import { formatCivilDate, getInstantDate } from '#lib/datetime.ts';
 	import type { Refused } from '#lib/form-errors.svelte.ts';
 	import { formatInteger } from '#lib/format.ts';
@@ -24,7 +24,7 @@
 
 	let { data }: PageProps = $props();
 
-	const products = $derived(sortCatalog(data.products));
+	const products = $derived(sortCountSheet(data.products));
 
 	const filters = $derived(data.filters);
 	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
