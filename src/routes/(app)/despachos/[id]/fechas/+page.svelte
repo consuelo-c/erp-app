@@ -38,7 +38,9 @@
 
 	function franjaHintOf(trip: TripTime): string | null {
 		const franja = 'FRANJA' === readTripTimeKind(trip) ? franjaOfTime(trip.time) : null;
-		return null === franja ? null : `Franja: ${FRANJA_LABELS[franja]}`;
+		return null === franja
+			? null
+			: `Franja: ${FRANJA_LABELS[franja]}. Escribe la hora para reemplazar la franja.`;
 	}
 
 	/* svelte-ignore state_referenced_locally */
@@ -57,12 +59,12 @@
 </script>
 
 <svelte:head>
-	<title>Programar despacho/recogida · Pedido #{order.id} · Despachos · Banquetes Consuelo C</title>
+	<title>Fechas y horas · Pedido #{order.id} · Despachos · Banquetes Consuelo C</title>
 </svelte:head>
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Programar despacho/recogida" {backHref} />
+		<ScreenHeader title="Fechas y horas" {backHref} />
 	{/snippet}
 
 	<UnsavedChangesGuard form="reschedule" />

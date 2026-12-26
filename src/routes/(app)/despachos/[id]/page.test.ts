@@ -325,13 +325,7 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» over it
 	);
 });
 
-const MENU = [
-	'Historial',
-	'Ver en Pedidos',
-	'Programar despacho/recogida',
-	'Reportar novedad',
-	'Agregar nota'
-];
+const MENU = ['Historial', 'Ver en Pedidos', 'Fechas y horas', 'Reportar novedad', 'Agregar nota'];
 
 function positions(html: string, labels: string[]): number[] {
 	return labels.map((label) => html.indexOf(label));
@@ -418,15 +412,15 @@ test('a WAREHOUSE login gets «Marcar como …» but no «Cobrar o devolver»', 
 	expect(html).not.toContain('Cobrar o devolver');
 });
 
-test('«Programar despacho/recogida» sits after the status item, greyed with its reason when no trip is left', async () => {
+test('«Fechas y horas» sits after the status item, greyed with its reason when no trip is left', async () => {
 	const open = withoutComments(await detailAt(await newOrder({ status: 'DELIVERED' })));
-	expect(open).toMatch(/<a[^>]*href="[^"]*\/fechas[^"]*"[^>]*>[^]*?Programar despacho\/recogida/);
+	expect(open).toMatch(/<a[^>]*href="[^"]*\/fechas[^"]*"[^>]*>[^]*?Fechas y horas/);
 	const done = withoutComments(await detailAt(await newOrder({ status: 'COMPLETED' })));
-	expect(done).toMatch(/<button[^>]*disabled[^>]*>[^]*?Programar despacho\/recogida/);
+	expect(done).toMatch(/<button[^>]*disabled[^>]*>[^]*?Fechas y horas/);
 	expect(done).toContain('Ya no hay viajes por programar.');
 });
 
-test('Ventas does not see «Programar despacho/recogida»', async () => {
+test('Ventas does not see «Fechas y horas»', async () => {
 	const id = await newOrder({ status: 'DELIVERED' });
 	const event = {
 		locals: { user: SALES },
@@ -436,10 +430,10 @@ test('Ventas does not see «Programar despacho/recogida»', async () => {
 	};
 	const fetched: object = await (await GET(event as never)).json();
 	const body = renderPage({ ...fetched, capturedAt: null }, SALES.roles);
-	expect(body).not.toContain('Programar despacho/recogida');
+	expect(body).not.toContain('Fechas y horas');
 });
 
-test('without signal «Programar despacho/recogida» is greyed with «Sin conexión.»', async () => {
+test('without signal «Fechas y horas» is greyed with «Sin conexión.»', async () => {
 	const id = await newOrder({ status: 'DELIVERED' });
 	const fetched: object = await (
 		await GET({
@@ -451,9 +445,7 @@ test('without signal «Programar despacho/recogida» is greyed with «Sin conexi
 	).json();
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
 	const body = withoutComments(renderPage({ ...fetched, capturedAt: 1793020440 }));
-	expect(body).toMatch(
-		/<button[^>]*disabled[^>]*>[^]*?Programar despacho\/recogida[^]*?Sin conexión\./
-	);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Fechas y horas[^]*?Sin conexión\./);
 });
 
 test('a paid order with its deposit in shows no money line', async () => {
@@ -500,7 +492,7 @@ test('without signal «Cobrar o devolver» reads «Sin conexión.»', async () =
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cobrar o devolver[^]*?Sin conexión\./);
 });
 
-const OFFLINE_ITEMS = ['Programar despacho/recogida', 'Cobrar o devolver'];
+const OFFLINE_ITEMS = ['Fechas y horas', 'Cobrar o devolver'];
 
 test('the phone’s copy keeps what the role was allowed, and the load hands it to the page', async () => {
 	const id = await newOrder({ status: 'DELIVERED' });

@@ -106,7 +106,7 @@ test('a franja trip opens with an empty clock and its hint, an exact one prefill
 	expect(inputOf(body, 'delivery_hour')).toContain('value=""');
 	expect(inputOf(body, 'delivery_minute')).toContain('value=""');
 	expect(body).not.toMatch(/name="delivery_period"[^>]*checked/);
-	expect(body).toContain('Franja: Por la tarde');
+	expect(body).toContain('Franja: Por la tarde. Escribe la hora para reemplazar la franja.');
 	expect(inputOf(body, 'pickup_date')).toContain('value="2026-08-16"');
 	expect(inputOf(body, 'pickup_hour')).toContain('value="9"');
 	expect(inputOf(body, 'pickup_minute')).toContain('value="30"');

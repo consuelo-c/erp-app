@@ -14,6 +14,7 @@ import IncidentCards from '../IncidentCards.svelte';
 import { actions as reportActions, load as reportLoad } from './nueva/+page.server';
 import ReportPage from './nueva/+page.svelte';
 import { actions as incidentActions, load as incidentLoad } from './[id]/+page.server';
+import CorrectPage from './[id]/+page.svelte';
 
 let db: D1Database;
 let orderId: number;
@@ -256,4 +257,19 @@ test('the report form is novalidate, banner first, with «Descripción» and eac
 	expect(body).toMatch(BANNER_FIRST);
 	expect(body).toMatch(/<textarea[^>]*id="incident_description"[^>]*aria-invalid="true"/);
 	expect(body).toContain('Describe qué pasó</p>');
+});
+
+test('each Resultado option carries its plain line on a correction', async () => {
+	const id = await reported(DRIVER);
+	const data = await incidentLoad(
+		eventOf(`/novedades/${id}`, DRIVER, { volver: `/despachos/${orderId}` }) as never
+	);
+	const body = withoutComments(render(CorrectPage, { props: { data, form: null } as never }).body);
+	for (const line of [
+		'Se perdió, hay que reponerlo',
+		'Se dañó y no tiene arreglo',
+		'Se dañó pero se puede arreglar'
+	]) {
+		expect(body).toContain(line);
+	}
 });

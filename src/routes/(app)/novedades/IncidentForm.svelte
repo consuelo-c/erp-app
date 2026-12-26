@@ -22,7 +22,7 @@
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
 	import { formatInstantTime, formatShortDay, getInstantDate } from '#lib/datetime.ts';
-	import { INCIDENT_OUTCOME_LABELS } from '#lib/labels.ts';
+	import { INCIDENT_OUTCOME_LABELS, INCIDENT_OUTCOME_LINES } from '#lib/labels.ts';
 	import { rentedLines } from '#lib/orders.ts';
 	import type { Incident, IncidentOutcome } from '#lib/server/services/incidents.ts';
 	import type { OrderDetail } from '#lib/server/services/orders.ts';
@@ -215,11 +215,6 @@
 				<Notice tone="info">
 					Al guardar, el inventario se ajusta a la diferencia con lo que reportaste.
 				</Notice>
-			{:else}
-				<Notice tone="info">
-					Perdido e Inservible descuentan del inventario. Recuperable no: se lava o se repara y
-					vuelve a la bodega.
-				</Notice>
 			{/if}
 		</div>
 
@@ -270,18 +265,22 @@
 					legend="Resultado"
 					hint={resultHint(row)}
 					strongHint={isResultHintStrong(row)}
+					layout="stack"
 					error={errorOf(`items.${index}.outcome`)}
 				>
 					{#each OUTCOMES as outcome (outcome)}
-						<Chip
-							type="radio"
-							name="outcome-{row.key}"
-							value={outcome}
-							label={INCIDENT_OUTCOME_LABELS[outcome]}
-							checked={outcome === row.outcome}
-							required
-							onchange={() => (row.outcome = outcome)}
-						/>
+						<div class="outcome">
+							<Chip
+								type="radio"
+								name="outcome-{row.key}"
+								value={outcome}
+								label={INCIDENT_OUTCOME_LABELS[outcome]}
+								checked={outcome === row.outcome}
+								required
+								onchange={() => (row.outcome = outcome)}
+							/>
+							<span class="meta">{INCIDENT_OUTCOME_LINES[outcome]}</span>
+						</div>
 					{/each}
 				</Choice>
 				{#each ['product_id', 'qty'] as key (key)}
@@ -427,6 +426,13 @@
 
 	.incident__responsible {
 		margin-top: var(--space-3);
+	}
+
+	.outcome {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3) var(--space-5);
+		align-items: center;
 	}
 
 	.item__name {

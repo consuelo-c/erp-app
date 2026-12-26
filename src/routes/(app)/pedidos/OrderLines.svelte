@@ -129,12 +129,18 @@
 		}
 	}
 
-	function maxNote(productId: number): string {
-		const item = original?.items.find((each) => productId === each.product_id);
-		return item
-			? `Máximo ${item.qty}, lo que tiene el pedido #${original?.id}. Con su precio.`
-			: '';
-	}
+	const maxNote = $derived(
+		original ? `Máximo, lo que tiene el pedido #${original.id}. Con su precio.` : ''
+	);
+
+	const tableRows = $derived(
+		original
+			? rentedLines(original.items).map((item) => {
+					const index = lines.findIndex((line) => item.product_id === line.productId);
+					return { item, index, line: lines[index] as FormLine | undefined };
+				})
+			: lines.map((line, index) => ({ item: undefined, index, line: line as FormLine | undefined }))
+	);
 
 	// The browser owns each line's open state; code only opens the line just picked,
 	// so the `lineas` group closes the previous one.
@@ -180,7 +186,8 @@
 </div>
 
 {#if original}
-	<fieldset class="picks">
+	<p class="field__hint">{maxNote}</p>
+	<fieldset class="picks phone-only">
 		<legend class="picks__legend">Líneas del pedido #{original.id}</legend>
 		{#each rentedLines(original.items) as item (item.product_id)}
 			<label class="pick">
@@ -249,9 +256,6 @@
 						<p class="field-error">{errorOf(`${field}.${index}.${key}`)}</p>
 					{/if}
 				{/each}
-				{#if original}
-					<p class="field__hint">{maxNote(line.productId)}</p>
-				{/if}
 				<div class="order-line__foot">
 					<span class="meta">
 						{#if isOther(line)}
@@ -277,10 +281,11 @@
 	{/each}
 </div>
 
-{#if lines.length}
+{#if lines.length || original}
 	<table class="table desktop-only">
 		<thead>
 			<tr>
+				{#if original}<th class="col-pick"><span class="visually-hidden">Incluir</span></th>{/if}
 				<th>Producto</th>
 				<th class="num col-qty">Cant.</th>
 				<th class="num">Lista</th>
@@ -290,72 +295,95 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#each lines as line, index (line.productId)}
-				<tr class={{ 'row--noted': isNoted(line, index) }}>
-					<td>
-						{#if isOther(line)}
-							<Input
-								data-name={line.productId}
-								placeholder={OTHER_PRODUCT}
-								aria-label="Nombre del producto"
-								aria-invalid={undefined !== errorOf(`${field}.${index}.name`)}
-								oninput={() => clear(errorOf(`${field}.${index}.name`))}
-								readonly={isFrozen}
-								bind:value={line.name}
-							/>
-							<span class="meta">Se cobra una vez</span>
-						{:else}
-							{line.name}
-						{/if}
-						{#if showsAvailabilityOf(line)}
-							<span class="meta">{availabilityText(line.productId)}</span>
-						{/if}
-						{#if original}<span class="meta">{maxNote(line.productId)}</span>{/if}
-					</td>
-					<td class="num">
-						<Input
-							data-qty={line.productId}
-							inputmode="numeric"
-							aria-label="Cantidad de {line.name}"
-							aria-invalid={undefined !== errorOf(`${field}.${index}.qty`)}
-							oninput={() => clear(errorOf(`${field}.${index}.qty`))}
-							readonly={isFrozen}
-							bind:value={line.qty}
-						/>
-					</td>
-					<td class="num">{isOther(line) ? '—' : formatPesos(line.listPrice)}</td>
-					<td class="num">
-						<Input
-							inputmode="numeric"
-							aria-label="Precio a cobrar de {line.name}"
-							aria-invalid={undefined !== errorOf(`${field}.${index}.unit_price`)}
-							oninput={() => clear(errorOf(`${field}.${index}.unit_price`))}
-							readonly={isFrozen}
-							bind:value={line.unitPrice}
-						/>
-					</td>
-					<td class="num"><b>{formatPesos(lineTotals[index])}</b></td>
-					<td class="num">
-						{#if !isFrozen}
-							<IconButton
-								icon="trash"
-								label="Quitar {line.name}"
-								onclick={() => remove(line.productId)}
-							/>
-						{/if}
-					</td>
-				</tr>
-				{#if isNoted(line, index)}
+			{#each tableRows as { item, line, index } (line?.productId ?? item?.product_id)}
+				{#if undefined === line}
 					<tr>
-						<td colspan="6" class="row__note">
-							{#if isOver(line)}{@render overNotice(line)}{/if}
-							{#each LINE_FIELDS as key (key)}
-								{#if errorOf(`${field}.${index}.${key}`)}
-									<p class="field-error">{errorOf(`${field}.${index}.${key}`)}</p>
-								{/if}
-							{/each}
+						<td class="col-pick">
+							<input
+								type="checkbox"
+								aria-label="Incluir {item!.name}"
+								onchange={() => toggle(item!)}
+							/>
+						</td>
+						<td>{item!.name} <span class="meta">hasta {item!.qty}</span></td>
+						<td colspan="5"></td>
+					</tr>
+				{:else}
+					<tr class={{ 'row--noted': isNoted(line, index) }}>
+						{#if original}
+							<td class="col-pick">
+								<input
+									type="checkbox"
+									aria-label="Incluir {line.name}"
+									checked
+									onchange={() => remove(line.productId)}
+								/>
+							</td>
+						{/if}
+						<td>
+							{#if isOther(line)}
+								<Input
+									data-name={line.productId}
+									placeholder={OTHER_PRODUCT}
+									aria-label="Nombre del producto"
+									aria-invalid={undefined !== errorOf(`${field}.${index}.name`)}
+									oninput={() => clear(errorOf(`${field}.${index}.name`))}
+									readonly={isFrozen}
+									bind:value={line.name}
+								/>
+								<span class="meta">Se cobra una vez</span>
+							{:else}
+								{line.name}
+							{/if}
+							{#if showsAvailabilityOf(line)}
+								<span class="meta">{availabilityText(line.productId)}</span>
+							{/if}
+						</td>
+						<td class="num">
+							<Input
+								data-qty={line.productId}
+								inputmode="numeric"
+								aria-label="Cantidad de {line.name}"
+								aria-invalid={undefined !== errorOf(`${field}.${index}.qty`)}
+								oninput={() => clear(errorOf(`${field}.${index}.qty`))}
+								readonly={isFrozen}
+								bind:value={line.qty}
+							/>
+						</td>
+						<td class="num">{isOther(line) ? '—' : formatPesos(line.listPrice)}</td>
+						<td class="num">
+							<Input
+								inputmode="numeric"
+								aria-label="Precio a cobrar de {line.name}"
+								aria-invalid={undefined !== errorOf(`${field}.${index}.unit_price`)}
+								oninput={() => clear(errorOf(`${field}.${index}.unit_price`))}
+								readonly={isFrozen}
+								bind:value={line.unitPrice}
+							/>
+						</td>
+						<td class="num"><b>{formatPesos(lineTotals[index])}</b></td>
+						<td class="num">
+							{#if !isFrozen}
+								<IconButton
+									icon="trash"
+									label="Quitar {line.name}"
+									onclick={() => remove(line.productId)}
+								/>
+							{/if}
 						</td>
 					</tr>
+					{#if isNoted(line, index)}
+						<tr>
+							<td colspan={original ? 7 : 6} class="row__note">
+								{#if isOver(line)}{@render overNotice(line)}{/if}
+								{#each LINE_FIELDS as key (key)}
+									{#if errorOf(`${field}.${index}.${key}`)}
+										<p class="field-error">{errorOf(`${field}.${index}.${key}`)}</p>
+									{/if}
+								{/each}
+							</td>
+						</tr>
+					{/if}
 				{/if}
 			{/each}
 		</tbody>
@@ -442,6 +470,17 @@
 		accent-color: var(--neutral-800);
 	}
 
+	.col-pick {
+		width: 48px;
+	}
+
+	.col-pick input {
+		width: 20px;
+		height: 20px;
+		margin: 0;
+		accent-color: var(--neutral-800);
+	}
+
 	.pick__name {
 		flex: 1;
 		font-size: var(--text-base);
@@ -452,6 +491,7 @@
 		font-size: var(--text-label);
 		font-style: italic;
 		color: var(--text-secondary);
+		text-wrap: pretty;
 	}
 
 	.field-error {

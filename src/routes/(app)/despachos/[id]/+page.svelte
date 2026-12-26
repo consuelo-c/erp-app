@@ -96,7 +96,7 @@
 		),
 		offlineAwareAction(
 			{
-				label: 'Programar despacho/recogida',
+				label: 'Fechas y horas',
 				icon: 'clock',
 				group: 'edit',
 				href: keepOrigin(resolve('/(app)/despachos/[id]/fechas', { id }))

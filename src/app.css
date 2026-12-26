@@ -264,6 +264,7 @@ a.card-link:focus-visible {
 	margin: 0;
 	font: var(--type-meta);
 	color: var(--text-secondary);
+	text-wrap: pretty;
 }
 
 .note {
@@ -271,6 +272,7 @@ a.card-link:focus-visible {
 	font-size: var(--text-label);
 	font-style: italic;
 	color: var(--text-secondary);
+	text-wrap: pretty;
 }
 
 .form-stack {
