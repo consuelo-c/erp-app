@@ -17,6 +17,7 @@ export type MoneyLine = {
 	kind: 'collect' | 'return' | 'receivable';
 	label: string;
 	amount: string;
+	detail?: string;
 };
 
 export type MoneyLinesOrder = {
@@ -24,7 +25,19 @@ export type MoneyLinesOrder = {
 	receivableId: number | null;
 	toCollect: number;
 	depositToReturn: number;
+	depositPending?: number;
 };
+
+function collectDetail(order: MoneyLinesOrder): string | undefined {
+	const deposit = order.depositPending ?? 0;
+	if (0 === deposit) {
+		return undefined;
+	}
+	const balance = order.toCollect - deposit;
+	return 0 < balance
+		? `saldo ${formatBalance(balance)} + depósito ${formatBalance(deposit)}`
+		: 'depósito';
+}
 
 export function moneyLines(order: MoneyLinesOrder, direction?: 'delivery' | 'pickup'): MoneyLine[] {
 	const lines: MoneyLine[] = [];
@@ -36,7 +49,12 @@ export function moneyLines(order: MoneyLinesOrder, direction?: 'delivery' | 'pic
 		});
 	}
 	if (0 < order.toCollect) {
-		lines.push({ kind: 'collect', label: 'Cobrar', amount: formatBalance(order.toCollect) });
+		lines.push({
+			kind: 'collect',
+			label: 'Cobrar',
+			amount: formatBalance(order.toCollect),
+			detail: collectDetail(order)
+		});
 	}
 	if (0 < order.depositToReturn && 'delivery' !== direction) {
 		lines.push({

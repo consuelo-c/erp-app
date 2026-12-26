@@ -50,6 +50,7 @@ export type DispatchRow = TripFields & {
 	receivableId: number | null;
 	toCollect: number;
 	depositToReturn: number;
+	depositPending: number;
 } & (
 		| { direction: 'delivery'; method: DeliveryMethod }
 		| { direction: 'pickup'; method: ReturnMethod }
@@ -99,7 +100,8 @@ function toDispatchRow(row: Row, date: string, figures: MoneyFigures): DispatchR
 		extensionIds: z.array(z.number()).parse(JSON.parse(row.extension_ids)),
 		receivableId: figures.receivableId,
 		toCollect: money.toCollect,
-		depositToReturn: money.depositToReturn
+		depositToReturn: money.depositToReturn,
+		depositPending: money.concepts.SECURITY_DEPOSIT.pending
 	};
 	if ('delivery' === row.direction) {
 		const trip = deliveryAttributesSchema.parse(JSON.parse(row.trip));
