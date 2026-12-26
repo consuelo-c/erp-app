@@ -132,6 +132,7 @@ test('«Totales» lists the statement’s rows under «Transporte», as the staf
 		'Depósito recibido $50.000'
 	]);
 	expect(lines(body)).toEqual(['collect: Cobrar $280.000', 'return: Devolver depósito $50.000']);
+	expect(body).toContain('Cobrar <b>$280.000</b> · saldo $130.000 + depósito $150.000');
 	expect(body).not.toContain(BALANCE_NOTE);
 });
 

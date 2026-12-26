@@ -603,7 +603,9 @@ test('the detail reads Cobrar and Devolver depósito, and hides each at $0', asy
 	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '100.000' });
 	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
 	const body = await detailAt(id, '');
-	expect(body).toMatch(/money-line--collect[^>]*>Cobrar <b>\$280\.000<\/b>/);
+	expect(body).toMatch(
+		/money-line--collect[^>]*>Cobrar <b>\$280\.000<\/b> · saldo \$130\.000 \+ depósito \$150\.000</
+	);
 	expect(body).toMatch(/money-line--return[^>]*>Devolver depósito <b>\$50\.000<\/b>/);
 	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '130.000' });
 	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '150.000' });

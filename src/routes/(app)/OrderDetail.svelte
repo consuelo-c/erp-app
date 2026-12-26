@@ -316,6 +316,7 @@
 		status: order.status,
 		receivableId: order.receivableId,
 		toCollect: order.money.toCollect,
+		depositPending: order.money.concepts.SECURITY_DEPOSIT.pending,
 		depositToReturn: order.money.depositToReturn
 	}}
 />

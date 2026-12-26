@@ -47,7 +47,10 @@ export type DispatchRow = TripFields & {
 	extensionIds: number[];
 	receivableId: number | null;
 	toCollect: number;
+	depositPending: number;
 	depositToReturn: number;
+	clientPhone: string | null;
+	clientWhatsapp: string | null;
 } & (
 		| { direction: 'delivery'; method: DeliveryMethod }
 		| { direction: 'pickup'; method: ReturnMethod }
@@ -82,18 +85,22 @@ function toTripFields(trip: DeliveryAttributes | PickupAttributes): TripFields {
 
 function toDispatchRow(row: Row, date: string, figures: MoneyFigures): DispatchRow {
 	const money = buildMoneyStatement(figures);
+	const client = clientAttributesSchema.parse(JSON.parse(row.client_attributes));
 	const order = {
 		id: row.id,
 		status: row.status,
 		hasIncident: 1 === row.has_incident,
 		modifiedAfterStaging: 1 === row.modified_after_staging,
 		hasNotes: 1 === row.has_notes,
-		clientName: clientAttributesSchema.parse(JSON.parse(row.client_attributes)).name,
+		clientName: client.name,
+		clientPhone: client.phone,
+		clientWhatsapp: client.whatsapp,
 		date: row.date,
 		isLate: row.date < date,
 		extensionIds: z.array(z.number()).parse(JSON.parse(row.extension_ids)),
 		receivableId: figures.receivableId,
 		toCollect: money.toCollect,
+		depositPending: money.concepts.SECURITY_DEPOSIT.pending,
 		depositToReturn: money.depositToReturn
 	};
 	if ('delivery' === row.direction) {
