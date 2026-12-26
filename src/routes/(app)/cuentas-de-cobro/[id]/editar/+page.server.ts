@@ -21,7 +21,10 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		error(404, 'Esa cuenta de cobro no existe');
 	}
 	if (null !== detail.allows.edit) {
-		redirect(303, resolve('/(app)/cuentas-de-cobro/[id]', { id: String(detail.id) }));
+		redirect(
+			303,
+			`${resolve('/(app)/cuentas-de-cobro/[id]', { id: String(detail.id) })}?aviso=contabilidad`
+		);
 	}
 	return { receivable };
 };

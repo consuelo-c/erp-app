@@ -3,9 +3,9 @@
 	import { page } from '$app/state';
 	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
-	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
@@ -16,6 +16,7 @@
 	import { formatLongDay, formatPeriod } from '#lib/datetime.ts';
 	import { formatPesos } from '#lib/format.ts';
 	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
+	import type { ReceivableSummary } from '#lib/server/services/receivables.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -38,6 +39,18 @@
 	});
 	const isEmpty = $derived(!isFiltered && 0 === data.receivables.length);
 
+	function statusOf(receivable: ReceivableSummary): {
+		label: string;
+		tone: 'warning' | 'success' | 'cancelled';
+	} {
+		if (receivable.isVoid) {
+			return { label: 'Anulada', tone: 'cancelled' };
+		}
+		return 0 < receivable.balance
+			? { label: 'Pendiente', tone: 'warning' }
+			: { label: 'Pagada', tone: 'success' };
+	}
+
 	function describePeriod(from: string | undefined, to: string | undefined): string | undefined {
 		if (from && to) {
 			return from === to ? formatLongDay(from) : formatPeriod(from, to);
@@ -58,6 +71,23 @@
 <svelte:head>
 	<title>Cuentas de cobro · Banquetes Consuelo C</title>
 </svelte:head>
+
+{#snippet status(receivable: ReceivableSummary)}
+	<Badge tone={statusOf(receivable).tone}>{statusOf(receivable).label}</Badge>
+	{#if receivable.isInAccounting}
+		<span class="lock" role="img" aria-label="En contabilidad" title="En contabilidad">
+			<Icon name="lock" />
+		</span>
+	{/if}
+{/snippet}
+
+{#snippet balance(receivable: ReceivableSummary, isLabelled: boolean)}
+	{#if receivable.balance < 0}
+		<span class="credit">A favor {formatPesos(-receivable.balance)}</span>
+	{:else}
+		<b>{isLabelled ? 'Saldo ' : ''}{formatPesos(receivable.balance)}</b>
+	{/if}
+{/snippet}
 
 <Screen>
 	{#snippet header()}
@@ -107,31 +137,29 @@
 				</Button>
 			</div>
 		{:else}
-			<div class="phone-only">
+			<ul class="phone-only rows">
 				{#each data.receivables as receivable (receivable.id)}
-					<Card href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(receivable.id) })}>
-						{#snippet head()}
-							<b>Nº {receivable.id}</b>
-							{#if receivable.isInAccounting}
-								<Badge tone="info">En contabilidad</Badge>
-							{/if}
-						{/snippet}
-						<p class="meta">{receivable.clientName} · {formatLongDay(receivable.serviceDate)}</p>
-						<div class="card__amounts">
-							<span class="card__amount">{formatPesos(receivable.total)}</span>
-							{#if receivable.isVoid}
-								<span class="meta">Anulada</span>
-							{:else if receivable.balance < 0}
-								<span class="meta credit">Saldo a favor {formatPesos(-receivable.balance)}</span>
-							{:else if 0 === receivable.balance}
-								<span class="meta">Pagado</span>
-							{:else}
-								<span class="meta">Saldo {formatPesos(receivable.balance)}</span>
-							{/if}
-						</div>
-					</Card>
+					<li>
+						<a
+							class="row__link"
+							href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(receivable.id) })}
+						>
+							<span class="row__main">
+								<b>{receivable.clientName}</b>
+								<span class="meta">
+									Nº {receivable.id} · {formatLongDay(receivable.serviceDate)} · Total {formatPesos(
+										receivable.total
+									)}
+								</span>
+								<span class="row__status">
+									{@render status(receivable)}
+								</span>
+							</span>
+							<span class="row__amount">{@render balance(receivable, true)}</span>
+						</a>
+					</li>
 				{/each}
-			</div>
+			</ul>
 
 			<table class="table desktop-only">
 				<thead>
@@ -141,7 +169,7 @@
 						<SortHeader label="Fecha del servicio" column="date" active={sort} />
 						<th class="num">Total</th>
 						<th class="num">Saldo</th>
-						<th aria-label="Contabilidad"></th>
+						<th>Estado</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -158,20 +186,8 @@
 							<td>{receivable.clientName}</td>
 							<td class="nowrap">{formatLongDay(receivable.serviceDate)}</td>
 							<td class="num nowrap"><b>{formatPesos(receivable.total)}</b></td>
-							{#if receivable.isVoid}
-								<td class="num nowrap secondary">Anulada</td>
-							{:else if receivable.balance < 0}
-								<td class="num nowrap credit">A favor {formatPesos(-receivable.balance)}</td>
-							{:else if 0 === receivable.balance}
-								<td class="num nowrap secondary">Pagado</td>
-							{:else}
-								<td class="num nowrap"><b>{formatPesos(receivable.balance)}</b></td>
-							{/if}
-							<td>
-								{#if receivable.isInAccounting}
-									<Badge tone="info">En contabilidad</Badge>
-								{/if}
-							</td>
+							<td class="num nowrap">{@render balance(receivable, false)}</td>
+							<td>{@render status(receivable)}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -193,15 +209,45 @@
 		display: none;
 	}
 
-	.card__amounts {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
+	.rows {
+		padding: 0;
+		margin: 0;
+		list-style: none;
 	}
 
-	.card__amount {
-		font: var(--weight-bold) var(--text-lg) / 1.3 var(--font-sans);
+	.row__link {
+		display: flex;
+		gap: var(--space-4);
+		align-items: flex-start;
+		justify-content: space-between;
+		min-height: 44px;
+		padding: var(--space-4) 0;
 		font-variant-numeric: tabular-nums;
+		color: inherit;
+		text-decoration: none;
+		border-bottom: var(--border-w-hair) solid var(--border-default);
+	}
+
+	.row__main {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		min-width: 0;
+	}
+
+	.row__status {
+		display: flex;
+		gap: var(--space-3);
+		align-items: center;
+	}
+
+	.row__amount {
+		white-space: nowrap;
+	}
+
+	.lock {
+		display: inline-flex;
+		color: var(--text-secondary);
 	}
 
 	.empty,
@@ -247,10 +293,6 @@
 	.table .num {
 		font-variant-numeric: tabular-nums;
 		text-align: right;
-	}
-
-	.secondary {
-		color: var(--text-secondary);
 	}
 
 	.credit {

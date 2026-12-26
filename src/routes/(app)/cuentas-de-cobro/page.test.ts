@@ -1,5 +1,11 @@
 import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
+import { createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { cancelOrder } from '#lib/server/services/orders.ts';
+import { recordReceivablePayment } from '#lib/server/services/receivables.ts';
+import { getTodaysDate } from '#lib/datetime.ts';
+import { load } from './+page.server';
 import type { ReceivablePage, ReceivableSummary } from '#lib/server/services/receivables.ts';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Page from './+page.svelte';
@@ -100,7 +106,7 @@ test('the chosen sort is the active header, its link flips it, and the form keep
 	expect(html).toMatch(/<input type="hidden" name="dir" value="desc"/);
 });
 
-test('no pencil column; a cuenta en contabilidad shows the badge on its row and card, an open one nothing', () => {
+test('no pencil column; a cuenta en contabilidad shows a lock marker, not a badge, on its row and phone row', () => {
 	const html = listOf({ page: 1 }, [
 		{ ...receivable, id: 1250, isInAccounting: true },
 		{ ...receivable, id: 1251, isInAccounting: false }
@@ -108,14 +114,15 @@ test('no pencil column; a cuenta en contabilidad shows the badge on its row and 
 	expect(html).not.toContain('icons.svg#edit');
 	expect(html).not.toContain('/editar');
 	expect(html).not.toContain('aria-label="Editar"');
-	expect(html.match(/>En contabilidad</g)).toHaveLength(2);
-	const [cards, rows] = html.split('<tbody');
-	expect(cards).toMatch(/<b>Nº 1250<\/b>\s*<span class="badge[^"]*">En contabilidad<\/span>/);
-	expect(rows).toMatch(
-		/<tr[^>]*>(?:(?!<\/tr>)[\s\S])*>1250<(?:(?!<\/tr>)[\s\S])*>En contabilidad</
-	);
-	expect(rows).not.toMatch(
-		/<tr[^>]*>(?:(?!<\/tr>)[\s\S])*>1251<(?:(?!<\/tr>)[\s\S])*En contabilidad/
+	expect(html.match(/aria-label="En contabilidad"/g)).toHaveLength(2);
+	expect(html).not.toMatch(/badge[^>]*>\s*En contabilidad/);
+});
+
+test('a phone row has the client on the left and «Saldo $X» on the right, in one link', () => {
+	const html = listOf({ page: 1 });
+	const [phone] = html.split('<table');
+	expect(phone).toMatch(
+		/<a class="row__link[^"]*" href="\/cuentas-de-cobro\/1250">[\s\S]*?<b>Postobón S\.A\.<\/b>[\s\S]*?Saldo \$480\.000/
 	);
 });
 
@@ -125,4 +132,58 @@ test('«Nueva cuenta de cobro» opens the bare picker, with the list or without 
 			/<a[^>]*href="\/cuentas-de-cobro\/nueva"[^>]*>[\s\S]*?Nueva cuenta de cobro/
 		);
 	}
+});
+
+test('each cuenta carries one badge, Pendiente, Pagada or Anulada, and a lock marker when en contabilidad', async () => {
+	const fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
+	const product = await fixture.product({ rental_price: '50000' });
+	const lines = { order_items: [{ product_id: product, qty: 2, unit_price: 50_000 }] };
+	const client = await fixture.contact({ full_name: 'Cliente Pendiente' });
+	const pending = await fixture.receivable([
+		await fixture.order({ ...lines, client_id: client, event_date: '2099-01-10' })
+	]);
+	const paidClient = await fixture.contact({ full_name: 'Cliente Saldado' });
+	const paid = await fixture.receivable([
+		await fixture.order({ ...lines, client_id: paidClient, event_date: '2099-01-10' })
+	]);
+	await recordReceivablePayment(
+		fixture.db,
+		{ id: String(paid), payment_method: 'CASH', amount: '100.000', movement_date: getTodaysDate() },
+		SALES
+	);
+	const voidClient = await fixture.contact({ full_name: 'Cliente Anulado' });
+	const voidOrder = await fixture.order({
+		...lines,
+		client_id: voidClient,
+		event_date: '2099-01-10'
+	});
+	await fixture.receivable([voidOrder]);
+	await cancelOrder(fixture.db, { id: voidOrder, reason: 'Canceló' }, MANAGER);
+	const oldClient = await fixture.contact({ full_name: 'Cliente Antiguo' });
+	await fixture.receivable([
+		await fixture.order({ ...lines, client_id: oldClient, event_date: '2020-01-10' })
+	]);
+	const event = {
+		locals: { user: SALES },
+		cookies: { get: () => undefined, set: () => {}, delete: () => {} },
+		url: new URL('http://localhost/cuentas-de-cobro')
+	};
+	const data = await load(event as never);
+	const html = withoutComments(render(Page, { props: { data } as never }).body);
+	const rowOf = (name: string) => {
+		const found = html.match(new RegExp(`<tr[^>]*>(?:(?!</tr>)[\\s\\S])*?${name}[\\s\\S]*?</tr>`));
+		return found?.[0] ?? '';
+	};
+	expect(pending).toBeGreaterThan(0);
+	expect(rowOf('Cliente Pendiente')).toContain('Pendiente');
+	expect(rowOf('Cliente Saldado')).toContain('Pagada');
+	expect(rowOf('Cliente Anulado')).toContain('Anulada');
+	expect(rowOf('Cliente Anulado').match(/Anulada/g)).toHaveLength(1);
+	expect(rowOf('Cliente Saldado').match(/Pagad[oa]/g)).toHaveLength(1);
+	expect(rowOf('Cliente Antiguo')).toContain('En contabilidad');
+	expect(rowOf('Cliente Antiguo')).not.toMatch(/badge[^>]*>\s*En contabilidad/);
+	expect(rowOf('Cliente Antiguo')).toContain('aria-label="En contabilidad"');
+	expect(rowOf('Cliente Pendiente')).not.toContain('En contabilidad');
+	expect(html).toContain('Saldo $100.000');
 });

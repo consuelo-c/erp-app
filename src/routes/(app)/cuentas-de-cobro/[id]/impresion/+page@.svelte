@@ -367,7 +367,7 @@
 	}
 
 	.print-totals--grand > .print-row:first-child {
-		font-size: 14px;
+		font-size: var(--print-lg);
 	}
 
 	.print-payment {
