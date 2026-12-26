@@ -574,6 +574,68 @@
 		</div>
 
 		<section class="section">
+			<h2 class="section-title">Lugar del evento (opcional)</h2>
+			<Field
+				label="Dirección de entrega"
+				id="delivery-address"
+				error={errorOf('delivery_attributes.address_1')}
+				hint={'CLIENT_PICKUP' === deliveryMethod
+					? 'La de la empresa, porque recoge el cliente. Puedes cambiarla.'
+					: draft.addressNote || '\u00a0'}
+			>
+				<div class="address" oninput={() => (draft.addressNote = '')}>
+					<div class="address__line">
+						<Input
+							id="delivery-address"
+							placeholder="Ej. Cra 43A #18-95, El Poblado"
+							aria-invalid={undefined !== errorOf('delivery_attributes.address_1')}
+							bind:value={delivery.address1}
+						/>
+						{#if delivery.address1.trim()}
+							<IconButton
+								icon="pin"
+								size="lg"
+								label="Abrir en Google Maps"
+								href={mapsHref(delivery.address1)}
+								target="_blank"
+								rel="noopener"
+							/>
+						{/if}
+					</div>
+					<Input
+						aria-label="Dirección de entrega, segunda línea"
+						placeholder="Ej. Salón Social Torre Verde, piso 2 (opcional)"
+						bind:value={delivery.address2}
+					/>
+				</div>
+			</Field>
+			<Field
+				label="Dirección de recogida"
+				id="pickup-address"
+				error={errorOf('pickup_attributes.address_1')}
+				hint={'CLIENT_RETURN' === returnMethod
+					? 'La de la empresa, porque devuelve el cliente. Puedes cambiarla.'
+					: 'Sale de la dirección de entrega. Puedes cambiarla.'}
+			>
+				<div class="address">
+					<Input
+						id="pickup-address"
+						placeholder="Igual a la de entrega"
+						aria-invalid={undefined !== errorOf('pickup_attributes.address_1')}
+						value={pickupAddress.address1}
+						oninput={(event) => typePickup('address1', event.currentTarget.value)}
+					/>
+					<Input
+						aria-label="Dirección de recogida, segunda línea"
+						placeholder="(opcional)"
+						value={pickupAddress.address2}
+						oninput={(event) => typePickup('address2', event.currentTarget.value)}
+					/>
+				</div>
+			</Field>
+		</section>
+
+		<section class="section">
 			<h2 class="section-title">Información del evento</h2>
 			<div class="field-row">
 				<Field label="Fecha del evento" id="event-date" error={eventDateError}>
@@ -602,123 +664,34 @@
 		</section>
 
 		<section class="section">
-			<h2 class="section-title">Despacho</h2>
-			<div class="trips">
-				<div class="trip">
-					<Field
-						label="↑ Entrega"
+			<h2 class="section-title">Entrega y recogida</h2>
+			<div class="field-row">
+				<Field
+					label="↑ Entrega"
+					id="delivery-date"
+					error={errorOf('delivery_date')}
+					hint={original ? `El día siguiente a la recogida del pedido #${original.id}.` : ''}
+				>
+					<Input
 						id="delivery-date"
-						error={errorOf('delivery_date')}
-						hint={original ? `El día siguiente a la recogida del pedido #${original.id}.` : ''}
-					>
-						<Input
-							id="delivery-date"
-							type="date"
-							disabled={null !== original || locks.delivery}
-							aria-invalid={undefined !== errorOf('delivery_date')}
-							bind:value={deliveryDate}
-							oninput={() => (isDeliveryDateTyped = true)}
-						/>
-					</Field>
-					{@render tripTime('delivery')}
-					<Field label="Método de entrega" id="delivery-method">
-						<Select
-							id="delivery-method"
-							bind:value={deliveryMethod}
-							onchange={changeDeliveryMethod}
-						>
-							{#each Object.entries(DELIVERY_METHOD_LABELS) as [method, label] (method)}
-								<option value={method}>{label}</option>
-							{/each}
-						</Select>
-					</Field>
-					{#if 'EXTERNAL_CARRIER' === deliveryMethod}
-						{@render carrierPicker('delivery-carrier', 'Transportador de la entrega', delivery)}
-					{/if}
-					<Field
-						label="Dirección de entrega"
-						id="delivery-address"
-						error={errorOf('delivery_attributes.address_1')}
-						hint={'CLIENT_PICKUP' === deliveryMethod
-							? 'La de la empresa, porque recoge el cliente. Puedes cambiarla.'
-							: draft.addressNote || '\u00a0'}
-					>
-						<div class="address" oninput={() => (draft.addressNote = '')}>
-							<div class="address__line">
-								<Input
-									id="delivery-address"
-									placeholder="Ej. Cra 43A #18-95, El Poblado"
-									aria-invalid={undefined !== errorOf('delivery_attributes.address_1')}
-									bind:value={delivery.address1}
-								/>
-								{#if delivery.address1.trim()}
-									<IconButton
-										icon="pin"
-										size="lg"
-										label="Abrir en Google Maps"
-										href={mapsHref(delivery.address1)}
-										target="_blank"
-										rel="noopener"
-									/>
-								{/if}
-							</div>
-							<Input
-								aria-label="Dirección de entrega, segunda línea"
-								placeholder="Ej. Salón Social Torre Verde, piso 2 (opcional)"
-								bind:value={delivery.address2}
-							/>
-						</div>
-					</Field>
-				</div>
-				<div class="trip">
-					<Field label="↓ Recogida" id="pickup-date" error={errorOf('pickup_date')}>
-						<Input
-							id="pickup-date"
-							type="date"
-							disabled={locks.pickup}
-							aria-invalid={undefined !== errorOf('pickup_date')}
-							bind:value={pickupDate}
-							oninput={() => (isPickupDateTyped = true)}
-						/>
-					</Field>
-					{@render tripTime('pickup')}
-					<Field label="Método de retorno" id="return-method">
-						<Select id="return-method" bind:value={returnMethod} onchange={changeReturnMethod}>
-							{#each Object.entries(RETURN_METHOD_LABELS) as [method, label] (method)}
-								<option value={method}>{label}</option>
-							{/each}
-						</Select>
-					</Field>
-					{#if 'EXTERNAL_CARRIER' === returnMethod}
-						{@render carrierPicker('pickup-carrier', 'Transportador del retorno', pickup)}
-					{/if}
-					<Field
-						label="Dirección de recogida"
-						id="pickup-address"
-						error={errorOf('pickup_attributes.address_1')}
-						hint={'CLIENT_RETURN' === returnMethod
-							? 'La de la empresa, porque devuelve el cliente. Puedes cambiarla.'
-							: 'Sale de la dirección de entrega. Puedes cambiarla.'}
-					>
-						<div class="address">
-							<Input
-								id="pickup-address"
-								placeholder="Igual a la de entrega"
-								aria-invalid={undefined !== errorOf('pickup_attributes.address_1')}
-								value={pickupAddress.address1}
-								oninput={(event) => typePickup('address1', event.currentTarget.value)}
-							/>
-							<Input
-								aria-label="Dirección de recogida, segunda línea"
-								placeholder="(opcional)"
-								value={pickupAddress.address2}
-								oninput={(event) => typePickup('address2', event.currentTarget.value)}
-							/>
-						</div>
-					</Field>
-				</div>
+						type="date"
+						disabled={null !== original || locks.delivery}
+						aria-invalid={undefined !== errorOf('delivery_date')}
+						bind:value={deliveryDate}
+						oninput={() => (isDeliveryDateTyped = true)}
+					/>
+				</Field>
+				<Field label="↓ Recogida" id="pickup-date" error={errorOf('pickup_date')}>
+					<Input
+						id="pickup-date"
+						type="date"
+						disabled={locks.pickup}
+						aria-invalid={undefined !== errorOf('pickup_date')}
+						bind:value={pickupDate}
+						oninput={() => (isPickupDateTyped = true)}
+					/>
+				</Field>
 			</div>
-
 			{#if schedule || eventDateWarnings.length || seasonWarnings.length}
 				<div class="warnings">
 					{#each schedule?.warnings.holidays ?? [] as holiday (holiday.trip)}
@@ -749,6 +722,42 @@
 			{original}
 			{isFrozen}
 		/>
+
+		<section class="section">
+			<h2 class="section-title">Transporte</h2>
+			<div class="trips">
+				<div class="trip">
+					{@render tripTime('delivery')}
+					<Field label="Método de entrega" id="delivery-method">
+						<Select
+							id="delivery-method"
+							bind:value={deliveryMethod}
+							onchange={changeDeliveryMethod}
+						>
+							{#each Object.entries(DELIVERY_METHOD_LABELS) as [method, label] (method)}
+								<option value={method}>{label}</option>
+							{/each}
+						</Select>
+					</Field>
+					{#if 'EXTERNAL_CARRIER' === deliveryMethod}
+						{@render carrierPicker('delivery-carrier', 'Transportador de la entrega', delivery)}
+					{/if}
+				</div>
+				<div class="trip">
+					{@render tripTime('pickup')}
+					<Field label="Método de retorno" id="return-method">
+						<Select id="return-method" bind:value={returnMethod} onchange={changeReturnMethod}>
+							{#each Object.entries(RETURN_METHOD_LABELS) as [method, label] (method)}
+								<option value={method}>{label}</option>
+							{/each}
+						</Select>
+					</Field>
+					{#if 'EXTERNAL_CARRIER' === returnMethod}
+						{@render carrierPicker('pickup-carrier', 'Transportador del retorno', pickup)}
+					{/if}
+				</div>
+			</div>
+		</section>
 
 		<section class="section">
 			<h2 class="section-title">
@@ -1030,7 +1039,7 @@
 		display: block;
 	}
 
-	@container (width >= 1024px) {
+	@container (width >= 1280px) {
 		.trips {
 			position: relative;
 			grid-template-columns: 1fr 1fr;
@@ -1051,7 +1060,7 @@
 		}
 	}
 
-	@container (width >= 1280px) {
+	@container (width >= 1024px) {
 		.order {
 			display: grid;
 			grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);

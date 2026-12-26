@@ -272,37 +272,6 @@
 			/>
 		</div>
 
-		<div class="field-row">
-			<Field label="Fecha del evento" id="event-date" error={eventDateError}>
-				<Input
-					id="event-date"
-					type="date"
-					required
-					aria-invalid={undefined !== errorOf('event_date') || isSeasonRefused}
-					bind:value={eventDate}
-				/>
-				{#if eventDateNotice}
-					<SeasonNotice message={eventDateNotice} />
-				{/if}
-			</Field>
-			<Field
-				label="Válida hasta"
-				id="valid-until"
-				error={errorOf('valid_until')}
-				hint={quote
-					? ''
-					: `Empieza en hoy más ${options.validityDays} días, la vigencia de Configuración.`}
-			>
-				<Input
-					id="valid-until"
-					type="date"
-					required
-					aria-invalid={undefined !== errorOf('valid_until')}
-					bind:value={validUntil}
-				/>
-			</Field>
-		</div>
-
 		<Field
 			label="Lugar del evento (opcional)"
 			id="address"
@@ -336,6 +305,48 @@
 			</div>
 		</Field>
 
+		<div class="field-row">
+			<Field label="Fecha del evento" id="event-date" error={eventDateError}>
+				<Input
+					id="event-date"
+					type="date"
+					required
+					aria-invalid={undefined !== errorOf('event_date') || isSeasonRefused}
+					bind:value={eventDate}
+				/>
+				{#if eventDateNotice}
+					<SeasonNotice message={eventDateNotice} />
+				{/if}
+			</Field>
+			<Field
+				label="Válida hasta"
+				id="valid-until"
+				error={errorOf('valid_until')}
+				hint={quote
+					? ''
+					: `Empieza en hoy más ${options.validityDays} días, la vigencia de Configuración.`}
+			>
+				<Input
+					id="valid-until"
+					type="date"
+					required
+					aria-invalid={undefined !== errorOf('valid_until')}
+					bind:value={validUntil}
+				/>
+			</Field>
+		</div>
+
+		<div class="field--narrow">
+			<Field label="Días cobrados" id="rental-days" error={errorOf('rental_days')}>
+				<Input
+					id="rental-days"
+					inputmode="numeric"
+					aria-invalid={undefined !== errorOf('rental_days')}
+					bind:value={draft.rentalDays}
+				/>
+			</Field>
+		</div>
+
 		<Choice
 			legend="Quién transporta"
 			error={errorOf('transported_by')}
@@ -352,17 +363,6 @@
 				/>
 			{/each}
 		</Choice>
-
-		<div class="field--narrow">
-			<Field label="Días cobrados" id="rental-days" error={errorOf('rental_days')}>
-				<Input
-					id="rental-days"
-					inputmode="numeric"
-					aria-invalid={undefined !== errorOf('rental_days')}
-					bind:value={draft.rentalDays}
-				/>
-			</Field>
-		</div>
 
 		{#if copy && describeRemovedProducts(copy.removed)}
 			<Notice tone="info">{describeRemovedProducts(copy.removed)}</Notice>
@@ -473,7 +473,7 @@
 		gap: var(--space-4);
 	}
 
-	@container (width >= 1280px) {
+	@container (width >= 1024px) {
 		.quote {
 			display: grid;
 			grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);

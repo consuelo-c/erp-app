@@ -163,3 +163,20 @@ test('the quote form has one product selector button and one search field', () =
 	expect(body.match(/<button[^>]*aria-keyshortcuts="Control\+K"/g)).toHaveLength(1);
 	expect(body.match(/<input[^>]*aria-label="Buscar producto"/g)).toHaveLength(1);
 });
+
+test('the fields follow the order of the call: client, lugar, event date and días, products, the rest', () => {
+	const body = render(QuoteForm, {
+		props: { options, quote: null, cancelHref: '/cotizaciones', form: null }
+	}).body;
+	const markers = [
+		'Buscar cliente',
+		'Lugar del evento (opcional)',
+		'id="event-date"',
+		'id="rental-days"',
+		'Buscar producto para agregar',
+		'id="observations"'
+	];
+	const positions = markers.map((marker) => body.indexOf(marker));
+	expect(positions.every((position) => -1 < position)).toBe(true);
+	expect(positions).toEqual([...positions].sort((first, second) => first - second));
+});

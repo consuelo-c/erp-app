@@ -472,3 +472,37 @@ test('before the freeze, the billed order form and its notice are as always', ()
 	expect(body).toContain('Este pedido está en la cuenta de cobro Nº 9: reimprímala si ya la');
 	expect(body).not.toContain('ya está en contabilidad');
 });
+
+function positionsIn(body: string, markers: string[]): number[] {
+	return markers.map((marker) => body.indexOf(marker));
+}
+
+test('the fields follow the order of the call: client, lugar, event, trips, products, the rest', () => {
+	const body = render(OrderForm, {
+		props: { options, order: null, cancelHref: '/pedidos', form: null }
+	}).body;
+	const positions = positionsIn(body, [
+		'Buscar cliente',
+		'Lugar del evento (opcional)',
+		'id="event-date"',
+		'id="delivery-date"',
+		'id="pickup-date"',
+		'Buscar producto para agregar',
+		'id="delivery-franja"',
+		'id="delivery-method"',
+		'id="observations"'
+	]);
+	expect(positions.every((position) => -1 < position)).toBe(true);
+	expect(positions).toEqual([...positions].sort((first, second) => first - second));
+});
+
+test('one «Lugar del evento (opcional)» label covers both addresses', () => {
+	const body = render(OrderForm, {
+		props: { options, order: null, cancelHref: '/pedidos', form: null }
+	}).body;
+	expect(body.match(/Lugar del evento \(opcional\)/g)).toHaveLength(1);
+	const group = body.indexOf('Lugar del evento (opcional)');
+	expect(body.indexOf('id="delivery-address"')).toBeGreaterThan(group);
+	expect(body.indexOf('id="pickup-address"')).toBeGreaterThan(group);
+	expect(body.indexOf('id="pickup-address"')).toBeLessThan(body.indexOf('id="event-date"'));
+});

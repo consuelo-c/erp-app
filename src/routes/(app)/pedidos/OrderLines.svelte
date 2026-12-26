@@ -90,6 +90,10 @@
 		return undefined !== available && parseQuantity(line.qty) > available;
 	}
 
+	function shortOf(line: FormLine): number {
+		return parseQuantity(line.qty) - (availableOf(line.productId) ?? 0);
+	}
+
 	function add(product: CatalogProduct) {
 		if (!lines.some((line) => product.id === line.productId)) {
 			const unitPrice = formatPesos(product.rentalPrice);
@@ -165,8 +169,8 @@
 
 {#snippet overNotice(line: FormLine)}
 	<Notice tone="warning">
-		⚠ {line.name} — Disponible: {availableOf(line.productId)} — supera el inventario. Puedes continuar
-		igual.
+		⚠ Faltan {shortOf(line)}
+		{line.name} — Disponible: {availableOf(line.productId)} — supera el inventario. Puedes continuar igual.
 	</Notice>
 {/snippet}
 
@@ -174,10 +178,6 @@
 	<h2 class="section-title">Productos</h2>
 	<span class="meta">{countLabel}</span>
 </div>
-
-{#if errorOf(field)}
-	<p class="field-error">{errorOf(field)}</p>
-{/if}
 
 {#if original}
 	<fieldset class="picks">
@@ -198,7 +198,7 @@
 			<summary>
 				<span>{line.qty} × {line.name || OTHER_PRODUCT}</span>
 				<span class="order-line__total">
-					{#if isOver(line)}<span class="over">⚠</span>{/if}
+					{#if isOver(line)}<span class="over">Faltan {shortOf(line)}</span>{/if}
 					{formatPesos(lineTotals[index])}
 				</span>
 			</summary>
@@ -367,7 +367,13 @@
 </div>
 
 {#if !original && !isFrozen}
-	<ProductPicker {products} {availabilityText} onpick={pick} onpickother={pickOtherProduct} />
+	<ProductPicker
+		{products}
+		{availabilityText}
+		error={errorOf(field)}
+		onpick={pick}
+		onpickother={pickOtherProduct}
+	/>
 {/if}
 
 <style>
