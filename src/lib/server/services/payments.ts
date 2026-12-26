@@ -23,7 +23,12 @@ import type { LatestCuadre } from '#lib/latest-cuadre.ts';
 import { hasCashTab, POLICIES, type Role } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { PAYMENT_METHODS, recordLinkedMovement, type LinkedMovement } from './cash';
+import {
+	PAYMENT_METHODS,
+	recordLinkedMovement,
+	recordLinkedMovements,
+	type LinkedMovement
+} from './cash';
 import { getCashStatement, getLatestCuadre } from './cash-handovers';
 import { readBankAccount } from './contacts';
 import { listActiveIncidents, type ActiveIncident } from './incidents';
@@ -457,7 +462,98 @@ function recordOnLinkedTarget(
 	if (undefined !== cuenta) {
 		return recordReceivableCollection(db, input as { cuenta: unknown }, actor);
 	}
+	if ('COLLECT' === (input as { mode?: unknown }).mode) {
+		return recordCollection(db, input, actor);
+	}
 	return undefined === liquidacion ? null : payRun(db, input, actor);
+}
+
+const COLLECT_ROWS = [
+	{ mode: 'INSTALLMENT', field: 'saldo_amount' },
+	{ mode: 'SECURITY_DEPOSIT', field: 'deposit_amount' }
+] as const;
+
+const collectSchema = z.object({
+	pedido: pedidoSchema,
+	payment_method: z.preprocess(
+		blankAsMissing,
+		z.enum(PAYMENT_METHODS, 'Escoge el método').optional()
+	),
+	saldo_amount: z.string().default(''),
+	deposit_amount: z.string().default(''),
+	movement_date: z.string().optional()
+});
+
+function checkCollectRows(
+	offer: Extract<PaymentOffer, { ok: true }>,
+	posted: z.output<typeof collectSchema>
+) {
+	for (const { mode, field } of COLLECT_ROWS) {
+		const amount = parsePesos(posted[field]);
+		const refused =
+			0 < amount
+				? checkPosted(offer, {
+						mode,
+						amount,
+						method: posted.payment_method,
+						isRetained: false,
+						date: posted.movement_date || undefined,
+						today: getTodaysDate()
+					})
+				: null;
+		if (null !== refused) {
+			return null === refused.field
+				? messageRefusal(refused.message)
+				: refusal('amount' === refused.field ? field : refused.field, refused.message);
+		}
+	}
+	return null;
+}
+
+function collectMovements(order: OrderDetail, input: unknown): LinkedMovement[] {
+	const posted = input as Record<(typeof COLLECT_ROWS)[number]['field'], string>;
+	return COLLECT_ROWS.map(({ mode, field }) => ({ mode, amount: parsePesos(posted[field] ?? '') }))
+		.filter(({ amount }) => 0 < amount)
+		.map(({ mode, amount }, index) => ({
+			form: {
+				...(input as object),
+				amount: String(amount),
+				...(0 < index && { notes: undefined })
+			},
+			concept: mode,
+			entityType: 'ORDER',
+			entityId: order.id,
+			payee: order.client.name
+		}));
+}
+
+async function recordCollection(
+	db: D1Database,
+	input: unknown,
+	actor: Actor
+): Promise<SaveResult<{ id: number }>> {
+	const parsed = collectSchema.safeParse(input);
+	if (!parsed.success) {
+		return invalid(parsed.error);
+	}
+	const order = await getOrderDetail(db, parsed.data.pedido, actor);
+	if (null === order) {
+		return messageRefusal('Ese pedido no existe.');
+	}
+	const offer = paymentOffer(actor, orderPaymentTarget(order));
+	if (!offer.ok) {
+		return messageRefusal(offer.message);
+	}
+	const movements = collectMovements(order, input);
+	if (0 === movements.length) {
+		return messageRefusal('Escribe al menos un valor mayor que cero');
+	}
+	const refused = checkCollectRows(offer, parsed.data);
+	if (null !== refused) {
+		return refused;
+	}
+	const saved = await recordLinkedMovements(db, movements, actor);
+	return saved.ok ? { ok: true, id: saved.ids[0] } : saved;
 }
 
 export async function recordPayment(

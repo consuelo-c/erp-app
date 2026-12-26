@@ -362,11 +362,7 @@ function linkedStatements(
 	];
 }
 
-export async function recordLinkedMovement(
-	db: D1Database,
-	movement: LinkedMovement,
-	actor: Actor
-): Promise<SaveResult<{ id: number }>> {
+function parseLinked(actor: Actor, movement: LinkedMovement): LinkedForm | Refusal {
 	const isInflow = INFLOW_CONCEPTS.includes(movement.concept);
 	const schema = checkMethod(
 		requiresAccount(isInflow, movement.concept),
@@ -380,9 +376,40 @@ export async function recordLinkedMovement(
 	if (undefined !== retention && form.data.amount > retention.available) {
 		return messageRefusal(retention.message, 'amount');
 	}
-	const [refund, statements] = linkedStatements(db, actor, { movement, form: form.data });
-	const results = await db.batch([...refund, ...statements]);
-	return { ok: true, id: results[refund.length].meta.last_row_id };
+	return form.data;
+}
+
+export async function recordLinkedMovement(
+	db: D1Database,
+	movement: LinkedMovement,
+	actor: Actor
+): Promise<SaveResult<{ id: number }>> {
+	const saved = await recordLinkedMovements(db, [movement], actor);
+	return saved.ok ? { ok: true, id: saved.ids[0] } : saved;
+}
+
+/** Several linked movements in one D1 batch: all are written or none. */
+export async function recordLinkedMovements(
+	db: D1Database,
+	movements: LinkedMovement[],
+	actor: Actor
+): Promise<SaveResult<{ ids: number[] }>> {
+	const planned: [D1PreparedStatement[], D1PreparedStatement[]][] = [];
+	for (const movement of movements) {
+		const form = parseLinked(actor, movement);
+		if ('ok' in form) {
+			return form;
+		}
+		planned.push(linkedStatements(db, actor, { movement, form }));
+	}
+	const results = await db.batch(planned.flat(2));
+	let offset = 0;
+	const ids = planned.map(([refund, statements]) => {
+		const id = results[offset + refund.length].meta.last_row_id;
+		offset += refund.length + statements.length;
+		return id;
+	});
+	return { ok: true, ids };
 }
 
 function outflowEntrySchema(actor: Actor, concept: CashConcept) {
