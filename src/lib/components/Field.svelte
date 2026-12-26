@@ -71,6 +71,7 @@
 		font-size: var(--text-label);
 		font-style: italic;
 		color: var(--text-secondary);
+		text-wrap: pretty;
 	}
 
 	.field__error {

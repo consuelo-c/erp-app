@@ -532,6 +532,17 @@ test('rows keep their state with no state filter; an old link or cookie with est
 	expect(listed.filters).not.toHaveProperty('state');
 });
 
+test('?orden sorts by number, event date or lifecycle state, ties by number; none keeps number descending', async () => {
+	const { valid, expired, converted } = await createThreeStates();
+	expect(await listIds({ sort: 'id', direction: 'asc' })).toEqual([valid, expired, converted]);
+	expect(await listIds({ sort: 'id', direction: 'desc' })).toEqual([converted, expired, valid]);
+	expect(await listIds({ sort: 'status', direction: 'asc' })).toEqual([valid, expired, converted]);
+	expect(await listIds({ sort: 'status', direction: 'desc' })).toEqual([converted, expired, valid]);
+	expect(await listIds({})).toEqual([converted, expired, valid]);
+	const page = await listQuotes(db, { ...ANY_EVENT, sort: 'id', direction: 'asc' }, SALES);
+	expect(page.filters).toMatchObject({ sort: 'id', direction: 'asc' });
+});
+
 test("the text filter is the order list's: a name in another word order, or three digits of the phone", async () => {
 	const { valid, expired, converted } = await createThreeStates();
 	expect(await listIds({ text: 'restrepo  LUZ' })).toEqual([expired]);

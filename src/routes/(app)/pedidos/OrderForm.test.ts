@@ -472,3 +472,58 @@ test('before the freeze, the billed order form and its notice are as always', ()
 	expect(body).toContain('Este pedido está en la cuenta de cobro Nº 9: reimprímala si ya la');
 	expect(body).not.toContain('ya está en contabilidad');
 });
+
+function positionsIn(body: string, markers: string[]): number[] {
+	return markers.map((marker) => body.indexOf(marker));
+}
+
+test('the fields follow the order of the call: client, lugar, event, trips, products, the rest', () => {
+	const body = render(OrderForm, {
+		props: { options, order: null, cancelHref: '/pedidos', form: null }
+	}).body;
+	const positions = positionsIn(body, [
+		'Buscar cliente',
+		'Lugar del evento',
+		'id="event-date"',
+		'id="delivery-date"',
+		'id="pickup-date"',
+		'Buscar producto para agregar',
+		'id="delivery-franja"',
+		'id="delivery-method"',
+		'id="observations"'
+	]);
+	expect(positions.every((position) => -1 < position)).toBe(true);
+	expect(positions).toEqual([...positions].sort((first, second) => first - second));
+});
+
+test('one «Lugar del evento» label covers both addresses and does not call them optional', () => {
+	const body = render(OrderForm, {
+		props: { options, order: null, cancelHref: '/pedidos', form: null }
+	}).body;
+	expect(body).not.toContain('Lugar del evento (opcional)');
+	const group = body.indexOf('Lugar del evento');
+	expect(body.indexOf('id="delivery-address"')).toBeGreaterThan(group);
+	expect(body.indexOf('id="pickup-address"')).toBeGreaterThan(group);
+	expect(body.indexOf('id="pickup-address"')).toBeLessThan(body.indexOf('id="event-date"'));
+});
+
+test('an extension shows one helper above the table and a checkbox in each original line row', () => {
+	const original = { ...saved, id: 42, items: [line, { ...line, product_id: 6, name: 'Mesa' }] };
+	const body = withoutComments(
+		render(OrderForm, {
+			props: {
+				options: manager,
+				order: null,
+				original: original as never,
+				cancelHref: '/pedidos',
+				form: null
+			}
+		}).body
+	);
+	expect(body.match(/Máximo, lo que tiene el pedido #42/g)).toHaveLength(1);
+	const rows = body.match(/<tr[^>]*>[^]*?<\/tr>/g) ?? [];
+	const checked = rows.filter((row) => row.includes('type="checkbox"'));
+	expect(checked).toHaveLength(2);
+	expect(checked.join()).toContain('Silla');
+	expect(checked.join()).toContain('Mesa');
+});

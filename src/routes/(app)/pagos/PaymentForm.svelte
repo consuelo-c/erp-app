@@ -16,10 +16,11 @@
 		provideFormErrors,
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
-	import { formatBalance } from '#lib/format.ts';
+	import { formatBalance, formatInteger } from '#lib/format.ts';
+	import { parsePesos } from '#lib/payroll.ts';
 	import { PAYMENT_MODE_LABELS } from '#lib/labels.ts';
 	import { summarizeMoney } from '#lib/orders.ts';
-	import type { OfferedMode } from '#lib/payment-offer.ts';
+	import { COLLECT_MODE, type ModeOffer, type PickedMode } from '#lib/payment-offer.ts';
 	import PaymentFields from './PaymentFields.svelte';
 	import type { PageData, ActionData } from './$types';
 
@@ -34,14 +35,45 @@
 	const receivable = $derived(data.receivable);
 	const offer = $derived(data.offer);
 
-	let chosen = $state<OfferedMode | null>(null);
+	let chosen = $state<PickedMode | null>(null);
 	let isBlocked = $state(false);
 
 	const MAX_BAR_OPTIONS = 4;
 	const OFFLINE = 'Sin conexión. Registra el pago cuando tengas señal.';
 
-	const modes = $derived(offer.ok ? offer.modes : []);
-	const mode = $derived(modes.find((each) => each.mode === chosen) ?? modes[0]);
+	const offered = $derived(offer.ok ? offer.modes : []);
+	const collect = $derived({
+		saldo: offered.find((each) => 'INSTALLMENT' === each.mode) ?? null,
+		deposit: offered.find((each) => 'SECURITY_DEPOSIT' === each.mode) ?? null
+	});
+	function initialRow(offered: ModeOffer | null): string {
+		const pending = offered?.limit ?? 0;
+		return 0 < pending ? formatInteger(pending) : '';
+	}
+	/* svelte-ignore state_referenced_locally */
+	let typedSaldo = $state(initialRow(collect.saldo));
+	/* svelte-ignore state_referenced_locally */
+	let typedDeposit = $state(initialRow(collect.deposit));
+	const total = $derived(parsePesos(typedSaldo) + parsePesos(typedDeposit));
+	const canCollect = $derived(
+		null !== order && (null !== collect.saldo || null !== collect.deposit)
+	);
+	const modes = $derived(
+		offered.flatMap<{ key: PickedMode; mode: ModeOffer }>((each) => {
+			if (!canCollect || !['INSTALLMENT', 'SECURITY_DEPOSIT'].includes(each.mode)) {
+				return [{ key: each.mode, mode: each }];
+			}
+			return each === (collect.saldo ?? collect.deposit) ? [{ key: COLLECT_MODE, mode: each }] : [];
+		})
+	);
+	const fallback = $derived.by(() => {
+		const isOwed = null !== order && 0 < order.money.toCollect;
+		const first = isOwed ? modes.find((each) => COLLECT_MODE === each.key) : undefined;
+		return first ?? modes.find((each) => 'REFUND' === each.key) ?? modes[0];
+	});
+	const picked = $derived(modes.find((each) => each.key === chosen) ?? fallback);
+	const mode = $derived(picked?.mode);
+	const isCollect = $derived(COLLECT_MODE === picked?.key);
 	const isOffline = $derived(false === online.current);
 	const errors = createFormErrors(() => form);
 	provideFormErrors(errors);
@@ -119,14 +151,14 @@
 					layout={modes.length <= MAX_BAR_OPTIONS ? 'grid' : 'scroll'}
 					error={errors.of('mode')}
 				>
-					{#each modes as option (option.mode)}
+					{#each modes as option (option.key)}
 						<Chip
 							type="radio"
 							name="picked"
-							value={option.mode}
-							label={PAYMENT_MODE_LABELS[option.mode]}
-							checked={option.mode === mode.mode}
-							onchange={() => (chosen = option.mode)}
+							value={option.key}
+							label={COLLECT_MODE === option.key ? 'Cobrar' : PAYMENT_MODE_LABELS[option.mode.mode]}
+							checked={option.key === picked.key}
+							onchange={() => (chosen = option.key)}
 						/>
 					{/each}
 				</Choice>
@@ -136,9 +168,12 @@
 				<p class="meta">Depósito por devolver {formatBalance(order.money.depositToReturn)}</p>
 			{/if}
 
-			{#key mode.mode}
+			{#key picked.key}
 				<PaymentFields
 					{mode}
+					collect={isCollect ? collect : null}
+					bind:typedSaldo
+					bind:typedDeposit
 					money={order?.money ?? null}
 					isAmountLocked={null !== receivable}
 					clientName={receivable?.client.name ?? order!.client.name}
@@ -154,7 +189,9 @@
 
 			<div class="screen__action">
 				<Button href={data.volver} variant="secondary">Cancelar</Button>
-				<Button type="submit" disabled={isOffline || isBlocked}>Guardar pago</Button>
+				<Button type="submit" disabled={isOffline || isBlocked}>
+					{isCollect ? `Guardar ${formatBalance(total)}` : 'Guardar pago'}
+				</Button>
 			</div>
 		</form>
 	{/if}

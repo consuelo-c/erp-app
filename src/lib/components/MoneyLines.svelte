@@ -11,7 +11,9 @@
 </script>
 
 {#each lines as line (line.kind)}
-	<p class="money-line money-line--{line.kind}">{line.label} <b>{line.amount}</b></p>
+	<p class="money-line money-line--{line.kind}">
+		{line.label} <b>{line.amount}</b>{line.detail ? ` · ${line.detail}` : ''}
+	</p>
 {/each}
 
 <style>

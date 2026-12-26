@@ -29,7 +29,7 @@
 		products,
 		availabilityText,
 		namesOnly = false,
-		triggerLabel = 'Buscar producto para agregar…',
+		triggerLabel = 'Buscar producto para agregar',
 		error,
 		query = $bindable(''),
 		onpick,
@@ -184,19 +184,15 @@
 		class="search search--trigger"
 		type="button"
 		aria-keyshortcuts="Control+K"
-		aria-describedby="product-search-hint"
 		data-invalid={undefined !== error}
 		onclick={openDialog}
 	>
 		<Icon name="search" />
-		<span>{triggerLabel}</span>
+		<span>{triggerLabel} <small class="search__key">(Ctrl+K)</small></span>
 	</button>
 	{#if error}
 		<p class="picker__error" role="alert">{error}</p>
 	{/if}
-	<p class="meta search__hint hint" id="product-search-hint">
-		Ctrl+K abre esta búsqueda desde cualquier campo.
-	</p>
 </div>
 
 <dialog
@@ -237,10 +233,6 @@
 		position: relative;
 		display: block;
 		margin-bottom: var(--space-3);
-	}
-
-	.search__hint {
-		margin-bottom: var(--space-5);
 	}
 
 	.search > :global(.icon) {
@@ -287,6 +279,12 @@
 		translate: none;
 	}
 
+	.search__key {
+		font-size: var(--text-sm);
+		font-weight: var(--weight-regular);
+		color: var(--text-secondary);
+	}
+
 	.picker__error {
 		margin-bottom: var(--space-5);
 		font-size: var(--text-label);
@@ -296,10 +294,6 @@
 
 	.search--trigger[data-invalid='true'] {
 		border-color: var(--error-fg);
-	}
-
-	.hint {
-		display: none;
 	}
 
 	.picker {
@@ -396,18 +390,6 @@
 			height: calc(var(--vv-height, 100dvh) - 12px);
 			max-height: none;
 			margin: 6px auto;
-		}
-	}
-
-	@container (width >= 1024px) {
-		.search--trigger {
-			width: 50%;
-			margin-inline: auto;
-		}
-
-		.hint {
-			display: block;
-			text-align: center;
 		}
 	}
 </style>

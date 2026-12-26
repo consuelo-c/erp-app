@@ -9,6 +9,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import FormBanner from '#lib/components/FormBanner.svelte';
 	import Modal from '#lib/components/Modal.svelte';
+	import NextStep from '#lib/components/NextStep.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -63,6 +64,18 @@
 		copyTimer = setTimeout(() => (copyNotice = null), 3000);
 	}
 
+	const convertStep = $derived(
+		allowedAction(
+			{
+				label: 'Convertir en pedido',
+				icon: 'file-check',
+				group: 'edit',
+				href: resolve('/(app)/cotizaciones/[id]/convertir', { id: String(id) })
+			},
+			quote.allows.convert
+		)
+	);
+
 	const menuActions: (MenuAction | false)[] = $derived([
 		{
 			label: 'Imprimir',
@@ -101,15 +114,6 @@
 			group: 'edit',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?desde=${id}`
 		},
-		allowedAction(
-			{
-				label: 'Convertir en pedido',
-				icon: 'file-check',
-				group: 'edit',
-				href: `${resolve('/(app)/pedidos/nuevo')}?cotizacion=${id}`
-			},
-			quote.allows.convert
-		),
 		null === quote.allows.cancel && {
 			label: 'Cancelar cotización',
 			icon: 'ban',
@@ -143,7 +147,7 @@
 		<div class="lead-notice">
 			<Notice tone="success">
 				Cotización guardada con éxito{#if null === quote.allows.convert}.
-					<a href="{resolve('/(app)/pedidos/nuevo')}?cotizacion={quote.id}">
+					<a href={resolve('/(app)/cotizaciones/[id]/convertir', { id: String(quote.id) })}>
 						Convertir en pedido
 					</a>{/if}
 			</Notice>
@@ -165,95 +169,110 @@
 		</div>
 	{/if}
 
-	<h2 class="section-title client">{quote.client.name}</h2>
-	<div class="reach">
-		<ReachLines phone={quote.client.phone} whatsapp={quote.client.whatsapp} />
-	</div>
+	<div class="order-detail">
+		<div class="order-detail__main">
+			<h2 class="section-title client-name">{quote.client.name}</h2>
+			<div class="reach">
+				<ReachLines phone={quote.client.phone} whatsapp={quote.client.whatsapp} />
+			</div>
 
-	<h2 class="section-title">Evento</h2>
-	<ul class="detail-list">
-		<li>
-			<span>Fecha del evento</span>
-			<span>{null === quote.eventDate ? 'Sin fecha' : formatLongDay(quote.eventDate)}</span>
-		</li>
-		{#if quote.address1}
-			<li class="detail-list__row--plain">
-				<span>Lugar del evento</span>
-				<span class="place">
-					<a
-						href="https://www.google.com/maps/search/?api=1&query={encodeURIComponent(
-							quote.address1
-						)}"
-						target="_blank"
-						rel="noopener"
-					>
-						{quote.address1}
-					</a>
-					{#if quote.address2}<span class="meta">{quote.address2}</span>{/if}
-				</span>
-			</li>
-		{/if}
-		<li class="detail-list__row--plain">
-			<span>Quién transporta</span><span>{TRANSPORTED_BY_LABELS[quote.transportedBy]}</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>Días cobrados</span><span>{quote.rentalDays}</span>
-		</li>
-	</ul>
+			<h2 class="section-title">Evento</h2>
+			<ul class="detail-list">
+				<li>
+					<span>Fecha del evento</span>
+					<span>{null === quote.eventDate ? 'Sin fecha' : formatLongDay(quote.eventDate)}</span>
+				</li>
+				{#if quote.address1}
+					<li class="detail-list__row--plain">
+						<span>Lugar del evento</span>
+						<span class="place">
+							<a
+								href="https://www.google.com/maps/search/?api=1&query={encodeURIComponent(
+									quote.address1
+								)}"
+								target="_blank"
+								rel="noopener"
+							>
+								{quote.address1}
+							</a>
+							{#if quote.address2}<span class="meta">{quote.address2}</span>{/if}
+						</span>
+					</li>
+				{/if}
+				<li class="detail-list__row--plain">
+					<span>Quién transporta</span><span>{TRANSPORTED_BY_LABELS[quote.transportedBy]}</span>
+				</li>
+				<li class="detail-list__row--plain">
+					<span>Días cobrados</span><span>{quote.rentalDays}</span>
+				</li>
+			</ul>
 
-	<ClientObservations observations={quote.observations} />
+			<ClientObservations observations={quote.observations} />
 
-	<h2 class="section-title">Vigencia</h2>
-	<ul class="detail-list">
-		<li class="detail-list__row--plain">
-			<span>Fecha</span><span>{formatLongDay(getInstantDate(quote.createdAt))}</span>
-		</li>
-		<li><span>Válida hasta</span><span>{formatLongDay(quote.validUntil)}</span></li>
-	</ul>
+			<h2 class="section-title">Vigencia</h2>
+			<ul class="detail-list">
+				<li class="detail-list__row--plain">
+					<span>Fecha</span><span>{formatLongDay(getInstantDate(quote.createdAt))}</span>
+				</li>
+				<li><span>Válida hasta</span><span>{formatLongDay(quote.validUntil)}</span></li>
+			</ul>
 
-	<h2 class="section-title">Productos ({quote.items.length})</h2>
-	<ul class="detail-list">
-		{#each sortLinesByName(quote.items) as item (item.product_id)}
-			<li class="detail-list__row--plain">
-				<span>
-					{item.name} <b>× {item.qty}</b>
-					<span class="meta">
-						Lista {formatPesos(item.list_price)} · Cobrado {formatPesos(item.unit_price)}
+			<h2 class="section-title">Productos ({quote.items.length})</h2>
+			<ul class="detail-list">
+				{#each sortLinesByName(quote.items) as item (item.product_id)}
+					<li class="detail-list__row--plain">
+						<span>
+							{item.name} <b>× {item.qty}</b>
+							<span class="meta">
+								Lista {formatPesos(item.list_price)} · Cobrado {formatPesos(item.unit_price)}
+							</span>
+							{#if quote.inactiveProductIds.includes(item.product_id)}
+								<span class="meta">Producto inactivo</span>
+							{/if}
+						</span>
+						<span>{formatPesos(item.line_total)}</span>
+					</li>
+				{/each}
+			</ul>
+		</div>
+		<aside class="order-detail__side">
+			<h2 class="section-title">Totales</h2>
+			<ul class="detail-list">
+				<li class="detail-list__row--plain">
+					<span>Subtotal</span><span>{formatPesos(quote.itemsTotal)}</span>
+				</li>
+				<li class="detail-list__row--plain">
+					<span>{discountLabel(quote)}</span>
+					<span>{0 === quote.discount ? formatPesos(0) : `−${formatPesos(quote.discount)}`}</span>
+				</li>
+				<li class="detail-list__row--plain">
+					<span>Transporte</span>
+					<span>
+						{null === quote.transportCost ? 'Por acordar' : formatPesos(quote.transportCost)}
 					</span>
-					{#if quote.inactiveProductIds.includes(item.product_id)}
-						<span class="meta">Producto inactivo</span>
-					{/if}
-				</span>
-				<span>{formatPesos(item.line_total)}</span>
-			</li>
-		{/each}
-	</ul>
+				</li>
+				<li class="detail-list__row--strong">
+					<span>{null === quote.transportCost ? 'Total sin transporte' : 'Total'}</span>
+					<span>{formatPesos(quote.quoteTotal)}</span>
+				</li>
+			</ul>
 
-	<h2 class="section-title">Totales</h2>
-	<ul class="detail-list">
-		<li class="detail-list__row--plain">
-			<span>Subtotal</span><span>{formatPesos(quote.itemsTotal)}</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>{discountLabel(quote)}</span>
-			<span>{0 === quote.discount ? formatPesos(0) : `−${formatPesos(quote.discount)}`}</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>Transporte</span>
-			<span>{null === quote.transportCost ? 'Por acordar' : formatPesos(quote.transportCost)}</span>
-		</li>
-		<li class="detail-list__row--strong">
-			<span>{null === quote.transportCost ? 'Total sin transporte' : 'Total'}</span>
-			<span>{formatPesos(quote.quoteTotal)}</span>
-		</li>
-	</ul>
+			<div class="order-detail__notes--spaced">
+				<NoteThread
+					notes={quote.notes}
+					bind:isAddOpen={isAddNoteOpen}
+					addMessage={form?.addNoteMessage}
+					changeMessage={form?.changeNoteMessage}
+				/>
+			</div>
 
-	<NoteThread
-		notes={quote.notes}
-		bind:isAddOpen={isAddNoteOpen}
-		addMessage={form?.addNoteMessage}
-		changeMessage={form?.changeNoteMessage}
-	/>
+			<div class="order-detail__step">
+				{#if convertStep && !convertStep.disabled}
+					<NextStep primary={convertStep} />
+				{/if}
+			</div>
+		</aside>
+	</div>
 
 	{#if copyNotice}
 		<p class="copy-notice" role="status">{copyNotice}</p>
@@ -293,7 +312,7 @@
 		margin-bottom: var(--space-8);
 	}
 
-	.client {
+	.client-name {
 		margin-bottom: var(--space-2);
 	}
 

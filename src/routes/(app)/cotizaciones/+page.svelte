@@ -2,25 +2,26 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge, { QUOTE_STATE_TONES } from '#lib/components/Badge.svelte';
-	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
-	import NotesMark from '#lib/components/NotesMark.svelte';
-	import IconButton from '#lib/components/IconButton.svelte';
+	import LabelledNotesMark from '#lib/components/LabelledNotesMark.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import SortHeader from '#lib/components/SortHeader.svelte';
 	import { formatLongDay } from '#lib/datetime.ts';
 	import { formatPesos } from '#lib/format.ts';
 	import { QUOTE_STATE_LABELS } from '#lib/labels.ts';
+	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import type { QuoteSummary } from '#lib/server/services/quotes.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
+	const sort = $derived(getActiveSort(filters));
 
 	const countLabel = $derived.by(() => {
 		const count = `${data.total} ${1 === data.total ? 'cotización' : 'cotizaciones'}`;
@@ -45,7 +46,7 @@
 {#snippet badge(quote: QuoteSummary)}
 	<span class="badges">
 		<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
-		{#if quote.hasNotes}<NotesMark />{/if}
+		{#if quote.hasNotes}<LabelledNotesMark />{/if}
 	</span>
 {/snippet}
 
@@ -65,6 +66,9 @@
 	{:else}
 		<ListSearchForm
 			dates={{ from: filters.from, to: filters.to }}
+			kept={getSortParameters(filters)}
+			isCompact
+			allDatesLabel="Ver todas"
 			text={{
 				label: 'Nombre, teléfono, usuario (WA) o número',
 				placeholder: 'Ej. Postobón, 576 5100 o 604',
@@ -76,9 +80,6 @@
 		{#if 0 === data.quotes.length}
 			<div class="none">
 				<p>Ninguna cotización coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/(app)/cotizaciones')}?desde=&hasta=">
-					Ver todas
-				</Button>
 			</div>
 		{:else}
 			<div class="phone-only">
@@ -107,13 +108,12 @@
 			<table class="table desktop-only">
 				<thead>
 					<tr>
-						<th>#</th>
+						<SortHeader label="#" column="id" active={sort} />
 						<th>Cliente</th>
-						<th>Evento</th>
+						<SortHeader label="Evento" column="date" active={sort} />
 						<th>Válida hasta</th>
-						<th>Estado</th>
+						<SortHeader label="Estado" column="status" active={sort} />
 						<th class="num">Total</th>
-						<th class="edit" aria-label="Editar"></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -139,16 +139,6 @@
 								<b>{formatPesos(quote.quoteTotal)}</b>
 								{#if quote.isTransportPending}
 									<div class="meta">Sin transporte</div>
-								{/if}
-							</td>
-							<td class="num edit">
-								{#if 'CONVERTED' !== quote.state && 'CANCELLED' !== quote.state}
-									<IconButton
-										icon="edit"
-										label="Editar cotización #{quote.id}"
-										title="Editar cotización #{quote.id}"
-										href={resolve('/(app)/cotizaciones/[id]/editar', { id: String(quote.id) })}
-									/>
 								{/if}
 							</td>
 						</tr>
@@ -210,7 +200,7 @@
 		border-collapse: collapse;
 	}
 
-	.table th {
+	.table :global(th) {
 		padding: var(--space-3) var(--space-4);
 		font-size: var(--text-label);
 		font-weight: var(--weight-bold);
@@ -229,11 +219,6 @@
 	.table .num {
 		font-variant-numeric: tabular-nums;
 		text-align: right;
-	}
-
-	.table .edit {
-		width: 44px;
-		padding-block: 0;
 	}
 
 	.secondary {
@@ -257,11 +242,6 @@
 		position: absolute;
 		inset: 0;
 		content: '';
-	}
-
-	.edit :global(.icon-btn) {
-		position: relative;
-		z-index: 1;
 	}
 
 	@container (width >= 1024px) {

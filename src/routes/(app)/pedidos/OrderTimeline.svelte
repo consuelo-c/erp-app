@@ -60,7 +60,7 @@
 	pageTitle="Historial · Pedido #{orderId}"
 	{backHref}
 	{entries}
-	empty="Este pedido no tiene historial."
+	empty="Aquí aparecerán los cambios de estado, pagos, novedades y notas de este pedido."
 	{heading}
 	{changesHref}
 />

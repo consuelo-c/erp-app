@@ -28,3 +28,7 @@ export function formatPhone(phone: string | null): string {
 	}
 	return `${phone.slice(2, 5)} ${phone.slice(5, 8)} ${phone.slice(8)}`;
 }
+
+export function telHref(phone: string): string {
+	return `tel:+${phone}`;
+}

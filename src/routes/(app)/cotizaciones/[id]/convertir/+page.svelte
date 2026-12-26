@@ -3,10 +3,11 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
-	import OrderForm from '../OrderForm.svelte';
+	import OrderForm from '../../../pedidos/OrderForm.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	const quoteHref = $derived(resolve('/(app)/cotizaciones/[id]', { id: String(data.quoteId) }));
 </script>
 
 <svelte:head>
@@ -15,14 +16,14 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Nuevo pedido" backHref={resolve('/(app)/pedidos')} />
+		<ScreenHeader title="Nuevo pedido" backHref={quoteHref} />
 	{/snippet}
 	{#if null === data.refusal}
 		<OrderForm
 			options={data.options}
 			order={null}
 			conversion={data.conversion}
-			cancelHref={resolve('/(app)/pedidos')}
+			cancelHref={quoteHref}
 			{form}
 		/>
 	{:else}

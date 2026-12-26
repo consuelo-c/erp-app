@@ -107,7 +107,46 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» with th
 	);
 });
 
-test('a converted cotización greys «Editar» and «Convertir en pedido» with their reasons', async () => {
+test('a Vigente quote ends with a primary «Convertir en pedido», out of the «…»', async () => {
+	const id = await fixture.quote();
+	const html = await detailOf(id);
+	const menu = /<ul class="action-menu__list[^"]*"[\s\S]*?<\/ul>/.exec(html)?.[0] ?? '';
+	expect(menu).not.toContain('Convertir en pedido');
+	expect(html).toMatch(
+		new RegExp(
+			`Siguiente paso[\\s\\S]*?<a[^>]*href="/cotizaciones/${id}/convertir"[^>]*>[\\s\\S]*?Convertir en pedido`
+		)
+	);
+});
+
+test('a Convertida or Cancelada quote has no button, and the Convertida one links its pedido', async () => {
+	const order = await fixture.order();
+	const converted = await detailOf(1);
+	expect(converted).not.toContain('Siguiente paso');
+	expect(converted).toMatch(new RegExp(`Convertida en el pedido\\s*<a href="/pedidos/${order}`));
+	const id = await fixture.quote();
+	await cancelQuote(db, { id }, SALES);
+	expect(await detailOf(id)).not.toContain('Siguiente paso');
+});
+
+test('a Vencida quote has no button', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date('2026-12-10T15:00:00Z'));
+	const id = await fixture.quote({ valid_until: '2026-12-14' });
+	vi.setSystemTime(new Date('2026-12-20T15:00:00Z'));
+	const html = await detailOf(id);
+	vi.useRealTimers();
+	expect(html).not.toContain('Siguiente paso');
+});
+
+test('the title is «Cotización #N» and the client’s name a heading, not the picker’s box', async () => {
+	const id = await fixture.quote();
+	const html = await detailOf(id);
+	expect(html).toMatch(new RegExp(`<h1[^>]*>\\s*Cotización #${id}\\s*</h1>`));
+	expect(html).toMatch(/<h2 class="section-title client-name[^"]*">/);
+});
+
+test('a converted cotización greys «Editar» with its reason', async () => {
 	await fixture.order();
 	const html = await detailOf(1);
 	const menu = /<ul class="action-menu__list[^"]*"[\s\S]*?<\/ul>/.exec(html)?.[0] ?? '';
@@ -116,21 +155,13 @@ test('a converted cotización greys «Editar» and «Convertir en pedido» with 
 			`<button[^>]*disabled[^>]*>[\\s\\S]*?${label}[\\s\\S]*?<small[^>]*>([^<]*)</small>`
 		).exec(menu)?.[1];
 	expect(reasonOf('Editar')).toBe('Esta cotización ya se convirtió en pedido: no se puede editar.');
-	expect(reasonOf('Convertir en pedido')).toBe('La cotización #1 ya se convirtió en pedido.');
 	expect(menu).toMatch(/<a[^>]*href="\/cotizaciones\/1\/impresion"/);
 });
 
 test('the menu lists Imprimir, Historial, the links, then the work, with «Cotizar de nuevo» for «Duplicar»', async () => {
 	const html = await detailOf(await fixture.quote());
 	const menu = /<ul class="action-menu__list[^"]*"[\s\S]*?<\/ul>/.exec(html)?.[0] ?? '';
-	const labels = [
-		'Imprimir',
-		'Historial',
-		'Editar',
-		'Cotizar de nuevo',
-		'Convertir en pedido',
-		'Agregar nota'
-	];
+	const labels = ['Imprimir', 'Historial', 'Editar', 'Cotizar de nuevo', 'Agregar nota'];
 	const at = labels.map((label) => menu.indexOf(label));
 	expect(at.every((position) => 0 <= position)).toBe(true);
 	expect(at).toEqual([...at].sort((first, second) => first - second));
@@ -144,7 +175,7 @@ test('after a save, «Cotización guardada con éxito» carries a link to conver
 	const html = await detailOf(id, '?guardado');
 	expect(html).toMatch(
 		new RegExp(
-			`Cotización guardada con éxito\\.\\s*<a href="/pedidos/nuevo\\?cotizacion=${id}">Convertir en pedido</a>`
+			`Cotización guardada con éxito\\.\\s*<a href="/cotizaciones/${id}/convertir">Convertir en pedido</a>`
 		)
 	);
 	expect(await detailOf(id)).not.toContain('Cotización guardada');

@@ -128,10 +128,10 @@ test('«Totales» lists the statement’s rows under «Transporte», as the staf
 		'Total $230.000 (strong)',
 		'Pagado $100.000',
 		'Saldo $130.000 (strong)',
-		'Depósito acordado $200.000',
-		'Depósito recibido $50.000'
+		'Depósito acordado $200.000 · recibido $50.000'
 	]);
 	expect(lines(body)).toEqual(['collect: Cobrar $280.000', 'return: Devolver depósito $50.000']);
+	expect(body).toContain('Cobrar <b>$280.000</b> · saldo $130.000 + depósito $150.000');
 	expect(body).not.toContain(BALANCE_NOTE);
 });
 
@@ -145,8 +145,7 @@ test('a billed order before delivery: «Entregar cuenta de cobro Nº N» apart, 
 		'Pagado $100.000',
 		'Saldo $130.000 (strong)',
 		`Cuenta de cobro Nº ${receivableId} `,
-		'Depósito acordado $200.000',
-		'Depósito recibido $0'
+		'Depósito acordado $200.000 · recibido $0'
 	]);
 	expect(lines(body)).toEqual([
 		`receivable: Entregar cuenta de cobro Nº ${receivableId}`,
@@ -221,8 +220,7 @@ test('the phone’s copy renders the rows without signal', async () => {
 		'Total $230.000 (strong)',
 		'Pagado $100.000',
 		'Saldo $130.000 (strong)',
-		'Depósito acordado $200.000',
-		'Depósito recibido $0'
+		'Depósito acordado $200.000 · recibido $0'
 	]);
 });
 
@@ -241,7 +239,7 @@ function postTo(
 }
 
 test.each([WAREHOUSE, DRIVER])(
-	'«Notas internas» sits above «Productos», and «Agregar nota» adds to it',
+	'«Notas internas» follows «Productos» in the DOM, and «Agregar nota» adds to it',
 	async (actor) => {
 		const id = await newOrder();
 		expect(await postTo('agregarNota', actor, { id, text: 'Faltan copas' })).toEqual({
@@ -251,7 +249,7 @@ test.each([WAREHOUSE, DRIVER])(
 		expect(html).toContain('Agregar nota');
 		expect(html).toContain('Notas internas (1)');
 		expect(html).toContain('Faltan copas');
-		expect(html.indexOf('Notas internas')).toBeLessThan(html.indexOf('Productos ('));
+		expect(html.indexOf('Notas internas')).toBeGreaterThan(html.indexOf('Productos ('));
 		expect(html).not.toContain('screen__action');
 	}
 );
@@ -327,13 +325,7 @@ test('«Productos» lists the lines by name, each «Nombre × cantidad» over it
 	);
 });
 
-const MENU = [
-	'Historial',
-	'Ver en Pedidos',
-	'Programar despacho/recogida',
-	'Reportar novedad',
-	'Agregar nota'
-];
+const MENU = ['Historial', 'Ver en Pedidos', 'Fechas y horas', 'Reportar novedad', 'Agregar nota'];
 
 function positions(html: string, labels: string[]): number[] {
 	return labels.map((label) => html.indexOf(label));
@@ -394,13 +386,13 @@ test('without signal every «…» item and both next-step buttons are greyed wi
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>Cobrar o devolver/);
 });
 
-test('the next-step block closes the screen: Totales and Notas, then Productos, then «Marcar como …» after «Cobrar o devolver»', async () => {
+test('the next-step block closes the screen: Productos, Totales and Notas, then «Marcar como …» after «Cobrar o devolver»', async () => {
 	const id = await newOrder({ status: 'DELIVERED' });
 	const html = withoutComments(await detailAt(id));
 	const order = [
+		'Productos (',
 		'Totales',
 		'Notas internas',
-		'Productos (',
 		'Siguiente paso',
 		'Ahora: Entregado · Sigue: En ruta de recogida',
 		'Cobrar o devolver',
@@ -420,15 +412,15 @@ test('a WAREHOUSE login gets «Marcar como …» but no «Cobrar o devolver»', 
 	expect(html).not.toContain('Cobrar o devolver');
 });
 
-test('«Programar despacho/recogida» sits after the status item, greyed with its reason when no trip is left', async () => {
+test('«Fechas y horas» sits after the status item, greyed with its reason when no trip is left', async () => {
 	const open = withoutComments(await detailAt(await newOrder({ status: 'DELIVERED' })));
-	expect(open).toMatch(/<a[^>]*href="[^"]*\/fechas[^"]*"[^>]*>[^]*?Programar despacho\/recogida/);
+	expect(open).toMatch(/<a[^>]*href="[^"]*\/fechas[^"]*"[^>]*>[^]*?Fechas y horas/);
 	const done = withoutComments(await detailAt(await newOrder({ status: 'COMPLETED' })));
-	expect(done).toMatch(/<button[^>]*disabled[^>]*>[^]*?Programar despacho\/recogida/);
+	expect(done).toMatch(/<button[^>]*disabled[^>]*>[^]*?Fechas y horas/);
 	expect(done).toContain('Ya no hay viajes por programar.');
 });
 
-test('Ventas does not see «Programar despacho/recogida»', async () => {
+test('Ventas does not see «Fechas y horas»', async () => {
 	const id = await newOrder({ status: 'DELIVERED' });
 	const event = {
 		locals: { user: SALES },
@@ -438,10 +430,10 @@ test('Ventas does not see «Programar despacho/recogida»', async () => {
 	};
 	const fetched: object = await (await GET(event as never)).json();
 	const body = renderPage({ ...fetched, capturedAt: null }, SALES.roles);
-	expect(body).not.toContain('Programar despacho/recogida');
+	expect(body).not.toContain('Fechas y horas');
 });
 
-test('without signal «Programar despacho/recogida» is greyed with «Sin conexión.»', async () => {
+test('without signal «Fechas y horas» is greyed with «Sin conexión.»', async () => {
 	const id = await newOrder({ status: 'DELIVERED' });
 	const fetched: object = await (
 		await GET({
@@ -453,9 +445,7 @@ test('without signal «Programar despacho/recogida» is greyed with «Sin conexi
 	).json();
 	state.page.url = new URL(`http://localhost/despachos/${id}`);
 	const body = withoutComments(renderPage({ ...fetched, capturedAt: 1793020440 }));
-	expect(body).toMatch(
-		/<button[^>]*disabled[^>]*>[^]*?Programar despacho\/recogida[^]*?Sin conexión\./
-	);
+	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Fechas y horas[^]*?Sin conexión\./);
 });
 
 test('a paid order with its deposit in shows no money line', async () => {
@@ -502,7 +492,7 @@ test('without signal «Cobrar o devolver» reads «Sin conexión.»', async () =
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Cobrar o devolver[^]*?Sin conexión\./);
 });
 
-const OFFLINE_ITEMS = ['Programar despacho/recogida', 'Cobrar o devolver'];
+const OFFLINE_ITEMS = ['Fechas y horas', 'Cobrar o devolver'];
 
 test('the phone’s copy keeps what the role was allowed, and the load hands it to the page', async () => {
 	const id = await newOrder({ status: 'DELIVERED' });
@@ -665,10 +655,44 @@ test.each([ADMIN, MANAGER, WAREHOUSE, DRIVER])(
 	}
 );
 
-test('the header reads «Despacho pedido #N»', async () => {
+test('the title is «Despacho #N» in the page and in the tab', async () => {
 	const id = await newOrder();
 	const html = withoutComments(await detailAt(id));
-	expect(html).toMatch(new RegExp(`<h1[^>]*>\\s*Despacho pedido #${id}\\s*</h1>`));
+	expect(html).toMatch(new RegExp(`<h1[^>]*>\\s*Despacho #${id}\\s*</h1>`));
+	const order = await getOrderDetail(db, id, DRIVER);
+	const { head } = render(Page, {
+		props: {
+			data: { roles: DRIVER.roles, order, incidents: null, allows: null, capturedAt: null },
+			form: null
+		} as never
+	});
+	expect(head).toContain(`<title>Despacho #${id} · Banquetes Consuelo C</title>`);
+});
+
+test('Llamar and WhatsApp sit next to the client’s phone, and are absent without a number', async () => {
+	const withPhone = await newOrder();
+	const body = withoutComments(await detailAt(withPhone));
+	expect(body).toMatch(/href="tel:\+573\d+"/);
+	expect(body).toMatch(/href="https:\/\/wa\.me\/573\d+"/);
+	const nobody = await fixture.contact({
+		full_name: 'Sin teléfono',
+		phone: '',
+		whatsapp: 'sinfono'
+	});
+	const without = withoutComments(await detailAt(await newOrder({ client_id: nobody })));
+	expect(without).not.toContain('tel:');
+	expect(without).not.toContain('href="https://wa.me/57');
+	expect(without).toContain('href="https://wa.me/sinfono"');
+});
+
+test('the blocks come in one order: client, Evento, trips, Productos, then Totales and the next step', async () => {
+	const id = await newOrder({ status: 'CONFIRMED' });
+	const html = withoutComments(await detailAt(id));
+	const at = ['Luz Marina Restrepo', 'Evento', 'Entrega y recogida', 'Productos (', 'Totales'].map(
+		(label) => html.indexOf(label)
+	);
+	expect(at.every((position) => 0 <= position)).toBe(true);
+	expect(at).toEqual([...at].sort((first, second) => first - second));
 });
 
 test.each([ADMIN, MANAGER, SALES])(

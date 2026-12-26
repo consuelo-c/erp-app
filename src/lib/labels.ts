@@ -226,6 +226,12 @@ export const INCIDENT_OUTCOME_LABELS: Record<IncidentOutcome, string> = {
 	RECOVERABLE: 'Recuperable'
 };
 
+export const INCIDENT_OUTCOME_LINES: Record<IncidentOutcome, string> = {
+	LOST: 'Se perdió, hay que reponerlo',
+	UNRECOVERABLE: 'Se dañó y no tiene arreglo',
+	RECOVERABLE: 'Se dañó pero se puede arreglar'
+};
+
 export const NOVEDAD_KIND_LABELS: Record<keyof Novedades, string> = {
 	lost: 'perdidas',
 	unrecoverable: 'irrecuperables',

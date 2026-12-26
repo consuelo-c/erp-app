@@ -56,6 +56,8 @@ export function clearOnEdit(message: () => unknown): () => void {
 	return () => clear(message());
 }
 
+const FIELD_IN_ERROR = '[aria-invalid="true"], [data-invalid="true"]';
+
 export function withBannerScroll(callback?: SubmitFunction): SubmitFunction {
 	return async (input) => {
 		const after = await callback?.(input);
@@ -65,6 +67,12 @@ export function withBannerScroll(callback?: SubmitFunction): SubmitFunction {
 				return;
 			}
 			await tick();
+			const field = options.formElement.querySelector<HTMLElement>(FIELD_IN_ERROR);
+			if (field) {
+				field.scrollIntoView({ block: 'center', behavior: 'smooth' });
+				field.focus({ preventScroll: true });
+				return;
+			}
 			options.formElement
 				.querySelector('[data-form-banner]')
 				?.scrollIntoView({ block: 'start', behavior: 'smooth' });

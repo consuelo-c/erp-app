@@ -3,7 +3,7 @@
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import MoneyLines from '#lib/components/MoneyLines.svelte';
-	import NotesMark from '#lib/components/NotesMark.svelte';
+	import LabelledNotesMark from '#lib/components/LabelledNotesMark.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Input from '#lib/components/Input.svelte';
 	import Notice from '#lib/components/Notice.svelte';
@@ -30,7 +30,9 @@
 	} from '#lib/labels.ts';
 	import { loadDispatchFilters, saveDispatchFilters } from '#lib/offline.ts';
 	import type { DispatchRow } from '#lib/server/services/dispatch.ts';
-	import { formatNameAndReach } from '#lib/whatsapp.ts';
+	import IconButton from '#lib/components/IconButton.svelte';
+	import { telHref } from '#lib/phone.ts';
+	import { formatNameAndReach, whatsappUsernameHref } from '#lib/whatsapp.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -90,7 +92,7 @@
 		const time =
 			null === row.time ? null : readTripTime({ time: row.time, driver_set: row.driverSet }).text;
 		if (row.isLate) {
-			return `Atrasado · ${formatShortDay(row.date)}${null === time ? '' : `, ${time}`}`;
+			return `${formatShortDay(row.date)}${null === time ? '' : `, ${time}`}`;
 		}
 		return time ?? 'Sin hora';
 	}
@@ -175,42 +177,66 @@
 	{/if}
 
 	{#each rows as row (`${row.direction}-${row.id}`)}
-		<Card href={rowHref(row)} modified={row.modifiedAfterStaging}>
-			{#snippet head()}
-				<b class="row__id">#{row.id}</b>
-				<span class="badges">
-					<Badge tone={ORDER_STATUS_TONES[row.status]}>{ORDER_STATUS_LABELS[row.status]}</Badge>
-					{#if row.hasIncident}
-						<Badge tone="error">Con novedad</Badge>
-					{/if}
-					{#if row.hasNotes}<NotesMark />{/if}
-				</span>
-			{/snippet}
-			<p
-				class={[
-					'row__when',
-					row.isLate && 'row__when--late',
-					!row.isLate && null === row.time && 'row__when--none',
-					isFranja(row) && 'row__when--franja'
-				]}
-			>
-				{DIRECTION_LABELS[row.direction]} · {when(row)}
-			</p>
-			<p class="row__client">{row.clientName}</p>
-			<p class="row__method">{methodLabel(row)}</p>
-			{#if isCompanyTrip(row)}
-				<p class="row__address">{row.address1}</p>
-				{#if row.address2}<p class="meta">{row.address2}</p>{/if}
-			{:else if row.carrier}
-				<p class="meta row__carrier">
-					{formatNameAndReach(row.carrier.name, row.carrier.phone, row.carrier.whatsapp)}
+		<div class="trip">
+			<Card href={rowHref(row)} modified={row.modifiedAfterStaging}>
+				{#snippet head()}
+					<b class="row__id">#{row.id}</b>
+					<span class="badges">
+						<Badge tone={ORDER_STATUS_TONES[row.status]}>{ORDER_STATUS_LABELS[row.status]}</Badge>
+						{#if row.isLate}<Badge tone="error">Atrasado</Badge>{/if}
+						{#if row.hasIncident}
+							<Badge tone="error">Con novedad</Badge>
+						{/if}
+						{#if row.hasNotes}<LabelledNotesMark />{/if}
+					</span>
+				{/snippet}
+				<p
+					class={[
+						'row__when',
+						`row__when--${row.direction}`,
+						null === row.time && !row.isLate && 'row__when--none',
+						isFranja(row) && 'row__when--franja'
+					]}
+				>
+					{DIRECTION_LABELS[row.direction]} · {when(row)}
 				</p>
+				<p class="row__client">{row.clientName}</p>
+				<p class="row__method">{methodLabel(row)}</p>
+				{#if isCompanyTrip(row)}
+					<p class="row__address">{row.address1}</p>
+					{#if row.address2}<p class="meta">{row.address2}</p>{/if}
+				{:else if row.carrier}
+					<p class="meta row__carrier">
+						{formatNameAndReach(row.carrier.name, row.carrier.phone, row.carrier.whatsapp)}
+					</p>
+				{/if}
+				<MoneyLines order={row} direction={row.direction} />
+				{#each row.extensionIds as extensionId (extensionId)}
+					<p class="row__extension">Sigue en el pedido #{extensionId}</p>
+				{/each}
+				{#if row.clientPhone || row.clientWhatsapp}<div class="trip__spacer"></div>{/if}
+			</Card>
+			{#if row.clientPhone || row.clientWhatsapp}
+				<div class="trip__reach">
+					{#if row.clientPhone}
+						<IconButton
+							icon="phone"
+							label="Llamar a {row.clientName}"
+							href={telHref(row.clientPhone)}
+						/>
+					{/if}
+					{#if row.clientWhatsapp}
+						<IconButton
+							icon="whatsapp"
+							label="WhatsApp a {row.clientName}"
+							href={whatsappUsernameHref(row.clientWhatsapp)}
+							target="_blank"
+							rel="noopener"
+						/>
+					{/if}
+				</div>
 			{/if}
-			<MoneyLines order={row} direction={row.direction} />
-			{#each row.extensionIds as extensionId (extensionId)}
-				<p class="row__extension">Sigue en el pedido #{extensionId}</p>
-			{/each}
-		</Card>
+		</div>
 	{:else}
 		<p class="empty">
 			{#if 0 === day.rows.length}
@@ -266,6 +292,7 @@
 	}
 
 	.day__arrow {
+		box-sizing: border-box;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -384,10 +411,52 @@
 		border: 0;
 	}
 
+	.day__nav .meta {
+		display: flex;
+		align-items: center;
+		min-height: var(--tap-min);
+	}
+
+	.day > .link {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--tap-min);
+	}
+
+	.trip {
+		position: relative;
+	}
+
+	.trip__spacer {
+		height: var(--tap-min);
+	}
+
+	.trip__reach {
+		position: absolute;
+		right: calc(var(--space-8) + 1px);
+		bottom: calc(var(--space-5) + var(--space-5));
+		display: flex;
+		gap: var(--space-12);
+	}
+
+	.trip__reach :global(.icon-btn) {
+		min-width: var(--tap-min);
+		min-height: var(--tap-min);
+	}
+
+	.trip :global(.card-link)::after {
+		right: var(--space-8);
+	}
+
+	.trip :global(.card__head) {
+		margin-right: calc(var(--space-8) - var(--space-14));
+	}
+
 	.badges {
 		display: flex;
 		flex: none;
 		gap: var(--space-3);
+		align-items: center;
 	}
 
 	.row__id,
@@ -402,16 +471,26 @@
 		font-weight: var(--weight-bold);
 	}
 
-	.row__when--late {
-		color: var(--warning-fg);
+	.row__when--delivery {
+		color: var(--info-fg);
+	}
+
+	.row__when--pickup {
+		color: var(--teal-fg);
 	}
 
 	.row__when--franja {
 		width: fit-content;
 		padding-inline: var(--space-2);
-		color: var(--info-fg);
-		background: var(--info-bg);
 		border-radius: var(--radius-sm);
+	}
+
+	.row__when--franja.row__when--delivery {
+		background: var(--info-bg);
+	}
+
+	.row__when--franja.row__when--pickup {
+		background: var(--teal-bg);
 	}
 
 	.row__when--none {

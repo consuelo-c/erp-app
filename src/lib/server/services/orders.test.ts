@@ -1339,7 +1339,10 @@ test('the list shows every order by event date, latest first, with its summary',
 		orderTotal: 1284000,
 		balanceDue: 1284000,
 		receivableId: null,
-		hasNotes: false
+		hasNotes: false,
+		deliveryDate: '2026-08-21',
+		deliveryTime: '14:00',
+		isDeliveryTimeSet: false
 	});
 });
 
@@ -3853,7 +3856,7 @@ test('the reschedule shows in the timeline and the change diff', async () => {
 	]);
 });
 
-test('Despachos greys «Programar despacho/recogida» when no trip is left, and hides it from Ventas', async () => {
+test('Despachos greys «Fechas y horas» when no trip is left, and hides it from Ventas', async () => {
 	const reason = 'Ya no hay viajes por programar.';
 	const open = await create({ status: 'DELIVERED' });
 	expect(getDespachosAllows(await detail(open), DRIVER).reschedule).toBeNull();

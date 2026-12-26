@@ -9,6 +9,7 @@
 <style>
 	.notes-mark {
 		display: inline-flex;
+		align-items: center;
 		vertical-align: middle;
 		color: var(--text-secondary);
 	}

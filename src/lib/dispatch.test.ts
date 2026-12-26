@@ -78,6 +78,7 @@ const owing = {
 	status: 'CONFIRMED',
 	receivableId: null,
 	toCollect: 850000,
+	depositPending: 0,
 	depositToReturn: 200000
 } as const;
 
@@ -108,4 +109,12 @@ test('a billed order adds the cuenta de cobro line, until Entregado, to its depo
 	expect(moneyLines(billed, 'pickup')).toEqual([receivable, collect, giveBack]);
 	expect(moneyLines({ ...billed, status: 'DELIVERED' }, 'pickup')).toEqual([collect, giveBack]);
 	expect(moneyLines({ ...billed, toCollect: 0, depositToReturn: 0 })).toEqual([receivable]);
+});
+
+test('Cobrar says what it is made of: saldo and depósito, only the depósito, or nothing', () => {
+	const detailOf = (toCollect: number, depositPending: number) =>
+		moneyLines({ ...owing, toCollect, depositPending }, 'delivery')[0]?.detail;
+	expect(detailOf(367600, 50000)).toBe('saldo $317.600 + depósito $50.000');
+	expect(detailOf(50000, 50000)).toBe('depósito');
+	expect(detailOf(317600, 0)).toBeUndefined();
 });

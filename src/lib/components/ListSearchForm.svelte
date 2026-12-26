@@ -25,9 +25,18 @@
 		text?: TextField;
 		fields?: Snippet;
 		kept?: Record<string, string | undefined>;
+		allDatesLabel?: string;
+		isCompact?: boolean;
 	}
 
-	let { dates, text, fields, kept = {} }: Props = $props();
+	let {
+		dates,
+		text,
+		fields,
+		kept = {},
+		allDatesLabel = 'Todas las fechas',
+		isCompact = false
+	}: Props = $props();
 
 	const keptParameters = $derived(
 		Object.entries(kept).filter((entry): entry is [string, string] => undefined !== entry[1])
@@ -94,8 +103,30 @@
 {#snippet allDates()}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a query-only href keeps the current route -->
 	<a class="search-form__all-dates link" href={allDatesHref} onclick={showAllDates}>
-		Todas las fechas
+		{allDatesLabel}
 	</a>
+{/snippet}
+
+{#snippet dateFields(range: DateRange)}
+	<Field label={range.fromLabel ?? 'Desde'} id="search-desde">
+		<Input id="search-desde" name="desde" type="date" value={range.from ?? ''} />
+	</Field>
+	<Field label={range.toLabel ?? 'Hasta'} id="search-hasta">
+		<Input id="search-hasta" name="hasta" type="date" value={range.to ?? ''} />
+	</Field>
+	{#if canShowAllDates}{@render allDates()}{/if}
+{/snippet}
+
+{#snippet textField(textInput: TextField)}
+	<Field label={textInput.label} id="search-texto">
+		<SearchInput
+			id="search-texto"
+			name="texto"
+			placeholder={textInput.placeholder}
+			value={textInput.value ?? ''}
+			onclear={() => form?.requestSubmit()}
+		/>
+	</Field>
 {/snippet}
 
 <form
@@ -109,37 +140,34 @@
 	{#each keptParameters as [name, value] (name)}
 		<input type="hidden" {name} {value} />
 	{/each}
-	{#if dates}
-		<div class="search-form__row search-form__row--dates">
-			<Field label={dates.fromLabel ?? 'Desde'} id="search-desde">
-				<Input id="search-desde" name="desde" type="date" value={dates.from ?? ''} />
-			</Field>
-			<Field
-				label={dates.toLabel ?? 'Hasta'}
-				id="search-hasta"
-				aside={canShowAllDates ? allDates : undefined}
+	{#if isCompact && dates && text}
+		<div class="search-form__row search-form__row--compact">
+			{@render textField(text)}
+			{@render dateFields(dates)}
+			{#if !fields}{@render submit()}{/if}
+		</div>
+		{#if fields}
+			<div class="search-form__row search-form__row--chips">
+				{@render fields()}
+				{@render submit()}
+			</div>
+		{/if}
+	{:else}
+		{#if dates}
+			<div class="search-form__row search-form__row--dates">
+				{@render dateFields(dates)}
+				{#if !hasLastRow}{@render submit()}{/if}
+			</div>
+		{/if}
+		{#if hasLastRow || !dates}
+			<div
+				class={['search-form__row', 'search-form__row--fields', text && 'search-form__row--text']}
 			>
-				<Input id="search-hasta" name="hasta" type="date" value={dates.to ?? ''} />
-			</Field>
-			{#if !hasLastRow}{@render submit()}{/if}
-		</div>
-	{/if}
-	{#if hasLastRow || !dates}
-		<div class={['search-form__row', 'search-form__row--fields', text && 'search-form__row--text']}>
-			{#if text}
-				<Field label={text.label} id="search-texto">
-					<SearchInput
-						id="search-texto"
-						name="texto"
-						placeholder={text.placeholder}
-						value={text.value ?? ''}
-						onclear={() => form?.requestSubmit()}
-					/>
-				</Field>
-			{/if}
-			{@render fields?.()}
-			{@render submit()}
-		</div>
+				{#if text}{@render textField(text)}{/if}
+				{@render fields?.()}
+				{@render submit()}
+			</div>
+		{/if}
 	{/if}
 </form>
 
@@ -179,7 +207,32 @@
 		flex: 1000 1 12rem;
 	}
 
-	.search-form__all-dates {
+	.search-form > .search-form__row--compact {
+		flex-wrap: wrap;
+		row-gap: var(--field-gap);
+	}
+
+	.search-form > .search-form__row--chips {
+		justify-content: space-between;
+	}
+
+	.search-form > .search-form__row--chips > :global(*) {
+		flex: none;
+	}
+
+	.search-form > .search-form__row--compact > :global(*) {
+		flex: 1 1 11rem;
+	}
+
+	.search-form > .search-form__row--compact > :global(:first-child) {
+		flex: 1000 1 14rem;
+	}
+
+	.search-form > .search-form__row > .search-form__all-dates {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		min-height: var(--tap-min);
 		font-size: var(--text-label);
 		white-space: nowrap;
 	}

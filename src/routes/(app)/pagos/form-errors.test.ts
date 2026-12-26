@@ -53,12 +53,12 @@ async function deliveredOrder(): Promise<number> {
 test('the payment form is novalidate and a refusal shows its banner first, outlining each wrong control and group', async () => {
 	const id = await deliveredOrder();
 	const body = await bodyOf(`?pedido=${id}`, DRIVER, {
-		amount: 'Escribe un valor mayor que cero',
+		saldo_amount: 'Escribe un valor mayor que cero',
 		payment_method: 'Escoge el método'
 	});
 	expect(body).toMatch(FORM_IS_NOVALIDATE);
 	expect(body).toMatch(BANNER_FIRST);
-	expect(controlOf(body, 'amount')).toContain('aria-invalid="true"');
+	expect(controlOf(body, 'saldo_amount')).toContain('aria-invalid="true"');
 	expect(body).toContain('Escribe un valor mayor que cero</p>');
 	expect(body).toMatch(/<fieldset[^>]*class="choice[^"]*choice--invalid/);
 });

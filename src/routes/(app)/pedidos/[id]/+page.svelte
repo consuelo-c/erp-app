@@ -13,6 +13,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import FormBanner from '#lib/components/FormBanner.svelte';
 	import Modal from '#lib/components/Modal.svelte';
+	import NextStep from '#lib/components/NextStep.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -57,8 +58,8 @@
 	const isJustCreated = $derived('nuevo' === savedNotice);
 	const amountsNotPayments = $derived(
 		0 === order.depositAmount
-			? 'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Cobrar o devolver», en el menú «…».'
-			: 'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Cobrar o devolver», en el menú «…», el pago del pedido y el depósito de garantía.'
+			? 'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Cobrar o devolver».'
+			: 'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Cobrar o devolver» el pago del pedido y el depósito de garantía.'
 	);
 
 	let copyNotice = $state<string | null>(null);
@@ -87,6 +88,23 @@
 			pedido: id,
 			volver: resolve('/(app)/pedidos/[id]', { id })
 		})}`
+	);
+
+	const hasMoneyToMove = $derived(0 < order.money.toCollect || 0 < order.money.depositToReturn);
+	const paymentStep = $derived(
+		hasMoneyToMove &&
+			allowedAction(
+				{
+					label: 'Cobrar o devolver',
+					icon: 'wallet',
+					group: 'money',
+					href: `${resolve('/(app)/pagos')}?${new URLSearchParams({
+						pedido: id,
+						volver: carryVolver(resolve('/(app)/pedidos/[id]', { id }), page.url)
+					})}`
+				},
+				allows.payment
+			)
 	);
 
 	const menuActions: (MenuAction | false)[] = $derived([
@@ -145,18 +163,6 @@
 			group: 'edit',
 			href: `${resolve('/(app)/cotizaciones/nueva')}?pedido=${id}`
 		},
-		allowedAction(
-			{
-				label: 'Cobrar o devolver',
-				icon: 'wallet',
-				group: 'money',
-				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({
-					pedido: id,
-					volver: carryVolver(resolve('/(app)/pedidos/[id]', { id }), page.url)
-				})}`
-			},
-			allows.payment
-		),
 		allowedAction(
 			{
 				label: 'Emitir cuenta de cobro',
@@ -272,6 +278,11 @@
 							.cancelledBy}: {order.cancellation.reason}. Se pueden seguir registrando pagos.
 					</Notice>
 				</div>
+			{/if}
+		{/snippet}
+		{#snippet nextStep()}
+			{#if paymentStep}
+				<NextStep secondary={paymentStep} />
 			{/if}
 		{/snippet}
 	</OrderDetail>

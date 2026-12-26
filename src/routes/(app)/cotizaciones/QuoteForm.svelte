@@ -272,37 +272,6 @@
 			/>
 		</div>
 
-		<div class="field-row">
-			<Field label="Fecha del evento" id="event-date" error={eventDateError}>
-				<Input
-					id="event-date"
-					type="date"
-					required
-					aria-invalid={undefined !== errorOf('event_date') || isSeasonRefused}
-					bind:value={eventDate}
-				/>
-				{#if eventDateNotice}
-					<SeasonNotice message={eventDateNotice} />
-				{/if}
-			</Field>
-			<Field
-				label="Válida hasta"
-				id="valid-until"
-				error={errorOf('valid_until')}
-				hint={quote
-					? ''
-					: `Empieza en hoy más ${options.validityDays} días, la vigencia de Configuración.`}
-			>
-				<Input
-					id="valid-until"
-					type="date"
-					required
-					aria-invalid={undefined !== errorOf('valid_until')}
-					bind:value={validUntil}
-				/>
-			</Field>
-		</div>
-
 		<Field
 			label="Lugar del evento (opcional)"
 			id="address"
@@ -336,22 +305,36 @@
 			</div>
 		</Field>
 
-		<Choice
-			legend="Quién transporta"
-			error={errorOf('transported_by')}
-			hint="La empresa entrega y recoge en el evento. El cliente recoge y devuelve en la bodega."
-		>
-			{#each TRANSPORTED_BY as option (option)}
-				<Chip
-					type="radio"
-					name="transported_by"
-					value={option}
-					label={TRANSPORTED_BY_LABELS[option]}
-					checked={option === transportedBy}
-					onchange={() => (transportedBy = option)}
+		<div class="field-row">
+			<Field label="Fecha del evento" id="event-date" error={eventDateError}>
+				<Input
+					id="event-date"
+					type="date"
+					required
+					aria-invalid={undefined !== errorOf('event_date') || isSeasonRefused}
+					bind:value={eventDate}
 				/>
-			{/each}
-		</Choice>
+				{#if eventDateNotice}
+					<SeasonNotice message={eventDateNotice} />
+				{/if}
+			</Field>
+			<Field
+				label="Válida hasta"
+				id="valid-until"
+				error={errorOf('valid_until')}
+				hint={quote
+					? ''
+					: `Empieza en hoy más ${options.validityDays} días, la vigencia de Configuración.`}
+			>
+				<Input
+					id="valid-until"
+					type="date"
+					required
+					aria-invalid={undefined !== errorOf('valid_until')}
+					bind:value={validUntil}
+				/>
+			</Field>
+		</div>
 
 		<div class="field--narrow">
 			<Field label="Días cobrados" id="rental-days" error={errorOf('rental_days')}>
@@ -380,23 +363,42 @@
 			field="quote_items"
 		/>
 
-		<Field
-			label="Observaciones para el cliente (opcional)"
-			id="observations"
-			hint="Las ve el cliente en su enlace y en la impresión."
+		<Choice
+			legend="Quién transporta"
+			error={errorOf('transported_by')}
+			hint="La empresa entrega y recoge en el evento. El cliente recoge y devuelve en la bodega."
 		>
-			<Textarea
-				id="observations"
-				placeholder="Ej. Precios incluyen montaje y desmontaje"
-				bind:value={draft.observations}
-			/>
-		</Field>
+			{#each TRANSPORTED_BY as option (option)}
+				<Chip
+					type="radio"
+					name="transported_by"
+					value={option}
+					label={TRANSPORTED_BY_LABELS[option]}
+					checked={option === transportedBy}
+					onchange={() => (transportedBy = option)}
+				/>
+			{/each}
+		</Choice>
 
-		{#if null === quote}
-			<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
-				<Textarea id="note" placeholder="Ej. Pidió precio especial" bind:value={note} />
+		<div class="quote__notes">
+			<Field
+				label="Observaciones para el cliente (opcional)"
+				id="observations"
+				hint="Las ve el cliente en su enlace y en la impresión."
+			>
+				<Textarea
+					id="observations"
+					placeholder="Ej. Precios incluyen montaje y desmontaje"
+					bind:value={draft.observations}
+				/>
 			</Field>
-		{/if}
+
+			{#if null === quote}
+				<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
+					<Textarea id="note" placeholder="Ej. Pidió precio especial" bind:value={note} />
+				</Field>
+			{/if}
+		</div>
 	</div>
 
 	<div class="quote__side">
@@ -414,7 +416,7 @@
 				: 'Si lo borras, queda por acordar.'}
 		/>
 
-		<div class="screen__action">
+		<div class="screen__action quote__actions">
 			<Button href={cancelHref} variant="secondary">Cancelar</Button>
 			<Button type="submit" disabled={isSaving || isSeasonRefused}>Guardar cotización</Button>
 		</div>
@@ -473,7 +475,37 @@
 		gap: var(--space-4);
 	}
 
-	@container (width >= 1280px) {
+	.quote__notes {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-9);
+	}
+
+	@container (width < 1024px) {
+		.quote {
+			gap: var(--space-9);
+		}
+
+		.quote__main,
+		.quote__side {
+			display: contents;
+		}
+
+		.quote :global(.order-totals__fields) {
+			order: 2;
+		}
+
+		.quote__notes {
+			order: 3;
+		}
+
+		.quote :global(.order-totals__total),
+		.quote__actions {
+			order: 4;
+		}
+	}
+
+	@container (width >= 1024px) {
 		.quote {
 			display: grid;
 			grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
@@ -490,7 +522,9 @@
 		.quote__side {
 			position: sticky;
 			top: 0;
+			max-height: 100dvh;
 			padding-left: var(--space-12);
+			overflow-y: auto;
 			border-left: var(--border-w-hair) solid var(--border-default);
 		}
 	}

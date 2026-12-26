@@ -18,7 +18,10 @@ const order: OrderSummary = {
 	orderTotal: 250000,
 	balanceDue: 0,
 	receivableId: null,
-	hasNotes: false
+	hasNotes: false,
+	deliveryDate: '2026-10-16',
+	deliveryTime: '08:00',
+	isDeliveryTimeSet: false
 };
 
 const THIS_WEEK: OrderPage['filters'] = { from: '2026-10-12', to: '2026-10-18', page: 1 };
@@ -64,14 +67,11 @@ test('no «Nuevo pedido»', () => {
 	expect(listOf([order], NO_FILTERS)).not.toContain('Nuevo pedido');
 });
 
-test('one GET form, always visible: the dates first, the text and «Solo con novedad», «Buscar» last', () => {
+test('one GET form, always visible: text and dates in one row, «Solo con novedad» and «Buscar» below', () => {
 	const body = listOf([order], { ...THIS_WEEK, text: 'luz', hasIncident: true });
 	expect(body).toMatch(/<form[^>]*method="GET"/);
 	expect(searchFormLayout(body)).toEqual({
-		rows: [
-			['Desde', 'Hasta'],
-			['Nombre, teléfono, usuario (WA) o número', 'Novedad']
-		],
+		rows: [['Nombre, teléfono, usuario (WA) o número', 'Desde', 'Hasta'], []],
 		endsWithSubmit: true
 	});
 	expect(body).toMatch(/name="texto"[^>]*value="luz"/);
@@ -83,10 +83,24 @@ test('one GET form, always visible: the dates first, the text and «Solo con nov
 	expect(body).not.toContain('name="estado"');
 });
 
-test('cleared dates are posted empty, and «Ver todos» clears them', () => {
+test('cleared dates are posted empty, and one «Ver todos» clears them, never repeated in the empty state', () => {
 	const cleared = listOf([order], NO_FILTERS);
 	expect(cleared).toMatch(/name="desde"[^>]*value=""/);
-	expect(listOf([], THIS_WEEK)).toContain('href="/pedidos?desde=&amp;hasta="');
+	for (const body of [listOf([order], THIS_WEEK), listOf([], THIS_WEEK)]) {
+		expect(body).toMatch(
+			/class="search-form__all-dates[^"]*" href="\?texto=luz&amp;desde=&amp;hasta="[^>]*>\s*Ver todos\s*</
+		);
+		expect(body.match(/Ver todos/g)).toHaveLength(1);
+		expect(body).not.toContain('Todas las fechas');
+	}
+});
+
+test("«Entrega» shows the date with its Franja, or the driver's hora, on the rows only", () => {
+	const rows = (orders: OrderSummary[]) => listOf(orders, THIS_WEEK).split('<tbody')[1];
+	expect(headerOf(listOf([order], THIS_WEEK), 'Entrega')).not.toContain('<a');
+	expect(rows([order])).toMatch(/>Vie 16 oct · Por la mañana</);
+	expect(rows([{ ...order, deliveryTime: '10:30', isDeliveryTimeSet: true }])).toContain('10:30');
+	expect(rows([{ ...order, deliveryTime: null }])).toContain('Sin hora');
 });
 
 test('«Tiene notas» marks only the orders with a nota, on the card and the row', () => {

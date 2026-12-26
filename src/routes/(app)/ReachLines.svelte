@@ -1,6 +1,6 @@
 <script lang="ts">
 	import IconButton from '#lib/components/IconButton.svelte';
-	import { formatPhone } from '#lib/phone.ts';
+	import { formatPhone, telHref } from '#lib/phone.ts';
 	import { formatWhatsapp, whatsappUsernameHref } from '#lib/whatsapp.ts';
 
 	interface Props {
@@ -17,7 +17,7 @@
 			{@const number = formatPhone(phone)}
 			<div class="reach-lines__line">
 				<span class="reach-lines__value">{number}</span>
-				<IconButton icon="phone" size="lg" label="Llamar al {number}" href="tel:+{phone}" />
+				<IconButton icon="phone" size="lg" label="Llamar al {number}" href={telHref(phone)} />
 				<IconButton
 					icon="whatsapp"
 					size="lg"
