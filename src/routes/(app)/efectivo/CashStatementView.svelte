@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Card from '#lib/components/Card.svelte';
 	import { formatShortDay } from '#lib/datetime.ts';
-	import { formatBalance, formatPesos, formatSignedPesos } from '#lib/format.ts';
+	import { formatBalance, formatSignedPesos } from '#lib/format.ts';
 	import { STATEMENT_LINE_LABELS } from '#lib/labels.ts';
 	import type {
 		CashStatement,
@@ -26,6 +26,10 @@
 		return `después de su última entrega a ${receiver} · ${formatShortDay(anchor.date)}`;
 	}
 
+	const shownLines = $derived(
+		statement.lines.filter(({ total, rows }) => 0 !== total || 0 < rows.length)
+	);
+
 	function lineAmount({ isOutgoing, total }: StatementLine): string {
 		return formatBalance(isOutgoing ? -total : total);
 	}
@@ -33,7 +37,7 @@
 
 <Card>
 	{#snippet head()}
-		<b class="card-label">{subject} quedó con {formatBalance(statement.opening)}</b>
+		<b class="card-label">{statement.isOwn ? 'Su efectivo' : `Efectivo de ${name}`}</b>
 	{/snippet}
 	<p class="meta anchor">
 		{#if null === statement.anchor}
@@ -43,7 +47,12 @@
 		{/if}
 	</p>
 
-	{#each statement.lines as line (line.kind)}
+	<div class="line">
+		<span>Inicio</span>
+		<span class="nowrap">{formatBalance(statement.opening)}</span>
+	</div>
+
+	{#each shownLines as line (line.kind)}
 		<div class="line">
 			<span>{STATEMENT_LINE_LABELS[line.kind]}</span>
 			<span class="nowrap">{lineAmount(line)}</span>
@@ -70,14 +79,6 @@
 		<b class="nowrap">{formatBalance(statement.closing)}</b>
 	</div>
 </Card>
-
-<div class="deposits">
-	<div class="line">
-		<span>Depósitos por devolver</span>
-		<b class="nowrap">{formatPesos(statement.depositsToReturn)}</b>
-	</div>
-	<p class="meta">Los depósitos en efectivo que la empresa debe devolver a sus clientes.</p>
-</div>
 
 <style>
 	.card-label {
@@ -122,14 +123,6 @@
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
-	}
-
-	.deposits {
-		margin: var(--space-8) 0;
-	}
-
-	.deposits p {
-		margin: 0;
 	}
 
 	.nowrap {

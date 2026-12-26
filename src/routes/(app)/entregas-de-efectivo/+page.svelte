@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { volverSearch } from '#lib/navigation.ts';
+	import { readVolver, volverSearch } from '#lib/navigation.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Field from '#lib/components/Field.svelte';
@@ -25,6 +25,7 @@
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
+	const backHref = $derived(readVolver(page.url, ''));
 	const weekStart = getWeekStart(getTodaysDate());
 	const isThisWeek = $derived(weekStart === filters.from && addDays(weekStart, 6) === filters.to);
 	const personName = $derived(
@@ -92,7 +93,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Entregas de efectivo" />
+		<ScreenHeader title="Entregas de efectivo" backHref={backHref || undefined} />
 	{/snippet}
 
 	<ListSearchForm dates={{ from: filters.from, to: filters.to, isRequired: true }} {fields} />

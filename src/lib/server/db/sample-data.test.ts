@@ -650,7 +650,7 @@ test('twenty-two entregas fill two pages of October, and Luis and Natalia still 
 				lastHandoverDate: '2026-10-15'
 			})
 		],
-		allows: { record: null }
+		allows: { record: null, count: null }
 	});
 });
 

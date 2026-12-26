@@ -140,7 +140,6 @@ test("Depósitos por devolver: every order's cash deposit not yet given back, le
 		bank_account: 'Bancolombia 123'
 	});
 	await collect(driver, returned, { concept: 'DEPOSIT_REFUND', amount: '300.000' });
-	expect((await statementOf(driver))?.depositsToReturn).toBe(500000);
 	expect((await listHoldingPeople(db, MANAGER)).depositsToReturn).toBe(500000);
 });
 
@@ -504,8 +503,7 @@ test('«De» lists the drivers and Sales reps holding cash, the receiver aside, 
 			{ employeeId: driver.employeeId, name: 'Carlos Ospina', balance: 300000 }
 		],
 		giver: { employeeId: driver.employeeId, balance: 300000 },
-		receivers: null,
-		depositsToReturn: 300000
+		receivers: null
 	});
 	const managersForm = await getHandoverForm(db, {}, MANAGER);
 	expect(managersForm.givers.map(({ name }) => name)).toEqual([
@@ -724,7 +722,7 @@ test('the summary lists those holding cash now, by name, with their last entrega
 				lastHandoverDate: '2026-11-02'
 			}
 		],
-		allows: { record: null }
+		allows: { record: null, count: null }
 	});
 });
 
@@ -738,7 +736,7 @@ test('a driver or Sales rep reads only their own row on the summary, even at $0;
 	});
 	expect(await listHoldingPeople(db, seller)).toMatchObject({
 		people: [{ employeeId: seller.employeeId, balance: 300000 }],
-		allows: { record: null }
+		allows: { record: null, count: ROLE_REFUSED }
 	});
 	expect(await statusOf(listHoldingPeople(db, warehouse))).toBe(403);
 });

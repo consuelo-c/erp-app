@@ -4,6 +4,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import { addDays, getTodaysDate } from '#lib/datetime.ts';
 	import CashStatementView from '../CashStatementView.svelte';
 	import { getRecordHref } from '../record-href';
 	import type { PageProps } from './$types';
@@ -12,6 +13,16 @@
 
 	const employeeId = $derived(String(data.person.employeeId));
 	const allows = $derived(data.statement.allows);
+	const historyHref = $derived.by(() => {
+		const today = getTodaysDate();
+		const search = new URLSearchParams({
+			persona: employeeId,
+			desde: addDays(today, -29),
+			hasta: today,
+			volver: resolve('/(app)/efectivo/[persona]', { persona: employeeId })
+		});
+		return `${resolve('/(app)/entregas-de-efectivo')}?${search}`;
+	});
 	const hasMenu = $derived(null === allows.count || null === allows.history);
 </script>
 
@@ -32,7 +43,7 @@
 				label: 'Ver entregas anteriores',
 				icon: 'receipt',
 				group: 'view',
-				href: `${resolve('/(app)/entregas-de-efectivo')}?${new URLSearchParams({ persona: employeeId })}`
+				href: historyHref
 			}
 		]}
 	/>

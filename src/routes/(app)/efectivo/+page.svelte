@@ -10,6 +10,7 @@
 	let { data }: PageProps = $props();
 
 	const { people, depositsToReturn, allows } = $derived(data.holding);
+	const total = $derived(people.reduce((sum, { balance }) => sum + balance, 0));
 
 	function lastHandoverText(date: string | null): string {
 		return null === date ? 'Nunca' : formatShortDay(date);
@@ -31,154 +32,133 @@
 		</ScreenHeader>
 	{/snippet}
 
-	<p class="deposits">
-		<span>Depósitos por devolver</span>
-		<b class="nowrap">{formatPesos(depositsToReturn)}</b>
-	</p>
-
 	{#if 0 === people.length}
 		<p class="meta none">Nadie tiene efectivo por entregar.</p>
-	{:else}
-		<ul class="detail-list phone-only">
-			{#each people as person (person.employeeId)}
-				<li>
-					<a
-						class="holder"
-						href={resolve('/(app)/efectivo/[persona]', {
-							persona: String(person.employeeId)
-						})}
-					>
-						<span class="holder__name">
-							<b>{person.name}</b>
-							<span class="meta">Última entrega: {lastHandoverText(person.lastHandoverDate)}</span>
-						</span>
-						<b class="nowrap">{formatBalance(person.balance)}</b>
-					</a>
-				</li>
-			{/each}
-		</ul>
+	{/if}
 
-		<table class="table desktop-only">
-			<thead>
-				<tr>
-					<th>Persona</th>
-					<th class="num">Tiene</th>
-					<th>Última entrega</th>
-				</tr>
-			</thead>
-			<tbody>
+	<div class="page">
+		{#if 0 < people.length}
+			<ul class="rows">
 				{#each people as person (person.employeeId)}
-					<tr>
-						<td>
+					<li class="row">
+						<a
+							class="row__link"
+							href={resolve('/(app)/efectivo/[persona]', { persona: String(person.employeeId) })}
+						>
+							<span class="row__main">
+								<b>{person.name}</b>
+								<span class="meta">
+									Última entrega: {lastHandoverText(person.lastHandoverDate)}
+								</span>
+							</span>
+							<span class="row__amount">Tiene <b>{formatBalance(person.balance)}</b></span>
+						</a>
+						{#if null === allows.count}
 							<a
-								class="row-link"
-								href={resolve('/(app)/efectivo/[persona]', {
+								class="row__count"
+								href={resolve('/(app)/efectivo/[persona]/cuadre', {
 									persona: String(person.employeeId)
 								})}
 							>
-								<b>{person.name}</b>
+								Cuadrar
 							</a>
-						</td>
-						<td class="num nowrap"><b>{formatBalance(person.balance)}</b></td>
-						<td class="nowrap">{lastHandoverText(person.lastHandoverDate)}</td>
-					</tr>
+						{/if}
+					</li>
 				{/each}
-			</tbody>
-		</table>
-	{/if}
+			</ul>
+			{#if 1 < people.length}
+				<p class="total">
+					<span>Total por entregar</span>
+					<b class="nowrap">{formatPesos(total)}</b>
+				</p>
+			{/if}
+		{/if}
+		<p class="deposits">
+			<span>Depósitos por devolver (de todos los clientes)</span>
+			<b class="nowrap">{formatPesos(depositsToReturn)}</b>
+		</p>
+	</div>
 </Screen>
 
 <style>
-	.desktop-only {
-		display: none;
+	p {
+		margin: 0;
 	}
 
+	.page {
+		max-width: 720px;
+	}
+
+	.none {
+		padding: var(--space-14) 0 var(--space-12);
+		text-align: center;
+	}
+
+	.rows {
+		padding: 0;
+		margin: 0;
+		list-style: none;
+	}
+
+	.row {
+		display: flex;
+		gap: var(--space-4);
+		align-items: center;
+		border-bottom: var(--border-w-hair) solid var(--border-default);
+	}
+
+	.row__link {
+		display: flex;
+		flex: 1;
+		gap: var(--space-4);
+		align-items: center;
+		justify-content: space-between;
+		min-width: 0;
+		min-height: 44px;
+		padding: var(--space-4) 0;
+		font-variant-numeric: tabular-nums;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.row__main {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		min-width: 0;
+	}
+
+	.row__amount {
+		white-space: nowrap;
+	}
+
+	.row__count {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 var(--space-3);
+		font-weight: var(--weight-semibold);
+		color: var(--text-body);
+	}
+
+	.total,
 	.deposits {
 		display: flex;
 		gap: var(--space-5);
 		justify-content: space-between;
 		padding: var(--space-4) 0;
-		margin: 0;
 		font-variant-numeric: tabular-nums;
+	}
+
+	.total {
 		border-bottom: var(--border-w-strong) solid var(--border-strong);
 	}
 
-	.none {
-		padding: var(--space-14) 0 var(--space-12);
-		margin: 0;
-		text-align: center;
-	}
-
-	.holder {
-		display: flex;
-		gap: var(--space-5);
-		align-items: center;
-		justify-content: space-between;
-		padding: var(--space-4) 0;
-		font-variant-numeric: tabular-nums;
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.holder__name {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
+	.deposits {
+		color: var(--text-secondary);
 	}
 
 	.nowrap {
 		white-space: nowrap;
-	}
-
-	.table {
-		width: 100%;
-		font-size: var(--text-md);
-		border-collapse: collapse;
-	}
-
-	.table th {
-		padding: var(--space-3) var(--space-4);
-		font-size: var(--text-label);
-		font-weight: var(--weight-bold);
-		line-height: 1.5;
-		color: var(--text-secondary);
-		text-align: left;
-		border-bottom: var(--border-w-strong) solid var(--border-strong);
-	}
-
-	.table td {
-		padding: var(--space-4);
-		font-variant-numeric: tabular-nums;
-		vertical-align: middle;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.table .num {
-		text-align: right;
-	}
-
-	.table tbody tr {
-		position: relative;
-	}
-
-	.row-link {
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.row-link::after {
-		position: absolute;
-		inset: 0;
-		content: '';
-	}
-
-	@container (width >= 1024px) {
-		.phone-only {
-			display: none;
-		}
-
-		.desktop-only {
-			display: table;
-		}
 	}
 </style>

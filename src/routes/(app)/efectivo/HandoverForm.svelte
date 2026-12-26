@@ -25,7 +25,6 @@
 		giver: PersonWithTab | null;
 		receivers: Receiver[] | null;
 		defaultReceiver: number | null;
-		depositsToReturn: number;
 		back?: number | null;
 		cancelHref: string;
 		latestCuadres: Record<number, LatestCuadre>;
@@ -38,7 +37,6 @@
 		giver,
 		receivers,
 		defaultReceiver,
-		depositsToReturn,
 		back = null,
 		cancelHref,
 		latestCuadres,
@@ -107,9 +105,6 @@
 	<ul class="detail-list figures">
 		<li class="detail-list__row--strong">
 			<span>Tiene</span><span>{formatBalance(giver.balance)}</span>
-		</li>
-		<li class="detail-list__row--plain">
-			<span>Depósitos por devolver</span><span>{formatPesos(depositsToReturn)}</span>
 		</li>
 	</ul>
 

@@ -46,7 +46,7 @@ test('Personal: «Nuevo empleado» in the header even with no employees', () => 
 
 test('Efectivo: «Registrar entrega» in the header', () => {
 	const data = {
-		holding: { people: [], depositsToReturn: 0, allows: { record: null } }
+		holding: { people: [], depositsToReturn: 0, allows: { record: null, count: null } }
 	};
 	expectHeaderAction(
 		html(EfectivoPage as never, data),

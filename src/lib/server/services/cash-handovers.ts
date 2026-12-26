@@ -327,7 +327,6 @@ export type CashStatement = {
 	opening: number;
 	lines: StatementLine[];
 	closing: number;
-	depositsToReturn: number;
 	allows: { record: string | null; count: string | null; history: string | null };
 	isOwn: boolean;
 };
@@ -342,18 +341,16 @@ async function readStatement(
 ): Promise<Omit<CashStatement, 'allows' | 'isOwn'>> {
 	const found = await findAnchor(db, employeeId);
 	const since = null === found ? null : sinceAnchor(found.anchor, found.sequence);
-	const [rows, closing, depositsToReturn] = await Promise.all([
+	const [rows, closing] = await Promise.all([
 		listRowsSince(db, employeeId, since),
-		sumBalance(db, employeeId),
-		sumDepositsToReturn(db)
+		sumBalance(db, employeeId)
 	]);
 	return {
 		employeeId,
 		anchor: found?.anchor ?? null,
 		opening: found?.counted ?? closing - sumAmounts(rows),
 		lines: buildLines(rows),
-		closing,
-		depositsToReturn
+		closing
 	};
 }
 
@@ -639,7 +636,7 @@ export type HoldingRow = PersonWithTab & { lastHandoverDate: string | null };
 export type HoldingTable = {
 	depositsToReturn: number;
 	people: HoldingRow[];
-	allows: { record: string | null };
+	allows: { record: string | null; count: string | null };
 };
 
 function toHoldingRow(person: PersonHolding): HoldingRow {
@@ -658,7 +655,10 @@ export async function listHoldingPeople(
 	return {
 		depositsToReturn,
 		people: holdings.map(toHoldingRow),
-		allows: { record: refusedFor(actor, POLICIES.receivesHandovers, null) }
+		allows: {
+			record: refusedFor(actor, POLICIES.receivesHandovers, null),
+			count: refusedFor(actor, POLICIES.countsCash, null)
+		}
 	};
 }
 
@@ -699,7 +699,6 @@ export type HandoverFormRead = {
 	receivers: Receiver[] | null;
 	defaultReceiver: number | null;
 	giver: PersonWithTab | null;
-	depositsToReturn: number;
 	back: number | null;
 	latestCuadres: Record<number, LatestCuadre>;
 };
@@ -717,17 +716,15 @@ export async function getHandoverForm(
 	requireRole(actor, POLICIES.receivesHandovers);
 	const typed = handoverFormInputSchema.safeParse(input);
 	const asked = typed.success ? typed.data : {};
-	const [givers, choices, depositsToReturn] = await Promise.all([
+	const [givers, choices] = await Promise.all([
 		readGivers(db, actor),
-		readReceiverChoices(db, actor),
-		sumDepositsToReturn(db)
+		readReceiverChoices(db, actor)
 	]);
 	const chosen = givers.find(({ row }) => row.id === asked.employee_id) ?? givers.at(0);
 	return {
 		givers: givers.map(toPersonWithTab),
 		...choices,
 		giver: undefined === chosen ? null : toPersonWithTab(chosen),
-		depositsToReturn,
 		back: readBack(asked, chosen?.row.id),
 		latestCuadres: await readLatestCuadres(db, [chosen?.row.id, ...receiverIds(choices, actor)])
 	};
