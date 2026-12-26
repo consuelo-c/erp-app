@@ -8,13 +8,10 @@ import { getQuoteConversion } from '#lib/server/services/quotes.ts';
 import { readPostedJson } from '#lib/server/posted-json.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	requireRole(locals.user, POLICIES.orders);
 	const db = getDb();
-	const quoteId = url.searchParams.get('cotizacion');
-	if (null === quoteId) {
-		return { refusal: 'Un pedido se crea al convertir una cotización.', quoteId: null };
-	}
+	const quoteId = params.id;
 	const conversion = await getQuoteConversion(db, quoteId, locals.user);
 	if (null === conversion) {
 		return { refusal: 'Esa cotización no existe.', quoteId: null };
@@ -23,17 +20,17 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		return { refusal: conversion.allows.convert, quoteId: conversion.quote.id };
 	}
 	const options = await getOrderFormOptions(db, locals.user);
-	return { refusal: null, options, conversion };
+	return { refusal: null, quoteId: conversion.quote.id, options, conversion };
 };
 
 export const actions: Actions = {
-	default: async ({ locals, request, url }) => {
+	default: async ({ locals, request, params }) => {
 		requireRole(locals.user, POLICIES.orders);
 		const db = getDb();
 		const formData = await request.formData();
 		const order = readPostedJson(formData, 'order');
 		const force = '1' === formData.get('force');
-		const quote = url.searchParams.get('cotizacion');
+		const quote = params.id;
 		const result = await convertQuote(db, { quote, order, force }, locals.user);
 		if (!result.ok) {
 			return fail(400, result);

@@ -114,7 +114,7 @@ test('a Vigente quote ends with a primary «Convertir en pedido», out of the «
 	expect(menu).not.toContain('Convertir en pedido');
 	expect(html).toMatch(
 		new RegExp(
-			`Siguiente paso[\\s\\S]*?<a[^>]*href="/pedidos/nuevo\\?cotizacion=${id}"[^>]*>[\\s\\S]*?Convertir en pedido`
+			`Siguiente paso[\\s\\S]*?<a[^>]*href="/cotizaciones/${id}/convertir"[^>]*>[\\s\\S]*?Convertir en pedido`
 		)
 	);
 });
@@ -175,7 +175,7 @@ test('after a save, «Cotización guardada con éxito» carries a link to conver
 	const html = await detailOf(id, '?guardado');
 	expect(html).toMatch(
 		new RegExp(
-			`Cotización guardada con éxito\\.\\s*<a href="/pedidos/nuevo\\?cotizacion=${id}">Convertir en pedido</a>`
+			`Cotización guardada con éxito\\.\\s*<a href="/cotizaciones/${id}/convertir">Convertir en pedido</a>`
 		)
 	);
 	expect(await detailOf(id)).not.toContain('Cotización guardada');

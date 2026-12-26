@@ -24,8 +24,11 @@ import QuoteEditPage from '../../cotizaciones/[id]/editar/+page.svelte';
 import QuoteHistoryPage from '../../cotizaciones/[id]/historial/+page.svelte';
 import { load as loadNewQuote } from '../../cotizaciones/nueva/+page.server';
 import NewQuotePage from '../../cotizaciones/nueva/+page.svelte';
-import { actions as convertActions, load as loadConversion } from '../nuevo/+page.server';
-import ConversionPage from '../nuevo/+page.svelte';
+import {
+	actions as convertActions,
+	load as loadConversion
+} from '../../cotizaciones/[id]/convertir/+page.server';
+import ConversionPage from '../../cotizaciones/[id]/convertir/+page.svelte';
 import { actions as editActions, load as loadEdit } from './editar/+page.server';
 import EditPage from './editar/+page.svelte';
 import { actions as extensionActions, load as loadExtension } from './extension/+page.server';
@@ -357,7 +360,10 @@ test('«Novedades» reads «Depósito recibido» and Saldo from the statement, o
 
 test('«Convertir en pedido» › «Guardar pedido» lands on the new order with `guardado=nuevo`', async () => {
 	const quote = await newQuote();
-	const post = postOf(orderInput, `http://localhost/pedidos/nuevo?cotizacion=${quote}`);
+	const post = {
+		...postOf(orderInput, `http://localhost/cotizaciones/${quote}/convertir`),
+		params: { id: String(quote) }
+	};
 	const location = await locationAfter(() => convertActions.default(post as never));
 	expect(location).toMatch(/^\/pedidos\/\d+\?guardado=nuevo$/);
 });
@@ -470,10 +476,10 @@ test('a Vetado client warns under «Cliente» when a quote loads, edited or conv
 	await banClient();
 	const edit = await rendered({ page: QuoteEditPage, load: loadQuoteEdit }, { id: String(quote) });
 	expect(edit).toContain(BANNED_WARNING);
-	const url = `http://localhost/pedidos/nuevo?cotizacion=${quote}`;
-	expect(await rendered({ page: ConversionPage, load: loadConversion }, {}, url)).toContain(
-		BANNED_WARNING
-	);
+	const url = `http://localhost/cotizaciones/${quote}/convertir`;
+	expect(
+		await rendered({ page: ConversionPage, load: loadConversion }, { id: String(quote) }, url)
+	).toContain(BANNED_WARNING);
 	const formData = new FormData();
 	formData.set('quote', JSON.stringify(quoteInput()));
 	const request = new Request('http://localhost/', { method: 'POST', body: formData });
@@ -539,8 +545,12 @@ test('the observaciones show after «Evento», in their box, apart from the nota
 
 test('a quote’s order form carries its observaciones and offers «Nota»; the edit form offers none', async () => {
 	const quote = await fixture.quote({ ...quoteInput(), observations: 'Incluye montaje' });
-	const url = `http://localhost/pedidos/nuevo?cotizacion=${quote}`;
-	const conversion = await rendered({ page: ConversionPage, load: loadConversion }, {}, url);
+	const url = `http://localhost/cotizaciones/${quote}/convertir`;
+	const conversion = await rendered(
+		{ page: ConversionPage, load: loadConversion },
+		{ id: String(quote) },
+		url
+	);
 	expect(conversion).toMatch(/id="observations"[^>]*>Incluye montaje<\/textarea>/);
 	expect(conversion).toContain('Nota (opcional)');
 	const id = await newOrder({ observations: 'Incluye montaje' });

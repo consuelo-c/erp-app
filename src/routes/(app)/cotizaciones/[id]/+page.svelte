@@ -70,7 +70,7 @@
 				label: 'Convertir en pedido',
 				icon: 'file-check',
 				group: 'edit',
-				href: `${resolve('/(app)/pedidos/nuevo')}?cotizacion=${id}`
+				href: resolve('/(app)/cotizaciones/[id]/convertir', { id: String(id) })
 			},
 			quote.allows.convert
 		)
@@ -147,7 +147,7 @@
 		<div class="lead-notice">
 			<Notice tone="success">
 				Cotización guardada con éxito{#if null === quote.allows.convert}.
-					<a href="{resolve('/(app)/pedidos/nuevo')}?cotizacion={quote.id}">
+					<a href={resolve('/(app)/cotizaciones/[id]/convertir', { id: String(quote.id) })}>
 						Convertir en pedido
 					</a>{/if}
 			</Notice>
