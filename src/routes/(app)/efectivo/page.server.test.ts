@@ -441,3 +441,30 @@ test('the entrega form load brings the giver’s latest cuadre, and none when th
 		{ name: 'Carlos Ospina', date: TODAY, sequence: expect.any(Number) }
 	]);
 });
+
+test('the cuadre opens with its lead line, then Tiene, Efectivo contado, Diferencia and Nota', async () => {
+	await collect(driver, '680.000');
+	const body = text(
+		render(CountPage, {
+			props: {
+				data: await loadCount({
+					locals: { user: MANAGER },
+					params: { persona: String(driver.employeeId) }
+				} as never),
+				form: null
+			} as never
+		}).body
+	);
+	const lead = body.indexOf('Cuenta el efectivo de Carlos Ospina y escribe cuánto hay.');
+	const tiene = body.indexOf('<b>$680.000</b>');
+	const counted = body.indexOf('Efectivo contado');
+	const band = body.indexOf('Diferencia');
+	const note = body.indexOf('Nota (opcional)');
+	expect(lead).toBeGreaterThanOrEqual(0);
+	expect(lead).toBeLessThan(tiene);
+	expect(tiene).toBeLessThan(counted);
+	expect(counted).toBeLessThan(band);
+	expect(band).toBeLessThan(note);
+	expect(body).toContain('—');
+	expect(body).not.toContain('¿Registrar la diferencia?');
+});
