@@ -3,7 +3,6 @@
 	import { page } from '$app/state';
 	import { volverSearch } from '#lib/navigation.ts';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
-	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import { formatDayRange, formatPeriod, formatShortDay } from '#lib/datetime.ts';
@@ -29,10 +28,10 @@
 
 	<ListSearchForm dates={{ from: report.from, to: report.to, isRequired: true }} />
 
-	<Notice tone="info">
+	<p class="meta intro">
 		Solo cuentan los pedidos que apartan productos, de Confirmado a En ruta de recogida. Las
 		cotizaciones no se cuentan.
-	</Notice>
+	</p>
 
 	{#if 0 === count}
 		<div class="none">
@@ -56,7 +55,7 @@
 						<span class="product__name">{product.name}</span>
 						<span class="num desktop-only">{product.owned}</span>
 						<span class="num desktop-only">{product.held}</span>
-						<span class="num product__missing">
+						<span class="num">
 							<span class="phone-only">Faltan </span>{product.missing}
 						</span>
 						<span class="desktop-only">{formatShortDay(product.worstDay)}</span>
@@ -106,6 +105,10 @@
 		display: none;
 	}
 
+	.intro {
+		margin: var(--space-6) 0 0;
+	}
+
 	.summary {
 		margin: var(--space-8) 0 var(--space-4);
 	}
@@ -138,6 +141,7 @@
 		grid-template-columns: minmax(0, 1fr) auto;
 		gap: var(--space-2) var(--space-6);
 		align-items: baseline;
+		min-height: 44px;
 		padding: var(--space-6) 0;
 		font-size: var(--text-base);
 		cursor: pointer;
@@ -146,10 +150,6 @@
 
 	.product__summary::-webkit-details-marker {
 		display: none;
-	}
-
-	.product__missing {
-		font-weight: var(--weight-bold);
 	}
 
 	.product__facts {

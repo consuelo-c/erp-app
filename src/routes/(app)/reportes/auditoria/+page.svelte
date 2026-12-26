@@ -11,7 +11,11 @@
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { formatInstantTime, formatLongDay, formatPeriod, getInstantDate } from '#lib/datetime.ts';
-	import { EVENT_ACTION_LABELS, EVENT_ENTITY_TYPE_LABELS } from '#lib/labels.ts';
+	import {
+		EVENT_ACTION_LABELS,
+		EVENT_ENTITY_TYPE_LABELS,
+		EVENT_VALUE_LABELS
+	} from '#lib/labels.ts';
 	import type { AuditEvent } from '#lib/server/services/reports.ts';
 	import type { PageProps } from './$types';
 
@@ -25,6 +29,9 @@
 		`${data.total} ${1 === data.total ? 'registro' : 'registros'} · página ${filters.page} de ${data.pageCount}`
 	);
 	const period = $derived(describePeriod(filters.from, filters.to));
+	const registroOptions = Object.entries(EVENT_ENTITY_TYPE_LABELS).filter(
+		([type]) => 'INVENTORY_COUNT' !== type
+	);
 	const clearHref = `${resolve('/(app)/reportes/auditoria')}?limpiar`;
 
 	function describePeriod(from: string | undefined, to: string | undefined): string | undefined {
@@ -53,7 +60,7 @@
 	}
 
 	function formatValue(value: string | number | null): string {
-		return null === value ? '—' : String(value);
+		return null === value ? '—' : (EVENT_VALUE_LABELS[value] ?? String(value));
 	}
 
 	function pageHref(pageNumber: number): string {
@@ -79,7 +86,7 @@
 	<Field label="Registro" id="search-registro">
 		<Select id="search-registro" name="registro" value={filters.entityType ?? ''}>
 			<option value="">Todos</option>
-			{#each Object.entries(EVENT_ENTITY_TYPE_LABELS) as [type, label] (type)}
+			{#each registroOptions as [type, label] (type)}
 				<option value={type}>{label}</option>
 			{/each}
 		</Select>
@@ -105,7 +112,9 @@
 			<span class="event__link">
 				{#if event.link}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the service builds it with resolve() -->
-					<a href={withVolver(event.link.href, page.url)}>{event.link.label}</a>
+					<a class="tap-link" href={withVolver(event.link.href, page.url)}>
+						{event.link.label === event.username ? 'Ver registro' : event.link.label}
+					</a>
 				{:else}
 					<span class="meta">sin página</span>
 				{/if}
@@ -157,7 +166,9 @@
 	{#if 0 === data.events.length}
 		<div class="none">
 			{#if data.hasRestoredFilters}<SavedFilters />{/if}
-			<p class="meta">Ningún registro coincide con los filtros.</p>
+			<p class="meta">
+				Ningún registro coincide con los filtros{period ? ` (${period})` : ''}.
+			</p>
 			<Button variant="secondary" inline href={clearHref}>Limpiar filtros</Button>
 		</div>
 	{:else}
@@ -240,6 +251,12 @@
 
 	.event__user {
 		display: none;
+	}
+
+	.tap-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
 	}
 
 	.event__link {

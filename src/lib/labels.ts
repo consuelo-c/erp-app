@@ -292,3 +292,14 @@ export const EVENT_ACTION_LABELS: Record<EventAction, string> = {
 	LOGIN_FAILED: 'Ingreso fallido',
 	LOGOUT: 'Salida'
 };
+
+export const EVENT_VALUE_LABELS: Record<string, string> = {
+	...ROLE_LABELS,
+	...ORDER_STATUS_LABELS,
+	...QUOTE_STATE_LABELS,
+	...CASH_CONCEPT_LABELS,
+	...PAYMENT_METHOD_LABELS,
+	...INCIDENT_OUTCOME_LABELS,
+	...INCIDENT_STATUS_LABELS,
+	...PRODUCT_COUNT_STATUS_LABELS
+};

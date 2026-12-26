@@ -1,7 +1,7 @@
 const grouped = new Intl.NumberFormat('es-CO', { useGrouping: 'always', maximumFractionDigits: 0 });
 
 export function formatPesos(pesos: number): string {
-	return `$${grouped.format(pesos)}`;
+	return `$${grouped.format(Math.round(pesos) + 0)}`;
 }
 
 export function formatPesosInput(typed: string): string {

@@ -406,7 +406,9 @@ export type HandoverListRow = {
 	id: number;
 	handoverDate: string;
 	giver: string;
+	giverId: number;
 	receiver: string | null;
+	receiverId: number | null;
 	amount: number;
 	depositsAmount: number;
 	orderIds: number[];
@@ -456,6 +458,8 @@ function handoverListWhere({ from, to, person }: HandoverListFilters) {
 type HandoverQueryRow = {
 	id: number;
 	handover_date: string;
+	employee_id: number;
+	receiver_id: number | null;
 	giver: string;
 	receiver: string | null;
 	amount: number;
@@ -478,7 +482,9 @@ function toHandoverListRow(row: HandoverQueryRow): HandoverListRow {
 		id: row.id,
 		handoverDate: row.handover_date,
 		giver: row.giver,
+		giverId: row.employee_id,
 		receiver: row.receiver,
+		receiverId: row.receiver_id,
 		amount: row.amount,
 		...readHandoverDeposits(row.attributes),
 		note: row.note
@@ -497,7 +503,8 @@ export async function listHandovers(
 	const { page, pageCount, offset } = paginate(count, applied.page, HANDOVERS_PAGE_SIZE);
 	const { results } = await db
 		.prepare(
-			`select id, handover_date, amount, attributes, note,
+			`select id, handover_date, amount, attributes, note, employee_id,
+				${RECEIVER_SQL} as receiver_id,
 				${employeeNameSql('cash_handovers.employee_id')} as giver,
 				${employeeNameSql(RECEIVER_SQL)} as receiver
 			from cash_handovers where ${where.sql}

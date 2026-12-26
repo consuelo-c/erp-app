@@ -44,10 +44,16 @@
 		return `${period} · ${count}${pages}`;
 	});
 
+	const totalLabel = $derived(`${data.count} ${1 === data.count ? 'entrega' : 'entregas'}`);
+
 	function pageHref(pageNumber: number): string {
 		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
 		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
 		return `?${new URLSearchParams([...kept, ...turned])}`;
+	}
+
+	function personHref(employeeId: number): string {
+		return `${resolve('/(app)/efectivo/[persona]', { persona: String(employeeId) })}${volverSearch(page.url)}`;
 	}
 
 	function receiverName(handover: HandoverListRow): string {
@@ -127,7 +133,7 @@
 			{/each}
 			<Card>
 				{#snippet head()}
-					<b>Total</b>
+					<b>Total del periodo ({totalLabel})</b>
 					<b class="card__amount">{formatPesos(data.totals.total)}</b>
 				{/snippet}
 				<p class="meta">
@@ -142,8 +148,7 @@
 			<thead>
 				<tr>
 					<th>Fecha</th>
-					<th>Entregó</th>
-					<th>Recibió</th>
+					<th>Entregó → Recibió</th>
 					<th class="num">Efectivo</th>
 					<th class="num">Depósitos</th>
 					<th class="num">Total</th>
@@ -153,8 +158,19 @@
 				{#each data.handovers as handover (handover.id)}
 					<tr class={[hasDetail(handover) && 'has-detail']}>
 						<td class="nowrap">{formatLongDay(handover.handoverDate)}</td>
-						<td>{handover.giver}</td>
-						<td>{receiverName(handover)}</td>
+						<td>
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() -->
+							<a class="person-link" href={personHref(handover.giverId)}>{handover.giver}</a>
+							→
+							{#if null === handover.receiverId}
+								{receiverName(handover)}
+							{:else}
+								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() -->
+								<a class="person-link" href={personHref(handover.receiverId)}>
+									{handover.receiver}
+								</a>
+							{/if}
+						</td>
 						<td class="num nowrap">{formatPesos(handover.amount)}</td>
 						<td class="num nowrap">{formatPesos(handover.depositsAmount)}</td>
 						<td class="num nowrap">
@@ -163,14 +179,14 @@
 					</tr>
 					{#if hasDetail(handover)}
 						<tr class="detail-row">
-							<td colspan="6"><span class="detail">{@render detail(handover)}</span></td>
+							<td colspan="5"><span class="detail">{@render detail(handover)}</span></td>
 						</tr>
 					{/if}
 				{/each}
 			</tbody>
 			<tfoot>
 				<tr>
-					<th colspan="3">Total</th>
+					<th colspan="2">Total del periodo ({totalLabel})</th>
 					<td class="num nowrap"><b>{formatPesos(data.totals.amount)}</b></td>
 					<td class="num nowrap"><b>{formatPesos(data.totals.depositsAmount)}</b></td>
 					<td class="num nowrap"><b>{formatPesos(data.totals.total)}</b></td>
@@ -264,6 +280,12 @@
 	.table .num {
 		font-variant-numeric: tabular-nums;
 		text-align: right;
+	}
+
+	.person-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
 	}
 
 	.nowrap {

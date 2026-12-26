@@ -83,8 +83,12 @@
 	{#each items as line (line.label)}
 		<li class="detail-list__row--plain">
 			<span>
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() -->
-				<a href={cashBookHref(line.concepts)}>{line.label}</a>
+				{#if 0 === line.amount}
+					{line.label}
+				{:else}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() -->
+					<a class="tap-link" href={cashBookHref(line.concepts)}>{line.label}</a>
+				{/if}
 				{#if line.meta}
 					<div class="meta desktop-only">{line.meta}</div>
 				{/if}
@@ -166,7 +170,7 @@
 					<li class="detail-list__row--plain">
 						<span>
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() -->
-							<a href={ordersHref}>Vendido</a>
+							<a class="tap-link" href={ordersHref}>Vendido</a>
 							<div class="meta">{soldSplit}</div>
 						</span>
 						<span>{formatPesos(report.sold.total)}</span>
@@ -276,6 +280,7 @@
 									<tr>
 										<td>
 											<a
+												class="tap-link"
 												href="{resolve('/(app)/pedidos/[id]', {
 													id: String(order.orderId)
 												})}{volverSearch(page.url)}"
@@ -301,6 +306,12 @@
 <style>
 	p {
 		margin: 0;
+	}
+
+	.tap-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
 	}
 
 	.desktop-only,
