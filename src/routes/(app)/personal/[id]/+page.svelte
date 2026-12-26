@@ -7,7 +7,7 @@
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
-	import { formatCivilDate } from '#lib/datetime.ts';
+	import { formatCivilDate, getWeekStart } from '#lib/datetime.ts';
 	import NoteThread from '../../NoteThread.svelte';
 	import DateForm from './DateForm.svelte';
 	import EmployeeForm from '../EmployeeForm.svelte';
@@ -19,6 +19,16 @@
 	const employee = $derived(data.employee);
 	const current = $derived(employee.employment.at(-1)!);
 	const periods = $derived(employee.employment.toReversed());
+	const hoursHref = $derived(
+		resolve('/(app)/horas/empleado/[empleado]/[semana]/[dia]', {
+			empleado: String(employee.id),
+			semana: getWeekStart(data.today),
+			dia: data.today
+		})
+	);
+	const payrollHref = $derived(
+		`${resolve('/(app)/nomina')}?${new URLSearchParams({ texto: employee.idNumber, desde: '', hasta: '' })}`
+	);
 
 	let endOpen = $state(false);
 	let rehireOpen = $state(false);
@@ -77,6 +87,12 @@
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}
+
+	<nav class="links" aria-label="Ver de {employee.fullName}">
+		<Button href={hoursHref} variant="outlined" size="sm">Horas</Button>
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve() plus its query -->
+		<Button href={payrollHref} variant="outlined" size="sm">Nómina</Button>
+	</nav>
 
 	<UnsavedChangesGuard form="save" />
 
@@ -156,6 +172,16 @@
 </Screen>
 
 <style>
+	.links {
+		display: flex;
+		gap: var(--space-5);
+		margin-bottom: var(--space-8);
+	}
+
+	.links :global(.btn) {
+		min-height: var(--tap-min);
+	}
+
 	p {
 		margin: 0;
 	}
