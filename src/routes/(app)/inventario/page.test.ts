@@ -5,7 +5,7 @@ import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
-import type { listCountSheet } from '#lib/server/services/inventory.ts';
+import type { CountSheetProduct, listCountSheet } from '#lib/server/services/inventory.ts';
 import { GET } from './[id]/+server';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
@@ -37,7 +37,9 @@ function eventFor(search: string, user: Actor | null, saved?: string) {
 	};
 }
 
-type Loaded = Awaited<ReturnType<typeof listCountSheet>>;
+type Loaded = Awaited<ReturnType<typeof listCountSheet>> & {
+	openProduct: CountSheetProduct | null;
+};
 
 function loaded(search: string, user: Actor | null): Promise<Loaded> {
 	return load(eventFor(search, user) as never) as Promise<Loaded>;
@@ -188,6 +190,58 @@ test('the filters are remembered: a saved search comes back as a redirect', asyn
 	).catch((caught: unknown) => caught);
 	expect(isRedirect(error)).toBe(true);
 	expect((error as { location: string }).location).toBe('/inventario?texto=silla&restaurado=');
+});
+
+test('?producto opens the review popup for a reviewer when the product has a pending count', async () => {
+	await fixture.count(chair, { quantity: 118, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf(`?producto=${chair}`, MANAGER);
+	expect(html).toContain('Revisar conteo');
+});
+
+test('?producto opens the Contar popup when the product has no pending count', async () => {
+	const html = await sheetOf(`?producto=${tablecloth}`, WAREHOUSE);
+	expect(html).toContain('Contar</');
+	expect(html).not.toContain('Revisar conteo');
+});
+
+test('?producto opens no popup when the user cannot review someone else’s pending count', async () => {
+	await fixture.count(chair, { quantity: 118, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf(`?producto=${chair}`, WAREHOUSE);
+	expect(html).not.toContain('Revisar conteo');
+	expect(html).not.toContain('Contar</');
+});
+
+test('?producto for a missing or inactive product renders the sheet with no popup', async () => {
+	await fixture.editProduct(glass, { active: 'off' });
+	for (const id of [String(glass), '9999', 'abc']) {
+		const html = await sheetOf(`?producto=${id}`, WAREHOUSE);
+		expect(html).toContain('Silla Tiffany dorada');
+		expect(html).not.toContain('Contar</');
+	}
+});
+
+test('?producto opens the popup even when the filters hide the product', async () => {
+	const html = await sheetOf(`?texto=mantel&producto=${chair}`, WAREHOUSE);
+	expect(html).toContain('Contar</');
+	expect(html).not.toContain('>Silla Tiffany dorada<');
+});
+
+test('producto is never saved in the filters cookie', async () => {
+	const set: string[] = [];
+	const event = eventFor(`?texto=silla&producto=${chair}`, WAREHOUSE);
+	const cookies = { ...event.cookies, set: (_name: string, value: string) => void set.push(value) };
+	await load({ ...event, cookies } as never);
+	expect(set).toEqual(['texto=silla']);
+});
+
+test('a plain ?producto with a saved filter redirects to the saved filters, keeping producto', async () => {
+	const error = await (
+		load(eventFor(`?producto=${chair}`, WAREHOUSE, 'texto=silla') as never) as Promise<Loaded>
+	).catch((caught: unknown) => caught);
+	expect(isRedirect(error)).toBe(true);
+	expect((error as { location: string }).location).toBe(
+		`/inventario?texto=silla&producto=${chair}&restaurado=`
+	);
 });
 
 function post(user: Actor | null, fields: Record<string, string>) {

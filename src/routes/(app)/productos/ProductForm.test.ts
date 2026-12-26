@@ -27,3 +27,8 @@ test('only a new product takes «Nota», its first nota', () => {
 	expect(created).toContain('La ve todo el equipo, nunca el cliente.');
 	expect(renderForm(product)).not.toContain('name="note"');
 });
+
+test('«Nuevo conteo para actualizar» opens that product on Conteos; a new product has no link', () => {
+	expect(renderForm(product)).toContain('href="/inventario?producto=7"');
+	expect(renderForm(null)).not.toContain('Nuevo conteo para actualizar');
+});

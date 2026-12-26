@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { SubmitFunction } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import { page } from '$app/state';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -30,14 +32,6 @@
 	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
 	const isEmpty = $derived(!isFiltered && 0 === products.length);
 
-	let selected = $state<CountSheetProduct | null>(null);
-	let isOpen = $state(false);
-	let isReviewing = $state(false);
-	let refused = $state<Refused>(null);
-	let flashed = $state<number | null>(null);
-	let loadFailed = $state(false);
-	let flashTimer: ReturnType<typeof setTimeout> | undefined;
-
 	function isReviewable(read: CountSheetProduct): boolean {
 		return null !== read.pending && null === read.allows.approve;
 	}
@@ -45,6 +39,30 @@
 	function canCount(read: CountSheetProduct): boolean {
 		return null === read.allows.count || null === read.allows.edit;
 	}
+
+	// The popup of ?producto opens once, from the first load; later reloads never reopen it.
+	/* svelte-ignore state_referenced_locally */
+	const arrival =
+		data.openProduct && (isReviewable(data.openProduct) || canCount(data.openProduct))
+			? data.openProduct
+			: null;
+	let selected = $state<CountSheetProduct | null>(arrival);
+	let isOpen = $state(null !== arrival);
+	let isReviewing = $state(null !== arrival && isReviewable(arrival));
+	let refused = $state<Refused>(null);
+	let flashed = $state<number | null>(null);
+	let loadFailed = $state(false);
+	let flashTimer: ReturnType<typeof setTimeout> | undefined;
+
+	onMount(() => {
+		if (page.url.searchParams.has('producto')) {
+			const kept = new SvelteURLSearchParams(page.url.search);
+			kept.delete('producto');
+			const search = 0 < kept.size ? `?${kept}` : '';
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolved; only the query is added
+			void goto(`${resolve('/(app)/inventario')}${search}`, { replaceState: true });
+		}
+	});
 
 	async function openCount(productId: number) {
 		loadFailed = false;
