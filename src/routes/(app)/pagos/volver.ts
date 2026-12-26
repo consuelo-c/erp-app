@@ -1,5 +1,6 @@
 import { resolve } from '$app/paths';
 import { getSafeVolver } from '#lib/navigation.ts';
+import type { CollectConcept } from '#lib/payment-offer.ts';
 import { holdsAnyRole, POLICIES, type Role } from '#lib/roles.ts';
 
 const CAJA_DETAIL = /^\/caja\/\d+$/;
@@ -61,4 +62,27 @@ export function getReceivableReturnHref(receivableId: number): string {
 
 export function getPayrollReturnHref(runId: number): string {
 	return resolve('/(app)/nomina/[id]', { id: String(runId) });
+}
+
+const COLLECT_SLUGS: Record<CollectConcept, string> = {
+	INSTALLMENT: 'saldo',
+	SECURITY_DEPOSIT: 'deposito'
+};
+
+export function collectConceptOf(slug: string | null): CollectConcept | null {
+	const found = Object.entries(COLLECT_SLUGS).find(([, each]) => each === slug);
+	return undefined === found ? null : (found[0] as CollectConcept);
+}
+
+export function getCollectNextHref(
+	orderId: number,
+	concept: CollectConcept,
+	volver: string
+): string {
+	const query = new URLSearchParams({
+		pedido: String(orderId),
+		cobrar: COLLECT_SLUGS[concept],
+		volver
+	});
+	return `${resolve('/(app)/pagos')}?${query}`;
 }

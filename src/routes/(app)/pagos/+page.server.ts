@@ -13,6 +13,7 @@ import {
 } from '#lib/server/services/cash.ts';
 import { getMovementCuadreCheck, listPeopleWithTab } from '#lib/server/services/cash-handovers.ts';
 import {
+	getNextCollectConcept,
 	getPaymentForm,
 	getPayrollPaymentForm,
 	getReceivablePaymentForm,
@@ -20,6 +21,8 @@ import {
 } from '#lib/server/services/payments.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import {
+	collectConceptOf,
+	getCollectNextHref,
 	getPayrollReturnHref,
 	getReceivableReturnHref,
 	getReturnHref,
@@ -53,6 +56,7 @@ async function loadReceivable(db: D1Database, cuenta: string, user: Actor) {
 		activeIncidents: [],
 		latestCuadre: form.latestCuadre,
 		today: form.today,
+		collectConcept: null,
 		volver: getReceivableReturnHref(form.receivable.id),
 		hasCashTab: hasCashTab(user.roles)
 	};
@@ -145,6 +149,7 @@ async function loadOrder(db: D1Database, url: URL, user: Actor) {
 		...form,
 		movementMode: null,
 		receivable: null,
+		collectConcept: collectConceptOf(url.searchParams.get('cobrar')),
 		volver,
 		hasCashTab: hasCashTab(user.roles)
 	};
@@ -225,15 +230,22 @@ export const actions: Actions = {
 			return saveLinked(event, locals.user, target);
 		}
 		const pedido = url.searchParams.get('pedido');
-		const values = { ...Object.fromEntries(await request.formData()), pedido };
-		const result = await recordPayment(getDb(), values, locals.user);
+		const posted = Object.fromEntries(await request.formData());
+		const values = { ...posted, pedido };
+		const db = getDb();
+		const result = await recordPayment(db, values, locals.user);
 		if (!result.ok) {
 			return fail(400, { message: result.message, errors: result.errors });
 		}
+		const orderId = Number(pedido);
 		const volver = getReturnHref(url.searchParams.get('volver'), {
-			orderId: Number(pedido),
+			orderId,
 			roles: locals.user.roles
 		});
-		redirect(303, withPayment(volver, result.id));
+		const next = await getNextCollectConcept(db, { pedido, saved: posted.mode }, locals.user);
+		redirect(
+			303,
+			null === next ? withPayment(volver, result.id) : getCollectNextHref(orderId, next, volver)
+		);
 	}
 };

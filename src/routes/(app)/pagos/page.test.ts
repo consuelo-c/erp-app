@@ -44,14 +44,17 @@ async function newOrder(status: OrderStatus = 'DELIVERED'): Promise<number> {
 	});
 }
 
-type Visit = { user: Actor; volver?: string | null };
+type Visit = { user: Actor; volver?: string | null; cobrar?: string | null };
 
 function eventOf(
 	id: number | string,
-	{ user, volver = null }: Visit,
+	{ user, volver = null, cobrar = null }: Visit,
 	body: Record<string, string> = {}
 ) {
 	const url = new URL(`http://localhost/pagos?pedido=${id}`);
+	if (null !== cobrar) {
+		url.searchParams.set('cobrar', cobrar);
+	}
 	if (null !== volver) {
 		url.searchParams.set('volver', volver);
 	}
@@ -62,8 +65,12 @@ function eventOf(
 	};
 }
 
-async function formOf(id: number, user: Actor = DRIVER): Promise<string> {
-	const data = await load(eventOf(id, { user }) as never);
+async function formOf(
+	id: number,
+	user: Actor = DRIVER,
+	cobrar: string | null = null
+): Promise<string> {
+	const data = await load(eventOf(id, { user, cobrar }) as never);
 	return withoutComments(render(Page, { props: { data, form: null } as never }).body);
 }
 
@@ -87,17 +94,22 @@ function inputOf(body: string, name: string): string {
 	return new RegExp(`<input[^>]*name="${name}"[^>]*>`).exec(body)?.[0] ?? '';
 }
 
-test('with Por cobrar pending the form opens on Cobrar, Saldo and Depósito prefilled with their total', async () => {
+test('with a saldo and a deposit pending the form opens on Cobrar, the Saldo chip picked and Valor filled', async () => {
 	const body = await formOf(await newOrder());
 	expect(body).toContain('Cobrar o devolver');
 	expect(body).toContain('¿Qué vas a registrar?');
 	expect(body).toMatch(/name="picked"[^>]*value="COLLECT"[^>]*checked/);
 	expect(body).not.toContain('Depósito de garantía');
-	expect(inputOf(body, 'mode')).toContain('value="COLLECT"');
-	expect(inputOf(body, 'saldo_amount')).toContain('value="1.173.600"');
-	expect(inputOf(body, 'deposit_amount')).toContain('value="200.000"');
-	expect(body).toContain('Cobrar $1.373.600');
-	expect(body).toContain('Guardar $1.373.600');
+	expect(body).toContain('¿Qué cobras?');
+	expect(body).toMatch(/name="collect"[^>]*value="INSTALLMENT"[^>]*checked/);
+	expect(body).toContain('Saldo $1.173.600');
+	expect(body).toContain('Depósito $200.000');
+	expect(inputOf(body, 'mode')).toContain('value="INSTALLMENT"');
+	expect(inputOf(body, 'amount')).toContain('value="1.173.600"');
+	expect(body).not.toContain('saldo_amount');
+	expect(body).not.toContain('deposit_amount');
+	expect(body).toContain('Queda por cobrar: depósito $200.000');
+	expect(body).toContain('Guardar $1.173.600');
 	expect(body).not.toContain('Se registra');
 	expect(body).toMatch(/name="payment_method"[^>]*value="CASH"[^>]*checked/);
 	expect(body).not.toContain('value="OTHER"');
@@ -106,13 +118,24 @@ test('with Por cobrar pending the form opens on Cobrar, Saldo and Depósito pref
 	expect(date).toContain(`max="${getTodaysDate()}"`);
 });
 
-test('with only the deposit pending Cobrar shows the Depósito row alone', async () => {
+test('reopened for the deposit, Cobrar picks the Depósito chip and fills Valor with it', async () => {
+	const body = await formOf(await newOrder(), DRIVER, 'deposito');
+	expect(body).toMatch(/name="collect"[^>]*value="SECURITY_DEPOSIT"[^>]*checked/);
+	expect(inputOf(body, 'mode')).toContain('value="SECURITY_DEPOSIT"');
+	expect(inputOf(body, 'amount')).toContain('value="200.000"');
+	expect(body).toContain('Queda por cobrar: saldo $1.173.600');
+	expect(body).toContain('Guardar $200.000');
+});
+
+test('with only the deposit pending Cobrar shows no chips, the Depósito picked and filled', async () => {
 	const id = await newOrder();
 	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '1.173.600' });
-	const body = await formOf(id);
+	const body = await formOf(id, DRIVER, 'saldo');
 	expect(body).toMatch(/name="picked"[^>]*value="COLLECT"[^>]*checked/);
-	expect(inputOf(body, 'saldo_amount')).toBe('');
-	expect(inputOf(body, 'deposit_amount')).toContain('value="200.000"');
+	expect(body).not.toContain('¿Qué cobras?');
+	expect(body).not.toContain('Queda por cobrar');
+	expect(inputOf(body, 'mode')).toContain('value="SECURITY_DEPOSIT"');
+	expect(inputOf(body, 'amount')).toContain('value="200.000"');
 	expect(body).toContain('Guardar $200.000');
 });
 
@@ -199,9 +222,9 @@ test('a billed order with its deposit pending opens on it, the cuenta linked for
 	const road = await formOf(id, DRIVER);
 	for (const body of [office, road]) {
 		expect(body).toContain('¿Qué vas a registrar?');
-		expect(inputOf(body, 'mode')).toContain('value="COLLECT"');
-		expect(inputOf(body, 'saldo_amount')).toBe('');
-		expect(inputOf(body, 'deposit_amount')).toContain('value="200.000"');
+		expect(body).not.toContain('¿Qué cobras?');
+		expect(inputOf(body, 'mode')).toContain('value="SECURITY_DEPOSIT"');
+		expect(inputOf(body, 'amount')).toContain('value="200.000"');
 	}
 	expect(office).toContain(`Cuenta de cobro Nº ${receivable} · Depósito recibido $0`);
 	expect(office).toContain(`/pagos?cuenta=${receivable}`);
@@ -228,73 +251,73 @@ test('a missing or unknown order is a 404, WAREHOUSE a 403', async () => {
 	expect(isHttpError(forbidden) && 403 === forbidden.status).toBe(true);
 });
 
-test('saving a Pago and then a Depósito writes one row each and returns to volver with the movement', async () => {
+function movementIdOf(id: number, concept: string): number {
+	const [row] = database
+		.prepare('select id from cash_movements where entity_id = ? and concept = ? order by id desc')
+		.all(id, concept);
+	return row.id as number;
+}
+
+test('saving the Saldo with the deposit pending reopens Cobrar on the Depósito, keeping volver', async () => {
 	const id = await newOrder();
-	const visit = { user: DRIVER, volver: `/despachos/${id}?q=Laura` };
+	const volver = `/despachos/${id}?q=Laura`;
+	const visit = { user: DRIVER, volver };
 	const pago = { mode: 'INSTALLMENT', amount: '$1.173.600', payment_method: 'TRANSFER' };
-	const location = await save(id, visit, pago);
-	const [first] = database
-		.prepare("select id from cash_movements where entity_id = ? and concept = 'INSTALLMENT'")
-		.all(id);
-	expect(location).toBe(`/despachos/${id}?q=Laura&pago=${first.id}`);
+	const reopened = new URLSearchParams({ pedido: String(id), cobrar: 'deposito', volver });
+	expect(await save(id, visit, pago)).toBe(`/pagos?${reopened}`);
+	const deposit = { mode: 'SECURITY_DEPOSIT', amount: '$200.000', payment_method: 'CASH' };
+	const location = await save(id, { ...visit, cobrar: 'deposito' }, deposit);
+	expect(location).toBe(`/despachos/${id}?q=Laura&pago=${movementIdOf(id, 'SECURITY_DEPOSIT')}`);
 	expect(
-		database.prepare('select concept, amount from cash_movements where entity_id = ?').all(id)
-	).toEqual([{ concept: 'INSTALLMENT', amount: 1_173_600 }]);
-	await save(id, visit, { mode: 'SECURITY_DEPOSIT', amount: '$200.000', payment_method: 'CASH' });
-	expect(
-		database.prepare('select concept, amount from cash_movements where entity_id = ?').all(id)
+		database
+			.prepare('select concept, amount, payment_method from cash_movements where entity_id = ?')
+			.all(id)
 	).toEqual([
-		{ concept: 'INSTALLMENT', amount: 1_173_600 },
-		{ concept: 'SECURITY_DEPOSIT', amount: 200_000 }
+		{ concept: 'INSTALLMENT', amount: 1_173_600, payment_method: 'TRANSFER' },
+		{ concept: 'SECURITY_DEPOSIT', amount: 200_000, payment_method: 'CASH' }
 	]);
 });
 
-test('saving a Cobrar writes a Pago and a Depósito and returns to volver with the Pago', async () => {
+test('saving the Depósito with part of the saldo still pending reopens Cobrar on the Saldo', async () => {
 	const id = await newOrder();
 	const visit = { user: DRIVER, volver: `/despachos/${id}` };
-	const location = await save(id, visit, {
-		mode: 'COLLECT',
-		saldo_amount: '$1.173.600',
-		deposit_amount: '$200.000'
+	await save(id, visit, { mode: 'INSTALLMENT', amount: '$1.000.000' });
+	const reopened = new URLSearchParams({
+		pedido: String(id),
+		cobrar: 'saldo',
+		volver: `/despachos/${id}`
 	});
-	const rows = database
-		.prepare('select id, concept, amount from cash_movements where entity_id = ? order by id')
-		.all(id);
-	expect(rows).toMatchObject([
-		{ concept: 'INSTALLMENT', amount: 1_173_600 },
-		{ concept: 'SECURITY_DEPOSIT', amount: 200_000 }
-	]);
-	expect(location).toBe(`/despachos/${id}?pago=${rows[0].id}`);
+	expect(await save(id, visit, { mode: 'SECURITY_DEPOSIT', amount: '$200.000' })).toBe(
+		`/pagos?${reopened}`
+	);
+	expect(await formOf(id, DRIVER, 'saldo')).toContain('Guardar $173.600');
 });
 
-test('saving a Cobrar with only the Depósito returns with the deposit’s id', async () => {
+test('saving the only concept pending goes back to volver with the movement', async () => {
 	const id = await newOrder();
+	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
 	const location = await save(
 		id,
 		{ user: DRIVER, volver: `/despachos/${id}` },
-		{
-			mode: 'COLLECT',
-			saldo_amount: '',
-			deposit_amount: '$200.000'
-		}
+		{ mode: 'INSTALLMENT', amount: '$500.000' }
 	);
-	const [row] = database.prepare('select id from cash_movements where entity_id = ?').all(id);
-	expect(location).toBe(`/despachos/${id}?pago=${row.id}`);
+	expect(location).toBe(`/despachos/${id}?pago=${movementIdOf(id, 'INSTALLMENT')}`);
 });
 
 test('a refused Cobrar comes back as the form’s own messages, writing nothing', async () => {
 	const id = await newOrder();
-	const visit = { user: DRIVER };
 	const refusals = [
-		[{ saldo_amount: '', deposit_amount: '' }, 'Escribe al menos un valor mayor que cero'],
-		[{ saldo_amount: '$1.173.601', deposit_amount: '$200.000' }, 'Revisa los campos']
+		[{ mode: 'INSTALLMENT', amount: '' }, 'Escribe un valor mayor que cero'],
+		[{ mode: 'INSTALLMENT', amount: '$1.173.601' }, 'Supera el saldo del pedido ($1.173.600).'],
+		[{ mode: 'SECURITY_DEPOSIT', amount: '$200.001' }, 'Supera el depósito pendiente ($200.000).']
 	] as const;
-	for (const [fields] of refusals) {
-		const result = (await save(id, visit, { mode: 'COLLECT', ...fields })) as {
+	for (const [fields, message] of refusals) {
+		const result = (await save(id, { user: DRIVER }, fields)) as {
 			status: number;
-			data: { message: string };
+			data: { errors: Record<string, string> };
 		};
 		expect(result.status).toBe(400);
+		expect(result.data.errors.amount).toBe(message);
 	}
 	expect(database.prepare('select * from cash_movements where entity_id = ?').all(id)).toEqual([]);
 });

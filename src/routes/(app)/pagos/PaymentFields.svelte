@@ -6,7 +6,7 @@
 	import Input from '#lib/components/Input.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import type { LatestCuadre } from '#lib/latest-cuadre.ts';
-	import { formatBalance, formatInteger, formatPesos } from '#lib/format.ts';
+	import { formatInteger, formatPesos } from '#lib/format.ts';
 	import {
 		CASH_CONCEPT_LABELS,
 		FEE_SOURCE_LABELS,
@@ -21,7 +21,7 @@
 		type FeeSource,
 		type OrderPaymentConcept
 	} from '#lib/orders.ts';
-	import { COLLECT_MODE, overRow, type ModeOffer } from '#lib/payment-offer.ts';
+	import type { ModeOffer } from '#lib/payment-offer.ts';
 	import { parsePesos } from '#lib/payroll.ts';
 	import type { PaymentMethod } from '#lib/server/services/cash.ts';
 	import type { ActiveIncident } from '#lib/server/services/incidents.ts';
@@ -29,13 +29,10 @@
 	import type { PaymentOptions } from '#lib/server/services/payments.ts';
 	import LatestCuadreNotice from '../LatestCuadreNotice.svelte';
 
-	type Collect = { saldo: ModeOffer | null; deposit: ModeOffer | null };
-
 	type Props = {
 		mode: ModeOffer;
-		collect?: Collect | null;
-		typedSaldo?: string;
-		typedDeposit?: string;
+		typed?: string;
+		remaining?: string | null;
 		money: MoneyStatement | null;
 		isAmountLocked?: boolean;
 		clientName: string;
@@ -50,9 +47,8 @@
 
 	let {
 		mode,
-		collect = null,
-		typedSaldo = $bindable(''),
-		typedDeposit = $bindable(''),
+		typed = $bindable(),
+		remaining = null,
 		money,
 		isAmountLocked = false,
 		clientName,
@@ -77,8 +73,9 @@
 	} as const;
 
 	/* svelte-ignore state_referenced_locally */
-	let concept = $state<OrderPaymentConcept>(
-		'OTHER' === mode.mode ? (mode.concepts?.[0] ?? 'INSTALLMENT') : MODE_CONCEPT[mode.mode]
+	let chosenConcept = $state<OrderPaymentConcept>(mode.concepts?.[0] ?? 'INSTALLMENT');
+	const concept = $derived<OrderPaymentConcept>(
+		'OTHER' === mode.mode ? chosenConcept : MODE_CONCEPT[mode.mode]
 	);
 	/* svelte-ignore state_referenced_locally */
 	let method = $state<PaymentMethod>(mode.methods[0]);
@@ -88,7 +85,9 @@
 	/* svelte-ignore state_referenced_locally */
 	let trip = $state(options.carriers[0]?.trip ?? '');
 	/* svelte-ignore state_referenced_locally */
-	let typed = $state(initialAmount(mode, concept));
+	if (undefined === typed) {
+		typed = initialAmount(mode, concept);
+	}
 	/* svelte-ignore state_referenced_locally */
 	let lastConcept: OrderPaymentConcept = concept;
 
@@ -116,7 +115,7 @@
 		`${1 < activeIncidents.length ? 'Novedades activas' : 'Novedad activa'}: ${activeIncidents.map(describeIncident).join('; ')}.`
 	);
 
-	const amount = $derived(parsePesos(typed));
+	const amount = $derived(parsePesos(typed ?? ''));
 	const isOther = $derived('OTHER' === mode.mode);
 	const isCharge = $derived('CHARGE_INCIDENT' === mode.mode);
 	const isFee = $derived(isOther && 'CANCELLATION_FEE' === concept);
@@ -129,12 +128,6 @@
 	const savedAccount = $derived(
 		isCarrier ? (carrier?.bankAccount ?? null) : options.clientBankAccount
 	);
-
-	const saldoAmount = $derived(parsePesos(typedSaldo));
-	const depositAmount = $derived(parsePesos(typedDeposit));
-	const saldoOver = $derived(overRow(collect?.saldo, saldoAmount));
-	const depositOver = $derived(overRow(collect?.deposit, depositAmount));
-	const total = $derived(saldoAmount + depositAmount);
 
 	const hardLimitMessage = $derived(
 		null !== mode.limit && amount > mode.limit ? mode.limitMessage : null
@@ -164,13 +157,11 @@
 	const overSource = $derived(null !== source && amount > source.cap ? source.message : null);
 
 	$effect(() => {
-		isBlocked =
-			null !== (null === collect ? hardLimitMessage : (saldoOver ?? depositOver)) ||
-			null !== overSource;
+		isBlocked = null !== hardLimitMessage || null !== overSource;
 	});
 </script>
 
-<input type="hidden" name="mode" value={null === collect ? mode.mode : COLLECT_MODE} />
+<input type="hidden" name="mode" value={mode.mode} />
 
 <div class="form-stack">
 	{#if isOther}
@@ -182,7 +173,7 @@
 					value={option}
 					label={CASH_CONCEPT_LABELS[option]}
 					checked={option === concept}
-					onchange={() => (concept = option)}
+					onchange={() => (chosenConcept = option)}
 				/>
 			{/each}
 		</Choice>
@@ -309,53 +300,24 @@
 		{/key}
 	{/if}
 
-	{#if null !== collect}
-		{#if null !== collect.saldo}
-			<Field label="Saldo" id="saldo_amount" error={saldoOver ?? errorOf('saldo_amount')}>
-				<Input
-					id="saldo_amount"
-					name="saldo_amount"
-					inputmode="numeric"
-					placeholder="$0"
-					aria-invalid={null !== saldoOver || undefined !== errorOf('saldo_amount')}
-					bind:value={typedSaldo}
-				/>
-			</Field>
-		{/if}
-		{#if null !== collect.deposit}
-			<Field label="Depósito" id="deposit_amount" error={depositOver ?? errorOf('deposit_amount')}>
-				<Input
-					id="deposit_amount"
-					name="deposit_amount"
-					inputmode="numeric"
-					placeholder="$0"
-					aria-invalid={null !== depositOver || undefined !== errorOf('deposit_amount')}
-					bind:value={typedDeposit}
-				/>
-			</Field>
-		{/if}
-		<p class="meta">Cobrar {formatBalance(total)}</p>
-	{/if}
 	<div class="field-row">
-		{#if null === collect}
-			<Field
-				label="Valor"
+		<Field
+			label="Valor"
+			id="amount"
+			error={hardLimitMessage ?? errorOf('amount')}
+			hint={isAmountLocked ? 'La cuenta de cobro se paga completa.' : undefined}
+		>
+			<Input
 				id="amount"
-				error={hardLimitMessage ?? errorOf('amount')}
-				hint={isAmountLocked ? 'La cuenta de cobro se paga completa.' : undefined}
-			>
-				<Input
-					id="amount"
-					name="amount"
-					inputmode="numeric"
-					placeholder="$0"
-					required
-					readonly={isAmountLocked}
-					aria-invalid={null !== hardLimitMessage || undefined !== errorOf('amount')}
-					bind:value={typed}
-				/>
-			</Field>
-		{/if}
+				name="amount"
+				inputmode="numeric"
+				placeholder="$0"
+				required
+				readonly={isAmountLocked}
+				aria-invalid={null !== hardLimitMessage || undefined !== errorOf('amount')}
+				bind:value={typed}
+			/>
+		</Field>
 		<Field label="Fecha" id="movement_date" error={errorOf('movement_date')}>
 			<Input
 				id="movement_date"
@@ -368,6 +330,9 @@
 			/>
 		</Field>
 	</div>
+	{#if null !== remaining}
+		<p class="meta">{remaining}</p>
+	{/if}
 	{#if showsMethod && 'CASH' === method}
 		<LatestCuadreNotice line={latestCuadre} date={movementDate} />
 	{/if}
