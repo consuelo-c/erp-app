@@ -211,7 +211,7 @@
 					</li>
 				</ul>
 				<div class="sold__action">
-					<Button variant="secondary" size="sm" inline href={ordersHref}>Ver pedidos</Button>
+					<Button variant="secondary" size="md" inline href={ordersHref}>Ver pedidos</Button>
 				</div>
 			</Card>
 			<div class="losses">
@@ -306,12 +306,6 @@
 <style>
 	p {
 		margin: 0;
-	}
-
-	.tap-link {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
 	}
 
 	.desktop-only,

@@ -16,7 +16,7 @@
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
 	import { formatBalance, formatSignedPesos } from '#lib/format.ts';
-	import { cuadreDifference } from '#lib/cuadre-difference.ts';
+	import { cuadreDifference, hasDifference } from '#lib/cuadre-difference.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -41,7 +41,7 @@
 	});
 
 	const confirmFirst: SubmitFunction = ({ cancel }) => {
-		if (!isConfirmed && ('short' === difference.state || 'over' === difference.state)) {
+		if (!isConfirmed && hasDifference(difference)) {
 			cancel();
 			isConfirming = true;
 		}

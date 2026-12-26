@@ -1,7 +1,12 @@
 const grouped = new Intl.NumberFormat('es-CO', { useGrouping: 'always', maximumFractionDigits: 0 });
 
+function toWholePesos(pesos: number): number {
+	const rounded = Math.round(pesos);
+	return 0 === rounded ? 0 : rounded;
+}
+
 export function formatPesos(pesos: number): string {
-	return `$${grouped.format(Math.round(pesos) + 0)}`;
+	return `$${grouped.format(toWholePesos(pesos))}`;
 }
 
 export function formatPesosInput(typed: string): string {
@@ -148,4 +153,16 @@ export function matchesEveryWord(text: string, query: string): boolean {
 		.split(/\s+/)
 		.filter(Boolean)
 		.every((word) => folded.includes(word));
+}
+
+export function formatPesosInputAt(typed: string, caret: number): { text: string; caret: number } {
+	const digitsBefore = typed.slice(0, caret).replace(/\D/g, '').length;
+	const text = formatPesosInput(typed);
+	let seen = 0;
+	let position = 0;
+	while (position < text.length && seen < digitsBefore) {
+		seen += /\d/.test(text[position]) ? 1 : 0;
+		position += 1;
+	}
+	return { text, caret: position };
 }

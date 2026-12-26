@@ -160,13 +160,13 @@
 						<td class="nowrap">{formatLongDay(handover.handoverDate)}</td>
 						<td>
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() -->
-							<a class="person-link" href={personHref(handover.giverId)}>{handover.giver}</a>
+							<a class="tap-link" href={personHref(handover.giverId)}>{handover.giver}</a>
 							→
 							{#if null === handover.receiverId}
 								{receiverName(handover)}
 							{:else}
 								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() -->
-								<a class="person-link" href={personHref(handover.receiverId)}>
+								<a class="tap-link" href={personHref(handover.receiverId)}>
 									{handover.receiver}
 								</a>
 							{/if}
@@ -280,12 +280,6 @@
 	.table .num {
 		font-variant-numeric: tabular-nums;
 		text-align: right;
-	}
-
-	.person-link {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
 	}
 
 	.nowrap {

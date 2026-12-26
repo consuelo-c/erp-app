@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getTodaysDate } from '#lib/datetime.ts';
-import { accountingMessage } from '#lib/receivable-freeze.ts';
+import { accountingSince } from '#lib/receivable-freeze.ts';
 import { fold, formatPesos } from '#lib/format.ts';
 import { parsePesos } from '#lib/payroll.ts';
 import { POLICIES } from '#lib/roles.ts';
@@ -531,7 +531,7 @@ export async function getReceivableDetail(
 	const { lastOpenDay, isInAccounting } = await readFreeze(db, row.service_date);
 	const allows = {
 		payment: settlementRefusal(shares),
-		edit: isInAccounting ? accountingMessage(row.id) : null
+		edit: isInAccounting ? accountingSince(lastOpenDay) : null
 	};
 	return { ...toDetail(row), issueDate: row.issue_date, orders, payments, lastOpenDay, allows };
 }
@@ -833,24 +833,48 @@ function pickerSearch(text: string | undefined): Clause | null {
 	};
 }
 
+type PickerRow = {
+	id: number;
+	client_name: string;
+	event_date: string;
+	order_total: number;
+	balance: number;
+};
+
+function toPickerOrder(row: PickerRow): PickerOrder {
+	return {
+		id: row.id,
+		clientName: row.client_name,
+		eventDate: row.event_date,
+		orderTotal: row.order_total,
+		balance: row.balance
+	};
+}
+
 export async function listBillableOrders(
 	db: D1Database,
 	input: unknown,
 	actor: Actor | null
 ): Promise<PickerPage> {
 	requireRole(actor, POLICIES.receivables);
-	const { text } = pickerSchema.parse(input ?? {});
-	const search = pickerSearch(text);
+	const parsed = pickerSchema.safeParse(input ?? {});
+	if (!parsed.success) {
+		return { orders: [], hasMore: false };
+	}
+	const search = pickerSearch(parsed.data.text);
 	const { results } = await db
 		.prepare(
-			`select orders.id, contacts.full_name as clientName, orders.event_date as eventDate,
-			orders.order_total as orderTotal, ${BALANCE_DUE_SQL} as balance
+			`select orders.id, contacts.full_name as client_name, orders.event_date,
+			orders.order_total, ${BALANCE_DUE_SQL} as balance
 			from (select * from orders where ${BILLABLE_ORDER_SQL}) as orders
 			join contacts on contacts.id = orders.client_id
 			where ${search?.sql ?? '1'}
 			order by orders.event_date desc, orders.id desc limit ?`
 		)
 		.bind(...(search?.params ?? []), PICKER_SIZE + 1)
-		.all<PickerOrder>();
-	return { orders: results.slice(0, PICKER_SIZE), hasMore: PICKER_SIZE < results.length };
+		.all<PickerRow>();
+	return {
+		orders: results.slice(0, PICKER_SIZE).map(toPickerOrder),
+		hasMore: PICKER_SIZE < results.length
+	};
 }

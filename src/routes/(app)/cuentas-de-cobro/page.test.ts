@@ -122,7 +122,7 @@ test('a phone row has the client on the left and «Saldo $X» on the right, in o
 	const html = listOf({ page: 1 });
 	const [phone] = html.split('<table');
 	expect(phone).toMatch(
-		/<a class="row__link[^"]*" href="\/cuentas-de-cobro\/1250">[\s\S]*?<b>Postobón S\.A\.<\/b>[\s\S]*?Saldo \$480\.000/
+		/<a class="phone-row[^"]*" href="\/cuentas-de-cobro\/1250">[\s\S]*?<b>Postobón S\.A\.<\/b>[\s\S]*?Saldo \$480\.000/
 	);
 });
 

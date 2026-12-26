@@ -194,3 +194,10 @@ test('posting without a direction is refused on that field and writes nothing', 
 	});
 	expect(await getMovement(db, 1, MANAGER)).toBeNull();
 });
+
+test('before a direction is picked, the Salida-only fields stay hidden', async () => {
+	const body = await tabOf();
+	expect(body).not.toContain('name="concept"');
+	expect(body).not.toContain('name="paid_by_employee_id"');
+	expect(body).not.toContain('Cuenta de destino');
+});

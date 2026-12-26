@@ -10,7 +10,6 @@
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import { formatLongDay } from '#lib/datetime.ts';
 	import { formatIdNumber, formatPesos } from '#lib/format.ts';
-	import { accountingSince } from '#lib/receivable-freeze.ts';
 	import PaymentNotice from '../../PaymentNotice.svelte';
 	import PaymentList from '../../PaymentList.svelte';
 	import ReachLines from '../../ReachLines.svelte';
@@ -24,7 +23,6 @@
 	const isPaid = $derived(receivable.isVoid || receivable.balance <= 0);
 	const hasCredit = $derived(!receivable.isVoid && receivable.balance < 0);
 
-	const since = $derived(accountingSince(receivable.lastOpenDay));
 	const isRedirected = $derived('contabilidad' === page.url.searchParams.get('aviso'));
 
 	const menuActions: (MenuAction | false)[] = $derived([
@@ -42,7 +40,7 @@
 				group: 'edit',
 				href: carryVolver(resolve('/(app)/cuentas-de-cobro/[id]/editar', { id }), page.url)
 			},
-			null === receivable.allows.edit ? null : since
+			receivable.allows.edit
 		),
 		allowedAction(
 			{
@@ -89,7 +87,7 @@
 	{/snippet}
 
 	{#if isRedirected && null !== receivable.allows.edit}
-		<div class="lead-notice"><Notice tone="info">{since}</Notice></div>
+		<div class="lead-notice"><Notice tone="info">{receivable.allows.edit}</Notice></div>
 	{/if}
 
 	{#if recordedTotal}
@@ -124,7 +122,7 @@
 				{#if null === receivable.allows.edit}
 					Se puede cambiar hasta el {formatLongDay(receivable.lastOpenDay)}
 				{:else}
-					{since}: ya no se puede editar
+					{receivable.allows.edit}: ya no se puede editar
 				{/if}
 			</span>
 		</li>
@@ -215,12 +213,6 @@
 
 	.balance {
 		font-size: var(--text-xl);
-	}
-
-	.tap-link {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
 	}
 
 	.settled {

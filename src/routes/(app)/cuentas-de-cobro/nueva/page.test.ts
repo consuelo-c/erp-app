@@ -198,7 +198,7 @@ test('the form opens «Desde el pedido» linking back to the picker', async () =
 	const body = (await issueForm(orderId)).body.replace(/\s+/g, ' ');
 	expect(body).toMatch(
 		new RegExp(
-			`Desde el pedido #${orderId} · <a href="/cuentas-de-cobro/nueva">Elegir otro pedido</a>`
+			`Desde el pedido #${orderId} · <a class="tap-link" href="/cuentas-de-cobro/nueva">Elegir otro pedido</a>`
 		)
 	);
 });

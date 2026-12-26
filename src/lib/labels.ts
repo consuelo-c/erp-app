@@ -293,13 +293,31 @@ export const EVENT_ACTION_LABELS: Record<EventAction, string> = {
 	LOGOUT: 'Salida'
 };
 
-export const EVENT_VALUE_LABELS: Record<string, string> = {
-	...ROLE_LABELS,
-	...ORDER_STATUS_LABELS,
-	...QUOTE_STATE_LABELS,
-	...CASH_CONCEPT_LABELS,
-	...PAYMENT_METHOD_LABELS,
-	...INCIDENT_OUTCOME_LABELS,
-	...INCIDENT_STATUS_LABELS,
-	...PRODUCT_COUNT_STATUS_LABELS
+const EVENT_VALUE_LABELS_BY_COLUMN: Record<string, Record<string, string>> = {
+	roles: ROLE_LABELS,
+	state: QUOTE_STATE_LABELS,
+	concept: CASH_CONCEPT_LABELS,
+	payment_method: PAYMENT_METHOD_LABELS,
+	outcome: INCIDENT_OUTCOME_LABELS
 };
+
+const EVENT_STATUS_LABELS_BY_ENTITY: Partial<Record<EventEntityType, Record<string, string>>> = {
+	ORDER: ORDER_STATUS_LABELS,
+	INCIDENT: INCIDENT_STATUS_LABELS,
+	PRODUCT_COUNT: PRODUCT_COUNT_STATUS_LABELS
+};
+
+export function eventValueLabel(
+	entityType: string,
+	column: string,
+	value: string | number | null
+): string {
+	if (null === value) {
+		return '—';
+	}
+	const labels =
+		'status' === column
+			? EVENT_STATUS_LABELS_BY_ENTITY[entityType as EventEntityType]
+			: EVENT_VALUE_LABELS_BY_COLUMN[column];
+	return labels?.[value] ?? String(value);
+}

@@ -38,20 +38,20 @@
 
 	<div class="page">
 		{#if 0 < people.length}
-			<ul class="rows">
+			<ul class="phone-rows">
 				{#each people as person (person.employeeId)}
-					<li class="row">
+					<li>
 						<a
-							class="row__link"
+							class="phone-row"
 							href={resolve('/(app)/efectivo/[persona]', { persona: String(person.employeeId) })}
 						>
-							<span class="row__main">
+							<span class="phone-row__main">
 								<b>{person.name}</b>
 								<span class="meta">
 									Última entrega: {lastHandoverText(person.lastHandoverDate)}
 								</span>
 							</span>
-							<span class="row__amount">Tiene <b>{formatBalance(person.balance)}</b></span>
+							<span class="phone-row__amount">Tiene <b>{formatBalance(person.balance)}</b></span>
 						</a>
 						{#if null === allows.count}
 							<a
@@ -92,44 +92,6 @@
 	.none {
 		padding: var(--space-14) 0 var(--space-12);
 		text-align: center;
-	}
-
-	.rows {
-		padding: 0;
-		margin: 0;
-		list-style: none;
-	}
-
-	.row {
-		display: flex;
-		gap: var(--space-4);
-		align-items: center;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.row__link {
-		display: flex;
-		flex: 1;
-		gap: var(--space-4);
-		align-items: center;
-		justify-content: space-between;
-		min-width: 0;
-		min-height: 44px;
-		padding: var(--space-4) 0;
-		font-variant-numeric: tabular-nums;
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.row__main {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-		min-width: 0;
-	}
-
-	.row__amount {
-		white-space: nowrap;
 	}
 
 	.row__count {

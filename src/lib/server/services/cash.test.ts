@@ -183,7 +183,6 @@ test("by default the book shows this month's movements, newest first, with link 
 		recordedAt: expect.any(Number),
 		receiptNumber: 2,
 		hasNotes: false,
-		recordedByName: 'manager',
 		reversesReceipt: null,
 		isReversed: false
 	});
@@ -626,7 +625,7 @@ test('a book row says who recorded it: the contact name, «Sistema», or the use
 	await recordMovement(db, typedExpense, { ...MANAGER, kind: 'system', username: 'system' });
 	await recordMovement(db, typedExpense, MANAGER);
 	const rows = (await getCashBook(db, {}, MANAGER)).entries;
-	expect(rows.map((row) => row.recordedByName)).toEqual([
+	expect(rows.map((row) => row.recordedBy)).toEqual([
 		'manager',
 		'Sistema',
 		'Gloria Patricia Arango'

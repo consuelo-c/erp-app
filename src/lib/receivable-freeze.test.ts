@@ -1,5 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { getLastOpenDay, isInAccounting, previewAccounting } from './receivable-freeze';
+import {
+	accountingSince,
+	getLastOpenDay,
+	isInAccounting,
+	previewAccounting
+} from './receivable-freeze';
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -55,4 +60,8 @@ test('ticking a later event moves the preview into the next month', () => {
 
 test('no ticked pedido, no preview', () => {
 	expect(previewAccounting([], 10)).toBeNull();
+});
+
+test('the accounting date reads «desde el 11 nov», the day after the last open day', () => {
+	expect(accountingSince('2026-11-10')).toBe('En contabilidad desde el 11 nov');
 });

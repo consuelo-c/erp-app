@@ -1,5 +1,17 @@
 import { expect, test } from 'vitest';
-import { cuadreDifference } from './cuadre-difference';
+import { cuadreDifference, hasDifference } from './cuadre-difference';
+
+test('text with no digits is no count, so no difference', () => {
+	expect(cuadreDifference('abc', 100_000, 'Carlos').state).toBe('none');
+	expect(cuadreDifference('$', 100_000, 'Carlos').state).toBe('none');
+});
+
+test('only a short or an over count has a difference to book', () => {
+	expect(hasDifference(cuadreDifference('95.000', 100_000, 'Carlos'))).toBe(true);
+	expect(hasDifference(cuadreDifference('120.000', 100_000, 'Carlos'))).toBe(true);
+	expect(hasDifference(cuadreDifference('100.000', 100_000, 'Carlos'))).toBe(false);
+	expect(hasDifference(cuadreDifference('', 100_000, 'Carlos'))).toBe(false);
+});
 
 test('an empty count has no difference to show', () => {
 	expect(cuadreDifference('', 100_000, 'Carlos')).toEqual({

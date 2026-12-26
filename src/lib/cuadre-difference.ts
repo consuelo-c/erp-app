@@ -7,8 +7,12 @@ export type CuadreDifference = {
 	sentence: string;
 };
 
+export function hasDifference({ state }: CuadreDifference): boolean {
+	return 'short' === state || 'over' === state;
+}
+
 export function cuadreDifference(counted: string, balance: number, name: string): CuadreDifference {
-	if ('' === counted.trim()) {
+	if (!/\d/.test(counted)) {
 		return { state: 'none', amount: 0, sentence: '' };
 	}
 	const amount = parsePesos(counted) - balance;

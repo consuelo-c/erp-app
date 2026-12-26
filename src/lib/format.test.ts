@@ -4,6 +4,7 @@ import {
 	formatIdNumber,
 	formatPesos,
 	formatPesosInput,
+	formatPesosInputAt,
 	formatPesosInWords,
 	formatReceiptNumber,
 	formatSignedPesos,
@@ -68,4 +69,10 @@ test.each([
 	['0012', '$12']
 ])('typing «%s» in a pesos input reads «%s»', (typed, shown) => {
 	expect(formatPesosInput(typed)).toBe(shown);
+});
+
+test('formatting a typed amount keeps the caret after the same digit', () => {
+	expect(formatPesosInputAt('$1.2345', 4)).toEqual({ text: '$12.345', caret: 3 });
+	expect(formatPesosInputAt('$1.2345', 7)).toEqual({ text: '$12.345', caret: 7 });
+	expect(formatPesosInputAt('', 0)).toEqual({ text: '', caret: 0 });
 });

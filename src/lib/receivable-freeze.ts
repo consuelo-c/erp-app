@@ -1,4 +1,4 @@
-import { addDays, formatLongDay, getTodaysDate } from './datetime';
+import { addDays, formatDayAndMonth, getTodaysDate } from './datetime';
 
 export function getLastOpenDay(serviceDate: string, freezeDay: number): string {
 	const firstOfServiceMonth = `${serviceDate.slice(0, 7)}-01`;
@@ -15,7 +15,7 @@ export function accountingMessage(receivableId: number): string {
 }
 
 export function accountingSince(lastOpenDay: string): string {
-	return `En contabilidad desde el ${formatLongDay(addDays(lastOpenDay, 1))}`;
+	return `En contabilidad desde el ${formatDayAndMonth(addDays(lastOpenDay, 1))}`;
 }
 
 export function accountantWarning(receivableId: number): string {

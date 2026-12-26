@@ -10,7 +10,7 @@
 	import Input from '#lib/components/Input.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
-	import { formatCivilDate, formatShortDay } from '#lib/datetime.ts';
+	import { formatCivilDate, formatDayAndMonth, formatShortDay } from '#lib/datetime.ts';
 	import {
 		createFormErrors,
 		provideFormErrors,
@@ -18,6 +18,7 @@
 	} from '#lib/form-errors.svelte.ts';
 	import { formatIdNumber, formatPesos } from '#lib/format.ts';
 	import { previewAccounting } from '#lib/receivable-freeze.ts';
+	import { isPaidOrder, selectedOrderIds, selectionMoney } from '#lib/receivable-selection.ts';
 	import type { ReceivableForm } from '#lib/server/services/receivables.ts';
 	import { singleReach } from '#lib/whatsapp.ts';
 
@@ -37,18 +38,11 @@
 	const errors = createFormErrors(() => failure);
 	provideFormErrors(errors);
 
-	let checkedIds = $derived(receivable.checkedOrderIds);
-	const total = $derived(
-		receivable.orders
-			.filter((order) => checkedIds.includes(order.id) && !order.isCancelled)
-			.reduce((sum, order) => sum + order.orderTotal, 0)
+	let tickedIds = $derived(
+		receivable.checkedOrderIds.filter((id) => id !== receivable.originOrderId)
 	);
-
-	const balance = $derived(
-		receivable.orders
-			.filter((order) => checkedIds.includes(order.id) && !order.isCancelled)
-			.reduce((sum, order) => sum + order.balance, 0)
-	);
+	const checkedIds = $derived(selectedOrderIds(tickedIds, receivable.originOrderId));
+	const money = $derived(selectionMoney(receivable.orders, checkedIds));
 	const preview = $derived(
 		previewAccounting(
 			receivable.orders
@@ -125,7 +119,7 @@
 										type="checkbox"
 										name="orders"
 										value={order.id}
-										bind:group={checkedIds}
+										bind:group={tickedIds}
 										disabled={isLastChecked}
 									/>
 									{#if isLastChecked}
@@ -137,7 +131,7 @@
 										<b>Pedido #{order.id}</b>
 										{#if isOrigin}<span class="meta">pedido de origen</span>{/if}
 										{#if order.isCancelled}<Badge tone="cancelled">Cancelado</Badge>{/if}
-										{#if 0 >= order.balance}<Badge tone="success">Pagado</Badge>{/if}
+										{#if isPaidOrder(order)}<Badge tone="success">Pagado</Badge>{/if}
 									</span>
 									<span class="meta">Evento {formatShortDay(order.eventDate)}</span>
 								</span>
@@ -167,16 +161,18 @@
 			</Field>
 
 			<ul class="detail-list">
-				<li class="detail-list__row--plain"><span>Total</span><span>{formatPesos(total)}</span></li>
+				<li class="detail-list__row--plain">
+					<span>Total</span><span>{formatPesos(money.total)}</span>
+				</li>
 				<li class="detail-list__row--strong">
-					<span>Saldo</span><span>{formatPesos(balance)}</span>
+					<span>Saldo</span><span>{formatPesos(money.balance)}</span>
 				</li>
 			</ul>
 
 			{#if preview}
 				<p class="meta preview">
 					Fecha del servicio {formatCivilDate(preview.serviceDate)} (el último evento) · En contabilidad
-					desde el {formatShortDay(preview.accountingFrom)}: después ya no se puede editar
+					desde el {formatDayAndMonth(preview.accountingFrom)}: después ya no se puede editar
 				</p>
 			{/if}
 

@@ -8,6 +8,7 @@
 	import SearchInput from '#lib/components/SearchInput.svelte';
 	import { formatShortDay } from '#lib/datetime.ts';
 	import { formatPesos } from '#lib/format.ts';
+	import { isPaidOrder } from '#lib/receivable-selection.ts';
 	import ReceivableForm from '../ReceivableForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -36,7 +37,7 @@
 	{#if data.receivable}
 		<p class="meta lead">
 			Desde el pedido #{startingOrderId} ·
-			<a href={resolve('/(app)/cuentas-de-cobro/nueva')}>Elegir otro pedido</a>
+			<a class="tap-link" href={resolve('/(app)/cuentas-de-cobro/nueva')}> Elegir otro pedido </a>
 		</p>
 		<ReceivableForm
 			receivable={data.receivable}
@@ -59,23 +60,23 @@
 			{#if 0 === data.picker.orders.length}
 				<p class="meta none">Ningún pedido coincide.</p>
 			{:else}
-				<ul class="rows">
+				<ul class="phone-rows">
 					{#each data.picker.orders as order (order.id)}
-						<li class="row">
+						<li>
 							<a
-								class="row__link"
+								class="phone-row"
 								href="{resolve('/(app)/cuentas-de-cobro/nueva')}?{new URLSearchParams({
 									pedido: String(order.id)
 								})}"
 							>
-								<span class="row__main">
+								<span class="phone-row__main">
 									<b>Pedido #{order.id} · {order.clientName}</b>
 									<span class="meta">
 										Evento {formatShortDay(order.eventDate)} · Total {formatPesos(order.orderTotal)}
 									</span>
 								</span>
-								<span class="row__amount">
-									{#if 0 >= order.balance}
+								<span class="phone-row__amount">
+									{#if isPaidOrder(order)}
 										<Badge tone="success">Pagado</Badge>
 									{:else}
 										Saldo <b>{formatPesos(order.balance)}</b>
@@ -128,39 +129,5 @@
 
 	.more {
 		padding: var(--space-4) 0;
-	}
-
-	.rows {
-		padding: 0;
-		margin: var(--space-4) 0 0;
-		list-style: none;
-	}
-
-	.row {
-		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.row__link {
-		display: flex;
-		gap: var(--space-4);
-		align-items: center;
-		justify-content: space-between;
-		min-width: 0;
-		min-height: 44px;
-		padding: var(--space-4) 0;
-		font-variant-numeric: tabular-nums;
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.row__main {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-		min-width: 0;
-	}
-
-	.row__amount {
-		white-space: nowrap;
 	}
 </style>

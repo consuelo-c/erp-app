@@ -11,11 +11,7 @@
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { formatInstantTime, formatLongDay, formatPeriod, getInstantDate } from '#lib/datetime.ts';
-	import {
-		EVENT_ACTION_LABELS,
-		EVENT_ENTITY_TYPE_LABELS,
-		EVENT_VALUE_LABELS
-	} from '#lib/labels.ts';
+	import { EVENT_ACTION_LABELS, EVENT_ENTITY_TYPE_LABELS, eventValueLabel } from '#lib/labels.ts';
 	import type { AuditEvent } from '#lib/server/services/reports.ts';
 	import type { PageProps } from './$types';
 
@@ -31,6 +27,11 @@
 	const period = $derived(describePeriod(filters.from, filters.to));
 	const registroOptions = Object.entries(EVENT_ENTITY_TYPE_LABELS).filter(
 		([type]) => 'INVENTORY_COUNT' !== type
+	);
+	const isFiltered = $derived(
+		[filters.from, filters.to, filters.username, filters.entityType, filters.action].some(
+			(value) => undefined !== value
+		)
 	);
 	const clearHref = `${resolve('/(app)/reportes/auditoria')}?limpiar`;
 
@@ -57,10 +58,6 @@
 
 	function formatWhen(createdAt: number): string {
 		return `${formatLongDay(getInstantDate(createdAt))} · ${formatInstantTime(createdAt)}`;
-	}
-
-	function formatValue(value: string | number | null): string {
-		return null === value ? '—' : (EVENT_VALUE_LABELS[value] ?? String(value));
 	}
 
 	function pageHref(pageNumber: number): string {
@@ -127,9 +124,13 @@
 						{#each event.changes as change (change.column)}
 							<tr>
 								<td><code>{change.column}</code></td>
-								<td><code>{formatValue(change.before)}</code></td>
+								<td>
+									<code>{eventValueLabel(event.entityType, change.column, change.before)}</code>
+								</td>
 								<td aria-hidden="true">→</td>
-								<td><code>{formatValue(change.after)}</code></td>
+								<td>
+									<code>{eventValueLabel(event.entityType, change.column, change.after)}</code>
+								</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -169,13 +170,15 @@
 			<p class="meta">
 				Ningún registro coincide con los filtros{period ? ` (${period})` : ''}.
 			</p>
-			<Button variant="secondary" inline href={clearHref}>Limpiar filtros</Button>
+			<Button variant="secondary" size="md" inline href={clearHref}>Limpiar filtros</Button>
 		</div>
 	{:else}
 		<div class="count">
 			<p class="meta phone-only">{[period, countLabel].filter(Boolean).join(' · ')}</p>
 			<p class="meta desktop-only">{countLabel}</p>
-			<Button variant="secondary" size="sm" inline href={clearHref}>Limpiar filtros</Button>
+			{#if isFiltered}
+				<Button variant="secondary" size="md" inline href={clearHref}>Limpiar filtros</Button>
+			{/if}
 			{#if data.hasRestoredFilters}<span class="restored"><SavedFilters /></span>{/if}
 		</div>
 
@@ -251,12 +254,6 @@
 
 	.event__user {
 		display: none;
-	}
-
-	.tap-link {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
 	}
 
 	.event__link {

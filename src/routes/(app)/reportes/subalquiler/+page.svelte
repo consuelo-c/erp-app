@@ -74,6 +74,7 @@
 								<li>
 									<span>
 										<a
+											class="tap-link"
 											href="{resolve('/(app)/pedidos/[id]', { id: String(order.id) })}{volverSearch(
 												page.url
 											)}"

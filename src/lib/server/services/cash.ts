@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { getMonthRange, getTodaysDate } from '#lib/datetime.ts';
 import { ORDER_INFLOWS, ORDER_PAYMENT_CONCEPTS, requiresAccount } from '#lib/orders.ts';
 import { CASH_CONCEPT_LABELS } from '#lib/labels.ts';
+import { PAYMENT_METHODS, type PaymentMethod } from '#lib/payment-methods.ts';
 import { parsePesos } from '#lib/payroll.ts';
 import type { SettingKey } from '#lib/settings.ts';
 import { hasCashTab, POLICIES, type Role } from '#lib/roles.ts';
@@ -39,9 +40,7 @@ export type CashConcept = (typeof CASH_CONCEPTS)[number];
 
 const INFLOW_CONCEPTS: readonly CashConcept[] = [...ORDER_INFLOWS, 'OTHER_INCOME'];
 
-export const PAYMENT_METHODS = ['CASH', 'TRANSFER', 'OTHER'] as const;
-
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export { PAYMENT_METHODS, type PaymentMethod };
 
 export const EXPENSE_CONCEPTS = [
 	'TRANSPORT_EXPENSE',
@@ -1030,7 +1029,6 @@ export type CashBookEntry = {
 
 export type CashBookRow = CashBookEntry & {
 	hasNotes: boolean;
-	recordedByName: string;
 	reversesReceipt: number | null;
 	isReversed: boolean;
 };
@@ -1159,7 +1157,7 @@ function toBookRow(row: BookRowColumns): CashBookRow {
 		hasNotes: 1 === row.has_notes,
 		reversesReceipt: row.reverses_receipt,
 		isReversed: 1 === row.is_reversed,
-		recordedByName: 'system' === row.created_by ? 'Sistema' : (row.recorder_name ?? row.created_by)
+		recordedBy: 'system' === row.created_by ? 'Sistema' : (row.recorder_name ?? row.created_by)
 	};
 }
 

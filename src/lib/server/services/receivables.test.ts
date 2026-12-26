@@ -1441,7 +1441,7 @@ test("changing the setting moves a cuenta's freeze, in either direction", async 
 	vi.setSystemTime(FROZEN_FIRST_DAY);
 	expect(await detailOf(id)).toMatchObject({
 		lastOpenDay: '2026-11-10',
-		allows: { edit: `La cuenta de cobro Nº ${id} ya está en contabilidad` }
+		allows: { edit: 'En contabilidad desde el 11 nov' }
 	});
 	await updateSystemSettings(
 		db,

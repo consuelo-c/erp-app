@@ -15,7 +15,7 @@
 		provideFormErrors,
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
-	import { formatBalance, formatPesos, formatPesosInput } from '#lib/format.ts';
+	import { formatBalance, formatPesos, formatPesosInputAt } from '#lib/format.ts';
 	import { handoverWarning } from '#lib/handover-warning.ts';
 	import { parsePesos } from '#lib/payroll.ts';
 	import type { LatestCuadre } from '#lib/latest-cuadre.ts';
@@ -157,8 +157,14 @@
 						placeholder="$0"
 						bind:value={amountText}
 						oninput={(event) => {
-							event.currentTarget.value = formatPesosInput(event.currentTarget.value);
-							amountText = event.currentTarget.value;
+							const input = event.currentTarget;
+							const { text, caret } = formatPesosInputAt(
+								input.value,
+								input.selectionStart ?? input.value.length
+							);
+							input.value = text;
+							input.setSelectionRange(caret, caret);
+							amountText = text;
 						}}
 						required
 						aria-invalid={undefined !== errorOf('amount')}

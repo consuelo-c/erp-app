@@ -224,7 +224,7 @@
 		width: 816px;
 		height: 1056px;
 		padding: 52px 64px;
-		font: var(--weight-regular) 12px / 1.3 var(--font-sans);
+		font: var(--weight-regular) var(--print-base) / 1.3 var(--font-sans);
 		color: var(--text-body);
 		background: var(--neutral-0);
 		box-shadow: var(--shadow-paper);
@@ -259,7 +259,7 @@
 
 	.print-title {
 		margin: 12px 0;
-		font: var(--weight-bold) 16px var(--font-sans);
+		font: var(--weight-bold) var(--print-title) var(--font-sans);
 		text-align: center;
 		letter-spacing: 0.02em;
 	}

@@ -19,7 +19,8 @@
 		formatSignedPesos
 	} from '#lib/format.ts';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '#lib/labels.ts';
-	import { PAYMENT_METHODS, type CashBookRow } from '#lib/server/services/cash.ts';
+	import { PAYMENT_METHODS } from '#lib/payment-methods.ts';
+	import type { CashBookRow } from '#lib/server/services/cash.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -148,11 +149,11 @@
 	{:else}
 		{#each byDay as [day, dayEntries] (day)}
 			<h2 class="day">{formatLongDay(day)}</h2>
-			<ul class="rows">
+			<ul class="phone-rows">
 				{#each dayEntries as entry (entry.id)}
 					<li>
-						<a class="row" href={resolve('/(app)/caja/[id]', { id: String(entry.id) })}>
-							<span class="row__main">
+						<a class="phone-row" href={resolve('/(app)/caja/[id]', { id: String(entry.id) })}>
+							<span class="phone-row__main">
 								<span class="row__title">
 									<b>{title(entry)}</b>
 									{#if entry.isReversed}<Badge tone="warning">Corregido</Badge>{/if}
@@ -164,11 +165,11 @@
 										formatInstantTime(entry.recordedAt),
 										`${0 < entry.amount ? 'Recibo' : 'Comprobante'} ${formatReceiptNumber(entry.receiptNumber)}`,
 										PAYMENT_METHOD_LABELS[entry.method],
-										`Registró ${entry.recordedByName}`
+										`Registró ${entry.recordedBy}`
 									)}
 								</span>
 							</span>
-							<b class={['row__amount', 0 < entry.amount ? 'income' : 'expense']}>
+							<b class={['phone-row__amount', 0 < entry.amount ? 'income' : 'expense']}>
 								{formatSignedPesos(entry.amount)}
 							</b>
 						</a>
@@ -194,46 +195,11 @@
 		color: var(--text-secondary);
 	}
 
-	.rows {
-		padding: 0;
-		margin: 0;
-		list-style: none;
-	}
-
-	.row {
-		box-sizing: border-box;
-		display: flex;
-		gap: var(--space-6);
-		align-items: flex-start;
-		justify-content: space-between;
-		min-height: var(--tap-min);
-		padding: var(--space-4) 0;
-		color: inherit;
-		text-decoration: none;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.row:hover {
-		background: var(--surface-subtle);
-	}
-
-	.row__main {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-		min-width: 0;
-	}
-
 	.row__title {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-3);
 		align-items: center;
-	}
-
-	.row__amount {
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
 	}
 
 	.pages {

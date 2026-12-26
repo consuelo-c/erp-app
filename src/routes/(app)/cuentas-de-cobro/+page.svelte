@@ -73,7 +73,8 @@
 </svelte:head>
 
 {#snippet status(receivable: ReceivableSummary)}
-	<Badge tone={statusOf(receivable).tone}>{statusOf(receivable).label}</Badge>
+	{@const state = statusOf(receivable)}
+	<Badge tone={state.tone}>{state.label}</Badge>
 	{#if receivable.isInAccounting}
 		<span class="lock" role="img" aria-label="En contabilidad" title="En contabilidad">
 			<Icon name="lock" />
@@ -82,7 +83,9 @@
 {/snippet}
 
 {#snippet balance(receivable: ReceivableSummary, isLabelled: boolean)}
-	{#if receivable.balance < 0}
+	{#if receivable.isVoid}
+		<span class="meta">—</span>
+	{:else if receivable.balance < 0}
 		<span class="credit">A favor {formatPesos(-receivable.balance)}</span>
 	{:else}
 		<b>{isLabelled ? 'Saldo ' : ''}{formatPesos(receivable.balance)}</b>
@@ -137,14 +140,14 @@
 				</Button>
 			</div>
 		{:else}
-			<ul class="phone-only rows">
+			<ul class="phone-only phone-rows">
 				{#each data.receivables as receivable (receivable.id)}
 					<li>
 						<a
-							class="row__link"
+							class="phone-row"
 							href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(receivable.id) })}
 						>
-							<span class="row__main">
+							<span class="phone-row__main">
 								<b>{receivable.clientName}</b>
 								<span class="meta">
 									Nº {receivable.id} · {formatLongDay(receivable.serviceDate)} · Total {formatPesos(
@@ -155,7 +158,7 @@
 									{@render status(receivable)}
 								</span>
 							</span>
-							<span class="row__amount">{@render balance(receivable, true)}</span>
+							<span class="phone-row__amount">{@render balance(receivable, true)}</span>
 						</a>
 					</li>
 				{/each}
@@ -209,40 +212,10 @@
 		display: none;
 	}
 
-	.rows {
-		padding: 0;
-		margin: 0;
-		list-style: none;
-	}
-
-	.row__link {
-		display: flex;
-		gap: var(--space-4);
-		align-items: flex-start;
-		justify-content: space-between;
-		min-height: 44px;
-		padding: var(--space-4) 0;
-		font-variant-numeric: tabular-nums;
-		color: inherit;
-		text-decoration: none;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.row__main {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-		min-width: 0;
-	}
-
 	.row__status {
 		display: flex;
 		gap: var(--space-3);
 		align-items: center;
-	}
-
-	.row__amount {
-		white-space: nowrap;
 	}
 
 	.lock {

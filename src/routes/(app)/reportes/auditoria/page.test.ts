@@ -36,7 +36,7 @@ const event: AuditLog['events'][number] = {
 	id: 1,
 	createdAt: Date.UTC(2026, 9, 14, 15),
 	username: 'admin',
-	entityType: 'USER',
+	entityType: 'PRODUCT_COUNT',
 	entityId: 3,
 	entityKey: null,
 	action: 'LOGIN',
