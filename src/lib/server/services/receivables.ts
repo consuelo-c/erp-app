@@ -1,13 +1,23 @@
 import { z } from 'zod';
 import { getTodaysDate } from '#lib/datetime.ts';
 import { accountingMessage } from '#lib/receivable-freeze.ts';
-import { formatPesos } from '#lib/format.ts';
+import { fold, formatPesos } from '#lib/format.ts';
 import { parsePesos } from '#lib/payroll.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, type Diff } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
-import { listWhere, optional, orderBySql, paginate, searchTextSchema, sortFields } from '../query';
+import {
+	containing,
+	type Clause,
+	foldedSql,
+	listWhere,
+	optional,
+	orderBySql,
+	paginate,
+	searchTextSchema,
+	sortFields
+} from '../query';
 import { recordReceivableInstallments } from './cash';
 import { contactAttributesSchema, isAutoDocument, searchClause } from './contacts';
 import {
@@ -776,4 +786,55 @@ export async function listReceivables(
 	const freezeDay = await readFreezeDay(db);
 	const receivables = results.map((row) => toSummary(row, freezeDay));
 	return { receivables, total, pageCount, filters };
+}
+
+export const PICKER_SIZE = 50;
+
+const pickerSchema = z.object({ text: optional(searchTextSchema) });
+
+export type PickerOrder = {
+	id: number;
+	clientName: string;
+	eventDate: string;
+	orderTotal: number;
+	balance: number;
+};
+
+export type PickerPage = { orders: PickerOrder[]; hasMore: boolean };
+
+function pickerSearch(text: string | undefined): Clause | null {
+	if (undefined === text) {
+		return null;
+	}
+	const number = /^#?(\d+)$/.exec(text);
+	if (null !== number) {
+		return { sql: 'orders.id = ?', params: [Number(number[1])] };
+	}
+	const words = fold(text).split(/\s+/).filter(Boolean);
+	return {
+		sql: words.map(() => `${foldedSql('contacts.full_name')} like ? escape '\\'`).join(' and '),
+		params: words.map(containing)
+	};
+}
+
+export async function listBillableOrders(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<PickerPage> {
+	requireRole(actor, POLICIES.receivables);
+	const { text } = pickerSchema.parse(input ?? {});
+	const search = pickerSearch(text);
+	const { results } = await db
+		.prepare(
+			`select orders.id, contacts.full_name as clientName, orders.event_date as eventDate,
+			orders.order_total as orderTotal, ${BALANCE_DUE_SQL} as balance
+			from (select * from orders where ${BILLABLE_ORDER_SQL}) as orders
+			join contacts on contacts.id = orders.client_id
+			where ${search?.sql ?? '1'}
+			order by orders.event_date desc, orders.id desc limit ?`
+		)
+		.bind(...(search?.params ?? []), PICKER_SIZE + 1)
+		.all<PickerOrder>();
+	return { orders: results.slice(0, PICKER_SIZE), hasMore: PICKER_SIZE < results.length };
 }

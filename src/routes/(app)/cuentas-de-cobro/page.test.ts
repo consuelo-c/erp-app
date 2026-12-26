@@ -118,3 +118,11 @@ test('no pencil column; a cuenta en contabilidad shows the badge on its row and 
 		/<tr[^>]*>(?:(?!<\/tr>)[\s\S])*>1251<(?:(?!<\/tr>)[\s\S])*En contabilidad/
 	);
 });
+
+test('«Nueva cuenta de cobro» opens the bare picker, with the list or without cuentas', () => {
+	for (const html of [listOf({ page: 1 }), listOf({ page: 1 }, [])]) {
+		expect(html).toMatch(
+			/<a[^>]*href="\/cuentas-de-cobro\/nueva"[^>]*>[\s\S]*?Nueva cuenta de cobro/
+		);
+	}
+});

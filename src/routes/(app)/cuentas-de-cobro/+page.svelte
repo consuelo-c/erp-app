@@ -5,6 +5,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
+	import ListAction from '#lib/components/ListAction.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
@@ -60,13 +61,17 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Cuentas de cobro" />
+		<ScreenHeader title="Cuentas de cobro">
+			{#snippet actions()}
+				<ListAction label="Nueva cuenta de cobro" href={resolve('/(app)/cuentas-de-cobro/nueva')} />
+			{/snippet}
+		</ScreenHeader>
 	{/snippet}
 
 	{#if isEmpty}
 		<div class="empty">
 			<p>Aún no hay cuentas de cobro.</p>
-			<p class="meta">Se emiten desde el detalle de un pedido.</p>
+			<p class="meta">Se emiten desde «Nueva cuenta de cobro» o desde el detalle de un pedido.</p>
 		</div>
 	{:else}
 		<ListSearchForm

@@ -23,6 +23,7 @@ import {
 	getReceivableIssueForm,
 	getReceivablePrintout,
 	issueReceivable,
+	listBillableOrders,
 	listReceivables,
 	receivableAttributesSchema,
 	recordReceivablePayment,
@@ -1478,5 +1479,68 @@ test('the setting takes a whole number from 1 to 28', async () => {
 			ADMIN
 		);
 		expect(result, value).toMatchObject({ ok: false });
+	}
+});
+
+async function pickerIds(input: unknown = {}): Promise<number[]> {
+	return (await listBillableOrders(db, input, SALES)).orders.map(({ id }) => id);
+}
+
+test('the picker lists billable pedidos of every client, newest event first, with total and Saldo', async () => {
+	const early = await orderFor({ clientId: LUZ_MARINA, total: 500000, event_date: '2026-09-01' });
+	await advance(early, '200.000');
+	const late = await orderFor({ clientId: LUZ_MARINA, event_date: '2026-12-26' });
+	const { orders, hasMore } = await listBillableOrders(db, {}, SALES);
+	expect(orders.map(({ id }) => id)).toEqual([late, ORDER_C, ORDER_B, ORDER_A, early]);
+	expect(hasMore).toBe(false);
+	expect(orders[4]).toEqual({
+		id: early,
+		clientName: 'Luz Marina Restrepo',
+		eventDate: '2026-09-01',
+		orderTotal: 500000,
+		balance: 300000
+	});
+});
+
+test('the picker leaves out cancelled pedidos and those on a cuenta', async () => {
+	await issued([ORDER_A]);
+	await cancel(ORDER_B);
+	expect(await pickerIds()).toEqual([ORDER_C]);
+});
+
+test('a paid-up pedido stays in the picker with a Saldo of 0', async () => {
+	const settled = await orderFor({ total: 500000, event_date: '2026-12-01' });
+	await advance(settled, '500.000');
+	const { orders } = await listBillableOrders(db, {}, SALES);
+	expect(orders[0]).toMatchObject({ id: settled, balance: 0 });
+});
+
+test('the picker search matches the pedido number, with or without #, or every word of the name', async () => {
+	await orderFor({ clientId: LUZ_MARINA });
+	expect(await pickerIds({ text: String(ORDER_B) })).toEqual([ORDER_B]);
+	expect(await pickerIds({ text: `#${ORDER_C}` })).toEqual([ORDER_C]);
+	expect((await pickerIds({ text: 'restrepo luz' })).length).toBe(1);
+	expect((await pickerIds({ text: 'POSTOBON' })).sort()).toEqual([ORDER_A, ORDER_B, ORDER_C]);
+	expect(await pickerIds({ text: 'luz postobon' })).toEqual([]);
+});
+
+test('the picker shows the 50 newest matches and says when there are more', async () => {
+	for (let count = 0; count < 50; count++) {
+		await orderFor({ clientId: LUZ_MARINA, event_date: '2026-11-15' });
+	}
+	const { orders, hasMore } = await listBillableOrders(db, {}, SALES);
+	expect(orders).toHaveLength(50);
+	expect(orders.every(({ clientName }) => 'Luz Marina Restrepo' === clientName)).toBe(true);
+	expect(hasMore).toBe(true);
+	const narrowed = await listBillableOrders(db, { text: 'postobón' }, SALES);
+	expect(narrowed.orders).toHaveLength(3);
+	expect(narrowed.hasMore).toBe(false);
+});
+
+test('the picker is for whoever passes the receivables policy', async () => {
+	expect(await listBillableOrders(db, {}, MANAGER)).toMatchObject({ hasMore: false });
+	for (const actor of [WAREHOUSE, DRIVER]) {
+		const caught = await listBillableOrders(db, {}, actor).catch((error) => error);
+		expect(isHttpError(caught, 403), actor.username).toBe(true);
 	}
 });
