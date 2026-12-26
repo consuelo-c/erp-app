@@ -517,57 +517,56 @@ a.card-link:focus-visible {
 	}
 }
 
-/* Order detail: one DOM, one column on phones, two columns from 1024px */
-.od {
+.order-detail {
 	display: flex;
 	flex-direction: column;
 }
 
-.od__main,
-.od__side {
+.order-detail__main,
+.order-detail__side {
 	display: contents;
 }
 
-.od--products-last .od__products {
+.order-detail--products-last .order-detail__products {
 	order: 2;
 }
 
-.od__step {
+.order-detail__step {
 	order: 3;
 }
 
-.od__notes--spaced {
+.order-detail__notes--spaced {
 	margin-top: var(--space-11);
 }
 
 @container (width >= 1024px) {
-	.od {
+	.order-detail {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 360px;
 		gap: var(--space-12);
 		align-items: start;
 	}
 
-	.od__main {
+	.order-detail__main {
 		display: block;
 	}
 
-	.od__side {
+	.order-detail__side {
 		position: sticky;
 		top: var(--space-7);
 		display: flex;
 		flex-direction: column;
 	}
 
-	.od__side > :first-child {
+	.order-detail__side > :first-child {
 		margin-top: 0;
 	}
 
-	.od .od__step .next-step {
+	.order-detail .order-detail__step .next-step {
 		margin-top: var(--space-8);
 	}
 
-	.od .od__step .next-step__row {
+	.order-detail .order-detail__step .next-step__row {
 		display: flex;
 		flex-direction: column-reverse;
 	}

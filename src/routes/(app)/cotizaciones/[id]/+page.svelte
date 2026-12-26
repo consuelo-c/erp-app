@@ -169,8 +169,8 @@
 		</div>
 	{/if}
 
-	<div class="od">
-		<div class="od__main">
+	<div class="order-detail">
+		<div class="order-detail__main">
 			<h2 class="section-title client-name">{quote.client.name}</h2>
 			<div class="reach">
 				<ReachLines phone={quote.client.phone} whatsapp={quote.client.whatsapp} />
@@ -235,7 +235,7 @@
 				{/each}
 			</ul>
 		</div>
-		<aside class="od__side">
+		<aside class="order-detail__side">
 			<h2 class="section-title">Totales</h2>
 			<ul class="detail-list">
 				<li class="detail-list__row--plain">
@@ -257,7 +257,7 @@
 				</li>
 			</ul>
 
-			<div class="od__notes--spaced">
+			<div class="order-detail__notes--spaced">
 				<NoteThread
 					notes={quote.notes}
 					bind:isAddOpen={isAddNoteOpen}
@@ -266,7 +266,7 @@
 				/>
 			</div>
 
-			<div class="od__step">
+			<div class="order-detail__step">
 				{#if convertStep && !convertStep.disabled}
 					<NextStep primary={convertStep} />
 				{/if}

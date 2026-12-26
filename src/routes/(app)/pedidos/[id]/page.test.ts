@@ -192,7 +192,7 @@ test('the detail’s blocks come in the shared order, with the client’s name a
 
 test('the detail’s one DOM carries both columns, the side one holding Totales', async () => {
 	const html = withoutComments(await detailAt(await newOrder(), ''));
-	expect(html).toMatch(/<aside class="od__side">[\s\S]*Totales[\s\S]*<\/aside>/);
+	expect(html).toMatch(/<aside class="order-detail__side">[\s\S]*Totales[\s\S]*<\/aside>/);
 	expect(html.match(/Totales/g)).toHaveLength(1);
 });
 

@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import Badge, { QUOTE_STATE_TONES } from '#lib/components/Badge.svelte';
 	import Card from '#lib/components/Card.svelte';
-	import NotesMark from '#lib/components/NotesMark.svelte';
+	import LabelledNotesMark from '#lib/components/LabelledNotesMark.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
@@ -46,7 +46,7 @@
 {#snippet badge(quote: QuoteSummary)}
 	<span class="badges">
 		<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
-		{#if quote.hasNotes}<NotesMark />{/if}
+		{#if quote.hasNotes}<LabelledNotesMark />{/if}
 	</span>
 {/snippet}
 

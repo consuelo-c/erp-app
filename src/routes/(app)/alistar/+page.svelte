@@ -24,10 +24,16 @@
 
 	let view = $state<'days' | 'totals'>('days');
 
-	function ordersOf(day: (typeof days)[number]): ProductToReadyOrder[] {
+	function distinctOrders(day: (typeof days)[number]): ProductToReadyOrder[] {
 		const all = day.products.flatMap((product) => product.orders);
-		return all.filter(
+		const distinct = all.filter(
 			(order, index) => index === all.findIndex((other) => other.orderId === order.orderId)
+		);
+		return distinct.toSorted(
+			(first, second) =>
+				Number(null === first.time) - Number(null === second.time) ||
+				(first.time ?? '').localeCompare(second.time ?? '') ||
+				first.orderId - second.orderId
 		);
 	}
 
@@ -107,7 +113,7 @@
 
 		<div id="por-dia" role="tabpanel" aria-labelledby="tab-dias" hidden={'days' !== view}>
 			{#each days as day, index (day.date)}
-				{@const orders = ordersOf(day)}
+				{@const orders = distinctOrders(day)}
 				<details class="day" open={0 === index}>
 					<summary class="day__summary">
 						<span>{formatShortDay(day.date)}</span>

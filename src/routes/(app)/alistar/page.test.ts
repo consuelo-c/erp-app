@@ -162,3 +162,16 @@ test('an offline copy saved before the mark opens, its Franja read as the hour',
 	}
 	expect(pageOf({ ...ONLINE, report: old as never as ProductsToReady })).toContain('Laura Gómez');
 });
+
+test('Por día: a day lists its orders by trip time, the ones without a time last', () => {
+	const day = structuredClone(report.days[0]);
+	day.products[0].orders = [
+		{ orderId: 130, clientName: 'Postobón S.A.', time: null, isMarked: false, qty: 50 },
+		{ orderId: 140, clientName: 'Ana Ríos', time: '14:00', isMarked: false, qty: 5 },
+		{ orderId: 123, clientName: 'Laura Gómez', time: '09:00', isMarked: true, qty: 70 }
+	];
+	const body = pageOf({ ...ONLINE, report: { ...report, days: [day] } });
+	const positions = [123, 140, 130].map((id) => body.indexOf(`/despachos/${id}"`));
+	expect(positions[0]).toBeGreaterThan(-1);
+	expect(positions).toEqual(positions.toSorted((first, second) => first - second));
+});

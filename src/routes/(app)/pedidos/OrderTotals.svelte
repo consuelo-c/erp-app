@@ -30,8 +30,8 @@
 	}: Props = $props();
 </script>
 
-<h2 class="section-title">Totales</h2>
-<div class="form-stack">
+<h2 class="section-title order-totals__fields">Totales</h2>
+<div class="form-stack order-totals__fields">
 	<Field
 		label="Descuento (%)"
 		id="discount"
@@ -61,7 +61,7 @@
 		/>
 	</Field>
 </div>
-<div class="summary-row summary-row--total">
+<div class="summary-row summary-row--total order-totals__total">
 	<span>{totalLabel}</span><span>{formatPesos(total)}</span>
 </div>
 

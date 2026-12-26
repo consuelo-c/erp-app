@@ -18,6 +18,10 @@ export type PaymentMode = (typeof PAYMENT_MODES)[number];
 
 export type OfferedMode = PaymentMode | 'RECEIVABLE';
 
+export const COLLECT_MODE = 'COLLECT';
+
+export type PickedMode = OfferedMode | typeof COLLECT_MODE;
+
 export const ON_THE_ROAD: readonly OrderStatus[] = [
 	'OUT_FOR_DELIVERY',
 	'DELIVERED',
@@ -286,6 +290,15 @@ function isFutureRefused(mode: ModeOffer, { date, today }: PostedPayment): boole
 
 function isOverLimit(mode: ModeOffer, { amount }: PostedPayment): boolean {
 	return null !== mode.limit && amount > mode.limit;
+}
+
+export function overRow(offered: ModeOffer | null | undefined, value: number): string | null {
+	return null !== offered &&
+		undefined !== offered &&
+		null !== offered.limit &&
+		value > offered.limit
+		? offered.limitMessage
+		: null;
 }
 
 export function checkPosted(

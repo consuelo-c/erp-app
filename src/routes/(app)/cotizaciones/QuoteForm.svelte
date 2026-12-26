@@ -347,6 +347,22 @@
 			</Field>
 		</div>
 
+		{#if copy && describeRemovedProducts(copy.removed)}
+			<Notice tone="info">{describeRemovedProducts(copy.removed)}</Notice>
+		{/if}
+
+		<OrderLines
+			bind:lines={draft.lines}
+			products={options.products}
+			{availability}
+			{rangeLabel}
+			datesHint="Escribe la fecha del evento para ver la disponibilidad"
+			rentalDays={rentalDayCount}
+			lineTotals={totals.lineTotals}
+			{errorOf}
+			field="quote_items"
+		/>
+
 		<Choice
 			legend="Quién transporta"
 			error={errorOf('transported_by')}
@@ -364,39 +380,25 @@
 			{/each}
 		</Choice>
 
-		{#if copy && describeRemovedProducts(copy.removed)}
-			<Notice tone="info">{describeRemovedProducts(copy.removed)}</Notice>
-		{/if}
-
-		<OrderLines
-			bind:lines={draft.lines}
-			products={options.products}
-			{availability}
-			{rangeLabel}
-			datesHint="Escribe la fecha del evento para ver la disponibilidad"
-			rentalDays={rentalDayCount}
-			lineTotals={totals.lineTotals}
-			{errorOf}
-			field="quote_items"
-		/>
-
-		<Field
-			label="Observaciones para el cliente (opcional)"
-			id="observations"
-			hint="Las ve el cliente en su enlace y en la impresión."
-		>
-			<Textarea
+		<div class="quote__notes">
+			<Field
+				label="Observaciones para el cliente (opcional)"
 				id="observations"
-				placeholder="Ej. Precios incluyen montaje y desmontaje"
-				bind:value={draft.observations}
-			/>
-		</Field>
-
-		{#if null === quote}
-			<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
-				<Textarea id="note" placeholder="Ej. Pidió precio especial" bind:value={note} />
+				hint="Las ve el cliente en su enlace y en la impresión."
+			>
+				<Textarea
+					id="observations"
+					placeholder="Ej. Precios incluyen montaje y desmontaje"
+					bind:value={draft.observations}
+				/>
 			</Field>
-		{/if}
+
+			{#if null === quote}
+				<Field label="Nota (opcional)" id="note" hint="La ve todo el equipo, nunca el cliente.">
+					<Textarea id="note" placeholder="Ej. Pidió precio especial" bind:value={note} />
+				</Field>
+			{/if}
+		</div>
 	</div>
 
 	<div class="quote__side">
@@ -414,7 +416,7 @@
 				: 'Si lo borras, queda por acordar.'}
 		/>
 
-		<div class="screen__action">
+		<div class="screen__action quote__actions">
 			<Button href={cancelHref} variant="secondary">Cancelar</Button>
 			<Button type="submit" disabled={isSaving || isSeasonRefused}>Guardar cotización</Button>
 		</div>
@@ -473,6 +475,36 @@
 		gap: var(--space-4);
 	}
 
+	.quote__notes {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-9);
+	}
+
+	@container (width < 1024px) {
+		.quote {
+			gap: var(--space-9);
+		}
+
+		.quote__main,
+		.quote__side {
+			display: contents;
+		}
+
+		.quote :global(.order-totals__fields) {
+			order: 2;
+		}
+
+		.quote__notes {
+			order: 3;
+		}
+
+		.quote :global(.order-totals__total),
+		.quote__actions {
+			order: 4;
+		}
+	}
+
 	@container (width >= 1024px) {
 		.quote {
 			display: grid;
@@ -490,7 +522,9 @@
 		.quote__side {
 			position: sticky;
 			top: 0;
+			max-height: 100dvh;
 			padding-left: var(--space-12);
+			overflow-y: auto;
 			border-left: var(--border-w-hair) solid var(--border-default);
 		}
 	}

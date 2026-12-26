@@ -13,6 +13,7 @@ import {
 	paymentOffer,
 	payrollPaymentOffer,
 	receivablePaymentOffer,
+	COLLECT_MODE,
 	PAYMENT_MODES,
 	type ModeOffer,
 	type PaymentOffer,
@@ -458,11 +459,15 @@ function recordOnLinkedTarget(
 	input: unknown,
 	actor: Actor
 ): Promise<SaveResult<{ id: number }>> | null {
-	const { cuenta, liquidacion } = input as { cuenta?: unknown; liquidacion?: unknown };
+	const { cuenta, liquidacion, mode } = input as {
+		cuenta?: unknown;
+		liquidacion?: unknown;
+		mode?: unknown;
+	};
 	if (undefined !== cuenta) {
 		return recordReceivableCollection(db, input as { cuenta: unknown }, actor);
 	}
-	if ('COLLECT' === (input as { mode?: unknown }).mode) {
+	if (COLLECT_MODE === mode) {
 		return recordCollection(db, input, actor);
 	}
 	return undefined === liquidacion ? null : payRun(db, input, actor);

@@ -574,7 +574,7 @@
 		</div>
 
 		<section class="section">
-			<h2 class="section-title">Lugar del evento (opcional)</h2>
+			<h2 class="section-title">Lugar del evento</h2>
 			<Field
 				label="Dirección de entrega"
 				id="delivery-address"
@@ -759,7 +759,7 @@
 			</div>
 		</section>
 
-		<section class="section">
+		<section class="section order__notes">
 			<h2 class="section-title">
 				<label for="observations">Observaciones para el cliente (opcional)</label>
 			</h2>
@@ -773,7 +773,7 @@
 		</section>
 
 		{#if null === order}
-			<section class="section">
+			<section class="section order__notes">
 				<h2 class="section-title"><label for="note">Nota (opcional)</label></h2>
 				<Textarea
 					id="note"
@@ -798,60 +798,62 @@
 			{isFrozen}
 		/>
 
-		<div class="deposit">
-			<Field
-				label="Depósito de garantía"
-				id="deposit"
-				hint="Aparte: no suma al total."
-				error={errorOf('deposit_amount')}
-			>
-				<Input
+		<div class="order__extras">
+			<div class="deposit">
+				<Field
+					label="Depósito de garantía"
 					id="deposit"
-					inputmode="numeric"
-					aria-invalid={undefined !== errorOf('deposit_amount')}
-					bind:value={deposit}
-				/>
-			</Field>
+					hint="Aparte: no suma al total."
+					error={errorOf('deposit_amount')}
+				>
+					<Input
+						id="deposit"
+						inputmode="numeric"
+						aria-invalid={undefined !== errorOf('deposit_amount')}
+						bind:value={deposit}
+					/>
+				</Field>
+			</div>
+
+			<h2 class="section-title">Pagos</h2>
+			{#if order}
+				{#if order.payments.length}
+					<ul class="detail-list">
+						{#each order.payments as payment (payment.id)}
+							<li>
+								<span>
+									{formatLongDay(payment.movementDate)} · {CASH_CONCEPT_LABELS[payment.concept]} ·
+									{payment.otherMethod ?? PAYMENT_METHOD_LABELS[payment.method]}
+									<span class="meta">Recibo # {formatReceiptNumber(payment.receiptNumber)}</span>
+								</span>
+								<span>{formatSignedPesos(payment.amount)}</span>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="note">Sin pagos todavía.</p>
+				{/if}
+			{:else}
+				<p class="note">Los pagos se registran cuando el pedido esté guardado.</p>
+			{/if}
+
+			{#if billing}
+				<div class="order__billed">
+					<Notice tone="warning">
+						{#if billing.isInAccounting}
+							{accountingMessage(billing.receivableId)}: el cliente, los productos, los precios, el
+							descuento, el transporte, los días cobrados y la fecha del evento ya no se pueden
+							cambiar. Si falta algo, hazlo en otro pedido.
+						{:else}
+							Este pedido está en la cuenta de cobro Nº {billing.receivableId}: reimprímala si ya la
+							entregó.
+						{/if}
+					</Notice>
+				</div>
+			{/if}
 		</div>
 
-		<h2 class="section-title">Pagos</h2>
-		{#if order}
-			{#if order.payments.length}
-				<ul class="detail-list">
-					{#each order.payments as payment (payment.id)}
-						<li>
-							<span>
-								{formatLongDay(payment.movementDate)} · {CASH_CONCEPT_LABELS[payment.concept]} ·
-								{payment.otherMethod ?? PAYMENT_METHOD_LABELS[payment.method]}
-								<span class="meta">Recibo # {formatReceiptNumber(payment.receiptNumber)}</span>
-							</span>
-							<span>{formatSignedPesos(payment.amount)}</span>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="note">Sin pagos todavía.</p>
-			{/if}
-		{:else}
-			<p class="note">Los pagos se registran cuando el pedido esté guardado.</p>
-		{/if}
-
-		{#if billing}
-			<div class="order__billed">
-				<Notice tone="warning">
-					{#if billing.isInAccounting}
-						{accountingMessage(billing.receivableId)}: el cliente, los productos, los precios, el
-						descuento, el transporte, los días cobrados y la fecha del evento ya no se pueden
-						cambiar. Si falta algo, hazlo en otro pedido.
-					{:else}
-						Este pedido está en la cuenta de cobro Nº {billing.receivableId}: reimprímala si ya la
-						entregó.
-					{/if}
-				</Notice>
-			</div>
-		{/if}
-
-		<div class="screen__action">
+		<div class="screen__action order__actions">
 			<Button href={cancelHref} variant="secondary">Cancelar</Button>
 			<Button type="submit" disabled={isSaving || isSeasonRefused}>
 				{original ? 'Guardar extensión' : 'Guardar pedido'}
@@ -950,6 +952,12 @@
 		flex-direction: column;
 		gap: var(--space-9);
 		min-width: 0;
+	}
+
+	.order__extras {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-9);
 	}
 
 	.order__notice,
@@ -1060,6 +1068,31 @@
 		}
 	}
 
+	@container (width < 1024px) {
+		.order {
+			gap: var(--space-9);
+		}
+
+		.order__main,
+		.order__side {
+			display: contents;
+		}
+
+		.order__extras,
+		.order :global(.order-totals__fields) {
+			order: 2;
+		}
+
+		.order__notes {
+			order: 3;
+		}
+
+		.order :global(.order-totals__total),
+		.order__actions {
+			order: 4;
+		}
+	}
+
 	@container (width >= 1024px) {
 		.order {
 			display: grid;
@@ -1077,7 +1110,9 @@
 		.order__side {
 			position: sticky;
 			top: 0;
+			max-height: 100dvh;
 			padding-left: var(--space-12);
+			overflow-y: auto;
 			border-left: var(--border-w-hair) solid var(--border-default);
 		}
 	}

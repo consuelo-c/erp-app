@@ -20,7 +20,7 @@
 	import { parsePesos } from '#lib/payroll.ts';
 	import { PAYMENT_MODE_LABELS } from '#lib/labels.ts';
 	import { summarizeMoney } from '#lib/orders.ts';
-	import type { ModeOffer, OfferedMode } from '#lib/payment-offer.ts';
+	import { COLLECT_MODE, type ModeOffer, type PickedMode } from '#lib/payment-offer.ts';
 	import PaymentFields from './PaymentFields.svelte';
 	import type { PageData, ActionData } from './$types';
 
@@ -35,9 +35,7 @@
 	const receivable = $derived(data.receivable);
 	const offer = $derived(data.offer);
 
-	type PickKey = OfferedMode | 'COLLECT';
-
-	let chosen = $state<PickKey | null>(null);
+	let chosen = $state<PickedMode | null>(null);
 	let isBlocked = $state(false);
 
 	const MAX_BAR_OPTIONS = 4;
@@ -61,21 +59,21 @@
 		null !== order && (null !== collect.saldo || null !== collect.deposit)
 	);
 	const modes = $derived(
-		offered.flatMap<{ key: PickKey; mode: ModeOffer }>((each) => {
+		offered.flatMap<{ key: PickedMode; mode: ModeOffer }>((each) => {
 			if (!canCollect || !['INSTALLMENT', 'SECURITY_DEPOSIT'].includes(each.mode)) {
 				return [{ key: each.mode, mode: each }];
 			}
-			return each === (collect.saldo ?? collect.deposit) ? [{ key: 'COLLECT', mode: each }] : [];
+			return each === (collect.saldo ?? collect.deposit) ? [{ key: COLLECT_MODE, mode: each }] : [];
 		})
 	);
 	const fallback = $derived.by(() => {
 		const isOwed = null !== order && 0 < order.money.toCollect;
-		const first = isOwed ? modes.find((each) => 'COLLECT' === each.key) : undefined;
+		const first = isOwed ? modes.find((each) => COLLECT_MODE === each.key) : undefined;
 		return first ?? modes.find((each) => 'REFUND' === each.key) ?? modes[0];
 	});
 	const picked = $derived(modes.find((each) => each.key === chosen) ?? fallback);
 	const mode = $derived(picked?.mode);
-	const isCollect = $derived('COLLECT' === picked?.key);
+	const isCollect = $derived(COLLECT_MODE === picked?.key);
 	const isOffline = $derived(false === online.current);
 	const errors = createFormErrors(() => form);
 	provideFormErrors(errors);
@@ -158,7 +156,7 @@
 							type="radio"
 							name="picked"
 							value={option.key}
-							label={'COLLECT' === option.key ? 'Cobrar' : PAYMENT_MODE_LABELS[option.mode.mode]}
+							label={COLLECT_MODE === option.key ? 'Cobrar' : PAYMENT_MODE_LABELS[option.mode.mode]}
 							checked={option.key === picked.key}
 							onchange={() => (chosen = option.key)}
 						/>

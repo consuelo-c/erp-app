@@ -430,9 +430,17 @@
 
 	.outcome {
 		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3) var(--space-5);
+		gap: var(--space-5);
 		align-items: center;
+	}
+
+	.outcome > :global(:first-child) {
+		flex: none;
+	}
+
+	.outcome > .meta {
+		flex: 1;
+		min-width: 0;
 	}
 
 	.item__name {

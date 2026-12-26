@@ -107,17 +107,14 @@
 	</a>
 {/snippet}
 
-{#snippet dateFields(dateDates: DateRange)}
-	<Field label={dateDates.fromLabel ?? 'Desde'} id="search-desde">
-		<Input id="search-desde" name="desde" type="date" value={dateDates.from ?? ''} />
+{#snippet dateFields(range: DateRange)}
+	<Field label={range.fromLabel ?? 'Desde'} id="search-desde">
+		<Input id="search-desde" name="desde" type="date" value={range.from ?? ''} />
 	</Field>
-	<Field
-		label={dateDates.toLabel ?? 'Hasta'}
-		id="search-hasta"
-		aside={canShowAllDates ? allDates : undefined}
-	>
-		<Input id="search-hasta" name="hasta" type="date" value={dateDates.to ?? ''} />
+	<Field label={range.toLabel ?? 'Hasta'} id="search-hasta">
+		<Input id="search-hasta" name="hasta" type="date" value={range.to ?? ''} />
 	</Field>
+	{#if canShowAllDates}{@render allDates()}{/if}
 {/snippet}
 
 {#snippet textField(textInput: TextField)}
@@ -224,15 +221,16 @@
 	}
 
 	.search-form > .search-form__row--compact > :global(*) {
-		flex: 1 1 8rem;
+		flex: 1 1 11rem;
 	}
 
 	.search-form > .search-form__row--compact > :global(:first-child) {
 		flex: 1000 1 14rem;
 	}
 
-	.search-form__all-dates {
+	.search-form > .search-form__row > .search-form__all-dates {
 		display: inline-flex;
+		flex: none;
 		align-items: center;
 		min-height: var(--tap-min);
 		font-size: var(--text-label);

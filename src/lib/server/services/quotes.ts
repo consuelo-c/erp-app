@@ -442,16 +442,15 @@ const listSchema = z.object({
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
-function listSorts(today: string) {
-	const stateRank = `case when order_id is not null then 2
-		when json_extract(attributes, '$.cancelled_at') is not null then 3
-		when json_extract(attributes, '$.valid_until') < '${today}' then 1 else 0 end`;
-	return {
-		columns: { id: 'id', date: 'event_date', status: stateRank },
-		latestFirst: 'date',
-		idSql: 'id'
-	} as const;
-}
+const STATE_RANK_SQL = `case when order_id is not null then 2
+	when json_extract(attributes, '$.cancelled_at') is not null then 3
+	when json_extract(attributes, '$.valid_until') < ? then 1 else 0 end`;
+
+const LIST_SORTS = {
+	columns: { id: 'id', date: 'event_date', status: 'state_rank' },
+	latestFirst: 'id',
+	idSql: 'id'
+} as const;
 
 export type QuoteFilters = z.output<typeof listSchema>;
 
@@ -548,10 +547,10 @@ export async function listQuotes(
 			`select id, json_extract(client_attributes, '$.name') as client_name, event_date,
 			json_extract(attributes, '$.valid_until') as valid_until, order_id,
 			json_extract(attributes, '$.cancelled_at') as cancelled_at, quote_total, transport_cost,
-			${hasNotesSql('QUOTE')} as has_notes
-			from quotes where ${where} order by ${orderBySql(parsed, listSorts(today))} limit ? offset ?`
+			${hasNotesSql('QUOTE')} as has_notes, ${STATE_RANK_SQL} as state_rank
+			from quotes where ${where} order by ${orderBySql(parsed, LIST_SORTS)} limit ? offset ?`
 		)
-		.bind(...params, QUOTES_PAGE_SIZE, offset)
+		.bind(today, ...params, QUOTES_PAGE_SIZE, offset)
 		.all<SummaryRow>();
 	const quotes = results.map((row) => toSummary(row, today));
 	return { quotes, total, pageCount, filters, hasQuotes };

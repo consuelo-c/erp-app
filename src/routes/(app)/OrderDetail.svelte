@@ -230,8 +230,8 @@
 
 {@render trailingNotices?.()}
 
-<div class={['od', isProductsLast && 'od--products-last']}>
-	<div class="od__main">
+<div class={['order-detail', isProductsLast && 'order-detail--products-last']}>
+	<div class="order-detail__main">
 		<h2 class="section-title client-name">{order.client.name}</h2>
 		<div class="reach">
 			<ReachLines phone={order.client.phone} whatsapp={order.client.whatsapp} />
@@ -313,7 +313,7 @@
 			</li>
 		</ul>
 
-		<div class="od__products">{@render products()}</div>
+		<div class="order-detail__products">{@render products()}</div>
 
 		{#if incidents?.length}
 			<h2 class="section-title" id="novedades">Novedades ({incidents.length})</h2>
@@ -332,7 +332,7 @@
 		{/if}
 	</div>
 
-	<aside class="od__side">
+	<aside class="order-detail__side">
 		<h2 class="section-title">Totales</h2>
 		<ul class="detail-list">
 			<li class="detail-list__row--plain">
@@ -375,7 +375,7 @@
 			{isOffline}
 		/>
 
-		<div class="od__step">{@render nextStep?.()}</div>
+		<div class="order-detail__step">{@render nextStep?.()}</div>
 	</aside>
 </div>
 

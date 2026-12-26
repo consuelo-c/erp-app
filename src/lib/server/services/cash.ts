@@ -388,7 +388,6 @@ export async function recordLinkedMovement(
 	return saved.ok ? { ok: true, id: saved.ids[0] } : saved;
 }
 
-/** Several linked movements in one D1 batch: all are written or none. */
 export async function recordLinkedMovements(
 	db: D1Database,
 	movements: LinkedMovement[],
@@ -403,10 +402,10 @@ export async function recordLinkedMovements(
 		planned.push(linkedStatements(db, actor, { movement, form }));
 	}
 	const results = await db.batch(planned.flat(2));
-	let offset = 0;
+	let firstResult = 0;
 	const ids = planned.map(([refund, statements]) => {
-		const id = results[offset + refund.length].meta.last_row_id;
-		offset += refund.length + statements.length;
+		const id = results[firstResult + refund.length].meta.last_row_id;
+		firstResult += refund.length + statements.length;
 		return id;
 	});
 	return { ok: true, ids };

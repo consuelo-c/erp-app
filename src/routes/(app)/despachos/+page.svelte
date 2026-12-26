@@ -3,7 +3,7 @@
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import MoneyLines from '#lib/components/MoneyLines.svelte';
-	import NotesMark from '#lib/components/NotesMark.svelte';
+	import LabelledNotesMark from '#lib/components/LabelledNotesMark.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Input from '#lib/components/Input.svelte';
 	import Notice from '#lib/components/Notice.svelte';
@@ -31,6 +31,7 @@
 	import { loadDispatchFilters, saveDispatchFilters } from '#lib/offline.ts';
 	import type { DispatchRow } from '#lib/server/services/dispatch.ts';
 	import IconButton from '#lib/components/IconButton.svelte';
+	import { telHref } from '#lib/phone.ts';
 	import { formatNameAndReach, whatsappUsernameHref } from '#lib/whatsapp.ts';
 	import type { PageProps } from './$types';
 
@@ -94,13 +95,6 @@
 			return `${formatShortDay(row.date)}${null === time ? '' : `, ${time}`}`;
 		}
 		return time ?? 'Sin hora';
-	}
-
-	function whatsappHref(row: DispatchRow): string | null {
-		if (row.clientWhatsapp) {
-			return whatsappUsernameHref(row.clientWhatsapp);
-		}
-		return row.clientPhone ? `https://wa.me/${row.clientPhone}` : null;
 	}
 
 	function pick(event: Event & { currentTarget: HTMLInputElement }) {
@@ -183,7 +177,6 @@
 	{/if}
 
 	{#each rows as row (`${row.direction}-${row.id}`)}
-		{@const whatsapp = whatsappHref(row)}
 		<div class="trip">
 			<Card href={rowHref(row)} modified={row.modifiedAfterStaging}>
 				{#snippet head()}
@@ -194,7 +187,7 @@
 						{#if row.hasIncident}
 							<Badge tone="error">Con novedad</Badge>
 						{/if}
-						{#if row.hasNotes}<NotesMark showLabel />{/if}
+						{#if row.hasNotes}<LabelledNotesMark />{/if}
 					</span>
 				{/snippet}
 				<p
@@ -221,22 +214,22 @@
 				{#each row.extensionIds as extensionId (extensionId)}
 					<p class="row__extension">Sigue en el pedido #{extensionId}</p>
 				{/each}
-				{#if row.clientPhone || whatsapp}<div class="trip__spacer"></div>{/if}
+				{#if row.clientPhone || row.clientWhatsapp}<div class="trip__spacer"></div>{/if}
 			</Card>
-			{#if row.clientPhone || whatsapp}
+			{#if row.clientPhone || row.clientWhatsapp}
 				<div class="trip__reach">
 					{#if row.clientPhone}
 						<IconButton
 							icon="phone"
 							label="Llamar a {row.clientName}"
-							href="tel:+{row.clientPhone}"
+							href={telHref(row.clientPhone)}
 						/>
 					{/if}
-					{#if whatsapp}
+					{#if row.clientWhatsapp}
 						<IconButton
 							icon="whatsapp"
 							label="WhatsApp a {row.clientName}"
-							href={whatsapp}
+							href={whatsappUsernameHref(row.clientWhatsapp)}
 							target="_blank"
 							rel="noopener"
 						/>

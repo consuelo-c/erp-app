@@ -483,7 +483,7 @@ test('the fields follow the order of the call: client, lugar, event, trips, prod
 	}).body;
 	const positions = positionsIn(body, [
 		'Buscar cliente',
-		'Lugar del evento (opcional)',
+		'Lugar del evento',
 		'id="event-date"',
 		'id="delivery-date"',
 		'id="pickup-date"',
@@ -496,12 +496,12 @@ test('the fields follow the order of the call: client, lugar, event, trips, prod
 	expect(positions).toEqual([...positions].sort((first, second) => first - second));
 });
 
-test('one «Lugar del evento (opcional)» label covers both addresses', () => {
+test('one «Lugar del evento» label covers both addresses and does not call them optional', () => {
 	const body = render(OrderForm, {
 		props: { options, order: null, cancelHref: '/pedidos', form: null }
 	}).body;
-	expect(body.match(/Lugar del evento \(opcional\)/g)).toHaveLength(1);
-	const group = body.indexOf('Lugar del evento (opcional)');
+	expect(body).not.toContain('Lugar del evento (opcional)');
+	const group = body.indexOf('Lugar del evento');
 	expect(body.indexOf('id="delivery-address"')).toBeGreaterThan(group);
 	expect(body.indexOf('id="pickup-address"')).toBeGreaterThan(group);
 	expect(body.indexOf('id="pickup-address"')).toBeLessThan(body.indexOf('id="event-date"'));

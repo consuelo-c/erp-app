@@ -126,12 +126,12 @@ function hrefs(body: string): string[] {
 	);
 }
 
-test('a card shows Llamar and WhatsApp links for the client’s phone', async () => {
+test('a card with only a phone has Llamar and no WhatsApp', async () => {
 	const body = await tripCard({ phone: '573104428890' });
-	expect(hrefs(body)).toEqual(['tel:+573104428890', 'https://wa.me/573104428890']);
+	expect(hrefs(body)).toEqual(['tel:+573104428890']);
 });
 
-test('the WhatsApp button prefers the client’s username', async () => {
+test('a card with a phone and a WhatsApp username has both buttons', async () => {
 	const body = await tripCard({ phone: '573104428890', whatsapp: 'LuzMarinaR' });
 	expect(hrefs(body)).toEqual(['tel:+573104428890', 'https://wa.me/LuzMarinaR']);
 });

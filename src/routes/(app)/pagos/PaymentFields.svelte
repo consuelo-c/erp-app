@@ -21,7 +21,7 @@
 		type FeeSource,
 		type OrderPaymentConcept
 	} from '#lib/orders.ts';
-	import type { ModeOffer } from '#lib/payment-offer.ts';
+	import { COLLECT_MODE, overRow, type ModeOffer } from '#lib/payment-offer.ts';
 	import { parsePesos } from '#lib/payroll.ts';
 	import type { PaymentMethod } from '#lib/server/services/cash.ts';
 	import type { ActiveIncident } from '#lib/server/services/incidents.ts';
@@ -132,10 +132,6 @@
 
 	const saldoAmount = $derived(parsePesos(typedSaldo));
 	const depositAmount = $derived(parsePesos(typedDeposit));
-	const overRow = (offered: ModeOffer | null | undefined, value: number) =>
-		null !== offered && undefined !== offered && null !== offered.limit && value > offered.limit
-			? offered.limitMessage
-			: null;
 	const saldoOver = $derived(overRow(collect?.saldo, saldoAmount));
 	const depositOver = $derived(overRow(collect?.deposit, depositAmount));
 	const total = $derived(saldoAmount + depositAmount);
@@ -174,7 +170,7 @@
 	});
 </script>
 
-<input type="hidden" name="mode" value={null === collect ? mode.mode : 'COLLECT'} />
+<input type="hidden" name="mode" value={null === collect ? mode.mode : COLLECT_MODE} />
 
 <div class="form-stack">
 	{#if isOther}

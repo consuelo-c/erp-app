@@ -281,10 +281,10 @@ test('ListSearchForm labels every field above it, the dates with their own label
 	expect(searchFormOf({ dates: RANGE })[0]).toMatch(/>Desde<\/label>[\s\S]*>Hasta<\/label>/);
 });
 
-test('with a date set, «Todas las fechas» sits on the Hasta label line, emptying both dates and keeping the rest', () => {
+test('with a date set, «Todas las fechas» sits on the input row after Hasta, emptying both dates and keeping the rest', () => {
 	const [dates] = searchFormOf({ dates: { from: '2026-10-01', to: undefined } });
 	expect(dates).toMatch(
-		/<div class="field__head[^"]*"><label[^>]*for="search-hasta"[^>]*>Hasta<\/label>\s*<a class="search-form__all-dates[^"]*" href="\?texto=luz&amp;orden=id&amp;desde=&amp;hasta="[^>]*>Todas las fechas<\/a>/
+		/<input[^>]*id="search-hasta"[^>]*>[\s\S]*?<a class="search-form__all-dates[^"]*" href="\?texto=luz&amp;orden=id&amp;desde=&amp;hasta="[^>]*>Todas las fechas<\/a>/
 	);
 	expect(dates.match(/Todas las fechas/g)).toHaveLength(1);
 });
