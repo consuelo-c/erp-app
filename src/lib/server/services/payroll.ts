@@ -985,7 +985,7 @@ const runsFiltersSchema = z.object({
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
-export type PayrollRunsFilters = z.output<typeof runsFiltersSchema> & { from: string; to: string };
+export type PayrollRunsFilters = z.output<typeof runsFiltersSchema>;
 
 export type PayrollRunSummary = {
 	id: number;
@@ -1032,7 +1032,8 @@ function employeeTextClause(text: string): Clause | null {
 function runsClauses({ from, to, text, status }: PayrollRunsFilters): Clause[] {
 	const textClause = undefined === text ? null : employeeTextClause(text);
 	return [
-		{ sql: 'payroll_runs.payment_date between ? and ?', params: [from, to] },
+		...(undefined === from ? [] : [{ sql: 'payroll_runs.payment_date >= ?', params: [from] }]),
+		...(undefined === to ? [] : [{ sql: 'payroll_runs.payment_date <= ?', params: [to] }]),
 		...(undefined === status ? [] : [{ sql: 'payroll_runs.status = ?', params: [status] }]),
 		...(null === textClause ? [] : [textClause])
 	];
@@ -1059,12 +1060,13 @@ export async function listPayrollRuns(
 	actor: Actor | null
 ): Promise<PayrollRunsPage> {
 	requireRole(actor, POLICIES.payroll);
-	const filters = runsFiltersSchema.parse(withThisWeek(input)) as PayrollRunsFilters;
+	const filters = runsFiltersSchema.parse(withThisWeek(input));
 	const clauses = runsClauses(filters);
-	const where = clauses.map((clause) => `(${clause.sql})`).join(' and ');
+	const where =
+		0 === clauses.length ? '' : `where ${clauses.map((clause) => `(${clause.sql})`).join(' and ')}`;
 	const params = clauses.flatMap((clause) => clause.params);
 	const counted = await db
-		.prepare(`select count(*) as total ${RUNS_FROM_SQL} where ${where}`)
+		.prepare(`select count(*) as total ${RUNS_FROM_SQL} ${where}`)
 		.bind(...params)
 		.first<{ total: number }>();
 	const total = counted!.total;
@@ -1073,7 +1075,7 @@ export async function listPayrollRuns(
 		.prepare(
 			`select payroll_runs.id, payroll_runs.week_number, payroll_runs.period_end,
 				payroll_runs.payment_date, payroll_runs.status, contacts.full_name
-			${RUNS_FROM_SQL} where ${where}
+			${RUNS_FROM_SQL} ${where}
 			order by payroll_runs.payment_date desc, contacts.full_name collate nocase, payroll_runs.id
 			limit ? offset ?`
 		)
