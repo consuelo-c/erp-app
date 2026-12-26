@@ -31,8 +31,15 @@ export function formatIdNumber(documentId: string): string {
 	return undefined === number ? documentId : formatInteger(Number(number)) + (checkDigit ?? '');
 }
 
+export function formatDecimal(value: number, minFractionDigits: number, maxFractionDigits: number) {
+	return new Intl.NumberFormat('es-CO', {
+		minimumFractionDigits: minFractionDigits,
+		maximumFractionDigits: maxFractionDigits
+	}).format(value);
+}
+
 export function formatHours(minutes: number): string {
-	return `${(minutes / 60).toFixed(1)} h`;
+	return `${formatDecimal(minutes / 60, 1, 1)} h`;
 }
 
 export function formatReceiptNumber(receiptNumber: number): string {

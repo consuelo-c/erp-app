@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Notice from '#lib/components/Notice.svelte';
 	import { formatLongDay, formatShortDay } from '#lib/datetime.ts';
-	import { formatPesos } from '#lib/format.ts';
+	import { formatDecimal, formatPesos } from '#lib/format.ts';
 	import { DEDUCTION_LABELS, EARNING_LABELS } from '#lib/labels.ts';
 	import type { Draft, Payment, PayrollWeek } from '#lib/server/services/payroll.ts';
 
@@ -14,7 +14,6 @@
 
 	let { week, draft, payment, isRegistered }: Props = $props();
 
-	const formatQuantity = (qty: number) => String(Math.round(qty * 100) / 100);
 	const isCorrected = (qty: number | null, derivedQty: number | null) =>
 		null !== derivedQty && qty !== derivedQty;
 	const isContribution = (concept: string) => 'PENSION' === concept || 'HEALTH' === concept;
@@ -58,11 +57,11 @@
 				<td>
 					{EARNING_LABELS[line.concept]}
 					{#if isCorrected(line.qty, line.derivedQty)}
-						<div class="meta">calculado: {formatQuantity(line.derivedQty ?? 0)} h</div>
+						<div class="meta">calculado: {formatDecimal(line.derivedQty ?? 0, 0, 2)} h</div>
 					{/if}
 				</td>
 				<td class="num">
-					{#if null === line.qty}—{:else}{formatQuantity(line.qty)}
+					{#if null === line.qty}—{:else}{formatDecimal(line.qty, 0, 2)}
 						{null === line.derivedQty ? 'd' : 'h'}{/if}
 				</td>
 				<td class="num">{formatPesos(line.amount)}</td>

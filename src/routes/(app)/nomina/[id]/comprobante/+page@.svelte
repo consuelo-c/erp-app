@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import { formatLongDay, formatShortDay } from '#lib/datetime.ts';
-	import { formatIdNumber, formatPesos, formatReceiptNumber } from '#lib/format.ts';
+	import { formatDecimal, formatIdNumber, formatPesos, formatReceiptNumber } from '#lib/format.ts';
 	import { formatPhone } from '#lib/phone.ts';
 	import { DEDUCTION_LABELS, EARNING_LABELS } from '#lib/labels.ts';
 	import type { PageProps } from './$types';
@@ -12,11 +12,11 @@
 	const { draft, payment, company, periodStart, periodEnd } = $derived(data.receipt);
 	const backHref = $derived(resolve('/(app)/nomina/[id]', { id: String(draft.runId) }));
 
-	function formatQuantity(qty: number | null, derivedQty: number | null): string {
+	function quantityWithUnit(qty: number | null, derivedQty: number | null): string {
 		if (null === qty) {
 			return '';
 		}
-		return `${Math.round(qty * 100) / 100} ${null === derivedQty ? 'd' : 'h'}`;
+		return `${formatDecimal(qty, 0, 2)} ${null === derivedQty ? 'd' : 'h'}`;
 	}
 </script>
 
@@ -90,7 +90,7 @@
 						{#each draft.earnings as line (line.concept)}
 							<tr>
 								<td>{EARNING_LABELS[line.concept]}</td>
-								<td class="num">{formatQuantity(line.qty, line.derivedQty)}</td>
+								<td class="num">{quantityWithUnit(line.qty, line.derivedQty)}</td>
 								<td class="num">{formatPesos(line.amount)}</td>
 							</tr>
 						{/each}

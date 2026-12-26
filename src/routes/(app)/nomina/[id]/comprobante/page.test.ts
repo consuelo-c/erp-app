@@ -124,3 +124,15 @@ test("the slip shows the movement's comprobante de egreso number under «Fecha d
 	expect(body).toMatch(/Fecha de pago[\s\S]*Comprobante de egreso #[\s\S]*0014[\s\S]*Periodo/);
 	expect(body).not.toContain('Transferencia');
 });
+
+test('the slip prints quantities with a decimal comma', () => {
+	const slip = {
+		...receipt,
+		draft: {
+			...receipt.draft,
+			earnings: [{ concept: 'DAYS_WORKED', qty: 7.25, derivedQty: 7.25, amount: 100000 }]
+		}
+	};
+	const { body } = render(Page, { props: { data: { receipt: slip } } as never });
+	expect(body).toContain('7,25 h');
+});
