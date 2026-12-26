@@ -127,12 +127,15 @@ test('reopened for the deposit, Cobrar picks the Depósito chip and fills Valor 
 	expect(body).toContain('Guardar $200.000');
 });
 
-test('with only the deposit pending Cobrar shows no chips, the Depósito picked and filled', async () => {
+test('with only the deposit pending Cobrar shows the one Depósito chip, picked and filled', async () => {
 	const id = await newOrder();
 	await fixture.payment(id, { concept: 'INSTALLMENT', amount: '1.173.600' });
 	const body = await formOf(id, DRIVER, 'saldo');
 	expect(body).toMatch(/name="picked"[^>]*value="COLLECT"[^>]*checked/);
-	expect(body).not.toContain('¿Qué cobras?');
+	expect(body).toContain('¿Qué cobras?');
+	expect(body).toMatch(/name="collect"[^>]*value="SECURITY_DEPOSIT"[^>]*checked/);
+	expect(body).toContain('Depósito $200.000');
+	expect(body).not.toContain('value="INSTALLMENT"');
 	expect(body).not.toContain('Queda por cobrar');
 	expect(inputOf(body, 'mode')).toContain('value="SECURITY_DEPOSIT"');
 	expect(inputOf(body, 'amount')).toContain('value="200.000"');
@@ -222,7 +225,9 @@ test('a billed order with its deposit pending opens on it, the cuenta linked for
 	const road = await formOf(id, DRIVER);
 	for (const body of [office, road]) {
 		expect(body).toContain('¿Qué vas a registrar?');
-		expect(body).not.toContain('¿Qué cobras?');
+		expect(body).toContain('¿Qué cobras?');
+		expect(body).toMatch(/name="collect"[^>]*value="SECURITY_DEPOSIT"[^>]*checked/);
+		expect(body).not.toContain('value="INSTALLMENT"');
 		expect(inputOf(body, 'mode')).toContain('value="SECURITY_DEPOSIT"');
 		expect(inputOf(body, 'amount')).toContain('value="200.000"');
 	}

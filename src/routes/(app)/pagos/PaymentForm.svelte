@@ -193,7 +193,7 @@
 				<p class="meta">Depósito por devolver {formatBalance(order.money.depositToReturn)}</p>
 			{/if}
 
-			{#if isCollect && 1 < collectOffers.length}
+			{#if isCollect}
 				<Choice legend="¿Qué cobras?">
 					{#each collectOffers as option (option.mode)}
 						<Chip
