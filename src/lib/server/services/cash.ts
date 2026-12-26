@@ -1003,6 +1003,7 @@ const cashBookFiltersSchema = z.object({
 		)
 		.transform((values) => CASH_CONCEPTS.filter((concept) => values.includes(concept))),
 	text: optional(z.string().trim().min(1)),
+	method: z.enum(PAYMENT_METHODS).optional().catch(undefined),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -1027,7 +1028,12 @@ export type CashBookEntry = {
 	receiptNumber: number;
 };
 
-export type CashBookRow = CashBookEntry & { hasNotes: boolean };
+export type CashBookRow = CashBookEntry & {
+	hasNotes: boolean;
+	recordedByName: string;
+	reversesReceipt: number | null;
+	isReversed: boolean;
+};
 
 export type ConceptOption = { value: string; label: string };
 
@@ -1068,6 +1074,8 @@ const CLAUSES: ((filters: CashBookFilters, actor: Actor) => Clause | null)[] = [
 					params: concepts
 				},
 	({ text }) => (text ? textClause(containing(text)) : null),
+	({ method }) =>
+		method ? { sql: 'cash_movements.payment_method = ?', params: [method] } : null,
 	(_, actor) => {
 		const hidden = CASH_CONCEPTS.filter((concept) => !readsConcept(actor, concept));
 		return 0 === hidden.length
@@ -1130,6 +1138,18 @@ function toEntry(row: EntryRow): CashBookEntry {
 	};
 }
 
+const PROTOTYPE_ROW_SQL = `(select receipt_number from cash_movements as original where original.id = cash_movements.reverses_id) as reverses_receipt,
+	exists (select 1 from cash_movements as offset_row where offset_row.reverses_id = cash_movements.id) as is_reversed,
+	coalesce((select contacts.full_name from users join employees on employees.id = users.employee_id
+		join contacts on contacts.id = employees.contact_id where users.username = cash_movements.created_by), cash_movements.created_by) as recorded_by_name`;
+
+type PrototypeRow = EntryRow & {
+	has_notes: number;
+	reverses_receipt: number | null;
+	is_reversed: number;
+	recorded_by_name: string;
+};
+
 async function listEntries(db: D1Database, where: Clause, offset: number): Promise<CashBookRow[]> {
 	const { results } = await db
 		.prepare(
@@ -1138,7 +1158,8 @@ async function listEntries(db: D1Database, where: Clause, offset: number): Promi
 				cash_movements.entity_id, cash_movements.attributes,
 				cash_movements.receipt_number, cash_movements.created_by, cash_movements.created_at,
 				payroll_runs.week_number, contacts.full_name,
-				${hasNotesSql('CASH_MOVEMENT')} as has_notes
+				${hasNotesSql('CASH_MOVEMENT')} as has_notes,
+				${PROTOTYPE_ROW_SQL}
 			from cash_movements
 			left join payroll_runs on cash_movements.entity_type = 'PAYROLL_RUN' and payroll_runs.id = cash_movements.entity_id
 			left join employees on employees.id = payroll_runs.employee_id
@@ -1148,8 +1169,14 @@ async function listEntries(db: D1Database, where: Clause, offset: number): Promi
 			limit ? offset ?`
 		)
 		.bind(...where.params, CASH_BOOK_PAGE_SIZE, offset)
-		.all<EntryRow & { has_notes: number }>();
-	return results.map((row) => ({ ...toEntry(row), hasNotes: 1 === row.has_notes }));
+		.all<PrototypeRow>();
+	return results.map((row) => ({
+		...toEntry(row),
+		hasNotes: 1 === row.has_notes,
+		reversesReceipt: row.reverses_receipt,
+		isReversed: 1 === row.is_reversed,
+		recordedByName: 'system' === row.created_by ? 'Sistema' : row.recorded_by_name
+	}));
 }
 
 async function sumTotals(
