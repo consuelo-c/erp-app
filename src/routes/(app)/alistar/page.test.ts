@@ -61,15 +61,38 @@ function pageOf(data: Data): string {
 
 const ONLINE: Data = { report, capturedAt: null, openOrderIds: null, text: '' };
 
-test('«Totales» first, then one section per delivery day, oldest first', () => {
+test('two tabs, «Por día» selected first and «Totales» beside it', () => {
 	const body = pageOf(ONLINE);
-	const totals = body.indexOf('Totales');
+	expect(body).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>\s*Por día\s*</);
+	expect(body).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>\s*Totales\s*</);
+});
+
+test('Por día: one block per day, oldest first, titled with its orders, only the first open', () => {
+	const body = pageOf(ONLINE);
 	const friday = body.indexOf('Vie 4 dic');
 	const saturday = body.indexOf('Sáb 5 dic');
-	expect(totals).toBeGreaterThan(-1);
-	expect(friday).toBeGreaterThan(totals);
+	expect(friday).toBeGreaterThan(-1);
 	expect(saturday).toBeGreaterThan(friday);
-	expect(body).toMatch(/Mantel blanco 3×3[^]*?>12<[^]*?Silla Tiffany dorada[^]*?>120</);
+	expect(body).toMatch(/<details[^>]*open[^>]*>\s*<summary[^>]*>[^]*?Vie 4 dic[^]*?2 pedidos/);
+	expect(body).toMatch(/<details(?![^>]*open)[^>]*>\s*<summary[^>]*>[^]*?Sáb 5 dic[^]*?1 pedido</);
+});
+
+test('Por día: a day holds its product totals', () => {
+	const body = pageOf(ONLINE);
+	expect(body).toMatch(/Vie 4 dic[^]*?Silla Tiffany dorada[^]*?>120</);
+});
+
+test('Totales sums the whole range, in its own panel', () => {
+	const body = pageOf(ONLINE);
+	expect(body).toMatch(
+		/<div[^>]*id="totales"[^>]*hidden[^>]*>[^]*?Mantel blanco 3×3[^]*?>12<[^]*?Silla Tiffany dorada[^]*?>120</
+	);
+});
+
+test('Alistar stays read-only: the only form is the search', () => {
+	const body = pageOf(ONLINE);
+	expect(body.match(/<form/g)).toHaveLength(1);
+	expect(body).not.toMatch(/method="POST"|type="checkbox"/i);
 });
 
 test('the range and the product are the lists’ search form, kept in the URL', () => {
@@ -87,7 +110,7 @@ test('the range and the product are the lists’ search form, kept in the URL', 
 test('each order line names the order, the client and the time; only the order links to Despachos', () => {
 	const body = pageOf(ONLINE);
 	expect(body).toMatch(
-		/<a[^>]*href="\/despachos\/123"[^>]*>\s*Pedido 123<\/a>\s*· Laura Gómez · 9:00 a\.m\.[^]*?>70</
+		/<a[^>]*href="\/despachos\/123"[^>]*>\s*Pedido 123<\/a>\s*· Laura Gómez · 9:00 a\.m\./
 	);
 	expect(body).toMatch(
 		/<a[^>]*href="\/despachos\/130"[^>]*>\s*Pedido 130<\/a>\s*· Postobón S\.A\.\s*</
