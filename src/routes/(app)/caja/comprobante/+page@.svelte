@@ -175,14 +175,14 @@
 	}
 
 	.print-head__title {
-		font-size: 14px;
+		font-size: var(--print-title);
 		font-weight: var(--weight-bold);
 		text-align: right;
 	}
 
 	.print-head__number {
 		margin-top: 3px;
-		font-size: 12px;
+		font-size: var(--print-md);
 	}
 
 	.print-band {
@@ -232,7 +232,7 @@
 	}
 
 	.print-amount__number {
-		font-size: 22px;
+		font-size: var(--print-amount);
 		font-variant-numeric: tabular-nums;
 	}
 

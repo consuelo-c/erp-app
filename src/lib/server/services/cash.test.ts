@@ -182,7 +182,10 @@ test("by default the book shows this month's movements, newest first, with link 
 		recordedBy: 'manager',
 		recordedAt: expect.any(Number),
 		receiptNumber: 2,
-		hasNotes: false
+		hasNotes: false,
+		recordedByName: 'manager',
+		reversesReceipt: null,
+		isReversed: false
 	});
 	expect(book.entries[3]).toMatchObject({
 		payee: 'Almacén La Gloria',
@@ -599,6 +602,36 @@ const typedCorrection = {
 	movement_date: '2026-10-21',
 	notes: ''
 };
+
+test('a book row names its movimiento contrario and its corrected movement', async () => {
+	await recordMovement(db, typedExpense, MANAGER);
+	await recordMovement(db, typedExpense, MANAGER);
+	await recordOffset(db, typedCorrection, MANAGER);
+	const rows = (await getCashBook(db, {}, MANAGER)).entries;
+	expect(
+		rows.map(({ id, reversesReceipt, isReversed }) => ({ id, reversesReceipt, isReversed }))
+	).toEqual([
+		{ id: 3, reversesReceipt: 1, isReversed: false },
+		{ id: 2, reversesReceipt: null, isReversed: false },
+		{ id: 1, reversesReceipt: null, isReversed: true }
+	]);
+});
+
+test('a book row says who recorded it: the contact name, «Sistema», or the username', async () => {
+	const gloria = await fixture.employee({
+		roles: ['MANAGER'],
+		full_name: 'Gloria Patricia Arango'
+	});
+	await recordMovement(db, typedExpense, gloria);
+	await recordMovement(db, typedExpense, { ...MANAGER, kind: 'system', username: 'system' });
+	await recordMovement(db, typedExpense, MANAGER);
+	const rows = (await getCashBook(db, {}, MANAGER)).entries;
+	expect(rows.map((row) => row.recordedByName)).toEqual([
+		'manager',
+		'Sistema',
+		'Gloria Patricia Arango'
+	]);
+});
 
 test('an offset keeps the concept and link, flips the amount and points at the original', async () => {
 	await recordMovement(db, typedExpense, MANAGER);

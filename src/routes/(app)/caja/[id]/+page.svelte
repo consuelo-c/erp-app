@@ -45,6 +45,9 @@
 	);
 
 	const title = $derived.by(() => {
+		if (movement.reverses) {
+			return `Movimiento contrario de #${formatReceiptNumber(movement.reverses.receiptNumber)}`;
+		}
 		const concept = CASH_CONCEPT_LABELS[movement.concept];
 		if (null !== movement.receivableId) {
 			return `${concept} · Nº ${movement.receivableId}`;
@@ -81,6 +84,12 @@
 		}
 		return [...new Set(reasons)].join(' ');
 	});
+
+	const menuHint = $derived(
+		null === movement.allows.edit && canOffset
+			? 'Editar cambia la descripción. Para corregir el valor, registra un movimiento contrario.'
+			: undefined
+	);
 
 	const menuActions: (MenuAction | false)[] = $derived([
 		null === movement.allows.print && {
@@ -143,7 +152,7 @@
 	{#snippet header()}
 		<ScreenHeader {title} backHref={data.volver}>
 			{#snippet actions()}
-				<ActionMenu actions={menuActions} />
+				<ActionMenu actions={menuActions} hint={menuHint} />
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}
@@ -257,11 +266,6 @@
 	{/if}
 	{#if null === movement.allows.edit && textOnlyReason}
 		<p class="note">{textOnlyReason}</p>
-	{:else if null === movement.allows.edit && canOffset}
-		<p class="note">
-			«Editar» corrige un error de digitación. Para corregir el concepto o el origen, registra el
-			movimiento contrario.
-		</p>
 	{/if}
 </Screen>
 

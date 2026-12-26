@@ -1028,7 +1028,12 @@ export type CashBookEntry = {
 	receiptNumber: number;
 };
 
-export type CashBookRow = CashBookEntry & { hasNotes: boolean };
+export type CashBookRow = CashBookEntry & {
+	hasNotes: boolean;
+	recordedByName: string;
+	reversesReceipt: number | null;
+	isReversed: boolean;
+};
 
 export type ConceptOption = { value: string; label: string };
 
@@ -1132,6 +1137,32 @@ function toEntry(row: EntryRow): CashBookEntry {
 	};
 }
 
+const REVERSAL_AND_RECORDER_SQL = `(select original.receipt_number from cash_movements as original
+		where original.id = cash_movements.reverses_id) as reverses_receipt,
+	exists (select 1 from cash_movements as correction
+		where correction.reverses_id = cash_movements.id) as is_reversed,
+	(select recorder.full_name from users
+		join employees on employees.id = users.employee_id
+		join contacts as recorder on recorder.id = employees.contact_id
+		where users.username = cash_movements.created_by) as recorder_name`;
+
+type BookRowColumns = EntryRow & {
+	has_notes: number;
+	reverses_receipt: number | null;
+	is_reversed: number;
+	recorder_name: string | null;
+};
+
+function toBookRow(row: BookRowColumns): CashBookRow {
+	return {
+		...toEntry(row),
+		hasNotes: 1 === row.has_notes,
+		reversesReceipt: row.reverses_receipt,
+		isReversed: 1 === row.is_reversed,
+		recordedByName: 'system' === row.created_by ? 'Sistema' : (row.recorder_name ?? row.created_by)
+	};
+}
+
 async function listEntries(db: D1Database, where: Clause, offset: number): Promise<CashBookRow[]> {
 	const { results } = await db
 		.prepare(
@@ -1140,7 +1171,8 @@ async function listEntries(db: D1Database, where: Clause, offset: number): Promi
 				cash_movements.entity_id, cash_movements.attributes,
 				cash_movements.receipt_number, cash_movements.created_by, cash_movements.created_at,
 				payroll_runs.week_number, contacts.full_name,
-				${hasNotesSql('CASH_MOVEMENT')} as has_notes
+				${hasNotesSql('CASH_MOVEMENT')} as has_notes,
+				${REVERSAL_AND_RECORDER_SQL}
 			from cash_movements
 			left join payroll_runs on cash_movements.entity_type = 'PAYROLL_RUN' and payroll_runs.id = cash_movements.entity_id
 			left join employees on employees.id = payroll_runs.employee_id
@@ -1150,8 +1182,8 @@ async function listEntries(db: D1Database, where: Clause, offset: number): Promi
 			limit ? offset ?`
 		)
 		.bind(...where.params, CASH_BOOK_PAGE_SIZE, offset)
-		.all<EntryRow & { has_notes: number }>();
-	return results.map((row) => ({ ...toEntry(row), hasNotes: 1 === row.has_notes }));
+		.all<BookRowColumns>();
+	return results.map(toBookRow);
 }
 
 async function sumTotals(

@@ -3,7 +3,7 @@ import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
-import { movementStatements, recordMovement } from '#lib/server/services/cash.ts';
+import { movementStatements, recordMovement, recordOffset } from '#lib/server/services/cash.ts';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import * as route from './+page.server';
 import Page from './+page.svelte';
@@ -272,4 +272,34 @@ test('the method is remembered with the other filters', async () => {
 		throw new Error('Caja from the menu should open on the remembered filters');
 	}
 	expect(new URL(thrown.location, 'http://localhost').searchParams.get('metodo')).toBe('TRANSFER');
+});
+
+test('rows are grouped under a day heading, each one a link with its recibo, method and who recorded it', async () => {
+	const html = await bookOf();
+	expect(html).not.toContain('<table');
+	expect(html).toMatch(/<h2[^>]*>\s*Mar 20 oct 2026\s*<\/h2>/);
+	expect(html).toMatch(
+		/<a[^>]*href="\/caja\/2"[^>]*>[\s\S]*?Otro ingreso[\s\S]*?Recibo 0001 · Efectivo · Registró manager[\s\S]*?<\/a>/
+	);
+	expect(html).toMatch(/<a[^>]*href="\/caja\/1"[^>]*>[\s\S]*?Registró manager/);
+});
+
+test('a movimiento contrario reads «Contrario de #N» and the movement it corrects is «Corregido»', async () => {
+	await recordOffset(
+		db,
+		{
+			reverses_id: '1',
+			description: 'Corrige el comprobante',
+			payee: 'Almacén Éxito Laureles',
+			payment_method: 'CASH',
+			movement_date: '2026-10-21',
+			notes: ''
+		},
+		MANAGER
+	);
+	const html = await bookOf();
+	expect(html).toMatch(/<a[^>]*href="\/caja\/3"[^>]*>[\s\S]*?Contrario de #0001/);
+	const corrected = html.match(/<a[^>]*href="\/caja\/1"[\s\S]*?<\/a>/)?.[0] ?? '';
+	expect(corrected).toContain('Corregido');
+	expect(html.match(/Corregido/g)).toHaveLength(1);
 });
