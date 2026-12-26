@@ -1,5 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import type { Handle } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
+import { UNEXPECTED_ERROR_MESSAGE } from '#lib/unexpected-error.ts';
 import type { Actor } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { validateSession } from '#lib/server/services/auth.ts';
@@ -41,4 +42,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 		response.headers.set('Cache-Control', 'private, no-store');
 	}
 	return response;
+};
+
+export const handleError: HandleServerError = ({ kind }) => {
+	if ('unknown' === kind) {
+		return { message: UNEXPECTED_ERROR_MESSAGE };
+	}
 };
