@@ -40,9 +40,9 @@ const address = { address_1: 'Calle 10 # 43-12, El Poblado', address_2: null };
 
 const GREEN = 'Pedido guardado con éxito';
 const BLUE =
-	'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Cobrar o devolver», en el menú «…», el pago del pedido y el depósito de garantía.';
+	'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Cobrar o devolver» el pago del pedido y el depósito de garantía.';
 const BLUE_WITHOUT_DEPOSIT =
-	'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Cobrar o devolver», en el menú «…».';
+	'El transporte y el total son lo que se le cobra al cliente, no pagos recibidos. Registra el pago con «Cobrar o devolver».';
 
 let db: D1Database;
 let fixture: ReturnType<typeof createFixture>;
@@ -102,6 +102,23 @@ async function detailWith(
 	return render(Page, { props: { data: { roles: user.roles, ...data }, form } as never }).body;
 }
 
+function positions(html: string, labels: string[]): number[] {
+	let from = 0;
+	return labels.map((label) => {
+		const at = html.indexOf(label, from);
+		from = 0 <= at ? at : from;
+		return at;
+	});
+}
+
+async function headAt(id: number): Promise<string> {
+	state.page.url = new URL(`http://localhost/pedidos/${id}`);
+	const event = { locals: { user: SALES }, params: { id: String(id) }, url: state.page.url };
+	const data = await load(event as never);
+	return render(Page, { props: { data: { roles: SALES.roles, ...data }, form: null } as never })
+		.head;
+}
+
 async function locationAfter(post: () => unknown): Promise<string> {
 	try {
 		await post();
@@ -128,12 +145,68 @@ test('a new order’s detail shows the green notice and under it the blue one', 
 	expect(body.indexOf(BLUE)).toBeGreaterThan(body.indexOf(GREEN));
 });
 
-test('the detail warns «Faltan N X para estas fechas» while stock is short, not once it is out', async () => {
+test('one collapsed «Faltan N productos» banner lists each shortage, and leaves once stock is out', async () => {
 	const scarce = await fixture.product({ name: 'Mesa escasa', total_quantity: '4' });
-	const id = await newOrder({ order_items: [{ product_id: scarce, qty: 10, unit_price: 2500 }] });
-	expect(await detailAt(id, '')).toContain('Faltan 6 Mesa escasa para estas fechas');
+	const short = await fixture.product({ name: 'Copa corta', total_quantity: '9' });
+	const id = await newOrder({
+		order_items: [
+			{ product_id: scarce, qty: 10, unit_price: 2500 },
+			{ product_id: short, qty: 10, unit_price: 2500 }
+		]
+	});
+	const body = withoutComments(await detailAt(id, ''));
+	expect(body).toMatch(/<details[^>]*>\s*<summary[^>]*>Faltan 7 productos para estas fechas/);
+	expect(body.match(/<details/g)).toHaveLength(1);
+	expect(body).toMatch(/<li>Faltan 6 Mesa escasa<\/li>/);
+	expect(body).toMatch(/<li>Faltan 1 Copa corta<\/li>/);
 	await fixture.advanceTo(id, 'OUT_FOR_DELIVERY');
 	expect(await detailAt(id, '')).not.toContain('Faltan');
+});
+
+test('the banner says «producto» for a shortage of one', async () => {
+	const short = await fixture.product({ name: 'Copa corta', total_quantity: '9' });
+	const id = await newOrder({ order_items: [{ product_id: short, qty: 10, unit_price: 2500 }] });
+	expect(await detailAt(id, '')).toContain('Faltan 1 producto para estas fechas');
+});
+
+test('the detail’s blocks come in the shared order, with the client’s name as a heading', async () => {
+	const id = await newOrder({ status: 'DELIVERED' });
+	const html = withoutComments(await detailAt(id, ''));
+	const at = positions(html, [
+		'Luz Marina Restrepo',
+		'Evento',
+		'Entrega y recogida',
+		'Productos (',
+		'Totales',
+		'Pagos',
+		'Notas internas',
+		'Siguiente paso'
+	]);
+	expect(at.every((position) => 0 <= position)).toBe(true);
+	expect(at).toEqual([...at].sort((first, second) => first - second));
+	expect(html).toMatch(/<h2 class="section-title client-name[^"]*">Luz Marina Restrepo<\/h2>/);
+});
+
+test('the detail’s one DOM carries both columns, the side one holding Totales', async () => {
+	const html = withoutComments(await detailAt(await newOrder(), ''));
+	expect(html).toMatch(/<aside class="od__side">[\s\S]*Totales[\s\S]*<\/aside>/);
+	expect(html.match(/Totales/g)).toHaveLength(1);
+});
+
+test('an empty historial says what will show up in it', () => {
+	const body = render(OrderTimeline, {
+		props: { orderId: 1, entries: [], backHref: '/pedidos' }
+	}).body;
+	expect(body).toContain(
+		'Aquí aparecerán los cambios de estado, pagos, novedades y notas de este pedido.'
+	);
+});
+
+test('the title is «Pedido #N» in the page and in the tab', async () => {
+	const id = await newOrder();
+	const html = withoutComments(await detailAt(id, ''));
+	expect(html).toMatch(new RegExp(`<h1[^>]*>\\s*Pedido #${id}\\s*</h1>`));
+	expect(await headAt(id)).toContain(`<title>Pedido #${id} · Banquetes Consuelo C</title>`);
 });
 
 test('with an agreed deposit of $0 the blue notice leaves the deposit out', async () => {
@@ -196,11 +269,11 @@ test("«Totales» names the discount's percentage beside its pesos", async () =>
 	expect(body).toContain('<span>Descuento (10 %)</span> <span>−$5.000</span>');
 });
 
-test('the pedido keeps Productos before Totales and Notas, with no next-step block', async () => {
+test('the pedido keeps Productos before Totales and Notas, and the next step last', async () => {
 	const body = withoutComments(await detailAt(await newOrder(), ''));
 	expect(body.indexOf('Productos (')).toBeLessThan(body.indexOf('Totales'));
 	expect(body.indexOf('Totales')).toBeLessThan(body.indexOf('Notas internas'));
-	expect(body).not.toContain('Siguiente paso');
+	expect(body.indexOf('Notas internas')).toBeLessThan(body.indexOf('Siguiente paso'));
 });
 
 test('«Productos» lists the lines by name, each «Nombre × cantidad» with the prices not bold', async () => {
@@ -233,8 +306,7 @@ test('«Totales» lists the statement’s rows under «Transporte», in its orde
 		'Total $230.000 (strong)',
 		'Pagado $100.000',
 		'Saldo $130.000 (strong)',
-		'Depósito acordado $200.000',
-		'Depósito recibido $50.000'
+		'Depósito acordado $200.000 · recibido $50.000'
 	]);
 });
 
@@ -248,8 +320,7 @@ test('a billed order reads its own Pagado and Saldo and «Cuenta de cobro Nº N�
 		'Pagado $100.000',
 		'Saldo $130.000 (strong)',
 		`Cuenta de cobro Nº ${receivableId} `,
-		'Depósito acordado $200.000',
-		'Depósito recibido $0'
+		'Depósito acordado $200.000 · recibido $0'
 	]);
 	expect(body).toContain(`href="/cuentas-de-cobro/${receivableId}?volver=`);
 	expect(body).not.toContain('Saldo pendiente en cuenta de cobro');
@@ -265,8 +336,7 @@ test('a cancelled order reads «A favor del cliente», Pagado plus the deposit r
 		'Total $230.000 (strong)',
 		'Pagado $100.000',
 		'A favor del cliente $150.000 (strong)',
-		'Depósito acordado $200.000',
-		'Depósito recibido $50.000'
+		'Depósito acordado $200.000 · recibido $50.000'
 	]);
 	expect(body).not.toContain('Saldo');
 });
@@ -526,21 +596,33 @@ function menuOf(body: string): string {
 	return /<ul class="action-menu__list[^"]*"[\s\S]*?<\/ul>/.exec(body)?.[0] ?? '';
 }
 
-test('«Cobrar o devolver» is in the «…» while a payment is offered, never a button by «Pagos»', async () => {
+test('«Cobrar o devolver» is a plain button in the next step while money is due, never in the «…»', async () => {
 	const id = await newOrder();
 	const body = withoutComments(await detailAt(id, ''));
 	const href = `/pagos\\?pedido=${id}&amp;volver=%2Fpedidos%2F${id}`;
-	expect(menuOf(body)).toMatch(
-		new RegExp(`<a[^>]*href="${href}"[^>]*>[\\s\\S]*?Cobrar o devolver`)
+	expect(menuOf(body)).not.toContain('Cobrar o devolver');
+	expect(body).toMatch(
+		new RegExp(`Siguiente paso[\\s\\S]*?<a[^>]*href="${href}"[^>]*>[\\s\\S]*?Cobrar o devolver`)
 	);
 	expect(body.match(new RegExp(`href="${href}"`, 'g'))).toHaveLength(1);
+	expect(body).toMatch(/btn--outlined[^>]*>Cobrar o devolver|Cobrar o devolver/);
+	expect(body).not.toContain('Convertir en pedido');
+});
+
+test('«Cobrar o devolver» shows for a deposit due back, and hides once nothing is due', async () => {
 	const paid = await newOrder({ deposit_amount: 0 });
 	await fixture.payment(paid, { concept: 'INSTALLMENT', amount: '230.000' });
-	const greyed = menuOf(withoutComments(await detailAt(paid, '', SALES)));
-	expect(greyed).not.toContain('/pagos?pedido=');
-	expect(greyed).toMatch(
-		/<button[^>]*disabled[^>]*>[\s\S]*?Cobrar o devolver[\s\S]*?<small[^>]*>Este pedido ya está pagado\.<\/small>/
-	);
+	expect(await detailAt(paid, '')).not.toContain('Cobrar o devolver');
+	expect(await detailAt(paid, '')).not.toContain('Siguiente paso');
+	const held = await newOrder({ deposit_amount: 50000 });
+	await fixture.payment(held, { concept: 'INSTALLMENT', amount: '230.000' });
+	await fixture.payment(held, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
+	expect(await detailAt(held, '')).toContain('Cobrar o devolver');
+});
+
+test('the help text no longer sends the rep to the «…» menu', async () => {
+	const body = await detailAt(await newOrder(), '?guardado=nuevo');
+	expect(body).not.toContain('en el menú');
 });
 
 test('a cancelled pedido greys each item its state blocks, with the reason, and keeps the rest', async () => {
@@ -631,25 +713,16 @@ test('the old payment entries are gone: one «Cobrar o devolver» stands for the
 	const early = menuOf(
 		withoutComments(await detailAt(await newOrder({ status: 'CONFIRMED' }), ''))
 	);
-	expect(early).toContain('Cobrar o devolver');
+	expect(early).not.toContain('Cobrar o devolver');
 });
 
-test('«Cobrar o devolver» opens on a billed order while its deposit is pending', async () => {
+test('«Cobrar o devolver» stays on a billed order while its deposit is pending, and goes when nothing is due', async () => {
 	const id = await newOrder();
 	await fixture.receivable([id]);
-	const menu = menuOf(withoutComments(await detailAt(id, '')));
-	expect(menu).toContain(`/pagos?pedido=${id}`);
-});
-
-test('«Cobrar o devolver» on a billed order with nothing to record greys with the cuenta’s message', async () => {
-	const id = await newOrder({ deposit_amount: 0 });
-	const receivable = await fixture.receivable([id]);
-	const menu = menuOf(withoutComments(await detailAt(id, '')));
-	expect(menu).toMatch(
-		new RegExp(
-			`<button[^>]*disabled[^>]*>[\\s\\S]*?Cobrar o devolver[\\s\\S]*?<small[^>]*>El pago va en la cuenta de cobro Nº ${receivable}\\.</small>`
-		)
-	);
+	expect(await detailAt(id, '')).toContain(`/pagos?pedido=${id}`);
+	const free = await newOrder({ deposit_amount: 0 });
+	await fixture.receivable([free]);
+	expect(await detailAt(free, '')).not.toContain('Cobrar o devolver');
 });
 
 test.each([SALES, MANAGER])(
@@ -664,7 +737,6 @@ test.each([SALES, MANAGER])(
 			'Editar',
 			'Crear extensión',
 			'Cotizar de nuevo',
-			'Cobrar o devolver',
 			'Emitir cuenta de cobro',
 			'Agregar nota',
 			'Cancelar pedido'
@@ -675,7 +747,7 @@ test.each([SALES, MANAGER])(
 		expect(menu).not.toContain('Duplicar');
 		expect(menu).toMatch(/printer[\s\S]*?Imprimir/);
 		expect(menu).toMatch(/repeat[\s\S]*?Cotizar de nuevo/);
-		expect(menu).toMatch(/wallet[\s\S]*?Cobrar o devolver/);
+		expect(menu).not.toContain('Cobrar o devolver');
 	}
 );
 
@@ -913,12 +985,13 @@ test('the sub-pages of a pedido opened from Caja carry volver: Editar, Extender 
 	const id = await newOrder({ status: 'DELIVERED' });
 	const origin = '/caja/7?mes=2026-10';
 	const volver = new URLSearchParams({ volver: origin }).toString();
-	const menu = menuOf(withoutComments(await detailAt(id, `?${volver}`)));
+	const body = withoutComments(await detailAt(id, `?${volver}`));
+	const menu = menuOf(body);
 	expect(menu).toContain(`href="/pedidos/${id}/editar?${volver.replaceAll('&', '&amp;')}"`);
 	expect(menu).toContain(`href="/pedidos/${id}/extension?${volver.replaceAll('&', '&amp;')}"`);
 	const detail = `/pedidos/${id}?${volver}`;
 	const payment = new URLSearchParams({ pedido: String(id), volver: detail }).toString();
-	expect(menu).toContain(`href="/pagos?${payment.replaceAll('&', '&amp;')}"`);
+	expect(body).toContain(`href="/pagos?${payment.replaceAll('&', '&amp;')}"`);
 });
 
 test('Volver and Cancelar of Editar and Extender return to the pedido with its origin', async () => {

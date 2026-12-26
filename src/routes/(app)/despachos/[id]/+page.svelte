@@ -196,12 +196,12 @@
 </script>
 
 <svelte:head>
-	<title>Pedido #{order.id} · Despachos · Banquetes Consuelo C</title>
+	<title>Despacho #{order.id} · Banquetes Consuelo C</title>
 </svelte:head>
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Despacho pedido #{order.id}" {backHref}>
+		<ScreenHeader title="Despacho #{order.id}" {backHref}>
 			{#snippet actions()}
 				<span class="badges">
 					<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>

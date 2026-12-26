@@ -96,6 +96,18 @@
 		)
 	);
 
+	const DEPOSIT_KINDS = ['depositAgreed', 'depositReceived'];
+	const totalsRows = $derived(order.money.rows.filter((row) => !DEPOSIT_KINDS.includes(row.kind)));
+	const deposit = $derived.by(() => {
+		const amountOf = (kind: string) =>
+			order.money.rows.find((row) => kind === row.kind)?.amount ?? null;
+		const agreed = amountOf('depositAgreed');
+		const received = amountOf('depositReceived');
+		return null === agreed || null === received
+			? null
+			: `acordado ${formatBalance(agreed)} · recibido ${formatBalance(received)}`;
+	});
+
 	const partyHint = $derived(
 		`${incidentMoney
 			.map((row) => `${row.label} ${formatBalance(row.amount ?? 0)}`)
@@ -188,14 +200,6 @@
 	</div>
 {/if}
 
-{#if pedidos}
-	{#each order.shortages as shortage (shortage.productId)}
-		<div class="lead-notice">
-			<Notice tone="warning">Faltan {shortage.short} {shortage.name} para estas fechas</Notice>
-		</div>
-	{/each}
-{/if}
-
 {#if order.parentOrderId}
 	<div class="lead-notice">
 		<Notice tone="info">
@@ -226,137 +230,154 @@
 
 {@render trailingNotices?.()}
 
-<h2 class="section-title client">{order.client.name}</h2>
-<div class="reach">
-	<ReachLines phone={order.client.phone} whatsapp={order.client.whatsapp} />
-</div>
-<div class="delivery-address">{@render address(delivery.address_1, delivery.address_2)}</div>
+<div class={['od', isProductsLast && 'od--products-last']}>
+	<div class="od__main">
+		<h2 class="section-title client-name">{order.client.name}</h2>
+		<div class="reach">
+			<ReachLines phone={order.client.phone} whatsapp={order.client.whatsapp} />
+		</div>
+		<div class="delivery-address">{@render address(delivery.address_1, delivery.address_2)}</div>
 
-{#if order.extensions.length}
-	<h2 class="section-title">Extensiones</h2>
-	<ul class="detail-list">
-		{#each order.extensions as extension (extension.id)}
+		{#if pedidos && order.shortages.length}
+			{@const missing = order.shortages.reduce((sum, shortage) => sum + shortage.short, 0)}
+			<details class="shortages">
+				<summary>
+					{`Faltan ${missing} ${1 === missing ? 'producto' : 'productos'} para estas fechas`}
+				</summary>
+				<ul>
+					{#each order.shortages as shortage (shortage.productId)}
+						<li>Faltan {shortage.short} {shortage.name}</li>
+					{/each}
+				</ul>
+			</details>
+		{/if}
+
+		{#if order.extensions.length}
+			<h2 class="section-title">Extensiones</h2>
+			<ul class="detail-list">
+				{#each order.extensions as extension (extension.id)}
+					<li>
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- orderHref() builds it with resolve() -->
+						<a href={orderHref(extension.id)}>
+							#{extension.id} · {formatShortDay(extension.deliveryDate)} – {formatShortDay(
+								extension.pickupDate
+							)}
+						</a>
+						<Badge tone={ORDER_STATUS_TONES[extension.status]}>
+							{ORDER_STATUS_LABELS[extension.status]}
+						</Badge>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+
+		<h2 class="section-title">Evento</h2>
+		<ul class="detail-list">
+			<li><span>Fecha del evento</span><span>{formatLongDay(order.eventDate)}</span></li>
+		</ul>
+
+		<ClientObservations observations={order.observations} />
+
+		<h2 class="section-title">Entrega y recogida</h2>
+		<ul class="detail-list">
 			<li>
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- orderHref() builds it with resolve() -->
-				<a href={orderHref(extension.id)}>
-					#{extension.id} · {formatShortDay(extension.deliveryDate)} – {formatShortDay(
-						extension.pickupDate
-					)}
-				</a>
-				<Badge tone={ORDER_STATUS_TONES[extension.status]}>
-					{ORDER_STATUS_LABELS[extension.status]}
-				</Badge>
+				<span>↑ Entrega</span><span class={{ franja: readTripTime(delivery).isFranja }}>
+					{tripWhen(order.deliveryDate, delivery)}
+				</span>
 			</li>
-		{/each}
-	</ul>
-{/if}
+			<li class="detail-list__row--plain">
+				<span>Método de entrega</span><span>{DELIVERY_METHOD_LABELS[delivery.method]}</span>
+			</li>
+			{#if delivery.carrier}
+				{@render carrierRow(delivery.carrier)}
+			{/if}
+			<li>
+				<span>↓ Recogida</span><span class={{ franja: readTripTime(pickup).isFranja }}>
+					{tripWhen(order.pickupDate, pickup)}
+				</span>
+			</li>
+			<li class="detail-list__row--plain">
+				<span>Método de retorno</span><span>{RETURN_METHOD_LABELS[pickup.method]}</span>
+			</li>
+			{#if pickup.carrier}
+				{@render carrierRow(pickup.carrier)}
+			{/if}
+			{#if isPickupElsewhere}
+				<li class="detail-list__row--plain">
+					<span>Dirección de recogida</span>
+					{@render address(pickup.address_1, pickup.address_2)}
+				</li>
+			{/if}
+			<li class="detail-list__row--plain">
+				<span>Días cobrados</span><span>{order.rentalDays}</span>
+			</li>
+		</ul>
 
-<h2 class="section-title">Evento</h2>
-<ul class="detail-list">
-	<li><span>Fecha del evento</span><span>{formatLongDay(order.eventDate)}</span></li>
-</ul>
+		<div class="od__products">{@render products()}</div>
 
-<ClientObservations observations={order.observations} />
-
-<h2 class="section-title">Entrega y recogida</h2>
-<ul class="detail-list">
-	<li>
-		<span>↑ Entrega</span><span class={{ franja: readTripTime(delivery).isFranja }}>
-			{tripWhen(order.deliveryDate, delivery)}
-		</span>
-	</li>
-	<li class="detail-list__row--plain">
-		<span>Método de entrega</span><span>{DELIVERY_METHOD_LABELS[delivery.method]}</span>
-	</li>
-	{#if delivery.carrier}
-		{@render carrierRow(delivery.carrier)}
-	{/if}
-	<li>
-		<span>↓ Recogida</span><span class={{ franja: readTripTime(pickup).isFranja }}>
-			{tripWhen(order.pickupDate, pickup)}
-		</span>
-	</li>
-	<li class="detail-list__row--plain">
-		<span>Método de retorno</span><span>{RETURN_METHOD_LABELS[pickup.method]}</span>
-	</li>
-	{#if pickup.carrier}
-		{@render carrierRow(pickup.carrier)}
-	{/if}
-	{#if isPickupElsewhere}
-		<li class="detail-list__row--plain">
-			<span>Dirección de recogida</span>
-			{@render address(pickup.address_1, pickup.address_2)}
-		</li>
-	{/if}
-	<li class="detail-list__row--plain">
-		<span>Días cobrados</span><span>{order.rentalDays}</span>
-	</li>
-</ul>
-
-{#if !isProductsLast}
-	{@render products()}
-{/if}
-
-<h2 class="section-title">Totales</h2>
-<ul class="detail-list">
-	<li class="detail-list__row--plain">
-		<span>Subtotal</span><span>{formatPesos(order.itemsTotal)}</span>
-	</li>
-	<li class="detail-list__row--plain">
-		<span>{discountLabel(order)}</span>
-		<span>{0 === order.discount ? formatPesos(0) : `−${formatPesos(order.discount)}`}</span>
-	</li>
-	<li class="detail-list__row--plain">
-		<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
-	</li>
-	<MoneyRows rows={order.money.rows} {linkedReceivableId} />
-</ul>
-<MoneyLines
-	order={{
-		status: order.status,
-		receivableId: order.receivableId,
-		toCollect: order.money.toCollect,
-		depositPending: order.money.concepts.SECURITY_DEPOSIT.pending,
-		depositToReturn: order.money.depositToReturn
-	}}
-/>
-
-{#if incidents?.length}
-	<h2 class="section-title" id="novedades">Novedades ({incidents.length})</h2>
-	{#if incidentCards.showMoney}
-		<p class="meta incidents__money">
-			{incidentMoney.map((row) => `${row.label} ${formatBalance(row.amount ?? 0)}`).join(' · ')}
-		</p>
-	{/if}
-	<IncidentCards
-		{incidents}
-		volver={incidentCards.volver}
-		reportHref={incidentCards.reportHref}
-		buttonSize={incidentCards.buttonSize}
-		{partyHint}
-	/>
-{/if}
-
-{#if pedidos}
-	<h2 class="section-title payments__heading">Pagos</h2>
-	<div class="payments">
-		<PaymentList payments={order.payments} readsCashBook={pedidos.readsCashBook} />
+		{#if incidents?.length}
+			<h2 class="section-title" id="novedades">Novedades ({incidents.length})</h2>
+			{#if incidentCards.showMoney}
+				<p class="meta incidents__money">
+					{incidentMoney.map((row) => `${row.label} ${formatBalance(row.amount ?? 0)}`).join(' · ')}
+				</p>
+			{/if}
+			<IncidentCards
+				{incidents}
+				volver={incidentCards.volver}
+				reportHref={incidentCards.reportHref}
+				buttonSize={incidentCards.buttonSize}
+				{partyHint}
+			/>
+		{/if}
 	</div>
-{/if}
 
-<NoteThread
-	notes={order.notes}
-	bind:isAddOpen={isAddNoteOpen}
-	addMessage={addNoteMessage}
-	changeMessage={changeNoteMessage}
-	{isOffline}
-/>
+	<aside class="od__side">
+		<h2 class="section-title">Totales</h2>
+		<ul class="detail-list">
+			<li class="detail-list__row--plain">
+				<span>Subtotal</span><span>{formatPesos(order.itemsTotal)}</span>
+			</li>
+			<li class="detail-list__row--plain">
+				<span>{discountLabel(order)}</span>
+				<span>{0 === order.discount ? formatPesos(0) : `−${formatPesos(order.discount)}`}</span>
+			</li>
+			<li class="detail-list__row--plain">
+				<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
+			</li>
+			<MoneyRows rows={totalsRows} {linkedReceivableId} />
+			{#if deposit}
+				<li class="detail-list__row--plain deposit"><span>Depósito</span><span>{deposit}</span></li>
+			{/if}
+		</ul>
+		<MoneyLines
+			order={{
+				status: order.status,
+				receivableId: order.receivableId,
+				toCollect: order.money.toCollect,
+				depositPending: order.money.concepts.SECURITY_DEPOSIT.pending,
+				depositToReturn: order.money.depositToReturn
+			}}
+		/>
 
-{#if isProductsLast}
-	{@render products()}
-{/if}
+		{#if pedidos}
+			<h2 class="section-title payments__heading">Pagos</h2>
+			<div class="payments">
+				<PaymentList payments={order.payments} readsCashBook={pedidos.readsCashBook} />
+			</div>
+		{/if}
 
-{@render nextStep?.()}
+		<NoteThread
+			notes={order.notes}
+			bind:isAddOpen={isAddNoteOpen}
+			addMessage={addNoteMessage}
+			changeMessage={changeNoteMessage}
+			{isOffline}
+		/>
+
+		<div class="od__step">{@render nextStep?.()}</div>
+	</aside>
+</div>
 
 <style>
 	p {
@@ -376,8 +397,33 @@
 		border-radius: var(--radius-sm);
 	}
 
-	.client {
+	.client-name {
 		margin-bottom: var(--space-2);
+	}
+
+	.shortages {
+		padding: var(--space-5) var(--space-7);
+		margin-bottom: var(--space-8);
+		color: var(--warning-fg);
+		background: var(--warning-bg);
+		border-radius: var(--radius-md);
+	}
+
+	.shortages summary {
+		display: flex;
+		align-items: center;
+		min-height: var(--tap-min);
+		font-weight: var(--weight-semibold);
+		cursor: pointer;
+	}
+
+	.shortages ul {
+		padding-left: var(--space-8);
+		margin: var(--space-3) 0 0;
+	}
+
+	.deposit {
+		margin-top: var(--space-4);
 	}
 
 	.address {
