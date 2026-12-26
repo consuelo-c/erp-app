@@ -130,6 +130,11 @@ async function locationAfterSaving(
 	throw new Error('The action did not redirect');
 }
 
+test('an entrega above what the giver has still saves, typed with its separators', async () => {
+	await collect(driver, '680.000');
+	expect(await locationAfterSaving('$1.200.000')).toBe('/efectivo');
+});
+
 test('nobody holding anything says so', async () => {
 	expect(await screen()).toContain('Nadie tiene efectivo por entregar.');
 });

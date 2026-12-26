@@ -451,7 +451,7 @@ test('the drawer, or a Sales rep receiving their own, records an entrega; the dr
 	});
 });
 
-test('refused: an entrega of $0, a driver receiving, giving to oneself, more than Tiene', async () => {
+test('refused: an entrega of $0, a driver receiving, giving to oneself, an entrega over Tiene saves', async () => {
 	const seller = await fixture.employee({ roles: ['SALES'] });
 	const otherDriver = await fixture.employee({ roles: ['DRIVER'] });
 	await collect(driver, await onTheRoad());
@@ -481,10 +481,6 @@ test('refused: an entrega of $0, a driver receiving, giving to oneself, more tha
 		await recordHandover(db, handover({ employee_id: String(seller.employeeId) }), seller)
 	).toMatchObject({ ok: false, message: 'Quien recibe no puede ser quien entregó' });
 	expect(await recordHandover(db, handover({ amount: '980.001' }), MANAGER)).toMatchObject({
-		ok: false,
-		errors: { amount: 'Supera lo que tiene: $980.000' }
-	});
-	expect(await recordHandover(db, handover({ amount: '980.000' }), MANAGER)).toMatchObject({
 		ok: true
 	});
 });

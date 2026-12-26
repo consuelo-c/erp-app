@@ -4,6 +4,11 @@ export function formatPesos(pesos: number): string {
 	return `$${grouped.format(pesos)}`;
 }
 
+export function formatPesosInput(typed: string): string {
+	const digits = typed.replace(/\D/g, '');
+	return '' === digits ? '' : formatPesos(Number(digits));
+}
+
 export function formatSignedPesos(pesos: number): string {
 	return `${pesos < 0 ? '−' : '+'}${formatPesos(Math.abs(pesos))}`;
 }

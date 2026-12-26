@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
-import { formatBalance } from '#lib/format.ts';
 import { CASH_CONCEPT_LABELS } from '#lib/labels.ts';
 import type { LatestCuadre } from '#lib/latest-cuadre.ts';
 import { parsePesos } from '#lib/payroll.ts';
@@ -847,14 +846,8 @@ async function checkReceiver(
 	return { receiverId };
 }
 
-async function amountRefusal(db: D1Database, form: HandoverForm): Promise<Refusal | null> {
-	if (form.amount <= 0) {
-		return refusal('amount', 'Escribe el valor recibido');
-	}
-	const balance = await sumBalance(db, form.employee_id);
-	return balance < form.amount
-		? refusal('amount', `Supera lo que tiene: ${formatBalance(balance)}`)
-		: null;
+function amountRefusal(form: HandoverForm): Refusal | null {
+	return form.amount <= 0 ? refusal('amount', 'Escribe el valor recibido') : null;
 }
 
 export async function recordHandover(
@@ -874,7 +867,7 @@ export async function recordHandover(
 	if ('refusal' in receiver) {
 		return receiver.refusal;
 	}
-	const refusedAmount = await amountRefusal(db, form.data);
+	const refusedAmount = amountRefusal(form.data);
 	if (null !== refusedAmount) {
 		return refusedAmount;
 	}
