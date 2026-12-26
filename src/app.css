@@ -552,12 +552,11 @@ a.card-link:focus-visible {
 	}
 
 	.order-detail__side {
-		position: sticky;
-		top: var(--space-7);
 		display: flex;
 		flex-direction: column;
 	}
 
+	.order-detail__main > :first-child,
 	.order-detail__side > :first-child {
 		margin-top: 0;
 	}
