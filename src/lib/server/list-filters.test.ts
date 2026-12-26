@@ -1,7 +1,21 @@
 import { isRedirect, type Cookies } from '@sveltejs/kit';
 import { expect, test } from 'vitest';
 import { getTodaysDate } from '#lib/datetime.ts';
-import { forgetFilters, isRestored, rememberDispatchDay, rememberFilters } from './list-filters';
+import {
+	forgetFilters,
+	isRestored,
+	rememberDispatchDay,
+	restoreFilters,
+	saveFilters
+} from './list-filters';
+
+type List = Parameters<typeof restoreFilters>[0];
+
+/** A visit whose query resolves: restore, then save. */
+function rememberFilters(list: List, url: URL, cookies: Cookies): void {
+	restoreFilters(list, url, cookies);
+	saveFilters(list, url, cookies);
+}
 
 function jar(): Cookies {
 	const values = new Map<string, string>();
@@ -86,4 +100,25 @@ test('the restore marker marks the restored visit and is never saved', () => {
 	const bare = jar();
 	expect(redirectOf(() => rememberFilters('pedidos', at('/pedidos?restaurado='), bare))).toBeNull();
 	expect(bare.get('filters_pedidos')).toBeUndefined();
+});
+
+test('a list whose query throws leaves its saved filters as they were', async () => {
+	const cookies = jar();
+	rememberFilters('nomina', at('/nomina?texto=luz'), cookies);
+
+	const visit = async (path: string, query: () => Promise<void>) => {
+		restoreFilters('nomina', at(path), cookies);
+		await query();
+		saveFilters('nomina', at(path), cookies);
+	};
+	await expect(
+		visit('/nomina?desde=&hasta=', () => Promise.reject(new Error('bad range')))
+	).rejects.toThrow('bad range');
+	expect(cookies.get('filters_nomina')).toBe('texto=luz');
+	expect(redirectOf(() => restoreFilters('nomina', at('/nomina'), cookies))).toBe(
+		'/nomina?texto=luz&restaurado='
+	);
+
+	await visit('/nomina?desde=&hasta=', () => Promise.resolve());
+	expect(cookies.get('filters_nomina')).toBe('desde=&hasta=');
 });

@@ -2,7 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
-import { isRestored, rememberFilters } from '#lib/server/list-filters.ts';
+import { isRestored, restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { getCashBook } from '#lib/server/services/cash.ts';
 import type { PageServerLoad } from './$types';
@@ -14,7 +14,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	if (/^\d+$/.test(movementId)) {
 		redirect(308, resolve('/(app)/caja/[id]', { id: movementId }));
 	}
-	rememberFilters('caja', url, cookies);
+	restoreFilters('caja', url, cookies);
 	const input = {
 		from: params.get('desde'),
 		to: params.get('hasta'),
@@ -23,8 +23,10 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		method: params.get('metodo'),
 		page: params.get('pagina') ?? undefined
 	};
+	const book = await getCashBook(getDb(), input, locals.user);
+	saveFilters('caja', url, cookies);
 	return {
-		book: await getCashBook(getDb(), input, locals.user),
+		book,
 		canRecord: hasAnyRole(locals.user, POLICIES.managesCash),
 		hasRestoredFilters: isRestored(url)
 	};

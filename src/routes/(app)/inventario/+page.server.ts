@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
-import { isRestored, rememberFilters } from '#lib/server/list-filters.ts';
+import { isRestored, restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import type { SaveResult } from '#lib/server/result.ts';
 import {
@@ -15,13 +15,15 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.inventoryCount);
-	rememberFilters('inventario', url, cookies);
+	restoreFilters('inventario', url, cookies);
 	const input = {
 		search: url.searchParams.get('texto') ?? undefined,
 		category: url.searchParams.get('categoria') ?? undefined
 	};
+	const sheet = await listCountSheet(getDb(), input, locals.user);
+	saveFilters('inventario', url, cookies);
 	return {
-		...(await listCountSheet(getDb(), input, locals.user)),
+		...sheet,
 		hasRestoredFilters: isRestored(url)
 	};
 };

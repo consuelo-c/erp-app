@@ -23,15 +23,18 @@ const DISPATCH_DAY_COOKIE = 'filters_despachos';
 
 const OPTIONS = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' } as const;
 
-export function rememberFilters(list: (typeof LISTS)[number], url: URL, cookies: Cookies): void {
+type List = (typeof LISTS)[number];
+
+const filtersOf = (url: URL) => [...url.searchParams].filter(([key]) => !TRANSIENT.has(key));
+
+/** Before the list's query: `?limpiar` and the redirect from a plain list URL. */
+export function restoreFilters(list: List, url: URL, cookies: Cookies): void {
 	const name = `filters_${list}`;
 	if (url.searchParams.has('limpiar')) {
 		cookies.delete(name, OPTIONS);
 		redirect(307, url.pathname);
 	}
-	const filters = [...url.searchParams].filter(([key]) => !TRANSIENT.has(key));
-	if (0 < filters.length) {
-		cookies.set(name, String(new URLSearchParams(filters)), OPTIONS);
+	if (0 < filtersOf(url).length) {
 		return;
 	}
 	const saved = cookies.get(name);
@@ -42,6 +45,14 @@ export function rememberFilters(list: (typeof LISTS)[number], url: URL, cookies:
 			[RESTORED_MARKER, '']
 		]);
 		redirect(307, `${url.pathname}?${query}`);
+	}
+}
+
+/** After the list's query resolves: a query that failed is never remembered. */
+export function saveFilters(list: List, url: URL, cookies: Cookies): void {
+	const filters = filtersOf(url);
+	if (0 < filters.length) {
+		cookies.set(`filters_${list}`, String(new URLSearchParams(filters)), OPTIONS);
 	}
 }
 
