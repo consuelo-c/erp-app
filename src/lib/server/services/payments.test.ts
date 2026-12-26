@@ -92,96 +92,55 @@ test('a Pago and a Depósito are two saves, each one row in the actor’s name',
 	]);
 });
 
-function collect(id: number, fields: Record<string, string>, actor: Actor = DRIVER) {
+test('a two-row Cobrar is no longer taken: mode COLLECT is refused, writing nothing', async () => {
+	const id = await newOrder();
 	const input = {
 		pedido: String(id),
 		mode: 'COLLECT',
 		payment_method: 'CASH',
 		saldo_amount: '$1.173.600',
 		deposit_amount: '$200.000',
-		movement_date: getTodaysDate(),
-		...fields
+		movement_date: getTodaysDate()
 	};
-	return recordPayment(db, input, actor);
-}
+	expect(await recordPayment(db, input, DRIVER)).toMatchObject({
+		ok: false,
+		errors: { mode: 'Escoge qué vas a registrar' }
+	});
+	expect(movementsOf(id)).toEqual([]);
+});
 
-function datesOf(id: number) {
-	return database
-		.prepare(
-			`select concept, movement_date, payment_method from cash_movements
-			where entity_type = 'ORDER' and entity_id = ? order by id`
-		)
-		.all(id);
-}
-
-test('a Cobrar with both rows writes a Pago and a Depósito with one method and date, returning the Pago', async () => {
+test('the deposit in cash and the saldo by transfer are two saves, each with its own method', async () => {
 	const id = await newOrder();
-	const saved = await collect(id, {});
-	expect(saved).toMatchObject({ ok: true });
+	const deposit = await post(id, { mode: 'SECURITY_DEPOSIT', amount: '$200.000' });
+	const pago = await post(id, { amount: '$1.173.600', payment_method: 'TRANSFER' });
+	expect(deposit).toMatchObject({ ok: true });
+	expect(pago).toMatchObject({ ok: true });
 	expect(movementsOf(id)).toMatchObject([
-		{ concept: 'INSTALLMENT', amount: 1_173_600, payee: 'Laura Restrepo', created_by: 'driver' },
-		{ concept: 'SECURITY_DEPOSIT', amount: 200_000, payee: 'Laura Restrepo', created_by: 'driver' }
+		{ concept: 'SECURITY_DEPOSIT', amount: 200_000, payment_method: 'CASH' },
+		{ concept: 'INSTALLMENT', amount: 1_173_600, payment_method: 'TRANSFER' }
 	]);
-	const [pago, deposit] = datesOf(id) as { movement_date: string; payment_method: string }[];
-	expect(pago.movement_date).toBe(deposit.movement_date);
-	expect(pago.payment_method).toBe(deposit.payment_method);
-	const first = database
-		.prepare("select id from cash_movements where concept = 'INSTALLMENT'")
-		.get() as { id: number };
-	expect((saved as { id: number }).id).toBe(first.id);
 });
 
-test('a Cobrar row set to zero writes nothing for it, the Depósito alone returning its id', async () => {
+test('a zero or empty Valor is refused for a Pago and a Depósito', async () => {
 	const id = await newOrder();
-	const saved = await collect(id, { saldo_amount: '' });
-	expect(movementsOf(id)).toMatchObject([{ concept: 'SECURITY_DEPOSIT', amount: 200_000 }]);
-	const row = database.prepare('select id from cash_movements').get() as { id: number };
-	expect(saved).toMatchObject({ ok: true, id: row.id });
-	const other = await newOrder();
-	await collect(other, { deposit_amount: '$0' });
-	expect(movementsOf(other)).toMatchObject([{ concept: 'INSTALLMENT', amount: 1_173_600 }]);
-});
-
-test('a Cobrar with both rows at zero is refused, writing nothing', async () => {
-	const id = await newOrder();
-	expect(await collect(id, { saldo_amount: '', deposit_amount: '0' })).toMatchObject({
-		ok: false,
-		message: 'Escribe al menos un valor mayor que cero'
-	});
+	for (const mode of ['INSTALLMENT', 'SECURITY_DEPOSIT']) {
+		for (const amount of ['', '$0']) {
+			expect(await post(id, { mode, amount })).toMatchObject({
+				ok: false,
+				errors: { amount: 'Escribe un valor mayor que cero' }
+			});
+		}
+	}
 	expect(movementsOf(id)).toEqual([]);
 });
 
-test('a Cobrar row above its pending is refused with the usual message, writing neither row', async () => {
-	const id = await newOrder();
-	expect(await collect(id, { saldo_amount: '$1.173.601' })).toMatchObject({
-		ok: false,
-		errors: { saldo_amount: 'Supera el saldo del pedido ($1.173.600).' }
-	});
-	expect(await collect(id, { deposit_amount: '$200.001' })).toMatchObject({
-		ok: false,
-		errors: { deposit_amount: 'Supera el depósito pendiente ($200.000).' }
-	});
-	expect(movementsOf(id)).toEqual([]);
-});
-
-test('a Cobrar follows the method rules and the Driver’s road window', async () => {
-	const id = await newOrder();
-	expect(await collect(id, { payment_method: 'OTHER', other_method: 'Canje' })).toMatchObject({
-		ok: false,
-		errors: { payment_method: 'Escoge «Efectivo» o «Transferencia»' }
-	});
-	const parked = await newOrder('CONFIRMED');
-	expect(await collect(parked, {})).toMatchObject({ ok: false });
-	expect(await collect(parked, {}, MANAGER)).toMatchObject({ ok: true });
-	expect(movementsOf(parked)).toHaveLength(2);
-});
-
-test('a Cobrar on a billed order refuses a Saldo row, taking the deposit alone', async () => {
+test('a billed order refuses a Pago, taking its deposit alone', async () => {
 	const id = await newOrder();
 	await fixture.receivable([id]);
-	expect(await collect(id, {}, MANAGER)).toMatchObject({ ok: false });
-	expect(movementsOf(id)).toEqual([]);
-	expect(await collect(id, { saldo_amount: '' }, MANAGER)).toMatchObject({ ok: true });
+	expect(await post(id, {}, MANAGER)).toMatchObject({ ok: false });
+	expect(await post(id, { mode: 'SECURITY_DEPOSIT', amount: '$200.000' }, MANAGER)).toMatchObject({
+		ok: true
+	});
 	expect(movementsOf(id)).toMatchObject([{ concept: 'SECURITY_DEPOSIT', amount: 200_000 }]);
 });
 

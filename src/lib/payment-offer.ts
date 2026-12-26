@@ -22,6 +22,19 @@ export const COLLECT_MODE = 'COLLECT';
 
 export type PickedMode = OfferedMode | typeof COLLECT_MODE;
 
+export const COLLECT_CONCEPTS = ['INSTALLMENT', 'SECURITY_DEPOSIT'] as const;
+
+export type CollectConcept = (typeof COLLECT_CONCEPTS)[number];
+
+const COLLECT_CONCEPT_NAMES: Record<CollectConcept, string> = {
+	INSTALLMENT: 'saldo',
+	SECURITY_DEPOSIT: 'depósito'
+};
+
+export function isCollectConcept(mode: unknown): mode is CollectConcept {
+	return COLLECT_CONCEPTS.some((concept) => concept === mode);
+}
+
 export const ON_THE_ROAD: readonly OrderStatus[] = [
 	'OUT_FOR_DELIVERY',
 	'DELIVERED',
@@ -292,15 +305,6 @@ function isOverLimit(mode: ModeOffer, { amount }: PostedPayment): boolean {
 	return null !== mode.limit && amount > mode.limit;
 }
 
-export function overRow(offered: ModeOffer | null | undefined, value: number): string | null {
-	return null !== offered &&
-		undefined !== offered &&
-		null !== offered.limit &&
-		value > offered.limit
-		? offered.limitMessage
-		: null;
-}
-
 export function checkPosted(
 	offer: Extract<PaymentOffer, { ok: true }>,
 	posted: PostedPayment
@@ -318,6 +322,31 @@ export function checkPosted(
 		return { message: mode.limitMessage ?? 'Supera el límite.', field: 'amount' };
 	}
 	return methodRefusal(mode, posted);
+}
+
+export type CollectOffer = ModeOffer & { mode: CollectConcept };
+
+function isCollectOffer(mode: ModeOffer): mode is CollectOffer {
+	return isCollectConcept(mode.mode);
+}
+
+export function collectModes(offer: PaymentOffer): CollectOffer[] {
+	const modes = offer.ok ? offer.modes.filter(isCollectOffer) : [];
+	return COLLECT_CONCEPTS.flatMap((concept) => modes.filter((each) => each.mode === concept));
+}
+
+export function nextCollectConcept(offer: PaymentOffer, saved: unknown): CollectConcept | null {
+	const pending = collectModes(offer).map(({ mode }) => mode);
+	const other = COLLECT_CONCEPTS.find((concept) => concept !== saved && pending.includes(concept));
+	return isCollectConcept(saved) ? (other ?? null) : null;
+}
+
+export function remainingToCollect(modes: CollectOffer[], picked: CollectConcept): string | null {
+	const other = modes.find((each) => each.mode !== picked);
+	if (undefined === other) {
+		return null;
+	}
+	return `Queda por cobrar: ${COLLECT_CONCEPT_NAMES[other.mode]} ${formatBalance(other.limit ?? 0)}`;
 }
 
 export type ReceivablePaymentTarget = { id: number; balance: number; refusal: string | null };

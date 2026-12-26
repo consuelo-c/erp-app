@@ -17,5 +17,7 @@
 		<MovementForm {data} {form} />
 	{/if}
 {:else}
-	<PaymentForm {data} {form} />
+	{#key data}
+		<PaymentForm {data} {form} />
+	{/key}
 {/if}

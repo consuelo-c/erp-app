@@ -18,9 +18,18 @@
 	} from '#lib/form-errors.svelte.ts';
 	import { formatBalance, formatInteger } from '#lib/format.ts';
 	import { parsePesos } from '#lib/payroll.ts';
-	import { PAYMENT_MODE_LABELS } from '#lib/labels.ts';
+	import { COLLECT_CONCEPT_LABELS, PAYMENT_MODE_LABELS } from '#lib/labels.ts';
 	import { summarizeMoney } from '#lib/orders.ts';
-	import { COLLECT_MODE, type ModeOffer, type PickedMode } from '#lib/payment-offer.ts';
+	import {
+		COLLECT_MODE,
+		collectModes,
+		isCollectConcept,
+		remainingToCollect,
+		type CollectConcept,
+		type CollectOffer,
+		type ModeOffer,
+		type PickedMode
+	} from '#lib/payment-offer.ts';
 	import PaymentFields from './PaymentFields.svelte';
 	import type { PageData, ActionData } from './$types';
 
@@ -42,28 +51,28 @@
 	const OFFLINE = 'Sin conexión. Registra el pago cuando tengas señal.';
 
 	const offered = $derived(offer.ok ? offer.modes : []);
-	const collect = $derived({
-		saldo: offered.find((each) => 'INSTALLMENT' === each.mode) ?? null,
-		deposit: offered.find((each) => 'SECURITY_DEPOSIT' === each.mode) ?? null
-	});
-	function initialRow(offered: ModeOffer | null): string {
+	const collectOffers = $derived(collectModes(offer));
+	function pendingAsInput(offered: ModeOffer | undefined): string {
 		const pending = offered?.limit ?? 0;
 		return 0 < pending ? formatInteger(pending) : '';
 	}
-	/* svelte-ignore state_referenced_locally */
-	let typedSaldo = $state(initialRow(collect.saldo));
-	/* svelte-ignore state_referenced_locally */
-	let typedDeposit = $state(initialRow(collect.deposit));
-	const total = $derived(parsePesos(typedSaldo) + parsePesos(typedDeposit));
-	const canCollect = $derived(
-		null !== order && (null !== collect.saldo || null !== collect.deposit)
+	function openingCollect(): CollectOffer | undefined {
+		const asked = collectOffers.find((each) => each.mode === data.collectConcept);
+		return asked ?? collectOffers[0];
+	}
+	const opening = openingCollect();
+	let collectPick = $state<CollectConcept>(opening?.mode ?? 'INSTALLMENT');
+	let typedCollect = $state(pendingAsInput(opening));
+	const collectMode = $derived(
+		collectOffers.find((each) => each.mode === collectPick) ?? collectOffers[0]
 	);
+	const canCollect = $derived(null !== order && 0 < collectOffers.length);
 	const modes = $derived(
 		offered.flatMap<{ key: PickedMode; mode: ModeOffer }>((each) => {
-			if (!canCollect || !['INSTALLMENT', 'SECURITY_DEPOSIT'].includes(each.mode)) {
+			if (!canCollect || !isCollectConcept(each.mode)) {
 				return [{ key: each.mode, mode: each }];
 			}
-			return each === (collect.saldo ?? collect.deposit) ? [{ key: COLLECT_MODE, mode: each }] : [];
+			return each === collectOffers[0] ? [{ key: COLLECT_MODE, mode: each }] : [];
 		})
 	);
 	const fallback = $derived.by(() => {
@@ -74,9 +83,25 @@
 	const picked = $derived(modes.find((each) => each.key === chosen) ?? fallback);
 	const mode = $derived(picked?.mode);
 	const isCollect = $derived(COLLECT_MODE === picked?.key);
+
+	function pickCollect(offered: CollectOffer): void {
+		collectPick = offered.mode;
+		typedCollect = pendingAsInput(offered);
+	}
 	const isOffline = $derived(false === online.current);
 	const errors = createFormErrors(() => form);
 	provideFormErrors(errors);
+	const fieldProps = $derived({
+		money: order?.money ?? null,
+		isAmountLocked: null !== receivable,
+		clientName: receivable?.client.name ?? order!.client.name,
+		options: data.options,
+		today: data.today,
+		hasCashTab: data.hasCashTab,
+		latestCuadre: data.latestCuadre,
+		activeIncidents: data.activeIncidents,
+		errorOf: errors.of
+	});
 	const lead = $derived(
 		null !== receivable
 			? `Cuenta de cobro Nº ${receivable.id} · ${receivable.client.name} · Saldo ${formatBalance(receivable.balance)}`
@@ -168,29 +193,43 @@
 				<p class="meta">Depósito por devolver {formatBalance(order.money.depositToReturn)}</p>
 			{/if}
 
+			{#if isCollect}
+				<Choice legend="¿Qué cobras?">
+					{#each collectOffers as option (option.mode)}
+						<Chip
+							type="radio"
+							name="collect"
+							value={option.mode}
+							label="{COLLECT_CONCEPT_LABELS[option.mode]} {formatBalance(option.limit ?? 0)}"
+							checked={option.mode === collectPick}
+							onchange={() => pickCollect(option)}
+						/>
+					{/each}
+				</Choice>
+			{/if}
+
+			{#snippet fields(shown: ModeOffer)}
+				{#if isCollect}
+					<PaymentFields
+						mode={shown}
+						bind:typed={typedCollect}
+						remaining={remainingToCollect(collectOffers, collectPick)}
+						{...fieldProps}
+						bind:isBlocked
+					/>
+				{:else}
+					<PaymentFields mode={shown} {...fieldProps} bind:isBlocked />
+				{/if}
+			{/snippet}
+
 			{#key picked.key}
-				<PaymentFields
-					{mode}
-					collect={isCollect ? collect : null}
-					bind:typedSaldo
-					bind:typedDeposit
-					money={order?.money ?? null}
-					isAmountLocked={null !== receivable}
-					clientName={receivable?.client.name ?? order!.client.name}
-					options={data.options}
-					today={data.today}
-					hasCashTab={data.hasCashTab}
-					latestCuadre={data.latestCuadre}
-					activeIncidents={data.activeIncidents}
-					errorOf={errors.of}
-					bind:isBlocked
-				/>
+				{@render fields(isCollect ? collectMode : mode)}
 			{/key}
 
 			<div class="screen__action">
 				<Button href={data.volver} variant="secondary">Cancelar</Button>
 				<Button type="submit" disabled={isOffline || isBlocked}>
-					{isCollect ? `Guardar ${formatBalance(total)}` : 'Guardar pago'}
+					{isCollect ? `Guardar ${formatBalance(parsePesos(typedCollect))}` : 'Guardar pago'}
 				</Button>
 			</div>
 		</form>

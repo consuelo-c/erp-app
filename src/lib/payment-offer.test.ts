@@ -2,7 +2,10 @@ import { expect, test } from 'vitest';
 import type { Role } from './roles';
 import {
 	checkPosted,
+	collectModes,
+	nextCollectConcept,
 	paymentOffer,
+	remainingToCollect,
 	receivablePaymentOffer,
 	type ModeOffer,
 	type OrderPaymentTarget,
@@ -304,4 +307,31 @@ test('a cuenta de cobro has its own mode: Pago only, the whole balance, deposit 
 		limit: 400_000,
 		limitMessage: 'La cuenta de cobro se paga completa: $400.000.'
 	});
+});
+
+test('Cobrar takes the Saldo first, then the Depósito, each one only while pending', () => {
+	const both = paymentOffer(DRIVER, target('DELIVERED'));
+	expect(collectModes(both).map(({ mode }) => mode)).toEqual(['INSTALLMENT', 'SECURITY_DEPOSIT']);
+	const depositOnly = paymentOffer(DRIVER, target('DELIVERED', { netInstallments: 1_000_000 }));
+	expect(collectModes(depositOnly).map(({ mode }) => mode)).toEqual(['SECURITY_DEPOSIT']);
+	const billed = paymentOffer(SALES, target('DELIVERED', { receivableId: 12 }));
+	expect(collectModes(billed).map(({ mode }) => mode)).toEqual(['SECURITY_DEPOSIT']);
+	expect(collectModes(paymentOffer(WAREHOUSE, target('DELIVERED')))).toEqual([]);
+});
+
+test('after a Cobrar save the other concept comes next while it is still pending', () => {
+	const both = paymentOffer(DRIVER, target('DELIVERED', { netInstallments: 400_000 }));
+	expect(nextCollectConcept(both, 'INSTALLMENT')).toBe('SECURITY_DEPOSIT');
+	expect(nextCollectConcept(both, 'SECURITY_DEPOSIT')).toBe('INSTALLMENT');
+	expect(nextCollectConcept(both, 'REFUND')).toBeNull();
+	const depositIn = paymentOffer(DRIVER, target('DELIVERED', held));
+	expect(nextCollectConcept(depositIn, 'SECURITY_DEPOSIT')).toBe('INSTALLMENT');
+	expect(nextCollectConcept(depositIn, 'INSTALLMENT')).toBeNull();
+});
+
+test('«Queda por cobrar» names the other concept still pending, and nothing with one left', () => {
+	const modes = collectModes(paymentOffer(DRIVER, target('DELIVERED')));
+	expect(remainingToCollect(modes, 'INSTALLMENT')).toBe('Queda por cobrar: depósito $200.000');
+	expect(remainingToCollect(modes, 'SECURITY_DEPOSIT')).toBe('Queda por cobrar: saldo $1.000.000');
+	expect(remainingToCollect(modes.slice(1), 'SECURITY_DEPOSIT')).toBeNull();
 });
