@@ -5,7 +5,7 @@ import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
-import type { listCountSheet } from '#lib/server/services/inventory.ts';
+import type { CountSheetProduct, listCountSheet } from '#lib/server/services/inventory.ts';
 import { GET } from './[id]/+server';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
@@ -37,7 +37,9 @@ function eventFor(search: string, user: Actor | null, saved?: string) {
 	};
 }
 
-type Loaded = Awaited<ReturnType<typeof listCountSheet>>;
+type Loaded = Awaited<ReturnType<typeof listCountSheet>> & {
+	openProduct: CountSheetProduct | null;
+};
 
 function loaded(search: string, user: Actor | null): Promise<Loaded> {
 	return load(eventFor(search, user) as never) as Promise<Loaded>;
@@ -119,6 +121,83 @@ test('rows are ordered by category, then name, as in the catalogue', async () =>
 	expect(at('Mantel blanco')).toBeLessThan(at('Copa de vino'));
 });
 
+test('a pending count puts its product first; the rest keep catalogue order', async () => {
+	await fixture.count(glass, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf('', MANAGER);
+	const at = (name: string) => html.indexOf(name);
+	expect(at('Copa de vino')).toBeLessThan(at('Silla Tiffany dorada'));
+	expect(at('Silla Tiffany dorada')).toBeLessThan(at('Mantel blanco'));
+});
+
+test('two pending products stay in catalogue order among themselves', async () => {
+	await fixture.count(glass, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	await fixture.count(tablecloth, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf('', WAREHOUSE);
+	const at = (name: string) => html.indexOf(name);
+	expect(at('Mantel blanco')).toBeLessThan(at('Copa de vino'));
+	expect(at('Copa de vino')).toBeLessThan(at('Silla Tiffany dorada'));
+});
+
+test('a search keeps pending products first within the results', async () => {
+	const second = await fixture.product({ name: 'Silla Zeta', total_quantity: '10' });
+	await fixture.count(second, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf('?texto=silla', MANAGER);
+	expect(html.indexOf('Silla Zeta')).toBeLessThan(html.indexOf('Silla Tiffany dorada'));
+});
+
+test('a category filter keeps pending products first within the category', async () => {
+	const second = await fixture.product({ name: 'Silla Zeta', total_quantity: '10' });
+	await fixture.count(second, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	await fixture.count(glass, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf('?categoria=CHAIRS_TABLES', MANAGER);
+	expect(html.indexOf('Silla Zeta')).toBeLessThan(html.indexOf('Silla Tiffany dorada'));
+	expect(html).not.toContain('Copa de vino');
+});
+
+test('a warehouse worker’s own pending count is among the first rows', async () => {
+	await fixture.count(glass, { quantity: 5, status: 'PENDING', actor: WAREHOUSE });
+	const html = await sheetOf('', WAREHOUSE);
+	expect(html.indexOf('Copa de vino')).toBeLessThan(html.indexOf('Silla Tiffany dorada'));
+	expect(html).toContain('data-tap="edit"');
+});
+
+test('approving a count returns its product to the catalogue place and the next pending goes first', async () => {
+	await fixture.count(glass, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	await fixture.count(tablecloth, { quantity: 7, status: 'PENDING', actor: DRIVER });
+	const id = String(await pendingId(glass));
+	await actions.approve(post(MANAGER, { id, productId: String(glass) }) as never);
+	const html = await sheetOf('', MANAGER);
+	const at = (name: string) => html.indexOf(name);
+	expect(at('Mantel blanco')).toBeLessThan(at('Silla Tiffany dorada'));
+	expect(at('Silla Tiffany dorada')).toBeLessThan(at('Copa de vino'));
+});
+
+test('rejecting a count returns its product to the catalogue place with the rejected tag and the next pending goes first', async () => {
+	await fixture.count(glass, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	await fixture.count(tablecloth, { quantity: 7, status: 'PENDING', actor: DRIVER });
+	const id = String(await pendingId(glass));
+	await actions.reject(post(MANAGER, { id, productId: String(glass), note: 'Mal' }) as never);
+	const html = await sheetOf('', MANAGER);
+	const at = (name: string) => html.indexOf(name);
+	expect(at('Mantel blanco')).toBeLessThan(at('Silla Tiffany dorada'));
+	expect(at('Silla Tiffany dorada')).toBeLessThan(at('Copa de vino'));
+	expect(html).toContain('✕ Conteo rechazado');
+});
+
+test('the count line under the table is the same with pending counts first', async () => {
+	const before = await sheetOf('', MANAGER);
+	await fixture.count(glass, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	const after = await sheetOf('', MANAGER);
+	expect(before).toMatch(/3\s+productos/);
+	expect(after).toMatch(/3\s+productos/);
+});
+
+test('a rejected count returns to its catalogue place', async () => {
+	await fixture.count(glass, { quantity: 5, status: 'REJECTED' });
+	const html = await sheetOf('', MANAGER);
+	expect(html.indexOf('Silla Tiffany dorada')).toBeLessThan(html.indexOf('Copa de vino'));
+});
+
 test('one GET form with the labelled text and Categoría, as /productos', async () => {
 	const html = await sheetOf('?texto=silla&categoria=CHAIRS_TABLES');
 	expect(html.match(/<form/g)).toHaveLength(1);
@@ -158,6 +237,69 @@ test('the filters are remembered: a saved search comes back as a redirect', asyn
 	).catch((caught: unknown) => caught);
 	expect(isRedirect(error)).toBe(true);
 	expect((error as { location: string }).location).toBe('/inventario?texto=silla&restaurado=');
+});
+
+test('?producto opens the review popup for a reviewer when the product has a pending count', async () => {
+	await fixture.count(chair, { quantity: 118, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf(`?producto=${chair}`, MANAGER);
+	expect(html).toContain('Revisar conteo');
+});
+
+test('?producto opens the Contar popup when the product has no pending count', async () => {
+	const html = await sheetOf(`?producto=${tablecloth}`, WAREHOUSE);
+	expect(html).toContain('Contar</');
+	expect(html).not.toContain('Revisar conteo');
+});
+
+test('?producto opens no popup when the user cannot review someone else’s pending count', async () => {
+	await fixture.count(chair, { quantity: 118, status: 'PENDING', actor: DRIVER });
+	const html = await sheetOf(`?producto=${chair}`, WAREHOUSE);
+	expect(html).not.toContain('Revisar conteo');
+	expect(html).not.toContain('Contar</');
+});
+
+test('?producto for a missing or inactive product renders the sheet with no popup', async () => {
+	await fixture.editProduct(glass, { active: 'off' });
+	for (const id of [String(glass), '9999', 'abc']) {
+		const html = await sheetOf(`?producto=${id}`, WAREHOUSE);
+		expect(html).toContain('Silla Tiffany dorada');
+		expect(html).not.toContain('Contar</');
+	}
+});
+
+test('?producto opens the popup even when the filters hide the product', async () => {
+	const html = await sheetOf(`?texto=mantel&producto=${chair}`, WAREHOUSE);
+	expect(html).toContain('Contar</');
+	expect(html).not.toContain('>Silla Tiffany dorada<');
+});
+
+test('producto is never saved in the filters cookie', async () => {
+	const set: string[] = [];
+	const event = eventFor(`?texto=silla&producto=${chair}`, WAREHOUSE);
+	const cookies = { ...event.cookies, set: (_name: string, value: string) => void set.push(value) };
+	await load({ ...event, cookies } as never);
+	expect(set).toEqual(['texto=silla']);
+});
+
+test('a plain ?producto with a saved filter redirects to the saved filters, keeping producto', async () => {
+	const error = await (
+		load(eventFor(`?producto=${chair}`, WAREHOUSE, 'texto=silla') as never) as Promise<Loaded>
+	).catch((caught: unknown) => caught);
+	expect(isRedirect(error)).toBe(true);
+	expect((error as { location: string }).location).toBe(
+		`/inventario?texto=silla&producto=${chair}&restaurado=`
+	);
+});
+
+test('after the redirect, the saved filters stay and the product to open is still returned', async () => {
+	const redirected = await (
+		load(eventFor(`?producto=${chair}`, WAREHOUSE, 'texto=silla') as never) as Promise<Loaded>
+	).catch((caught: unknown) => caught);
+	const location = (redirected as { location: string }).location;
+	const search = location.slice('/inventario'.length);
+	const data = await (load(eventFor(search, WAREHOUSE, 'texto=silla') as never) as Promise<Loaded>);
+	expect(data.filters.search).toBe('silla');
+	expect(data.openProduct?.id).toBe(chair);
 });
 
 function post(user: Actor | null, fields: Record<string, string>) {

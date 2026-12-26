@@ -336,6 +336,15 @@ const sendSchema = z.object({
 
 const editSchema = z.object({ id: countIdSchema, quantity: quantitySchema, note: noteSchema });
 
+export async function findCountSheetProduct(
+	db: D1Database,
+	rawProductId: unknown,
+	actor: Actor | null
+): Promise<CountSheetProduct | null> {
+	const productId = countIdSchema.safeParse(rawProductId);
+	return productId.success ? getCountSheetProduct(db, { productId: productId.data }, actor) : null;
+}
+
 export async function getCountSheetProduct(
 	db: D1Database,
 	input: { productId: number },

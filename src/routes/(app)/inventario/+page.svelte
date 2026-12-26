@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { SubmitFunction } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import { page } from '$app/state';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -12,7 +14,7 @@
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import { catalogName, sortCatalog } from '#lib/catalog.ts';
+	import { catalogName, sortCountSheet } from '#lib/catalog.ts';
 	import { formatCivilDate, getInstantDate } from '#lib/datetime.ts';
 	import type { Refused } from '#lib/form-errors.svelte.ts';
 	import { formatInteger } from '#lib/format.ts';
@@ -24,19 +26,11 @@
 
 	let { data }: PageProps = $props();
 
-	const products = $derived(sortCatalog(data.products));
+	const products = $derived(sortCountSheet(data.products));
 
 	const filters = $derived(data.filters);
 	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
 	const isEmpty = $derived(!isFiltered && 0 === products.length);
-
-	let selected = $state<CountSheetProduct | null>(null);
-	let isOpen = $state(false);
-	let isReviewing = $state(false);
-	let refused = $state<Refused>(null);
-	let flashed = $state<number | null>(null);
-	let loadFailed = $state(false);
-	let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
 	function isReviewable(read: CountSheetProduct): boolean {
 		return null !== read.pending && null === read.allows.approve;
@@ -46,6 +40,40 @@
 		return null === read.allows.count || null === read.allows.edit;
 	}
 
+	function canOpen(read: CountSheetProduct): boolean {
+		return isReviewable(read) || canCount(read);
+	}
+
+	let selected = $state<CountSheetProduct | null>(null);
+	let isOpen = $state(false);
+	let isReviewing = $state(false);
+	let refused = $state<Refused>(null);
+	let flashed = $state<number | null>(null);
+	let loadFailed = $state(false);
+	let flashTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function showPopup(read: CountSheetProduct) {
+		refused = null;
+		isReviewing = isReviewable(read);
+		selected = read;
+		isOpen = true;
+	}
+
+	/* svelte-ignore state_referenced_locally */
+	if (data.openProduct && canOpen(data.openProduct)) {
+		showPopup(data.openProduct);
+	}
+
+	onMount(() => {
+		if (page.url.searchParams.has('producto')) {
+			const kept = new SvelteURLSearchParams(page.url.search);
+			kept.delete('producto');
+			const search = 0 < kept.size ? `?${kept}` : '';
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolved; only the query is added
+			void goto(`${resolve('/(app)/inventario')}${search}`, { replaceState: true });
+		}
+	});
+
 	async function openCount(productId: number) {
 		loadFailed = false;
 		try {
@@ -54,14 +82,11 @@
 				throw new Error(String(response.status));
 			}
 			const read: CountSheetProduct = await response.json();
-			if (!isReviewable(read) && !canCount(read)) {
+			if (!canOpen(read)) {
 				await invalidateAll();
 				return;
 			}
-			refused = null;
-			isReviewing = isReviewable(read);
-			selected = read;
-			isOpen = true;
+			showPopup(read);
 		} catch {
 			loadFailed = true;
 			await invalidateAll();

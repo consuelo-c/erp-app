@@ -7,6 +7,7 @@ import type { SaveResult } from '#lib/server/result.ts';
 import {
 	approveCount,
 	editCount,
+	findCountSheetProduct,
 	listCountSheet,
 	rejectCount,
 	submitCount
@@ -21,9 +22,15 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		category: url.searchParams.get('categoria') ?? undefined
 	};
 	const sheet = await listCountSheet(getDb(), input, locals.user);
+	const openProduct = await findCountSheetProduct(
+		getDb(),
+		url.searchParams.get('producto'),
+		locals.user
+	);
 	saveFilters('inventario', url, cookies);
 	return {
 		...sheet,
+		openProduct,
 		hasRestoredFilters: isRestored(url)
 	};
 };

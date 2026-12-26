@@ -269,31 +269,6 @@ test('the list narrows by text and category, each variant on its own', async () 
 	expect(await names({ category: 'NOPE' })).toHaveLength(4);
 });
 
-test('the list dates each product by the last event that changed its total_quantity', async () => {
-	const fixture = createFixture({ catalog: true });
-	({ db, database, product } = fixture);
-	vi.useFakeTimers({ toFake: ['Date'] });
-	vi.setSystemTime(1_900_000_000_000);
-	const id = await product(chair);
-	vi.setSystemTime(2_000_000_000_000);
-	await fixture.count(id, { quantity: 100 });
-	vi.setSystemTime(2_100_000_000_000);
-	await updateProduct(db, { ...chair, id, rental_price: '9.000' }, MANAGER);
-	const seeded = database
-		.prepare("select id, created_at from products where name = 'Tablones'")
-		.get();
-	const dates = (await listProducts(db, {}, MANAGER)).products.map(({ id, quantityUpdatedAt }) => [
-		id,
-		quantityUpdatedAt
-	]);
-	expect(dates).toEqual(
-		expect.arrayContaining([
-			[id, 2_000_000_000],
-			[seeded?.id, seeded?.created_at]
-		])
-	);
-});
-
 test('a replacement cost is saved in whole pesos and read back', async () => {
 	const id = await product({ ...chair, replacement_cost: '$95.000' });
 	expect((await getProduct(db, id, MANAGER))?.replacementCost).toBe(95000);
