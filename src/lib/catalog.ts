@@ -19,7 +19,9 @@ export function sortCatalog<P extends Catalogued>(products: P[]): P[] {
 }
 
 export function sortCountSheet<P extends Catalogued & { pending: unknown }>(products: P[]): P[] {
-	return sortCatalog(products).toSorted(
-		(first, second) => Number(null !== second.pending) - Number(null !== first.pending)
-	);
+	const hasPendingCount = (product: P) => null !== product.pending;
+	const sorted = sortCatalog(products);
+	const pending = sorted.filter(hasPendingCount);
+	const settled = sorted.filter((product) => !hasPendingCount(product));
+	return [...pending, ...settled];
 }

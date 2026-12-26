@@ -40,19 +40,29 @@
 		return null === read.allows.count || null === read.allows.edit;
 	}
 
-	// The popup of ?producto opens once, from the first load; later reloads never reopen it.
-	/* svelte-ignore state_referenced_locally */
-	const arrival =
-		data.openProduct && (isReviewable(data.openProduct) || canCount(data.openProduct))
-			? data.openProduct
-			: null;
-	let selected = $state<CountSheetProduct | null>(arrival);
-	let isOpen = $state(null !== arrival);
-	let isReviewing = $state(null !== arrival && isReviewable(arrival));
+	function canOpen(read: CountSheetProduct): boolean {
+		return isReviewable(read) || canCount(read);
+	}
+
+	let selected = $state<CountSheetProduct | null>(null);
+	let isOpen = $state(false);
+	let isReviewing = $state(false);
 	let refused = $state<Refused>(null);
 	let flashed = $state<number | null>(null);
 	let loadFailed = $state(false);
 	let flashTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function showPopup(read: CountSheetProduct) {
+		refused = null;
+		isReviewing = isReviewable(read);
+		selected = read;
+		isOpen = true;
+	}
+
+	/* svelte-ignore state_referenced_locally */
+	if (data.openProduct && canOpen(data.openProduct)) {
+		showPopup(data.openProduct);
+	}
 
 	onMount(() => {
 		if (page.url.searchParams.has('producto')) {
@@ -72,14 +82,11 @@
 				throw new Error(String(response.status));
 			}
 			const read: CountSheetProduct = await response.json();
-			if (!isReviewable(read) && !canCount(read)) {
+			if (!canOpen(read)) {
 				await invalidateAll();
 				return;
 			}
-			refused = null;
-			isReviewing = isReviewable(read);
-			selected = read;
-			isOpen = true;
+			showPopup(read);
 		} catch {
 			loadFailed = true;
 			await invalidateAll();
