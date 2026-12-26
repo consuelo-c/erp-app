@@ -13,7 +13,7 @@ SvelteKit app for Banquetes Consuelo C, an event rental business in Medellín, d
 
 ## Always
 
-- **Claude takes the work from a branch to a green pull request; the developer merges.** Claude branches, commits, pushes, creates issues and pull requests, and runs `npm run test`, `lint`, `typecheck` and `db:generate`, as the `allow` list in `.claude/settings.json` permits. Never `gh pr merge`, a force push, a push to `main`, or deleting an issue (the `deny` list). npm install, Wrangler and `cf` D1/R2 commands, `db:reset`, priorities and board moves stay the developer's: propose the exact command and wait for the developer to say it ran. Issue bodies are written out in full, never compressed by a skill
+- **Claude takes the work from a branch to a green pull request; the developer merges.** Claude branches, commits, pushes, creates issues and pull requests, and runs `npm run test`, `lint`, `typecheck` and `db:generate`, as the `allow` list in `.claude/settings.json` permits. Never `gh pr merge`, a force push, a push to `main`, or deleting an issue (the `deny` list). npm install, Wrangler and `cf` D1/R2 commands, `db:reset`, priorities and board moves stay the developer's: propose the exact command and wait for the developer to say it ran. Issue bodies are written out in full, never compressed by a skill. On a `prototype/*` branch, [Prototypes](#prototypes) applies instead
 - **Language.** Everything in English, in plain language (ISO 24495-1:2023): chat, code, docs, `README.md`, issues, comments, specs, pull requests and commits. Spanish only in the app's user-facing UI. Closed issues and old pull requests stay as they are
 - **Scope.** Build what the ticket needs to work end to end, glue included; a feature or screen another ticket or a later phase owns gets a stub, not an implementation
 - **No project state here or in Claude Code memory.** The plan and the state live in the issues: maps, specs and tickets
@@ -73,6 +73,13 @@ These override the skill's defaults:
 - **Checks.** Each ticket runs the full `npm run test` and `npm run typecheck` before its commit; the pre-commit hook lints its files. The full `npm run lint` and the browser checks run once, after the last ticket and before `/code-review`'s fixes; each ticket lists the screens it leaves for that pass.
 - **Reviewing.** `/code-review`'s sub-agents get no word limit: their briefs ask for every finding, each stated briefly, instead of "Under 400 words".
 - **Finishing.** After `/code-review` and its fixes, the PR body is written with `/pr`, closing the spec and every ticket; push, open the PR, and watch CI until it's green. The developer merges.
+
+## Prototypes
+
+`/prototype` work, on a `prototype/*` branch that never becomes a pull request:
+
+- No tests, `lint` or `typecheck`; the dev server and the browser are the checks
+- Runs on Sonnet (`claude --model sonnet`); independent UI variants go to parallel Sonnet subagents
 
 ## Hard rules
 
