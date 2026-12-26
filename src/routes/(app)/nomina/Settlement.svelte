@@ -25,7 +25,7 @@
 		provideFormErrors,
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
-	import { formatDecimal, formatInteger, formatPesos } from '#lib/format.ts';
+	import { formatQuantity, formatInteger, formatPesos } from '#lib/format.ts';
 	import { DEDUCTION_LABELS, EARNING_LABELS, PAYROLL_STATUS_LABELS } from '#lib/labels.ts';
 	import {
 		calculateSettlement,
@@ -330,7 +330,7 @@
 										{EARNING_LABELS[line.concept]}
 										{#if isCorrected(current)}
 											<div class="meta">
-												calculado: {formatDecimal(current.derivedQty ?? 0, 0, 2)} h
+												calculado: {formatQuantity(current.derivedQty ?? 0)} h
 											</div>
 										{/if}
 									</td>
@@ -358,7 +358,7 @@
 													name={line.concept}
 													inputmode="decimal"
 													aria-label="Cantidad"
-													value={typed(line.concept, formatDecimal(line.qty, 0, 2))}
+													value={typed(line.concept, formatQuantity(line.qty))}
 													aria-invalid={undefined !== error}
 													oninput={() => errors.clear(line.concept)}
 												/>

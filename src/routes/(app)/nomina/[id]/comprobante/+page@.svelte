@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import { formatLongDay, formatShortDay } from '#lib/datetime.ts';
-	import { formatDecimal, formatIdNumber, formatPesos, formatReceiptNumber } from '#lib/format.ts';
+	import { formatQuantity, formatIdNumber, formatPesos, formatReceiptNumber } from '#lib/format.ts';
 	import { formatPhone } from '#lib/phone.ts';
 	import { DEDUCTION_LABELS, EARNING_LABELS } from '#lib/labels.ts';
 	import type { PageProps } from './$types';
@@ -16,7 +16,7 @@
 		if (null === qty) {
 			return '';
 		}
-		return `${formatDecimal(qty, 0, 2)} ${null === derivedQty ? 'd' : 'h'}`;
+		return `${formatQuantity(qty)} ${null === derivedQty ? 'd' : 'h'}`;
 	}
 </script>
 

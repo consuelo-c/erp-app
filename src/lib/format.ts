@@ -38,6 +38,10 @@ export function formatDecimal(value: number, minFractionDigits: number, maxFract
 	}).format(value);
 }
 
+export function formatQuantity(value: number): string {
+	return formatDecimal(value, 0, 2);
+}
+
 export function formatHours(minutes: number): string {
 	return `${formatDecimal(minutes / 60, 1, 1)} h`;
 }

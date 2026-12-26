@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-	formatDecimal,
+	formatQuantity,
 	formatHours,
 	formatIdNumber,
 	formatPesos,
@@ -26,10 +26,10 @@ test('worked minutes read as hours with one decimal', () => {
 });
 
 test('payroll quantities keep up to two decimals, with a comma and no trailing zeros', () => {
-	expect(formatDecimal(7.25, 0, 2)).toBe('7,25');
-	expect(formatDecimal(7.5, 0, 2)).toBe('7,5');
-	expect(formatDecimal(6, 0, 2)).toBe('6');
-	expect(formatDecimal(7.254, 0, 2)).toBe('7,25');
+	expect(formatQuantity(7.25)).toBe('7,25');
+	expect(formatQuantity(7.5)).toBe('7,5');
+	expect(formatQuantity(6)).toBe('6');
+	expect(formatQuantity(7.254)).toBe('7,25');
 });
 
 test('receipt numbers print with four digits and grow past them', () => {

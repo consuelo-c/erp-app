@@ -11,7 +11,6 @@ import {
 
 type List = Parameters<typeof restoreFilters>[0];
 
-/** A visit whose query resolves: restore, then save. */
 function rememberFilters(list: List, url: URL, cookies: Cookies): void {
 	restoreFilters(list, url, cookies);
 	saveFilters(list, url, cookies);
