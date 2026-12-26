@@ -1,4 +1,5 @@
 import { isHttpError } from '@sveltejs/kit';
+import { getTodaysDate, getWeekStart } from '#lib/datetime.ts';
 import { withoutComments } from '#lib/test-html.ts';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
@@ -83,5 +84,22 @@ test("SALES, WAREHOUSE and DRIVER may not read or add an employee's notas", asyn
 		expect(isHttpError(await added.catch((thrown: unknown) => thrown), 403)).toBe(true);
 		const read = Promise.resolve().then(() => load(eventFor(id, {}, user) as never));
 		expect(isHttpError(await read.catch((thrown: unknown) => thrown), 403)).toBe(true);
+	}
+});
+
+test('under the header, «Horas» and «Nómina» link to the employee, retired included', async () => {
+	const id = await hired();
+	const today = getTodaysDate();
+	const { idNumber } = (await getEmployee(db, id, MANAGER))!;
+	const horas = `href="/horas/empleado/${id}/${getWeekStart(today)}/${today}"`;
+	const nomina = `href="/nomina?texto=${idNumber}&amp;desde=&amp;hasta="`;
+	for (const stage of ['active', 'retired']) {
+		if ('retired' === stage) {
+			await actions.end(eventFor(id, { end: today }) as never);
+		}
+		const html = await screenOf(id);
+		expect(html).toContain(horas);
+		expect(html).toContain(nomina);
+		expect(html.indexOf('>Horas<')).toBeLessThan(html.indexOf('id="save"'));
 	}
 });

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+	formatQuantity,
 	formatHours,
 	formatIdNumber,
 	formatPesos,
@@ -20,8 +21,15 @@ test('pesos and ID numbers get a dot every three digits', () => {
 });
 
 test('worked minutes read as hours with one decimal', () => {
-	expect(formatHours(486)).toBe('8.1 h');
-	expect(formatHours(0)).toBe('0.0 h');
+	expect(formatHours(486)).toBe('8,1 h');
+	expect(formatHours(0)).toBe('0,0 h');
+});
+
+test('payroll quantities keep up to two decimals, with a comma and no trailing zeros', () => {
+	expect(formatQuantity(7.25)).toBe('7,25');
+	expect(formatQuantity(7.5)).toBe('7,5');
+	expect(formatQuantity(6)).toBe('6');
+	expect(formatQuantity(7.254)).toBe('7,25');
 });
 
 test('receipt numbers print with four digits and grow past them', () => {

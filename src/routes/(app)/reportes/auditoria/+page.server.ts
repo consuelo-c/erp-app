@@ -1,14 +1,14 @@
 import { getTodaysDate } from '#lib/datetime.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
-import { isRestored, rememberFilters } from '#lib/server/list-filters.ts';
+import { isRestored, restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { getAuditLog } from '#lib/server/services/reports.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.reports);
-	rememberFilters('auditoria', url, cookies);
+	restoreFilters('auditoria', url, cookies);
 	const db = getDb();
 	const params = url.searchParams;
 	const input = {
@@ -20,5 +20,6 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		page: params.get('pagina') ?? undefined
 	};
 	const log = await getAuditLog(db, input, locals.user);
+	saveFilters('auditoria', url, cookies);
 	return { ...log, today: getTodaysDate(), hasRestoredFilters: isRestored(url) };
 };

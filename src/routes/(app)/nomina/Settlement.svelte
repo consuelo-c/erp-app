@@ -25,7 +25,7 @@
 		provideFormErrors,
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
-	import { formatInteger, formatPesos } from '#lib/format.ts';
+	import { formatQuantity, formatInteger, formatPesos } from '#lib/format.ts';
 	import { DEDUCTION_LABELS, EARNING_LABELS, PAYROLL_STATUS_LABELS } from '#lib/labels.ts';
 	import {
 		calculateSettlement,
@@ -126,7 +126,6 @@
 	const errorOf = errors.of;
 	const annul = createMessageErrors('reason', 'annulMessage', () => form?.annulMessage);
 
-	const formatQuantity = (qty: number) => String(Math.round(qty * 100) / 100);
 	const isCorrected = (line: EarningRow) =>
 		null !== line.derivedQty && line.qty !== line.derivedQty;
 	const isContribution = (line: DeductionRow) =>
@@ -330,7 +329,9 @@
 									<td>
 										{EARNING_LABELS[line.concept]}
 										{#if isCorrected(current)}
-											<div class="meta">calculado: {formatQuantity(current.derivedQty ?? 0)} h</div>
+											<div class="meta">
+												calculado: {formatQuantity(current.derivedQty ?? 0)} h
+											</div>
 										{/if}
 									</td>
 									{#if null === line.qty}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Notice from '#lib/components/Notice.svelte';
 	import { formatLongDay, formatShortDay } from '#lib/datetime.ts';
-	import { formatPesos } from '#lib/format.ts';
+	import { formatQuantity, formatPesos } from '#lib/format.ts';
 	import { DEDUCTION_LABELS, EARNING_LABELS } from '#lib/labels.ts';
 	import type { Draft, Payment, PayrollWeek } from '#lib/server/services/payroll.ts';
 
@@ -14,7 +14,6 @@
 
 	let { week, draft, payment, isRegistered }: Props = $props();
 
-	const formatQuantity = (qty: number) => String(Math.round(qty * 100) / 100);
 	const isCorrected = (qty: number | null, derivedQty: number | null) =>
 		null !== derivedQty && qty !== derivedQty;
 	const isContribution = (concept: string) => 'PENSION' === concept || 'HEALTH' === concept;
