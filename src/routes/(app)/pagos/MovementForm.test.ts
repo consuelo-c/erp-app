@@ -173,3 +173,24 @@ test('a movement without a modo, or a missing one, is a 404', async () => {
 		expect(isHttpError(thrown, 404)).toBe(true);
 	}
 });
+
+test('«Registrar» is titled «Registrar movimiento» and opens with no direction picked', async () => {
+	const body = await tabOf();
+	expect(body).toMatch(/<h1[^>]*>Registrar movimiento<\/h1>/);
+	const directions = [...body.matchAll(/<input[^>]*name="direction"[^>]*>/g)].map(([tag]) => tag);
+	expect(directions).toHaveLength(2);
+	for (const tag of directions) {
+		expect(tag).not.toContain('checked');
+	}
+});
+
+test('posting without a direction is refused on that field and writes nothing', async () => {
+	const withoutDirection: Record<string, string> = { ...expense };
+	delete withoutDirection.direction;
+	const refused = await outcomeOf(postOf('', withoutDirection));
+	expect(refused).toMatchObject({
+		status: 400,
+		data: { errors: { direction: 'Escoge si es una entrada o una salida' } }
+	});
+	expect(await getMovement(db, 1, MANAGER)).toBeNull();
+});

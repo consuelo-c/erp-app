@@ -132,7 +132,7 @@
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Movimiento" backHref={data.volver} />
+		<ScreenHeader title={original ? 'Movimiento' : 'Registrar movimiento'} backHref={data.volver} />
 	{/snippet}
 
 	<UnsavedChangesGuard form="movement" />
@@ -165,7 +165,7 @@
 						name="direction"
 						{value}
 						{label}
-						checked={value === (isInflow ? 'IN' : 'OUT')}
+						checked={value === (lockedDirection ?? typed('direction', ''))}
 						disabled={null !== lockedDirection && value !== lockedDirection}
 					/>
 				{/each}
