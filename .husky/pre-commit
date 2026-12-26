@@ -1,2 +1,4 @@
 gitleaks git --pre-commit --staged --redact --no-banner
+# Prototype branches are throwaway: secrets are still scanned, lint is skipped (#1270)
+case "$(git branch --show-current)" in prototype/*) exit 0 ;; esac
 npx lint-staged --concurrent false
