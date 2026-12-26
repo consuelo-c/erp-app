@@ -203,9 +203,21 @@ test('the book narrows by its period and by the payee or description', async () 
 	expect(await bookIds({ text: '%' })).toEqual([]);
 });
 
+test('the method narrows the rows and the three totals, and an unknown method narrows nothing', async () => {
+	await seedBook();
+	const transfers = await getCashBook(db, { method: 'TRANSFER' }, MANAGER);
+	expect(transfers.entries.map((entry) => entry.id)).toEqual([4, 3]);
+	expect(transfers.totals).toEqual({ inflow: 0, outflow: 870000, net: -870000 });
+	const cash = await getCashBook(db, { method: 'CASH' }, MANAGER);
+	expect(cash.entries.map((entry) => entry.id)).toEqual([5, 1]);
+	expect(cash.totals).toEqual({ inflow: 120000, outflow: 45000, net: 75000 });
+	expect(await bookIds({ method: 'BOGUS' })).toEqual([4, 3, 5, 1]);
+	expect(await bookIds({ method: '' })).toEqual([4, 3, 5, 1]);
+});
+
 test('a remembered filter the book no longer has narrows nothing', async () => {
 	await seedBook();
-	const stale = { method: 'CASH', direction: 'IN', employee: 'ana', order: '#1', min: '1' };
+	const stale = { direction: 'IN', employee: 'ana', order: '#1', min: '1' };
 	expect(await bookIds(stale)).toEqual([4, 3, 5, 1]);
 	expect((await getCashBook(db, stale, MANAGER)).filters).toEqual({
 		from: '2026-10-01',

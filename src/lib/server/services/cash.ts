@@ -1003,6 +1003,7 @@ const cashBookFiltersSchema = z.object({
 		)
 		.transform((values) => CASH_CONCEPTS.filter((concept) => values.includes(concept))),
 	text: optional(z.string().trim().min(1)),
+	method: z.enum(PAYMENT_METHODS).optional().catch(undefined),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -1068,6 +1069,7 @@ const CLAUSES: ((filters: CashBookFilters, actor: Actor) => Clause | null)[] = [
 					params: concepts
 				},
 	({ text }) => (text ? textClause(containing(text)) : null),
+	({ method }) => (method ? { sql: 'cash_movements.payment_method = ?', params: [method] } : null),
 	(_, actor) => {
 		const hidden = CASH_CONCEPTS.filter((concept) => !readsConcept(actor, concept));
 		return 0 === hidden.length

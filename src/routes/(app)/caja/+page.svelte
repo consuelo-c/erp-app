@@ -13,7 +13,7 @@
 	import { formatInstantTime, formatPeriod, formatShortDay } from '#lib/datetime.ts';
 	import { formatBalance, formatPesos, formatSignedPesos } from '#lib/format.ts';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '#lib/labels.ts';
-	import type { CashBookEntry } from '#lib/server/services/cash.ts';
+	import { PAYMENT_METHODS, type CashBookEntry } from '#lib/server/services/cash.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -23,6 +23,9 @@
 	const entries = $derived(data.book.entries);
 	const totals = $derived(data.book.totals);
 
+	const methodLabel = $derived(
+		filters.method ? PAYMENT_METHOD_LABELS[filters.method] : 'Todos los métodos'
+	);
 	const period = $derived(formatPeriod(filters.from, filters.to));
 	const countLabel = $derived.by(() => {
 		const count = `${data.book.total} ${1 === data.book.total ? 'movimiento' : 'movimientos'}`;
@@ -82,6 +85,14 @@
 		text={{ label: 'Nombre o descripción', placeholder: 'Ej. Almacén Éxito', value: filters.text }}
 	>
 		{#snippet fields()}
+			<Field label="Método" id="search-metodo">
+				<Select id="search-metodo" name="metodo" value={filters.method ?? ''}>
+					<option value="">Todos</option>
+					{#each PAYMENT_METHODS as method (method)}
+						<option value={method}>{PAYMENT_METHOD_LABELS[method]}</option>
+					{/each}
+				</Select>
+			</Field>
 			<Field label="Concepto" id="search-concepto">
 				<Select id="search-concepto" name="concepto" value={conceptField.selected}>
 					{#each conceptField.options as option (option.value)}
@@ -91,7 +102,9 @@
 			</Field>
 		{/snippet}
 	</ListSearchForm>
-	<ListCount isRestored={data.hasRestoredFilters}>{countLabel} · {period}</ListCount>
+	<ListCount isRestored={data.hasRestoredFilters}>
+		{countLabel} · {period} · {methodLabel}
+	</ListCount>
 
 	{#if totals}
 		<div class="stat-grid">
