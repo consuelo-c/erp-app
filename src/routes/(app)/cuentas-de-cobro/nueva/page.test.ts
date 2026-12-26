@@ -192,3 +192,44 @@ test('?texto= narrows the picker, and more than 50 matches say so', async () => 
 	}
 	expect(await picker()).toContain('Se muestran los 50 pedidos más recientes');
 });
+
+test('the form opens «Desde el pedido» linking back to the picker', async () => {
+	const orderId = await fixture.order();
+	const body = (await issueForm(orderId)).body.replace(/\s+/g, ' ');
+	expect(body).toMatch(
+		new RegExp(
+			`Desde el pedido #${orderId} · <a href="/cuentas-de-cobro/nueva">Elegir otro pedido</a>`
+		)
+	);
+});
+
+test('each pedido row shows Total, Pagado and Saldo, the origin first and locked, paid ones badged', async () => {
+	const clientId = await fixture.contact();
+	const earlier = await orderOf(300000, { client_id: clientId, event_date: '2026-11-01' });
+	const origin = await orderOf(1000000, { client_id: clientId, event_date: '2026-12-26' });
+	await fixture.payment(origin, { amount: '400.000' });
+	await fixture.payment(earlier, { amount: '300.000' });
+	const body = (await issueForm(origin)).body.replace(/\s+/g, ' ');
+	expect(body.indexOf(`Pedido #${origin}`)).toBeLessThan(body.indexOf(`Pedido #${earlier}`));
+	expect(body).toContain('pedido de origen');
+	expect(body).toContain('✓');
+	expect(body).toContain('Total</span>$1.000.000');
+	expect(body).toContain('Pagado</span>$400.000');
+	expect(body).toMatch(/Saldo<\/span><b>\$600\.000<\/b>/);
+	expect(body).toMatch(/Pagado<\/span>\$300\.000/);
+	expect(body).toMatch(/badge--success[^>]*>Pagado</);
+	expect(body).toContain('Fecha del servicio 26 dic 2026 (el último evento)');
+	expect(body).toContain('En contabilidad desde el');
+	expect(body).toMatch(/<input type="hidden" name="orders" value="/);
+});
+
+test('the edit form shows the same figures per pedido', async () => {
+	const orderId = await orderOf(200000);
+	await fixture.payment(orderId, { amount: '50.000' });
+	const id = await fixture.receivable([orderId]);
+	const body = await editBody(id);
+	expect(body).toContain('Total</span>$200.000');
+	expect(body).toContain('Pagado</span>$50.000');
+	expect(body).toMatch(/Saldo<\/span><b>\$150\.000<\/b>/);
+	expect(body).not.toContain('pedido de origen');
+});

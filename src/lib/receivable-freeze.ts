@@ -17,3 +17,19 @@ export function accountingMessage(receivableId: number): string {
 export function accountantWarning(receivableId: number): string {
 	return `${accountingMessage(receivableId)}: avísele al contador`;
 }
+
+export type AccountingPreview = { serviceDate: string; accountingFrom: string };
+
+export function previewAccounting(
+	eventDates: string[],
+	freezeDay: number
+): AccountingPreview | null {
+	const serviceDate = [...eventDates].sort().at(-1);
+	if (undefined === serviceDate) {
+		return null;
+	}
+	return {
+		serviceDate,
+		accountingFrom: addDays(getLastOpenDay(serviceDate, freezeDay), 1)
+	};
+}

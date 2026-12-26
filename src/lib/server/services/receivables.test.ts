@@ -268,12 +268,14 @@ test('a partly paid CONFIRMED order starts a cuenta, is listed and billed, on is
 	await advance(first, '100.000');
 	await advance(second, '200.000');
 	const form = await getReceivableIssueForm(db, first, MANAGER);
-	expect(form?.orders.map(({ id }) => id)).toEqual([ORDER_A, ORDER_B, ORDER_C, first, second]);
+	expect(form?.orders.map(({ id }) => id)).toEqual([first, ORDER_A, ORDER_B, ORDER_C, second]);
 	expect(form?.orders.find(({ id }) => first === id)).toEqual({
 		id: first,
 		eventDate: '2026-10-10',
 		orderTotal: 500000,
-		isCancelled: false
+		isCancelled: false,
+		paid: 100000,
+		balance: 400000
 	});
 	const id = await issued([ORDER_A, first]);
 	expect(linkOf(first)).toBe(id);
@@ -815,7 +817,8 @@ test('the issue form lists the client eligible orders with the starting one chec
 
 	const form = await getReceivableIssueForm(db, String(ORDER_C), MANAGER);
 
-	expect(form?.orders.map(({ id }) => id)).toEqual([ORDER_B, ORDER_C, priced, delivered]);
+	expect(form?.orders.map(({ id }) => id)).toEqual([ORDER_C, ORDER_B, priced, delivered]);
+	expect(form?.originOrderId).toBe(ORDER_C);
 	expect(form?.orders[2]).toMatchObject({
 		id: priced,
 		eventDate: '2026-10-10',
@@ -825,6 +828,22 @@ test('the issue form lists the client eligible orders with the starting one chec
 	expect(form?.paymentTerms).toBe('Contado');
 	expect(form?.client.name).toBe('Postobón S.A.');
 	expect(form?.client.documentId).toBeNull();
+});
+
+test('the issue form puts the origin first and gives each pedido its paid and balance, paid ones included', async () => {
+	const settled = await orderFor({ total: 50000 });
+	await advance(ORDER_B, '4.000');
+	await advance(settled, '50.000');
+
+	const form = await getReceivableIssueForm(db, String(settled), MANAGER);
+
+	expect(form?.orders).toEqual([
+		expect.objectContaining({ id: settled, orderTotal: 50000, paid: 50000, balance: 0 }),
+		expect.objectContaining({ id: ORDER_A, paid: 0, balance: 10000 }),
+		expect.objectContaining({ id: ORDER_B, paid: 4000, balance: 6000 }),
+		expect.objectContaining({ id: ORDER_C, paid: 0, balance: 10000 })
+	]);
+	expect(form?.freezeDay).toEqual(expect.any(Number));
 });
 
 test('an order that cannot start a cuenta has no issue form', async () => {
@@ -847,6 +866,17 @@ test('the edit form checks the cuenta orders and leaves the other eligible ones 
 	expect(form?.checkedOrderIds).toEqual([ORDER_A, ORDER_B]);
 	expect(form?.paymentTerms).toBe('Crédito 30 días');
 	expect(await getReceivableEditForm(db, 99, MANAGER)).toBeNull();
+});
+
+test('the edit form gives each pedido its paid and balance, with no origin', async () => {
+	await advance(ORDER_A, '2.500');
+	const id = await issued([ORDER_A, ORDER_B]);
+
+	const form = await getReceivableEditForm(db, id, MANAGER);
+
+	expect(form?.originOrderId).toBeNull();
+	expect(form?.orders[0]).toMatchObject({ id: ORDER_A, paid: 2500, balance: 7500 });
+	expect(form?.orders[1]).toMatchObject({ id: ORDER_B, paid: 0, balance: 10000 });
 });
 
 test('the edit form lists a cancelled order of the cuenta checked, as cancelled; one outside, never', async () => {

@@ -13,7 +13,7 @@
 
 	let { data, form }: PageProps = $props();
 
-	const startingOrderId = $derived(data.receivable?.checkedOrderIds[0]);
+	const startingOrderId = $derived(data.receivable?.originOrderId ?? undefined);
 	const closeHref = $derived(
 		undefined === startingOrderId
 			? resolve('/(app)/cuentas-de-cobro')
@@ -34,7 +34,10 @@
 	{/snippet}
 
 	{#if data.receivable}
-		<p class="meta lead">Desde el pedido #{startingOrderId}</p>
+		<p class="meta lead">
+			Desde el pedido #{startingOrderId} ·
+			<a href={resolve('/(app)/cuentas-de-cobro/nueva')}>Elegir otro pedido</a>
+		</p>
 		<ReceivableForm
 			receivable={data.receivable}
 			hint="Los pedidos del cliente que no están cancelados ni en otra cuenta de cobro. Debe quedar al menos uno marcado."
