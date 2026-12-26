@@ -19,8 +19,10 @@ import {
 	foldedSql,
 	listWhere,
 	optional,
+	orderBySql,
 	paginate,
 	searchTextSchema,
+	sortFields,
 	withThisWeek,
 	type Clause
 } from '../query';
@@ -436,8 +438,20 @@ const listSchema = z.object({
 	text: optional(searchTextSchema),
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
+	...sortFields(['id', 'date', 'status']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
+
+function listSorts(today: string) {
+	const stateRank = `case when order_id is not null then 2
+		when json_extract(attributes, '$.cancelled_at') is not null then 3
+		when json_extract(attributes, '$.valid_until') < '${today}' then 1 else 0 end`;
+	return {
+		columns: { id: 'id', date: 'event_date', status: stateRank },
+		latestFirst: 'date',
+		idSql: 'id'
+	} as const;
+}
 
 export type QuoteFilters = z.output<typeof listSchema>;
 
@@ -535,7 +549,7 @@ export async function listQuotes(
 			json_extract(attributes, '$.valid_until') as valid_until, order_id,
 			json_extract(attributes, '$.cancelled_at') as cancelled_at, quote_total, transport_cost,
 			${hasNotesSql('QUOTE')} as has_notes
-			from quotes where ${where} order by id desc limit ? offset ?`
+			from quotes where ${where} order by ${orderBySql(parsed, listSorts(today))} limit ? offset ?`
 		)
 		.bind(...params, QUOTES_PAGE_SIZE, offset)
 		.all<SummaryRow>();

@@ -2,11 +2,9 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
-	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Chip from '#lib/components/Chip.svelte';
-	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
@@ -14,7 +12,8 @@
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import SortHeader from '#lib/components/SortHeader.svelte';
-	import { formatLongDay } from '#lib/datetime.ts';
+	import { formatLongDay, formatShortDay } from '#lib/datetime.ts';
+	import { readTripTime } from '#lib/franja.ts';
 	import { formatPesos } from '#lib/format.ts';
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS } from '#lib/labels.ts';
 	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
@@ -80,6 +79,8 @@
 		<ListSearchForm
 			dates={{ from: filters.from, to: filters.to }}
 			kept={getSortParameters(filters)}
+			isCompact
+			allDatesLabel="Ver todos"
 			text={{
 				label: 'Nombre, teléfono, usuario (WA) o número',
 				placeholder: 'Ej. Restrepo, 310 442 o 604',
@@ -87,15 +88,13 @@
 			}}
 		>
 			{#snippet fields()}
-				<Field label="Novedad" id="search-novedad">
-					<Chip
-						id="search-novedad"
-						name="novedad"
-						value="1"
-						label="Solo con novedad"
-						checked={true === filters.hasIncident}
-					/>
-				</Field>
+				<Chip
+					id="search-novedad"
+					name="novedad"
+					value="1"
+					label="Solo con novedad"
+					checked={true === filters.hasIncident}
+				/>
 			{/snippet}
 		</ListSearchForm>
 		<ListCount isRestored={data.hasRestoredFilters}>{countLabel}</ListCount>
@@ -103,9 +102,6 @@
 		{#if 0 === data.orders.length}
 			<div class="none">
 				<p>Ningún pedido coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/(app)/pedidos')}?desde=&hasta=">
-					Ver todos
-				</Button>
 			</div>
 		{:else}
 			<div class="phone-only">
@@ -140,6 +136,7 @@
 						<th>Cliente</th>
 						<SortHeader label="Evento" column="date" active={sort} />
 						<SortHeader label="Estado" column="status" active={sort} />
+						<th>Entrega</th>
 						<th>Método de entrega</th>
 						<th class="num">Total</th>
 						<th class="num">Saldo</th>
@@ -156,6 +153,12 @@
 							<td>{order.clientName}</td>
 							<td class="nowrap">{formatLongDay(order.eventDate)}</td>
 							<td>{@render badges(order)}</td>
+							<td class="nowrap">
+								{formatShortDay(order.deliveryDate)} · {readTripTime({
+									time: order.deliveryTime,
+									driver_set: order.isDeliveryTimeSet || undefined
+								}).text}
+							</td>
 							<td>{DELIVERY_METHOD_LABELS[order.deliveryMethod]}</td>
 							<td class="num nowrap"><b>{formatPesos(order.orderTotal)}</b></td>
 							{#if null !== order.receivableId}

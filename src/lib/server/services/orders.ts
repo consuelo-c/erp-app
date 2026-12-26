@@ -1438,6 +1438,9 @@ export type OrderSummary = {
 	balanceDue: number;
 	receivableId: number | null;
 	hasNotes: boolean;
+	deliveryDate: string;
+	deliveryTime: string | null;
+	isDeliveryTimeSet: boolean;
 };
 
 export type OrderPage = {
@@ -1478,6 +1481,9 @@ type SummaryRow = {
 	balance_due: number;
 	receivable_id: number | null;
 	has_notes: number;
+	delivery_date: string;
+	delivery_time: string | null;
+	delivery_driver_set: number | null;
 };
 
 function toSummary(row: SummaryRow): OrderSummary {
@@ -1491,7 +1497,10 @@ function toSummary(row: SummaryRow): OrderSummary {
 		orderTotal: row.order_total,
 		balanceDue: row.balance_due,
 		receivableId: row.receivable_id,
-		hasNotes: 1 === row.has_notes
+		hasNotes: 1 === row.has_notes,
+		deliveryDate: row.delivery_date,
+		deliveryTime: row.delivery_time,
+		isDeliveryTimeSet: 1 === row.delivery_driver_set
 	};
 }
 
@@ -1515,7 +1524,9 @@ export async function listOrders(
 			`select id, json_extract(client_attributes, '$.name') as client_name, event_date, status,
 			has_incident, json_extract(delivery_attributes, '$.method') as delivery_method,
 			order_total, ${BALANCE_DUE_SQL} as balance_due, receivable_id,
-			${hasNotesSql('ORDER')} as has_notes
+			${hasNotesSql('ORDER')} as has_notes, delivery_date,
+			json_extract(delivery_attributes, '$.time') as delivery_time,
+			json_extract(delivery_attributes, '$.driver_set') as delivery_driver_set
 			from orders where ${where} order by ${orderBySql(parsed, LIST_SORTS)} limit ? offset ?`
 		)
 		.bind(...params, ORDERS_PAGE_SIZE, offset)

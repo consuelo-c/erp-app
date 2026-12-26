@@ -1339,7 +1339,10 @@ test('the list shows every order by event date, latest first, with its summary',
 		orderTotal: 1284000,
 		balanceDue: 1284000,
 		receivableId: null,
-		hasNotes: false
+		hasNotes: false,
+		deliveryDate: '2026-08-21',
+		deliveryTime: '14:00',
+		isDeliveryTimeSet: false
 	});
 });
 

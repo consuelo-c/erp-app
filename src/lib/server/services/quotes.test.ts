@@ -518,7 +518,7 @@ test("Desde and Hasta are the event date, this week's in Bogotá when absent, no
 	expect(await listIds({ from: '2026-08-17', to: '2026-08-17' })).toEqual([nextMonday]);
 	expect(await listIds({ from: '', to: '2026-08-09' })).toEqual([lastSunday]);
 	expect(await listIds({ from: '2026-08-16', to: '' })).toEqual([nextMonday, sunday]);
-	expect(await listIds()).toEqual([lastSunday, nextMonday, sunday, monday]);
+	expect(await listIds()).toEqual([nextMonday, sunday, monday, lastSunday]);
 });
 
 test('rows keep their state with no state filter; an old link or cookie with estado is ignored', async () => {
@@ -530,6 +530,16 @@ test('rows keep their state with no state filter; an old link or cookie with est
 		[valid, 'VALID']
 	]);
 	expect(listed.filters).not.toHaveProperty('state');
+});
+
+test('?orden sorts by number, event date or lifecycle state, ties by number; none keeps event date descending', async () => {
+	const { valid, expired, converted } = await createThreeStates();
+	expect(await listIds({ sort: 'id', direction: 'asc' })).toEqual([valid, expired, converted]);
+	expect(await listIds({ sort: 'id', direction: 'desc' })).toEqual([converted, expired, valid]);
+	expect(await listIds({ sort: 'status', direction: 'asc' })).toEqual([valid, expired, converted]);
+	expect(await listIds({ sort: 'status', direction: 'desc' })).toEqual([converted, expired, valid]);
+	const page = await listQuotes(db, { ...ANY_EVENT, sort: 'id', direction: 'asc' }, SALES);
+	expect(page.filters).toMatchObject({ sort: 'id', direction: 'asc' });
 });
 
 test("the text filter is the order list's: a name in another word order, or three digits of the phone", async () => {
