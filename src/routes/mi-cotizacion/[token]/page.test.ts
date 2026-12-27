@@ -36,16 +36,22 @@ test('the two answers sit in one row, «Confirmar cotización» second, on the r
 
 const QR = 'data:image/png;base64,AAAA';
 const html = (breB: { qr: string; key: string }, terms = '<p>Términos</p>') =>
-	render(Page, { props: { data: { ...data, terms, quote: { ...quote, breB } } } as never }).body;
+	render(Page, {
+		props: { data: { ...data, terms, quote: { ...quote, observations: 'Nota', breB } } } as never
+	}).body;
 
-test('Bre-B block: QR and llave, last on the page, after the answers and the terms', () => {
+test('Bre-B block: QR and llave, under the totals, before the answers and the terms', () => {
 	const body = html({ qr: QR, key: '@consuelo' });
 	expect(body).toContain('alt="Bre-B"');
 	expect(body).toMatch(new RegExp(`<img class="breb__qr[^"]*" src="${QR}"`));
 	expect(body).toContain('Llave: @consuelo');
 	expect(body).toContain('Copiar');
-	expect(body.indexOf('alt="Bre-B"')).toBeGreaterThan(body.indexOf('Términos'));
-	expect(body.indexOf('alt="Bre-B"')).toBeGreaterThan(body.indexOf('Confirmar cotización'));
+	const breBAt = body.indexOf('alt="Bre-B"');
+	expect(breBAt).toBeGreaterThan(body.indexOf('Totales'));
+	expect(breBAt).toBeLessThan(body.indexOf('Observaciones'));
+	expect(breBAt).toBeLessThan(body.indexOf('Solicitar cambios'));
+	expect(breBAt).toBeLessThan(body.indexOf('Confirmar cotización'));
+	expect(breBAt).toBeLessThan(body.indexOf('Términos'));
 });
 
 test('Bre-B block: llave without QR shows heading and llave only; no llave, no block', () => {

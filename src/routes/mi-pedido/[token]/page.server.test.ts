@@ -307,7 +307,7 @@ test.each([
 	{ name: 'QR and llave', breB: { qr: QR, key: '@consuelo' }, hasQr: true, hasKey: true },
 	{ name: 'llave only', breB: { qr: '', key: '@consuelo' }, hasQr: false, hasKey: true },
 	{ name: 'no llave', breB: { qr: QR, key: '' }, hasQr: false, hasKey: false }
-])('Bre-B block, $name, closes the page in every state', async ({ breB, hasQr, hasKey }) => {
+])('Bre-B block, $name, sits under the totals in every state', async ({ breB, hasQr, hasKey }) => {
 	await updateBreB(db, breB, MANAGER);
 	for (const status of ['CONFIRMED', 'DELIVERED', 'COMPLETED', 'CANCELLED'] as const) {
 		const { token } = await create({ status });
@@ -318,8 +318,13 @@ test.each([
 		expect(body.includes(`src="${QR}"`)).toBe(hasQr);
 		expect(body.includes('Llave: @consuelo')).toBe(hasKey);
 		if (hasKey) {
-			expect(body.lastIndexOf('alt="Bre-B"')).toBeGreaterThan(body.lastIndexOf('Totales'));
-			expect(body.indexOf('alt="Bre-B"')).toBeGreaterThan(body.lastIndexOf('</ul>') - 1);
+			const breBAt = body.indexOf('alt="Bre-B"');
+			expect(breBAt).toBeGreaterThan(body.lastIndexOf('Totales'));
+			expect(breBAt).toBeGreaterThan(body.lastIndexOf('</ul>') - 1);
+			const later = ['Observaciones', 'Términos y condiciones'].filter((text) =>
+				body.includes(text)
+			);
+			expect(later.every((text) => breBAt < body.indexOf(text))).toBe(true);
 		}
 	}
 });

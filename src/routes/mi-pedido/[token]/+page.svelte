@@ -94,6 +94,8 @@
 	<MoneyRows rows={order.money.rows} credit />
 </ul>
 
+<BreBBlock qr={order.breB.qr} llave={order.breB.key} />
+
 {#if order.observations}
 	<h2 class="section-title">Observaciones</h2>
 	<p class="observations">{order.observations}</p>
@@ -104,8 +106,6 @@
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- renderTerms' output: raw HTML escaped, links and images filtered -->
 	<div class="prose terms">{@html data.terms}</div>
 {/if}
-
-<BreBBlock qr={order.breB.qr} llave={order.breB.key} />
 
 <style>
 	.order-head {

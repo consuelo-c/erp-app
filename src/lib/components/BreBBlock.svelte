@@ -70,6 +70,10 @@
 		max-width: 600px;
 		height: auto;
 		margin: 0 auto;
+
+		@container (width >= 1024px) {
+			max-width: 360px;
+		}
 	}
 
 	.breb__key {

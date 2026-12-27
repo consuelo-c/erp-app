@@ -85,6 +85,10 @@
 	</li>
 </ul>
 
+{#if !isCancelled}
+	<BreBBlock qr={quote.breB.qr} llave={quote.breB.key} />
+{/if}
+
 {#if quote.observations}
 	<h2 class="section-title">Observaciones</h2>
 	<p class="observations">{quote.observations}</p>
@@ -105,10 +109,6 @@
 	<h2 class="section-title terms-title">Términos y condiciones</h2>
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- renderTerms' output: raw HTML escaped, links and images filtered -->
 	<div class="prose terms">{@html data.terms}</div>
-{/if}
-
-{#if !isCancelled}
-	<BreBBlock qr={quote.breB.qr} llave={quote.breB.key} />
 {/if}
 
 <style>
