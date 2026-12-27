@@ -2,13 +2,11 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge from '#lib/components/Badge.svelte';
-	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
-	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -66,6 +64,8 @@
 		</div>
 	{:else}
 		<ListSearchForm
+			fieldNames={['etiqueta']}
+			clearHref="{resolve('/(app)/contactos')}?limpiar"
 			text={{
 				label: 'Nombre, teléfono, usuario (WA) o NIT',
 				placeholder: 'Ej. Restrepo, 310 442 o 900 123',
@@ -86,11 +86,7 @@
 
 		{#if 0 === data.contacts.length}
 			<div class="none">
-				{#if data.hasRestoredFilters}<SavedFilters />{/if}
 				<p class="meta">{noneText}</p>
-				<Button href="{resolve('/(app)/contactos')}?limpiar" variant="secondary" inline>
-					Ver todos
-				</Button>
 			</div>
 		{:else}
 			<ul class="contacts">
@@ -126,7 +122,6 @@
 			</ul>
 			<div class="note">
 				<p>{countLabel}</p>
-				{#if data.hasRestoredFilters}<SavedFilters />{/if}
 			</div>
 			<div class="pages">
 				<Pagination current={filters.page} count={data.pageCount} href={pageHref} />

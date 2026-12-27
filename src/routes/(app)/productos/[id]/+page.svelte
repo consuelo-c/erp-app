@@ -52,7 +52,7 @@
 	/>
 
 	<div class="screen__action">
-		<Button href={resolve('/(app)/productos')} variant="secondary">Cancelar</Button>
+		<Button href={resolve('/(app)/productos')} variant="outlined">Cancelar</Button>
 		<Button type="submit" form="product">Guardar cambios</Button>
 	</div>
 </Screen>

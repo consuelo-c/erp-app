@@ -32,7 +32,7 @@
 
 <div class="receipt">
 	<div class="receipt__toolbar">
-		<Button href={backHref} variant="secondary" size="sm" inline>Volver a la liquidación</Button>
+		<Button href={backHref} variant="outlined" size="sm" inline>Volver a la liquidación</Button>
 		<Button type="button" size="sm" inline onclick={() => window.print()}>Imprimir</Button>
 	</div>
 

@@ -39,6 +39,8 @@
 	{/snippet}
 
 	<ListSearchForm
+		fieldNames={['estado']}
+		clearHref="{resolve('/(app)/nomina')}?limpiar"
 		dates={{ from: filters.from, to: filters.to }}
 		text={{ label: 'Empleado', placeholder: 'Nombre, documento o teléfono', value: filters.text }}
 	>
@@ -52,7 +54,7 @@
 			</Field>
 		{/snippet}
 	</ListSearchForm>
-	<ListCount isRestored={data.hasRestoredFilters}>
+	<ListCount>
 		{data.runs.total}
 		{1 === data.runs.total ? 'liquidación' : 'liquidaciones'}
 	</ListCount>

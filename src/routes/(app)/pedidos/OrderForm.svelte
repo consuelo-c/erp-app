@@ -462,16 +462,14 @@
 
 {#snippet carrierPicker(id: string, label: string, trip: Trip)}
 	{@const saved = order ?? original}
-	{@const current = 'delivery-carrier' === id ? saved?.delivery.carrier : saved?.pickup.carrier}
-	<Field
-		{label}
-		{id}
-		error={errorOf(`${'delivery-carrier' === id ? 'delivery' : 'pickup'}_attributes.carrier_id`)}
-	>
+	{@const kind = 'delivery-carrier' === id ? 'delivery' : 'pickup'}
+	{@const current = saved?.[kind].carrier}
+	{@const carrierError = errorOf(`${kind}_attributes.carrier_id`)}
+	<Field label="Transportador" {id} error={carrierError}>
 		<Select
 			{id}
-			aria-invalid={undefined !==
-				errorOf(`${'delivery-carrier' === id ? 'delivery' : 'pickup'}_attributes.carrier_id`)}
+			aria-label={label}
+			aria-invalid={undefined !== carrierError}
 			bind:value={trip.carrierId}
 		>
 			<option value="">Selecciona un transportador</option>
@@ -727,10 +725,12 @@
 			<h2 class="section-title">Transporte</h2>
 			<div class="trips">
 				<div class="trip">
+					<h3 class="trip__title">↑ Entrega</h3>
 					{@render tripTime('delivery')}
-					<Field label="Método de entrega" id="delivery-method">
+					<Field label="Método" id="delivery-method">
 						<Select
 							id="delivery-method"
+							aria-label="Método de entrega"
 							bind:value={deliveryMethod}
 							onchange={changeDeliveryMethod}
 						>
@@ -744,9 +744,15 @@
 					{/if}
 				</div>
 				<div class="trip">
+					<h3 class="trip__title">↓ Recogida</h3>
 					{@render tripTime('pickup')}
-					<Field label="Método de retorno" id="return-method">
-						<Select id="return-method" bind:value={returnMethod} onchange={changeReturnMethod}>
+					<Field label="Método" id="return-method">
+						<Select
+							id="return-method"
+							aria-label="Método de retorno"
+							bind:value={returnMethod}
+							onchange={changeReturnMethod}
+						>
 							{#each Object.entries(RETURN_METHOD_LABELS) as [method, label] (method)}
 								<option value={method}>{label}</option>
 							{/each}
@@ -854,7 +860,7 @@
 		</div>
 
 		<div class="screen__action order__actions">
-			<Button href={cancelHref} variant="secondary">Cancelar</Button>
+			<Button href={cancelHref} variant="outlined">Cancelar</Button>
 			<Button type="submit" disabled={isSaving || isSeasonRefused}>
 				{original ? 'Guardar extensión' : 'Guardar pedido'}
 			</Button>
@@ -863,6 +869,7 @@
 </form>
 
 {#snippet tripTime(kind: 'delivery' | 'pickup')}
+	{@const tripName = 'delivery' === kind ? 'la entrega' : 'la recogida'}
 	<div class="trip__time">
 		{#if isTimeReadOnly[kind]}
 			{@const saved = order![kind]}
@@ -870,12 +877,18 @@
 				label={true === saved.driver_set ? 'Hora del conductor' : 'Hora'}
 				id="{kind}-read-only-time"
 			>
-				<Input id="{kind}-read-only-time" value={readTripTime(saved).text} readonly />
+				<Input
+					id="{kind}-read-only-time"
+					aria-label="{true === saved.driver_set ? 'Hora del conductor' : 'Hora'} de {tripName}"
+					value={readTripTime(saved).text}
+					readonly
+				/>
 			</Field>
 		{:else}
 			<Field label="Franja" id="{kind}-franja" error={errorOf(`${kind}_attributes.time`)}>
 				<Select
 					id="{kind}-franja"
+					aria-label="Franja de {tripName}"
 					aria-invalid={undefined !== errorOf(`${kind}_attributes.time`)}
 					bind:value={franjas[kind]}
 				>
@@ -918,7 +931,7 @@
 			{/each}
 		{/snippet}
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isShortageOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isShortageOpen = false)}>
 				Volver
 			</Button>
 			<Button
@@ -999,6 +1012,12 @@
 		display: grid;
 		gap: var(--space-8);
 		align-items: start;
+	}
+
+	.trip__title {
+		margin: 0;
+		font: var(--type-form-label);
+		color: var(--brand-ink);
 	}
 
 	.trip {

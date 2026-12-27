@@ -6,6 +6,7 @@ paths:
 
 # UI rules
 
+- Screens use the Design System's components in `src/lib/components/` (search forms, rows, badges, buttons): extend one before writing a new one, and never restyle a copy in a page.
 - No raw enum value reaches the screen: every one goes through `src/lib/labels.ts`.
 - Forms show a refusal only through `form-errors.svelte.ts`: `createFormErrors(() => form)`, `FormBanner` first in a `novalidate` form, and `withBannerScroll` wrapping `use:enhance`.
 - Components keep the Design System's BEM class names; layout uses the wrappers in `app.css` (`.form-stack`, `.chip-row`, `.detail-list`, `.screen__action`).
@@ -13,6 +14,7 @@ paths:
 - `{@html}` only takes the output of `renderHelp` or `renderTerms` (`src/lib/server/markdown.ts`).
 - The brand (logo, colors, font, radii, voice, messages) lives in [`consuelo-c/branding`](https://github.com/consuelo-c/branding) and the code copies it: when they disagree, the brand wins and the code is fixed. A brand change is made there first, only when the developer asks.
 - A detail screen's next step goes in the `NextStep` block at the end of its content; the header's «⋯» menu (`ActionMenu`, in `ScreenHeader`'s `actions` slot) holds the rest, each row tagged with its `group` (`view`, `edit`, `money`, `notes`, `danger`); a form's save is its one labelled button. No pinned or fixed action bar.
+- `Button` has two variants: `primary` and `outlined`. Every non-primary button is `outlined` (white, `--action-secondary-border`, the card radius), Cancelar and Volver included; a text button doesn't exist. Where a form has Cancelar, `.screen__action` lays out the pair.
 - Controls the driver or warehouse use are at least 48px tall.
 - Status-change buttons read «Marcar como {estado}» and are offered to any employee, never hidden as another role's job.
 - Meta lines join their facts with « · ».

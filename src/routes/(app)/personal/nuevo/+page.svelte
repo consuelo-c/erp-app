@@ -99,7 +99,7 @@
 		{#if picked}
 			<div class="picked">
 				<span class="meta">✓ Se usará el contacto de <strong>{picked.fullName}</strong></span>
-				<Button type="button" variant="secondary" inline onclick={() => (picked = null)}>
+				<Button type="button" variant="outlined" inline onclick={() => (picked = null)}>
 					Quitar
 				</Button>
 			</div>
@@ -163,14 +163,14 @@
 	</EmployeeForm>
 
 	<div class="screen__action">
-		<Button href={resolve('/(app)/personal')} variant="secondary">Cancelar</Button>
+		<Button href={resolve('/(app)/personal')} variant="outlined">Cancelar</Button>
 		<Button type="button" onclick={confirmCreate}>Crear empleado</Button>
 	</div>
 
 	<Modal bind:open={confirmOpen} title="¿Está seguro?">
 		{#snippet body()}Un empleado puede <em>desvincularse</em>, pero no borrarse.{/snippet}
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (confirmOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (confirmOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="employee">Crear empleado</Button>

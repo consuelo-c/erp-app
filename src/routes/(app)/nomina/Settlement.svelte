@@ -445,7 +445,7 @@
 					</div>
 
 					<div class="screen__action payroll__actions">
-						<Button type="submit" variant="secondary">Guardar borrador</Button>
+						<Button type="submit" variant="outlined">Guardar borrador</Button>
 						<Button type="submit" name="pagar" value="1">Pagar</Button>
 					</div>
 					<p class="note payroll__note">Al registrar el pago la liquidación queda congelada.</p>
@@ -492,9 +492,7 @@
 			</Field>
 		</form>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isAnnulOpen = false)}>
-				Volver
-			</Button>
+			<Button type="button" variant="outlined" onclick={() => (isAnnulOpen = false)}>Volver</Button>
 			<Button type="submit" form="annul" size="md" disabled={'' === annulReason.trim()}>
 				Anular pago
 			</Button>

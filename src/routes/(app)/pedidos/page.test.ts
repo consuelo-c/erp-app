@@ -27,12 +27,8 @@ const order: OrderSummary = {
 const THIS_WEEK: OrderPage['filters'] = { from: '2026-10-12', to: '2026-10-18', page: 1 };
 const NO_FILTERS: OrderPage['filters'] = { page: 1 };
 
-function listOf(
-	orders: OrderSummary[],
-	filters: OrderPage['filters'],
-	hasRestoredFilters = false
-): string {
-	const data = { orders, total: orders.length, pageCount: 1, filters, hasRestoredFilters };
+function listOf(orders: OrderSummary[], filters: OrderPage['filters']): string {
+	const data = { orders, total: orders.length, pageCount: 1, filters };
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
@@ -45,8 +41,11 @@ function expectHeaderAction(body: string) {
 	expect(body).not.toContain('screen__action');
 	expect(body).not.toContain('Ver cotizaciones');
 	expect(body.indexOf('Nueva cotización')).toBeLessThan(body.indexOf('<main'));
-	expect(body.match(/Un pedido se crea al convertir/g)).toHaveLength(1);
 	expect(body.indexOf(ORIGIN)).toBeLessThan(body.indexOf('<main'));
+	expect(body).not.toContain('origin');
+	expect(body).not.toMatch(/<p[^>]*>\s*Un pedido se crea/);
+	expect(body).toMatch(/aria-label="Un pedido se crea al convertir una cotización"/);
+	expect(body.indexOf('aria-label="Un pedido')).toBeLessThan(body.indexOf('Nueva cotización'));
 }
 
 test('with orders, «Nueva cotización» sits in the header and the origin line under the title', () => {
@@ -67,11 +66,11 @@ test('no «Nuevo pedido»', () => {
 	expect(listOf([order], NO_FILTERS)).not.toContain('Nuevo pedido');
 });
 
-test('one GET form, always visible: text and dates in one row, «Solo con novedad» and «Buscar» below', () => {
+test('one GET form, always visible: the dates, then the text and «Solo con novedad», «Buscar» last', () => {
 	const body = listOf([order], { ...THIS_WEEK, text: 'luz', hasIncident: true });
 	expect(body).toMatch(/<form[^>]*method="GET"/);
 	expect(searchFormLayout(body)).toEqual({
-		rows: [['Nombre, teléfono, usuario (WA) o número', 'Desde', 'Hasta'], []],
+		rows: [['Desde', 'Hasta'], ['Nombre, teléfono, usuario (WA) o número']],
 		endsWithSubmit: true
 	});
 	expect(body).toMatch(/name="texto"[^>]*value="luz"/);
@@ -170,16 +169,16 @@ test('Saldo reads Pagado at 0, A favor when negative, CC Nº on a cuenta, else t
 	expect(cards).toMatch(/>Saldo \$\s?120\.000</);
 });
 
-test('the hint links «una cotización» to Cotizaciones', () => {
+test('the callout links «una cotización» to Cotizaciones', () => {
 	expect(listOf([order], NO_FILTERS)).toMatch(
 		/Un pedido se crea al convertir\s*<a [^>]*href="\/cotizaciones"[^>]*>una cotización<\/a\s*>\./
 	);
 });
 
-test('«Filtros guardados · Limpiar» shows on the count line only when the filters were restored', () => {
-	const restored = listOf([order], THIS_WEEK, true);
-	expect(restored).toContain('Filtros guardados');
-	expect(restored).toMatch(/href="\?limpiar"/);
-	expect(restored.indexOf('1 pedido')).toBeLessThan(restored.indexOf('Filtros guardados'));
-	expect(listOf([order], THIS_WEEK)).not.toContain('Filtros guardados');
+test('the count line shows only the count', () => {
+	const body = listOf([order], THIS_WEEK);
+	expect(body).toContain('1 pedido');
+	expect(body).not.toContain('Filtros guardados');
+	expect(body).not.toMatch(/<a [^>]*href="\?limpiar"[^>]*>Limpiar<\/a>/);
+	expect(body).toMatch(/>Limpiar filtros</);
 });

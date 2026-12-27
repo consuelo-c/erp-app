@@ -169,7 +169,7 @@
 			submit={closeDialogs}
 		/>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (endOpen = false)}>Cancelar</Button>
+			<Button type="button" variant="outlined" onclick={() => (endOpen = false)}>Cancelar</Button>
 			<Button type="submit" form="end">Terminar contrato</Button>
 		{/snippet}
 	</Modal>
@@ -180,9 +180,7 @@
 		body="Nadie podrá entrar con este usuario. El login no se elimina."
 	>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (loginOpen = false)}>
-				Cancelar
-			</Button>
+			<Button type="button" variant="outlined" onclick={() => (loginOpen = false)}>Cancelar</Button>
 			<Button type="submit" form="deactivate-login">Desactivar</Button>
 		{/snippet}
 	</Modal>
@@ -202,7 +200,7 @@
 			submit={closeDialogs}
 		/>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (rehireOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (rehireOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="rehire">Reingresar</Button>

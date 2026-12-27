@@ -215,7 +215,7 @@ export function carryVolver(href: string, url: UrlLike): string {
 	return '' === volver ? href : `${href}?${new URLSearchParams({ volver })}`;
 }
 
-export const ONE_TIME_PARAMS = ['aviso', 'guardado', 'pago', 'restaurado'];
+export const ONE_TIME_PARAMS = ['aviso', 'guardado', 'pago'];
 
 function volverQuery(current: { pathname: string; search: string }): string {
 	const kept = [...new URLSearchParams(current.search)].filter(

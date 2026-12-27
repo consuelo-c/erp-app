@@ -103,7 +103,10 @@
 		<ScreenHeader title="Pérdidas y ganancias" />
 	{/snippet}
 
-	<ListSearchForm dates={{ from: report.from, to: report.to, isRequired: true }} />
+	<ListSearchForm
+		clearHref={resolve('/(app)/reportes/perdidas-y-ganancias')}
+		dates={{ from: report.from, to: report.to, isRequired: true }}
+	/>
 	<p class="meta period desktop-only">
 		{formatPeriod(report.from, report.to)} · por fecha del movimiento, como Caja
 	</p>
@@ -211,7 +214,7 @@
 					</li>
 				</ul>
 				<div class="sold__action">
-					<Button variant="secondary" size="md" inline href={ordersHref}>Ver pedidos</Button>
+					<Button variant="outlined" size="md" inline href={ordersHref}>Ver pedidos</Button>
 				</div>
 			</Card>
 			<div class="losses">

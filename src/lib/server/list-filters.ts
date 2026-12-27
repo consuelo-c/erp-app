@@ -15,8 +15,6 @@ const LISTS = [
 	'auditoria'
 ] as const;
 
-const RESTORED_MARKER = 'restaurado';
-
 const TRANSIENT = new Set([...ONE_TIME_PARAMS, 'movimiento', 'producto']);
 
 const DISPATCH_DAY_COOKIE = 'filters_despachos';
@@ -38,11 +36,7 @@ export function restoreFilters(list: List, url: URL, cookies: Cookies): void {
 	}
 	const saved = cookies.get(name);
 	if (saved) {
-		const query = new URLSearchParams([
-			...new URLSearchParams(saved),
-			...[...url.searchParams].filter(([key]) => RESTORED_MARKER !== key),
-			[RESTORED_MARKER, '']
-		]);
+		const query = new URLSearchParams([...new URLSearchParams(saved), ...url.searchParams]);
 		redirect(307, `${url.pathname}?${query}`);
 	}
 }
@@ -52,10 +46,6 @@ export function saveFilters(list: List, url: URL, cookies: Cookies): void {
 	if (0 < filters.length) {
 		cookies.set(`filters_${list}`, String(new URLSearchParams(filters)), OPTIONS);
 	}
-}
-
-export function isRestored(url: URL): boolean {
-	return url.searchParams.has(RESTORED_MARKER);
 }
 
 export function rememberDispatchDay(url: URL, cookies: Cookies): string | null {

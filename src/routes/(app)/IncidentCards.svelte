@@ -136,17 +136,17 @@
 			{#if hasActions(incident)}
 				<div class="incident__actions">
 					{#if incident.canCorrect}
-						<Button variant="secondary" size={buttonSize} href={incidentHref(incident)}>
+						<Button variant="outlined" size={buttonSize} href={incidentHref(incident)}>
 							Corregir
 						</Button>
 					{/if}
 					{#if incident.canSetResponsibleParty}
-						<Button variant="secondary" size={buttonSize} onclick={() => startAssign(incident)}>
+						<Button variant="outlined" size={buttonSize} onclick={() => startAssign(incident)}>
 							Cambiar responsable
 						</Button>
 					{/if}
 					{#if incident.canReverse && null === incident.reversalBlock}
-						<Button variant="secondary" size={buttonSize} onclick={() => startReverse(incident)}>
+						<Button variant="outlined" size={buttonSize} onclick={() => startReverse(incident)}>
 							Revertir
 						</Button>
 					{/if}
@@ -160,7 +160,7 @@
 {/each}
 
 {#if reportHref}
-	<Button variant="secondary" size={buttonSize} href={reportHref}>Reportar novedad</Button>
+	<Button variant="outlined" size={buttonSize} href={reportHref}>Reportar novedad</Button>
 {/if}
 
 {#if selected}
@@ -196,7 +196,7 @@
 			</Choice>
 		</form>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isAssignOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isAssignOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="assign" size="md">Guardar</Button>
@@ -239,7 +239,7 @@
 			</Field>
 		</form>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isReverseOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isReverseOpen = false)}>
 				Volver
 			</Button>
 			<Button type="submit" form="reverse" size="md" disabled={'' === reversalReason.trim()}>

@@ -129,7 +129,7 @@
 		body="Nadie podrá entrar con este usuario. El login no se elimina."
 	>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (deactivateOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (deactivateOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="deactivate">Desactivar</Button>

@@ -105,7 +105,7 @@
 	<p class="cancelled" role="status">Esta cotización fue cancelada</p>
 {:else}
 	<div class="answers">
-		<Button variant="secondary" href={data.changesHref} target="_blank" rel="noopener">
+		<Button variant="outlined" href={data.changesHref} target="_blank" rel="noopener">
 			Solicitar cambios
 		</Button>
 		<Button href={data.confirmHref} target="_blank" rel="noopener">Confirmar cotización</Button>

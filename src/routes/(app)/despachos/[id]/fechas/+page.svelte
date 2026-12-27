@@ -129,7 +129,7 @@
 		{/if}
 
 		<div class="screen__action">
-			<Button href={backHref} variant="secondary">Cancelar</Button>
+			<Button href={backHref} variant="outlined">Cancelar</Button>
 			<Button type="submit" disabled={isOffline}>Guardar</Button>
 		</div>
 	</form>

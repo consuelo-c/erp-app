@@ -246,7 +246,7 @@
 										{/if}
 										<Button
 											type="button"
-											variant="secondary"
+											variant="outlined"
 											size="sm"
 											inline
 											disabled={hasUnsavedList}
@@ -319,7 +319,7 @@
 				oninput={() => (addErrors = { ...addErrors, label: undefined })}
 			/>
 		</Field>
-		<Button type="submit" variant="secondary" inline>+ Agregar a la lista</Button>
+		<Button type="submit" variant="outlined" inline>+ Agregar a la lista</Button>
 	</form>
 
 	<form
@@ -367,7 +367,7 @@
 			</Field>
 		</form>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isCorrectionOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isCorrectionOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="correction" size="md">Corregir</Button>
@@ -383,7 +383,7 @@
 		body="{holiday} sale de la lista al guardar los festivos."
 	>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isRemovalOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isRemovalOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="button" size="md" onclick={confirmRemoval}>Quitar</Button>
@@ -444,12 +444,12 @@
 					bind:value={reason}
 				/>
 			</Field>
-			<Button type="submit" name="remove" value="true" variant="secondary" size="sm" inline>
+			<Button type="submit" name="remove" value="true" variant="outlined" size="sm" inline>
 				Quitar festivo
 			</Button>
 		</form>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isOverrideOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isOverrideOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="override" size="md">Guardar cambio</Button>

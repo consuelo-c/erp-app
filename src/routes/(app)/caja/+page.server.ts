@@ -2,7 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
-import { isRestored, restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
+import { restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { getCashBook } from '#lib/server/services/cash.ts';
 import type { PageServerLoad } from './$types';
@@ -27,7 +27,6 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	saveFilters('caja', url, cookies);
 	return {
 		book,
-		canRecord: hasAnyRole(locals.user, POLICIES.managesCash),
-		hasRestoredFilters: isRestored(url)
+		canRecord: hasAnyRole(locals.user, POLICIES.managesCash)
 	};
 };

@@ -24,7 +24,7 @@
 
 <Modal bind:open title="Cerrar sesión" body="Vas a salir de tu cuenta en este dispositivo.">
 	{#snippet actions()}
-		<Button type="button" variant="secondary" onclick={() => (open = false)}>Cancelar</Button>
+		<Button type="button" variant="outlined" onclick={() => (open = false)}>Cancelar</Button>
 		<Button type="submit" form={formId}>Cerrar sesión</Button>
 	{/snippet}
 </Modal>

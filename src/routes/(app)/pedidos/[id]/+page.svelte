@@ -334,7 +334,7 @@
 			</Field>
 		</form>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isCancelOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isCancelOpen = false)}>
 				Volver
 			</Button>
 			<Button type="submit" form="cancel" size="md" disabled={'' === reason.trim()}>

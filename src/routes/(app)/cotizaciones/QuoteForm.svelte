@@ -417,7 +417,7 @@
 		/>
 
 		<div class="screen__action quote__actions">
-			<Button href={cancelHref} variant="secondary">Cancelar</Button>
+			<Button href={cancelHref} variant="outlined">Cancelar</Button>
 			<Button type="submit" disabled={isSaving || isSeasonRefused}>Guardar cotización</Button>
 		</div>
 	</div>

@@ -135,7 +135,7 @@
 		</Field>
 	</form>
 	{#snippet actions()}
-		<Button type="button" variant="secondary" onclick={() => (open = false)}>Volver</Button>
+		<Button type="button" variant="outlined" onclick={() => (open = false)}>Volver</Button>
 		<Button type="submit" form="correct-status" size="md">Corregir estado</Button>
 	{/snippet}
 </Modal>

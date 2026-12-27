@@ -129,9 +129,7 @@
 		{/each}
 	</ul>
 	{#snippet actions()}
-		<Button type="button" variant="secondary" onclick={() => (isConfirmOpen = false)}>
-			Volver
-		</Button>
+		<Button type="button" variant="outlined" onclick={() => (isConfirmOpen = false)}>Volver</Button>
 		<Button type="submit" form="numbering" size="md">Cambiar</Button>
 	{/snippet}
 </Modal>

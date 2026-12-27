@@ -195,7 +195,7 @@
 		</div>
 
 		<div class="screen__action">
-			<Button href={cancelHref} variant="secondary">Cancelar</Button>
+			<Button href={cancelHref} variant="outlined">Cancelar</Button>
 			<Button type="button" onclick={askToConfirm}>Guardar entrega</Button>
 		</div>
 	</form>
@@ -216,7 +216,7 @@
 			</li>
 		</ul>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isConfirmOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isConfirmOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="handover" size="md">Confirmar</Button>

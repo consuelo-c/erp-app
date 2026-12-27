@@ -77,8 +77,8 @@ test('a row shows the user once, even when the record is the user', () => {
 	expect(row.match(/admin/g)).toHaveLength(1);
 });
 
-test('the empty state names the active range and offers «Limpiar filtros»', () => {
+test('the empty state names the active range and has no clear button of its own', () => {
 	const html = trailOf([], { page: 1, from: '2026-10-01', to: '2026-10-14' });
 	expect(html).toContain('1 – 14 oct 2026');
-	expect(html).toMatch(/<a [^>]*href="[^"]*limpiar"[^>]*>\s*Limpiar filtros/);
+	expect(html).not.toContain('Limpiar filtros');
 });

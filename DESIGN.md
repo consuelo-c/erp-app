@@ -128,10 +128,10 @@ components:
     backgroundColor: '{colors.brand-yellow-hover}'
   button-primary-pressed:
     backgroundColor: '{colors.brand-yellow-pressed}'
-  button-secondary:
-    backgroundColor: 'transparent'
+  button-outlined:
+    backgroundColor: '{colors.neutral-0}'
     textColor: '{colors.brand-ink}'
-    rounded: '{rounded.input}'
+    rounded: '{rounded.card}'
     padding: '14px'
   button-disabled:
     backgroundColor: '{colors.neutral-50}'
@@ -212,21 +212,21 @@ Rules:
 - Do use solid yellow (#FFD313) only for the action to take; Confirmed is a pale yellow tint with a yellow border.
 - Do give every control a resting fill, a 3:1 border, hover and pressed steps, and the shared focus ring.
 - Do use a single choice of up to four options as a full-width segmented bar whose labels may wrap to two lines; more than four stay chips in a scrollable row.
-- Do make Cancelar a 16px text button; an outlined secondary only beside an input («Buscar») or in a next-step pair.
+- Do make every non-primary button outlined (white, the `--action-secondary-border` border, the card radius), Cancelar and Volver included; there is no text button. On a form, Cancelar and the save sit side by side at the right on desktop, each `--button-max-w` wide; on phones the save is on top, both full width.
 - Do put one primary action per screen, at the end of the content, in the page flow, never pinned; full width on phones.
-- Do make a next-step pair an outlined secondary plus the yellow primary, the same width, capped at 260px, with the primary last, on the right, and the DOM in the same order; on phones stack it full width on top. Dialogs stay a row, safe button first. A destructive confirm keeps yellow and names the act («Borrar marcas»), never «Sí», never red. Exceptions: a lone button, real alternatives («Guardar borrador / Pagar»), «Buscar» beside an input.
+- Do make a next-step pair an outlined button plus the yellow primary, the same width, with the DOM in the same order: capped at 260px, the primary last, on the right; in a 2-column detail's right column on desktop, stacked with the primary on top, both filling the column; on phones stacked full width, primary on top. Dialogs stay a row, safe button first. A destructive confirm keeps yellow and names the act («Borrar marcas»), never «Sí», never red. Exceptions: a lone button, real alternatives («Guardar borrador / Pagar»), «Buscar» beside an input.
 - Do label every field and group above it in 15px medium ink, 8px above the control and 24px between groups.
 - Do keep taps at 48px, never under 44px.
 - Do keep typed text at 16px so phones don't zoom.
 - Do use the status ramp's pairs for order status, and the Brand's four pairs for messages.
 - Do use the shared components and `app.css` tokens; a new value goes in `app.css` and here first.
   Navigation:
-- Sidebar C (1024px and up): Night, 260px, sticky at the full viewport height. Logo on top, a scrolling accordion of sections, a pinned footer (avatar, name, «Ayuda», «Cerrar sesión»). The open section's pages hang from a 2px rail; the current page is a sand-tint chip with a sand mark on the rail. Several sections can stay open, remembered on the device. The phone's «Más» drawer uses the same accordion and footer at 48px rows.
+- Sidebar C (1024px and up): Night, 260px, sticky at the full viewport height. Logo on top, a scrolling accordion of sections, a pinned footer (avatar, name, «Ayuda», «Cerrar sesión»). The open section's pages hang from a 2px rail; the current page is a sand-tint chip with a sand mark on the rail. Several sections can stay open, remembered on the device. The phone's «Más» menu is a bottom sheet that rises out of the bar: the footer (avatar, name, «Ayuda», «Cerrar sesión») is its header, over the same accordion at 48px rows.
 - Bottom bar, mark B: icons over 12px labels; the current slot is a sand-tint block over the whole slot, its label semibold in Sand Hover. «Más» is current only when no other slot is.
 - «⋯» B: a dropdown on every screen size, never a bottom sheet. Rows are 48px, in groups separated by hairlines (view, edit, money, notes, danger); danger is last, in the error color. A disabled row says why under its label. The list is capped to end clearly above the bottom bar and scrolls.
-- Saved-filters chip: a pill in the sand tint on a list's count line, «Filtros guardados · Limpiar», shown whenever the list restored the filters remembered on the device, even with no rows; «Limpiar» drops them.
+- Search form: one layout on every list, top to bottom: a «FILTROS» header with «Limpiar filtros» as a text link beside it (only while the URL carries a value for one of the form's fields; no frame, no background); Desde and Hasta in two equal columns at every width, with the clear-dates link («Ver todos», «Todas las fechas») as the eyebrow on Hasta's label on optional ranges only; the text search first, taking the free width, then selects and chips wrapping, a chip-only field shrinking to the chip, `--tap-min` tall; «Buscar» in the last row, right on desktop and full width on phones.
 - Navigation tokens in `app.css`: `--sidebar-hover` (white 6%), `--sidebar-pressed` (white 8%), `--avatar-size` 32px, `--bar-item-min` 52px.
-  Components (22): Buttons, Inputs and fields, Chips, Cards, Badges, Notices, Navigation (Sidebar, Bottom Bar, «⋯» menu), Navigation footer, Saved-filters chip, Next-step pair, Dialogs, Detail list, Sortable table header, Signature: Punch tile, Primary Button, Secondary Button, Field, Chip, Card, Status Badges, Warning Notice, Bottom Bar
+  Components (22): Buttons, Inputs and fields, Search form, Chips, Cards, Badges, Notices, Navigation (Sidebar, Bottom Bar, «⋯» menu), Navigation footer, Next-step pair, Dialogs, Detail list, Sortable table header, Signature: Punch tile, Primary Button, Outlined Button, Field, Chip, Card, Status Badges, Warning Notice, Bottom Bar
   Map: GLOSSARY.md
   Map: src/app.css
   Map: src/lib/components/

@@ -6,7 +6,7 @@ import Inventario from './inventario/+page.svelte';
 import Productos from './productos/+page.svelte';
 
 vi.mock('$app/state', () => ({
-	page: { url: new URL('http://localhost/lista?texto=zzz&restaurado=') }
+	page: { url: new URL('http://localhost/lista?texto=zzz') }
 }));
 
 const NO_MATCH = { search: 'zzz', page: 1 };
@@ -27,15 +27,10 @@ const emptyLists = [
 ] as const;
 
 test.each(emptyLists)(
-	'%s shows «Filtros guardados» when restored filters leave no rows',
+	'%s shows no «Filtros guardados» note and no extra clear button on a restored empty list',
 	(_name, listPage, data) => {
-		const restored = render(listPage as never, {
-			props: { data: { ...data, hasRestoredFilters: true } } as never
-		});
-		expect(restored.body).toContain('Filtros guardados');
-		const typed = render(listPage as never, {
-			props: { data: { ...data, hasRestoredFilters: false } } as never
-		});
-		expect(typed.body).not.toContain('Filtros guardados');
+		const { body } = render(listPage as never, { props: { data } as never });
+		expect(body).not.toMatch(/Ver tod[oa]s|Ver esta semana/);
+		expect(body).not.toContain('Filtros guardados');
 	}
 );

@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Badge from '#lib/components/Badge.svelte';
-	import Button from '#lib/components/Button.svelte';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
-	import SearchInput from '#lib/components/SearchInput.svelte';
 	import { formatShortDay } from '#lib/datetime.ts';
 	import { formatPesos } from '#lib/format.ts';
 	import { isPaidOrder } from '#lib/receivable-selection.ts';
@@ -20,7 +19,6 @@
 			? resolve('/(app)/cuentas-de-cobro')
 			: resolve('/(app)/pedidos/[id]', { id: String(startingOrderId) })
 	);
-	let query = $derived(data.text);
 </script>
 
 <svelte:head>
@@ -53,10 +51,14 @@
 				Pedidos sin cancelar y sin otra cuenta de cobro. Después puedes sumar otros pedidos del
 				mismo cliente.
 			</p>
-			<form class="search" method="GET">
-				<SearchInput name="texto" placeholder="Número de pedido o cliente" bind:value={query} />
-				<Button type="submit" variant="secondary">Buscar</Button>
-			</form>
+			<ListSearchForm
+				clearHref={resolve('/(app)/cuentas-de-cobro/nueva')}
+				text={{
+					label: 'Pedido o cliente',
+					placeholder: 'Número de pedido o cliente',
+					value: data.text
+				}}
+			/>
 			{#if 0 === data.picker.orders.length}
 				<p class="meta none">Ningún pedido coincide.</p>
 			{:else}
@@ -110,16 +112,6 @@
 	.ask {
 		margin-bottom: var(--space-3);
 		font-weight: var(--weight-bold);
-	}
-
-	.search {
-		display: flex;
-		gap: var(--space-4);
-		align-items: flex-start;
-	}
-
-	.search :global(.search-input) {
-		flex: 1;
 	}
 
 	.none {

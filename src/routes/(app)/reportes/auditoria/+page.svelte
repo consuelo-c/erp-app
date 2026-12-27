@@ -2,11 +2,9 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { withVolver } from '#lib/navigation.ts';
-	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
-	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -27,11 +25,6 @@
 	const period = $derived(describePeriod(filters.from, filters.to));
 	const registroOptions = Object.entries(EVENT_ENTITY_TYPE_LABELS).filter(
 		([type]) => 'INVENTORY_COUNT' !== type
-	);
-	const isFiltered = $derived(
-		[filters.from, filters.to, filters.username, filters.entityType, filters.action].some(
-			(value) => undefined !== value
-		)
 	);
 	const clearHref = `${resolve('/(app)/reportes/auditoria')}?limpiar`;
 
@@ -162,24 +155,23 @@
 		<ScreenHeader title="Auditoría" />
 	{/snippet}
 
-	<ListSearchForm dates={{ from: filters.from, to: filters.to }} {fields} />
+	<ListSearchForm
+		fieldNames={['usuario', 'registro', 'accion']}
+		{clearHref}
+		dates={{ from: filters.from, to: filters.to }}
+		{fields}
+	/>
 
 	{#if 0 === data.events.length}
 		<div class="none">
-			{#if data.hasRestoredFilters}<SavedFilters />{/if}
 			<p class="meta">
 				Ningún registro coincide con los filtros{period ? ` (${period})` : ''}.
 			</p>
-			<Button variant="secondary" size="md" inline href={clearHref}>Limpiar filtros</Button>
 		</div>
 	{:else}
 		<div class="count">
 			<p class="meta phone-only">{[period, countLabel].filter(Boolean).join(' · ')}</p>
 			<p class="meta desktop-only">{countLabel}</p>
-			{#if isFiltered}
-				<Button variant="secondary" size="md" inline href={clearHref}>Limpiar filtros</Button>
-			{/if}
-			{#if data.hasRestoredFilters}<span class="restored"><SavedFilters /></span>{/if}
 		</div>
 
 		<div class="events">
@@ -208,10 +200,6 @@
 		gap: var(--space-7);
 		align-items: center;
 		margin: 0 0 var(--space-4);
-	}
-
-	.restored {
-		margin-inline-start: auto;
 	}
 
 	.none {

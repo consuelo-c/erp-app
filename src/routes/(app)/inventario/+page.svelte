@@ -5,12 +5,10 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { page } from '$app/state';
-	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
-	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -147,6 +145,8 @@
 			<p class="load-failed" role="alert">No se pudo abrir el conteo. Intenta de nuevo.</p>
 		{/if}
 		<ListSearchForm
+			fieldNames={['categoria']}
+			clearHref="{resolve('/(app)/inventario')}?limpiar"
 			text={{
 				label: 'Nombre o variante',
 				placeholder: 'Ej. Silla Tiffany',
@@ -167,11 +167,7 @@
 
 		{#if 0 === products.length}
 			<div class="none">
-				{#if data.hasRestoredFilters}<SavedFilters />{/if}
 				<p class="meta">{noneText}</p>
-				<Button href="{resolve('/(app)/inventario')}?limpiar" variant="secondary" inline>
-					Ver todos
-				</Button>
 			</div>
 		{:else}
 			<div class="scroll">
@@ -237,7 +233,7 @@
 				</table>
 			</div>
 			<div class="below-table">
-				<ListCount isRestored={data.hasRestoredFilters}>
+				<ListCount>
 					{formatInteger(products.length)}
 					{1 === products.length ? 'producto' : 'productos'}
 				</ListCount>

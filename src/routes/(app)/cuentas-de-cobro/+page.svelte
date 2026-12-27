@@ -2,7 +2,6 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge from '#lib/components/Badge.svelte';
-	import Button from '#lib/components/Button.svelte';
 	import Chip from '#lib/components/Chip.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -108,6 +107,8 @@
 		</div>
 	{:else}
 		<ListSearchForm
+			fieldNames={['pendiente']}
+			clearHref="{resolve('/(app)/cuentas-de-cobro')}?limpiar"
 			dates={{ from: filters.from, to: filters.to }}
 			kept={getSortParameters(filters)}
 			text={{
@@ -128,16 +129,13 @@
 				</Field>
 			{/snippet}
 		</ListSearchForm>
-		<ListCount isRestored={data.hasRestoredFilters}>
+		<ListCount>
 			{[countLabel, ...applied].join(' · ')}
 		</ListCount>
 
 		{#if 0 === data.receivables.length}
 			<div class="none">
 				<p>Ninguna cuenta de cobro coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/(app)/cuentas-de-cobro')}?limpiar">
-					Ver todas
-				</Button>
 			</div>
 		{:else}
 			<ul class="phone-only phone-rows">

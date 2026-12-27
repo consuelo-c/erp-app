@@ -215,11 +215,10 @@ test('a search or category filters the rows', async () => {
 	expect(await sheetOf('?texto=copa')).not.toContain('Mantel blanco');
 });
 
-test('no match offers «Ver todos»', async () => {
+test('no match shows only the message', async () => {
 	const html = await sheetOf('?texto=zzz');
 	expect(html).toContain('Nada coincide con «zzz»');
-	expect(html).toMatch(/href="\/inventario\?limpiar"/);
-	expect(html).toContain('Ver todos');
+	expect(html).not.toContain('Ver todos');
 });
 
 test('with no active product, the sheet is empty', async () => {
@@ -236,7 +235,7 @@ test('the filters are remembered: a saved search comes back as a redirect', asyn
 		load(eventFor('', WAREHOUSE, 'texto=silla') as never) as Promise<Loaded>
 	).catch((caught: unknown) => caught);
 	expect(isRedirect(error)).toBe(true);
-	expect((error as { location: string }).location).toBe('/inventario?texto=silla&restaurado=');
+	expect((error as { location: string }).location).toBe('/inventario?texto=silla');
 });
 
 test('?producto opens the review popup for a reviewer when the product has a pending count', async () => {
@@ -287,7 +286,7 @@ test('a plain ?producto with a saved filter redirects to the saved filters, keep
 	).catch((caught: unknown) => caught);
 	expect(isRedirect(error)).toBe(true);
 	expect((error as { location: string }).location).toBe(
-		`/inventario?texto=silla&producto=${chair}&restaurado=`
+		`/inventario?texto=silla&producto=${chair}`
 	);
 });
 

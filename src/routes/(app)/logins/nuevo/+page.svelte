@@ -78,7 +78,7 @@
 	</form>
 
 	<div class="screen__action">
-		<Button href={resolve('/(app)/logins')} variant="secondary">Cancelar</Button>
+		<Button href={resolve('/(app)/logins')} variant="outlined">Cancelar</Button>
 		<Button type="submit" form="login">Crear login</Button>
 	</div>
 </Screen>

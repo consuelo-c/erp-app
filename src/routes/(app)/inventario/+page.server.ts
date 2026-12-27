@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
-import { isRestored, restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
+import { restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import type { SaveResult } from '#lib/server/result.ts';
 import {
@@ -30,8 +30,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	saveFilters('inventario', url, cookies);
 	return {
 		...sheet,
-		openProduct,
-		hasRestoredFilters: isRestored(url)
+		openProduct
 	};
 };
 
