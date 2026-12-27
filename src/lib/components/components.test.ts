@@ -541,13 +541,14 @@ test('Sidebar footer shows the initial and the labelled Ayuda and Cerrar sesión
 	expect(help).toMatch(/<a [^>]*href="\/ayuda"[^>]*aria-current="page"/);
 });
 
-test('Drawer is a modal dialog and its footer comes after the tree', () => {
+test('Drawer is a modal sheet: its footer comes before the tree and it has no logo', () => {
 	const menu = getMenu(['DRIVER']);
 	const { body } = render(Drawer, {
 		props: { open: true, menu, currentHref: '/horas', username: 'luis', onclose: () => {} }
 	});
 	expect(body).toContain('aria-modal="true"');
-	expect(body.indexOf('nav-footer')).toBeGreaterThan(body.lastIndexOf('accordion__item'));
+	expect(body.indexOf('nav-footer')).toBeLessThan(body.indexOf('accordion__item'));
+	expect(body).not.toContain('<img');
 });
 
 test('BottomNav marks «Más» current only when no slot is', () => {
