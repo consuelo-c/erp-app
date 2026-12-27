@@ -3,6 +3,7 @@
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import FormBanner from '#lib/components/FormBanner.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -11,6 +12,7 @@
 	import NoteThread from '../../NoteThread.svelte';
 	import DateForm from './DateForm.svelte';
 	import EmployeeForm from '../EmployeeForm.svelte';
+	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
@@ -30,7 +32,17 @@
 		`${resolve('/(app)/nomina')}?${new URLSearchParams({ texto: employee.idNumber, desde: '', hasta: '' })}`
 	);
 
+	const loginHref = $derived(
+		employee.login ? resolve('/(app)/logins/[id]', { id: String(employee.login.id) }) : null
+	);
+	const keepsLoginActive = $derived(!data.canManageLogins && true === employee.login?.isActive);
+	const endBody = $derived(
+		`Cierra el período de ${employee.fullName} que empezó el ${formatCivilDate(current.start)}.` +
+			(keepsLoginActive ? ' Su login sigue activo: un administrador debe desactivarlo.' : '')
+	);
+
 	let endOpen = $state(false);
+	let loginOpen = $state(false);
 	let rehireOpen = $state(false);
 	let isAddNoteOpen = $state(false);
 
@@ -62,9 +74,11 @@
 		return ({ update }) => update({ reset: false });
 	};
 
-	const closeDialogs: SubmitFunction = () => {
+	const closeDialogs: SubmitFunction = ({ action }) => {
+		const isEnd = '?/end' === action.search;
 		return async ({ result, update }) => {
 			await update();
+			loginOpen = isEnd && 'success' === result.type && data.canDeactivateLogin;
 			const marksField =
 				'failure' === result.type && 0 < Object.keys(result.data?.errors ?? {}).length;
 			if (!marksField) {
@@ -92,9 +106,16 @@
 		<Button href={hoursHref} variant="outlined" size="sm">Horas</Button>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve() plus its query -->
 		<Button href={payrollHref} variant="outlined" size="sm">Nómina</Button>
+		{#if data.canManageLogins && loginHref}
+			<Button href={loginHref} variant="outlined" size="sm">Login</Button>
+		{/if}
 	</nav>
 
 	<UnsavedChangesGuard form="save" />
+
+	{#if 'login' === form?.from}
+		<FormBanner message={form.message} />
+	{/if}
 
 	<EmployeeForm id="save" action="?/save" {employee} form={saveRefusal} submit={keepValues} />
 
@@ -117,11 +138,7 @@
 		</ul>
 	</section>
 
-	<Modal
-		bind:open={endOpen}
-		title="Terminar contrato"
-		body="Cierra el período de {employee.fullName} que empezó el {formatCivilDate(current.start)}."
-	>
+	<Modal bind:open={endOpen} title="Terminar contrato" body={endBody}>
 		<DateForm
 			id="end"
 			action="?/end"
@@ -134,6 +151,31 @@
 		{#snippet actions()}
 			<Button type="button" variant="secondary" onclick={() => (endOpen = false)}>Cancelar</Button>
 			<Button type="submit" form="end">Terminar contrato</Button>
+		{/snippet}
+	</Modal>
+
+	<form
+		id="deactivate-login"
+		method="POST"
+		action="?/deactivateLogin"
+		use:enhance={() => {
+			return async ({ update }) => {
+				loginOpen = false;
+				await update();
+			};
+		}}
+		hidden
+	></form>
+	<Modal
+		bind:open={loginOpen}
+		title="¿Desactivar también el login {employee.login?.username}?"
+		body="Nadie podrá entrar con este usuario. El login no se elimina."
+	>
+		{#snippet actions()}
+			<Button type="button" variant="secondary" onclick={() => (loginOpen = false)}>
+				Cancelar
+			</Button>
+			<Button type="submit" form="deactivate-login">Desactivar</Button>
 		{/snippet}
 	</Modal>
 

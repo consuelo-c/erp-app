@@ -82,7 +82,8 @@ test('without a picked contact, the contact and the employee in one batch, each 
 		salaryBankAccount: null,
 		employment: [{ start: '2024-07-15', end: null }],
 		isEmployed: true,
-		notes: []
+		notes: [],
+		login: null
 	});
 	expect(contact).toEqual({ id: contactId, full_name: 'Carlos Vélez', document_id: '71384902' });
 	expect(events()).toMatchObject([
