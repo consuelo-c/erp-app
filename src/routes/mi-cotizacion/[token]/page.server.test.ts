@@ -208,13 +208,23 @@ test('«Quién transporta» reaches the client: the company, or the client who p
 	expect((await open(token)).quote.transportedBy).toBe('CLIENT');
 });
 
-test('expired, unknown, or a quote id: the same 404, «ya no está disponible»', async () => {
-	const expired = await saveQuote({ validUntil: '2026-10-27' });
+test('an unknown token, or a quote id: the generic 404, with no renewal href', async () => {
 	const valid = await saveQuote();
-	const ids = [String(expired.id), String(valid.id)];
-	for (const token of [expired.token, createPublicToken(), ...ids]) {
+	for (const token of [createPublicToken(), String(valid.id)]) {
 		await expect(open(token)).rejects.toSatisfy(isUnavailable);
+		await expect(open(token)).rejects.toSatisfy((thrown) => !('renewHref' in thrown.body));
 	}
+});
+
+test('an expired quote: a 410 with its expiry date and a WhatsApp renewal that names the quote and its link', async () => {
+	const { id, token } = await saveQuote({ validUntil: '2026-10-27' });
+	const thrown = await open(token).catch((caught: unknown) => caught);
+	expect(isHttpError(thrown, 410)).toBe(true);
+	const { body } = thrown as { body: App.Error };
+	expect(body.message).toBe('Esta cotización venció el Mar 27 oct 2026');
+	expect(textOf(body.renewHref ?? null)).toBe(
+		`Hola. Quiero renovar la cotización #${id} ${ORIGIN}/mi-cotizacion/${token}`
+	);
 });
 
 test('a cancelled quote opens, past its validity too, with the terms and the WhatsApp contact', async () => {
@@ -236,7 +246,7 @@ test('a converted quote is never reachable as cancelled: it redirects first', as
 
 test('an expired quote renewed to a later «Válida hasta» opens again at the same link', async () => {
 	const { id, token } = await saveQuote({ validUntil: '2026-10-27' });
-	await expect(open(token)).rejects.toSatisfy(isUnavailable);
+	await expect(open(token)).rejects.toSatisfy((thrown) => isHttpError(thrown, 410));
 	const renewed = await quoteInput({ validUntil: '2026-11-15' });
 	expect(await updateQuote(db, { ...renewed, id }, SALES)).toEqual({ ok: true, id });
 	expect((await open(token)).quote.id).toBe(id);
@@ -322,7 +332,7 @@ test("WAREHOUSE and DRIVER get the client's page; an unknown token is the same 4
 	const expired = await saveQuote({ validUntil: '2026-10-27' });
 	for (const user of [WAREHOUSE, DRIVER]) {
 		expect((await open(valid.token, user)).quote.id).toBe(valid.id);
-		await expect(open(expired.token, user)).rejects.toSatisfy(isUnavailable);
+		await expect(open(expired.token, user)).rejects.toSatisfy((thrown) => isHttpError(thrown, 410));
 	}
 	const unknown = createPublicToken();
 	for (const user of [null, SALES, MANAGER, ADMIN, WAREHOUSE, DRIVER]) {

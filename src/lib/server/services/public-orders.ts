@@ -116,13 +116,11 @@ export type PublicQuote = {
 	breB: BreB;
 };
 
-export async function getPublicQuote(db: D1Database, token: unknown): Promise<PublicQuote | null> {
-	const quote = await getQuoteByToken(db, token);
-	if (null === quote || !('VALID' === quote.state || 'CANCELLED' === quote.state)) {
-		return null;
-	}
-	const { state } = quote;
-	const breB = await readBreB(db);
+export type ExpiredQuote = { missing: 'expired'; id: number; validUntil: string };
+
+type ReadQuote = NonNullable<Awaited<ReturnType<typeof getQuoteByToken>>>;
+
+function toPublicQuote(quote: ReadQuote, state: PublicQuote['state'], breB: BreB): PublicQuote {
 	const { id, validUntil, eventDate, address1, address2, rentalDays, observations } = quote;
 	const { itemsTotal, discount, transportCost, transportedBy, quoteTotal } = quote;
 	return {
@@ -144,6 +142,23 @@ export async function getPublicQuote(db: D1Database, token: unknown): Promise<Pu
 		observations,
 		breB
 	};
+}
+
+export async function getPublicQuote(
+	db: D1Database,
+	token: unknown
+): Promise<PublicQuote | ExpiredQuote | null> {
+	const quote = await getQuoteByToken(db, token);
+	if (null === quote) {
+		return null;
+	}
+	if ('EXPIRED' === quote.state) {
+		return { missing: 'expired', id: quote.id, validUntil: quote.validUntil };
+	}
+	if (!('VALID' === quote.state || 'CANCELLED' === quote.state)) {
+		return null;
+	}
+	return toPublicQuote(quote, quote.state, await readBreB(db));
 }
 
 export async function findConvertedOrderToken(
