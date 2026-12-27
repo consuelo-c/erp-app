@@ -16,7 +16,6 @@ const product: ListedProduct = {
 	rentalPrice: 8000,
 	totalQuantity: 120,
 	isActive: false,
-	quantityUpdatedAt: 1792000000,
 	hasNotes: false
 };
 
@@ -33,13 +32,12 @@ test('a product with a page gets the external-link icon after its name, for ever
 		const body = listOf([product], canEdit);
 		expect(body).toMatch(PAGE_LINK);
 		expect(body).toContain('/icons.svg#external-link');
-		const [name, link, info, badge] = [
+		const [name, link, badge] = [
 			body.indexOf('Silla Tiffany dorada<'),
 			body.search(PAGE_LINK),
-			body.indexOf('/icons.svg#info'),
 			body.indexOf('Inactivo</')
 		];
-		expect(name < link && link < info && info < badge).toBe(true);
+		expect(name < link && link < badge).toBe(true);
 	}
 });
 
@@ -51,6 +49,18 @@ test('for ADMIN and MANAGER the icon sits above the row link, so it opens only t
 
 test('a product without a page gets no icon', () => {
 	expect(listOf([{ ...product, websiteUrl: null }], true)).not.toContain('external-link');
+});
+
+test('no row renders the info icon or «Inventario actualizado el»', () => {
+	for (const canEdit of [true, false]) {
+		const body = listOf([product], canEdit);
+		expect(body).not.toContain('/icons.svg#info');
+		expect(body).not.toContain('Inventario actualizado el');
+	}
+});
+
+test('each row keeps its category as screen-reader text', () => {
+	expect(listOf([product], false)).toMatch(/visually-hidden[^>]*>Sillas y mesas</);
 });
 
 test('«Tiene notas» marks only a product with a nota', () => {

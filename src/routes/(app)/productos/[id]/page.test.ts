@@ -48,6 +48,14 @@ test("«Notas internas» is the last section, with «Agregar nota» and its auth
 	);
 });
 
+test('the «⋯» menu opens that product on Conteos with «Nuevo conteo para actualizar»', async () => {
+	const id = await fixture.product();
+	const html = await screenOf(id);
+	expect(html).toMatch(
+		new RegExp(`href="/inventario\\?producto=${id}"[^>]*>[\\s\\S]*?Nuevo conteo para actualizar`)
+	);
+});
+
 test("a blank nota is the dialog's message; a nota is changed by its author", async () => {
 	const id = await fixture.product();
 	expect(await actions.agregarNota(eventFor(id, { text: ' ' }) as never)).toMatchObject({

@@ -17,7 +17,7 @@ const LISTS = [
 
 const RESTORED_MARKER = 'restaurado';
 
-const TRANSIENT = new Set([...ONE_TIME_PARAMS, 'movimiento']);
+const TRANSIENT = new Set([...ONE_TIME_PARAMS, 'movimiento', 'producto']);
 
 const DISPATCH_DAY_COOKIE = 'filters_despachos';
 

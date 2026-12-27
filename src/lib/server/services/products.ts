@@ -35,7 +35,7 @@ export type Product = {
 
 export type VariantGroup = { name: string; category: Category };
 
-export type ListedProduct = Product & { quantityUpdatedAt: number; hasNotes: boolean };
+export type ListedProduct = Product & { hasNotes: boolean };
 
 type ProductRow = {
 	id: number;
@@ -166,7 +166,7 @@ const PRODUCT_COLUMNS =
 
 const SELECT_PRODUCT = `select ${PRODUCT_COLUMNS} from products`;
 
-const SELECT_LISTED_PRODUCT = `select ${PRODUCT_COLUMNS}, coalesce((select max(events.created_at) from events where events.entity_type = 'PRODUCT' and events.entity_id = products.id and json_extract(events.after, '$.total_quantity') is not null), products.created_at) as quantity_updated_at, ${hasNotesSql('PRODUCT')} as has_notes from products`;
+const SELECT_LISTED_PRODUCT = `select ${PRODUCT_COLUMNS}, ${hasNotesSql('PRODUCT')} as has_notes from products`;
 
 function toProduct(row: ProductRow): Product {
 	const attributes = productAttributesSchema.parse(JSON.parse(row.attributes));
@@ -259,11 +259,10 @@ export async function listProducts(
 	const filters = listSchema.parse(input ?? {});
 	const { results } = await db
 		.prepare(SELECT_LISTED_PRODUCT)
-		.all<ProductRow & { quantity_updated_at: number; has_notes: number }>();
+		.all<ProductRow & { has_notes: number }>();
 	const products = results
 		.map((row) => ({
 			...toProduct(row),
-			quantityUpdatedAt: row.quantity_updated_at,
 			hasNotes: 1 === row.has_notes
 		}))
 		.filter(({ category }) => undefined === filters.category || category === filters.category)

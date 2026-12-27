@@ -25,6 +25,12 @@
 				<ActionMenu
 					actions={[
 						{
+							label: 'Nuevo conteo para actualizar',
+							icon: 'clipboard-list',
+							group: 'edit',
+							href: `${resolve('/(app)/inventario')}?producto=${data.product.id}`
+						},
+						{
 							label: 'Agregar nota',
 							icon: 'sticky-note',
 							group: 'notes',

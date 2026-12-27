@@ -15,7 +15,6 @@
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import { formatCivilDate, getInstantDate } from '#lib/datetime.ts';
 	import { formatInteger, formatPesos } from '#lib/format.ts';
 	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
 	import { catalogName, sortCatalog } from '#lib/catalog.ts';
@@ -107,7 +106,6 @@
 					<tbody>
 						{#each products as product (product.id)}
 							{@const category = CATEGORY_LABELS[product.category]}
-							{@const updated = `Inventario actualizado el ${formatCivilDate(getInstantDate(product.quantityUpdatedAt))}`}
 							<tr
 								class={[
 									data.canEdit && 'table__row--link',
@@ -143,10 +141,6 @@
 												/>
 											</span>
 										{/if}
-										<span class="hint hint--info" title={updated}>
-											<Icon name="info" />
-											<span class="visually-hidden">{updated}</span>
-										</span>
 										{#if product.hasNotes}<NotesMark />{/if}
 										{#if !product.isActive}<Badge>Inactivo</Badge>{/if}
 									</span>
@@ -195,6 +189,7 @@
 	}
 
 	.scroll {
+		position: relative;
 		overflow-x: auto;
 	}
 
@@ -255,11 +250,6 @@
 
 	.page-link :global(.icon-btn) {
 		margin: -12px -4px;
-	}
-
-	.hint--info {
-		color: var(--text-secondary);
-		cursor: help;
 	}
 
 	.chevron {
