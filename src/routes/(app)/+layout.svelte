@@ -9,6 +9,8 @@
 	import { BOTTOM_BAR_TOP } from '#lib/bottom-bar.ts';
 	import { findCurrentHref, getBarSlots, getMenu } from '#lib/navigation.ts';
 	import type { LayoutProps } from './$types';
+	import PrototypeSwitcher from '#lib/components/PrototypeSwitcher.svelte';
+	import '#lib/prototype-buttons.css';
 
 	let { data, children }: LayoutProps = $props();
 
@@ -62,7 +64,23 @@
 		await tick();
 		bottomNav?.focusItem(MORE_LABEL);
 	}
+
+	const PROTO_VARIANTS = [
+		{ key: 'Hoy', name: 'today' },
+		{ key: 'A', name: 'two styles by role, filled column' },
+		{ key: 'B', name: 'one style: outlined' },
+		{ key: 'C', name: 'one style: text' },
+		{ key: 'D', name: 'A + next step on top of the column' }
+	];
+	let protoVariant = $state(page.url.searchParams.get('variant') ?? 'A');
+	$effect(() => {
+		if ('Hoy' === protoVariant) delete document.documentElement.dataset.proto;
+		else document.documentElement.dataset.proto = protoVariant;
+	});
 </script>
+
+<PrototypeSwitcher variants={PROTO_VARIANTS} current={protoVariant} onchange={(key) => (protoVariant = key)} />
+
 
 <a class="skip" href="#main">Saltar al contenido</a>
 

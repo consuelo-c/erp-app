@@ -1,0 +1,61 @@
+/* PROTOTYPE (#1317): button-rule variants, switched with ?variant= on <html data-proto>. Never merged. */
+
+/* A, B, C, D: actions fill the right column of a 2-column detail. */
+@container (width >= 1024px) {
+	html[data-proto] .order-detail__side .btn {
+		max-width: none;
+	}
+}
+
+/* A: two styles by role. Outlined = a second action that does work; text = dismiss. Forms as today. */
+
+/* B: one style, outlined. Every non-primary button gets a border, Cancelar and Volver included. */
+html[data-proto='B'] .btn--secondary {
+	padding: var(--space-8);
+	font-size: var(--text-lg);
+	background: var(--surface-card);
+	border-color: var(--action-secondary-border);
+	border-radius: var(--radius-card);
+}
+
+html[data-proto='B'] .btn--secondary:hover:not(:disabled, [aria-disabled='true']) {
+	text-decoration: none;
+	border-color: var(--action-secondary-border);
+}
+
+@container (width >= 1024px) {
+	html[data-proto='B'] .screen__action > .btn {
+		flex: 0 0 var(--button-max-w);
+	}
+}
+
+/* C: one style, text. NextStep's second action is a text button under the primary. */
+html[data-proto='C'] .btn--outlined {
+	padding: var(--space-7);
+	font-size: var(--text-input);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	background: transparent;
+	border-color: transparent;
+	border-radius: var(--radius-input);
+}
+
+html[data-proto='C'] .btn--outlined:hover:not(:disabled, [aria-disabled='true']) {
+	border-color: transparent;
+}
+
+/* D: A's two styles, but on desktop the next step heads the right column, in a tinted panel. */
+@container (width >= 1024px) {
+	html[data-proto='D'] .order-detail__side .order-detail__step {
+		order: -1;
+		margin-bottom: var(--space-11);
+	}
+
+	html[data-proto='D'] .order-detail .order-detail__step .next-step {
+		padding: var(--space-8);
+		margin-top: 0;
+		background: var(--surface-subtle);
+		border: var(--border-w-hair) solid var(--border-default);
+		border-radius: var(--radius-card);
+	}
+}

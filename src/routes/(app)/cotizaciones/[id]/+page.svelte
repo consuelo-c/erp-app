@@ -267,9 +267,11 @@
 			</div>
 
 			<div class="order-detail__step">
-				{#if convertStep && !convertStep.disabled}
-					<NextStep primary={convertStep} />
-				{/if}
+				<NextStep
+					primary={convertStep && !convertStep.disabled
+						? convertStep
+						: { label: 'Convertir en pedido (PROTOTYPE)', href: '#' }}
+				/>
 			</div>
 		</aside>
 	</div>
