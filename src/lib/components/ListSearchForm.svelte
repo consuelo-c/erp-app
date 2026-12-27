@@ -67,10 +67,10 @@
 
 	let form: HTMLFormElement | undefined = $state();
 
-	// Only the form's own fields count: sorting (the kept parameters), the page and the restore marker don't.
+	// Only the form's own fields count: sorting (the kept parameters) and the page don't.
 	const hasFilters = $derived(
 		[...page.url.searchParams].some(
-			([name, value]) => '' !== value && !['pagina', 'restaurado'].includes(name) && !(name in kept)
+			([name, value]) => '' !== value && 'pagina' !== name && !(name in kept)
 		)
 	);
 	const hasFieldsRow = $derived(undefined !== text || undefined !== fields);

@@ -1,18 +1,15 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import SavedFilters from './SavedFilters.svelte';
 
 	interface Props {
-		isRestored: boolean;
 		children: Snippet;
 	}
 
-	let { isRestored, children }: Props = $props();
+	let { children }: Props = $props();
 </script>
 
 <div class="list-count">
 	<p class="meta">{@render children()}</p>
-	{#if isRestored}<SavedFilters />{/if}
 </div>
 
 <style>

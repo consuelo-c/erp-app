@@ -107,7 +107,7 @@
 		dates={{ from: filters.from, to: filters.to, isRequired: true }}
 		{fields}
 	/>
-	<ListCount isRestored={data.hasRestoredFilters}>{countLabel}</ListCount>
+	<ListCount>{countLabel}</ListCount>
 
 	{#if 0 === data.handovers.length}
 		<div class="none">

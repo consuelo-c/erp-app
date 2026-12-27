@@ -1,13 +1,7 @@
 import { isRedirect, type Cookies } from '@sveltejs/kit';
 import { expect, test } from 'vitest';
 import { getTodaysDate } from '#lib/datetime.ts';
-import {
-	forgetFilters,
-	isRestored,
-	rememberDispatchDay,
-	restoreFilters,
-	saveFilters
-} from './list-filters';
+import { forgetFilters, rememberDispatchDay, restoreFilters, saveFilters } from './list-filters';
 
 type List = Parameters<typeof restoreFilters>[0];
 
@@ -45,12 +39,12 @@ test('a bare list goes back to its last filters, a notice kept, until ?limpiar',
 	rememberFilters('pedidos', at('/pedidos?texto=luz&pagina=2'), cookies);
 
 	expect(redirectOf(() => rememberFilters('pedidos', at('/pedidos'), cookies))).toBe(
-		'/pedidos?texto=luz&pagina=2&restaurado='
+		'/pedidos?texto=luz&pagina=2'
 	);
 	expect(redirectOf(() => rememberFilters('contactos', at('/contactos'), cookies))).toBeNull();
 	rememberFilters('contactos', at('/contactos?texto=&etiqueta=EMPLOYEE'), cookies);
 	expect(redirectOf(() => rememberFilters('contactos', at('/contactos?guardado'), cookies))).toBe(
-		'/contactos?texto=&etiqueta=EMPLOYEE&guardado=&restaurado='
+		'/contactos?texto=&etiqueta=EMPLOYEE&guardado='
 	);
 
 	expect(redirectOf(() => rememberFilters('pedidos', at('/pedidos?limpiar'), cookies))).toBe(
@@ -67,7 +61,7 @@ test("Cuentas de cobro's issue-date range survives a trip to a cuenta, and ?limp
 	const list = (path: string) => () => rememberFilters('cuentas-de-cobro', at(path), cookies);
 	list('/cuentas-de-cobro?desde=2026-11-01&hasta=2026-11-30&pendiente=1')();
 	expect(redirectOf(list('/cuentas-de-cobro'))).toBe(
-		'/cuentas-de-cobro?desde=2026-11-01&hasta=2026-11-30&pendiente=1&restaurado='
+		'/cuentas-de-cobro?desde=2026-11-01&hasta=2026-11-30&pendiente=1'
 	);
 	expect(redirectOf(list('/cuentas-de-cobro?limpiar'))).toBe('/cuentas-de-cobro');
 	expect(redirectOf(list('/cuentas-de-cobro'))).toBeNull();
@@ -84,23 +78,6 @@ test("Despachos' day is remembered only on the day it was picked", () => {
 	expect(rememberDispatchDay(at('/despachos/dia'), cookies)).toBeNull();
 });
 
-test('the restore marker marks the restored visit and is never saved', () => {
-	const cookies = jar();
-	rememberFilters('pedidos', at('/pedidos?texto=luz'), cookies);
-	expect(isRestored(at('/pedidos?texto=luz'))).toBe(false);
-	expect(isRestored(at('/pedidos?texto=luz&restaurado='))).toBe(true);
-
-	rememberFilters('pedidos', at('/pedidos?texto=luz&restaurado='), cookies);
-	expect(redirectOf(() => rememberFilters('pedidos', at('/pedidos?restaurado='), cookies))).toBe(
-		'/pedidos?texto=luz&restaurado='
-	);
-	expect(cookies.get('filters_pedidos')).toBe('texto=luz');
-
-	const bare = jar();
-	expect(redirectOf(() => rememberFilters('pedidos', at('/pedidos?restaurado='), bare))).toBeNull();
-	expect(bare.get('filters_pedidos')).toBeUndefined();
-});
-
 test('a list whose query throws leaves its saved filters as they were', async () => {
 	const cookies = jar();
 	rememberFilters('nomina', at('/nomina?texto=luz'), cookies);
@@ -115,7 +92,7 @@ test('a list whose query throws leaves its saved filters as they were', async ()
 	).rejects.toThrow('bad range');
 	expect(cookies.get('filters_nomina')).toBe('texto=luz');
 	expect(redirectOf(() => restoreFilters('nomina', at('/nomina'), cookies))).toBe(
-		'/nomina?texto=luz&restaurado='
+		'/nomina?texto=luz'
 	);
 
 	await visit('/nomina?desde=&hasta=', () => Promise.resolve());

@@ -75,7 +75,7 @@
 				value: filters.text
 			}}
 		/>
-		<ListCount isRestored={data.hasRestoredFilters}>{countLabel}</ListCount>
+		<ListCount>{countLabel}</ListCount>
 
 		{#if 0 === data.quotes.length}
 			<div class="none">

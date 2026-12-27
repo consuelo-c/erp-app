@@ -6,7 +6,6 @@
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
-	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -166,7 +165,6 @@
 
 	{#if 0 === data.events.length}
 		<div class="none">
-			{#if data.hasRestoredFilters}<SavedFilters />{/if}
 			<p class="meta">
 				Ningún registro coincide con los filtros{period ? ` (${period})` : ''}.
 			</p>
@@ -179,7 +177,6 @@
 			{#if isFiltered}
 				<Button variant="outlined" size="md" inline href={clearHref}>Limpiar filtros</Button>
 			{/if}
-			{#if data.hasRestoredFilters}<span class="restored"><SavedFilters /></span>{/if}
 		</div>
 
 		<div class="events">
@@ -208,10 +205,6 @@
 		gap: var(--space-7);
 		align-items: center;
 		margin: 0 0 var(--space-4);
-	}
-
-	.restored {
-		margin-inline-start: auto;
 	}
 
 	.none {

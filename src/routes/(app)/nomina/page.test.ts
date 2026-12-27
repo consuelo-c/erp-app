@@ -164,5 +164,4 @@ test('plain /nomina after «Todas las fechas» comes back to all dates and loads
 		url: new URL(`http://localhost${location}`)
 	} as never))!;
 	expect(data.runs.total).toBe(2);
-	expect(data.hasRestoredFilters).toBe(true);
 });

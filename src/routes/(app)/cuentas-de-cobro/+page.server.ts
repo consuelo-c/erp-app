@@ -1,7 +1,7 @@
 import { DIRECTION_PARAM, SORT_PARAM } from '#lib/list-sort.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
-import { isRestored, restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
+import { restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { listReceivables } from '#lib/server/services/receivables.ts';
 import type { PageServerLoad } from './$types';
@@ -23,7 +23,6 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const list = await listReceivables(db, input, locals.user);
 	saveFilters('cuentas-de-cobro', url, cookies);
 	return {
-		...list,
-		hasRestoredFilters: isRestored(url)
+		...list
 	};
 };

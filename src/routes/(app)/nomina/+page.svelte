@@ -53,7 +53,7 @@
 			</Field>
 		{/snippet}
 	</ListSearchForm>
-	<ListCount isRestored={data.hasRestoredFilters}>
+	<ListCount>
 		{data.runs.total}
 		{1 === data.runs.total ? 'liquidación' : 'liquidaciones'}
 	</ListCount>

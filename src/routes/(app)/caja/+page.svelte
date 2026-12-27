@@ -122,7 +122,7 @@
 			</Field>
 		{/snippet}
 	</ListSearchForm>
-	<ListCount isRestored={data.hasRestoredFilters}>
+	<ListCount>
 		{countLabel} · {period} · {methodLabel}
 	</ListCount>
 

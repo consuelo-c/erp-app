@@ -8,7 +8,6 @@
 	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
-	import SavedFilters from '#lib/components/SavedFilters.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -87,7 +86,6 @@
 
 		{#if 0 === data.contacts.length}
 			<div class="none">
-				{#if data.hasRestoredFilters}<SavedFilters />{/if}
 				<p class="meta">{noneText}</p>
 				<Button href="{resolve('/(app)/contactos')}?limpiar" variant="outlined" inline>
 					Ver todos
@@ -127,7 +125,6 @@
 			</ul>
 			<div class="note">
 				<p>{countLabel}</p>
-				{#if data.hasRestoredFilters}<SavedFilters />{/if}
 			</div>
 			<div class="pages">
 				<Pagination current={filters.page} count={data.pageCount} href={pageHref} />

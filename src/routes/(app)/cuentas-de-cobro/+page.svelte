@@ -129,7 +129,7 @@
 				</Field>
 			{/snippet}
 		</ListSearchForm>
-		<ListCount isRestored={data.hasRestoredFilters}>
+		<ListCount>
 			{[countLabel, ...applied].join(' · ')}
 		</ListCount>
 

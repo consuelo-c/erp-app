@@ -27,12 +27,8 @@ const order: OrderSummary = {
 const THIS_WEEK: OrderPage['filters'] = { from: '2026-10-12', to: '2026-10-18', page: 1 };
 const NO_FILTERS: OrderPage['filters'] = { page: 1 };
 
-function listOf(
-	orders: OrderSummary[],
-	filters: OrderPage['filters'],
-	hasRestoredFilters = false
-): string {
-	const data = { orders, total: orders.length, pageCount: 1, filters, hasRestoredFilters };
+function listOf(orders: OrderSummary[], filters: OrderPage['filters']): string {
+	const data = { orders, total: orders.length, pageCount: 1, filters };
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
@@ -179,10 +175,9 @@ test('the callout links «una cotización» to Cotizaciones', () => {
 	);
 });
 
-test('«Filtros guardados · Limpiar» shows on the count line only when the filters were restored', () => {
-	const restored = listOf([order], THIS_WEEK, true);
-	expect(restored).toContain('Filtros guardados');
-	expect(restored).toMatch(/href="\?limpiar"/);
-	expect(restored.indexOf('1 pedido')).toBeLessThan(restored.indexOf('Filtros guardados'));
-	expect(listOf([order], THIS_WEEK)).not.toContain('Filtros guardados');
+test('the count line shows only the count', () => {
+	const body = listOf([order], THIS_WEEK);
+	expect(body).toContain('1 pedido');
+	expect(body).not.toContain('Filtros guardados');
+	expect(body).not.toMatch(/<a [^>]*href="\?limpiar"[^>]*>Limpiar<\/a>/);
 });

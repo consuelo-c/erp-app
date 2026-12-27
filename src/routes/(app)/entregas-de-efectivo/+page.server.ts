@@ -1,6 +1,6 @@
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
-import { isRestored, restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
+import { restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { listHandoverPeople, listHandovers } from '#lib/server/services/cash-handovers.ts';
 import type { PageServerLoad } from './$types';
@@ -21,5 +21,5 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		listHandoverPeople(db, locals.user)
 	]);
 	saveFilters('entregas', url, cookies);
-	return { ...list, people, hasRestoredFilters: isRestored(url) };
+	return { ...list, people };
 };

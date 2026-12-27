@@ -98,7 +98,7 @@
 				/>
 			{/snippet}
 		</ListSearchForm>
-		<ListCount isRestored={data.hasRestoredFilters}>{countLabel}</ListCount>
+		<ListCount>{countLabel}</ListCount>
 
 		{#if 0 === data.orders.length}
 			<div class="none">
