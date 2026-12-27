@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { checkHolidayDate, correctHoliday, removeHoliday } from './holidays';
+import { addHoliday, checkHolidayDate, correctHoliday, removeHoliday } from './holidays';
 
 const newYear = { date: '2027-01-01', label: 'Año nuevo' };
 const labor = { date: '2027-05-01', label: 'Día del trabajo' };
@@ -9,8 +9,12 @@ test('removing a holiday by date keeps every other one', () => {
 	expect(removeHoliday([newYear, labor, test1231], '2026-12-31')).toEqual([newYear, labor]);
 });
 
-test('removing works on a copy of the holiday, not the same object', () => {
-	expect(removeHoliday([newYear, labor], newYear.date)).toEqual([labor]);
+test('adding a holiday keeps the list sorted by date', () => {
+	expect(addHoliday([newYear, labor], { date: '2027-03-01', label: 'Festivo' })).toEqual([
+		newYear,
+		{ date: '2027-03-01', label: 'Festivo' },
+		labor
+	]);
 });
 
 test('correcting a name keeps the date and the other holidays', () => {
@@ -26,7 +30,7 @@ test('correcting a date moves the holiday and keeps the list sorted', () => {
 });
 
 test('an empty date is refused', () => {
-	expect(checkHolidayDate('', [], { firstOpenDate: null })).toBe('Escoge la fecha del festivo.');
+	expect(checkHolidayDate('', [], {})).toBe('Escoge la fecha del festivo.');
 });
 
 test('a date inside a paid payroll is refused', () => {
@@ -37,15 +41,14 @@ test('a date inside a paid payroll is refused', () => {
 });
 
 test('a date already in the list is refused, naming that holiday', () => {
-	expect(checkHolidayDate('2027-05-01', [newYear, labor], { firstOpenDate: null })).toMatch(
-		/^Esta fecha ya está en la lista: .* · Día del trabajo\.$/
+	expect(checkHolidayDate('2027-05-01', [newYear, labor], {})).toMatch(
+		/^Esta fecha ya está en la lista: sáb 1 may 2027 · Día del trabajo\.$/
 	);
 });
 
 test('a correction is not a repeat of the holiday it corrects', () => {
 	expect(
 		checkHolidayDate('2027-05-01', [newYear, labor], {
-			firstOpenDate: null,
 			correctingDate: '2027-05-01'
 		})
 	).toBeUndefined();
@@ -54,7 +57,6 @@ test('a correction is not a repeat of the holiday it corrects', () => {
 test('a correction to another holiday date is still a repeat', () => {
 	expect(
 		checkHolidayDate('2027-01-01', [newYear, labor], {
-			firstOpenDate: null,
 			correctingDate: '2027-05-01'
 		})
 	).toMatch(/Año nuevo/);

@@ -3,6 +3,7 @@
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import { ROLE_REFUSED } from '#lib/allows.ts';
 	import FormBanner from '#lib/components/FormBanner.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Screen from '#lib/components/Screen.svelte';
@@ -12,6 +13,7 @@
 	import NoteThread from '../../NoteThread.svelte';
 	import DateForm from './DateForm.svelte';
 	import EmployeeForm from '../EmployeeForm.svelte';
+	import { createFormErrors, withBannerScroll } from '#lib/form-errors.svelte.ts';
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
@@ -35,11 +37,19 @@
 	const loginHref = $derived(
 		employee.login ? resolve('/(app)/logins/[id]', { id: String(employee.login.id) }) : null
 	);
-	const keepsLoginActive = $derived(!data.canManageLogins && true === employee.login?.isActive);
-	const endBody = $derived(
-		`Cierra el período de ${employee.fullName} que empezó el ${formatCivilDate(current.start)}.` +
-			(keepsLoginActive ? ' Su login sigue activo: un administrador debe desactivarlo.' : '')
+	const isLoginHandledByAdmin = $derived(
+		ROLE_REFUSED === employee.allows.openLogin && true === employee.login?.isActive
 	);
+	const endBody = $derived(
+		[
+			`Cierra el período de ${employee.fullName} que empezó el ${formatCivilDate(current.start)}.`,
+			isLoginHandledByAdmin ? 'Su login sigue activo: un administrador debe desactivarlo.' : null
+		]
+			.filter((sentence) => null !== sentence)
+			.join(' ')
+	);
+	const loginRefusal = $derived('login' === form?.from ? form : null);
+	const loginErrors = createFormErrors(() => loginRefusal);
 
 	let endOpen = $state(false);
 	let loginOpen = $state(false);
@@ -75,10 +85,11 @@
 	};
 
 	const closeDialogs: SubmitFunction = ({ action }) => {
-		const isEnd = '?/end' === action.search;
+		const isTermination = '?/end' === action.search;
+		const offersLoginDeactivation = null === employee.allows.deactivateLogin;
 		return async ({ result, update }) => {
 			await update();
-			loginOpen = isEnd && 'success' === result.type && data.canDeactivateLogin;
+			loginOpen = isTermination && 'success' === result.type && offersLoginDeactivation;
 			const marksField =
 				'failure' === result.type && 0 < Object.keys(result.data?.errors ?? {}).length;
 			if (!marksField) {
@@ -106,16 +117,25 @@
 		<Button href={hoursHref} variant="outlined" size="sm">Horas</Button>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve() plus its query -->
 		<Button href={payrollHref} variant="outlined" size="sm">Nómina</Button>
-		{#if data.canManageLogins && loginHref}
+		{#if null === employee.allows.openLogin && loginHref}
 			<Button href={loginHref} variant="outlined" size="sm">Login</Button>
 		{/if}
 	</nav>
 
 	<UnsavedChangesGuard form="save" />
 
-	{#if 'login' === form?.from}
-		<FormBanner message={form.message} />
-	{/if}
+	<form
+		id="deactivate-login"
+		method="POST"
+		action="?/deactivateLogin"
+		novalidate
+		use:enhance={withBannerScroll(() => async ({ update }) => {
+			loginOpen = false;
+			await update();
+		})}
+	>
+		<FormBanner message={loginErrors.banner} />
+	</form>
 
 	<EmployeeForm id="save" action="?/save" {employee} form={saveRefusal} submit={keepValues} />
 
@@ -154,18 +174,6 @@
 		{/snippet}
 	</Modal>
 
-	<form
-		id="deactivate-login"
-		method="POST"
-		action="?/deactivateLogin"
-		use:enhance={() => {
-			return async ({ update }) => {
-				loginOpen = false;
-				await update();
-			};
-		}}
-		hidden
-	></form>
 	<Modal
 		bind:open={loginOpen}
 		title="¿Desactivar también el login {employee.login?.username}?"

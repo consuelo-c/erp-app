@@ -20,7 +20,14 @@
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
 	import { addDays, formatLongDay, getTodaysDate } from '#lib/datetime.ts';
-	import { checkHolidayDate, correctHoliday, removeHoliday, type Holiday } from '#lib/holidays.ts';
+	import {
+		addHoliday,
+		checkHolidayDate,
+		correctHoliday,
+		formatHolidayDay,
+		removeHoliday,
+		type Holiday
+	} from '#lib/holidays.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
@@ -70,8 +77,6 @@
 	);
 	provideFormErrors(override);
 
-	const formatDay = (date: string) => formatLongDay(date).toLowerCase();
-
 	function markUnsaved() {
 		listInput.dispatchEvent(new Event('input', { bubbles: true }));
 	}
@@ -79,7 +84,7 @@
 	function validate(date: string, label: string, correctingDate?: string): HolidayErrors {
 		return {
 			date: checkHolidayDate(date, [...closed, ...open], {
-				firstOpenDate: firstOpenDate ?? null,
+				firstOpenDate,
 				correctingDate
 			}),
 			label: '' === label.trim() ? 'Escribe el nombre del festivo.' : undefined
@@ -98,18 +103,13 @@
 		markUnsaved();
 	}
 
-	function addHoliday(event: SubmitEvent) {
+	function submitNewHoliday(event: SubmitEvent) {
 		event.preventDefault();
 		addErrors = validate(newDate, newLabel);
 		if (hasErrors(addErrors)) {
 			return;
 		}
-		replaceList(
-			[...open, { date: newDate, label: newLabel.trim() }].sort((first, second) =>
-				first.date.localeCompare(second.date)
-			),
-			newDate
-		);
+		replaceList(addHoliday(open, { date: newDate, label: newLabel.trim() }), newDate);
 		newDate = '';
 		newLabel = '';
 	}
@@ -124,12 +124,15 @@
 
 	function applyCorrection(event: SubmitEvent) {
 		event.preventDefault();
-		correctionErrors = validate(correctedDate, correctedLabel, correcting?.date);
+		if (null === correcting) {
+			return;
+		}
+		correctionErrors = validate(correctedDate, correctedLabel, correcting.date);
 		if (hasErrors(correctionErrors)) {
 			return;
 		}
 		const corrected = { date: correctedDate, label: correctedLabel.trim() };
-		replaceList(correctHoliday(open, correcting?.date ?? '', corrected), correctedDate);
+		replaceList(correctHoliday(open, correcting.date, corrected), correctedDate);
 		isCorrectionOpen = false;
 	}
 
@@ -139,7 +142,10 @@
 	}
 
 	function confirmRemoval() {
-		open = removeHoliday(open, removing?.date ?? '');
+		if (null === removing) {
+			return;
+		}
+		open = removeHoliday(open, removing.date);
 		isRemovalOpen = false;
 		markUnsaved();
 	}
@@ -193,7 +199,7 @@
 	{/if}
 	{#if data.freezeLine}
 		<Notice tone="info">
-			La nómina está cerrada hasta el {formatDay(data.freezeLine)}.
+			La nómina está cerrada hasta el {formatHolidayDay(data.freezeLine)}.
 			{#if data.canOverrideFreeze}
 				Para cambiar un festivo hasta ese día, ábrelo y toca «Modificar fecha cerrada».
 			{:else}
@@ -273,12 +279,12 @@
 					<span class="holidays__actions">
 						<IconButton
 							icon="edit"
-							label="Corregir {formatDay(holiday.date)}"
+							label="Corregir {formatHolidayDay(holiday.date)}"
 							onclick={() => startCorrection(holiday)}
 						/>
 						<IconButton
 							icon="trash"
-							label="Quitar {formatDay(holiday.date)}"
+							label="Quitar {formatHolidayDay(holiday.date)}"
 							onclick={() => startRemoval(holiday)}
 						/>
 					</span>
@@ -292,7 +298,7 @@
 	</div>
 
 	<h2 class="section-title holidays__group">Agregar festivo</h2>
-	<form class="form-stack" novalidate onsubmit={addHoliday}>
+	<form class="form-stack" novalidate onsubmit={submitNewHoliday}>
 		<FormBanner message={bannerOf(addErrors)} />
 		<Field label="Fecha" id="new-date" error={addErrors.date}>
 			<Input
@@ -390,7 +396,7 @@
 	<Modal
 		bind:open={isOverrideOpen}
 		title="Modificar fecha cerrada"
-		body="{holiday} está en la nómina cerrada hasta el {formatDay(data.freezeLine)}."
+		body="{holiday} está en la nómina cerrada hasta el {formatHolidayDay(data.freezeLine)}."
 	>
 		<form
 			id="override"

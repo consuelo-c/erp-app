@@ -3,8 +3,19 @@ import { getTodaysDate, getWeekStart } from '#lib/datetime.ts';
 import { withoutComments } from '#lib/test-html.ts';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
-import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { ROLE_REFUSED } from '#lib/allows.ts';
+import {
+	ADMIN,
+	createFixture,
+	DRIVER,
+	MANAGER,
+	SALES,
+	TEST_PASSWORD,
+	TEST_PEPPER,
+	WAREHOUSE
+} from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { logIn } from '#lib/server/services/auth.ts';
 import { createEmployee, getEmployee } from '#lib/server/services/employees.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
@@ -104,9 +115,11 @@ test('under the header, «Horas» and «Nómina» link to the employee, retired 
 	}
 });
 
-async function canDeactivate(id: number, user = MANAGER): Promise<unknown> {
-	const data = (await load(eventFor(id, {}, user) as never)) as { canDeactivateLogin: boolean };
-	return data.canDeactivateLogin;
+async function allowsOf(id: number, user = MANAGER) {
+	const data = (await load(eventFor(id, {}, user) as never)) as {
+		employee: { allows: { deactivateLogin: string | null } };
+	};
+	return data.employee.allows.deactivateLogin;
 }
 
 async function withoutLogin(): Promise<number> {
@@ -147,15 +160,14 @@ test('a manager is refused by role; the login stays active', async () => {
 });
 
 test("the action refuses the admin's own login", async () => {
-	const { employeeId, username } = await fixture.employee({ roles: ['ADMIN'] });
-	const own = { ...ADMIN, username, employeeId };
+	const own = await fixture.employee({ roles: ['ADMIN'] });
 	expect(
-		await actions.deactivateLogin(eventFor(Number(employeeId), {}, own) as never)
+		await actions.deactivateLogin(eventFor(Number(own.employeeId), {}, own) as never)
 	).toMatchObject({
 		status: 400,
 		data: { message: 'No puedes desactivar tu propio login' }
 	});
-	expect(loginActive(Number(employeeId))).toBe(1);
+	expect(loginActive(Number(own.employeeId))).toBe(1);
 });
 
 test('an employee without a login has nothing to deactivate', async () => {
@@ -189,12 +201,37 @@ test("a manager's «Terminar contrato» dialog says the active login stays", asy
 
 test("the admin's confirm applies to an active login that isn't their own", async () => {
 	const id = await hired();
-	expect(await canDeactivate(id, ADMIN)).toBe(true);
-	expect(await canDeactivate(id)).toBe(false);
-	expect(await canDeactivate(await withoutLogin(), ADMIN)).toBe(false);
-	const { employeeId, username } = await fixture.employee({ roles: ['ADMIN'] });
-	const own = { ...ADMIN, username, employeeId };
-	expect(await canDeactivate(Number(employeeId), own)).toBe(false);
+	expect(await allowsOf(id, ADMIN)).toBeNull();
+	expect(await allowsOf(id)).toBe(ROLE_REFUSED);
+	expect(await allowsOf(await withoutLogin(), ADMIN)).toBe('Este empleado no tiene login');
+	const own = await fixture.employee({ roles: ['ADMIN'] });
+	expect(await allowsOf(Number(own.employeeId), own)).toBe('No puedes desactivar tu propio login');
 	await actions.deactivateLogin(eventFor(id, {}, ADMIN) as never);
-	expect(await canDeactivate(id, ADMIN)).toBe(false);
+	expect(await allowsOf(id, ADMIN)).toBe('Este login ya está inactivo');
+});
+
+test('deactivating ends the login sessions and records the change with the admin', async () => {
+	const id = await hired();
+	const { username } = (await getEmployee(db, id, ADMIN))!.login!;
+	const secrets = { pepper: TEST_PEPPER, adminPassword: 'clave-admin' };
+	const context = { secrets, request: { ip: null, userAgent: null } };
+	await logIn(db, { username, password: TEST_PASSWORD }, context);
+	expect(fixture.database.prepare('select count(*) as count from sessions').get()?.count).toBe(1);
+	await actions.deactivateLogin(eventFor(id, {}, ADMIN) as never);
+	expect(fixture.database.prepare('select count(*) as count from sessions').get()?.count).toBe(0);
+	expect(
+		fixture.database
+			.prepare("select actor_username from events where entity_type = 'USER' order by id desc")
+			.get()
+	).toEqual({ actor_username: ADMIN.username });
+});
+
+test('a refused deactivation shows its message and leaves the contract terminated', async () => {
+	const own = await fixture.employee({ roles: ['ADMIN'] });
+	const id = Number(own.employeeId);
+	expect(await actions.end(eventFor(id, { end: getTodaysDate() }, own) as never)).toBeNull();
+	const refused = await actions.deactivateLogin(eventFor(id, {}, own) as never);
+	const html = await screenOf(id, (refused as { data: unknown }).data, own);
+	expect(html).toContain('No puedes desactivar tu propio login');
+	expect((await getEmployee(db, id, own))?.isEmployed).toBe(false);
 });
