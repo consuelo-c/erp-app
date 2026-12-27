@@ -126,7 +126,7 @@
 		{@render noteField(`${addFormId}-text`, add.errors)}
 	</form>
 	{#snippet actions()}
-		<Button type="button" variant="secondary" onclick={() => (isAddOpen = false)}>Cancelar</Button>
+		<Button type="button" variant="outlined" onclick={() => (isAddOpen = false)}>Cancelar</Button>
 		<Button type="submit" form={addFormId} size="md" disabled={'' === text.trim()}>Guardar</Button>
 	{/snippet}
 </Modal>
@@ -149,7 +149,7 @@
 			{@render noteField(`${changeFormId}-text`, change.errors)}
 		</form>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isChangeOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isChangeOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form={changeFormId} size="md" disabled={'' === text.trim()}>

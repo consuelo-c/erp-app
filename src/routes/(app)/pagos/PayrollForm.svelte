@@ -57,7 +57,7 @@
 	{#if !offer.ok}
 		<Notice tone="info">{offer.message}</Notice>
 		<div class="screen__action">
-			<Button href={data.volver} variant="secondary">Cancelar</Button>
+			<Button href={data.volver} variant="outlined">Cancelar</Button>
 		</div>
 	{:else}
 		<UnsavedChangesGuard form="payment" />
@@ -163,7 +163,7 @@
 			<p class="note">Al registrar el pago la liquidación queda congelada.</p>
 
 			<div class="screen__action">
-				<Button href={data.volver} variant="secondary">Cancelar</Button>
+				<Button href={data.volver} variant="outlined">Cancelar</Button>
 				<Button type="submit" disabled={isOffline}>Guardar pago</Button>
 			</div>
 		</form>

@@ -36,7 +36,7 @@
 
 <div class="printout">
 	<div class="printout__toolbar">
-		<Button href={back.href} variant="secondary" size="sm" inline>{back.label}</Button>
+		<Button href={back.href} variant="outlined" size="sm" inline>{back.label}</Button>
 		<Button type="button" size="sm" inline onclick={() => window.print()}>Imprimir</Button>
 	</div>
 

@@ -88,7 +88,7 @@
 			<div class="none">
 				{#if data.hasRestoredFilters}<SavedFilters />{/if}
 				<p class="meta">{noneText}</p>
-				<Button href="{resolve('/(app)/contactos')}?limpiar" variant="secondary" inline>
+				<Button href="{resolve('/(app)/contactos')}?limpiar" variant="outlined" inline>
 					Ver todos
 				</Button>
 			</div>

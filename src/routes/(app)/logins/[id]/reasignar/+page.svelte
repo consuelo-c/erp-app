@@ -110,7 +110,7 @@
 
 	<Modal bind:open={confirmOpen} title="¿Reasignar el login {login.username}?" body={confirmation}>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (confirmOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (confirmOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="reassign">Reasignar</Button>
@@ -118,7 +118,7 @@
 	</Modal>
 
 	<div class="screen__action">
-		<Button href={resolve('/(app)/logins/[id]', { id: String(login.id) })} variant="secondary">
+		<Button href={resolve('/(app)/logins/[id]', { id: String(login.id) })} variant="outlined">
 			Cancelar
 		</Button>
 		<Button type="button" form="reassign" onclick={askToConfirm}>Reasignar</Button>

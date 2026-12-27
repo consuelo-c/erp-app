@@ -81,7 +81,7 @@
 			/>
 		</Field>
 		{#if saved.qr && !cleared}
-			<Button type="button" variant="secondary" size="sm" inline onclick={() => (cleared = true)}>
+			<Button type="button" variant="outlined" size="sm" inline onclick={() => (cleared = true)}>
 				Quitar QR
 			</Button>
 		{/if}

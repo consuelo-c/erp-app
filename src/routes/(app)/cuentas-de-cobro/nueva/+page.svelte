@@ -55,7 +55,7 @@
 			</p>
 			<form class="search" method="GET">
 				<SearchInput name="texto" placeholder="Número de pedido o cliente" bind:value={query} />
-				<Button type="submit" variant="secondary">Buscar</Button>
+				<Button type="submit" variant="outlined">Buscar</Button>
 			</form>
 			{#if 0 === data.picker.orders.length}
 				<p class="meta none">Ningún pedido coincide.</p>

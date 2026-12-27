@@ -115,7 +115,7 @@
 						<p>{difference.sentence}</p>
 					</Notice>
 					<div class="screen__action">
-						<Button variant="secondary" type="button" onclick={() => (isConfirming = false)}>
+						<Button variant="outlined" type="button" onclick={() => (isConfirming = false)}>
 							Volver a contar
 						</Button>
 						<Button type="button" onclick={confirmAndSave}>Sí, guardar cuadre</Button>
@@ -123,7 +123,7 @@
 				</div>
 			{:else}
 				<div class="screen__action">
-					<Button href={backHref} variant="secondary">Cancelar</Button>
+					<Button href={backHref} variant="outlined">Cancelar</Button>
 					<Button type="submit">Guardar cuadre</Button>
 				</div>
 			{/if}

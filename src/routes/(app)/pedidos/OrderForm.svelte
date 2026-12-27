@@ -863,7 +863,7 @@
 		</div>
 
 		<div class="screen__action order__actions">
-			<Button href={cancelHref} variant="secondary">Cancelar</Button>
+			<Button href={cancelHref} variant="outlined">Cancelar</Button>
 			<Button type="submit" disabled={isSaving || isSeasonRefused}>
 				{original ? 'Guardar extensión' : 'Guardar pedido'}
 			</Button>
@@ -934,7 +934,7 @@
 			{/each}
 		{/snippet}
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isShortageOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isShortageOpen = false)}>
 				Volver
 			</Button>
 			<Button

@@ -211,7 +211,7 @@
 					</li>
 				</ul>
 				<div class="sold__action">
-					<Button variant="secondary" size="md" inline href={ordersHref}>Ver pedidos</Button>
+					<Button variant="outlined" size="md" inline href={ordersHref}>Ver pedidos</Button>
 				</div>
 			</Card>
 			<div class="losses">

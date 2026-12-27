@@ -122,7 +122,7 @@
 			<p class="note">No hay temporadas de vacaciones.</p>
 		{/each}
 
-		<Button type="button" variant="secondary" inline onclick={add}>+ Agregar</Button>
+		<Button type="button" variant="outlined" inline onclick={add}>+ Agregar</Button>
 	</form>
 
 	<div class="screen__action">

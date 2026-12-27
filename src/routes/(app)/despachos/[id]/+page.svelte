@@ -284,7 +284,7 @@
 			</Field>
 		</form>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isAdvanceOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isAdvanceOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="advance" size="md">Confirmar</Button>

@@ -228,7 +228,7 @@
 				{/snippet}
 				<div class="stepper">
 					<Button
-						variant="secondary"
+						variant="outlined"
 						inline
 						type="button"
 						aria-label="Menos"
@@ -250,7 +250,7 @@
 						bind:value={row.qty}
 					/>
 					<Button
-						variant="secondary"
+						variant="outlined"
 						inline
 						type="button"
 						aria-label="Más"
@@ -291,7 +291,7 @@
 				{/each}
 			</Card>
 		{/each}
-		<Button variant="secondary" type="button" onclick={() => (isSheetOpen = true)}>
+		<Button variant="outlined" type="button" onclick={() => (isSheetOpen = true)}>
 			+ Agregar producto del pedido
 		</Button>
 		{#if errorOf('items')}
@@ -329,7 +329,7 @@
 		{/if}
 
 		<div class="screen__action">
-			<Button href={backHref} variant="secondary">Cancelar</Button>
+			<Button href={backHref} variant="outlined">Cancelar</Button>
 			<Button type="button" onclick={askToConfirm}>
 				{incident ? 'Guardar corrección' : 'Guardar novedad'}
 			</Button>
@@ -367,7 +367,7 @@
 		{/if}
 		<p class="confirm__text">Puedes corregirla mientras no tenga responsable.</p>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isConfirmOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isConfirmOpen = false)}>
 				Volver
 			</Button>
 			<Button type="submit" form="incident" size="md">Guardar</Button>
@@ -399,7 +399,7 @@
 			Un Gerente o Administrador puede revertirla después; un pago, en cambio, no se puede corregir.
 		</p>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isConfirmOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isConfirmOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="incident" size="md">Guardar novedad</Button>

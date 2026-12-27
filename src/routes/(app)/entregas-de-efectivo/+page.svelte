@@ -109,7 +109,7 @@
 		<div class="none">
 			<p>Ninguna entrega en estas fechas.</p>
 			{#if 0 < applied.length}
-				<Button variant="secondary" inline href="{resolve('/(app)/entregas-de-efectivo')}?limpiar">
+				<Button variant="outlined" inline href="{resolve('/(app)/entregas-de-efectivo')}?limpiar">
 					Ver esta semana
 				</Button>
 			{/if}

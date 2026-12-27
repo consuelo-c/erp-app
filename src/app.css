@@ -538,16 +538,8 @@ a.card-link:focus-visible {
 	margin-top: var(--space-5);
 }
 
-.screen__action > :not(.btn--secondary) {
+.screen__action > :is(.btn, a, button, div, p) {
 	flex: 1 1 100%;
-}
-
-.screen__action > .btn--secondary {
-	flex: 1 1 calc(50% - var(--space-5) / 2);
-}
-
-.screen__action > .btn--secondary:only-child {
-	flex-basis: 100%;
 }
 
 .screen__action > form,
@@ -561,9 +553,8 @@ a.card-link:focus-visible {
 		justify-content: flex-end;
 	}
 
-	.screen__action > :not(.btn--secondary),
-	.screen__action > .btn--secondary {
-		flex: 0 1 auto;
+	.screen__action > :is(.btn, a, button, div, p) {
+		flex: 0 1 var(--button-max-w);
 	}
 }
 
@@ -618,5 +609,9 @@ a.card-link:focus-visible {
 	.order-detail .order-detail__step .next-step__row {
 		display: flex;
 		flex-direction: column-reverse;
+	}
+
+	.order-detail .order-detail__side .btn {
+		max-width: none;
 	}
 }

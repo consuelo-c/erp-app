@@ -110,7 +110,7 @@
 
 	{#if hasPunches}
 		<div class="screen__action">
-			<Button type="button" variant="secondary" onclick={() => (isClearing = true)}>
+			<Button type="button" variant="outlined" onclick={() => (isClearing = true)}>
 				Borrar marcas del día
 			</Button>
 		</div>
@@ -135,7 +135,7 @@
 			{/if}
 		</form>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isClearing = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isClearing = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form={clearFormId} size="md">Borrar</Button>
@@ -166,7 +166,7 @@
 			/>
 		</form>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (selected = null)}>Cancelar</Button>
+			<Button type="button" variant="outlined" onclick={() => (selected = null)}>Cancelar</Button>
 			<Button type="submit" form={formId} size="md">Guardar</Button>
 		{/snippet}
 	</Modal>

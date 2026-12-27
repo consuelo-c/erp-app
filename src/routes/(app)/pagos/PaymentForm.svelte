@@ -153,7 +153,7 @@
 		<Notice tone="info">{offer.message}</Notice>
 		{@render receivableLink()}
 		<div class="screen__action">
-			<Button href={data.volver} variant="secondary">Cancelar</Button>
+			<Button href={data.volver} variant="outlined">Cancelar</Button>
 		</div>
 	{:else if mode}
 		{@render receivableLink()}
@@ -227,7 +227,7 @@
 			{/key}
 
 			<div class="screen__action">
-				<Button href={data.volver} variant="secondary">Cancelar</Button>
+				<Button href={data.volver} variant="outlined">Cancelar</Button>
 				<Button type="submit" disabled={isOffline || isBlocked}>
 					{isCollect ? `Guardar ${formatBalance(parsePesos(typedCollect))}` : 'Guardar pago'}
 				</Button>

@@ -317,7 +317,7 @@
 		</div>
 
 		<div class="screen__action">
-			<Button href={data.volver} variant="secondary">Cancelar</Button>
+			<Button href={data.volver} variant="outlined">Cancelar</Button>
 			<Button type="button" onclick={askToConfirm}>Guardar movimiento</Button>
 		</div>
 	</form>
@@ -325,7 +325,7 @@
 	<Modal bind:open={isConfirmOpen} title="Confirmar movimiento" body={confirmation}>
 		<p class="movement__question">¿Está seguro de que desea registrar este movimiento?</p>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isConfirmOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isConfirmOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="movement" size="md">Confirmar</Button>

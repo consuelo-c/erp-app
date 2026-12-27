@@ -135,7 +135,7 @@
 		{#if 0 === data.receivables.length}
 			<div class="none">
 				<p>Ninguna cuenta de cobro coincide con estos filtros.</p>
-				<Button variant="secondary" inline href="{resolve('/(app)/cuentas-de-cobro')}?limpiar">
+				<Button variant="outlined" inline href="{resolve('/(app)/cuentas-de-cobro')}?limpiar">
 					Ver todas
 				</Button>
 			</div>

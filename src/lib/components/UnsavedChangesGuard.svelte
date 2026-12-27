@@ -66,9 +66,7 @@
 	body="Los cambios que hiciste en esta pantalla se pierden."
 >
 	{#snippet actions()}
-		<Button type="button" variant="secondary" onclick={() => (open = false)}>
-			Seguir editando
-		</Button>
+		<Button type="button" variant="outlined" onclick={() => (open = false)}>Seguir editando</Button>
 		<Button type="button" onclick={confirmLeave}>Salir sin guardar</Button>
 	{/snippet}
 </Modal>

@@ -170,14 +170,14 @@
 			<p class="meta">
 				Ningún registro coincide con los filtros{period ? ` (${period})` : ''}.
 			</p>
-			<Button variant="secondary" size="md" inline href={clearHref}>Limpiar filtros</Button>
+			<Button variant="outlined" size="md" inline href={clearHref}>Limpiar filtros</Button>
 		</div>
 	{:else}
 		<div class="count">
 			<p class="meta phone-only">{[period, countLabel].filter(Boolean).join(' · ')}</p>
 			<p class="meta desktop-only">{countLabel}</p>
 			{#if isFiltered}
-				<Button variant="secondary" size="md" inline href={clearHref}>Limpiar filtros</Button>
+				<Button variant="outlined" size="md" inline href={clearHref}>Limpiar filtros</Button>
 			{/if}
 			{#if data.hasRestoredFilters}<span class="restored"><SavedFilters /></span>{/if}
 		</div>

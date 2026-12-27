@@ -177,7 +177,7 @@
 			{/if}
 
 			<div class="screen__action">
-				<Button href={cancelHref} variant="secondary">Cancelar</Button>
+				<Button href={cancelHref} variant="outlined">Cancelar</Button>
 				<Button type="submit">{submitLabel}</Button>
 			</div>
 		</aside>

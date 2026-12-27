@@ -109,15 +109,15 @@
 
 	{#snippet actions()}
 		{#if isRejecting}
-			<Button type="button" variant="secondary" onclick={() => (isRejecting = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isRejecting = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form={formId}>Rechazar conteo</Button>
 		{:else}
 			{#if canEdit}
-				<Button type="button" variant="secondary" onclick={onedit}>Editar</Button>
+				<Button type="button" variant="outlined" onclick={onedit}>Editar</Button>
 			{/if}
-			<Button type="button" variant="secondary" onclick={() => (isRejecting = true)}>
+			<Button type="button" variant="outlined" onclick={() => (isRejecting = true)}>
 				Rechazar
 			</Button>
 			<Button type="submit" form={formId}>Aprobar</Button>

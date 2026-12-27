@@ -48,6 +48,15 @@ test('Button renders a link when given href, a button otherwise', () => {
 	expect(button.body).not.toContain('<a ');
 });
 
+test('Button has two variants: primary, and outlined for every other button', () => {
+	const children = text('<span>Cancelar</span>');
+	const outlined = render(Button, { props: { variant: 'outlined', children } });
+	// @ts-expect-error `secondary` is no longer a variant
+	const legacy = render(Button, { props: { variant: 'secondary', children } });
+	expect(outlined.body).toContain('btn--outlined');
+	expect(legacy.body).not.toContain('btn--secondary');
+});
+
 test('Modal is a native dialog labelled by its title', () => {
 	const { body } = render(Modal, {
 		props: { title: 'Cerrar sesión', body: 'Vuelves a entrar.', actions: text('<span></span>') }

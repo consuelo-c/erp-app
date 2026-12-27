@@ -124,7 +124,7 @@
 	<div class="printout__toolbar">
 		<Button
 			href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(printout.id) })}
-			variant="secondary"
+			variant="outlined"
 			size="sm"
 			inline
 		>

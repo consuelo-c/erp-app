@@ -53,7 +53,7 @@
 	/>
 
 	<div class="screen__action">
-		<Button href={data.volver} variant="secondary">Cancelar</Button>
+		<Button href={data.volver} variant="outlined">Cancelar</Button>
 		<Button type="submit" form="contact">Guardar cambios</Button>
 	</div>
 </Screen>

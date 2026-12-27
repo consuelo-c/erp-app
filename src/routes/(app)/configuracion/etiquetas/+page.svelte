@@ -109,7 +109,7 @@
 				/>
 			</Field>
 			<div class="labels__buttons">
-				<Button type="button" variant="secondary" size="md" onclick={close}>Cancelar</Button>
+				<Button type="button" variant="outlined" size="md" onclick={close}>Cancelar</Button>
 				<Button type="submit" size="md">Agregar</Button>
 			</div>
 		</form>
@@ -144,7 +144,7 @@
 							/>
 						</Field>
 						<div class="labels__buttons">
-							<Button type="button" variant="secondary" size="md" onclick={close}>Cancelar</Button>
+							<Button type="button" variant="outlined" size="md" onclick={close}>Cancelar</Button>
 							<Button type="submit" size="md">Guardar</Button>
 						</div>
 					</form>
@@ -194,7 +194,7 @@
 			<input type="hidden" name="key" value={deleting?.key} />
 		</form>
 		{#snippet actions()}
-			<Button type="button" variant="secondary" onclick={() => (isDeleteOpen = false)}>
+			<Button type="button" variant="outlined" onclick={() => (isDeleteOpen = false)}>
 				Cancelar
 			</Button>
 			<Button type="submit" form="delete-label" size="md">Eliminar</Button>
