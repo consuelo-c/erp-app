@@ -1,6 +1,6 @@
 <script lang="ts">
 	// PROTOTYPE (#1316) variant C: a bottom sheet that rises out of the bar, as tall as its content.
-	// Same accordion and footer (Phase 45); the sheet grows upward as groups open, up to 85% of the screen.
+	// Same accordion (Phase 45); the footer (user, Ayuda, Cerrar sesión) is the sheet's header, per the developer.; the sheet grows upward as groups open, up to 85% of the screen.
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { fade, fly } from 'svelte/transition';
 	import type { MenuEntry } from '#lib/navigation.ts';
@@ -27,8 +27,8 @@
 	<div class="sheet__scrim" aria-hidden="true" onclick={onclose} transition:fade={{ duration }}></div>
 	<div class="sheet" role="dialog" aria-modal="true" aria-label="Menú" transition:fly={slideUp}>
 		<span class="sheet__grip" aria-hidden="true"></span>
+		<div class="sheet__head"><NavFooter {username} {pathname} /></div>
 		<div class="sheet__menu"><AccordionMenu {menu} {currentHref} /></div>
-		<NavFooter {username} {pathname} />
 	</div>
 {/if}
 
@@ -64,7 +64,19 @@
 		border-radius: 2px;
 	}
 
+	/* The footer becomes the sheet's header: its top border moves to the bottom. */
+	.sheet__head {
+		flex: none;
+		border-bottom: var(--border-w-hair) solid var(--border-sidebar);
+	}
+
+	.sheet__head :global(.nav-footer) {
+		padding-top: 0;
+		border-top: 0;
+	}
+
 	.sheet__menu {
+		padding-top: var(--space-4) !important;
 		flex: 1;
 		min-height: 0;
 		padding: 0 var(--space-5);
