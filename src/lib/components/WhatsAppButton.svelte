@@ -5,7 +5,7 @@
 </script>
 
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an outside link -->
-<a class="whatsapp" {href} target="_blank" rel="noopener" aria-label="Escríbanos por WhatsApp">
+<a class="whatsapp" {href} target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
 	<Icon name="whatsapp" />
 </a>
 
@@ -19,8 +19,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 44px;
-		height: 44px;
+		width: var(--whatsapp-size);
+		height: var(--whatsapp-size);
 		color: var(--success-fg);
 		background: var(--surface-card);
 		border: var(--border-w) solid var(--border-default);
@@ -29,6 +29,12 @@
 
 	.whatsapp:hover {
 		color: var(--success-fg);
+	}
+
+	@media print {
+		.whatsapp {
+			display: none;
+		}
 	}
 
 	@container (width >= 1024px) {

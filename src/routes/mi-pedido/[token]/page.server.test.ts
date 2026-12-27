@@ -44,13 +44,15 @@ type Seed = {
 	eventDate?: string;
 	depositAmount?: number;
 	whatsapp?: string;
+	observations?: string;
 };
 
 async function create({
 	status = 'CONFIRMED',
 	eventDate = '2026-10-31',
 	depositAmount = 0,
-	whatsapp
+	whatsapp,
+	observations
 }: Seed = {}): Promise<{ id: number; token: string }> {
 	const client = await fixture.contact({
 		full_name: 'Luz Marina Restrepo',
@@ -68,7 +70,8 @@ async function create({
 		delivery_attributes: { ...trip, method: 'COMPANY_DELIVERY' },
 		pickup_attributes: { ...trip, method: 'COMPANY_PICKUP' },
 		order_items: [{ product_id: TIFFANY, qty: 10, unit_price: 2500 }],
-		deposit_amount: depositAmount
+		deposit_amount: depositAmount,
+		...(undefined === observations ? {} : { observations })
 	});
 	return { id, token: String(await getPublicToken(db, id, SALES)) };
 }
@@ -193,21 +196,27 @@ test('«Totales» lists the statement’s rows under «Transporte», the deposit
 		'Total $25.000 (strong)',
 		'Pagado $10.000',
 		'Saldo $15.000 (strong)',
-		'Depósito acordado $50.000',
-		'Depósito recibido $20.000'
+		'Depósito de garantía acordado $50.000',
+		'Depósito de garantía recibido $20.000'
 	]);
 	expect(body).not.toContain('de $50.000');
 });
 
+test('the pickup speaks to the client as «tú»', async () => {
+	const body = await pageWith('CONFIRMED', 0);
+	expect(body).toContain('Recogida en tu evento');
+	expect(body).not.toContain('su evento');
+});
+
 test('received is net of «Devolución de depósito»', async () => {
 	const body = await pageWith('CONFIRMED', 50000, { deposits: [50000, -30000] });
-	expect(moneyRows(body)).toContain('Depósito recibido $20.000');
+	expect(moneyRows(body)).toContain('Depósito de garantía recibido $20.000');
 });
 
 test('an order with no deposit still reads both deposit rows, at $0', async () => {
 	expect(moneyRows(await pageWith('CONFIRMED', 0)).slice(-2)).toEqual([
-		'Depósito acordado $0',
-		'Depósito recibido $0'
+		'Depósito de garantía acordado $0',
+		'Depósito de garantía recibido $0'
 	]);
 });
 
@@ -220,8 +229,8 @@ test('a CANCELLED order reads «A favor del cliente», Pagado plus the deposit r
 		'Total $25.000 (strong)',
 		'Pagado $10.000',
 		'A favor del cliente $60.000 (strong)',
-		'Depósito acordado $50.000',
-		'Depósito recibido $50.000'
+		'Depósito de garantía acordado $50.000',
+		'Depósito de garantía recibido $50.000'
 	]);
 	expect(body).not.toContain('Saldo');
 });
@@ -243,8 +252,8 @@ test('a billed order reads «Cuenta de cobro Nº N», with no amount, and its ow
 		'Pagado $10.000',
 		'Saldo $15.000 (strong)',
 		`Cuenta de cobro Nº ${receivableId} `,
-		'Depósito acordado $0',
-		'Depósito recibido $0'
+		'Depósito de garantía acordado $0',
+		'Depósito de garantía recibido $0'
 	]);
 	expect(body).not.toContain('Saldo pendiente en cuenta de cobro');
 });
@@ -307,10 +316,11 @@ test.each([
 	{ name: 'QR and llave', breB: { qr: QR, key: '@consuelo' }, hasQr: true, hasKey: true },
 	{ name: 'llave only', breB: { qr: '', key: '@consuelo' }, hasQr: false, hasKey: true },
 	{ name: 'no llave', breB: { qr: QR, key: '' }, hasQr: false, hasKey: false }
-])('Bre-B block, $name, closes the page in every state', async ({ breB, hasQr, hasKey }) => {
+])('Bre-B block, $name, sits under the totals in every state', async ({ breB, hasQr, hasKey }) => {
 	await updateBreB(db, breB, MANAGER);
+	expect(await updateTerms(db, { text: 'Reglas del alquiler' }, MANAGER)).toEqual({ ok: true });
 	for (const status of ['CONFIRMED', 'DELIVERED', 'COMPLETED', 'CANCELLED'] as const) {
-		const { token } = await create({ status });
+		const { token } = await create({ status, observations: 'Portón blanco' });
 		const body = withoutComments(
 			render(Page, { props: { data: await open(token) } as never }).body
 		);
@@ -318,8 +328,23 @@ test.each([
 		expect(body.includes(`src="${QR}"`)).toBe(hasQr);
 		expect(body.includes('Llave: @consuelo')).toBe(hasKey);
 		if (hasKey) {
-			expect(body.lastIndexOf('alt="Bre-B"')).toBeGreaterThan(body.lastIndexOf('Totales'));
-			expect(body.indexOf('alt="Bre-B"')).toBeGreaterThan(body.lastIndexOf('</ul>') - 1);
+			const breBAt = body.indexOf('alt="Bre-B"');
+			expect(breBAt).toBeGreaterThan(body.lastIndexOf('Totales'));
+			expect(breBAt).toBeGreaterThan(body.lastIndexOf('</ul>') - 1);
+			const later = ['Observaciones', 'Portón blanco', 'Términos y condiciones'];
+			expect(later.map((text) => body.indexOf(text) > breBAt)).toEqual([true, true, true]);
 		}
 	}
+});
+
+test('the head names the order and the event day for the WhatsApp preview, with no name or amount', async () => {
+	const { id, token } = await create({ eventDate: '2026-10-31', depositAmount: 50000 });
+	const { head } = render(Page, { props: { data: await open(token) } as never });
+	expect(head).toContain(
+		`<meta property="og:title" content="Tu pedido #${id} · Banquetes Consuelo C"/>`
+	);
+	expect(head).toMatch(/<meta property="og:description" content="Evento el [^"]*31[^"]*"\/>/);
+	expect(head).not.toContain('Luz Marina');
+	expect(head).not.toContain('Cra 43A');
+	expect(head).not.toContain('$');
 });

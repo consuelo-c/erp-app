@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/components/Button.svelte';
 	import { page } from '$app/state';
 </script>
 
@@ -8,6 +9,14 @@
 
 <h1 class="unavailable">{page.error?.message}</h1>
 
+{#if page.error?.renewHref}
+	<div class="renew">
+		<Button href={page.error.renewHref} target="_blank" rel="noopener">
+			Pedir una nueva por WhatsApp
+		</Button>
+	</div>
+{/if}
+
 <style>
 	.unavailable {
 		margin: 48px 0 0;
@@ -15,5 +24,9 @@
 		font-weight: var(--weight-bold);
 		text-align: center;
 		text-wrap: balance;
+	}
+
+	.renew {
+		margin-top: var(--space-16);
 	}
 </style>

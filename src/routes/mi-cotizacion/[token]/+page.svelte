@@ -11,11 +11,18 @@
 
 	const quote = $derived(data.quote);
 	const isCancelled = $derived('CANCELLED' === quote.state);
+	const previewDescription = $derived(
+		quote.eventDate
+			? `Evento el ${formatLongDay(quote.eventDate)}`
+			: `Válida hasta ${formatLongDay(quote.validUntil)}`
+	);
 	const isTransportPending = $derived(null === quote.transportCost);
 </script>
 
 <svelte:head>
 	<title>Cotización #{quote.id} · Banquetes Consuelo C</title>
+	<meta property="og:title" content="Tu cotización #{quote.id} · Banquetes Consuelo C" />
+	<meta property="og:description" content={previewDescription} />
 </svelte:head>
 
 <h1 class="quote-title">Cotización #{quote.id}</h1>
@@ -85,6 +92,10 @@
 	</li>
 </ul>
 
+{#if !isCancelled}
+	<BreBBlock qr={quote.breB.qr} llave={quote.breB.key} />
+{/if}
+
 {#if quote.observations}
 	<h2 class="section-title">Observaciones</h2>
 	<p class="observations">{quote.observations}</p>
@@ -105,10 +116,6 @@
 	<h2 class="section-title terms-title">Términos y condiciones</h2>
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- renderTerms' output: raw HTML escaped, links and images filtered -->
 	<div class="prose terms">{@html data.terms}</div>
-{/if}
-
-{#if !isCancelled}
-	<BreBBlock qr={quote.breB.qr} llave={quote.breB.key} />
 {/if}
 
 <style>
@@ -151,6 +158,12 @@
 		grid-template-columns: 1fr 1fr;
 		gap: var(--space-4);
 		margin-top: var(--space-11);
+	}
+
+	@media print {
+		.answers {
+			display: none;
+		}
 	}
 
 	.terms-title {

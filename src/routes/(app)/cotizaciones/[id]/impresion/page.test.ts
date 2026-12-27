@@ -168,7 +168,7 @@ test("the header reads the company's address and bare WhatsApp, no phone", () =>
 
 test('«Entrega» prints who moves the products: the company to the event, or the client at the warehouse', () => {
 	expect(printout()).toContain(
-		'<div class="print-row"><span>Entrega</span><span>Entrega y recogida en su evento</span></div>'
+		'<div class="print-row"><span>Entrega</span><span>Entrega y recogida en tu evento</span></div>'
 	);
 	const byClient = printout({ quote: { ...quote, transportedBy: 'CLIENT' } });
 	expect(byClient).toContain(

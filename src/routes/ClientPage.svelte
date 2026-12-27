@@ -7,7 +7,7 @@
 
 <main class="client-page">
 	<img class="client-page__logo" src="/banquetes-consuelo-c-logo.svg" alt="Banquetes Consuelo C" />
-	{@render children()}
+	<div class="client-page__content">{@render children()}</div>
 </main>
 
 <WhatsAppButton href={whatsAppHref} />
@@ -24,6 +24,12 @@
 		display: block;
 		width: 180px;
 		margin: 0 auto;
+	}
+
+	@container (width < 744px) {
+		.client-page__content {
+			padding-right: calc(var(--whatsapp-size) + var(--space-4));
+		}
 	}
 
 	@container (width >= 1024px) {

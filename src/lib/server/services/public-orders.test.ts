@@ -316,10 +316,14 @@ test('«Su cotización»: exactly the fields the client sees, no list price on a
 	expect(JSON.stringify(shown)).not.toMatch(/"(list_price|phone|clientId|client_id)":/);
 });
 
-test("an expired quote has no page, but the staff's link still finds it", async () => {
+test("an expired quote is told apart from a missing one, and the staff's link still finds it", async () => {
 	const { id, token } = await quote('2026-10-20');
 	vi.setSystemTime(new Date('2026-10-21T14:00:00Z'));
-	expect(await getPublicQuote(db, token)).toBeNull();
+	expect(await getPublicQuote(db, token)).toEqual({
+		missing: 'expired',
+		id,
+		validUntil: '2026-10-20'
+	});
 	expect(await findQuoteIdByToken(db, token)).toBe(id);
 	expect(await findConvertedOrderToken(db, token)).toBeNull();
 });
@@ -327,9 +331,9 @@ test("an expired quote has no page, but the staff's link still finds it", async 
 test('a cancelled quote still has its page, with its state, also past its validity', async () => {
 	const { id, token } = await quote('2026-10-20');
 	await cancelQuote(db, { id }, SALES);
-	expect((await getPublicQuote(db, token))?.state).toBe('CANCELLED');
+	expect(await getPublicQuote(db, token)).toMatchObject({ state: 'CANCELLED' });
 	vi.setSystemTime(new Date('2026-10-21T14:00:00Z'));
-	expect((await getPublicQuote(db, token))?.state).toBe('CANCELLED');
+	expect(await getPublicQuote(db, token)).toMatchObject({ state: 'CANCELLED' });
 });
 
 test('a cancelled quote is not mistaken for a converted one', async () => {
@@ -410,7 +414,14 @@ test("the client's page and the staff's detail read the same money statement", a
 		['Depósito acordado', 200000],
 		['Depósito recibido', 200000]
 	]);
-	expect((await getOrderDetail(db, id, SALES))?.money).toEqual(publicMoney);
+	const staffMoney = (await getOrderDetail(db, id, SALES))?.money;
+	expect(staffMoney?.rows.slice(-2).map((row) => row.label)).toEqual([
+		'Depósito acordado',
+		'Depósito recibido'
+	]);
+	expect(staffMoney?.rows.map((row) => row.amount)).toEqual(
+		publicMoney?.rows.map((row) => row.amount)
+	);
 });
 
 test('both reads return the current Bre-B settings, so a change shows on a link already sent', async () => {
@@ -419,7 +430,7 @@ test('both reads return the current Bre-B settings, so a change shows on a link 
 	const qr = `data:image/png;base64,${Buffer.from('png').toString('base64')}`;
 	expect(await updateBreB(db, { qr, key: '@consuelo' }, MANAGER)).toEqual({ ok: true });
 	expect((await getPublicOrder(db, order.token))?.breB).toEqual({ qr, key: '@consuelo' });
-	expect((await getPublicQuote(db, token))?.breB).toEqual({ qr, key: '@consuelo' });
+	expect(await getPublicQuote(db, token)).toMatchObject({ breB: { qr, key: '@consuelo' } });
 	await updateBreB(db, { qr: '', key: '' }, MANAGER);
 	expect((await getPublicOrder(db, order.token))?.breB).toEqual({ qr: '', key: '' });
 });

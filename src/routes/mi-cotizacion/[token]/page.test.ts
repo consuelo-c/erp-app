@@ -1,6 +1,12 @@
 import { render } from 'svelte/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import ErrorPage from './+error.svelte';
 import Page from './+page.svelte';
+
+const state = vi.hoisted(() => ({
+	page: { error: { message: '' } as { message: string; renewHref?: string } }
+}));
+vi.mock('$app/state', () => state);
 
 const quote = {
 	id: 7,
@@ -36,16 +42,22 @@ test('the two answers sit in one row, «Confirmar cotización» second, on the r
 
 const QR = 'data:image/png;base64,AAAA';
 const html = (breB: { qr: string; key: string }, terms = '<p>Términos</p>') =>
-	render(Page, { props: { data: { ...data, terms, quote: { ...quote, breB } } } as never }).body;
+	render(Page, {
+		props: { data: { ...data, terms, quote: { ...quote, observations: 'Nota', breB } } } as never
+	}).body;
 
-test('Bre-B block: QR and llave, last on the page, after the answers and the terms', () => {
+test('Bre-B block: QR and llave, under the totals, before the answers and the terms', () => {
 	const body = html({ qr: QR, key: '@consuelo' });
 	expect(body).toContain('alt="Bre-B"');
 	expect(body).toMatch(new RegExp(`<img class="breb__qr[^"]*" src="${QR}"`));
 	expect(body).toContain('Llave: @consuelo');
 	expect(body).toContain('Copiar');
-	expect(body.indexOf('alt="Bre-B"')).toBeGreaterThan(body.indexOf('Términos'));
-	expect(body.indexOf('alt="Bre-B"')).toBeGreaterThan(body.indexOf('Confirmar cotización'));
+	const breBAt = body.indexOf('alt="Bre-B"');
+	expect(breBAt).toBeGreaterThan(body.indexOf('Totales'));
+	expect(breBAt).toBeLessThan(body.indexOf('Observaciones'));
+	expect(breBAt).toBeLessThan(body.indexOf('Solicitar cambios'));
+	expect(breBAt).toBeLessThan(body.indexOf('Confirmar cotización'));
+	expect(breBAt).toBeLessThan(body.indexOf('Términos'));
 });
 
 test('Bre-B block: llave without QR shows heading and llave only; no llave, no block', () => {
@@ -81,4 +93,49 @@ test('a cancelled quote says so, keeps the terms, and has no answers nor Bre-B',
 
 test("a valid quote's page has no cancelled notice", () => {
 	expect(html({ qr: QR, key: '@c' })).not.toContain('fue cancelada');
+});
+
+test('a quote delivered by the company speaks to the client as «tú»', () => {
+	const body = render(Page, { props: { data } as never }).body;
+	expect(body).toContain('Entrega y recogida en tu evento');
+	expect(body).not.toContain('su evento');
+});
+
+const headOf = (eventDate: string | null) =>
+	render(Page, {
+		props: {
+			data: {
+				...data,
+				quote: { ...quote, eventDate, address1: 'Cra 43A #18-95', quoteTotal: 1234500 }
+			}
+		} as never
+	}).head;
+
+test('the head names the quote and the event day for the WhatsApp preview', () => {
+	const head = headOf('2026-11-05');
+	expect(head).toContain(
+		'<meta property="og:title" content="Tu cotización #7 · Banquetes Consuelo C"/>'
+	);
+	expect(head).toMatch(/<meta property="og:description" content="Evento el [^"]*5[^"]*"\/>/);
+	expect(head).not.toContain('Luz Marina');
+	expect(head).not.toContain('Cra 43A');
+	expect(head).not.toMatch(/1\.234\.500|1234500/);
+});
+
+test('without an event date, the description gives «Válida hasta»', () => {
+	const head = headOf(null);
+	expect(head).toMatch(/<meta property="og:description" content="Válida hasta [^"]*28[^"]*"\/>/);
+	expect(head).not.toContain('Evento el');
+});
+
+test('an expired quote offers «Pedir una nueva por WhatsApp»; any other error does not', () => {
+	state.page.error = { message: 'Esta cotización venció', renewHref: 'https://wa.me/1?text=nueva' };
+	const expired = render(ErrorPage).body;
+	expect(expired).toContain('Esta cotización venció');
+	expect(expired).toContain('Pedir una nueva por WhatsApp');
+	expect(expired).toContain('href="https://wa.me/1?text=nueva"');
+	state.page.error = { message: 'Esta cotización ya no está disponible' };
+	const unknown = render(ErrorPage).body;
+	expect(unknown).toContain('ya no está disponible');
+	expect(unknown).not.toContain('Pedir una nueva');
 });

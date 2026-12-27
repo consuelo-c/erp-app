@@ -19,6 +19,6 @@ test('the landing shows the logo and an icon link to /login named Empleados, and
 
 test('the WhatsApp button from the start', () => {
 	expect(landing()).toMatch(
-		/<a[^>]*href="https:\/\/wa.me\/573105550142\?text=Hola"[^>]*aria-label="Escríbanos por WhatsApp"/
+		/<a[^>]*href="https:\/\/wa.me\/573105550142\?text=Hola"[^>]*aria-label="Escríbenos por WhatsApp"/
 	);
 });

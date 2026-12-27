@@ -6,6 +6,7 @@
 	import { formatPesos } from '#lib/format.ts';
 	import { sortLinesByName } from '#lib/orders.ts';
 	import {
+		CLIENT_MONEY_ROW_LABELS,
 		CLIENT_DELIVERY_METHOD_LABELS,
 		CLIENT_RETURN_METHOD_LABELS,
 		ORDER_STATUS_LABELS
@@ -19,6 +20,8 @@
 
 <svelte:head>
 	<title>Pedido #{order.id} · Banquetes Consuelo C</title>
+	<meta property="og:title" content="Tu pedido #{order.id} · Banquetes Consuelo C" />
+	<meta property="og:description" content="Evento el {formatLongDay(order.eventDate)}" />
 </svelte:head>
 
 <div class="order-head">
@@ -91,8 +94,10 @@
 	<li class="detail-list__row--plain">
 		<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
 	</li>
-	<MoneyRows rows={order.money.rows} credit />
+	<MoneyRows rows={order.money.rows} labels={CLIENT_MONEY_ROW_LABELS} credit />
 </ul>
+
+<BreBBlock qr={order.breB.qr} llave={order.breB.key} />
 
 {#if order.observations}
 	<h2 class="section-title">Observaciones</h2>
@@ -104,8 +109,6 @@
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- renderTerms' output: raw HTML escaped, links and images filtered -->
 	<div class="prose terms">{@html data.terms}</div>
 {/if}
-
-<BreBBlock qr={order.breB.qr} llave={order.breB.key} />
 
 <style>
 	.order-head {
