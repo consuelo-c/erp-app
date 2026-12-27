@@ -327,7 +327,7 @@ test('SALES, MANAGER and ADMIN go to the quote, whatever its state', async () =>
 	}
 });
 
-test("WAREHOUSE and DRIVER get the client's page; an unknown token is the same 404 for everyone", async () => {
+test("WAREHOUSE and DRIVER get the client's page, a 410 for an expired quote; an unknown token is the same 404 for everyone", async () => {
 	const valid = await saveQuote();
 	const expired = await saveQuote({ validUntil: '2026-10-27' });
 	for (const user of [WAREHOUSE, DRIVER]) {

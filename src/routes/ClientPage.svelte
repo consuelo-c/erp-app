@@ -26,10 +26,9 @@
 		margin: 0 auto;
 	}
 
-	/* The button (44px) and its gap (8px), while it sits over the column: below 640px plus twice its offset from the screen edge (20px + 44px + 8px) */
 	@container (width < 744px) {
 		.client-page__content {
-			padding-right: 52px;
+			padding-right: calc(var(--whatsapp-size) + var(--space-4));
 		}
 	}
 

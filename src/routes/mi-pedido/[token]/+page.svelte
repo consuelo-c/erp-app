@@ -6,6 +6,7 @@
 	import { formatPesos } from '#lib/format.ts';
 	import { sortLinesByName } from '#lib/orders.ts';
 	import {
+		CLIENT_MONEY_ROW_LABELS,
 		CLIENT_DELIVERY_METHOD_LABELS,
 		CLIENT_RETURN_METHOD_LABELS,
 		ORDER_STATUS_LABELS
@@ -93,7 +94,7 @@
 	<li class="detail-list__row--plain">
 		<span>Transporte</span><span>{formatPesos(order.transportCost)}</span>
 	</li>
-	<MoneyRows rows={order.money.rows} credit />
+	<MoneyRows rows={order.money.rows} labels={CLIENT_MONEY_ROW_LABELS} credit />
 </ul>
 
 <BreBBlock qr={order.breB.qr} llave={order.breB.key} />

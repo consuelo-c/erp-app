@@ -1,6 +1,12 @@
 import { render } from 'svelte/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import ErrorPage from './+error.svelte';
 import Page from './+page.svelte';
+
+const state = vi.hoisted(() => ({
+	page: { error: { message: '' } as { message: string; renewHref?: string } }
+}));
+vi.mock('$app/state', () => state);
 
 const quote = {
 	id: 7,
@@ -96,7 +102,14 @@ test('a quote delivered by the company speaks to the client as «tú»', () => {
 });
 
 const headOf = (eventDate: string | null) =>
-	render(Page, { props: { data: { ...data, quote: { ...quote, eventDate } } } as never }).head;
+	render(Page, {
+		props: {
+			data: {
+				...data,
+				quote: { ...quote, eventDate, address1: 'Cra 43A #18-95', quoteTotal: 1234500 }
+			}
+		} as never
+	}).head;
 
 test('the head names the quote and the event day for the WhatsApp preview', () => {
 	const head = headOf('2026-11-05');
@@ -105,10 +118,24 @@ test('the head names the quote and the event day for the WhatsApp preview', () =
 	);
 	expect(head).toMatch(/<meta property="og:description" content="Evento el [^"]*5[^"]*"\/>/);
 	expect(head).not.toContain('Luz Marina');
+	expect(head).not.toContain('Cra 43A');
+	expect(head).not.toMatch(/1\.234\.500|1234500/);
 });
 
 test('without an event date, the description gives «Válida hasta»', () => {
 	const head = headOf(null);
 	expect(head).toMatch(/<meta property="og:description" content="Válida hasta [^"]*28[^"]*"\/>/);
 	expect(head).not.toContain('Evento el');
+});
+
+test('an expired quote offers «Pedir una nueva por WhatsApp»; any other error does not', () => {
+	state.page.error = { message: 'Esta cotización venció', renewHref: 'https://wa.me/1?text=nueva' };
+	const expired = render(ErrorPage).body;
+	expect(expired).toContain('Esta cotización venció');
+	expect(expired).toContain('Pedir una nueva por WhatsApp');
+	expect(expired).toContain('href="https://wa.me/1?text=nueva"');
+	state.page.error = { message: 'Esta cotización ya no está disponible' };
+	const unknown = render(ErrorPage).body;
+	expect(unknown).toContain('ya no está disponible');
+	expect(unknown).not.toContain('Pedir una nueva');
 });

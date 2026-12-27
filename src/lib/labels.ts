@@ -12,6 +12,7 @@ import type {
 } from './server/services/incidents';
 import type { Novedades, ProductCountStatus } from './server/services/inventory';
 import type { NumberSeries } from './server/services/numbering';
+import type { MoneyRow } from './server/services/order-money';
 import type { DeliveryMethod, OrderStatus, ReturnMethod } from './server/services/orders';
 import type { Category } from './server/services/products';
 import type { EventAction, EventEntityType } from './server/services/reports';
@@ -110,6 +111,11 @@ export const CLIENT_RETURN_METHOD_LABELS: Record<ReturnMethod, string> = {
 	COMPANY_PICKUP: 'Recogida en tu evento',
 	CLIENT_RETURN: 'Devuelve en la bodega',
 	EXTERNAL_CARRIER: 'Recogida en tu evento'
+};
+
+export const CLIENT_MONEY_ROW_LABELS: Partial<Record<MoneyRow['kind'], string>> = {
+	depositAgreed: 'Depósito de garantía acordado',
+	depositReceived: 'Depósito de garantía recibido'
 };
 
 export const TRANSPORTED_BY_LABELS: Record<TransportedBy, string> = {

@@ -44,13 +44,15 @@ type Seed = {
 	eventDate?: string;
 	depositAmount?: number;
 	whatsapp?: string;
+	observations?: string;
 };
 
 async function create({
 	status = 'CONFIRMED',
 	eventDate = '2026-10-31',
 	depositAmount = 0,
-	whatsapp
+	whatsapp,
+	observations
 }: Seed = {}): Promise<{ id: number; token: string }> {
 	const client = await fixture.contact({
 		full_name: 'Luz Marina Restrepo',
@@ -68,7 +70,8 @@ async function create({
 		delivery_attributes: { ...trip, method: 'COMPANY_DELIVERY' },
 		pickup_attributes: { ...trip, method: 'COMPANY_PICKUP' },
 		order_items: [{ product_id: TIFFANY, qty: 10, unit_price: 2500 }],
-		deposit_amount: depositAmount
+		deposit_amount: depositAmount,
+		...(undefined === observations ? {} : { observations })
 	});
 	return { id, token: String(await getPublicToken(db, id, SALES)) };
 }
@@ -315,8 +318,9 @@ test.each([
 	{ name: 'no llave', breB: { qr: QR, key: '' }, hasQr: false, hasKey: false }
 ])('Bre-B block, $name, sits under the totals in every state', async ({ breB, hasQr, hasKey }) => {
 	await updateBreB(db, breB, MANAGER);
+	expect(await updateTerms(db, { text: 'Reglas del alquiler' }, MANAGER)).toEqual({ ok: true });
 	for (const status of ['CONFIRMED', 'DELIVERED', 'COMPLETED', 'CANCELLED'] as const) {
-		const { token } = await create({ status });
+		const { token } = await create({ status, observations: 'Portón blanco' });
 		const body = withoutComments(
 			render(Page, { props: { data: await open(token) } as never }).body
 		);
@@ -327,10 +331,8 @@ test.each([
 			const breBAt = body.indexOf('alt="Bre-B"');
 			expect(breBAt).toBeGreaterThan(body.lastIndexOf('Totales'));
 			expect(breBAt).toBeGreaterThan(body.lastIndexOf('</ul>') - 1);
-			const later = ['Observaciones', 'Términos y condiciones'].filter((text) =>
-				body.includes(text)
-			);
-			expect(later.every((text) => breBAt < body.indexOf(text))).toBe(true);
+			const later = ['Observaciones', 'Portón blanco', 'Términos y condiciones'];
+			expect(later.map((text) => body.indexOf(text) > breBAt)).toEqual([true, true, true]);
 		}
 	}
 });

@@ -19,8 +19,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 44px;
-		height: 44px;
+		width: var(--whatsapp-size);
+		height: var(--whatsapp-size);
 		color: var(--success-fg);
 		background: var(--surface-card);
 		border: var(--border-w) solid var(--border-default);

@@ -10,12 +10,20 @@
 		credit?: boolean;
 		linkedReceivableId?: number | null;
 		print?: boolean;
+		labels?: Partial<Record<MoneyRow['kind'], string>>;
 	}
 
-	let { rows, credit = false, linkedReceivableId = null, print = false }: Props = $props();
+	let {
+		rows,
+		credit = false,
+		linkedReceivableId = null,
+		print = false,
+		labels = {}
+	}: Props = $props();
 </script>
 
 {#each rows as row (row.kind)}
+	{@const label = labels[row.kind] ?? row.label}
 	{@const amount = null === row.amount ? '' : formatBalance(row.amount)}
 	{#if print}
 		<div
@@ -25,7 +33,7 @@
 				'total' === row.kind && 'print-total'
 			]}
 		>
-			<span>{row.label}</span><span>{amount}</span>
+			<span>{label}</span><span>{amount}</span>
 		</div>
 	{:else}
 		<li
@@ -40,8 +48,8 @@
 							id: String(linkedReceivableId)
 						})}{volverSearch(page.url)}"
 					>
-						{row.label}
-					</a>{:else}{row.label}{/if}
+						{label}
+					</a>{:else}{label}{/if}
 			</span><span class={{ credit: credit && 'owedToClient' === row.kind }}>{amount}</span>
 		</li>
 	{/if}

@@ -1,12 +1,7 @@
 import { addDays, getInstantDate, getTodaysDate } from '#lib/datetime.ts';
 import type { QuoteState, TransportedBy } from '#lib/quotes.ts';
 import { publicTokenSchema } from '../public-token';
-import {
-	buildMoneyStatement,
-	readMoneyFigures,
-	type MoneyRow,
-	type MoneyStatement
-} from './order-money';
+import { buildMoneyStatement, readMoneyFigures, type MoneyStatement } from './order-money';
 import {
 	getOrderByToken,
 	type DeliveryMethod,
@@ -44,18 +39,6 @@ export type PublicOrder = {
 	money: MoneyStatement;
 	breB: BreB;
 };
-
-const GUARANTEE_LABELS: Partial<Record<MoneyRow['kind'], string>> = {
-	depositAgreed: 'Depósito de garantía acordado',
-	depositReceived: 'Depósito de garantía recibido'
-};
-
-function withGuaranteeLabels(money: MoneyStatement): MoneyStatement {
-	return {
-		...money,
-		rows: money.rows.map((row) => ({ ...row, label: GUARANTEE_LABELS[row.kind] ?? row.label }))
-	};
-}
 
 function toPublicOrder(
 	order: Order,
@@ -98,7 +81,7 @@ export async function getPublicOrder(db: D1Database, token: unknown): Promise<Pu
 		return null;
 	}
 	const { depositHeld } = figures;
-	const money = withGuaranteeLabels(buildMoneyStatement(figures));
+	const money = buildMoneyStatement(figures);
 	return toPublicOrder(order, { depositHeld, money, breB });
 }
 
@@ -136,9 +119,9 @@ export type PublicQuote = {
 
 export type ExpiredQuote = { missing: 'expired'; id: number; validUntil: string };
 
-type ReadQuote = NonNullable<Awaited<ReturnType<typeof getQuoteByToken>>>;
+type StoredQuote = NonNullable<Awaited<ReturnType<typeof getQuoteByToken>>>;
 
-function toPublicQuote(quote: ReadQuote, state: PublicQuote['state'], breB: BreB): PublicQuote {
+function toPublicQuote(quote: StoredQuote, state: PublicQuote['state'], breB: BreB): PublicQuote {
 	const { id, validUntil, eventDate, address1, address2, rentalDays, observations } = quote;
 	const { itemsTotal, discount, transportCost, transportedBy, quoteTotal } = quote;
 	return {
