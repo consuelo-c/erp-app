@@ -28,7 +28,9 @@ test('only a new product takes «Nota», its first nota', () => {
 	expect(renderForm(product)).not.toContain('name="note"');
 });
 
-test('«Nuevo conteo para actualizar» opens that product on Conteos; a new product has no link', () => {
-	expect(renderForm(product)).toContain('href="/inventario?producto=7"');
-	expect(renderForm(null)).not.toContain('Nuevo conteo para actualizar');
+test('«Costo de reposición» explains itself in a help callout, not a hint', () => {
+	const html = renderForm(product);
+	expect(html).toMatch(/role="dialog"[^>]*aria-label="Costo de reposición"/);
+	expect(html).not.toContain('field__hint">Lo que cuesta reponer');
+	expect(html).not.toContain('Nuevo conteo para actualizar');
 });

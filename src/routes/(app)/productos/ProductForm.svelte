@@ -1,9 +1,9 @@
 <script lang="ts">
 	import Textarea from '#lib/components/Textarea.svelte';
-	import { resolve } from '$app/paths';
 	import Chip from '#lib/components/Chip.svelte';
 	import Choice from '#lib/components/Choice.svelte';
 	import Field from '#lib/components/Field.svelte';
+	import HelpCallout from '#lib/components/HelpCallout.svelte';
 	import Input from '#lib/components/Input.svelte';
 	import FormBanner from '#lib/components/FormBanner.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -243,12 +243,7 @@
 				required
 			/>
 		</Field>
-		<Field
-			label="Cantidad total"
-			id="total_quantity"
-			hint={null === product ? undefined : countHint}
-			error={errorOf('total_quantity')}
-		>
+		<Field label="Cantidad total" id="total_quantity" error={errorOf('total_quantity')}>
 			{#if null === product}
 				<Input
 					id="total_quantity"
@@ -263,21 +258,26 @@
 				<Input id="total_quantity" value={formatInteger(product.totalQuantity)} readonly />
 			{/if}
 		</Field>
-		<Field
-			label="Costo de reposición (opcional)"
-			id="replacement_cost"
-			hint="Lo que cuesta reponer una unidad perdida o irrecuperable. Valora las «Pérdidas» del reporte de pérdidas y ganancias."
-			error={errorOf('replacement_cost')}
-		>
-			<Input
+		<div class="field-with-help">
+			<Field
+				label="Costo de reposición (opcional)"
 				id="replacement_cost"
-				name="replacement_cost"
-				inputmode="numeric"
-				value={fields.replacementCost}
-				placeholder="Ej. $95.000"
-				aria-invalid={undefined !== errorOf('replacement_cost')}
-			/>
-		</Field>
+				error={errorOf('replacement_cost')}
+			>
+				<Input
+					id="replacement_cost"
+					name="replacement_cost"
+					inputmode="numeric"
+					value={fields.replacementCost}
+					placeholder="Ej. $95.000"
+					aria-invalid={undefined !== errorOf('replacement_cost')}
+				/>
+			</Field>
+			<HelpCallout label="Costo de reposición">
+				Lo que cuesta reponer una unidad perdida o irrecuperable. Valora las «Pérdidas» del reporte
+				de pérdidas y ganancias.
+			</HelpCallout>
+		</div>
 	</div>
 	<Choice
 		legend="Estado"
@@ -303,11 +303,19 @@
 	<a href={product?.websiteUrl} target="_blank" rel="noopener">Abrir página</a>
 {/snippet}
 
-{#snippet countHint()}
-	<a href="{resolve('/(app)/inventario')}?producto={product?.id}">Nuevo conteo para actualizar</a>
-{/snippet}
-
 <style>
+	.field-with-help {
+		display: flex;
+		flex: 1;
+		gap: var(--space-3);
+		align-items: flex-end;
+		min-width: 0;
+	}
+
+	.field-with-help :global(.icon-btn) {
+		margin-bottom: 0;
+	}
+
 	.field-row {
 		display: flex;
 		flex-direction: column;
