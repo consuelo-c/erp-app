@@ -45,8 +45,11 @@ function expectHeaderAction(body: string) {
 	expect(body).not.toContain('screen__action');
 	expect(body).not.toContain('Ver cotizaciones');
 	expect(body.indexOf('Nueva cotización')).toBeLessThan(body.indexOf('<main'));
-	expect(body.match(/Un pedido se crea al convertir/g)).toHaveLength(1);
 	expect(body.indexOf(ORIGIN)).toBeLessThan(body.indexOf('<main'));
+	expect(body).not.toContain('origin');
+	expect(body).not.toMatch(/<p[^>]*>\s*Un pedido se crea/);
+	expect(body).toMatch(/aria-label="Un pedido se crea al convertir una cotización"/);
+	expect(body.indexOf('aria-label="Un pedido')).toBeLessThan(body.indexOf('Nueva cotización'));
 }
 
 test('with orders, «Nueva cotización» sits in the header and the origin line under the title', () => {
@@ -170,7 +173,7 @@ test('Saldo reads Pagado at 0, A favor when negative, CC Nº on a cuenta, else t
 	expect(cards).toMatch(/>Saldo \$\s?120\.000</);
 });
 
-test('the hint links «una cotización» to Cotizaciones', () => {
+test('the callout links «una cotización» to Cotizaciones', () => {
 	expect(listOf([order], NO_FILTERS)).toMatch(
 		/Un pedido se crea al convertir\s*<a [^>]*href="\/cotizaciones"[^>]*>una cotización<\/a\s*>\./
 	);

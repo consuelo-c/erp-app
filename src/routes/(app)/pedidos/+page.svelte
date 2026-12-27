@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import HelpCallout from '#lib/components/HelpCallout.svelte';
 	import LabelledNotesMark from '#lib/components/LabelledNotesMark.svelte';
 	import Chip from '#lib/components/Chip.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
@@ -61,14 +62,14 @@
 	{#snippet header()}
 		<ScreenHeader title="Pedidos">
 			{#snippet actions()}
+				<HelpCallout label="Un pedido se crea al convertir una cotización">
+					Un pedido se crea al convertir <a href={resolve('/(app)/cotizaciones')}>
+						una cotización
+					</a>.
+				</HelpCallout>
 				<ListAction label="Nueva cotización" href={resolve('/(app)/cotizaciones/nueva')} />
 			{/snippet}
 		</ScreenHeader>
-		<p class="meta origin">
-			Un pedido se crea al convertir <a class="origin__link" href={resolve('/(app)/cotizaciones')}>
-				una cotización
-			</a>.
-		</p>
 	{/snippet}
 
 	{#if isEmpty}
@@ -274,19 +275,6 @@
 		position: absolute;
 		inset: 0;
 		content: '';
-	}
-
-	.origin {
-		padding-inline: max(
-			var(--screen-pad-x),
-			calc((100% - var(--content-max-w)) / 2 + var(--screen-pad-x))
-		);
-		margin: calc(-1 * var(--space-4)) 0 var(--space-6);
-	}
-
-	.origin a {
-		color: inherit;
-		text-decoration: underline;
 	}
 
 	@container (width >= 1024px) {
