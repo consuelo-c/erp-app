@@ -94,3 +94,21 @@ test('a quote delivered by the company speaks to the client as «tú»', () => {
 	expect(body).toContain('Entrega y recogida en tu evento');
 	expect(body).not.toContain('su evento');
 });
+
+const headOf = (eventDate: string | null) =>
+	render(Page, { props: { data: { ...data, quote: { ...quote, eventDate } } } as never }).head;
+
+test('the head names the quote and the event day for the WhatsApp preview', () => {
+	const head = headOf('2026-11-05');
+	expect(head).toContain(
+		'<meta property="og:title" content="Tu cotización #7 · Banquetes Consuelo C"/>'
+	);
+	expect(head).toMatch(/<meta property="og:description" content="Evento el [^"]*5[^"]*"\/>/);
+	expect(head).not.toContain('Luz Marina');
+});
+
+test('without an event date, the description gives «Válida hasta»', () => {
+	const head = headOf(null);
+	expect(head).toMatch(/<meta property="og:description" content="Válida hasta [^"]*28[^"]*"\/>/);
+	expect(head).not.toContain('Evento el');
+});

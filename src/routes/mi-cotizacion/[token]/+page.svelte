@@ -11,11 +11,18 @@
 
 	const quote = $derived(data.quote);
 	const isCancelled = $derived('CANCELLED' === quote.state);
+	const previewDescription = $derived(
+		quote.eventDate
+			? `Evento el ${formatLongDay(quote.eventDate)}`
+			: `Válida hasta ${formatLongDay(quote.validUntil)}`
+	);
 	const isTransportPending = $derived(null === quote.transportCost);
 </script>
 
 <svelte:head>
 	<title>Cotización #{quote.id} · Banquetes Consuelo C</title>
+	<meta property="og:title" content="Tu cotización #{quote.id} · Banquetes Consuelo C" />
+	<meta property="og:description" content={previewDescription} />
 </svelte:head>
 
 <h1 class="quote-title">Cotización #{quote.id}</h1>

@@ -334,3 +334,15 @@ test.each([
 		}
 	}
 });
+
+test('the head names the order and the event day for the WhatsApp preview, with no name or amount', async () => {
+	const { id, token } = await create({ eventDate: '2026-10-31', depositAmount: 50000 });
+	const { head } = render(Page, { props: { data: await open(token) } as never });
+	expect(head).toContain(
+		`<meta property="og:title" content="Tu pedido #${id} · Banquetes Consuelo C"/>`
+	);
+	expect(head).toMatch(/<meta property="og:description" content="Evento el [^"]*31[^"]*"\/>/);
+	expect(head).not.toContain('Luz Marina');
+	expect(head).not.toContain('Cra 43A');
+	expect(head).not.toContain('$');
+});

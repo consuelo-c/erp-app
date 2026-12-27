@@ -19,6 +19,8 @@
 
 <svelte:head>
 	<title>Pedido #{order.id} · Banquetes Consuelo C</title>
+	<meta property="og:title" content="Tu pedido #{order.id} · Banquetes Consuelo C" />
+	<meta property="og:description" content="Evento el {formatLongDay(order.eventDate)}" />
 </svelte:head>
 
 <div class="order-head">
