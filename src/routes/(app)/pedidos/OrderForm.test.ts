@@ -527,3 +527,24 @@ test('an extension shows one helper above the table and a checkbox in each origi
 	expect(checked.join()).toContain('Silla');
 	expect(checked.join()).toContain('Mesa');
 });
+
+test('Transporte has a subhead per trip, short labels, and accessible names that name the trip', () => {
+	const external = { ...trip('08:00'), method: 'EXTERNAL_CARRIER' };
+	const body = renderSaved({ delivery: external, pickup: { ...external, time: '14:00' } });
+	const transporte = body.slice(body.indexOf('>Transporte<'));
+	expect(transporte).toMatch(/<h3[^>]*>↑ Entrega<\/h3>[\s\S]*<h3[^>]*>↓ Recogida<\/h3>/);
+	for (const id of ['delivery-method', 'return-method', 'delivery-carrier', 'pickup-carrier']) {
+		expect(transporte).toMatch(new RegExp(`<label[^>]*for="${id}"[^>]*>(Método|Transportador)</`));
+	}
+	expect(transporte).toMatch(/<select[^>]*id="delivery-method"[^>]*aria-label="Método de entrega"/);
+	expect(transporte).toMatch(/<select[^>]*id="return-method"[^>]*aria-label="Método de retorno"/);
+	expect(transporte).toMatch(
+		/<select[^>]*id="delivery-carrier"[^>]*aria-label="Transportador de la entrega"/
+	);
+	expect(transporte).toMatch(
+		/<select[^>]*id="pickup-carrier"[^>]*aria-label="Transportador del retorno"/
+	);
+	expect(transporte).toMatch(
+		/<select[^>]*id="delivery-franja"[^>]*aria-label="Franja de la entrega"/
+	);
+});
