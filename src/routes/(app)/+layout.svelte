@@ -9,6 +9,8 @@
 	import { BOTTOM_BAR_TOP } from '#lib/bottom-bar.ts';
 	import { findCurrentHref, getBarSlots, getMenu } from '#lib/navigation.ts';
 	import type { LayoutProps } from './$types';
+	import PrototypeSwitcher from '#lib/components/PrototypeSwitcher.svelte';
+	import { SEARCH_FORM_VARIANTS, searchFormPrototype } from '#lib/prototype-search-form.svelte.ts';
 
 	let { data, children }: LayoutProps = $props();
 
@@ -62,7 +64,14 @@
 		await tick();
 		bottomNav?.focusItem(MORE_LABEL);
 	}
+	searchFormPrototype.variant = page.url.searchParams.get('variant') ?? 'A';
 </script>
+
+<PrototypeSwitcher
+	variants={SEARCH_FORM_VARIANTS}
+	current={searchFormPrototype.variant}
+	onchange={(key) => (searchFormPrototype.variant = key)}
+/>
 
 <a class="skip" href="#main">Saltar al contenido</a>
 
