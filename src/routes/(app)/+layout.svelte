@@ -6,6 +6,11 @@
 	import BottomNav from '#lib/components/BottomNav.svelte';
 	import Drawer from '#lib/components/Drawer.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
+	// PROTOTYPE (#1316): four phone-menu variants behind ?variant=, never merged.
+	import PrototypeDrawerB from '#lib/components/PrototypeDrawerB.svelte';
+	import PrototypeSheetC from '#lib/components/PrototypeSheetC.svelte';
+	import PrototypeSheetD from '#lib/components/PrototypeSheetD.svelte';
+	import PrototypeSwitcher from '#lib/components/PrototypeSwitcher.svelte';
 	import { BOTTOM_BAR_TOP } from '#lib/bottom-bar.ts';
 	import { findCurrentHref, getBarSlots, getMenu } from '#lib/navigation.ts';
 	import type { LayoutProps } from './$types';
@@ -15,6 +20,16 @@
 	const MORE_LABEL = 'Más';
 
 	let isMoreOpen = $state(false);
+	const PROTO_VARIANTS = [
+		{ key: 'A', name: 'Current drawer' },
+		{ key: 'B', name: 'Drawer filled from the bottom' },
+		{ key: 'C', name: 'Bottom sheet, accordion' },
+		{ key: 'D', name: 'Bottom sheet, group tiles' }
+	];
+	let protoVariant = $state(page.url.searchParams.get('variant') ?? 'A');
+	const ProtoMenu = $derived(
+		{ A: Drawer, B: PrototypeDrawerB, C: PrototypeSheetC, D: PrototypeSheetD }[protoVariant] ?? Drawer
+	);
 	let bottomNav = $state<ReturnType<typeof BottomNav>>();
 	let bottomBar = $state<HTMLElement>();
 
@@ -76,7 +91,13 @@
 	</div>
 </div>
 
-<Drawer
+<PrototypeSwitcher
+	variants={PROTO_VARIANTS}
+	current={protoVariant}
+	onchange={(key) => (protoVariant = key)}
+/>
+
+<ProtoMenu
 	open={isDrawerOpen}
 	{menu}
 	{currentHref}
