@@ -312,8 +312,13 @@
 		flex: 1000 1 14rem;
 	}
 
-	.proto-fields > :global(.chip) {
+	.proto-fields > :global(.chip),
+	.proto-fields > :global(.field:has(.chip)) {
 		flex: none;
+	}
+
+	.proto-fields :global(.chip) {
+		min-height: var(--tap-min);
 	}
 
 	.proto-eyebrow {
