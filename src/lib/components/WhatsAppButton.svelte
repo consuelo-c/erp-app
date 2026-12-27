@@ -5,7 +5,7 @@
 </script>
 
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an outside link -->
-<a class="whatsapp" {href} target="_blank" rel="noopener" aria-label="Escríbanos por WhatsApp">
+<a class="whatsapp" {href} target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
 	<Icon name="whatsapp" />
 </a>
 

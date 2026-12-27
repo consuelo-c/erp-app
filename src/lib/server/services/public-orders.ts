@@ -1,7 +1,12 @@
 import { addDays, getInstantDate, getTodaysDate } from '#lib/datetime.ts';
 import type { QuoteState, TransportedBy } from '#lib/quotes.ts';
 import { publicTokenSchema } from '../public-token';
-import { buildMoneyStatement, readMoneyFigures, type MoneyStatement } from './order-money';
+import {
+	buildMoneyStatement,
+	readMoneyFigures,
+	type MoneyRow,
+	type MoneyStatement
+} from './order-money';
 import {
 	getOrderByToken,
 	type DeliveryMethod,
@@ -39,6 +44,18 @@ export type PublicOrder = {
 	money: MoneyStatement;
 	breB: BreB;
 };
+
+const GUARANTEE_LABELS: Partial<Record<MoneyRow['kind'], string>> = {
+	depositAgreed: 'Depósito de garantía acordado',
+	depositReceived: 'Depósito de garantía recibido'
+};
+
+function withGuaranteeLabels(money: MoneyStatement): MoneyStatement {
+	return {
+		...money,
+		rows: money.rows.map((row) => ({ ...row, label: GUARANTEE_LABELS[row.kind] ?? row.label }))
+	};
+}
 
 function toPublicOrder(
 	order: Order,
@@ -81,7 +98,8 @@ export async function getPublicOrder(db: D1Database, token: unknown): Promise<Pu
 		return null;
 	}
 	const { depositHeld } = figures;
-	return toPublicOrder(order, { depositHeld, money: buildMoneyStatement(figures), breB });
+	const money = withGuaranteeLabels(buildMoneyStatement(figures));
+	return toPublicOrder(order, { depositHeld, money, breB });
 }
 
 export async function findOrderIdByToken(db: D1Database, token: unknown): Promise<number | null> {

@@ -394,8 +394,8 @@ test('the client sees «Cobrado por novedades», kept from the deposit, apart fr
 		['Pagado', 500000],
 		['Saldo', 673600],
 		['Cobrado por novedades', 150000],
-		['Depósito acordado', 200000],
-		['Depósito recibido', 50000]
+		['Depósito de garantía acordado', 200000],
+		['Depósito de garantía recibido', 50000]
 	]);
 });
 
@@ -411,10 +411,17 @@ test("the client's page and the staff's detail read the same money statement", a
 		['Pagado', 500000],
 		['Saldo', 673600],
 		[`Cuenta de cobro Nº ${issued.ok ? issued.id : 0}`, null],
-		['Depósito acordado', 200000],
-		['Depósito recibido', 200000]
+		['Depósito de garantía acordado', 200000],
+		['Depósito de garantía recibido', 200000]
 	]);
-	expect((await getOrderDetail(db, id, SALES))?.money).toEqual(publicMoney);
+	const staffMoney = (await getOrderDetail(db, id, SALES))?.money;
+	expect(staffMoney?.rows.slice(-2).map((row) => row.label)).toEqual([
+		'Depósito acordado',
+		'Depósito recibido'
+	]);
+	expect(staffMoney?.rows.map((row) => row.amount)).toEqual(
+		publicMoney?.rows.map((row) => row.amount)
+	);
 });
 
 test('both reads return the current Bre-B settings, so a change shows on a link already sent', async () => {

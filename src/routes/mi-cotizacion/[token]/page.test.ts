@@ -88,3 +88,9 @@ test('a cancelled quote says so, keeps the terms, and has no answers nor Bre-B',
 test("a valid quote's page has no cancelled notice", () => {
 	expect(html({ qr: QR, key: '@c' })).not.toContain('fue cancelada');
 });
+
+test('a quote delivered by the company speaks to the client as «tú»', () => {
+	const body = render(Page, { props: { data } as never }).body;
+	expect(body).toContain('Entrega y recogida en tu evento');
+	expect(body).not.toContain('su evento');
+});

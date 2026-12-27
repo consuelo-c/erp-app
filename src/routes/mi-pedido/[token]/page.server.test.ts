@@ -193,21 +193,27 @@ test('«Totales» lists the statement’s rows under «Transporte», the deposit
 		'Total $25.000 (strong)',
 		'Pagado $10.000',
 		'Saldo $15.000 (strong)',
-		'Depósito acordado $50.000',
-		'Depósito recibido $20.000'
+		'Depósito de garantía acordado $50.000',
+		'Depósito de garantía recibido $20.000'
 	]);
 	expect(body).not.toContain('de $50.000');
 });
 
+test('the pickup speaks to the client as «tú»', async () => {
+	const body = await pageWith('CONFIRMED', 0);
+	expect(body).toContain('Recogida en tu evento');
+	expect(body).not.toContain('su evento');
+});
+
 test('received is net of «Devolución de depósito»', async () => {
 	const body = await pageWith('CONFIRMED', 50000, { deposits: [50000, -30000] });
-	expect(moneyRows(body)).toContain('Depósito recibido $20.000');
+	expect(moneyRows(body)).toContain('Depósito de garantía recibido $20.000');
 });
 
 test('an order with no deposit still reads both deposit rows, at $0', async () => {
 	expect(moneyRows(await pageWith('CONFIRMED', 0)).slice(-2)).toEqual([
-		'Depósito acordado $0',
-		'Depósito recibido $0'
+		'Depósito de garantía acordado $0',
+		'Depósito de garantía recibido $0'
 	]);
 });
 
@@ -220,8 +226,8 @@ test('a CANCELLED order reads «A favor del cliente», Pagado plus the deposit r
 		'Total $25.000 (strong)',
 		'Pagado $10.000',
 		'A favor del cliente $60.000 (strong)',
-		'Depósito acordado $50.000',
-		'Depósito recibido $50.000'
+		'Depósito de garantía acordado $50.000',
+		'Depósito de garantía recibido $50.000'
 	]);
 	expect(body).not.toContain('Saldo');
 });
@@ -243,8 +249,8 @@ test('a billed order reads «Cuenta de cobro Nº N», with no amount, and its ow
 		'Pagado $10.000',
 		'Saldo $15.000 (strong)',
 		`Cuenta de cobro Nº ${receivableId} `,
-		'Depósito acordado $0',
-		'Depósito recibido $0'
+		'Depósito de garantía acordado $0',
+		'Depósito de garantía recibido $0'
 	]);
 	expect(body).not.toContain('Saldo pendiente en cuenta de cobro');
 });

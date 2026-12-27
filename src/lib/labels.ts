@@ -107,9 +107,9 @@ export const CLIENT_DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {
 };
 
 export const CLIENT_RETURN_METHOD_LABELS: Record<ReturnMethod, string> = {
-	COMPANY_PICKUP: 'Recogida en su evento',
+	COMPANY_PICKUP: 'Recogida en tu evento',
 	CLIENT_RETURN: 'Devuelve en la bodega',
-	EXTERNAL_CARRIER: 'Recogida en su evento'
+	EXTERNAL_CARRIER: 'Recogida en tu evento'
 };
 
 export const TRANSPORTED_BY_LABELS: Record<TransportedBy, string> = {
@@ -118,7 +118,7 @@ export const TRANSPORTED_BY_LABELS: Record<TransportedBy, string> = {
 };
 
 export const CLIENT_TRANSPORTED_BY_LABELS: Record<TransportedBy, string> = {
-	COMPANY: 'Entrega y recogida en su evento',
+	COMPANY: 'Entrega y recogida en tu evento',
 	CLIENT: 'Recoge y devuelve en la bodega'
 };
 

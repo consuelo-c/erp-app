@@ -111,7 +111,7 @@ test('«Cotizar de nuevo» reads who transports from the delivery method: only a
 test('who transports reaches the screen through its labels, for staff and for the client', () => {
 	expect(TRANSPORTED_BY_LABELS).toEqual({ COMPANY: 'La empresa', CLIENT: 'El cliente' });
 	expect(CLIENT_TRANSPORTED_BY_LABELS).toEqual({
-		COMPANY: 'Entrega y recogida en su evento',
+		COMPANY: 'Entrega y recogida en tu evento',
 		CLIENT: 'Recoge y devuelve en la bodega'
 	});
 });
