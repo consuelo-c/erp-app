@@ -1,4 +1,9 @@
-<span class="saved">
+<script lang="ts">
+	// PROTOTYPE (#1318): no sand background in variant D
+	import { searchFormPrototype } from '#lib/prototype-search-form.svelte.ts';
+</script>
+
+<span class={['saved', 'D' === searchFormPrototype.variant && 'saved--plain']}>
 	Filtros guardados ·
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a query-only href keeps the current route -->
 	<a class="saved__clear" href="?limpiar">Limpiar</a>
@@ -16,6 +21,12 @@
 		background: var(--selected-bg);
 		border: 1px solid var(--selected-border);
 		border-radius: var(--radius-pill);
+	}
+
+	.saved--plain {
+		padding-left: 0;
+		background: none;
+		border-color: transparent;
 	}
 
 	.saved__clear {

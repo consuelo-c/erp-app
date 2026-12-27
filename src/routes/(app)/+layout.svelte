@@ -64,7 +64,7 @@
 		await tick();
 		bottomNav?.focusItem(MORE_LABEL);
 	}
-	searchFormPrototype.variant = page.url.searchParams.get('variant') ?? 'A';
+	searchFormPrototype.variant = page.url.searchParams.get('variant') ?? 'D';
 </script>
 
 <PrototypeSwitcher

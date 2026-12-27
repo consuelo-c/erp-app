@@ -3,7 +3,8 @@ export const SEARCH_FORM_VARIANTS = [
 	{ key: 'Hoy', name: 'today' },
 	{ key: 'A', name: 'the suggestion as written' },
 	{ key: 'B', name: 'action footer' },
-	{ key: 'C', name: 'framed panel' }
+	{ key: 'C', name: 'framed panel' },
+	{ key: 'D', name: 'C, unframed, clear beside the title' }
 ];
 
-export const searchFormPrototype = $state({ variant: 'A' });
+export const searchFormPrototype = $state({ variant: 'D' });

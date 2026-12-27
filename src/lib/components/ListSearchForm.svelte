@@ -201,6 +201,17 @@
 				<span class="proto-spacer"></span>
 				{@render submit()}
 			</div>
+		{:else if 'D' === variant}
+			<div class="proto-head proto-head--start">
+				<span class="proto-title">Filtros</span>
+				{#if hasFilters}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- prototype -->
+					<a class="proto-clear-link link" href="?limpiar">Limpiar filtros</a>
+				{/if}
+			</div>
+			{#if dates}{@render protoDates(dates)}{/if}
+			{@render protoFields()}
+			<div class="proto-row proto-row--end proto-row--full-phone">{@render submit()}</div>
 		{:else}
 			<div class="proto-head">
 				<span class="proto-title">Filtros</span>
@@ -392,6 +403,18 @@
 		justify-content: space-between;
 		min-height: var(--tap-min);
 		margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-3));
+	}
+
+	.proto-head--start {
+		gap: var(--space-5);
+		justify-content: flex-start;
+	}
+
+	.proto-clear-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--tap-min);
+		font-size: var(--text-label);
 	}
 
 	.proto-title {
