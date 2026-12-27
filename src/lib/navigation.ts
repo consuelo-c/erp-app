@@ -112,6 +112,11 @@ const MENU: MenuParent[] = [
 		children: [
 			{ label: 'Empresa', href: resolve('/(app)/configuracion'), policy: 'settings' },
 			{
+				label: 'Temporada de vacaciones',
+				href: resolve('/(app)/configuracion/temporada'),
+				policy: 'settings'
+			},
+			{
 				label: 'Numeración',
 				href: resolve('/(app)/configuracion/numeracion'),
 				policy: 'numbering'
@@ -134,12 +139,6 @@ const MENU: MenuParent[] = [
 			{
 				label: 'Festivos',
 				href: resolve('/(app)/configuracion/festivos'),
-				policy: 'settings',
-				subheading: PAYROLL_SUBHEADING
-			},
-			{
-				label: 'Temporada de vacaciones',
-				href: resolve('/(app)/configuracion/temporada'),
 				policy: 'settings',
 				subheading: PAYROLL_SUBHEADING
 			}

@@ -84,7 +84,13 @@
 	<Facts
 		rows={[
 			['Estado', login.isActive ? 'Activo' : 'Inactivo'],
-			['Empleado', login.employee?.fullName ?? 'Sin empleado']
+			[
+				'Empleado',
+				login.employee?.fullName ?? 'Sin empleado',
+				login.employee
+					? resolve('/(app)/personal/[id]', { id: String(login.employee.id) })
+					: undefined
+			]
 		]}
 	/>
 

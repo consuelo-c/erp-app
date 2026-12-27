@@ -35,7 +35,7 @@ test('ADMIN sees the whole tree, in its order, each parent with its icon', () =>
 		'Horas: Mi semana, Por empleado, Equipo',
 		'Personas: Personal, Nómina, Contactos',
 		'Reportes: Pérdidas y ganancias, Subalquiler, Auditoría',
-		'Configuración: Empresa, Numeración, Términos, Pagos Bre-B, Etiquetas, Editar ayuda, Logins, [Nómina] Parámetros de nómina, Festivos, Temporada de vacaciones'
+		'Configuración: Empresa, Temporada de vacaciones, Numeración, Términos, Pagos Bre-B, Etiquetas, Editar ayuda, Logins, [Nómina] Parámetros de nómina, Festivos'
 	]);
 	expect(menu.map(({ label, icon }) => `${label} ${icon}`)).toEqual([
 		'Operación truck',
@@ -73,6 +73,7 @@ test('every page sits under a parent, at the route it opens; Ayuda is not in the
 		'Subalquiler /reportes/subalquiler',
 		'Auditoría /reportes/auditoria',
 		'Empresa /configuracion',
+		'Temporada de vacaciones /configuracion/temporada',
 		'Numeración /configuracion/numeracion',
 		'Términos /configuracion/terminos',
 		'Pagos Bre-B /configuracion/bre-b',
@@ -80,14 +81,13 @@ test('every page sits under a parent, at the route it opens; Ayuda is not in the
 		'Editar ayuda /configuracion/ayuda',
 		'Logins /logins',
 		'Parámetros de nómina /configuracion/nomina',
-		'Festivos /configuracion/festivos',
-		'Temporada de vacaciones /configuracion/temporada'
+		'Festivos /configuracion/festivos'
 	]);
 });
 
 test('each role sees only what it opens; a parent or subheading with nothing to open is hidden', () => {
 	expect(outline(getMenu(['MANAGER']))).toContain(
-		'Configuración: Empresa, Términos, Pagos Bre-B, Etiquetas, Editar ayuda, [Nómina] Parámetros de nómina, Festivos, Temporada de vacaciones'
+		'Configuración: Empresa, Temporada de vacaciones, Términos, Pagos Bre-B, Etiquetas, Editar ayuda, [Nómina] Parámetros de nómina, Festivos'
 	);
 	expect(outline(getMenu(['SALES']))).toEqual([
 		'Operación: Despachos, Pedidos, Cotizaciones, Alistar',
@@ -115,7 +115,7 @@ test('each role sees only what it opens; a parent or subheading with nothing to 
 			.flatMap(({ children }) => children)
 			.filter(({ subheading }) => undefined !== subheading);
 	expect(subheadings(['SALES'])).toEqual([]);
-	expect(subheadings(['ADMIN'])).toHaveLength(3);
+	expect(subheadings(['ADMIN'])).toHaveLength(2);
 });
 
 test('every parent only opens and closes, even with a single page: none is a link', () => {

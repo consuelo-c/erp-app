@@ -1,6 +1,7 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
+import { ROLE_REFUSED } from '#lib/allows.ts';
 import type { Role } from '#lib/roles.ts';
 import { actorWith, createFixture, MANAGER } from '../db/fixture';
 import { CHECK_FIELDS } from '../../check-fields';
@@ -82,7 +83,9 @@ test('without a picked contact, the contact and the employee in one batch, each 
 		salaryBankAccount: null,
 		employment: [{ start: '2024-07-15', end: null }],
 		isEmployed: true,
-		notes: []
+		notes: [],
+		login: null,
+		allows: { openLogin: ROLE_REFUSED, deactivateLogin: ROLE_REFUSED }
 	});
 	expect(contact).toEqual({ id: contactId, full_name: 'Carlos Vélez', document_id: '71384902' });
 	expect(events()).toMatchObject([

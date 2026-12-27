@@ -4,11 +4,12 @@ import { requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, type Row } from '../audit';
 import { hashPassword } from '../password';
 import { invalid, messageRefusal, type SaveResult } from '../result';
-import { listEmployees } from './employees';
+import { findDeactivateProblem, NOT_FOUND } from '../login-rules';
+import { findLogin, listEmployees } from './employees';
 
 type Environment = { db: D1Database; pepper: string };
 
-const NOT_FOUND = 'Ese login no existe';
+const NO_LOGIN = 'Este empleado no tiene login';
 
 export type Login = {
 	id: number;
@@ -299,19 +300,6 @@ export async function reassignLogin(
 	});
 }
 
-function findDeactivateProblem(login: Login | null, actor: Actor): string | null {
-	if (null === login) {
-		return NOT_FOUND;
-	}
-	if (login.username === actor.username) {
-		return 'No puedes desactivar tu propio login';
-	}
-	if (!login.isActive) {
-		return 'Este login ya está inactivo';
-	}
-	return null;
-}
-
 export async function deactivateLogin(
 	db: D1Database,
 	input: unknown,
@@ -332,6 +320,19 @@ export async function deactivateLogin(
 		current: { active: 1 },
 		changes: { active: 0 }
 	});
+}
+
+export async function deactivateEmployeeLogin(
+	db: D1Database,
+	employeeId: number,
+	actor: Actor | null
+): Promise<SaveResult<{ id: number }>> {
+	requireRole(actor, POLICIES.logins);
+	const login = await findLogin(db, employeeId);
+	if (null === login) {
+		return messageRefusal(NO_LOGIN);
+	}
+	return deactivateLogin(db, { id: login.id }, actor);
 }
 
 export async function reactivateLogin(

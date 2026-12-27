@@ -11,6 +11,7 @@ import {
 	rehire,
 	updateEmployee
 } from '#lib/server/services/employees.ts';
+import { deactivateEmployeeLogin } from '#lib/server/services/logins.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -50,6 +51,11 @@ export const actions: Actions = {
 	rehire: (event) => {
 		requireRole(event.locals.user, POLICIES.employees);
 		return submit(event, rehire, 'rehire');
+	},
+	deactivateLogin: async ({ locals, params }) => {
+		requireRole(locals.user, POLICIES.logins);
+		const result = await deactivateEmployeeLogin(getDb(), Number(params.id), locals.user);
+		return result.ok ? null : fail(400, { message: result.message, from: 'login' });
 	},
 	agregarNota: async (event) => {
 		requireRole(event.locals.user, POLICIES.employees);

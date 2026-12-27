@@ -16,7 +16,12 @@ const employee = {
 	salaryBankAccount: null,
 	isEmployed: true,
 	employment: [{ start: '2026-01-05', end: null }],
-	notes: []
+	notes: [],
+	login: null,
+	allows: {
+		openLogin: 'No tienes permiso para esta acción',
+		deactivateLogin: 'No tienes permiso para esta acción'
+	}
 };
 
 function controlOf(body: string, id: string): string {

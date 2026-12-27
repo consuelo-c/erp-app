@@ -8,6 +8,7 @@ import {
 	type SettingKey,
 	type SettingModule
 } from '#lib/settings.ts';
+import type { Holiday } from '#lib/holidays.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
@@ -151,7 +152,7 @@ function readClockTime(key: SystemSettingKey, form: Record<string, string>): Par
 		: { message: result.error.issues[0].message };
 }
 
-export type Holiday = z.output<typeof holidaysSchema>[number];
+export type { Holiday };
 
 export type HolidaysEditor = {
 	holidays: Holiday[];

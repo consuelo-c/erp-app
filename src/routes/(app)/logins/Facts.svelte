@@ -1,12 +1,15 @@
 <script lang="ts">
-	let { rows }: { rows: [label: string, value: string][] } = $props();
+	let { rows }: { rows: [label: string, value: string, href?: string][] } = $props();
 </script>
 
 <dl class="facts">
-	{#each rows as [label, value] (label)}
+	{#each rows as [label, value, href] (label)}
 		<div class="facts__row">
 			<dt>{label}</dt>
-			<dd>{value}</dd>
+			<dd>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller passes an href built with resolve() -->
+				{#if href}<a {href}>{value}</a>{:else}{value}{/if}
+			</dd>
 		</div>
 	{/each}
 </dl>

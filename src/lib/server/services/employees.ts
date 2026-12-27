@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { POLICIES } from '#lib/roles.ts';
-import { requireRole, type Actor } from '../actor';
+import { refusedFor, requireRole, type Actor } from '../actor';
+import { findDeactivateProblem } from '../login-rules';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 import { containing, type Clause } from '../query';
@@ -154,7 +155,23 @@ export async function listEmployees(
 		);
 }
 
-export type EmployeeDetail = Employee & { notes: Note[] };
+export type EmployeeLogin = { id: number; username: string; isActive: boolean };
+
+export type EmployeeDetail = Employee & {
+	notes: Note[];
+	login: EmployeeLogin | null;
+	allows: { openLogin: string | null; deactivateLogin: string | null };
+};
+
+const NO_LOGIN = 'Este empleado no tiene login';
+
+export async function findLogin(db: D1Database, employeeId: number): Promise<EmployeeLogin | null> {
+	const row = await db
+		.prepare('select id, username, active from users where employee_id = ?')
+		.bind(employeeId)
+		.first<{ id: number; username: string; active: number }>();
+	return null === row ? null : { id: row.id, username: row.username, isActive: 1 === row.active };
+}
 
 export async function getEmployee(
 	db: D1Database,
@@ -162,11 +179,26 @@ export async function getEmployee(
 	actor: Actor | null
 ): Promise<EmployeeDetail | null> {
 	requireRole(actor, POLICIES.employees);
-	const [row, notes] = await Promise.all([
+	const [row, notes, login] = await Promise.all([
 		findRow(db, id),
-		readNotes(db, { subject: 'EMPLOYEE', id }, actor)
+		readNotes(db, { subject: 'EMPLOYEE', id }, actor),
+		findLogin(db, id)
 	]);
-	return null === row ? null : { ...toEmployee(row), notes };
+	return null === row
+		? null
+		: {
+				...toEmployee(row),
+				notes,
+				login,
+				allows: {
+					openLogin: refusedFor(actor, POLICIES.logins, null === login ? NO_LOGIN : null),
+					deactivateLogin: refusedFor(
+						actor,
+						POLICIES.logins,
+						null === login ? NO_LOGIN : findDeactivateProblem(login, actor)
+					)
+				}
+			};
 }
 
 type CandidateRow = {
