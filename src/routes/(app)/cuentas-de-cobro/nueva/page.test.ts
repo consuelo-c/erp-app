@@ -166,6 +166,15 @@ test('bare /nueva asks which pedido, with the meta line and no error banner', as
 	);
 });
 
+test('the picker searches through the shared search form: text only, «Buscar» last', async () => {
+	const body = await picker('?texto=ana');
+	expect(body).toContain('class="search-form svelte-');
+	expect(body).toContain('Filtros');
+	expect(body).toMatch(/name="texto"[^>]*value="ana"|value="ana"[^>]*name="texto"/);
+	expect(body).not.toContain('name="desde"');
+	expect(body).toMatch(/search-form__submit[^>]*>\s*Buscar\s*<\/button>/);
+});
+
 test('a row names the pedido and client, its event, total and Saldo, and opens the form', async () => {
 	const orderId = await orderOf(1976640, { event_date: '2026-12-26' });
 	const body = await picker();

@@ -6,6 +6,7 @@ paths:
 
 # UI rules
 
+- Screens use the Design System's components in `src/lib/components/` (search forms, rows, badges, buttons): extend one before writing a new one, and never restyle a copy in a page.
 - No raw enum value reaches the screen: every one goes through `src/lib/labels.ts`.
 - Forms show a refusal only through `form-errors.svelte.ts`: `createFormErrors(() => form)`, `FormBanner` first in a `novalidate` form, and `withBannerScroll` wrapping `use:enhance`.
 - Components keep the Design System's BEM class names; layout uses the wrappers in `app.css` (`.form-stack`, `.chip-row`, `.detail-list`, `.screen__action`).
