@@ -38,7 +38,9 @@
 		</h2>
 		<div class="breb__row">
 			<p class="breb__key">Llave: {llave}</p>
-			<Button variant="secondary" size="sm" inline type="button" data-copy={llave}>Copiar</Button>
+			<span class="breb__copy">
+				<Button variant="secondary" size="sm" inline type="button" data-copy={llave}>Copiar</Button>
+			</span>
 		</div>
 		{#if qr}
 			<img class="breb__qr" src={qr} alt="Código QR de Bre-B" />
@@ -73,6 +75,12 @@
 
 		@container (width >= 1024px) {
 			max-width: 360px;
+		}
+	}
+
+	@media print {
+		.breb__copy {
+			display: none;
 		}
 	}
 

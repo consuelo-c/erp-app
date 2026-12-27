@@ -153,6 +153,12 @@
 		margin-top: var(--space-11);
 	}
 
+	@media print {
+		.answers {
+			display: none;
+		}
+	}
+
 	.terms-title {
 		margin-top: var(--space-11);
 	}

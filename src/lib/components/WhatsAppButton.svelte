@@ -31,6 +31,12 @@
 		color: var(--success-fg);
 	}
 
+	@media print {
+		.whatsapp {
+			display: none;
+		}
+	}
+
 	@container (width >= 1024px) {
 		.whatsapp {
 			right: var(--space-14);
