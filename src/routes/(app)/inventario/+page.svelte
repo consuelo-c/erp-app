@@ -147,6 +147,7 @@
 			<p class="load-failed" role="alert">No se pudo abrir el conteo. Intenta de nuevo.</p>
 		{/if}
 		<ListSearchForm
+			clearHref="{resolve('/(app)/inventario')}?limpiar"
 			text={{
 				label: 'Nombre o variante',
 				placeholder: 'Ej. Silla Tiffany',

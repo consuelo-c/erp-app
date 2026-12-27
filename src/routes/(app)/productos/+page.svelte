@@ -65,6 +65,7 @@
 		</div>
 	{:else}
 		<ListSearchForm
+			clearHref="{resolve('/(app)/productos')}?limpiar"
 			text={{
 				label: 'Nombre o variante',
 				placeholder: 'Ej. Silla Tiffany',

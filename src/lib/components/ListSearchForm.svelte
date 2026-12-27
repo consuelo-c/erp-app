@@ -26,7 +26,7 @@
 		fields?: Snippet;
 		kept?: Record<string, string | undefined>;
 		allDatesLabel?: string;
-		isCompact?: boolean;
+		clearHref?: string;
 	}
 
 	let {
@@ -35,7 +35,7 @@
 		fields,
 		kept = {},
 		allDatesLabel = 'Todas las fechas',
-		isCompact = false
+		clearHref
 	}: Props = $props();
 
 	const keptParameters = $derived(
@@ -67,7 +67,13 @@
 
 	let form: HTMLFormElement | undefined = $state();
 
-	const hasLastRow = $derived(undefined !== text || undefined !== fields);
+	// Only the form's own fields count: sorting (the kept parameters), the page and the restore marker don't.
+	const hasFilters = $derived(
+		[...page.url.searchParams].some(
+			([name, value]) => '' !== value && !['pagina', 'restaurado'].includes(name) && !(name in kept)
+		)
+	);
+	const hasFieldsRow = $derived(undefined !== text || undefined !== fields);
 
 	let appliedSearch = '';
 	let isSearchChanged = $state(false);
@@ -91,42 +97,11 @@
 	});
 </script>
 
-{#snippet submit()}
-	<button
-		class={['search-form__submit', isSearchChanged && 'search-form__submit--changed']}
-		type="submit"
-	>
-		Buscar
-	</button>
-{/snippet}
-
 {#snippet allDates()}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a query-only href keeps the current route -->
 	<a class="search-form__all-dates link" href={allDatesHref} onclick={showAllDates}>
 		{allDatesLabel}
 	</a>
-{/snippet}
-
-{#snippet dateFields(range: DateRange)}
-	<Field label={range.fromLabel ?? 'Desde'} id="search-desde">
-		<Input id="search-desde" name="desde" type="date" value={range.from ?? ''} />
-	</Field>
-	<Field label={range.toLabel ?? 'Hasta'} id="search-hasta">
-		<Input id="search-hasta" name="hasta" type="date" value={range.to ?? ''} />
-	</Field>
-	{#if canShowAllDates}{@render allDates()}{/if}
-{/snippet}
-
-{#snippet textField(textInput: TextField)}
-	<Field label={textInput.label} id="search-texto">
-		<SearchInput
-			id="search-texto"
-			name="texto"
-			placeholder={textInput.placeholder}
-			value={textInput.value ?? ''}
-			onclear={() => form?.requestSubmit()}
-		/>
-	</Field>
 {/snippet}
 
 <form
@@ -140,35 +115,51 @@
 	{#each keptParameters as [name, value] (name)}
 		<input type="hidden" {name} {value} />
 	{/each}
-	{#if isCompact && dates && text}
-		<div class="search-form__row search-form__row--compact">
-			{@render textField(text)}
-			{@render dateFields(dates)}
-			{#if !fields}{@render submit()}{/if}
-		</div>
-		{#if fields}
-			<div class="search-form__row search-form__row--chips">
-				{@render fields()}
-				{@render submit()}
-			</div>
+	<div class="search-form__head">
+		<span class="search-form__title">Filtros</span>
+		{#if clearHref && hasFilters}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the screen resolves its own target -->
+			<a class="search-form__clear link" href={clearHref}>Limpiar filtros</a>
 		{/if}
-	{:else}
-		{#if dates}
-			<div class="search-form__row search-form__row--dates">
-				{@render dateFields(dates)}
-				{#if !hasLastRow}{@render submit()}{/if}
-			</div>
-		{/if}
-		{#if hasLastRow || !dates}
-			<div
-				class={['search-form__row', 'search-form__row--fields', text && 'search-form__row--text']}
+	</div>
+	{#if dates}
+		<div class="search-form__row search-form__row--dates">
+			<Field label={dates.fromLabel ?? 'Desde'} id="search-desde">
+				<Input id="search-desde" name="desde" type="date" value={dates.from ?? ''} />
+			</Field>
+			<Field
+				label={dates.toLabel ?? 'Hasta'}
+				id="search-hasta"
+				aside={canShowAllDates ? allDates : undefined}
 			>
-				{#if text}{@render textField(text)}{/if}
-				{@render fields?.()}
-				{@render submit()}
-			</div>
-		{/if}
+				<Input id="search-hasta" name="hasta" type="date" value={dates.to ?? ''} />
+			</Field>
+		</div>
 	{/if}
+	{#if hasFieldsRow}
+		<div class="search-form__row search-form__row--fields">
+			{#if text}
+				<Field label={text.label} id="search-texto">
+					<SearchInput
+						id="search-texto"
+						name="texto"
+						placeholder={text.placeholder}
+						value={text.value ?? ''}
+						onclear={() => form?.requestSubmit()}
+					/>
+				</Field>
+			{/if}
+			{@render fields?.()}
+		</div>
+	{/if}
+	<div class="search-form__actions">
+		<button
+			class={['search-form__submit', isSearchChanged && 'search-form__submit--changed']}
+			type="submit"
+		>
+			Buscar
+		</button>
+	</div>
 </form>
 
 <style>
@@ -179,65 +170,77 @@
 		margin-bottom: var(--space-7);
 	}
 
-	.search-form > .search-form__row {
+	.search-form__head {
 		display: flex;
+		gap: var(--space-5);
+		align-items: center;
+		min-height: var(--tap-min);
+		margin-block: calc(-1 * var(--space-3));
+	}
+
+	.search-form__title {
+		font: var(--type-form-label);
+		color: var(--brand-ink);
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+	}
+
+	.search-form__clear {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--tap-min);
+		font-size: var(--text-label);
+	}
+
+	.search-form__all-dates {
+		font-size: var(--text-label);
+		line-height: 1;
+		white-space: nowrap;
+	}
+
+	.search-form > .search-form__row--dates {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--control-gap);
-		align-items: flex-end;
 	}
 
 	.search-form > .search-form__row--fields {
+		display: flex;
 		flex-wrap: wrap;
-		row-gap: var(--field-gap);
+		gap: var(--field-gap) var(--control-gap);
+		align-items: flex-end;
 	}
 
-	.search-form > .search-form__row > :global(*) {
+	.search-form > .search-form__row--fields > :global(*) {
 		flex: 1 1 12rem;
 		min-width: 0;
 	}
 
-	.search-form > .search-form__row--dates > :global(*) {
-		flex-basis: 0;
-	}
-
-	.search-form > .search-form__row--text > :global(*) {
-		flex: 1 1 auto;
-	}
-
-	.search-form > .search-form__row--text > :global(:first-child) {
-		flex: 1000 1 12rem;
-	}
-
-	.search-form > .search-form__row--compact {
-		flex-wrap: wrap;
-		row-gap: var(--field-gap);
-	}
-
-	.search-form > .search-form__row--chips {
-		justify-content: space-between;
-	}
-
-	.search-form > .search-form__row--chips > :global(*) {
-		flex: none;
-	}
-
-	.search-form > .search-form__row--compact > :global(*) {
-		flex: 1 1 11rem;
-	}
-
-	.search-form > .search-form__row--compact > :global(:first-child) {
+	.search-form > .search-form__row--fields > :global(:first-child) {
 		flex: 1000 1 14rem;
 	}
 
-	.search-form > .search-form__row > .search-form__all-dates {
-		display: inline-flex;
+	.search-form > .search-form__row--fields > :global(.chip),
+	.search-form > .search-form__row--fields > :global(.field:has(.chip)) {
 		flex: none;
-		align-items: center;
-		min-height: var(--tap-min);
-		font-size: var(--text-label);
-		white-space: nowrap;
 	}
 
-	.search-form > .search-form__row > .search-form__submit {
+	.search-form > .search-form__row--fields :global(.chip) {
+		min-height: var(--tap-min);
+	}
+
+	.search-form > .search-form__actions {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	@media (width <= 639px) {
+		.search-form > .search-form__actions > .search-form__submit {
+			flex: 1;
+		}
+	}
+
+	.search-form > .search-form__actions > .search-form__submit {
 		box-sizing: border-box;
 		display: inline-flex;
 		flex: none;
@@ -254,32 +257,32 @@
 		border-radius: var(--radius-input);
 	}
 
-	.search-form > .search-form__row > .search-form__submit:hover {
+	.search-form > .search-form__actions > .search-form__submit:hover {
 		background: var(--control-hover-bg);
 	}
 
-	.search-form > .search-form__row > .search-form__submit:active {
+	.search-form > .search-form__actions > .search-form__submit:active {
 		background: var(--control-pressed-bg);
 	}
 
-	.search-form > .search-form__row > .search-form__submit--changed {
+	.search-form > .search-form__actions > .search-form__submit--changed {
 		color: var(--action-primary-fg);
 		outline: var(--border-w-strong) solid var(--success-fg);
 		background: var(--action-primary-bg);
 		border-color: var(--action-primary-bg);
 	}
 
-	.search-form > .search-form__row > .search-form__submit--changed:hover {
+	.search-form > .search-form__actions > .search-form__submit--changed:hover {
 		background: var(--action-primary-bg-hover);
 		border-color: var(--action-primary-bg-hover);
 	}
 
-	.search-form > .search-form__row > .search-form__submit--changed:active {
+	.search-form > .search-form__actions > .search-form__submit--changed:active {
 		background: var(--action-primary-bg-pressed);
 		border-color: var(--action-primary-bg-pressed);
 	}
 
-	.search-form > .search-form__row > .search-form__submit:focus-visible {
+	.search-form > .search-form__actions > .search-form__submit:focus-visible {
 		outline: none;
 		box-shadow: var(--focus-ring);
 	}

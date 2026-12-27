@@ -27,7 +27,7 @@ test('the shared GET form, always visible, with the dates and no state filter', 
 	const body = listOf([quote], { ...THIS_WEEK, text: 'luz' });
 	expect(body).toMatch(/<form[^>]*method="GET"/);
 	expect(searchFormLayout(body)).toEqual({
-		rows: [['Nombre, teléfono, usuario (WA) o número', 'Desde', 'Hasta']],
+		rows: [['Desde', 'Hasta'], ['Nombre, teléfono, usuario (WA) o número']],
 		endsWithSubmit: true
 	});
 	expect(body).toMatch(/name="texto"[^>]*value="luz"/);

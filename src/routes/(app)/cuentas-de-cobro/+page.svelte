@@ -108,6 +108,7 @@
 		</div>
 	{:else}
 		<ListSearchForm
+			clearHref="{resolve('/(app)/cuentas-de-cobro')}?limpiar"
 			dates={{ from: filters.from, to: filters.to }}
 			kept={getSortParameters(filters)}
 			text={{

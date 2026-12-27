@@ -162,7 +162,7 @@
 		<ScreenHeader title="Auditoría" />
 	{/snippet}
 
-	<ListSearchForm dates={{ from: filters.from, to: filters.to }} {fields} />
+	<ListSearchForm {clearHref} dates={{ from: filters.from, to: filters.to }} {fields} />
 
 	{#if 0 === data.events.length}
 		<div class="none">

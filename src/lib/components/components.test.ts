@@ -1,6 +1,7 @@
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { page } from '$app/state';
 import BottomNav from './BottomNav.svelte';
 import AccordionMenu from './AccordionMenu.svelte';
 import ActionMenu from './ActionMenu.svelte';
@@ -249,6 +250,14 @@ test('ListSearchForm renders a submit button with the visible text «Buscar»', 
 	expect(body).toMatch(/<button[^>]*type="submit"[^>]*>\s*Buscar\s*<\/button>/);
 });
 
+const DEFAULT_URL = 'http://localhost/pedidos?texto=luz&desde=2026-10-01&orden=id&pagina=2';
+
+function atUrl(url: string): void {
+	Object.assign(page, { url: new URL(url) });
+}
+
+beforeEach(() => atUrl(DEFAULT_URL));
+
 function searchFormOf(props: Record<string, unknown>): string[] {
 	const body = withoutComments(render(ListSearchForm, { props }).body);
 	return body.split(/<div class="search-form__row[^"]*">/).slice(1);
@@ -257,20 +266,23 @@ function searchFormOf(props: Record<string, unknown>): string[] {
 const RANGE = { from: '2026-10-01', to: '2026-10-31' };
 const SUBMIT = /<button[^>]*type="submit"[^>]*>[\s\S]*?Buscar<\/button>\s*<\/div>\s*<\/form>/;
 
-test('ListSearchForm puts the dates first on their own row, then the text and extra fields, «Buscar» last', () => {
+test('ListSearchForm renders «Filtros» first, then the dates, the text and extra fields, «Buscar» last', () => {
 	const select = text('<div class="field"><select name="concepto"></select></div>');
-	const [dates, last, ...rest] = searchFormOf({
-		dates: RANGE,
-		text: { label: 'Nombre', placeholder: 'Ej. Éxito', value: 'luz' },
-		fields: select
-	});
-	expect(rest).toEqual([]);
-	expect(dates).toMatch(
-		/name="desde"[^>]*value="2026-10-01"[\s\S]*name="hasta"[^>]*value="2026-10-31"/
+	const body = withoutComments(
+		render(ListSearchForm, {
+			props: {
+				dates: RANGE,
+				text: { label: 'Nombre', placeholder: 'Ej. Éxito', value: 'luz' },
+				fields: select,
+				clearHref: '?limpiar'
+			}
+		}).body
 	);
-	expect(dates).not.toContain('type="submit"');
-	expect(last).toMatch(/name="texto"[^>]*value="luz"[\s\S]*name="concepto"[\s\S]*type="submit"/);
-	expect(last).toMatch(SUBMIT);
+	expect(body).toMatch(
+		/<form[^>]*>\s*<div class="search-form__head[^"]*">\s*<span[^>]*>Filtros<\/span>[\s\S]*name="desde"[^>]*value="2026-10-01"[\s\S]*name="hasta"[^>]*value="2026-10-31"[\s\S]*name="texto"[^>]*value="luz"[\s\S]*name="concepto"[\s\S]*type="submit"/
+	);
+	expect(body).toMatch(SUBMIT);
+	expect(body).not.toContain('search-form__row--compact');
 });
 
 test('ListSearchForm labels every field above it, the dates with their own labels when given', () => {
@@ -290,20 +302,64 @@ test('ListSearchForm labels every field above it, the dates with their own label
 	expect(searchFormOf({ dates: RANGE })[0]).toMatch(/>Desde<\/label>[\s\S]*>Hasta<\/label>/);
 });
 
-test('with a date set, «Todas las fechas» sits on the input row after Hasta, emptying both dates and keeping the rest', () => {
+test('«Limpiar filtros» sits on the header line, after «Filtros», linking to the given target', () => {
+	const body = withoutComments(
+		render(ListSearchForm, {
+			props: { text: { label: 'Nombre' }, clearHref: '/reportes/subalquiler' }
+		}).body
+	);
+	expect(body).toMatch(
+		/<div class="search-form__head[^"]*">\s*<span[^>]*>Filtros<\/span>\s*<a [^>]*href="\/reportes\/subalquiler"[^>]*>Limpiar filtros<\/a>/
+	);
+});
+
+test('«Limpiar filtros» shows only when the URL carries a value for a field of the form', () => {
+	const props = {
+		text: { label: 'Nombre' },
+		kept: { orden: 'id', dir: 'desc' },
+		clearHref: '?limpiar'
+	};
+	const clearOf = (url: string): boolean => {
+		atUrl(url);
+		return render(ListSearchForm, { props }).body.includes('Limpiar filtros');
+	};
+	expect(clearOf('http://localhost/pedidos?texto=luz')).toBe(true);
+	expect(clearOf('http://localhost/pedidos?categoria=CHAIRS_TABLES')).toBe(true);
+	expect(clearOf('http://localhost/pedidos?orden=id&dir=desc')).toBe(false);
+	expect(clearOf('http://localhost/pedidos?pagina=2&restaurado')).toBe(false);
+	expect(clearOf('http://localhost/pedidos?texto=')).toBe(false);
+	expect(clearOf('http://localhost/pedidos')).toBe(false);
+});
+
+test('without a clear target the form shows no «Limpiar filtros»', () => {
+	expect(render(ListSearchForm, { props: { dates: RANGE } }).body).not.toContain('Limpiar filtros');
+});
+
+test('with a date set, the clear-dates link is the eyebrow on Hasta, emptying both dates and keeping the rest', () => {
 	const [dates] = searchFormOf({ dates: { from: '2026-10-01', to: undefined } });
 	expect(dates).toMatch(
-		/<input[^>]*id="search-hasta"[^>]*>[\s\S]*?<a class="search-form__all-dates[^"]*" href="\?texto=luz&amp;orden=id&amp;desde=&amp;hasta="[^>]*>Todas las fechas<\/a>/
+		/<div class="field__head[^"]*">\s*<label[^>]*for="search-hasta"[^>]*>Hasta<\/label>\s*<a class="search-form__all-dates[^"]*" href="\?texto=luz&amp;orden=id&amp;desde=&amp;hasta="[^>]*>Todas las fechas<\/a>/
 	);
+	expect(dates).not.toMatch(/field__head">\s*<label[^>]*for="search-desde"/);
 	expect(dates.match(/Todas las fechas/g)).toHaveLength(1);
 });
 
-test('a required range, which its screen defaults, never offers «Todas las fechas»', () => {
-	const [dates] = searchFormOf({ dates: { ...RANGE, isRequired: true } });
+test("the eyebrow keeps each screen's wording", () => {
+	const [dates] = searchFormOf({
+		dates: { from: '2026-10-01', to: undefined },
+		allDatesLabel: 'Ver todas'
+	});
+	expect(dates).toMatch(/>Ver todas<\/a>/);
 	expect(dates).not.toContain('Todas las fechas');
 });
 
-test('with no date set, «Todas las fechas» is not rendered', () => {
+test('a required range, which its screen defaults, has no eyebrow', () => {
+	const [dates] = searchFormOf({ dates: { ...RANGE, isRequired: true } });
+	expect(dates).not.toContain('Todas las fechas');
+	expect(dates).not.toContain('field__head');
+});
+
+test('with no date set, there is no eyebrow', () => {
 	const [dates] = searchFormOf({ dates: { from: undefined, to: undefined } });
 	expect(dates).not.toContain('Todas las fechas');
 	expect(dates).not.toContain('field__head');
@@ -317,7 +373,7 @@ test('ListSearchForm carries the kept params as hidden inputs, skipping the unse
 	expect(body).not.toContain('name="dir"');
 });
 
-test('ListSearchForm with only dates or only a text field ends that one row with «Buscar»', () => {
+test('ListSearchForm with only dates or only a text field still ends with «Buscar»', () => {
 	const onlyDates = searchFormOf({ dates: RANGE });
 	const onlyText = searchFormOf({ text: { label: 'Nombre' } });
 	expect(onlyDates).toHaveLength(1);
@@ -335,16 +391,8 @@ test("ListSearchForm's text field is the clearable search input", () => {
 	expect(last).toMatch(/<button[^>]*type="button"[^>]*aria-label="Limpiar"/);
 });
 
-test('ListSearchForm marks the row with the text field so that field grows, and renders «Buscar» unhighlighted', () => {
-	const body = withoutComments(
-		render(ListSearchForm, { props: { dates: RANGE, text: { label: 'Nombre' } } }).body
-	);
-	expect(body).toMatch(
-		/<div class="search-form__row search-form__row--fields search-form__row--text[ "]/
-	);
-	expect(
-		searchFormOf({ dates: RANGE, fields: text('<select name="concepto"></select>') }).join('')
-	).not.toContain('search-form__row--text');
+test('ListSearchForm renders «Buscar» unhighlighted until the form changes', () => {
+	const body = render(ListSearchForm, { props: { dates: RANGE, text: { label: 'Nombre' } } }).body;
 	expect(body).not.toContain('search-form__submit--changed');
 });
 

@@ -142,8 +142,8 @@ test('the concept is remembered with the other filters and shown selected on reo
 	expect(html).not.toContain('href="/caja/1"');
 });
 
-test('the search is always there, sent with its «Buscar» icon, with no «Limpiar filtros»', async () => {
-	const html = await bookOf();
+test('the search is always there, with «Limpiar filtros» only once the URL carries a filter', async () => {
+	const html = await bookOf('');
 	expect(html).toMatch(/<form class="search-form[^"]*" method="GET"/);
 	expect(searchFormLayout(html)).toEqual({
 		rows: [
@@ -154,6 +154,7 @@ test('the search is always there, sent with its «Buscar» icon, with no «Limpi
 	});
 	expect(html).not.toContain('Limpiar');
 	expect(html).not.toContain('búsqueda (');
+	expect(await bookOf('?texto=sillas')).toMatch(/href="\/caja\?limpiar"[^>]*>Limpiar filtros</);
 });
 
 test('each row opens its movement; no detail panel, no note actions', async () => {

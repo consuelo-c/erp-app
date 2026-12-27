@@ -70,11 +70,11 @@ test('no «Nuevo pedido»', () => {
 	expect(listOf([order], NO_FILTERS)).not.toContain('Nuevo pedido');
 });
 
-test('one GET form, always visible: text and dates in one row, «Solo con novedad» and «Buscar» below', () => {
+test('one GET form, always visible: the dates, then the text and «Solo con novedad», «Buscar» last', () => {
 	const body = listOf([order], { ...THIS_WEEK, text: 'luz', hasIncident: true });
 	expect(body).toMatch(/<form[^>]*method="GET"/);
 	expect(searchFormLayout(body)).toEqual({
-		rows: [['Nombre, teléfono, usuario (WA) o número', 'Desde', 'Hasta'], []],
+		rows: [['Desde', 'Hasta'], ['Nombre, teléfono, usuario (WA) o número']],
 		endsWithSubmit: true
 	});
 	expect(body).toMatch(/name="texto"[^>]*value="luz"/);

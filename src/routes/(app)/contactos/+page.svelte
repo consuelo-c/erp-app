@@ -66,6 +66,7 @@
 		</div>
 	{:else}
 		<ListSearchForm
+			clearHref="{resolve('/(app)/contactos')}?limpiar"
 			text={{
 				label: 'Nombre, teléfono, usuario (WA) o NIT',
 				placeholder: 'Ej. Restrepo, 310 442 o 900 123',

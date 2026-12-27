@@ -102,7 +102,11 @@
 		<ScreenHeader title="Entregas de efectivo" backHref={backHref || undefined} />
 	{/snippet}
 
-	<ListSearchForm dates={{ from: filters.from, to: filters.to, isRequired: true }} {fields} />
+	<ListSearchForm
+		clearHref="{resolve('/(app)/entregas-de-efectivo')}?limpiar"
+		dates={{ from: filters.from, to: filters.to, isRequired: true }}
+		{fields}
+	/>
 	<ListCount isRestored={data.hasRestoredFilters}>{countLabel}</ListCount>
 
 	{#if 0 === data.handovers.length}

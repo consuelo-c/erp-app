@@ -26,7 +26,10 @@
 		<ScreenHeader title="Subalquiler" />
 	{/snippet}
 
-	<ListSearchForm dates={{ from: report.from, to: report.to, isRequired: true }} />
+	<ListSearchForm
+		clearHref={resolve('/(app)/reportes/subalquiler')}
+		dates={{ from: report.from, to: report.to, isRequired: true }}
+	/>
 
 	<p class="meta intro">
 		Solo cuentan los pedidos que apartan productos, de Confirmado a En ruta de recogida. Las

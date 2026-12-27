@@ -78,9 +78,9 @@
 		</div>
 	{:else}
 		<ListSearchForm
+			clearHref="{resolve('/(app)/pedidos')}?limpiar"
 			dates={{ from: filters.from, to: filters.to }}
 			kept={getSortParameters(filters)}
-			isCompact
 			allDatesLabel="Ver todos"
 			text={{
 				label: 'Nombre, teléfono, usuario (WA) o número',

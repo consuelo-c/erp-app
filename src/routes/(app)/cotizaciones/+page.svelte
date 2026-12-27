@@ -65,9 +65,9 @@
 		</div>
 	{:else}
 		<ListSearchForm
+			clearHref="{resolve('/(app)/cotizaciones')}?limpiar"
 			dates={{ from: filters.from, to: filters.to }}
 			kept={getSortParameters(filters)}
-			isCompact
 			allDatesLabel="Ver todas"
 			text={{
 				label: 'Nombre, teléfono, usuario (WA) o número',
