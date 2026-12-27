@@ -2,7 +2,6 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { withVolver } from '#lib/navigation.ts';
-	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
@@ -26,11 +25,6 @@
 	const period = $derived(describePeriod(filters.from, filters.to));
 	const registroOptions = Object.entries(EVENT_ENTITY_TYPE_LABELS).filter(
 		([type]) => 'INVENTORY_COUNT' !== type
-	);
-	const isFiltered = $derived(
-		[filters.from, filters.to, filters.username, filters.entityType, filters.action].some(
-			(value) => undefined !== value
-		)
 	);
 	const clearHref = `${resolve('/(app)/reportes/auditoria')}?limpiar`;
 
@@ -161,22 +155,23 @@
 		<ScreenHeader title="Auditoría" />
 	{/snippet}
 
-	<ListSearchForm {clearHref} dates={{ from: filters.from, to: filters.to }} {fields} />
+	<ListSearchForm
+		fieldNames={['usuario', 'registro', 'accion']}
+		{clearHref}
+		dates={{ from: filters.from, to: filters.to }}
+		{fields}
+	/>
 
 	{#if 0 === data.events.length}
 		<div class="none">
 			<p class="meta">
 				Ningún registro coincide con los filtros{period ? ` (${period})` : ''}.
 			</p>
-			<Button variant="outlined" size="md" inline href={clearHref}>Limpiar filtros</Button>
 		</div>
 	{:else}
 		<div class="count">
 			<p class="meta phone-only">{[period, countLabel].filter(Boolean).join(' · ')}</p>
 			<p class="meta desktop-only">{countLabel}</p>
-			{#if isFiltered}
-				<Button variant="outlined" size="md" inline href={clearHref}>Limpiar filtros</Button>
-			{/if}
 		</div>
 
 		<div class="events">

@@ -2,7 +2,6 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge from '#lib/components/Badge.svelte';
-	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import NotesMark from '#lib/components/NotesMark.svelte';
@@ -65,6 +64,7 @@
 		</div>
 	{:else}
 		<ListSearchForm
+			fieldNames={['etiqueta']}
 			clearHref="{resolve('/(app)/contactos')}?limpiar"
 			text={{
 				label: 'Nombre, teléfono, usuario (WA) o NIT',
@@ -87,9 +87,6 @@
 		{#if 0 === data.contacts.length}
 			<div class="none">
 				<p class="meta">{noneText}</p>
-				<Button href="{resolve('/(app)/contactos')}?limpiar" variant="outlined" inline>
-					Ver todos
-				</Button>
 			</div>
 		{:else}
 			<ul class="contacts">

@@ -462,17 +462,14 @@
 
 {#snippet carrierPicker(id: string, label: string, trip: Trip)}
 	{@const saved = order ?? original}
-	{@const current = 'delivery-carrier' === id ? saved?.delivery.carrier : saved?.pickup.carrier}
-	<Field
-		label="Transportador"
-		{id}
-		error={errorOf(`${'delivery-carrier' === id ? 'delivery' : 'pickup'}_attributes.carrier_id`)}
-	>
+	{@const kind = 'delivery-carrier' === id ? 'delivery' : 'pickup'}
+	{@const current = saved?.[kind].carrier}
+	{@const carrierError = errorOf(`${kind}_attributes.carrier_id`)}
+	<Field label="Transportador" {id} error={carrierError}>
 		<Select
 			{id}
 			aria-label={label}
-			aria-invalid={undefined !==
-				errorOf(`${'delivery-carrier' === id ? 'delivery' : 'pickup'}_attributes.carrier_id`)}
+			aria-invalid={undefined !== carrierError}
 			bind:value={trip.carrierId}
 		>
 			<option value="">Selecciona un transportador</option>

@@ -538,7 +538,7 @@ a.card-link:focus-visible {
 	margin-top: var(--space-5);
 }
 
-.screen__action > :is(.btn, a, button, div, p) {
+.screen__action > :is(.btn, a, button) {
 	flex: 1 1 100%;
 }
 
@@ -553,7 +553,7 @@ a.card-link:focus-visible {
 		justify-content: flex-end;
 	}
 
-	.screen__action > :is(.btn, a, button, div, p) {
+	.screen__action > :is(.btn, a, button) {
 		flex: 0 1 var(--button-max-w);
 	}
 }

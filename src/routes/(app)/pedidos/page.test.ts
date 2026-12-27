@@ -180,4 +180,5 @@ test('the count line shows only the count', () => {
 	expect(body).toContain('1 pedido');
 	expect(body).not.toContain('Filtros guardados');
 	expect(body).not.toMatch(/<a [^>]*href="\?limpiar"[^>]*>Limpiar<\/a>/);
+	expect(body).toMatch(/>Limpiar filtros</);
 });

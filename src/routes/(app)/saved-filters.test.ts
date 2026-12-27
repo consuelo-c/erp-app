@@ -27,10 +27,10 @@ const emptyLists = [
 ] as const;
 
 test.each(emptyLists)(
-	'%s offers «Limpiar filtros» and no «Filtros guardados» note on a restored empty list',
+	'%s shows no «Filtros guardados» note and no extra clear button on a restored empty list',
 	(_name, listPage, data) => {
 		const { body } = render(listPage as never, { props: { data } as never });
-		expect(body).toContain('Limpiar filtros');
+		expect(body).not.toMatch(/Ver tod[oa]s|Ver esta semana/);
 		expect(body).not.toContain('Filtros guardados');
 	}
 );

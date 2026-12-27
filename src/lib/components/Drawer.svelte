@@ -63,7 +63,6 @@
 		background: var(--scrim);
 	}
 
-	/* A bottom sheet that rises out of the bar; the bar (z-index 30) stays above it. */
 	.drawer {
 		position: fixed;
 		inset: auto 0 0;
@@ -88,7 +87,6 @@
 		border-radius: 2px;
 	}
 
-	/* The footer is the sheet's header: its top border becomes the hairline below it. */
 	.drawer__head {
 		flex: none;
 		border-bottom: var(--border-w-hair) solid var(--border-sidebar);

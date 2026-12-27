@@ -27,6 +27,7 @@
 		kept?: Record<string, string | undefined>;
 		allDatesLabel?: string;
 		clearHref?: string;
+		fieldNames?: string[];
 	}
 
 	let {
@@ -35,7 +36,8 @@
 		fields,
 		kept = {},
 		allDatesLabel = 'Todas las fechas',
-		clearHref
+		clearHref,
+		fieldNames = []
 	}: Props = $props();
 
 	const keptParameters = $derived(
@@ -67,11 +69,13 @@
 
 	let form: HTMLFormElement | undefined = $state();
 
-	// Only the form's own fields count: sorting (the kept parameters) and the page don't.
+	const ownNames = $derived([
+		...(dates ? ['desde', 'hasta'] : []),
+		...(text ? ['texto'] : []),
+		...fieldNames
+	]);
 	const hasFilters = $derived(
-		[...page.url.searchParams].some(
-			([name, value]) => '' !== value && 'pagina' !== name && !(name in kept)
-		)
+		[...page.url.searchParams].some(([name, value]) => '' !== value && ownNames.includes(name))
 	);
 	const hasFieldsRow = $derived(undefined !== text || undefined !== fields);
 

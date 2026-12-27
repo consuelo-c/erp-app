@@ -100,6 +100,7 @@
 	{/snippet}
 
 	<ListSearchForm
+		fieldNames={['metodo', 'concepto']}
 		clearHref="{resolve('/(app)/caja')}?limpiar"
 		dates={{ from: filters.from, to: filters.to, isRequired: true }}
 		text={{ label: 'Nombre o descripción', placeholder: 'Ej. Almacén Éxito', value: filters.text }}

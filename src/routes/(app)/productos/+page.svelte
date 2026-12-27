@@ -2,7 +2,6 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Badge from '#lib/components/Badge.svelte';
-	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
@@ -64,6 +63,7 @@
 		</div>
 	{:else}
 		<ListSearchForm
+			fieldNames={['categoria']}
 			clearHref="{resolve('/(app)/productos')}?limpiar"
 			text={{
 				label: 'Nombre o variante',
@@ -86,9 +86,6 @@
 		{#if 0 === products.length}
 			<div class="none">
 				<p class="meta">{noneText}</p>
-				<Button href="{resolve('/(app)/productos')}?limpiar" variant="outlined" inline>
-					Ver todos
-				</Button>
 			</div>
 		{:else}
 			<div class="scroll">

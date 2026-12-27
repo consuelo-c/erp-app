@@ -316,6 +316,7 @@ test('«Limpiar filtros» shows only when the URL carries a value for a field of
 	const props = {
 		text: { label: 'Nombre' },
 		kept: { orden: 'id', dir: 'desc' },
+		fieldNames: ['categoria'],
 		clearHref: '?limpiar'
 	};
 	const clearOf = (url: string): boolean => {
@@ -326,6 +327,8 @@ test('«Limpiar filtros» shows only when the URL carries a value for a field of
 	expect(clearOf('http://localhost/pedidos?categoria=CHAIRS_TABLES')).toBe(true);
 	expect(clearOf('http://localhost/pedidos?orden=id&dir=desc')).toBe(false);
 	expect(clearOf('http://localhost/pedidos?pagina=2')).toBe(false);
+	expect(clearOf('http://localhost/pedidos?volver=%2Fcaja&aviso=ok&pedido=3')).toBe(false);
+	expect(clearOf('http://localhost/pedidos?desde=2026-10-01')).toBe(false);
 	expect(clearOf('http://localhost/pedidos?texto=')).toBe(false);
 	expect(clearOf('http://localhost/pedidos')).toBe(false);
 });

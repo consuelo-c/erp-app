@@ -59,7 +59,7 @@
 		gap: var(--space-3);
 		align-items: baseline;
 		justify-content: space-between;
-		margin-bottom: var(--space-3);
+		margin-bottom: var(--space-4);
 	}
 
 	.field__head > .field__label {

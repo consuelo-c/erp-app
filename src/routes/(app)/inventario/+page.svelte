@@ -5,7 +5,6 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { page } from '$app/state';
-	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
@@ -146,6 +145,7 @@
 			<p class="load-failed" role="alert">No se pudo abrir el conteo. Intenta de nuevo.</p>
 		{/if}
 		<ListSearchForm
+			fieldNames={['categoria']}
 			clearHref="{resolve('/(app)/inventario')}?limpiar"
 			text={{
 				label: 'Nombre o variante',
@@ -168,9 +168,6 @@
 		{#if 0 === products.length}
 			<div class="none">
 				<p class="meta">{noneText}</p>
-				<Button href="{resolve('/(app)/inventario')}?limpiar" variant="outlined" inline>
-					Ver todos
-				</Button>
 			</div>
 		{:else}
 			<div class="scroll">

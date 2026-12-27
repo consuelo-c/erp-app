@@ -78,6 +78,7 @@
 		</div>
 	{:else}
 		<ListSearchForm
+			fieldNames={['novedad']}
 			clearHref="{resolve('/(app)/pedidos')}?limpiar"
 			dates={{ from: filters.from, to: filters.to }}
 			kept={getSortParameters(filters)}

@@ -2,7 +2,6 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { readVolver, volverSearch } from '#lib/navigation.ts';
-	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
@@ -11,13 +10,7 @@
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import {
-		addDays,
-		formatLongDay,
-		formatPeriod,
-		getTodaysDate,
-		getWeekStart
-	} from '#lib/datetime.ts';
+	import { formatLongDay, formatPeriod } from '#lib/datetime.ts';
 	import { formatPesos } from '#lib/format.ts';
 	import type { HandoverListRow } from '#lib/server/services/cash-handovers.ts';
 	import type { PageProps } from './$types';
@@ -26,17 +19,7 @@
 
 	const filters = $derived(data.filters);
 	const backHref = $derived(readVolver(page.url, ''));
-	const weekStart = getWeekStart(getTodaysDate());
-	const isThisWeek = $derived(weekStart === filters.from && addDays(weekStart, 6) === filters.to);
-	const personName = $derived(
-		data.people.find(({ employeeId }) => employeeId === filters.person)?.name
-	);
 
-	const applied = $derived(
-		[!isThisWeek && 'Fechas', personName && `Persona: ${personName}`].filter(
-			(piece) => 'string' === typeof piece
-		)
-	);
 	const countLabel = $derived.by(() => {
 		const count = `${data.count} ${1 === data.count ? 'entrega' : 'entregas'}`;
 		const period = formatPeriod(filters.from, filters.to);
@@ -103,6 +86,7 @@
 	{/snippet}
 
 	<ListSearchForm
+		fieldNames={['persona']}
 		clearHref="{resolve('/(app)/entregas-de-efectivo')}?limpiar"
 		dates={{ from: filters.from, to: filters.to, isRequired: true }}
 		{fields}
@@ -112,11 +96,6 @@
 	{#if 0 === data.handovers.length}
 		<div class="none">
 			<p>Ninguna entrega en estas fechas.</p>
-			{#if 0 < applied.length}
-				<Button variant="outlined" inline href="{resolve('/(app)/entregas-de-efectivo')}?limpiar">
-					Ver esta semana
-				</Button>
-			{/if}
 		</div>
 	{:else}
 		<div class="phone-only">

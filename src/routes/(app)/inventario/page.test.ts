@@ -215,11 +215,10 @@ test('a search or category filters the rows', async () => {
 	expect(await sheetOf('?texto=copa')).not.toContain('Mantel blanco');
 });
 
-test('no match offers «Ver todos»', async () => {
+test('no match shows only the message', async () => {
 	const html = await sheetOf('?texto=zzz');
 	expect(html).toContain('Nada coincide con «zzz»');
-	expect(html).toMatch(/href="\/inventario\?limpiar"/);
-	expect(html).toContain('Ver todos');
+	expect(html).not.toContain('Ver todos');
 });
 
 test('with no active product, the sheet is empty', async () => {

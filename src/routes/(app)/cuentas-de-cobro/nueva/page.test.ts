@@ -1,4 +1,5 @@
 import { render } from 'svelte/server';
+import { page } from '$app/state';
 import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from '#lib/test-html.ts';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, SALES } from '#lib/server/db/fixture.ts';
@@ -143,6 +144,7 @@ async function orderOf(total: number, fields: Record<string, unknown> = {}) {
 }
 
 async function picker(search = '') {
+	Object.assign(page, { url: new URL(`http://localhost/cuentas-de-cobro/nueva${search}`) });
 	const event = {
 		locals: { user: SALES },
 		url: new URL(`http://localhost/cuentas-de-cobro/nueva${search}`)
@@ -241,4 +243,11 @@ test('the edit form shows the same figures per pedido', async () => {
 	expect(body).toContain('Pagado</span>$50.000');
 	expect(body).toMatch(/Saldo<\/span><b>\$150\.000<\/b>/);
 	expect(body).not.toContain('pedido de origen');
+});
+
+test('«Limpiar filtros» shows only with a text, and links to the bare picker', async () => {
+	expect(await picker()).not.toContain('Limpiar filtros');
+	expect(await picker('?texto=ana')).toMatch(
+		/<a [^>]*href="\/cuentas-de-cobro\/nueva"[^>]*>Limpiar filtros<\/a>/
+	);
 });

@@ -39,6 +39,7 @@
 	{/snippet}
 
 	<ListSearchForm
+		fieldNames={['estado']}
 		clearHref="{resolve('/(app)/nomina')}?limpiar"
 		dates={{ from: filters.from, to: filters.to }}
 		text={{ label: 'Empleado', placeholder: 'Nombre, documento o teléfono', value: filters.text }}
