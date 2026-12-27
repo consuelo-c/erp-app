@@ -20,7 +20,7 @@
 		withBannerScroll
 	} from '#lib/form-errors.svelte.ts';
 	import { addDays, formatLongDay, getTodaysDate } from '#lib/datetime.ts';
-	import type { Holiday } from '#lib/server/services/settings.ts';
+	import { checkHolidayDate, correctHoliday, removeHoliday, type Holiday } from '#lib/holidays.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
@@ -71,31 +71,17 @@
 	provideFormErrors(override);
 
 	const formatDay = (date: string) => formatLongDay(date).toLowerCase();
-	const byDate = (first: Holiday, second: Holiday) => first.date.localeCompare(second.date);
 
 	function markUnsaved() {
 		listInput.dispatchEvent(new Event('input', { bubbles: true }));
 	}
 
-	function findDateError(date: string, replacing?: Holiday): string | undefined {
-		if ('' === date) {
-			return 'Escoge la fecha del festivo.';
-		}
-		if (undefined !== firstOpenDate && date < firstOpenDate) {
-			return `El ${formatDay(date)} está en una nómina pagada.`;
-		}
-		const repeated = [...closed, ...open].find(
-			(holiday) => date === holiday.date && replacing !== holiday
-		);
-		if (undefined !== repeated) {
-			return `Esta fecha ya está en la lista: ${formatDay(repeated.date)} · ${repeated.label}.`;
-		}
-		return undefined;
-	}
-
-	function validate(date: string, label: string, replacing?: Holiday): HolidayErrors {
+	function validate(date: string, label: string, correctingDate?: string): HolidayErrors {
 		return {
-			date: findDateError(date, replacing),
+			date: checkHolidayDate(date, [...closed, ...open], {
+				firstOpenDate: firstOpenDate ?? null,
+				correctingDate
+			}),
 			label: '' === label.trim() ? 'Escribe el nombre del festivo.' : undefined
 		};
 	}
@@ -107,7 +93,7 @@
 	const bannerOf = (errors: HolidayErrors) => (hasErrors(errors) ? CHECK_FIELDS : undefined);
 
 	function replaceList(holidays: Holiday[], shownDate: string) {
-		open = holidays.sort(byDate);
+		open = holidays;
 		year = yearOf(shownDate);
 		markUnsaved();
 	}
@@ -118,7 +104,12 @@
 		if (hasErrors(addErrors)) {
 			return;
 		}
-		replaceList([...open, { date: newDate, label: newLabel.trim() }], newDate);
+		replaceList(
+			[...open, { date: newDate, label: newLabel.trim() }].sort((first, second) =>
+				first.date.localeCompare(second.date)
+			),
+			newDate
+		);
 		newDate = '';
 		newLabel = '';
 	}
@@ -133,15 +124,12 @@
 
 	function applyCorrection(event: SubmitEvent) {
 		event.preventDefault();
-		correctionErrors = validate(correctedDate, correctedLabel, correcting ?? undefined);
+		correctionErrors = validate(correctedDate, correctedLabel, correcting?.date);
 		if (hasErrors(correctionErrors)) {
 			return;
 		}
 		const corrected = { date: correctedDate, label: correctedLabel.trim() };
-		replaceList(
-			open.map((holiday) => (correcting === holiday ? corrected : holiday)),
-			correctedDate
-		);
+		replaceList(correctHoliday(open, correcting?.date ?? '', corrected), correctedDate);
 		isCorrectionOpen = false;
 	}
 
@@ -151,7 +139,7 @@
 	}
 
 	function confirmRemoval() {
-		open = open.filter((candidate) => removing !== candidate);
+		open = removeHoliday(open, removing?.date ?? '');
 		isRemovalOpen = false;
 		markUnsaved();
 	}
