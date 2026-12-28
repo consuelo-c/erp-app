@@ -4,19 +4,18 @@
 
 	interface Props {
 		href?: string;
-		dimmed?: boolean;
 		modified?: boolean;
 		head?: Snippet;
 		children?: Snippet;
 	}
 
-	let { href, dimmed = false, modified = false, head, children }: Props = $props();
+	let { href, modified = false, head, children }: Props = $props();
 </script>
 
 <svelte:element
 	this={href ? 'a' : 'div'}
 	{href}
-	class={['card', href && 'card-link', dimmed && 'card--dimmed', modified && 'card--modified']}
+	class={['card', href && 'card-link', modified && 'card--modified']}
 >
 	{#if modified}
 		<div class="card__notice">
@@ -45,10 +44,6 @@
 	a.card {
 		padding-right: var(--space-14);
 		cursor: pointer;
-	}
-
-	.card--dimmed {
-		opacity: var(--opacity-dimmed);
 	}
 
 	.card--modified,

@@ -29,6 +29,22 @@ One route of the app, drawn in one or more frames.
 **Printout**:
 A printed sheet (order, quote, receipt, payroll slip), drawn in frames like a screen.
 
+**Menu group**:
+One of the seven groups the Sidebar and the phone menu list their screens under, each screen with one name and one address: Operación (Despachos, Pedidos, Cotizaciones, Alistar), Inventario (Productos, Conteos), Dinero (Cuentas de cobro, Caja, Efectivo por entregar, Entregas de efectivo), Horas, Personas (Personal, Nómina, Contactos), Reportes (Pérdidas y ganancias, Subalquiler, Auditoría) and Configuración. Ayuda sits outside the groups, in the Sidebar's footer.
+_Avoid_: section, module, Ventas
+
+**Horas**:
+The menu group for worked hours, with three screens: Mi semana (the login's own week, open to every role), Por empleado (one employee's hours) and Equipo (everyone's week). Not the same as **Nómina**, which pays them.
+_Avoid_: Mis horas, Planilla horas, Timesheet
+
+**Bottom bar**:
+The four screens a login reaches from the phone's bottom edge, the first four it can open of Despachos, Alistar, Efectivo (Efectivo por entregar), Horas (Mi semana), Conteos, Pedidos and Cotizaciones; «Más» opens the rest of the menu.
+_Avoid_: tab bar
+
+**Siguiente paso**:
+The one button a despacho pins at the bottom of its screen for what comes next on the trip.
+_Avoid_: next action, CTA
+
 ## Orders and quotes
 
 **Priced document**:
@@ -41,6 +57,14 @@ _Avoid_: Rebaja, discount in pesos
 **Otro producto**:
 A line on a **Priced document** for something the company sells rather than rents (liquor, food), named and priced by hand. It is charged once, not per rental day, and never touches inventory.
 _Avoid_: Generic product, catalog item
+
+**Cobrar**:
+Collecting an order's **Por cobrar** in one step: its Saldo and its deposit, each prefilled with what is pending, with one method and one save. It still records two separate movements, a Pago and a deposit.
+_Avoid_: Cobro, which is a **Cobro por novedad**
+
+**Depósito de garantía**:
+What the client's pages call the order's deposit («Depósito de garantía acordado», «Depósito de garantía recibido»); staff say «Depósito». Same money.
+_Avoid_: fianza
 
 **Transportador externo**:
 A carrier the company hires to move an order's products to or from the client. A carrier the client hires isn't one: that trip counts as the client's.
@@ -63,7 +87,7 @@ The exact time set for an order's delivery or pickup in Despachos by a driver, t
 _Avoid_: Hora fija, driver time
 
 **Temporada de vacaciones**:
-The yearly break, around Christmas and New Year, when Ventas takes no orders or quotes whose event falls inside it; only the manager or the admin books an event there.
+The yearly break, around Christmas and New Year, when Pedidos and Cotizaciones take no orders or quotes whose event falls inside it; only the manager or the admin books an event there.
 _Avoid_: Vacaciones colectivas, cierre de temporada, vacation period
 
 ## Contacts

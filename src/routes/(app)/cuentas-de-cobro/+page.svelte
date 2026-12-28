@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import Badge from '#lib/components/Badge.svelte';
 	import Chip from '#lib/components/Chip.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
@@ -58,12 +57,6 @@
 			return `Desde ${formatLongDay(from)}`;
 		}
 		return to && `Hasta ${formatLongDay(to)}`;
-	}
-
-	function pageHref(pageNumber: number): string {
-		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
-		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
-		return `?${new URLSearchParams([...kept, ...turned])}`;
 	}
 </script>
 
@@ -194,9 +187,7 @@
 				</tbody>
 			</table>
 
-			<div class="pages">
-				<Pagination current={filters.page} count={data.pageCount} href={pageHref} />
-			</div>
+			<Pagination current={filters.page} count={data.pageCount} />
 		{/if}
 	{/if}
 </Screen>
@@ -233,10 +224,6 @@
 
 	.empty {
 		gap: var(--space-3);
-	}
-
-	.pages {
-		margin-top: var(--space-8);
 	}
 
 	.table {

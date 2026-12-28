@@ -114,13 +114,7 @@
 		</li>
 	</ul>
 
-	<form
-		id="handover"
-		class="handover"
-		method="POST"
-		novalidate
-		use:enhance={withBannerScroll(keepValues)}
-	>
+	<form id="handover" method="POST" novalidate use:enhance={withBannerScroll(keepValues)}>
 		<FormBanner message={errors.banner} />
 		{#if null !== back}
 			<input type="hidden" name="volver" value={back} />
@@ -225,12 +219,6 @@
 {/if}
 
 <style>
-	.giver,
-	.figures,
-	.handover {
-		max-width: 560px;
-	}
-
 	.negative {
 		color: var(--warning-fg);
 	}

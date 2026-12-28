@@ -1,17 +1,18 @@
 import { z } from 'zod';
 import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
-import { SETTINGS } from '#lib/settings.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import {
 	foldedSql,
 	optional,
+	PAGE_SIZE,
 	paginate,
 	searchTextSchema,
 	withThisWeek,
 	type Clause
 } from '../query';
 import { documentSearchClause, searchClause } from './contacts';
+import { SETTING_SCHEMAS } from '../setting-schemas';
 import { auditedInsert, auditedUpdate, type Row } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 import {
@@ -126,7 +127,7 @@ type Computed = {
 type StoredEarning = Computed['earnings'][number];
 
 const snapshotSchema = z.object(
-	Object.fromEntries(PAYROLL_SETTINGS.map((key) => [key, SETTINGS[key].schema]))
+	Object.fromEntries(PAYROLL_SETTINGS.map((key) => [key, SETTING_SCHEMAS[key]]))
 );
 
 export type EarningRow = {
@@ -975,8 +976,6 @@ function toColumns({ employee, period, form, settings, actor }: Save, run: Compu
 	};
 }
 
-export const PAYROLL_RUNS_PAGE_SIZE = 20;
-
 const runsFiltersSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
@@ -1070,7 +1069,7 @@ export async function listPayrollRuns(
 		.bind(...params)
 		.first<{ total: number }>();
 	const total = counted!.total;
-	const { page, pageCount, offset } = paginate(total, filters.page, PAYROLL_RUNS_PAGE_SIZE);
+	const { page, pageCount, offset } = paginate(total, filters.page, PAGE_SIZE);
 	const { results } = await db
 		.prepare(
 			`select payroll_runs.id, payroll_runs.week_number, payroll_runs.period_end,
@@ -1079,7 +1078,7 @@ export async function listPayrollRuns(
 			order by payroll_runs.payment_date desc, contacts.full_name collate nocase, payroll_runs.id
 			limit ? offset ?`
 		)
-		.bind(...params, PAYROLL_RUNS_PAGE_SIZE, offset)
+		.bind(...params, PAGE_SIZE, offset)
 		.all<RunSummaryRow>();
 	const runs = results.map(toRunSummary);
 	return { filters: { ...filters, page }, runs, total, pageCount };

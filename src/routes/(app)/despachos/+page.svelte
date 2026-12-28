@@ -337,7 +337,7 @@
 		align-items: center;
 		justify-content: center;
 		min-height: 56px;
-		font-size: var(--text-xs);
+		font-size: var(--text-label);
 		white-space: nowrap;
 		cursor: pointer;
 		background: var(--surface-card);

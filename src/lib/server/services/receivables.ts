@@ -14,6 +14,7 @@ import {
 	listWhere,
 	optional,
 	orderBySql,
+	PAGE_SIZE,
 	paginate,
 	searchTextSchema,
 	sortFields
@@ -708,8 +709,6 @@ export async function getReceivableEditForm(
 	};
 }
 
-export const RECEIVABLES_PAGE_SIZE = 20;
-
 const listSchema = z.object({
 	text: optional(searchTextSchema),
 	hasBalance: optional(z.literal('1').transform(() => true)),
@@ -788,7 +787,7 @@ export async function listReceivables(
 		.bind(...params)
 		.first<{ total: number }>();
 	const total = count?.total ?? 0;
-	const { page, pageCount, offset } = paginate(total, parsed.page, RECEIVABLES_PAGE_SIZE);
+	const { page, pageCount, offset } = paginate(total, parsed.page, PAGE_SIZE);
 	const filters = { ...parsed, page };
 	const { results } = await db
 		.prepare(
@@ -797,7 +796,7 @@ export async function listReceivables(
 			${RECEIVABLE_VOID_SQL} as isVoid
 			${source} order by ${orderBySql(parsed, LIST_SORTS)} limit ? offset ?`
 		)
-		.bind(...params, RECEIVABLES_PAGE_SIZE, offset)
+		.bind(...params, PAGE_SIZE, offset)
 		.all<SummaryRow>();
 	const freezeDay = await readFreezeDay(db);
 	const receivables = results.map((row) => toSummary(row, freezeDay));

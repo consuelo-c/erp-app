@@ -1,17 +1,12 @@
 import { z } from 'zod';
-import { dialTimeShape, formatLongDay, toClockTime } from '#lib/datetime.ts';
-import {
-	getSettingInput,
-	holidaysSchema,
-	SETTINGS,
-	vacationSeasonsSchema,
-	type SettingKey,
-	type SettingModule
-} from '#lib/settings.ts';
+import { formatLongDay, toClockTime } from '#lib/datetime.ts';
+import { getSettingInput, SETTINGS, type SettingKey, type SettingModule } from '#lib/settings.ts';
 import type { Holiday } from '#lib/holidays.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
+import { dialTimeShape } from '../clock-time-schema';
+import { holidaysSchema, SETTING_SCHEMAS, vacationSeasonsSchema } from '../setting-schemas';
 import { fieldsRefusal, invalid, messageRefusal, type SaveResult } from '../result';
 import { findLatestPaidRunEnd, isFrozen } from './payroll-freeze';
 
@@ -104,7 +99,7 @@ async function findSystemSettings(db: D1Database): Promise<SystemSettings> {
 	return Object.fromEntries(SYSTEM_SETTING_KEYS.map((key) => [key, values[key]])) as SystemSettings;
 }
 
-type SettingValue<K extends SettingKey> = z.output<(typeof SETTINGS)[K]['schema']>;
+type SettingValue<K extends SettingKey> = z.output<(typeof SETTING_SCHEMAS)[K]>;
 export type SettingValues<K extends SettingKey> = { [Key in K]: SettingValue<Key> };
 
 export async function readSettings<K extends SettingKey>(
@@ -117,7 +112,7 @@ export async function readSettings<K extends SettingKey>(
 		.all<{ key: string; value: string }>();
 	const stored = Object.fromEntries(results.map(({ key, value }) => [key, value]));
 	return Object.fromEntries(
-		keys.map((key) => [key, SETTINGS[key].schema.parse(stored[key])])
+		keys.map((key) => [key, SETTING_SCHEMAS[key].parse(stored[key])])
 	) as SettingValues<K>;
 }
 
@@ -126,7 +121,7 @@ function parseField(key: SystemSettingKey, form: Record<string, string>): Parsed
 	if ('message' in typed) {
 		return typed;
 	}
-	const result = SETTINGS[key].schema.safeParse(typed.value);
+	const result = SETTING_SCHEMAS[key].safeParse(typed.value);
 	return result.success
 		? { value: String(result.data) }
 		: { message: result.error.issues[0].message };
@@ -401,8 +396,8 @@ export async function readBreB(db: D1Database): Promise<BreB> {
 }
 
 function parseBreB(input: BreB): { value: BreB } | { errors: Record<string, string> } {
-	const qr = SETTINGS.BREB_QR.schema.safeParse(input.qr);
-	const key = SETTINGS.BREB_KEY.schema.safeParse(input.key);
+	const qr = SETTING_SCHEMAS.BREB_QR.safeParse(input.qr);
+	const key = SETTING_SCHEMAS.BREB_KEY.safeParse(input.key);
 	if (qr.success && key.success) {
 		return { value: { qr: qr.data as string, key: key.data as string } };
 	}
@@ -456,7 +451,7 @@ async function updateText(
 	actor: Actor | null
 ): Promise<SaveResult> {
 	requireRole(actor, POLICIES.settings);
-	const parsed = SETTINGS[key].schema.safeParse(textFormSchema.parse(input).text);
+	const parsed = SETTING_SCHEMAS[key].safeParse(textFormSchema.parse(input).text);
 	if (!parsed.success) {
 		return messageRefusal(parsed.error.issues[0].message);
 	}

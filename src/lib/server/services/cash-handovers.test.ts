@@ -24,6 +24,7 @@ import {
 import { createEmployee } from './employees';
 import { createLogin, deactivateLogin, reassignLogin } from './logins';
 import { recordReceivablePayment } from './receivables';
+import { PAGE_SIZE } from '../query';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -798,16 +799,16 @@ test('Persona matches the giver or the receiver; Desde and Hasta narrow the rang
 
 test('the list is paged; its totals add up every match, not just the page', async () => {
 	await collect(driver, await onTheRoad(), { movement_date: '2026-11-01' });
-	for (let day = 0; day < 22; day++) {
+	for (let day = 0; day < PAGE_SIZE + 2; day++) {
 		await addHandover({ person: driver, amount: 10000, date: '2026-11-17' });
 	}
 	await addHandover({ person: driver, amount: 50000, date: '2026-11-10' });
 	const first = await entregasOf();
-	expect(first.handovers).toHaveLength(20);
+	expect(first.handovers).toHaveLength(PAGE_SIZE);
 	expect(first).toMatchObject({
-		count: 22,
+		count: PAGE_SIZE + 2,
 		pageCount: 2,
-		totals: { amount: 220000, depositsAmount: 0, total: 220000 }
+		totals: { amount: (PAGE_SIZE + 2) * 10000, depositsAmount: 0, total: (PAGE_SIZE + 2) * 10000 }
 	});
 	const last = await entregasOf({ page: '9' });
 	expect(last.filters.page).toBe(2);

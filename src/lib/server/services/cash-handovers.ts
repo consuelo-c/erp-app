@@ -7,7 +7,7 @@ import { holdsAnyRole, POLICIES, type Role } from '#lib/roles.ts';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedInsert, type Row } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { optional, paginate } from '../query';
+import { optional, PAGE_SIZE, paginate } from '../query';
 import {
 	employeeHasTab,
 	hasActiveCashEnvelope,
@@ -384,8 +384,6 @@ export async function getCashStatement(
 	};
 }
 
-export const HANDOVERS_PAGE_SIZE = 20;
-
 const handoverListSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
@@ -500,7 +498,7 @@ export async function listHandovers(
 	const applied = handoverListFilters(input);
 	const where = handoverListWhere(applied);
 	const { count, totals } = await sumHandoverList(db, where);
-	const { page, pageCount, offset } = paginate(count, applied.page, HANDOVERS_PAGE_SIZE);
+	const { page, pageCount, offset } = paginate(count, applied.page, PAGE_SIZE);
 	const { results } = await db
 		.prepare(
 			`select id, handover_date, amount, attributes, note, employee_id,
@@ -510,7 +508,7 @@ export async function listHandovers(
 			from cash_handovers where ${where.sql}
 			order by handover_date desc, id desc limit ? offset ?`
 		)
-		.bind(...where.params, HANDOVERS_PAGE_SIZE, offset)
+		.bind(...where.params, PAGE_SIZE, offset)
 		.all<HandoverQueryRow>();
 	return {
 		handovers: results.map(toHandoverListRow),

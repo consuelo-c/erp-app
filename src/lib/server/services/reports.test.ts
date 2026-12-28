@@ -32,6 +32,7 @@ import {
 import { updateHelp } from './settings';
 import type { SaveResult } from '../result';
 import { saveEmployeePunch } from './timesheets';
+import { PAGE_SIZE } from '../query';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -114,18 +115,18 @@ describe('getAuditLog', () => {
 		expect(idsOf(log)).toEqual([newest, sameSecondLast, sameSecondFirst, older]);
 	});
 
-	test('pages 20 at a time, with the total and the page count', async () => {
-		for (let minute = 0; minute < 45; minute++) {
+	test('pages by the page size, with the total and the page count', async () => {
+		for (let minute = 0; minute < PAGE_SIZE + 5; minute++) {
 			await productCreated(`2026-11-22T10:${String(minute).padStart(2, '0')}:00`);
 		}
 
 		const first = await getAuditLog(db, {}, MANAGER);
-		const third = await getAuditLog(db, { page: '3' }, ADMIN);
+		const third = await getAuditLog(db, { page: '2' }, ADMIN);
 
-		expect(first).toMatchObject({ total: 45, pageCount: 3, filters: { page: 1 } });
-		expect(first.events).toHaveLength(20);
+		expect(first).toMatchObject({ total: PAGE_SIZE + 5, pageCount: 2, filters: { page: 1 } });
+		expect(first.events).toHaveLength(PAGE_SIZE);
 		expect(third.events).toHaveLength(5);
-		expect(third.filters.page).toBe(3);
+		expect(third.filters.page).toBe(2);
 	});
 
 	test('a page past the last shows the last, and an unreadable one the first', async () => {

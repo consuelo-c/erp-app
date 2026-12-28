@@ -3,6 +3,8 @@ import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
+import { sortCountSheet } from '#lib/catalog.ts';
+import { pageOfList } from '../query';
 import { setStock, STOCK_FIXED } from './stock';
 import { CATEGORIES, matchesSearch, type Category } from './products';
 
@@ -51,7 +53,8 @@ export function tapOf(pending: { isOwn: boolean } | null, isReviewer: boolean): 
 
 const sheetFiltersSchema = z.object({
 	search: z.string().trim().catch(''),
-	category: z.enum(CATEGORIES).optional().catch(undefined)
+	category: z.enum(CATEGORIES).optional().catch(undefined),
+	page: z.coerce.number().int().min(1).catch(1)
 });
 
 export type CountSheetFilters = z.output<typeof sheetFiltersSchema>;
@@ -69,7 +72,12 @@ export type CountSheetRow = {
 	tap: CountTap;
 };
 
-export type CountSheet = { products: CountSheetRow[]; filters: CountSheetFilters };
+export type CountSheet = {
+	products: CountSheetRow[];
+	total: number;
+	pageCount: number;
+	filters: CountSheetFilters;
+};
 
 type SheetProductRow = {
 	id: number;
@@ -187,7 +195,8 @@ export async function listCountSheet(
 			)
 		)
 		.map((product) => sheetRow(product, byProduct.get(product.id) ?? [], { actor, isReviewer }));
-	return { products: rows, filters };
+	const { items, total, page, pageCount } = pageOfList(sortCountSheet(rows), filters.page);
+	return { products: items, total, pageCount, filters: { ...filters, page } };
 }
 
 export async function getUnitsOnRent(

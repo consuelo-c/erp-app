@@ -23,13 +23,13 @@ import {
 	getQuoteTimeline,
 	getSourceQuoteId,
 	listQuotes,
-	QUOTES_PAGE_SIZE,
 	quoteAttributesSchema,
 	updateQuote,
 	type QuoteAllows,
 	type QuoteDraft
 } from './quotes';
 import { getSystemSettings, updateSystemSettings, updateVacationSeasons } from './settings';
+import { PAGE_SIZE } from '../query';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -604,20 +604,20 @@ test('each row carries what the list shows: the state, the event date and a pend
 	});
 });
 
-test('newest first, 20 a page; a page past the last shows the last; no quote at all is told apart', async () => {
+test('newest first, a page at a time; a page past the last shows the last; no quote at all is told apart', async () => {
 	const empty = await listQuotes(db, ANY_EVENT, SALES);
 	expect([empty.hasQuotes, empty.total, empty.pageCount]).toEqual([false, 0, 1]);
 	const line = { product_id: TIFFANY, qty: 10, unit_price: 2500 };
 	const ids: number[] = [];
-	for (let i = 0; i < 23; i += 1) {
+	for (let i = 0; i < PAGE_SIZE + 3; i += 1) {
 		const quote = { client_id: POSTOBON, valid_until: '2026-12-01', quote_items: [line] };
 		ids.push(await fixture.quote(quote));
 	}
 	const first = await listQuotes(db, ANY_EVENT, SALES);
-	expect(first.quotes).toHaveLength(QUOTES_PAGE_SIZE);
+	expect(first.quotes).toHaveLength(PAGE_SIZE);
 	expect([first.quotes[0].id, first.total, first.pageCount, first.hasQuotes]).toEqual([
-		ids[22],
-		23,
+		ids[PAGE_SIZE + 2],
+		PAGE_SIZE + 3,
 		2,
 		true
 	]);

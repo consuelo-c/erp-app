@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
+import { PAGE_SIZE } from '#lib/server/query.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import type { CountSheetProduct, listCountSheet } from '#lib/server/services/inventory.ts';
@@ -457,3 +458,45 @@ async function thrown(run: () => unknown): Promise<unknown> {
 	}
 	return undefined;
 }
+
+async function fillSheet(extra = 5) {
+	for (let index = 0; index < PAGE_SIZE + extra; index++) {
+		await fixture.product({ name: `Zeta ${String(index).padStart(3, '0')}`, category: 'LINENS' });
+	}
+}
+
+test('50 products a page, the count line gives the total and the page of pages', async () => {
+	await fillSheet();
+	const total = PAGE_SIZE + 5 + 3;
+	const first = await loaded('', WAREHOUSE);
+	expect(first.products).toHaveLength(PAGE_SIZE);
+	expect(await sheetOf('')).toContain(`${total} productos · página 1 de 2`);
+	expect((await loaded('?pagina=2', WAREHOUSE)).products).toHaveLength(total - PAGE_SIZE);
+	expect(await sheetOf('?pagina=2')).toContain(`${total} productos · página 2 de 2`);
+});
+
+test('a search and a Categoría match a product on any page', async () => {
+	await fillSheet();
+	expect((await loaded('?texto=zeta 054', WAREHOUSE)).products).toHaveLength(1);
+	const linens = await loaded('?categoria=LINENS', WAREHOUSE);
+	expect(linens.total).toBe(PAGE_SIZE + 5 + 1);
+	expect(linens.pageCount).toBe(2);
+});
+
+test('a pending count on the product that sorts last shows on page 1', async () => {
+	await fillSheet();
+	const last = await fixture.product({ name: 'Zzz último', category: 'LINENS' });
+	await fixture.count(last, { quantity: 5, status: 'PENDING', actor: DRIVER });
+	const first = await loaded('', MANAGER);
+	expect(first.products[0].id).toBe(last);
+	expect((await loaded('?pagina=2', MANAGER)).products.map(({ id }) => id)).not.toContain(last);
+});
+
+test('?producto= opens a product from page 2', async () => {
+	await fillSheet();
+	const onSecond = (await loaded('?pagina=2', WAREHOUSE)).products[0];
+	const data = await loaded(`?pagina=2&producto=${onSecond.id}`, WAREHOUSE);
+	expect(data.openProduct?.id).toBe(onSecond.id);
+	const fromFirst = await loaded(`?producto=${onSecond.id}`, WAREHOUSE);
+	expect(fromFirst.openProduct?.id).toBe(onSecond.id);
+});

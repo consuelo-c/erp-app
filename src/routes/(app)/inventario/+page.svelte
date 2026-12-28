@@ -9,13 +9,14 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import { catalogName, sortCountSheet } from '#lib/catalog.ts';
+	import { catalogName } from '#lib/catalog.ts';
 	import { formatCivilDate, getInstantDate } from '#lib/datetime.ts';
 	import type { Refused } from '#lib/form-errors.svelte.ts';
-	import { formatInteger } from '#lib/format.ts';
+	import { formatInteger, formatListCount } from '#lib/format.ts';
 	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
 	import type { CountSheetProduct } from '#lib/server/services/inventory.ts';
 	import CountPopup from './CountPopup.svelte';
@@ -24,7 +25,7 @@
 
 	let { data }: PageProps = $props();
 
-	const products = $derived(sortCountSheet(data.products));
+	const products = $derived(data.products);
 
 	const filters = $derived(data.filters);
 	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
@@ -117,6 +118,13 @@
 			}
 		};
 	};
+
+	const countLabel = $derived(
+		formatListCount(data.total, ['producto', 'productos'], {
+			page: filters.page,
+			pageCount: data.pageCount
+		})
+	);
 
 	const noneText = $derived.by(() => {
 		const { search, category } = filters;
@@ -233,11 +241,9 @@
 				</table>
 			</div>
 			<div class="below-table">
-				<ListCount>
-					{formatInteger(products.length)}
-					{1 === products.length ? 'producto' : 'productos'}
-				</ListCount>
+				<ListCount>{countLabel}</ListCount>
 			</div>
+			<Pagination current={filters.page} count={data.pageCount} />
 		{/if}
 	{/if}
 </Screen>

@@ -235,14 +235,16 @@
 		</div>
 	{/if}
 
-	<WeekPicker
-		title="Periodo salarial"
-		range="{formatShortDay(week.periodStart)} – {formatLongDay(week.periodEnd)}"
-		previousHref={weekHref(addDays(week.periodStart, -7))}
-		nextHref={week.periodStart < getWeekStart(data.today)
-			? weekHref(addDays(week.periodStart, 7))
-			: null}
-	/>
+	<div class="payroll__week-picker">
+		<WeekPicker
+			title="Periodo salarial"
+			range="{formatShortDay(week.periodStart)} – {formatLongDay(week.periodEnd)}"
+			previousHref={weekHref(addDays(week.periodStart, -7))}
+			nextHref={week.periodStart < getWeekStart(data.today)
+				? weekHref(addDays(week.periodStart, 7))
+				: null}
+		/>
+	</div>
 	<div class="payroll__period">
 		<p class="meta">
 			Horas extras que paga: {formatShortDay(week.extraHours.start)} – {formatShortDay(
@@ -317,126 +319,130 @@
 						{/if}
 					</div>
 
-					<table class="table payroll__table">
-						<thead>
-							<tr><th>DEVENGADOS</th><th class="num">Cant.</th><th class="num">Valor</th></tr>
-						</thead>
-						<tbody>
-							{#each draft.earnings as line, index (line.concept)}
-								{@const current = shown.earnings[index]}
-								{@const error = errorOf(line.concept)}
-								<tr>
-									<td>
-										{EARNING_LABELS[line.concept]}
-										{#if isCorrected(current)}
-											<div class="meta">
-												calculado: {formatQuantity(current.derivedQty ?? 0)} h
-											</div>
+					<div class="payroll__scroll">
+						<table class="table payroll__table">
+							<thead>
+								<tr><th>DEVENGADOS</th><th class="num">Cant.</th><th class="num">Valor</th></tr>
+							</thead>
+							<tbody>
+								{#each draft.earnings as line, index (line.concept)}
+									{@const current = shown.earnings[index]}
+									{@const error = errorOf(line.concept)}
+									<tr>
+										<td>
+											{EARNING_LABELS[line.concept]}
+											{#if isCorrected(current)}
+												<div class="meta">
+													calculado: {formatQuantity(current.derivedQty ?? 0)} h
+												</div>
+											{/if}
+										</td>
+										{#if null === line.qty}
+											<td class="num">—</td>
+											<td class="num">
+												<div class="payroll__amount">
+													<span class="meta">$</span>
+													<Input
+														name={line.concept}
+														inputmode="numeric"
+														placeholder="0"
+														aria-label="Valor"
+														value={typed(line.concept, formatTypedPesos(line.amount))}
+														aria-invalid={undefined !== error}
+														oninput={() => errors.clear(line.concept)}
+													/>
+												</div>
+												{#if error}<p class="field__error">{error}</p>{/if}
+											</td>
+										{:else}
+											<td class="num">
+												<div class="payroll__quantity">
+													<Input
+														name={line.concept}
+														inputmode="decimal"
+														aria-label="Cantidad"
+														value={typed(line.concept, formatQuantity(line.qty))}
+														aria-invalid={undefined !== error}
+														oninput={() => errors.clear(line.concept)}
+													/>
+													<span class="meta">{null === line.derivedQty ? 'd' : 'h'}</span>
+												</div>
+												{#if error}<p class="field__error">{error}</p>{/if}
+											</td>
+											<td class="num">{formatPesos(current.amount)}</td>
 										{/if}
-									</td>
-									{#if null === line.qty}
-										<td class="num">—</td>
-										<td class="num">
-											<div class="payroll__amount">
-												<span class="meta">$</span>
-												<Input
-													name={line.concept}
-													inputmode="numeric"
-													placeholder="0"
-													aria-label="Valor"
-													value={typed(line.concept, formatTypedPesos(line.amount))}
-													aria-invalid={undefined !== error}
-													oninput={() => errors.clear(line.concept)}
-												/>
-											</div>
-											{#if error}<p class="field__error">{error}</p>{/if}
-										</td>
-									{:else}
-										<td class="num">
-											<div class="payroll__quantity">
-												<Input
-													name={line.concept}
-													inputmode="decimal"
-													aria-label="Cantidad"
-													value={typed(line.concept, formatQuantity(line.qty))}
-													aria-invalid={undefined !== error}
-													oninput={() => errors.clear(line.concept)}
-												/>
-												<span class="meta">{null === line.derivedQty ? 'd' : 'h'}</span>
-											</div>
-											{#if error}<p class="field__error">{error}</p>{/if}
-										</td>
-										<td class="num">{formatPesos(current.amount)}</td>
-									{/if}
+									</tr>
+								{/each}
+							</tbody>
+							<tfoot>
+								<tr>
+									<td colspan="2">Total devengado</td>
+									<td class="num">{formatPesos(shown.totalEarnings)}</td>
 								</tr>
-							{/each}
-						</tbody>
-						<tfoot>
-							<tr>
-								<td colspan="2">Total devengado</td>
-								<td class="num">{formatPesos(shown.totalEarnings)}</td>
-							</tr>
-						</tfoot>
-					</table>
+							</tfoot>
+						</table>
+					</div>
 
-					<table class="table payroll__table">
-						<thead>
-							<tr><th>DEDUCCIONES</th><th class="num">Cant.</th><th class="num">Valor</th></tr>
-						</thead>
-						<tbody>
-							{#each draft.deductions as line, index (line.concept)}
-								{#if isContribution(line)}
-									{@const { PAYROLL_PENSION_RATE, PAYROLL_HEALTH_RATE } = shown.parameters}
-									<tr>
-										<td>{DEDUCTION_LABELS[line.concept]}</td>
-										<td class="num">
-											{'PENSION' === line.concept ? PAYROLL_PENSION_RATE : PAYROLL_HEALTH_RATE} %
-										</td>
-										<td class="num">{formatPesos(shown.deductions[index].amount)}</td>
-									</tr>
-								{:else}
-									{@const name = `${line.concept}.description`}
-									{@const error = errorOf(name)}
-									<tr>
-										<td colspan="2">
-											<div class="payroll__described">
-												<span class="payroll__concept">{DEDUCTION_LABELS[line.concept]}</span>
-												<Input
-													{name}
-													aria-label="Descripción"
-													placeholder={'OTHER' === line.concept
-														? 'Descripción (obligatoria)'
-														: 'Descripción (opcional)'}
-													value={typed(name, line.description ?? '')}
-													aria-invalid={undefined !== error}
-													oninput={() => errors.clear(name)}
-												/>
-											</div>
-											{#if error}<p class="field__error">{error}</p>{/if}
-										</td>
-										<td class="num">
-											<div class="payroll__amount">
-												<span class="meta">$</span>
-												<Input
-													name={line.concept}
-													inputmode="numeric"
-													placeholder="0"
-													aria-label="Valor"
-													value={typed(line.concept, formatTypedPesos(line.amount))}
-												/>
-											</div>
-										</td>
-									</tr>
-								{/if}
-							{/each}
-						</tbody>
-						<tfoot>
-							<tr>
-								<td colspan="2">Total deducciones</td>
-								<td class="num">{formatPesos(shown.totalDeductions)}</td>
-							</tr>
-						</tfoot>
-					</table>
+					<div class="payroll__scroll">
+						<table class="table payroll__table">
+							<thead>
+								<tr><th>DEDUCCIONES</th><th class="num">Cant.</th><th class="num">Valor</th></tr>
+							</thead>
+							<tbody>
+								{#each draft.deductions as line, index (line.concept)}
+									{#if isContribution(line)}
+										{@const { PAYROLL_PENSION_RATE, PAYROLL_HEALTH_RATE } = shown.parameters}
+										<tr>
+											<td>{DEDUCTION_LABELS[line.concept]}</td>
+											<td class="num">
+												{'PENSION' === line.concept ? PAYROLL_PENSION_RATE : PAYROLL_HEALTH_RATE} %
+											</td>
+											<td class="num">{formatPesos(shown.deductions[index].amount)}</td>
+										</tr>
+									{:else}
+										{@const name = `${line.concept}.description`}
+										{@const error = errorOf(name)}
+										<tr>
+											<td colspan="2">
+												<div class="payroll__described">
+													<span class="payroll__concept">{DEDUCTION_LABELS[line.concept]}</span>
+													<Input
+														{name}
+														aria-label="Descripción"
+														placeholder={'OTHER' === line.concept
+															? 'Descripción (obligatoria)'
+															: 'Descripción (opcional)'}
+														value={typed(name, line.description ?? '')}
+														aria-invalid={undefined !== error}
+														oninput={() => errors.clear(name)}
+													/>
+												</div>
+												{#if error}<p class="field__error">{error}</p>{/if}
+											</td>
+											<td class="num">
+												<div class="payroll__amount">
+													<span class="meta">$</span>
+													<Input
+														name={line.concept}
+														inputmode="numeric"
+														placeholder="0"
+														aria-label="Valor"
+														value={typed(line.concept, formatTypedPesos(line.amount))}
+													/>
+												</div>
+											</td>
+										</tr>
+									{/if}
+								{/each}
+							</tbody>
+							<tfoot>
+								<tr>
+									<td colspan="2">Total deducciones</td>
+									<td class="num">{formatPesos(shown.totalDeductions)}</td>
+								</tr>
+							</tfoot>
+						</table>
+					</div>
 				</div>
 
 				<aside class="payroll__side">
@@ -505,6 +511,17 @@
 		margin-bottom: var(--section-gap);
 	}
 
+	@media (width <= 639px) {
+		.payroll__week-picker :global(.week-picker) {
+			flex-wrap: wrap;
+		}
+
+		.payroll__week-picker :global(.week-picker__range) {
+			text-align: center;
+			white-space: normal;
+		}
+	}
+
 	.payroll__selector :global(.select) {
 		font-weight: var(--weight-bold);
 	}
@@ -560,6 +577,10 @@
 		.payroll__note {
 			text-align: left;
 		}
+	}
+
+	.payroll__scroll {
+		overflow-x: auto;
 	}
 
 	.payroll__row {

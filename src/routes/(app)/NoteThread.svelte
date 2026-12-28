@@ -81,7 +81,7 @@
 							·
 							<button
 								type="button"
-								class="link"
+								class="link notes__change"
 								disabled={isOffline}
 								onclick={() => startChange(note)}
 							>
@@ -166,6 +166,12 @@
 
 	.notes {
 		padding-bottom: var(--space-14);
+	}
+
+	.notes__change {
+		display: inline-block;
+		padding-block: var(--space-3);
+		margin-block: calc(-1 * var(--space-3));
 	}
 
 	.notes__text {

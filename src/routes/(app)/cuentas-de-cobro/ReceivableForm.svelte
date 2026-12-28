@@ -242,7 +242,7 @@
 		color: var(--text-secondary);
 		background: var(--surface-subtle);
 		border: var(--border-w) solid var(--border-default);
-		border-radius: 4px;
+		border-radius: var(--radius-sm);
 	}
 
 	.order__text {

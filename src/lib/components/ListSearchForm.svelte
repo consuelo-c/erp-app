@@ -197,6 +197,9 @@
 	}
 
 	.search-form__all-dates {
+		display: inline-block;
+		padding-block: var(--space-3);
+		margin-block: calc(-1 * var(--space-3));
 		font-size: var(--text-label);
 		line-height: 1;
 		white-space: nowrap;

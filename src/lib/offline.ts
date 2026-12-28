@@ -1,5 +1,4 @@
 import { error } from '@sveltejs/kit';
-import { z } from 'zod';
 import {
 	ALL_DISPATCH_FILTERS,
 	DIRECTION_FILTERS,
@@ -34,20 +33,56 @@ export const DISPATCH_CACHE_KEY = 'despachos';
 
 export const NO_CACHE_MESSAGE = 'No hay datos descargados para hoy';
 
-const dispatchCacheSchema = z.object({
-	date: z.iso.date(),
-	capturedAt: z.number().int(),
-	day: z.custom<DispatchDay>((day) => Array.isArray((day as DispatchDay | null)?.rows)),
-	details: z.record(
-		z.string(),
-		z.custom<OrderDetail>(
-			(detail) => 'object' === typeof detail && null !== detail && 'money' in detail
-		)
-	),
-	allows: z.record(z.string(), z.custom<DespachosAllows>()).optional()
-});
+type JsonObject = Record<string, unknown>;
 
-export type DispatchCache = z.infer<typeof dispatchCacheSchema>;
+function isObject(value: unknown): value is JsonObject {
+	return 'object' === typeof value && null !== value && !Array.isArray(value);
+}
+
+function isIsoDate(value: unknown): value is string {
+	if ('string' !== typeof value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+		return false;
+	}
+	const date = new Date(`${value}T00:00:00Z`);
+	return !Number.isNaN(date.getTime()) && value === date.toISOString().slice(0, 10);
+}
+
+function isStringArray(value: unknown): value is string[] {
+	return Array.isArray(value) && value.every((item) => 'string' === typeof item);
+}
+
+function isListOf<T extends string>(value: unknown, allowed: readonly T[]): value is T[] {
+	return Array.isArray(value) && value.every((item) => allowed.includes(item as T));
+}
+
+export type DispatchCache = {
+	date: string;
+	capturedAt: number;
+	day: DispatchDay;
+	details: Record<string, OrderDetail>;
+	allows?: Record<string, DespachosAllows>;
+};
+
+function isDetail(detail: unknown): detail is OrderDetail {
+	return isObject(detail) && 'money' in detail;
+}
+
+function isDispatchDay(day: unknown): day is DispatchDay {
+	return isObject(day) && Array.isArray(day.rows);
+}
+
+function isDispatchCache(json: unknown): json is DispatchCache {
+	if (!isObject(json) || !isIsoDate(json.date) || !Number.isSafeInteger(json.capturedAt)) {
+		return false;
+	}
+	const { details, allows } = json;
+	return (
+		isDispatchDay(json.day) &&
+		isObject(details) &&
+		Object.values(details).every(isDetail) &&
+		(undefined === allows || isObject(allows))
+	);
+}
 
 export function readDispatchCache(raw: string | null, today: string): DispatchCache | null {
 	if (null === raw) {
@@ -59,8 +94,7 @@ export function readDispatchCache(raw: string | null, today: string): DispatchCa
 	} catch {
 		return null;
 	}
-	const cache = dispatchCacheSchema.safeParse(json);
-	return cache.success && today === cache.data.date ? cache.data : null;
+	return isDispatchCache(json) && today === json.date ? json : null;
 }
 
 export function loadDispatchCache(today: string): DispatchCache | null {
@@ -91,12 +125,16 @@ export function clearDispatchCache(): void {
 
 export const CHECKLIST_KEY = 'despachos-marcas';
 
-const checklistsSchema = z.record(
-	z.string(),
-	z.object({ status: z.string(), lines: z.array(z.string()) })
-);
+type Checklists = Record<string, { status: string; lines: string[] }>;
 
-type Checklists = z.infer<typeof checklistsSchema>;
+function isChecklists(json: unknown): json is Checklists {
+	return (
+		isObject(json) &&
+		Object.values(json).every(
+			(entry) => isObject(entry) && 'string' === typeof entry.status && isStringArray(entry.lines)
+		)
+	);
+}
 
 export function lineMark(item: { product_id: number; qty: number }): string {
 	return `${item.product_id}:${item.qty}`;
@@ -104,8 +142,8 @@ export function lineMark(item: { product_id: number; qty: number }): string {
 
 function parseChecklists(raw: string | null): Checklists {
 	try {
-		const checklists = checklistsSchema.safeParse(JSON.parse(raw ?? '{}'));
-		return checklists.success ? checklists.data : {};
+		const checklists: unknown = JSON.parse(raw ?? '{}');
+		return isChecklists(checklists) ? checklists : {};
 	} catch {
 		return {};
 	}
@@ -135,15 +173,18 @@ export function saveChecklist(orderId: string, status: string, lines: string[]):
 
 export const DISPATCH_FILTERS_KEY = 'despachos-filtros';
 
-const dispatchFiltersSchema = z.object({
-	directions: z.array(z.enum(DIRECTION_FILTERS)),
-	movers: z.array(z.enum(MOVER_FILTERS))
-});
+function isDispatchFilters(json: unknown): json is DispatchFilters {
+	return (
+		isObject(json) &&
+		isListOf(json.directions, DIRECTION_FILTERS) &&
+		isListOf(json.movers, MOVER_FILTERS)
+	);
+}
 
 export function readDispatchFilters(raw: string | null): DispatchFilters {
 	try {
-		const filters = dispatchFiltersSchema.safeParse(JSON.parse(raw ?? 'null'));
-		return filters.success ? filters.data : ALL_DISPATCH_FILTERS;
+		const filters: unknown = JSON.parse(raw ?? 'null');
+		return isDispatchFilters(filters) ? filters : ALL_DISPATCH_FILTERS;
 	} catch {
 		return ALL_DISPATCH_FILTERS;
 	}
@@ -168,22 +209,30 @@ export const PRODUCTS_TO_READY_CACHE_KEY = 'alistar';
 
 export const NO_PRODUCTS_TO_READY_CACHE_MESSAGE = 'No hay datos descargados de Alistar';
 
-const productsToReadyCacheSchema = z.object({
-	from: z.iso.date(),
-	to: z.iso.date(),
-	capturedAt: z.number().int(),
-	report: z.custom<ProductsToReady>((report) => {
-		const { totals, days } = (report ?? {}) as Partial<ProductsToReady>;
-		return Array.isArray(totals) && Array.isArray(days);
-	})
-});
+export type ProductsToReadyCache = {
+	from: string;
+	to: string;
+	capturedAt: number;
+	report: ProductsToReady;
+};
 
-export type ProductsToReadyCache = z.infer<typeof productsToReadyCacheSchema>;
+function isProductsToReadyCache(json: unknown): json is ProductsToReadyCache {
+	if (!isObject(json) || !isIsoDate(json.from) || !isIsoDate(json.to)) {
+		return false;
+	}
+	const { report } = json;
+	return (
+		Number.isSafeInteger(json.capturedAt) &&
+		isObject(report) &&
+		Array.isArray(report.totals) &&
+		Array.isArray(report.days)
+	);
+}
 
 export function readProductsToReadyCache(raw: string | null): ProductsToReadyCache | null {
 	try {
-		const cache = productsToReadyCacheSchema.safeParse(JSON.parse(raw ?? 'null'));
-		return cache.success ? cache.data : null;
+		const cache: unknown = JSON.parse(raw ?? 'null');
+		return isProductsToReadyCache(cache) ? cache : null;
 	} catch {
 		return null;
 	}

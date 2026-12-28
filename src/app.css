@@ -1,3 +1,35 @@
+@font-face {
+	font-family: 'Work Sans';
+	font-style: normal;
+	font-weight: 400;
+	src: url('/fonts/WorkSans-Regular.woff2') format('woff2');
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'Work Sans';
+	font-style: normal;
+	font-weight: 500;
+	src: url('/fonts/WorkSans-Medium.woff2') format('woff2');
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'Work Sans';
+	font-style: normal;
+	font-weight: 600;
+	src: url('/fonts/WorkSans-SemiBold.woff2') format('woff2');
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'Work Sans';
+	font-style: normal;
+	font-weight: 700;
+	src: url('/fonts/WorkSans-Bold.woff2') format('woff2');
+	font-display: swap;
+}
+
 :root {
 	--brand-yellow: #ffd313;
 	--brand-yellow-tint: #fffbeb;
@@ -83,14 +115,12 @@
 	--scrim: rgb(0 0 0 / 35%);
 	--sidebar-hover: rgb(255 255 255 / 6%);
 	--sidebar-pressed: rgb(255 255 255 / 8%);
-	--opacity-dimmed: 0.55;
 	--font-sans: 'Work Sans', sans-serif;
 	--font-mono: ui-monospace, monospace;
 	--weight-regular: 400;
 	--weight-medium: 500;
 	--weight-semibold: 600;
 	--weight-bold: 700;
-	--text-xs: 11px;
 	--text-label: 12px;
 	--text-sm: 13px;
 	--text-md: 14px;

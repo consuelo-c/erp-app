@@ -172,22 +172,22 @@
 
 	.terms {
 		padding-top: var(--space-6);
-		font-size: var(--text-sm);
+		font-size: var(--text-base);
 		border-top: var(--border-w-strong) solid var(--border-strong);
 	}
 
 	.terms :global(h2) {
-		font-size: var(--text-md);
+		font-size: var(--text-xl);
 	}
 
 	.terms :global(h3) {
-		font-size: var(--text-sm);
+		font-size: var(--text-lg);
 	}
 
 	@container (width >= 1024px) {
 		.quote-title {
 			margin-top: 44px;
-			font-size: 24px;
+			font: var(--type-screen-title);
 		}
 	}
 </style>

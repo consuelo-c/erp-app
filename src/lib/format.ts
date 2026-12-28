@@ -26,6 +26,15 @@ export function formatInteger(value: number): string {
 	return grouped.format(value);
 }
 
+export function formatListCount(
+	total: number,
+	nouns: [singular: string, plural: string],
+	paging: { page: number; pageCount: number }
+): string {
+	const count = `${formatInteger(total)} ${1 === total ? nouns[0] : nouns[1]}`;
+	return 1 < paging.pageCount ? `${count} · página ${paging.page} de ${paging.pageCount}` : count;
+}
+
 export function formatIdNumber(documentId: string): string {
 	const [, number, checkDigit] = documentId.match(/^(\d+)(-\d)?$/) ?? [];
 	return undefined === number ? documentId : formatInteger(Number(number)) + (checkDigit ?? '');

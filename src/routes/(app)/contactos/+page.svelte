@@ -11,6 +11,7 @@
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import { formatListCount } from '#lib/format.ts';
 	import { BANNED, contactBadges, EMPLOYEE_FILTER, noMatchText } from '#lib/contact-labels.ts';
 	import ReachLines from '../ReachLines.svelte';
 	import type { PageProps } from './$types';
@@ -28,16 +29,12 @@
 			filterOptions.find(({ key }) => key === filters.label)
 		)
 	);
-	const countLabel = $derived.by(() => {
-		const count = `${data.total} ${1 === data.total ? 'contacto' : 'contactos'}`;
-		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
-	});
-
-	function pageHref(pageNumber: number): string {
-		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
-		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
-		return `?${new URLSearchParams([...kept, ...turned])}`;
-	}
+	const countLabel = $derived(
+		formatListCount(data.total, ['contacto', 'contactos'], {
+			page: filters.page,
+			pageCount: data.pageCount
+		})
+	);
 </script>
 
 <svelte:head>
@@ -123,9 +120,7 @@
 			<div class="note">
 				<p>{countLabel}</p>
 			</div>
-			<div class="pages">
-				<Pagination current={filters.page} count={data.pageCount} href={pageHref} />
-			</div>
+			<Pagination current={filters.page} count={data.pageCount} />
 		{/if}
 	{/if}
 </Screen>
@@ -211,10 +206,6 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--text-body);
 		white-space: nowrap;
-	}
-
-	.pages {
-		margin-top: var(--space-8);
 	}
 
 	.note {

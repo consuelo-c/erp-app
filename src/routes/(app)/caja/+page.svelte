@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import Badge from '#lib/components/Badge.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
@@ -45,12 +44,6 @@
 		const pages = data.book.pageCount;
 		return 1 < pages ? `${count} · página ${filters.page} de ${pages}` : count;
 	});
-
-	function pageHref(pageNumber: number): string {
-		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
-		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
-		return `?${new URLSearchParams([...kept, ...turned])}`;
-	}
 
 	function link(entry: CashBookRow): string {
 		if (null !== entry.receivableId) {
@@ -180,9 +173,7 @@
 			</ul>
 		{/each}
 
-		<div class="pages">
-			<Pagination current={filters.page} count={data.book.pageCount} href={pageHref} />
-		</div>
+		<Pagination current={filters.page} count={data.book.pageCount} />
 	{/if}
 </Screen>
 
@@ -204,10 +195,6 @@
 		align-items: center;
 	}
 
-	.pages {
-		margin-top: var(--space-8);
-	}
-
 	.stat-grid {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
@@ -223,7 +210,7 @@
 	}
 
 	.stat__label {
-		font-size: var(--text-xs);
+		font-size: var(--text-label);
 		color: var(--text-secondary);
 	}
 

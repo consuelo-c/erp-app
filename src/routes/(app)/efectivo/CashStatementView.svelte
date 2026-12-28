@@ -1,5 +1,4 @@
 <script lang="ts">
-	import Card from '#lib/components/Card.svelte';
 	import { formatShortDay } from '#lib/datetime.ts';
 	import { formatBalance, formatSignedPesos } from '#lib/format.ts';
 	import { STATEMENT_LINE_LABELS } from '#lib/labels.ts';
@@ -35,76 +34,64 @@
 	}
 </script>
 
-<Card>
-	{#snippet head()}
-		<b class="card-label">{statement.isOwn ? 'Su efectivo' : `Efectivo de ${name}`}</b>
-	{/snippet}
-	<p class="meta anchor">
-		{#if null === statement.anchor}
-			{subject} nunca ha entregado efectivo.
-		{:else}
-			{anchorText(statement.anchor)}
-		{/if}
-	</p>
+<h2 class="section-title">{statement.isOwn ? 'Su efectivo' : `Efectivo de ${name}`}</h2>
+<p class="meta anchor">
+	{#if null === statement.anchor}
+		{subject} nunca ha entregado efectivo.
+	{:else}
+		{anchorText(statement.anchor)}
+	{/if}
+</p>
 
-	<div class="line">
+<ul class="detail-list statement">
+	<li class="detail-list__row--plain">
 		<span>Inicio</span>
 		<span class="nowrap">{formatBalance(statement.opening)}</span>
-	</div>
+	</li>
 
 	{#each shownLines as line (line.kind)}
-		<div class="line">
+		<li class="detail-list__row--plain">
 			<span>{STATEMENT_LINE_LABELS[line.kind]}</span>
 			<span class="nowrap">{lineAmount(line)}</span>
-		</div>
-		{#if 0 < line.rows.length}
-			<ul class="rows">
-				{#each line.rows as row (row.key)}
-					<li class="row">
-						<span class="row__text">
-							<span>{row.text}</span>
-							<small class="meta">
-								{formatShortDay(row.date)}{row.isCorrection ? ' · corrección' : ''}
-							</small>
-						</span>
-						<span class="nowrap">{formatSignedPesos(row.amount)}</span>
-					</li>
-				{/each}
-			</ul>
-		{/if}
+			{#if 0 < line.rows.length}
+				<ul class="rows">
+					{#each line.rows as row (row.key)}
+						<li class="row">
+							<span class="row__text">
+								<span>{row.text}</span>
+								<small class="meta">
+									{formatShortDay(row.date)}{row.isCorrection ? ' · corrección' : ''}
+								</small>
+							</span>
+							<span class="nowrap">{formatSignedPesos(row.amount)}</span>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</li>
 	{/each}
 
-	<div class="line line--total">
+	<li class="detail-list__row--strong">
 		<span>= Tiene</span>
-		<b class="nowrap">{formatBalance(statement.closing)}</b>
-	</div>
-</Card>
+		<span class="nowrap">{formatBalance(statement.closing)}</span>
+	</li>
+</ul>
 
 <style>
-	.card-label {
-		font-size: var(--text-lg);
-	}
-
 	.anchor {
 		margin: 0 0 var(--space-5);
 	}
 
-	.line {
-		display: flex;
-		gap: var(--space-5);
-		justify-content: space-between;
-		padding: var(--space-2) 0;
+	.statement {
 		font-variant-numeric: tabular-nums;
 	}
 
-	.line--total {
-		padding-top: var(--space-3);
-		margin-top: var(--space-2);
-		font-weight: 700;
-		border-top: var(--border-w-hair) solid var(--border-strong);
+	.statement > li {
+		flex-wrap: wrap;
 	}
 
 	.rows {
+		flex: 0 0 100%;
 		padding: 0 0 var(--space-2) var(--space-5);
 		margin: 0;
 		list-style: none;
@@ -115,7 +102,6 @@
 		gap: var(--space-5);
 		justify-content: space-between;
 		padding: var(--space-1) 0;
-		font-variant-numeric: tabular-nums;
 		color: var(--text-secondary);
 	}
 

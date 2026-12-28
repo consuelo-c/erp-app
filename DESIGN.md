@@ -9,6 +9,7 @@ colors:
   brand-ink: '#333333'
   neutral-0: '#FFFFFF'
   neutral-50: '#F7F7F7'
+  control-hover-bg: '#EFEFEF'
   neutral-200: '#E5E5E5'
   neutral-300: '#D4D4D4'
   neutral-400: '#A3A3A3'
@@ -28,6 +29,7 @@ colors:
   teal-bg: '#CCFBF1'
   violet-fg: '#6D28D9'
   violet-bg: '#EDE9FE'
+  status-confirmed-dot: '#B38F00'
   sand: '#7A5A2E'
   sand-hover: '#5E4321'
   sand-tint: '#F4ECDF'
@@ -37,16 +39,16 @@ typography:
     fontSize: '30px'
     fontWeight: 700
     lineHeight: 1.1
-  total:
-    fontFamily: 'Work Sans, sans-serif'
-    fontSize: '22px'
-    fontWeight: 700
-    lineHeight: 1.2
   screen-title:
     fontFamily: 'Work Sans, sans-serif'
     fontSize: '26px'
     fontWeight: 700
     lineHeight: 1.15
+  total:
+    fontFamily: 'Work Sans, sans-serif'
+    fontSize: '22px'
+    fontWeight: 700
+    lineHeight: 1.2
   section-title:
     fontFamily: 'Work Sans, sans-serif'
     fontSize: '20px'
@@ -66,6 +68,11 @@ typography:
     fontFamily: 'Work Sans, sans-serif'
     fontSize: '16px'
     fontWeight: 400
+    lineHeight: 1.3
+  form-label:
+    fontFamily: 'Work Sans, sans-serif'
+    fontSize: '15px'
+    fontWeight: 500
     lineHeight: 1.3
   body:
     fontFamily: 'Work Sans, sans-serif'
@@ -100,6 +107,7 @@ rounded:
   net: '14px'
   dialog: '16px'
   pill: '20px'
+  round: '50%'
 spacing:
   '1': '2px'
   '2': '4px'
@@ -114,7 +122,9 @@ spacing:
   '11': '22px'
   '12': '24px'
   '14': '32px'
+  space-section-above: '28px'
   screen-pad-x: '20px'
+  control-gap: '10px'
   field-gap: '14px'
   section-gap: '20px'
 components:
@@ -132,7 +142,11 @@ components:
     backgroundColor: '{colors.neutral-0}'
     textColor: '{colors.brand-ink}'
     rounded: '{rounded.card}'
-    padding: '14px'
+    padding: '16px'
+  button-outlined-hover:
+    backgroundColor: '{colors.control-hover-bg}'
+  button-outlined-pressed:
+    backgroundColor: '{colors.neutral-200}'
   button-disabled:
     backgroundColor: '{colors.neutral-50}'
     textColor: '{colors.neutral-400}'
@@ -167,10 +181,37 @@ components:
     rounded: '{rounded.input}'
     height: '44px'
     padding: '0 12px'
+  pagination-item:
+    backgroundColor: '{colors.neutral-50}'
+    textColor: '{colors.brand-ink}'
+    rounded: '{rounded.input}'
+    height: '44px'
+    padding: '0 10px'
+  pagination-current:
+    backgroundColor: '{colors.sand-tint}'
+    textColor: '{colors.sand-hover}'
   sidebar:
     backgroundColor: '{colors.neutral-900}'
     textColor: '{colors.neutral-300}'
     width: '260px'
+  drawer:
+    backgroundColor: '{colors.neutral-900}'
+    textColor: '{colors.neutral-300}'
+    rounded: '{rounded.dialog}'
+  bottom-bar:
+    backgroundColor: '{colors.neutral-0}'
+    textColor: '{colors.neutral-600}'
+    typography: '{typography.nav}'
+    height: '52px'
+  bottom-bar-current:
+    backgroundColor: '{colors.sand-tint}'
+    textColor: '{colors.sand-hover}'
+    rounded: '{rounded.net}'
+  action-menu:
+    backgroundColor: '{colors.neutral-0}'
+    textColor: '{colors.brand-ink}'
+    rounded: '{rounded.card}'
+    padding: '4px'
   modal:
     backgroundColor: '{colors.neutral-0}'
     rounded: '{rounded.dialog}'
@@ -183,51 +224,41 @@ components:
 <!-- impeccable:design-map -->
 
 Name: Banquetes Consuelo C ERP
-Colors: primary: brand-yellow #FFD313; neutral: neutral-0 #FFFFFF; semantic: success-fg #1B7F4B; primary: brand-yellow-hover #F2C500; primary: brand-yellow-pressed #E0B600; primary: brand-yellow-tint #FFFBEB; primary: brand-ink #333333; interactive: sand #7A5A2E (+22 more in the sidecar)
-Fonts: Work Sans (net, total, screen-title, section-title, amount, button, input, body, meta, label, badge, nav)
-Type sizes: net 30px, total 22px, screen-title 26px, section-title 20px, amount 17px, button 17px, input 16px, body 15px, meta 13px, label 12px, badge 12px, nav 12px
-Spacing: 1 2px, 2 4px, 3 6px, 4 8px, 5 10px, 6 12px, 7 14px, 8 16px, 9 18px, 10 20px, 11 22px, 12 24px, 14 32px, screen-pad-x 20px, field-gap 14px, section-gap 20px
-Radius: sm 6px, md 8px, input 10px, card 12px, net 14px, dialog 16px, pill 20px
+Colors: primary: brand-yellow #FFD313; neutral: brand-ink #333333; interactive: control-hover #EFEFEF; semantic: success-fg #1B7F4B; status: teal-fg #0F766E; primary: brand-yellow-hover #F2C500 (+25 more in the sidecar)
+Fonts: Work Sans (net, screen-title, total, section-title, amount, button, input, form-label, body, meta, label, badge, nav)
+Type sizes: net 30px, screen-title 26px, total 22px, section-title 20px, amount 17px, button 17px, input 16px, form-label 15px, body 15px, meta 13px, label 12px, badge 12px, nav 12px
+Spacing: 1 2px, 2 4px, 3 6px, 4 8px, 5 10px, 6 12px, 7 14px, 8 16px, 9 18px, 10 20px, 11 22px, 12 24px, 14 32px, space-section-above 28px, screen-pad-x 20px, control-gap 10px, field-gap 14px (+1 more in the frontmatter)
+Radius: sm 6px, md 8px, input 10px, card 12px, net 14px, dialog 16px, pill 20px, round 50%
 North Star: "The Dispatch Clipboard"
 Rules:
 
-- The Next Action Rule. Solid yellow marks an action to take, and nothing else.
-- The Shape Rule. Controls (chips, segments, pages) are square-cornered at 10px; only status badges are pills.
-- The Sand Rule. Selected means sand: a tint, a sand outline, dark sand text and a ✓. Links (anchors and `button.link`) are sand text with a yellow underline and the shared focus ring; blue is for information only.
+- The Next Action Rule. Solid yellow marks what to do next.
+- The Sand Rule. Selected means sand: a Sand Tint fill, a 2px sand outline, Sand Hover text and a ✓.
 - The Ink Floor Rule. Text on white is never lighter than Secondary Gray (#6B6B6B); Disabled Gray is for disabled things only.
-- The Bold Number Rule. Money and quantities that matter are bold; the label beside them is not.
-- The Border Holds Rule. Cards, chips and inputs are outlined by a 1.5px border (Hairline, or Control Gray #8A8A8A on controls), not a shadow: a soft shadow vanishes on a phone in sunlight.
+- The Full Contrast Rule. Opacity never shows a state.
+- (+3 more)
   Elevation:
-- Float: 0 8px 24px rgba(51, 51, 51, 0.16)
+- Float: 0 8px 24px rgb(51 51 51 / 16%)
 - Paper: 0 4px 20px rgb(0 0 0 / 15%)
   Don't:
 - Don't put yellow text on white, or the logo on yellow.
 - Don't set text on white lighter than #6B6B6B; #A3A3A3 is for disabled things.
+- Don't set text under 12px on screen.
+- Don't use opacity to show that something is inactive, reversed or unavailable; say it with a badge or a line.
+- Don't make a text button; a button is primary or outlined.
+- Don't pin or fix an action bar.
+- Don't give a screen its own width, page size, `pageHref` or pager spacing.
 - Don't outline a card with a shadow alone; shadows are for what floats.
 - Don't add gradients, textures, illustrations, emojis or celebratory motion.
-- Don't use blue or yellow for a link, or a pill for a control.
+- Don't use blue or yellow for a link, a dark fill for a selected control, or a pill for anything but a status.
 - Don't add a second accent color; teal and violet belong to the status ramp only.
-- Don't use a hard-coded hex, size or radius in a component; use the token.
-  Do:
-- Do use solid yellow (#FFD313) only for the action to take; Confirmed is a pale yellow tint with a yellow border.
-- Do give every control a resting fill, a 3:1 border, hover and pressed steps, and the shared focus ring.
-- Do use a single choice of up to four options as a full-width segmented bar whose labels may wrap to two lines; more than four stay chips in a scrollable row.
-- Do make every non-primary button outlined (white, the `--action-secondary-border` border, the card radius), Cancelar and Volver included; there is no text button. On a form, Cancelar and the save sit side by side at the right on desktop, each `--button-max-w` wide; on phones the save is on top, both full width.
-- Do put one primary action per screen, at the end of the content, in the page flow, never pinned; full width on phones.
-- Do make a next-step pair an outlined button plus the yellow primary, the same width, with the DOM in the same order: capped at 260px, the primary last, on the right; in a 2-column detail's right column on desktop, stacked with the primary on top, both filling the column; on phones stacked full width, primary on top. Dialogs stay a row, safe button first. A destructive confirm keeps yellow and names the act («Borrar marcas»), never «Sí», never red. Exceptions: a lone button, real alternatives («Guardar borrador / Pagar»), «Buscar» beside an input.
-- Do label every field and group above it in 15px medium ink, 8px above the control and 24px between groups.
-- Do keep taps at 48px, never under 44px.
-- Do keep typed text at 16px so phones don't zoom.
-- Do use the status ramp's pairs for order status, and the Brand's four pairs for messages.
-- Do use the shared components and `app.css` tokens; a new value goes in `app.css` and here first.
-  Navigation:
-- Sidebar C (1024px and up): Night, 260px, sticky at the full viewport height. Logo on top, a scrolling accordion of sections, a pinned footer (avatar, name, «Ayuda», «Cerrar sesión»). The open section's pages hang from a 2px rail; the current page is a sand-tint chip with a sand mark on the rail. Several sections can stay open, remembered on the device. The phone's «Más» menu is a bottom sheet that rises out of the bar: the footer (avatar, name, «Ayuda», «Cerrar sesión») is its header, over the same accordion at 48px rows.
-- Bottom bar, mark B: icons over 12px labels; the current slot is a sand-tint block over the whole slot, its label semibold in Sand Hover. «Más» is current only when no other slot is.
-- «⋯» B: a dropdown on every screen size, never a bottom sheet. Rows are 48px, in groups separated by hairlines (view, edit, money, notes, danger); danger is last, in the error color. A disabled row says why under its label. The list is capped to end clearly above the bottom bar and scrolls.
-- Search form: one layout on every list, top to bottom: a «FILTROS» header with «Limpiar filtros» as a text link beside it (only while the URL carries a value for one of the form's fields; no frame, no background); Desde and Hasta in two equal columns at every width, with the clear-dates link («Ver todos», «Todas las fechas») as the eyebrow on Hasta's label on optional ranges only; the text search first, taking the free width, then selects and chips wrapping, a chip-only field shrinking to the chip, `--tap-min` tall; «Buscar» in the last row, right on desktop and full width on phones.
-- Navigation tokens in `app.css`: `--sidebar-hover` (white 6%), `--sidebar-pressed` (white 8%), `--avatar-size` 32px, `--bar-item-min` 52px.
-  Components (22): Buttons, Inputs and fields, Search form, Chips, Cards, Badges, Notices, Navigation (Sidebar, Bottom Bar, «⋯» menu), Navigation footer, Next-step pair, Dialogs, Detail list, Sortable table header, Signature: Punch tile, Primary Button, Outlined Button, Field, Chip, Card, Status Badges, Warning Notice, Bottom Bar
+- Don't hard-code a hex, size or radius in a component; use the token.
+  Components (25): Buttons, Inputs and fields, Search form, Chips and choices, Pagination, Cards, Badges, Links, Notices, Detail list, Next step, «⋯» menu, Navigation, Dialogs, Sortable table header, Signature: Punch tile, Primary Button, Outlined Button, Field, Chip, Card, Status Badges, Next Step, Action Menu, Bottom Bar
   Map: GLOSSARY.md
   Map: src/app.css
   Map: src/lib/components/
+  Map: .claude/rules/ui.md
+  Map: static/fonts/
+  Map: src/lib/server/query.ts
+  Map: static/icons.svg
   Full: .impeccable/design-full.md (read a section when you need its detail)

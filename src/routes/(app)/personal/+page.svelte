@@ -33,10 +33,7 @@
 	{/if}
 
 	{#each data.employees as employee (employee.id)}
-		<Card
-			href={resolve('/(app)/personal/[id]', { id: String(employee.id) })}
-			dimmed={!employee.isEmployed}
-		>
+		<Card href={resolve('/(app)/personal/[id]', { id: String(employee.id) })}>
 			{#snippet head()}
 				<strong>{employee.fullName}</strong>
 				{#if employee.hasNotes}<NotesMark />{/if}

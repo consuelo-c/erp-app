@@ -496,7 +496,7 @@
 
 	.field-error {
 		margin: var(--space-3) 0;
-		font-size: var(--text-xs);
+		font-size: var(--text-label);
 		color: var(--error-fg);
 	}
 

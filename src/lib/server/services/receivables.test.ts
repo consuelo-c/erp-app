@@ -29,6 +29,7 @@ import {
 	recordReceivablePayment,
 	updateReceivable
 } from './receivables';
+import { PAGE_SIZE } from '../query';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -779,13 +780,13 @@ test('the filters combine', async () => {
 	expect(await listIds({ text: 'luz', hasBalance: '1' })).toEqual([luzMarina]);
 });
 
-test('the list pages 20 at a time, in SQL, and a page past the last shows the last', async () => {
-	for (let i = 0; i < 23; i++) {
+test('the list pages by the page size, in SQL, and a page past the last shows the last', async () => {
+	for (let i = 0; i < PAGE_SIZE + 3; i++) {
 		await issued([await orderFor()]);
 	}
 	const first = await listReceivables(db, {}, MANAGER);
-	expect(first).toMatchObject({ total: 23, pageCount: 2, filters: { page: 1 } });
-	expect(first.receivables).toHaveLength(20);
+	expect(first).toMatchObject({ total: PAGE_SIZE + 3, pageCount: 2, filters: { page: 1 } });
+	expect(first.receivables).toHaveLength(PAGE_SIZE);
 	const beyond = await listReceivables(db, { page: '9' }, MANAGER);
 	expect(beyond.filters.page).toBe(2);
 	expect(beyond.receivables).toHaveLength(3);

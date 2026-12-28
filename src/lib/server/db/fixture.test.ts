@@ -21,7 +21,7 @@ test('the catalog loads only when asked for', async () => {
 	const bare = createFixture();
 	expect((await listProducts(bare.db, {}, MANAGER)).products).toEqual([]);
 	const withCatalog = createFixture({ catalog: true });
-	expect((await listProducts(withCatalog.db, {}, MANAGER)).products.length).toBeGreaterThan(100);
+	expect((await listProducts(withCatalog.db, {}, MANAGER)).total).toBeGreaterThan(100);
 });
 
 test('a contact is found by the contacts service, and two of them do not collide', async () => {

@@ -7,6 +7,7 @@ import { movementStatements, recordMovement, recordOffset } from '#lib/server/se
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import * as route from './+page.server';
 import Page from './+page.svelte';
+import { PAGE_SIZE } from '#lib/server/query.ts';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/caja') } }));
 vi.mock('$app/state', () => state);
@@ -217,7 +218,7 @@ test('SALES never reads a payroll movement; asking for its concept reads as the 
 	expect(optionsOf(await bookOf(period))).toContain('Pago de nómina');
 });
 
-test('a range of more than 20 movements is paged, its count reading the page', async () => {
+test('a range of more than a page of movements is paged, its count reading the page', async () => {
 	const expense = {
 		direction: 'OUT',
 		description: 'Compra de bolsas',
@@ -226,17 +227,17 @@ test('a range of more than 20 movements is paged, its count reading the page', a
 		amount: '$1.000',
 		movement_date: '2026-10-21'
 	};
-	for (let count = 0; count < 20; count++) {
+	for (let count = 0; count < PAGE_SIZE; count++) {
 		await recordMovement(db, expense, MANAGER);
 	}
 	const first = await bookOf();
-	expect(first).toMatch(/22 movimientos · página 1 de 2\b/);
+	expect(first).toMatch(/52 movimientos · página 1 de 2\b/);
 	expect(first).toContain('aria-label="Páginas"');
 	expect(first).toMatch(/href="\?desde=2026-10-01&amp;hasta=2026-10-31&amp;pagina=2"/);
 	const second = await bookOf('?desde=2026-10-01&hasta=2026-10-31&pagina=2');
-	expect(second).toMatch(/22 movimientos · página 2 de 2\b/);
+	expect(second).toMatch(/52 movimientos · página 2 de 2\b/);
 	expect(second).toContain('href="/caja/1"');
-	expect(second).toMatch(/Salidas<\/div>\s*<div class="stat__value[^"]*">\$\s*68\.500/);
+	expect(second).toMatch(/Salidas<\/div>\s*<div class="stat__value[^"]*">\$\s*98\.500/);
 	expect(await bookOf('?desde=2026-10-20&hasta=2026-10-20')).toMatch(/2 movimientos · /);
 	expect(await bookOf('?desde=2026-10-20&hasta=2026-10-20')).not.toContain('página');
 });

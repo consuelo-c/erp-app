@@ -29,7 +29,7 @@ Success means two things, weighted equally:
 - **Fast capture.** Sales takes an order or quote while the client is still on the phone; a driver records a payment or a time in seconds.
 - **Exact records.** Every peso and every item can be traced: envelopes, the drawer, cuentas de cobro and counts reconcile without outside spreadsheets.
 
-It has been in production since November 23, 2026; production data is the company's record.
+It has been in production since November 23, 2026; production data is the company's record. Phases 44–53 reworked its look and navigation (controls, buttons, badges, the Sidebar and phone menu, one detail layout, one search form, shared page widths, accessibility and performance) without changing what it does.
 
 ## Positioning
 
@@ -41,12 +41,15 @@ Built for this one company, in its own words (`GLOSSARY.md`: Franja, Novedad, Cu
 - Field (DRIVER) on phones, outdoors in sunlight, often one-handed, between deliveries and pickups.
 - Warehouse (WAREHOUSE, DRIVER) on phones, counting and readying stock.
 - Printouts: order, quote, receipt, cuenta de cobro, payroll slip. Document titles in UPPERCASE.
-- Clients get links to their order or quote, mostly opened on phones from WhatsApp.
+- Clients get links to their order or quote, mostly opened on phones from WhatsApp. The pages speak to them as «tú», show the Bre-B payment under the totals, and say plainly when a quote has expired and offer to renew it on WhatsApp.
+- Type is never smaller than 12px, and controls have a visible border and focus ring; no state is shown by dimming.
 - Planning: screens and printouts are drawn on the Claude canvas ("Consuelo C ERP Canvas"); the Design System in code wins over the canvas, and the Brand wins over both.
 
 ## Capabilities and Constraints
 
-- Every role sees only what its policies allow; navigation is filtered by role (`src/lib/navigation.ts`).
+- Every role sees only what its policies allow; navigation is filtered by role (`src/lib/navigation.ts`). The Sidebar and the phone menu list seven groups (Operación, Inventario, Dinero, Horas, Personas, Reportes, Configuración); on a phone a bottom bar holds the first four screens the login can open.
+- Every screen has one name and one address; every list shows 50 rows a page.
+- Every screen has a clear way back («Volver», or «Cancelar» on a form) and one next step, at the end of its content; «Cobrar» takes a saldo and a deposit in one save.
 - Terminology is fixed by `GLOSSARY.md`: one name per concept, no synonyms in UI, code or issues.
 - UI copy is Spanish (Colombian); everything else (code, docs, issues) is English.
 - Business-rule warnings are soft: they advise and let the user continue ("Puedes continuar igual"); errors block only what really can't proceed.

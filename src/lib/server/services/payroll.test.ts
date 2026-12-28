@@ -21,6 +21,7 @@ import {
 import { updateHolidays } from './settings';
 import { saveEmployeePunch } from './timesheets';
 import { recordOffset } from './cash';
+import { PAGE_SIZE } from '../query';
 
 const TODAY = '2026-10-17';
 const WEEK = '2026-10-12';
@@ -605,15 +606,15 @@ test("Semana's year is the year of the period's last day", async () => {
 	expect(summary(page)[0]).toMatchObject({ weekNumber: 1, year: 2027 });
 });
 
-test('the runs list paginates by 20 and clamps the page', async () => {
-	vi.setSystemTime(new Date('2027-03-20T17:00:00Z'));
-	for (let index = 0; index < 21; index += 1) {
+test('the runs list paginates by the page size and clamps the page', async () => {
+	vi.setSystemTime(new Date('2027-11-20T17:00:00Z'));
+	for (let index = 0; index < PAGE_SIZE + 1; index += 1) {
 		const week = new Date(Date.UTC(2026, 9, 12 + 7 * index)).toISOString().slice(0, 10);
 		await runFor(anaId, week);
 	}
 	const input = { from: '2026-01-01', to: '2027-12-31' };
 	const first = await listPayrollRuns(db, input, MANAGER);
-	expect([first.runs.length, first.total, first.pageCount]).toEqual([20, 21, 2]);
+	expect([first.runs.length, first.total, first.pageCount]).toEqual([PAGE_SIZE, PAGE_SIZE + 1, 2]);
 	const last = await listPayrollRuns(db, { ...input, page: '9' }, MANAGER);
 	expect([last.runs.length, last.filters.page]).toEqual([1, 2]);
 });

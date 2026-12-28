@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { addDays, dialTimeShape, getTodaysDate, getWeekStart, toClockTime } from '#lib/datetime.ts';
+import { addDays, getTodaysDate, getWeekStart, toClockTime } from '#lib/datetime.ts';
 import { type HourConcept } from '#lib/payroll.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
+import { dialTimeShape } from '../clock-time-schema';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, type SaveResult } from '../result';
 import { countWorkedMinutes, deriveOvertime, HOUR_ROW_SOURCES } from '../overtime';

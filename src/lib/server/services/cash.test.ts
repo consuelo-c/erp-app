@@ -23,6 +23,7 @@ import { reportIncident } from './incidents';
 import { addNote } from './notes';
 import { cancelOrder } from './orders';
 import { recordReceivablePayment } from './receivables';
+import { PAGE_SIZE } from '../query';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -300,25 +301,19 @@ test('the three totals follow the filters, and net is in minus out', async () =>
 	});
 });
 
-test('the book shows 20 movements a page, its count and totals covering the whole range', async () => {
-	for (let day = 1; day <= 25; day++) {
-		const movementDate = `2026-10-${String(day).padStart(2, '0')}`;
+test('the book shows a page of movements, its count and totals covering the whole range', async () => {
+	for (let day = 1; day <= PAGE_SIZE + 5; day++) {
+		const movementDate = `2026-10-${String(((day - 1) % 25) + 1).padStart(2, '0')}`;
 		await record({ ...(0 === day % 5 ? expense : income), movement_date: movementDate });
 	}
 	const first = await getCashBook(db, {}, MANAGER);
 	const second = await getCashBook(db, { page: '2' }, MANAGER);
-	expect(first.entries).toHaveLength(20);
+	expect(first.entries).toHaveLength(PAGE_SIZE);
 	expect(first.entries[0]?.movementDate).toBe('2026-10-25');
-	expect(second.entries.map((entry) => entry.movementDate)).toEqual([
-		'2026-10-05',
-		'2026-10-04',
-		'2026-10-03',
-		'2026-10-02',
-		'2026-10-01'
-	]);
-	expect(first).toMatchObject({ total: 25, pageCount: 2, filters: { page: 1 } });
-	expect(second).toMatchObject({ total: 25, pageCount: 2, filters: { page: 2 } });
-	const whole = { inflow: 2400000, outflow: 225000, net: 2175000 };
+	expect(second.entries).toHaveLength(5);
+	expect(first).toMatchObject({ total: PAGE_SIZE + 5, pageCount: 2, filters: { page: 1 } });
+	expect(second).toMatchObject({ total: PAGE_SIZE + 5, pageCount: 2, filters: { page: 2 } });
+	const whole = { inflow: 5280000, outflow: 495000, net: 4785000 };
 	expect(first.totals).toEqual(whole);
 	expect(second.totals).toEqual(whole);
 	expect((await getCashBook(db, { page: '9' }, MANAGER)).filters.page).toBe(2);

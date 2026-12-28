@@ -84,7 +84,7 @@
 		height: 4px;
 		margin: 0 auto var(--space-5);
 		background: var(--border-sidebar);
-		border-radius: 2px;
+		border-radius: var(--radius-pill);
 	}
 
 	.drawer__head {

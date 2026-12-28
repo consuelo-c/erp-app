@@ -21,3 +21,8 @@ paths:
 - A new icon comes from Lucide (24 grid, 2px stroke) and goes into `static/icons.svg`.
 - A form the canvas draws on its own is its own route, never embedded in another screen; a `Modal` only confirms or takes one field (a punch's time), never a whole form.
 - A `Popup` holds a short form opened from a row of a sheet (the Conteos sheet's count and review), never a form the canvas draws on its own; it is exempt from `UnsavedChangesGuard`, and closing it discards what was typed.
+- Every text control (`Input`, `Select`, `Textarea`, `SearchInput`, the stepper, the Markdown editor) has the `--control-border` at 1.5px and the `--focus-ring` on `:focus-visible` only.
+- Opacity never shows a state: an inactive or reversed row stays at full contrast and says so with a badge or a line.
+- No font size under 12px (`--text-label` is the floor).
+- No screen sets its own width: every screen fills the shared `Screen` column (`--content-max-w`), forms included. A narrower block inside a screen (a stat grid) is the exception.
+- Every paginated list uses `PAGE_SIZE` (50, in `src/lib/server/query.ts`) and the `Pagination` component, which builds its own links; no page defines its own page size, `pageHref` or pager spacing.

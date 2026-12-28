@@ -8,7 +8,7 @@ import type { SettingKey } from '#lib/settings.ts';
 import { hasCashTab, POLICIES, type Role } from '#lib/roles.ts';
 import { hasAnyRole, refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
-import { containing, optional, paginate, type Clause } from '../query';
+import { containing, optional, PAGE_SIZE, paginate, type Clause } from '../query';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import {
 	buildMoneyStatement,
@@ -1008,8 +1008,6 @@ const cashBookFiltersSchema = z.object({
 
 export type CashBookFilters = z.infer<typeof cashBookFiltersSchema> & { from: string; to: string };
 
-export const CASH_BOOK_PAGE_SIZE = 20;
-
 export type CashBookEntry = {
 	id: number;
 	movementDate: string;
@@ -1179,7 +1177,7 @@ async function listEntries(db: D1Database, where: Clause, offset: number): Promi
 			order by cash_movements.movement_date desc, cash_movements.id desc
 			limit ? offset ?`
 		)
-		.bind(...where.params, CASH_BOOK_PAGE_SIZE, offset)
+		.bind(...where.params, PAGE_SIZE, offset)
 		.all<BookRowColumns>();
 	return results.map(toBookRow);
 }
@@ -1404,7 +1402,7 @@ export async function getCashBook(
 	};
 	const where = whereClause(filters, actor);
 	const { total, ...totals } = await sumTotals(db, where);
-	const { page, pageCount, offset } = paginate(total, filters.page, CASH_BOOK_PAGE_SIZE);
+	const { page, pageCount, offset } = paginate(total, filters.page, PAGE_SIZE);
 	return {
 		filters: { ...filters, page },
 		entries: await listEntries(db, where, offset),

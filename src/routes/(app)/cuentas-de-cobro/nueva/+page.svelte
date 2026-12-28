@@ -45,54 +45,52 @@
 			failure={form}
 		/>
 	{:else if data.picker}
-		<div class="picker">
-			<p class="ask">¿De qué pedido es la cuenta de cobro?</p>
-			<p class="meta lead">
-				Pedidos sin cancelar y sin otra cuenta de cobro. Después puedes sumar otros pedidos del
-				mismo cliente.
-			</p>
-			<ListSearchForm
-				clearHref={resolve('/(app)/cuentas-de-cobro/nueva')}
-				text={{
-					label: 'Pedido o cliente',
-					placeholder: 'Número de pedido o cliente',
-					value: data.text
-				}}
-			/>
-			{#if 0 === data.picker.orders.length}
-				<p class="meta none">Ningún pedido coincide.</p>
-			{:else}
-				<ul class="phone-rows">
-					{#each data.picker.orders as order (order.id)}
-						<li>
-							<a
-								class="phone-row"
-								href="{resolve('/(app)/cuentas-de-cobro/nueva')}?{new URLSearchParams({
-									pedido: String(order.id)
-								})}"
-							>
-								<span class="phone-row__main">
-									<b>Pedido #{order.id} · {order.clientName}</b>
-									<span class="meta">
-										Evento {formatShortDay(order.eventDate)} · Total {formatPesos(order.orderTotal)}
-									</span>
+		<p class="ask">¿De qué pedido es la cuenta de cobro?</p>
+		<p class="meta lead">
+			Pedidos sin cancelar y sin otra cuenta de cobro. Después puedes sumar otros pedidos del mismo
+			cliente.
+		</p>
+		<ListSearchForm
+			clearHref={resolve('/(app)/cuentas-de-cobro/nueva')}
+			text={{
+				label: 'Pedido o cliente',
+				placeholder: 'Número de pedido o cliente',
+				value: data.text
+			}}
+		/>
+		{#if 0 === data.picker.orders.length}
+			<p class="meta none">Ningún pedido coincide.</p>
+		{:else}
+			<ul class="phone-rows">
+				{#each data.picker.orders as order (order.id)}
+					<li>
+						<a
+							class="phone-row"
+							href="{resolve('/(app)/cuentas-de-cobro/nueva')}?{new URLSearchParams({
+								pedido: String(order.id)
+							})}"
+						>
+							<span class="phone-row__main">
+								<b>Pedido #{order.id} · {order.clientName}</b>
+								<span class="meta">
+									Evento {formatShortDay(order.eventDate)} · Total {formatPesos(order.orderTotal)}
 								</span>
-								<span class="phone-row__amount">
-									{#if isPaidOrder(order)}
-										<Badge tone="success">Pagado</Badge>
-									{:else}
-										Saldo <b>{formatPesos(order.balance)}</b>
-									{/if}
-								</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-				{#if data.picker.hasMore}
-					<p class="meta more">Se muestran los 50 pedidos más recientes. Busca para ver otros.</p>
-				{/if}
+							</span>
+							<span class="phone-row__amount">
+								{#if isPaidOrder(order)}
+									<Badge tone="success">Pagado</Badge>
+								{:else}
+									Saldo <b>{formatPesos(order.balance)}</b>
+								{/if}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+			{#if data.picker.hasMore}
+				<p class="meta more">Se muestran los 50 pedidos más recientes. Busca para ver otros.</p>
 			{/if}
-		</div>
+		{/if}
 	{/if}
 </Screen>
 
@@ -103,10 +101,6 @@
 
 	.lead {
 		margin: 0 0 var(--space-8);
-	}
-
-	.picker {
-		max-width: 720px;
 	}
 
 	.ask {

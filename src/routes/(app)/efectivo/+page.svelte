@@ -36,57 +36,51 @@
 		<p class="meta none">Nadie tiene efectivo por entregar.</p>
 	{/if}
 
-	<div class="page">
-		{#if 0 < people.length}
-			<ul class="phone-rows">
-				{#each people as person (person.employeeId)}
-					<li>
-						<a
-							class="phone-row"
-							href={resolve('/(app)/efectivo/[persona]', { persona: String(person.employeeId) })}
-						>
-							<span class="phone-row__main">
-								<b>{person.name}</b>
-								<span class="meta">
-									Última entrega: {lastHandoverText(person.lastHandoverDate)}
-								</span>
+	{#if 0 < people.length}
+		<ul class="phone-rows">
+			{#each people as person (person.employeeId)}
+				<li>
+					<a
+						class="phone-row"
+						href={resolve('/(app)/efectivo/[persona]', { persona: String(person.employeeId) })}
+					>
+						<span class="phone-row__main">
+							<b>{person.name}</b>
+							<span class="meta">
+								Última entrega: {lastHandoverText(person.lastHandoverDate)}
 							</span>
-							<span class="phone-row__amount">Tiene <b>{formatBalance(person.balance)}</b></span>
+						</span>
+						<span class="phone-row__amount">Tiene <b>{formatBalance(person.balance)}</b></span>
+					</a>
+					{#if null === allows.count}
+						<a
+							class="row__count"
+							href={resolve('/(app)/efectivo/[persona]/cuadre', {
+								persona: String(person.employeeId)
+							})}
+						>
+							Cuadrar
 						</a>
-						{#if null === allows.count}
-							<a
-								class="row__count"
-								href={resolve('/(app)/efectivo/[persona]/cuadre', {
-									persona: String(person.employeeId)
-								})}
-							>
-								Cuadrar
-							</a>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-			{#if 1 < people.length}
-				<p class="total">
-					<span>Total por entregar</span>
-					<b class="nowrap">{formatPesos(total)}</b>
-				</p>
-			{/if}
+					{/if}
+				</li>
+			{/each}
+		</ul>
+		{#if 1 < people.length}
+			<p class="total">
+				<span>Total por entregar</span>
+				<b class="nowrap">{formatPesos(total)}</b>
+			</p>
 		{/if}
-		<p class="deposits">
-			<span>Depósitos por devolver (de todos los clientes)</span>
-			<b class="nowrap">{formatPesos(depositsToReturn)}</b>
-		</p>
-	</div>
+	{/if}
+	<p class="deposits">
+		<span>Depósitos por devolver (de todos los clientes)</span>
+		<b class="nowrap">{formatPesos(depositsToReturn)}</b>
+	</p>
 </Screen>
 
 <style>
 	p {
 		margin: 0;
-	}
-
-	.page {
-		max-width: 720px;
 	}
 
 	.none {

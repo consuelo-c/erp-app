@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import Badge from '#lib/components/Badge.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
@@ -17,12 +16,6 @@
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.runs.filters);
-
-	function pageHref(pageNumber: number): string {
-		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
-		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
-		return `?${new URLSearchParams([...kept, ...turned])}`;
-	}
 </script>
 
 <svelte:head>
@@ -95,9 +88,7 @@
 			</tbody>
 		</table>
 
-		<div class="pages">
-			<Pagination current={filters.page} count={data.runs.pageCount} href={pageHref} />
-		</div>
+		<Pagination current={filters.page} count={data.runs.pageCount} />
 	{/if}
 </Screen>
 
@@ -119,10 +110,6 @@
 		position: absolute;
 		inset: 0;
 		content: '';
-	}
-
-	.pages {
-		margin-top: var(--space-8);
 	}
 
 	.nowrap {

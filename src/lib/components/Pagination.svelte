@@ -1,20 +1,26 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getPageNumbers } from '#lib/navigation.ts';
 
 	interface Props {
 		current: number;
 		count: number;
-		href: (pageNumber: number) => string;
 	}
 
-	let { current, count, href }: Props = $props();
+	let { current, count }: Props = $props();
+
+	function href(pageNumber: number): string {
+		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
+		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
+		return `?${new URLSearchParams([...kept, ...turned])}`;
+	}
 
 	const pageNumbers = $derived(getPageNumbers(current, count));
 </script>
 
 {#snippet step(label: string, target: number, isAvailable: boolean)}
 	{#if isAvailable}
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller's href keeps the current route -->
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the href keeps the current route -->
 		<a class="pagination__step" href={href(target)}>{label}</a>
 	{:else}
 		<span class="pagination__step pagination__step--disabled" aria-disabled="true">{label}</span>
@@ -32,7 +38,7 @@
 					{pageNumber}
 				</span>
 			{:else}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller's href keeps the current route -->
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the href keeps the current route -->
 				<a class="pagination__item" href={href(pageNumber)} aria-label="Página {pageNumber}">
 					{pageNumber}
 				</a>
@@ -49,6 +55,7 @@
 		gap: var(--space-3);
 		align-items: center;
 		justify-content: center;
+		margin-top: var(--space-8);
 	}
 
 	.pagination__item,

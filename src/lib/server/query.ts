@@ -96,6 +96,21 @@ export function listWhere(
 		: { where: `(${byNumber}) or (${conjunction})`, params: [typed.id, ...params] };
 }
 
+export const PAGE_SIZE = 50;
+
+export function pageOfList<T>(
+	items: T[],
+	page: number
+): { items: T[]; total: number; page: number; pageCount: number } {
+	const { page: clamped, pageCount, offset } = paginate(items.length, page, PAGE_SIZE);
+	return {
+		items: items.slice(offset, offset + PAGE_SIZE),
+		total: items.length,
+		page: clamped,
+		pageCount
+	};
+}
+
 export function paginate(
 	total: number,
 	page: number,

@@ -104,7 +104,7 @@
 								placeholder="Ej. {format(key, SETTINGS[key].placeholder)}"
 								inputmode={'number' === input ? 'numeric' : undefined}
 								aria-invalid={undefined !== error}
-								required={!SETTINGS[key].schema.safeParse('').success}
+								required={SETTINGS[key].required}
 							/>
 							{#if unit}
 								<span class="settings__unit">{unit}</span>

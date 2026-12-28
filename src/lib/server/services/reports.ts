@@ -6,7 +6,7 @@ import { isOtherProduct } from '#lib/orders.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { eventFieldsSchema } from '../audit';
-import { getThisWeek, optional, paginate, type Clause } from '../query';
+import { getThisWeek, optional, PAGE_SIZE, paginate, type Clause } from '../query';
 import { type CashConcept } from './cash';
 import { HELD_LINES_SQL } from './inventory';
 import { DAMAGE_CHARGED_SQL } from './order-money';
@@ -54,8 +54,6 @@ export const EVENT_ACTIONS = [
 ] as const;
 
 export type EventAction = (typeof EVENT_ACTIONS)[number];
-
-export const AUDIT_LOG_PAGE_SIZE = 20;
 
 const auditLogSchema = z.object({
 	from: optional(z.iso.date()),
@@ -214,7 +212,7 @@ export async function getAuditLog(
 	const where = clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1';
 	const params = clauses.flatMap((clause) => clause.params);
 	const [total, usernames] = await Promise.all([countEvents(db, where, params), listUsernames(db)]);
-	const { page, pageCount, offset } = paginate(total, parsed.page, AUDIT_LOG_PAGE_SIZE);
+	const { page, pageCount, offset } = paginate(total, parsed.page, PAGE_SIZE);
 	const filters = { ...parsed, page };
 	const { results } = await db
 		.prepare(
@@ -222,7 +220,7 @@ export async function getAuditLog(
 			after, reason, ip, user_agent, ${RECORD_NAME_SQL} as record_name
 			from events where ${where} order by created_at desc, id desc limit ? offset ?`
 		)
-		.bind(...params, AUDIT_LOG_PAGE_SIZE, offset)
+		.bind(...params, PAGE_SIZE, offset)
 		.all<EventRow>();
 	return {
 		events: results.map(toAuditEvent),

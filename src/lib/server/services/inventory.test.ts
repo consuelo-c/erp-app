@@ -146,9 +146,13 @@ test('the category filter narrows the sheet, and the filters come back as read',
 	const linen = await fixture.product({ name: 'Mantel blanco', category: 'LINENS' });
 	const result = await sheet({ search: ' mantel ', category: 'LINENS' });
 	expect(result.products.map((row) => row.id)).toEqual([linen]);
-	expect(result.filters).toEqual({ search: 'mantel', category: 'LINENS' });
+	expect(result.filters).toEqual({ search: 'mantel', category: 'LINENS', page: 1 });
 	expect((await sheet({ category: 'DECOR' })).products).toEqual([]);
-	expect((await sheet({ category: 'NOPE' })).filters).toEqual({ search: '', category: undefined });
+	expect((await sheet({ category: 'NOPE' })).filters).toEqual({
+		search: '',
+		category: undefined,
+		page: 1
+	});
 });
 
 test('every role reads the sheet, and no login gets a 403', async () => {
