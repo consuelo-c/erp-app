@@ -20,6 +20,7 @@ import {
 	listWhere,
 	optional,
 	orderBySql,
+	PAGE_SIZE,
 	paginate,
 	searchTextSchema,
 	sortFields,
@@ -432,8 +433,6 @@ export async function updateQuote(
 	return quotes.update(db, { input, actor, edit: { inputSchema: quoteInputSchema, prepare } });
 }
 
-export const QUOTES_PAGE_SIZE = 20;
-
 const listSchema = z.object({
 	text: optional(searchTextSchema),
 	from: optional(z.iso.date()),
@@ -540,7 +539,7 @@ export async function listQuotes(
 	const parsed = listSchema.parse(withThisWeek(input));
 	const { where, params } = listWhere(listClauses(parsed), listSearch(parsed));
 	const { total, hasQuotes } = await countQuotes(db, { where, params });
-	const { page, pageCount, offset } = paginate(total, parsed.page, QUOTES_PAGE_SIZE);
+	const { page, pageCount, offset } = paginate(total, parsed.page, PAGE_SIZE);
 	const filters = { ...parsed, page };
 	const { results } = await db
 		.prepare(
@@ -550,7 +549,7 @@ export async function listQuotes(
 			${hasNotesSql('QUOTE')} as has_notes, ${STATE_RANK_SQL} as state_rank
 			from quotes where ${where} order by ${orderBySql(parsed, LIST_SORTS)} limit ? offset ?`
 		)
-		.bind(today, ...params, QUOTES_PAGE_SIZE, offset)
+		.bind(today, ...params, PAGE_SIZE, offset)
 		.all<SummaryRow>();
 	const quotes = results.map((row) => toSummary(row, today));
 	return { quotes, total, pageCount, filters, hasQuotes };

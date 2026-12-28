@@ -43,6 +43,7 @@ import {
 	listWhere,
 	optional,
 	orderBySql,
+	PAGE_SIZE,
 	paginate,
 	searchTextSchema,
 	sortFields,
@@ -1404,8 +1405,6 @@ function shortageWarning(shortages: Shortage[]): string | undefined {
 		: shortages.map((each) => `Faltan ${each.short} ${each.name} para esas fechas`).join('. ');
 }
 
-export const ORDERS_PAGE_SIZE = 20;
-
 const listSchema = z.object({
 	text: optional(searchTextSchema),
 	from: optional(z.iso.date()),
@@ -1517,7 +1516,7 @@ export async function listOrders(
 		.bind(...params)
 		.first<{ total: number }>();
 	const total = count?.total ?? 0;
-	const { page, pageCount, offset } = paginate(total, parsed.page, ORDERS_PAGE_SIZE);
+	const { page, pageCount, offset } = paginate(total, parsed.page, PAGE_SIZE);
 	const filters = { ...parsed, page };
 	const { results } = await db
 		.prepare(
@@ -1529,7 +1528,7 @@ export async function listOrders(
 			json_extract(delivery_attributes, '$.driver_set') as delivery_driver_set
 			from orders where ${where} order by ${orderBySql(parsed, LIST_SORTS)} limit ? offset ?`
 		)
-		.bind(...params, ORDERS_PAGE_SIZE, offset)
+		.bind(...params, PAGE_SIZE, offset)
 		.all<SummaryRow>();
 	return { orders: results.map(toSummary), total, pageCount, filters };
 }

@@ -33,7 +33,6 @@ import {
 	getOrderWarnings,
 	getPublicToken,
 	listOrders,
-	ORDERS_PAGE_SIZE,
 	rescheduleTrips,
 	updateOrder,
 	type OrderAllows,
@@ -49,6 +48,7 @@ import { reportIncident, reverseIncident } from './incidents';
 import { getReceivableDetail, issueReceivable } from './receivables';
 import { getCashStatement } from './cash-handovers';
 import { getTodaysDate } from '#lib/datetime.ts';
+import { PAGE_SIZE } from '../query';
 
 let db: D1Database;
 let database: DatabaseSync;
@@ -1506,12 +1506,12 @@ test('with no sort, or a tampered one, the list keeps its date-descending order'
 
 test('the list is paginated in SQL, a page past the last showing the last', async () => {
 	const ids = [];
-	for (let i = 0; i <= ORDERS_PAGE_SIZE; i += 1) {
+	for (let i = 0; i <= PAGE_SIZE; i += 1) {
 		ids.push(await create());
 	}
 	const first = await listOrders(db, ANY_DELIVERY, SALES);
-	expect(first.orders).toHaveLength(ORDERS_PAGE_SIZE);
-	expect(first).toMatchObject({ total: ORDERS_PAGE_SIZE + 1, pageCount: 2 });
+	expect(first.orders).toHaveLength(PAGE_SIZE);
+	expect(first).toMatchObject({ total: PAGE_SIZE + 1, pageCount: 2 });
 	const second = await listOrders(db, { ...ANY_DELIVERY, page: '2' }, SALES);
 	expect(second.orders.map(({ id }) => id)).toEqual([ids[0]]);
 	expect(second.filters.page).toBe(2);

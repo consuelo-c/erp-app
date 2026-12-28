@@ -96,6 +96,8 @@ export function listWhere(
 		: { where: `(${byNumber}) or (${conjunction})`, params: [typed.id, ...params] };
 }
 
+export const PAGE_SIZE = 50;
+
 export function paginate(
 	total: number,
 	page: number,

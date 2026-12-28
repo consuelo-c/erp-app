@@ -629,10 +629,10 @@ test('a second run keeps an order taken out of Nº 4794', () => {
 	expect(order?.receivable_id).toBeNull();
 });
 
-test('twenty-two entregas fill two pages of October, and Luis and Natalia still hold some cash', async () => {
+test('twenty-two entregas fill one page of October, and Luis and Natalia still hold some cash', async () => {
 	const db = openSeededD1();
 	const list = await listHandovers(db, { from: '2026-10-01', to: '2026-10-31' }, MANAGER);
-	expect(list).toMatchObject({ count: 22, pageCount: 2 });
+	expect(list).toMatchObject({ count: 22, pageCount: 1 });
 	expect(list.totals).toEqual({ amount: 1_715_000, depositsAmount: 400_000, total: 2_115_000 });
 	expect(list.handovers.filter((handover) => null === handover.receiver)).toHaveLength(1);
 	const holding = await listHoldingPeople(db, MANAGER);

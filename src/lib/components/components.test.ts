@@ -13,6 +13,7 @@ import Field from './Field.svelte';
 import ListAction from './ListAction.svelte';
 import ListSearchForm from './ListSearchForm.svelte';
 import NextStep from './NextStep.svelte';
+import Pagination from './Pagination.svelte';
 import { getMenu } from '#lib/navigation.ts';
 import { withoutComments } from '#lib/test-html.ts';
 import Modal from './Modal.svelte';
@@ -645,4 +646,18 @@ test('NextStep: the secondary comes before the primary, and a disabled action sh
 	expect(body).toMatch(/<a [^>]*href="\/pagos"[^>]*btn--outlined/);
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>[^]*?Marcar/);
 	expect(body).toContain('Sin conexión.');
+});
+
+test('Pagination: its links keep the query, drop `pagina` for page 1 and set it for the others', () => {
+	atUrl('http://localhost/pedidos?texto=luz&desde=2026-10-01&orden=id&pagina=2');
+	const { body } = render(Pagination, { props: { current: 2, count: 3 } });
+	const hrefs = [...body.matchAll(/href="([^"]*)"/g)].map((match) =>
+		match[1].replaceAll('&amp;', '&')
+	);
+	expect(hrefs).toEqual([
+		'?texto=luz&desde=2026-10-01&orden=id',
+		'?texto=luz&desde=2026-10-01&orden=id',
+		'?texto=luz&desde=2026-10-01&orden=id&pagina=3',
+		'?texto=luz&desde=2026-10-01&orden=id&pagina=3'
+	]);
 });

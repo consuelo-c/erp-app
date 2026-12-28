@@ -15,7 +15,7 @@ import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { containing, foldedSql, IN_IDS_SQL, paginate, type Clause } from '../query';
+import { containing, foldedSql, IN_IDS_SQL, PAGE_SIZE, paginate, type Clause } from '../query';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { readSettings } from './settings';
 
@@ -612,8 +612,6 @@ export async function findContactsByPhone(
 	return null === phone ? [] : matchesWhere(db, 'phone = ?', [phone]);
 }
 
-export const CONTACTS_PAGE_SIZE = 20;
-
 const listSchema = z.object({
 	search: z.string().trim().catch(''),
 	label: z.string().optional().catch(undefined),
@@ -752,7 +750,7 @@ export async function listContacts(
 		.bind(...params)
 		.first<{ total: number }>();
 	const total = count?.total ?? 0;
-	const { page, pageCount, offset } = paginate(total, parsed.page, CONTACTS_PAGE_SIZE);
+	const { page, pageCount, offset } = paginate(total, parsed.page, PAGE_SIZE);
 	const filters = { ...parsed, page };
 	const { results } = await db
 		.prepare(
@@ -761,7 +759,7 @@ export async function listContacts(
 			${from} where ${where}
 			order by full_name collate nocase, contacts.id limit ? offset ?`
 		)
-		.bind(...params, CONTACTS_PAGE_SIZE, offset)
+		.bind(...params, PAGE_SIZE, offset)
 		.all<SummaryRow>();
 	return { contacts: results.map(toSummary), total, pageCount, filters, labels };
 }

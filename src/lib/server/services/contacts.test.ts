@@ -24,6 +24,7 @@ import {
 	searchClients,
 	updateContact
 } from './contacts';
+import { PAGE_SIZE } from '../query';
 
 let fixture: ReturnType<typeof createFixture>;
 let db: D1Database;
@@ -447,14 +448,15 @@ test('search by name or by three digits of the phone, with the etiqueta filter, 
 	expect(await names({ label: 'BOGUS', page: 'x' })).toHaveLength(3);
 	expect(await names({ search: 'Decorador' })).toEqual([]);
 
-	for (let i = 0; i < 19; i++) {
+	for (let i = 0; i < PAGE_SIZE - 3; i++) {
 		await fixture.contact({ phone: `320 000 00${10 + i}`, full_name: `Zoila ${i}` });
 	}
 	const first = await listContacts(db, {}, SALES);
-	expect(first).toMatchObject({ total: 22, pageCount: 2, filters: { page: 1 } });
-	expect(first.contacts).toHaveLength(20);
+	expect(first).toMatchObject({ total: PAGE_SIZE, pageCount: 1, filters: { page: 1 } });
+	expect(first.contacts).toHaveLength(PAGE_SIZE);
+	await fixture.contact({ phone: '320 000 0099', full_name: 'Zoila 99' });
 	const second = await listContacts(db, { page: '2' }, SALES);
-	expect(second.contacts.map((contact) => contact.fullName)).toEqual(['Zoila 8', 'Zoila 9']);
+	expect(second.contacts.map((contact) => contact.fullName)).toEqual(['Zoila 99']);
 	expect((await listContacts(db, { page: '1000' }, SALES)).filters.page).toBe(2);
 });
 

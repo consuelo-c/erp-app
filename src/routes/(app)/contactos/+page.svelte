@@ -32,12 +32,6 @@
 		const count = `${data.total} ${1 === data.total ? 'contacto' : 'contactos'}`;
 		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
 	});
-
-	function pageHref(pageNumber: number): string {
-		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
-		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
-		return `?${new URLSearchParams([...kept, ...turned])}`;
-	}
 </script>
 
 <svelte:head>
@@ -123,9 +117,7 @@
 			<div class="note">
 				<p>{countLabel}</p>
 			</div>
-			<div class="pages">
-				<Pagination current={filters.page} count={data.pageCount} href={pageHref} />
-			</div>
+			<Pagination current={filters.page} count={data.pageCount} />
 		{/if}
 	{/if}
 </Screen>
@@ -211,10 +203,6 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--text-body);
 		white-space: nowrap;
-	}
-
-	.pages {
-		margin-top: var(--space-8);
 	}
 
 	.note {

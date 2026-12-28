@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import HelpCallout from '#lib/components/HelpCallout.svelte';
@@ -36,12 +35,6 @@
 		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
 	});
 	const isEmpty = $derived(!isFiltered && 0 === data.orders.length);
-
-	function pageHref(pageNumber: number): string {
-		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
-		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
-		return `?${new URLSearchParams([...kept, ...turned])}`;
-	}
 </script>
 
 <svelte:head>
@@ -177,9 +170,7 @@
 				</tbody>
 			</table>
 
-			<div class="pages">
-				<Pagination current={filters.page} count={data.pageCount} href={pageHref} />
-			</div>
+			<Pagination current={filters.page} count={data.pageCount} />
 		{/if}
 	{/if}
 </Screen>
@@ -218,10 +209,6 @@
 		align-items: center;
 		padding: var(--space-14) 0 var(--space-12);
 		text-align: center;
-	}
-
-	.pages {
-		margin-top: var(--space-8);
 	}
 
 	.table {

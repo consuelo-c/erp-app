@@ -5,6 +5,7 @@ import { requireRole, type Actor } from '../actor';
 import {
 	foldedSql,
 	optional,
+	PAGE_SIZE,
 	paginate,
 	searchTextSchema,
 	withThisWeek,
@@ -975,8 +976,6 @@ function toColumns({ employee, period, form, settings, actor }: Save, run: Compu
 	};
 }
 
-export const PAYROLL_RUNS_PAGE_SIZE = 20;
-
 const runsFiltersSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
@@ -1070,7 +1069,7 @@ export async function listPayrollRuns(
 		.bind(...params)
 		.first<{ total: number }>();
 	const total = counted!.total;
-	const { page, pageCount, offset } = paginate(total, filters.page, PAYROLL_RUNS_PAGE_SIZE);
+	const { page, pageCount, offset } = paginate(total, filters.page, PAGE_SIZE);
 	const { results } = await db
 		.prepare(
 			`select payroll_runs.id, payroll_runs.week_number, payroll_runs.period_end,
@@ -1079,7 +1078,7 @@ export async function listPayrollRuns(
 			order by payroll_runs.payment_date desc, contacts.full_name collate nocase, payroll_runs.id
 			limit ? offset ?`
 		)
-		.bind(...params, PAYROLL_RUNS_PAGE_SIZE, offset)
+		.bind(...params, PAGE_SIZE, offset)
 		.all<RunSummaryRow>();
 	const runs = results.map(toRunSummary);
 	return { filters: { ...filters, page }, runs, total, pageCount };

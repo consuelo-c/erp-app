@@ -52,12 +52,6 @@
 	function formatWhen(createdAt: number): string {
 		return `${formatLongDay(getInstantDate(createdAt))} · ${formatInstantTime(createdAt)}`;
 	}
-
-	function pageHref(pageNumber: number): string {
-		const kept = [...page.url.searchParams].filter(([name]) => 'pagina' !== name);
-		const turned = 1 === pageNumber ? [] : [['pagina', String(pageNumber)]];
-		return `?${new URLSearchParams([...kept, ...turned])}`;
-	}
 </script>
 
 <svelte:head>
@@ -180,9 +174,7 @@
 			{/each}
 		</div>
 
-		<div class="pages">
-			<Pagination current={filters.page} count={data.pageCount} href={pageHref} />
-		</div>
+		<Pagination current={filters.page} count={data.pageCount} />
 	{/if}
 </Screen>
 
@@ -275,10 +267,6 @@
 
 	.event__agent {
 		max-width: 420px;
-	}
-
-	.pages {
-		margin-top: var(--space-8);
 	}
 
 	@container (width >= 1024px) {

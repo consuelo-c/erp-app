@@ -25,3 +25,4 @@ paths:
 - Opacity never shows a state: an inactive or reversed row stays at full contrast and says so with a badge or a line.
 - No font size under 12px (`--text-label` is the floor).
 - No screen sets its own width: every screen fills the shared `Screen` column (`--content-max-w`), forms included. A narrower block inside a screen (a stat grid) is the exception.
+- Every paginated list uses `PAGE_SIZE` (50, in `src/lib/server/query.ts`) and the `Pagination` component, which builds its own links; no page defines its own page size, `pageHref` or pager spacing.
