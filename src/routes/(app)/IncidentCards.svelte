@@ -99,7 +99,7 @@
 </script>
 
 {#each incidents as incident (incident.id)}
-	<Card dimmed={null !== incident.reversal}>
+	<Card>
 		{#snippet head()}
 			<b class="incident__when">{reportedWhen(incident)}</b>
 			<Badge tone={'ACTIVE' === incident.status ? 'warning' : undefined}>

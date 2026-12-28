@@ -187,7 +187,7 @@
 	@container (width >= 1024px) {
 		.quote-title {
 			margin-top: 44px;
-			font-size: 24px;
+			font: var(--type-screen-title);
 		}
 	}
 </style>

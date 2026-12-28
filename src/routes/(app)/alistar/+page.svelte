@@ -128,7 +128,7 @@
 							</li>
 						{/each}
 					</ul>
-					<h3 class="day__orders-title">Pedidos</h3>
+					<h2 class="day__orders-title">Pedidos</h2>
 					<ul class="orders">
 						{#each orders as order (order.orderId)}
 							{@const label = `Pedido ${order.orderId}`}
@@ -150,7 +150,7 @@
 
 <style>
 	p,
-	h3,
+	h2,
 	ul {
 		padding: 0;
 		margin: 0;
@@ -223,7 +223,8 @@
 
 	.orders a {
 		display: inline-block;
-		padding-block: var(--space-1);
+		padding-block: var(--space-3);
+		margin-block: calc(-1 * var(--space-3));
 	}
 
 	.day {

@@ -480,7 +480,7 @@
 		appearance: textfield;
 		outline: none;
 		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
+		border: var(--border-w) solid var(--control-border);
 		border-radius: var(--radius-input);
 	}
 
@@ -489,7 +489,7 @@
 	}
 
 	.stepper__qty:focus-visible {
-		border-color: var(--border-strong);
+		box-shadow: var(--focus-ring);
 	}
 
 	.stepper__qty[aria-invalid='true'] {

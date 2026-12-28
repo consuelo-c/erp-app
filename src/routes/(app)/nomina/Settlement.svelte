@@ -235,14 +235,16 @@
 		</div>
 	{/if}
 
-	<WeekPicker
-		title="Periodo salarial"
-		range="{formatShortDay(week.periodStart)} – {formatLongDay(week.periodEnd)}"
-		previousHref={weekHref(addDays(week.periodStart, -7))}
-		nextHref={week.periodStart < getWeekStart(data.today)
-			? weekHref(addDays(week.periodStart, 7))
-			: null}
-	/>
+	<div class="payroll__week">
+		<WeekPicker
+			title="Periodo salarial"
+			range="{formatShortDay(week.periodStart)} – {formatLongDay(week.periodEnd)}"
+			previousHref={weekHref(addDays(week.periodStart, -7))}
+			nextHref={week.periodStart < getWeekStart(data.today)
+				? weekHref(addDays(week.periodStart, 7))
+				: null}
+		/>
+	</div>
 	<div class="payroll__period">
 		<p class="meta">
 			Horas extras que paga: {formatShortDay(week.extraHours.start)} – {formatShortDay(
@@ -503,6 +505,17 @@
 <style>
 	.payroll__selector {
 		margin-bottom: var(--section-gap);
+	}
+
+	@media (width <= 639px) {
+		.payroll__week :global(.week-picker) {
+			flex-wrap: wrap;
+		}
+
+		.payroll__week :global(.week-picker__range) {
+			text-align: center;
+			white-space: normal;
+		}
 	}
 
 	.payroll__selector :global(.select) {

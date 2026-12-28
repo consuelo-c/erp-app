@@ -49,7 +49,7 @@
 		</div>
 	{:else}
 		{#each data.logins as login (login.id)}
-			<Card href={resolve('/(app)/logins/[id]', { id: String(login.id) })} dimmed={!login.isActive}>
+			<Card href={resolve('/(app)/logins/[id]', { id: String(login.id) })}>
 				{#snippet head()}
 					<strong>{login.username}</strong>
 					{#if login.isActive}

@@ -175,3 +175,9 @@ test('Por día: a day lists its orders by trip time, the ones without a time las
 	expect(positions[0]).toBeGreaterThan(-1);
 	expect(positions).toEqual(positions.toSorted((first, second) => first - second));
 });
+
+test('Por día: «Pedidos» is an h2 under the h1, never a skipped h3', () => {
+	const body = pageOf(ONLINE);
+	expect(body).toMatch(/<h2[^>]*>Pedidos<\/h2>/);
+	expect(body).not.toMatch(/<h3/);
+});

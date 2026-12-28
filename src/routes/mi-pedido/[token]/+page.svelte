@@ -157,7 +157,7 @@
 
 	.terms {
 		padding-top: var(--space-6);
-		font-size: var(--text-sm);
+		font-size: var(--text-base);
 		border-top: var(--border-w-strong) solid var(--border-strong);
 	}
 
@@ -175,7 +175,7 @@
 		}
 
 		.order-head__title {
-			font-size: 24px;
+			font: var(--type-screen-title);
 		}
 
 		.trips {

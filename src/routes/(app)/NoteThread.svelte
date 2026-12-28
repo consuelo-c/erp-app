@@ -168,6 +168,12 @@
 		padding-bottom: var(--space-14);
 	}
 
+	.notes :global(button.link) {
+		display: inline-block;
+		padding-block: var(--space-3);
+		margin-block: calc(-1 * var(--space-3));
+	}
+
 	.notes__text {
 		font-size: var(--text-base);
 		line-height: 1.4;

@@ -102,12 +102,7 @@
 					<tbody>
 						{#each products as product (product.id)}
 							{@const category = CATEGORY_LABELS[product.category]}
-							<tr
-								class={[
-									data.canEdit && 'table__row--link',
-									!product.isActive && 'table__row--inactive'
-								]}
-							>
+							<tr class={[data.canEdit && 'table__row--link']}>
 								<td class="table__icon">
 									<span class="hint" title={category}>
 										<Icon name={CATEGORY_ICONS[product.category]} />
@@ -255,10 +250,6 @@
 
 	.table__row--link {
 		position: relative;
-	}
-
-	.table__row--inactive {
-		opacity: 0.55;
 	}
 
 	.table__link {

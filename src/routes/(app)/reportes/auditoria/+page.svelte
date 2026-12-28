@@ -253,7 +253,7 @@
 		flex-direction: column;
 		gap: var(--space-6);
 		padding: 0 var(--space-2) var(--space-7);
-		font-size: var(--text-xs);
+		font-size: var(--text-label);
 	}
 
 	.event__changes {

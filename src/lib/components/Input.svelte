@@ -16,12 +16,12 @@
 		color: var(--text-body);
 		outline: none;
 		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
+		border: var(--border-w) solid var(--control-border);
 		border-radius: var(--radius-input);
 	}
 
 	.input:focus-visible {
-		border-color: var(--border-strong);
+		box-shadow: var(--focus-ring);
 	}
 
 	.input[aria-invalid='true'] {

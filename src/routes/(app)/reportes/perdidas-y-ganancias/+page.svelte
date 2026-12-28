@@ -355,7 +355,7 @@
 	}
 
 	.stat__label {
-		font-size: var(--text-xs);
+		font-size: var(--text-label);
 		color: var(--text-secondary);
 	}
 
