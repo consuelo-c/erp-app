@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
 import { SETTINGS, type SettingKey } from '#lib/settings.ts';
+import { SETTING_SCHEMAS } from '../setting-schemas';
 import { createMemoryD1 } from './memory-d1';
 
 const defaults = readFileSync('scripts/settings-defaults.sql', 'utf8');
@@ -21,7 +22,7 @@ test('creates every settings key, each passing its Zod schema', () => {
 	const rows = readSettings();
 	expect(rows.map((row) => row.key)).toEqual(Object.keys(SETTINGS).sort());
 	for (const row of rows) {
-		const { schema } = SETTINGS[row.key as SettingKey];
+		const schema = SETTING_SCHEMAS[row.key as SettingKey];
 		expect(schema.safeParse(row.value).success, String(row.key)).toBe(true);
 	}
 });
@@ -30,7 +31,7 @@ test('loads the 2026 and 2027 holidays', () => {
 	const { value } = database
 		.prepare("select value from settings where key = 'PAYROLL_HOLIDAYS'")
 		.get() as { value: string };
-	const holidays = SETTINGS.PAYROLL_HOLIDAYS.schema.parse(value);
+	const holidays = SETTING_SCHEMAS.PAYROLL_HOLIDAYS.parse(value);
 	expect(holidays.filter((holiday) => holiday.date.startsWith('2026'))).toHaveLength(18);
 	expect(holidays.filter((holiday) => holiday.date.startsWith('2027'))).toHaveLength(18);
 });
@@ -39,7 +40,7 @@ test('seeds no vacation seasons', () => {
 	const { value } = database
 		.prepare("select value from settings where key = 'ORDERS_VACATION_SEASONS'")
 		.get() as { value: string };
-	expect(SETTINGS.ORDERS_VACATION_SEASONS.schema.parse(value)).toEqual([]);
+	expect(SETTING_SCHEMAS.ORDERS_VACATION_SEASONS.parse(value)).toEqual([]);
 });
 
 test('the help is a first draft: an intro, at least ten questions and no images', () => {
@@ -56,7 +57,7 @@ test("the contacts' etiquetas are the seven services and Vetado, sorted by name"
 	const { value } = database
 		.prepare("select value from settings where key = 'CONTACTS_LABELS'")
 		.get() as { value: string };
-	expect(SETTINGS.CONTACTS_LABELS.schema.parse(value)).toEqual([
+	expect(SETTING_SCHEMAS.CONTACTS_LABELS.parse(value)).toEqual([
 		{ key: 'BARISTA', name: 'Barista' },
 		{ key: 'BARTENDER', name: 'Bartender' },
 		{ key: 'CHEF', name: 'Chef' },

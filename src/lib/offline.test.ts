@@ -163,3 +163,36 @@ test("a missing or malformed copy of Alistar's is nothing", () => {
 		readProductsToReadyCache(JSON.stringify({ ...toReady, report: { totals: [] } }))
 	).toBeNull();
 });
+
+test('a copy with a missing or wrong date, or a non-integer capturedAt, is nothing', () => {
+	const noDate = { ...cache, date: undefined };
+	expect(readDispatchCache(JSON.stringify(noDate), '2026-10-26')).toBeNull();
+	expect(readDispatchCache(JSON.stringify({ ...cache, date: 20261026 }), '2026-10-26')).toBeNull();
+	expect(
+		readDispatchCache(JSON.stringify({ ...cache, date: '2026-02-30' }), '2026-10-26')
+	).toBeNull();
+	expect(readDispatchCache(JSON.stringify({ ...cache, capturedAt: 1.5 }), '2026-10-26')).toBeNull();
+	expect(readDispatchCache(JSON.stringify({ ...cache, capturedAt: '1' }), '2026-10-26')).toBeNull();
+});
+
+test('a copy whose day has no rows is nothing', () => {
+	const day = { today: '2026-10-26', date: '2026-10-26' };
+	expect(readDispatchCache(JSON.stringify({ ...cache, day }), '2026-10-26')).toBeNull();
+});
+
+test('filters with an unknown direction or mover fall back to showing everything', () => {
+	const all = readDispatchFilters(null);
+	expect(
+		readDispatchFilters('{"directions":["DELIVERIES","SIDEWAYS"],"movers":["COMPANY"]}')
+	).toEqual(all);
+	expect(readDispatchFilters('{"directions":["PICKUPS"],"movers":["ROBOT"]}')).toEqual(all);
+	expect(readDispatchFilters('{"directions":["PICKUPS"],"movers":["CLIENT"]}')).toEqual({
+		directions: ['PICKUPS'],
+		movers: ['CLIENT']
+	});
+});
+
+test('a checklist with a non-string line is none', () => {
+	const raw = JSON.stringify({ 1043: { status: 'CONFIRMED', lines: ['7:20', 9] } });
+	expect(readChecklist(raw, '1043', 'CONFIRMED')).toEqual([]);
+});

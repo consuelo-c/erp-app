@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { typedClockTime } from '#lib/datetime.ts';
+import { typedClockTime } from '#lib/server/datetime.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';

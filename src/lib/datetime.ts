@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 const COMPANY_TIMEZONE = 'America/Bogota';
 
 const civilDateFormat = new Intl.DateTimeFormat('en-CA', { timeZone: COMPANY_TIMEZONE });
@@ -77,41 +75,11 @@ export function formatClockTime(clockTime: string): string {
 	return formatTime(hour, minute);
 }
 
-const HOUR_MESSAGE = 'Escribe la hora, de 1 a 12';
-const MINUTE_MESSAGE = 'Escribe los minutos, de 0 a 59';
-
-export const dialTimeShape = {
-	hour: z.coerce
-		.number({ error: HOUR_MESSAGE })
-		.int(HOUR_MESSAGE)
-		.min(1, HOUR_MESSAGE)
-		.max(12, HOUR_MESSAGE),
-	minute: z.coerce
-		.number({ error: MINUTE_MESSAGE })
-		.int(MINUTE_MESSAGE)
-		.min(0, MINUTE_MESSAGE)
-		.max(59, MINUTE_MESSAGE),
-	period: z.enum(['am', 'pm'], 'Escoge a.m. o p.m.')
-};
-
 type DialTime = { hour: number; minute: number; period: 'am' | 'pm' };
 
 export function toClockTime({ hour, minute, period }: DialTime): string {
 	const hour24 = (hour % 12) + ('pm' === period ? 12 : 0);
 	return `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-}
-
-export function typedClockTime(typed: {
-	hour: string;
-	minute: string;
-	period: 'am' | 'pm' | '';
-}): string | null {
-	const { hour, minute, period } = typed;
-	if ('' === hour.trim()) {
-		return '' === minute.trim() && '' === period ? null : `:${minute}`;
-	}
-	const parsed = z.object(dialTimeShape).safeParse({ hour, minute: minute.trim() || '0', period });
-	return parsed.success ? toClockTime(parsed.data) : `${hour}:${minute}`;
 }
 
 export function toDialTime(clockTime: string) {

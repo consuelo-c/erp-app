@@ -11,7 +11,7 @@ import { MANAGER } from './fixture';
 import { openWeek } from '../services/payroll';
 import { getCashBook, movementSchema } from '../services/cash';
 import { getCashStatement, listHandovers, listHoldingPeople } from '../services/cash-handovers';
-import { SETTINGS } from '#lib/settings.ts';
+import { SETTING_SCHEMAS } from '../setting-schemas';
 import { checkDigitOf, contactAttributesSchema, isAutoDocument } from '../services/contacts';
 import { employeeAttributesSchema } from '../services/employees';
 import { countDetailsSchema, listCountSheet } from '../services/inventory';
@@ -107,7 +107,7 @@ test('loads clients, two transporters, a decorator, one banned, the other etique
 	const setting = database
 		.prepare("select value from settings where key = 'CONTACTS_LABELS'")
 		.get();
-	const known = SETTINGS.CONTACTS_LABELS.schema.parse(setting?.value).map(({ key }) => key);
+	const known = SETTING_SCHEMAS.CONTACTS_LABELS.parse(setting?.value).map(({ key }) => key);
 	for (const contact of contacts) {
 		const labels = JSON.parse(String(contact.labels)) as string[];
 		expect(

@@ -73,6 +73,24 @@ export default defineConfig(
 		}
 	},
 	{
+		files: ['src/**/*.{ts,js,svelte}'],
+		ignores: ['src/lib/server/**', '**/*.server.ts', '**/*.test.{ts,js}'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['zod', 'zod/*'],
+							message:
+								'zod stays on the server: import it only under src/lib/server/, in *.server.ts files, in tests and in scripts.'
+						}
+					]
+				}
+			]
+		}
+	},
+	{
 		files: ['**/*.test.{ts,js}'],
 		rules: { 'max-lines-per-function': 'off' }
 	}

@@ -2,13 +2,12 @@ import { z } from 'zod';
 import {
 	BANNED,
 	EMPLOYEE_FILTER,
-	contactLabelsSchema,
-	labelKeysSchema,
 	makeLabelKey,
 	sortByName,
 	TRANSPORTER,
 	type ContactLabel
 } from '#lib/contact-labels.ts';
+import { contactLabelsSchema, labelKeysSchema } from '../contact-labels';
 import { fold } from '#lib/format.ts';
 import { normalizePhone } from '#lib/phone.ts';
 import { INVALID_WHATSAPP, normalizeWhatsapp } from '#lib/whatsapp.ts';

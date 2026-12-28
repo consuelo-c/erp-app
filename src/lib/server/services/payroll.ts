@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
-import { SETTINGS } from '#lib/settings.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import {
@@ -12,6 +11,7 @@ import {
 	type Clause
 } from '../query';
 import { documentSearchClause, searchClause } from './contacts';
+import { SETTING_SCHEMAS } from '../setting-schemas';
 import { auditedInsert, auditedUpdate, type Row } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 import {
@@ -126,7 +126,7 @@ type Computed = {
 type StoredEarning = Computed['earnings'][number];
 
 const snapshotSchema = z.object(
-	Object.fromEntries(PAYROLL_SETTINGS.map((key) => [key, SETTINGS[key].schema]))
+	Object.fromEntries(PAYROLL_SETTINGS.map((key) => [key, SETTING_SCHEMAS[key]]))
 );
 
 export type EarningRow = {

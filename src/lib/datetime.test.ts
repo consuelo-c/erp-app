@@ -15,11 +15,11 @@ import {
 	formatSpelledDate,
 	formatWeekday,
 	formatWeekRange,
-	typedClockTime,
 	getInstantDate,
 	getTodaysDate,
 	getWeekStart
 } from './datetime';
+import { typedClockTime } from './server/datetime';
 
 const BOGOTA_10PM = new Date('2026-08-15T03:00:00Z');
 

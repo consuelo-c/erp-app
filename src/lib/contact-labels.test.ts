@@ -1,13 +1,12 @@
 import { expect, test } from 'vitest';
 import {
 	contactBadges,
-	contactLabelsSchema,
 	deleteLabelText,
-	labelKeysSchema,
 	makeLabelKey,
 	noMatchText,
 	type ContactLabel
 } from './contact-labels';
+import { contactLabelsSchema, labelKeysSchema } from './server/contact-labels';
 
 const builtIn: ContactLabel[] = [
 	{ key: 'TRANSPORTER', name: 'Transportador' },
