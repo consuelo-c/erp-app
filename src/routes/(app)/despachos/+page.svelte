@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PrototypeSwitcher from '#lib/components/PrototypeSwitcher.svelte';
 	import { resolve } from '$app/paths';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import Card from '#lib/components/Card.svelte';
@@ -101,6 +102,15 @@
 		event.currentTarget.form?.requestSubmit();
 	}
 </script>
+
+<PrototypeSwitcher
+	prefix="despachos"
+	variants={[
+		{ key: 'Hoy', name: 'today' },
+		{ key: 'A', name: 'badges wrap' },
+		{ key: 'B', name: 'badges under the #id below 360px' }
+	]}
+/>
 
 <svelte:head>
 	<title>Despachos · Banquetes Consuelo C</title>

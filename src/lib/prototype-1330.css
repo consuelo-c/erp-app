@@ -1,0 +1,66 @@
+/* PROTOTYPE (#1330): throwaway variant styles, never merged. Keyed by <html data-proto>. */
+
+/* A9 Despachos — A: the badges wrap under each other, right-aligned */
+html:has([data-proto='despachos-A']) .trip .card__head {
+	align-items: flex-start;
+}
+html:has([data-proto='despachos-A']) .trip .badges {
+	flex: 0 1 auto;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	row-gap: var(--space-2);
+}
+
+/* A9 Despachos — B: below 360px the #id sits on its own line, the badges under it */
+@media (width < 360px) {
+	html:has([data-proto='despachos-B']) .trip .card__head {
+		flex-direction: column;
+		gap: var(--space-2);
+		align-items: flex-start;
+	}
+}
+
+/* A9 Horas Equipo — A: below 360px the totals labels may wrap */
+@media (width < 360px) {
+	html:has([data-proto='equipo-A']) .team-cards td[colspan] {
+		white-space: normal;
+	}
+}
+
+/* A9 Horas Equipo — B: below 360px, tighter side padding in every cell */
+@media (width < 360px) {
+	html:has([data-proto='equipo-B']) .team-cards .table td,
+	html:has([data-proto='equipo-B']) .team-cards .table th {
+		padding-inline: var(--space-3);
+	}
+}
+
+/* A12 client pages — A: terms and observations capped at 60ch (about 70 characters) */
+html:has([data-proto='cliente-A']) .client-page .terms > *,
+html:has([data-proto='cliente-A']) .client-page .observations {
+	max-width: 60ch;
+}
+
+/* A12 client pages — B: terms at body size (fewer characters a line, same column) */
+html:has([data-proto='cliente-B']) .client-page .terms {
+	font-size: var(--text-base);
+}
+
+/* A12 client pages — C: the whole client column narrower */
+html:has([data-proto='cliente-C']) .client-page {
+	max-width: 560px;
+}
+
+/* A9 Horas Equipo — C: below 360px, A + B together, and the first column flush left */
+@media (width < 360px) {
+	html:has([data-proto='equipo-C']) .team-cards td[colspan] {
+		white-space: normal;
+	}
+	html:has([data-proto='equipo-C']) .team-cards .table td,
+	html:has([data-proto='equipo-C']) .team-cards .table th {
+		padding-inline: var(--space-3);
+	}
+	html:has([data-proto='equipo-C']) .team-cards .table :is(td, th):first-child {
+		padding-left: 0;
+	}
+}

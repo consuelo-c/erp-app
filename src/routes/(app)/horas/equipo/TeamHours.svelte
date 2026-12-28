@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PrototypeSwitcher from '#lib/components/PrototypeSwitcher.svelte';
 	import { resolve } from '$app/paths';
 	import Card from '#lib/components/Card.svelte';
 	import Notice from '#lib/components/Notice.svelte';
@@ -31,6 +32,16 @@
 		return null === time ? '—' : format(time);
 	}
 </script>
+
+<PrototypeSwitcher
+	prefix="equipo"
+	variants={[
+		{ key: 'Hoy', name: 'today' },
+		{ key: 'A', name: 'totals labels wrap' },
+		{ key: 'B', name: 'tighter cells below 360px' },
+		{ key: 'C', name: 'A + B, first column flush' }
+	]}
+/>
 
 {#snippet totals(member: TeamMember)}
 	{#each member.hours as row (row.concept)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PrototypeSwitcher from '#lib/components/PrototypeSwitcher.svelte';
 	import BreBBlock from '#lib/components/BreBBlock.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import { formatLongDay } from '#lib/datetime.ts';
@@ -17,7 +18,31 @@
 			: `Válida hasta ${formatLongDay(quote.validUntil)}`
 	);
 	const isTransportPending = $derived(null === quote.transportCost);
+	const PROTO_TERMS =
+		'<h2>Alquiler</h2><p>' +
+		'El cliente recibe los productos contados y en buen estado, y los devuelve igual en la fecha acordada. Los productos rotos, perdidos o muy sucios se cobran a precio de reposición, y ese valor se descuenta del depósito de garantía. Si el daño supera el depósito, la diferencia se paga antes de la recogida. '.repeat(
+			3
+		) +
+		'</p><h2>Pagos</h2><p>' +
+		'El pedido se confirma con el anticipo. El saldo se paga antes de la entrega, por Bre-B o en efectivo al conductor. El depósito se devuelve en los cinco días hábiles siguientes a la recogida, por el mismo medio en que se pagó. '.repeat(
+			2
+		) +
+		'</p>';
+	const PROTO_OBS =
+		'Entregar por la portería de servicio, no por la principal. El salón queda en el segundo piso y hay ascensor de carga hasta las 6 p. m. Llamar a Doña Gloria al llegar; ella recibe y firma la planilla.';
+	const terms = $derived(data.terms || PROTO_TERMS);
+	const observations = $derived(quote.observations || PROTO_OBS);
 </script>
+
+<PrototypeSwitcher
+	prefix="cliente"
+	variants={[
+		{ key: 'Hoy', name: 'today' },
+		{ key: 'A', name: 'terms capped at about 70 characters' },
+		{ key: 'B', name: 'terms at body size' },
+		{ key: 'C', name: 'narrower page, 560px' }
+	]}
+/>
 
 <svelte:head>
 	<title>Cotización #{quote.id} · Banquetes Consuelo C</title>
@@ -96,9 +121,9 @@
 	<BreBBlock qr={quote.breB.qr} llave={quote.breB.key} />
 {/if}
 
-{#if quote.observations}
+{#if observations}
 	<h2 class="section-title">Observaciones</h2>
-	<p class="observations">{quote.observations}</p>
+	<p class="observations">{observations}</p>
 {/if}
 
 {#if isCancelled}
@@ -112,10 +137,10 @@
 	</div>
 {/if}
 
-{#if data.terms}
+{#if terms}
 	<h2 class="section-title terms-title">Términos y condiciones</h2>
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- renderTerms' output: raw HTML escaped, links and images filtered -->
-	<div class="prose terms">{@html data.terms}</div>
+	<div class="prose terms">{@html terms}</div>
 {/if}
 
 <style>
