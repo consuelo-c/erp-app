@@ -105,10 +105,6 @@
 		margin: 0 0 var(--space-8);
 	}
 
-	.picker {
-		max-width: 720px;
-	}
-
 	.ask {
 		margin-bottom: var(--space-3);
 		font-weight: var(--weight-bold);

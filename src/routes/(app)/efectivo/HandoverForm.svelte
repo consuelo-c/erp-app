@@ -225,12 +225,6 @@
 {/if}
 
 <style>
-	.giver,
-	.figures,
-	.handover {
-		max-width: 560px;
-	}
-
 	.negative {
 		color: var(--warning-fg);
 	}

@@ -132,10 +132,6 @@
 </Screen>
 
 <style>
-	.cuadre {
-		max-width: 560px;
-	}
-
 	.lead {
 		margin: 0 0 var(--space-6);
 	}

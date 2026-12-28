@@ -85,10 +85,6 @@
 		margin: 0;
 	}
 
-	.page {
-		max-width: 720px;
-	}
-
 	.none {
 		padding: var(--space-14) 0 var(--space-12);
 		text-align: center;
