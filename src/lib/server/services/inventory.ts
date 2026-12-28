@@ -4,7 +4,7 @@ import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 import { sortCountSheet } from '#lib/catalog.ts';
-import { PAGE_SIZE, paginate } from '../query';
+import { pageOfList } from '../query';
 import { setStock, STOCK_FIXED } from './stock';
 import { CATEGORIES, matchesSearch, type Category } from './products';
 
@@ -169,17 +169,6 @@ function sheetRow(
 	};
 }
 
-function pageOfSheet(rows: CountSheetRow[], filters: CountSheetFilters): CountSheet {
-	const sorted = sortCountSheet(rows);
-	const { page, pageCount, offset } = paginate(sorted.length, filters.page, PAGE_SIZE);
-	return {
-		products: sorted.slice(offset, offset + PAGE_SIZE),
-		total: sorted.length,
-		pageCount,
-		filters: { ...filters, page }
-	};
-}
-
 export async function listCountSheet(
 	db: D1Database,
 	input: unknown,
@@ -206,7 +195,8 @@ export async function listCountSheet(
 			)
 		)
 		.map((product) => sheetRow(product, byProduct.get(product.id) ?? [], { actor, isReviewer }));
-	return pageOfSheet(rows, filters);
+	const { items, total, page, pageCount } = pageOfList(sortCountSheet(rows), filters.page);
+	return { products: items, total, pageCount, filters: { ...filters, page } };
 }
 
 export async function getUnitsOnRent(

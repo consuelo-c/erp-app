@@ -5,7 +5,7 @@ import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import { sortCatalog } from '#lib/catalog.ts';
 import { fold } from '#lib/format.ts';
-import { PAGE_SIZE, paginate } from '../query';
+import { pageOfList } from '../query';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { openingStock } from './stock';
 
@@ -265,14 +265,13 @@ async function readProducts(
 	const { results } = await db
 		.prepare(SELECT_LISTED_PRODUCT)
 		.all<ProductRow & { has_notes: number }>();
-	const products = results
+	return results
 		.map((row) => ({
 			...toProduct(row),
 			hasNotes: 1 === row.has_notes
 		}))
 		.filter(({ category }) => undefined === filters.category || category === filters.category)
 		.filter((product) => matchesSearch(product, filters.search));
-	return sortCatalog(products);
 }
 
 export async function listProducts(
@@ -282,14 +281,9 @@ export async function listProducts(
 ): Promise<ProductList> {
 	requireRole(actor, POLICIES.products);
 	const parsed = listSchema.parse(input ?? {});
-	const all = await readProducts(db, parsed);
-	const { page, pageCount, offset } = paginate(all.length, parsed.page, PAGE_SIZE);
-	return {
-		products: all.slice(offset, offset + PAGE_SIZE),
-		total: all.length,
-		pageCount,
-		filters: { ...parsed, page }
-	};
+	const matching = sortCatalog(await readProducts(db, parsed));
+	const { items, total, page, pageCount } = pageOfList(matching, parsed.page);
+	return { products: items, total, pageCount, filters: { ...parsed, page } };
 }
 
 export async function listVariantGroups(

@@ -14,7 +14,7 @@
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import { formatInteger, formatPesos } from '#lib/format.ts';
+	import { formatInteger, formatListCount, formatPesos } from '#lib/format.ts';
 	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
 	import { catalogName } from '#lib/catalog.ts';
 	import type { PageProps } from './$types';
@@ -27,10 +27,12 @@
 	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
 	const isEmpty = $derived(!isFiltered && 0 === products.length);
 
-	const countLabel = $derived.by(() => {
-		const count = `${formatInteger(data.total)} ${1 === data.total ? 'producto' : 'productos'}`;
-		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
-	});
+	const countLabel = $derived(
+		formatListCount(data.total, ['producto', 'productos'], {
+			page: filters.page,
+			pageCount: data.pageCount
+		})
+	);
 
 	const noneText = $derived.by(() => {
 		const { search, category } = filters;

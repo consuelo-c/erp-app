@@ -3,7 +3,7 @@ import { addDays, getTodaysDate, getWeekStart, toClockTime } from '#lib/datetime
 import { type HourConcept } from '#lib/payroll.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
-import { dialTimeShape } from '../datetime';
+import { dialTimeShape } from '../clock-time-schema';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, type SaveResult } from '../result';
 import { countWorkedMinutes, deriveOvertime, HOUR_ROW_SOURCES } from '../overtime';

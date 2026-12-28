@@ -5,7 +5,7 @@ import type { Holiday } from '#lib/holidays.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
-import { dialTimeShape } from '../datetime';
+import { dialTimeShape } from '../clock-time-schema';
 import { holidaysSchema, SETTING_SCHEMAS, vacationSeasonsSchema } from '../setting-schemas';
 import { fieldsRefusal, invalid, messageRefusal, type SaveResult } from '../result';
 import { findLatestPaidRunEnd, isFrozen } from './payroll-freeze';

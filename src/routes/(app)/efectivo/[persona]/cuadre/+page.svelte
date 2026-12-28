@@ -68,67 +68,65 @@
 
 	<UnsavedChangesGuard form="count" />
 
-	<div class="cuadre">
-		<p class="meta lead">Cuenta el efectivo de {person.name} y escribe cuánto hay.</p>
+	<p class="meta lead">Cuenta el efectivo de {person.name} y escribe cuánto hay.</p>
 
-		<form
-			id="count"
-			method="POST"
-			novalidate
-			bind:this={formElement}
-			use:enhance={withBannerScroll(confirmFirst)}
-		>
-			<FormBanner message={errors.banner} />
-			<div class="form-stack">
-				<p class="have"><span>Tiene</span><b>{formatBalance(person.balance)}</b></p>
+	<form
+		id="count"
+		method="POST"
+		novalidate
+		bind:this={formElement}
+		use:enhance={withBannerScroll(confirmFirst)}
+	>
+		<FormBanner message={errors.banner} />
+		<div class="form-stack">
+			<p class="have"><span>Tiene</span><b>{formatBalance(person.balance)}</b></p>
 
-				<Field label="Efectivo contado" id="counted" error={errorOf('counted')}>
-					<Input
-						id="counted"
-						name="counted"
-						inputmode="numeric"
-						placeholder="$0"
-						bind:value={countedText}
-						required
-						aria-invalid={undefined !== errorOf('counted')}
-					/>
-				</Field>
+			<Field label="Efectivo contado" id="counted" error={errorOf('counted')}>
+				<Input
+					id="counted"
+					name="counted"
+					inputmode="numeric"
+					placeholder="$0"
+					bind:value={countedText}
+					required
+					aria-invalid={undefined !== errorOf('counted')}
+				/>
+			</Field>
 
-				<p class={['band', `band--${difference.state}`]} aria-live="polite">
-					<span>Diferencia</span>
-					<b>
-						{#if 'none' === difference.state}—{:else if 'exact' === difference.state}$0 · cuadra{:else}{formatSignedPesos(
-								difference.amount
-							)}{/if}
-					</b>
-				</p>
+			<p class={['band', `band--${difference.state}`]} aria-live="polite">
+				<span>Diferencia</span>
+				<b>
+					{#if 'none' === difference.state}—{:else if 'exact' === difference.state}$0 · cuadra{:else}{formatSignedPesos(
+							difference.amount
+						)}{/if}
+				</b>
+			</p>
 
-				<Field label="Nota (opcional)" id="note">
-					<Textarea id="note" name="note" placeholder="Ej. Contado con Carlos en la oficina" />
-				</Field>
-			</div>
+			<Field label="Nota (opcional)" id="note">
+				<Textarea id="note" name="note" placeholder="Ej. Contado con Carlos en la oficina" />
+			</Field>
+		</div>
 
-			{#if isConfirming}
-				<div class="confirm">
-					<Notice tone="warning">
-						<p><b>¿Registrar la diferencia?</b></p>
-						<p>{difference.sentence}</p>
-					</Notice>
-					<div class="screen__action">
-						<Button variant="outlined" type="button" onclick={() => (isConfirming = false)}>
-							Volver a contar
-						</Button>
-						<Button type="button" onclick={confirmAndSave}>Sí, guardar cuadre</Button>
-					</div>
-				</div>
-			{:else}
+		{#if isConfirming}
+			<div class="confirm">
+				<Notice tone="warning">
+					<p><b>¿Registrar la diferencia?</b></p>
+					<p>{difference.sentence}</p>
+				</Notice>
 				<div class="screen__action">
-					<Button href={backHref} variant="outlined">Cancelar</Button>
-					<Button type="submit">Guardar cuadre</Button>
+					<Button variant="outlined" type="button" onclick={() => (isConfirming = false)}>
+						Volver a contar
+					</Button>
+					<Button type="button" onclick={confirmAndSave}>Sí, guardar cuadre</Button>
 				</div>
-			{/if}
-		</form>
-	</div>
+			</div>
+		{:else}
+			<div class="screen__action">
+				<Button href={backHref} variant="outlined">Cancelar</Button>
+				<Button type="submit">Guardar cuadre</Button>
+			</div>
+		{/if}
+	</form>
 </Screen>
 
 <style>

@@ -64,7 +64,7 @@ export type DispatchCache = {
 };
 
 function isDetail(detail: unknown): detail is OrderDetail {
-	return 'object' === typeof detail && null !== detail && 'money' in detail;
+	return isObject(detail) && 'money' in detail;
 }
 
 function isDispatchDay(day: unknown): day is DispatchDay {

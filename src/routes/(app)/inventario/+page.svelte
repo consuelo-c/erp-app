@@ -16,7 +16,7 @@
 	import { catalogName } from '#lib/catalog.ts';
 	import { formatCivilDate, getInstantDate } from '#lib/datetime.ts';
 	import type { Refused } from '#lib/form-errors.svelte.ts';
-	import { formatInteger } from '#lib/format.ts';
+	import { formatInteger, formatListCount } from '#lib/format.ts';
 	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
 	import type { CountSheetProduct } from '#lib/server/services/inventory.ts';
 	import CountPopup from './CountPopup.svelte';
@@ -119,10 +119,12 @@
 		};
 	};
 
-	const countLabel = $derived.by(() => {
-		const count = `${formatInteger(data.total)} ${1 === data.total ? 'producto' : 'productos'}`;
-		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
-	});
+	const countLabel = $derived(
+		formatListCount(data.total, ['producto', 'productos'], {
+			page: filters.page,
+			pageCount: data.pageCount
+		})
+	);
 
 	const noneText = $derived.by(() => {
 		const { search, category } = filters;

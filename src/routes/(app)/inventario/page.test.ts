@@ -471,7 +471,8 @@ test('50 products a page, the count line gives the total and the page of pages',
 	const first = await loaded('', WAREHOUSE);
 	expect(first.products).toHaveLength(PAGE_SIZE);
 	expect(await sheetOf('')).toContain(`${total} productos · página 1 de 2`);
-	expect((await loaded('?pagina=2', WAREHOUSE)).products).toHaveLength(8);
+	expect((await loaded('?pagina=2', WAREHOUSE)).products).toHaveLength(total - PAGE_SIZE);
+	expect(await sheetOf('?pagina=2')).toContain(`${total} productos · página 2 de 2`);
 });
 
 test('a search and a Categoría match a product on any page', async () => {

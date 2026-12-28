@@ -162,11 +162,11 @@
 	}
 
 	.terms :global(h2) {
-		font-size: var(--text-md);
+		font-size: var(--text-xl);
 	}
 
 	.terms :global(h3) {
-		font-size: var(--text-sm);
+		font-size: var(--text-lg);
 	}
 
 	@container (width >= 1024px) {

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+	formatListCount,
 	formatQuantity,
 	formatHours,
 	formatIdNumber,
@@ -83,4 +84,14 @@ test('formatting a typed amount keeps the caret after the same digit', () => {
 	expect(formatPesosInputAt('$1.2345', 4)).toEqual({ text: '$12.345', caret: 3 });
 	expect(formatPesosInputAt('$1.2345', 7)).toEqual({ text: '$12.345', caret: 7 });
 	expect(formatPesosInputAt('', 0)).toEqual({ text: '', caret: 0 });
+});
+
+test('formatListCount names the page only when there are several', () => {
+	expect(formatListCount(1, ['pedido', 'pedidos'], { page: 1, pageCount: 1 })).toBe('1 pedido');
+	expect(formatListCount(1234, ['pedido', 'pedidos'], { page: 1, pageCount: 1 })).toBe(
+		'1.234 pedidos'
+	);
+	expect(formatListCount(120, ['pedido', 'pedidos'], { page: 2, pageCount: 3 })).toBe(
+		'120 pedidos · página 2 de 3'
+	);
 });

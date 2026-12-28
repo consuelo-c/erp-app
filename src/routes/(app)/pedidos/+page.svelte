@@ -14,7 +14,7 @@
 	import SortHeader from '#lib/components/SortHeader.svelte';
 	import { formatLongDay, formatShortDay } from '#lib/datetime.ts';
 	import { readTripTime } from '#lib/franja.ts';
-	import { formatPesos } from '#lib/format.ts';
+	import { formatListCount, formatPesos } from '#lib/format.ts';
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS } from '#lib/labels.ts';
 	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import type { OrderSummary } from '#lib/server/services/orders.ts';
@@ -30,10 +30,12 @@
 			(value) => undefined !== value
 		)
 	);
-	const countLabel = $derived.by(() => {
-		const count = `${data.total} ${1 === data.total ? 'pedido' : 'pedidos'}`;
-		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
-	});
+	const countLabel = $derived(
+		formatListCount(data.total, ['pedido', 'pedidos'], {
+			page: filters.page,
+			pageCount: data.pageCount
+		})
+	);
 	const isEmpty = $derived(!isFiltered && 0 === data.orders.length);
 </script>
 
