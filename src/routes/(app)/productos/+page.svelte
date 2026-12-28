@@ -9,22 +9,28 @@
 	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { formatInteger, formatPesos } from '#lib/format.ts';
 	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
-	import { catalogName, sortCatalog } from '#lib/catalog.ts';
+	import { catalogName } from '#lib/catalog.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const products = $derived(sortCatalog(data.products));
+	const products = $derived(data.products);
 
 	const filters = $derived(data.filters);
 	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
 	const isEmpty = $derived(!isFiltered && 0 === products.length);
+
+	const countLabel = $derived.by(() => {
+		const count = `${formatInteger(data.total)} ${1 === data.total ? 'producto' : 'productos'}`;
+		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
+	});
 
 	const noneText = $derived.by(() => {
 		const { search, category } = filters;
@@ -145,11 +151,9 @@
 				</table>
 			</div>
 			<div class="below-table">
-				<ListCount>
-					{formatInteger(products.length)}
-					{1 === products.length ? 'producto' : 'productos'}
-				</ListCount>
+				<ListCount>{countLabel}</ListCount>
 			</div>
+			<Pagination current={filters.page} count={data.pageCount} />
 		{/if}
 	{/if}
 </Screen>

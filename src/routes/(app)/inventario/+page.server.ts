@@ -19,7 +19,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	restoreFilters('inventario', url, cookies);
 	const input = {
 		search: url.searchParams.get('texto') ?? undefined,
-		category: url.searchParams.get('categoria') ?? undefined
+		category: url.searchParams.get('categoria') ?? undefined,
+		page: url.searchParams.get('pagina') ?? undefined
 	};
 	const sheet = await listCountSheet(getDb(), input, locals.user);
 	const openProduct = await findCountSheetProduct(

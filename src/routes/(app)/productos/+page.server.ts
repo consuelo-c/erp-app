@@ -11,7 +11,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const db = getDb();
 	const input = {
 		search: url.searchParams.get('texto') ?? undefined,
-		category: url.searchParams.get('categoria') ?? undefined
+		category: url.searchParams.get('categoria') ?? undefined,
+		page: url.searchParams.get('pagina') ?? undefined
 	};
 	const list = await listProducts(db, input, locals.user);
 	saveFilters('productos', url, cookies);

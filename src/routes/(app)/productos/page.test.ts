@@ -1,7 +1,11 @@
 import { render } from 'svelte/server';
-import { expect, test } from 'vitest';
-import type { ListedProduct } from '#lib/server/services/products.ts';
+import { beforeEach, expect, test } from 'vitest';
+import { createFixture, MANAGER } from '#lib/server/db/fixture.ts';
+import { PAGE_SIZE } from '#lib/server/query.ts';
+import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import type { ListedProduct, ProductList } from '#lib/server/services/products.ts';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
+import { load } from './+page.server';
 import Page from './+page.svelte';
 
 const product: ListedProduct = {
@@ -20,7 +24,13 @@ const product: ListedProduct = {
 };
 
 function listOf(products: ListedProduct[], canEdit: boolean): string {
-	const data = { products, filters: { search: '' }, canEdit };
+	const data = {
+		products,
+		total: products.length,
+		pageCount: 1,
+		filters: { search: '', page: 1 },
+		canEdit
+	};
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
@@ -88,4 +98,45 @@ test('«Nuevo producto» sits in the header for editors, never at the bottom; no
 	expect(editor).toMatch(/class="list-action[^"]*" href="\/productos\/nuevo"/);
 	expect(editor).not.toContain('screen__action');
 	expect(listOf([product], false)).not.toContain('Nuevo producto');
+});
+
+const cookies = { get: () => undefined, set: () => {}, delete: () => {} };
+
+async function pageOf(search: string): Promise<{ data: ProductList; html: string }> {
+	const event = {
+		cookies,
+		locals: { user: MANAGER },
+		url: new URL(`http://localhost/productos${search}`)
+	};
+	const data = (await load(event as never)) as unknown as ProductList;
+	const html = withoutComments(render(Page, { props: { data } as never }).body);
+	return { data, html };
+}
+
+const TOTAL = PAGE_SIZE + 5;
+
+beforeEach(async () => {
+	const fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
+	for (let index = 0; index < TOTAL; index++) {
+		const name = `Silla ${String(index).padStart(3, '0')}`;
+		await fixture.product({ name, category: index < 10 ? 'LINENS' : 'CHAIRS_TABLES' });
+	}
+});
+
+test('page 1 has a full page, page 2 the rest, and the count line gives the total', async () => {
+	const first = await pageOf('');
+	expect(first.data.products).toHaveLength(PAGE_SIZE);
+	expect(first.html).toContain(`${TOTAL} productos · página 1 de 2`);
+	const second = await pageOf('?pagina=2');
+	expect(second.data.products).toHaveLength(5);
+	expect(second.html).toContain(`${TOTAL} productos · página 2 de 2`);
+});
+
+test('a search and a Categoría match a product on any page', async () => {
+	expect((await pageOf('?texto=silla 054')).data.products).toHaveLength(1);
+	const linens = await pageOf('?categoria=LINENS');
+	expect(linens.data.products).toHaveLength(10);
+	expect(linens.html).toContain('10 productos');
+	expect(linens.html).not.toContain('página');
 });

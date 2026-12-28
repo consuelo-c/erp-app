@@ -445,11 +445,14 @@ test('loads counts in every state, each details parsed by the service schema', a
 	expect(counts.every((count) => logins.includes(count.created_by))).toBe(true);
 	const reviewed = counts.filter((count) => 'PENDING' !== count.status);
 	expect(reviewed.every((count) => count.reviewed_by && count.reviewed_at)).toBe(true);
-	const { products } = await listCountSheet(
-		openSeededD1(),
-		{},
-		{ ...MANAGER, username: 'gerente' }
+	const gerente = { ...MANAGER, username: 'gerente' };
+	const { pageCount } = await listCountSheet(openSeededD1(), {}, gerente);
+	const pages = await Promise.all(
+		Array.from({ length: pageCount }, (_, index) =>
+			listCountSheet(openSeededD1(), { page: index + 1 }, gerente)
+		)
 	);
+	const products = pages.flatMap((page) => page.products);
 	const row = (name: string) => products.find((product) => product.name === name);
 	expect(row('Sillas Tiffany')).toMatchObject({ approved: { quantity: 796 }, tap: 'count' });
 	expect(row('Copas para Vino Tinto')).toMatchObject({
