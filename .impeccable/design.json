@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-12-22T18:13:24.095516+00:00",
+	"generatedAt": "2026-12-28T03:10:08.985973+00:00",
 	"title": "Design System: Banquetes Consuelo C ERP",
 	"extensions": {
 		"colorMeta": {
@@ -21,7 +21,7 @@
 			},
 			"brand-yellow-hover": {
 				"role": "primary",
-				"displayName": "Pressed Yellow",
+				"displayName": "Hover Yellow",
 				"canonical": "#F2C500",
 				"tonalRamp": [
 					"#3D350F",
@@ -32,6 +32,21 @@
 					"#FFE470",
 					"#FFF0AD",
 					"#FAF7EB"
+				]
+			},
+			"brand-yellow-pressed": {
+				"role": "primary",
+				"displayName": "Pressed Yellow",
+				"canonical": "#E0B600",
+				"tonalRamp": [
+					"#3B3311",
+					"#8A7000",
+					"#C7A200",
+					"#FFD005",
+					"#FFDC42",
+					"#FFE780",
+					"#FFF2B8",
+					"#F9F7EB"
 				]
 			},
 			"brand-yellow-tint": {
@@ -50,7 +65,7 @@
 				]
 			},
 			"brand-ink": {
-				"role": "primary",
+				"role": "neutral",
 				"displayName": "Ink",
 				"canonical": "#333333",
 				"tonalRamp": [
@@ -91,6 +106,21 @@
 					"#999999",
 					"#B8B8B8",
 					"#D6D6D6",
+					"#F2F2F2"
+				]
+			},
+			"control-hover-bg": {
+				"role": "interactive",
+				"displayName": "Control Hover",
+				"canonical": "#EFEFEF",
+				"tonalRamp": [
+					"#262626",
+					"#454545",
+					"#636363",
+					"#828282",
+					"#A1A1A1",
+					"#BFBFBF",
+					"#DBDBDB",
 					"#F2F2F2"
 				]
 			},
@@ -139,6 +169,21 @@
 					"#F2F2F2"
 				]
 			},
+			"neutral-500": {
+				"role": "interactive",
+				"displayName": "Control Gray",
+				"canonical": "#8A8A8A",
+				"tonalRamp": [
+					"#262626",
+					"#454545",
+					"#636363",
+					"#828282",
+					"#A1A1A1",
+					"#BFBFBF",
+					"#DBDBDB",
+					"#F2F2F2"
+				]
+			},
 			"neutral-600": {
 				"role": "neutral",
 				"displayName": "Secondary Gray",
@@ -171,7 +216,7 @@
 			},
 			"success-fg": {
 				"role": "semantic",
-				"displayName": "Success Fg",
+				"displayName": "Success",
 				"canonical": "#1B7F4B",
 				"tonalRamp": [
 					"#173526",
@@ -186,7 +231,7 @@
 			},
 			"success-bg": {
 				"role": "semantic",
-				"displayName": "Success Bg",
+				"displayName": "Success Fill",
 				"canonical": "#DCFCE7",
 				"tonalRamp": [
 					"#133A20",
@@ -201,7 +246,7 @@
 			},
 			"warning-fg": {
 				"role": "semantic",
-				"displayName": "Warning Fg",
+				"displayName": "Warning",
 				"canonical": "#B45309",
 				"tonalRamp": [
 					"#3B2311",
@@ -216,7 +261,7 @@
 			},
 			"warning-bg": {
 				"role": "semantic",
-				"displayName": "Warning Bg",
+				"displayName": "Warning Fill",
 				"canonical": "#FEF3C7",
 				"tonalRamp": [
 					"#3C3410",
@@ -246,7 +291,7 @@
 			},
 			"error-fg": {
 				"role": "semantic",
-				"displayName": "Error Fg",
+				"displayName": "Error",
 				"canonical": "#B3261E",
 				"tonalRamp": [
 					"#371816",
@@ -261,7 +306,7 @@
 			},
 			"error-bg": {
 				"role": "semantic",
-				"displayName": "Error Bg",
+				"displayName": "Error Fill",
 				"canonical": "#FEE2E2",
 				"tonalRamp": [
 					"#3C1111",
@@ -276,7 +321,7 @@
 			},
 			"info-fg": {
 				"role": "semantic",
-				"displayName": "Info Fg",
+				"displayName": "Info",
 				"canonical": "#1D4ED8",
 				"tonalRamp": [
 					"#151E38",
@@ -291,7 +336,7 @@
 			},
 			"info-bg": {
 				"role": "semantic",
-				"displayName": "Info Bg",
+				"displayName": "Info Fill",
 				"canonical": "#DBEAFE",
 				"tonalRamp": [
 					"#11233C",
@@ -305,8 +350,8 @@
 				]
 			},
 			"teal-fg": {
-				"role": "semantic",
-				"displayName": "Teal Fg",
+				"role": "status",
+				"displayName": "Delivered Teal",
 				"canonical": "#0F766E",
 				"tonalRamp": [
 					"#143835",
@@ -320,8 +365,8 @@
 				]
 			},
 			"teal-bg": {
-				"role": "semantic",
-				"displayName": "Teal Bg",
+				"role": "status",
+				"displayName": "Delivered Fill",
 				"canonical": "#CCFBF1",
 				"tonalRamp": [
 					"#133A32",
@@ -335,8 +380,8 @@
 				]
 			},
 			"violet-fg": {
-				"role": "semantic",
-				"displayName": "Violet Fg",
+				"role": "status",
+				"displayName": "Pickup Violet",
 				"canonical": "#6D28D9",
 				"tonalRamp": [
 					"#231636",
@@ -350,8 +395,8 @@
 				]
 			},
 			"violet-bg": {
-				"role": "semantic",
-				"displayName": "Violet Bg",
+				"role": "status",
+				"displayName": "Pickup Fill",
 				"canonical": "#EDE9FE",
 				"tonalRamp": [
 					"#19113B",
@@ -363,87 +408,203 @@
 					"#BFB1FB",
 					"#EEEBF9"
 				]
+			},
+			"status-confirmed-dot": {
+				"role": "status",
+				"displayName": "Gold",
+				"canonical": "#B38F00",
+				"tonalRamp": [
+					"#3B3311",
+					"#8A6E00",
+					"#C79F00",
+					"#FFCD05",
+					"#FFD942",
+					"#FFE580",
+					"#FFF1B8",
+					"#F9F6EB"
+				]
+			},
+			"sand": {
+				"role": "interactive",
+				"displayName": "Sand",
+				"canonical": "#7A5A2E",
+				"tonalRamp": [
+					"#30281D",
+					"#644A26",
+					"#906B36",
+					"#BB8B4A",
+					"#CBA776",
+					"#DCC4A2",
+					"#EBDECB",
+					"#F5F3EF"
+				]
+			},
+			"sand-hover": {
+				"role": "interactive",
+				"displayName": "Sand Hover",
+				"canonical": "#5E4321",
+				"tonalRamp": [
+					"#30271C",
+					"#664924",
+					"#936934",
+					"#BE8946",
+					"#CEA673",
+					"#DEC3A1",
+					"#ECDDCA",
+					"#F6F3EF"
+				]
+			},
+			"sand-tint": {
+				"role": "interactive",
+				"displayName": "Sand Tint",
+				"canonical": "#F4ECDF",
+				"tonalRamp": [
+					"#31291C",
+					"#664D23",
+					"#946F33",
+					"#BF9145",
+					"#CFAC73",
+					"#DEC7A0",
+					"#EDDFCA",
+					"#F6F3EF"
+				]
 			}
 		},
 		"typographyMeta": {
 			"net": {
 				"displayName": "Net",
-				"purpose": "the one figure a screen exists to show, such as a cash net or a payroll total."
-			},
-			"total": {
-				"displayName": "Total",
-				"purpose": "document and section totals."
+				"purpose": "The one figure a screen exists to show, such as a cash net or a payroll total."
 			},
 			"screen-title": {
 				"displayName": "Screen title",
-				"purpose": "the screen header and bottom-sheet titles."
+				"purpose": "The screen header and bottom-sheet titles."
+			},
+			"total": {
+				"displayName": "Total",
+				"purpose": "Document and section totals."
 			},
 			"section-title": {
 				"displayName": "Section title",
-				"purpose": "sections within a screen, modal titles."
+				"purpose": "Sections within a screen, modal and popup titles."
 			},
 			"amount": {
 				"displayName": "Amount",
-				"purpose": "money in a row; primary button text."
+				"purpose": "Money in a row."
 			},
 			"button": {
 				"displayName": "Button",
-				"purpose": "money in a row; primary button text."
+				"purpose": "Primary button text; an outlined button is 600."
 			},
 			"input": {
 				"displayName": "Input",
-				"purpose": "every typed field, at 16px so phones don't zoom."
+				"purpose": "Every typed field, at 16px so phones do not zoom."
+			},
+			"form-label": {
+				"displayName": "Form label",
+				"purpose": "The label of a field and the legend of a choice group."
 			},
 			"body": {
 				"displayName": "Body",
-				"purpose": "running text, detail rows, help prose."
+				"purpose": "Running text, detail rows, help prose."
 			},
 			"meta": {
 				"displayName": "Meta",
-				"purpose": "secondary lines in Secondary Gray, joined with « · »."
+				"purpose": "Secondary lines in Secondary Gray, facts joined with « · »."
 			},
 			"label": {
 				"displayName": "Label",
-				"purpose": "table column headers and captions in Secondary Gray."
+				"purpose": "Table headers, captions, field hints and errors; the 12px floor."
 			},
 			"badge": {
 				"displayName": "Badge",
-				"purpose": "status badges."
+				"purpose": "Status badges."
 			},
 			"nav": {
 				"displayName": "Nav",
-				"purpose": "bottom-bar labels only."
+				"purpose": "Bottom-bar labels."
 			}
 		},
 		"shadows": [
 			{
 				"name": "float",
-				"value": "0 8px 24px rgba(51, 51, 51, 0.16)",
-				"purpose": "Modals, action menus, help callouts, product picker."
+				"value": "0 8px 24px rgb(51 51 51 / 16%)",
+				"purpose": "Modals, popups, the «⋯» menu, help callouts, the product picker. The brand's shadow-lg."
 			},
 			{
 				"name": "paper",
 				"value": "0 4px 20px rgb(0 0 0 / 15%)",
-				"purpose": "Printouts previewed on screen; none in print."
+				"purpose": "Printouts previewed on screen (none in print), and the phone's «Más» sheet."
 			}
 		],
+		"focusRing": {
+			"name": "focus-ring",
+			"value": "0 0 0 2px #FFFFFF, 0 0 0 4px #333333",
+			"purpose": "Every control, on :focus-visible only, drawn as a box-shadow."
+		},
 		"motion": [
 			{
 				"name": "accordion",
 				"value": "200ms ease",
 				"purpose": "Sidebar accordion slide and chevron turn; 0ms under prefers-reduced-motion."
+			},
+			{
+				"name": "sheet",
+				"value": "220ms",
+				"purpose": "The phone's «Más» sheet rising and its scrim fading; 0ms under prefers-reduced-motion."
 			}
 		],
 		"breakpoints": [
 			{
-				"name": "narrow",
-				"value": "360px",
-				"purpose": "Media query: smaller bottom-bar labels."
+				"name": "phone",
+				"value": "639px",
+				"purpose": "Media query: «Buscar» at full width."
+			},
+			{
+				"name": "client",
+				"value": "744px",
+				"purpose": "Container query: the client's public pages."
 			},
 			{
 				"name": "desk",
 				"value": "1024px",
-				"purpose": "Container query: sidebar shell, right-aligned actions."
+				"purpose": "Container query: sidebar shell, right-aligned actions, detail layout, next step."
+			},
+			{
+				"name": "wide",
+				"value": "1280px",
+				"purpose": "Container query: wide forms (orders, payroll)."
+			}
+		],
+		"layout": [
+			{
+				"name": "content-max-w",
+				"value": "1120px",
+				"purpose": "The shared Screen column every screen fills."
+			},
+			{
+				"name": "sidebar-w",
+				"value": "260px",
+				"purpose": "The sidebar from 1024px."
+			},
+			{
+				"name": "button-max-w",
+				"value": "260px",
+				"purpose": "A button from 1024px."
+			},
+			{
+				"name": "dialog-max-w",
+				"value": "360px",
+				"purpose": "Modals and popups."
+			},
+			{
+				"name": "tap-min",
+				"value": "48px",
+				"purpose": "The tap target; never under 44px."
+			},
+			{
+				"name": "page-size",
+				"value": "50",
+				"purpose": "PAGE_SIZE: rows on every paginated list."
 			}
 		]
 	},
@@ -452,94 +613,120 @@
 			"name": "Primary Button",
 			"kind": "button",
 			"refersTo": "button-primary",
-			"description": "The one action to take on a screen; full width on phones.",
+			"description": "The one action to take on a screen; full width on phones, up to 260px from 1024px.",
 			"html": "<button class=\"ds-btn\">Guardar pago</button>",
-			"css": ".ds-btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;max-width:260px;padding:16px;font:700 17px/1.2 'Work Sans',sans-serif;color:#333;background:#FFD313;border:1.5px solid #FFD313;border-radius:12px;cursor:pointer}.ds-btn:hover{background:#F2C500;border-color:#F2C500}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-btn:active{background:#E0B600;border-color:#E0B600}"
+			"css": ".ds-btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;max-width:260px;padding:16px;font:700 17px/1.2 'Work Sans',sans-serif;color:#333;background:#FFD313;border:1.5px solid #FFD313;border-radius:12px;cursor:pointer}.ds-btn:hover{background:#F2C500;border-color:#F2C500}.ds-btn:active{background:#E0B600;border-color:#E0B600}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}"
 		},
 		{
-			"name": "Secondary Button",
+			"name": "Outlined Button",
 			"kind": "button",
-			"refersTo": "button-secondary",
-			"description": "An alternative action; shares a row in halves on phones.",
-			"html": "<button class=\"ds-btn-secondary\">Ver pedido</button>",
-			"css": ".ds-btn-secondary{box-sizing:border-box;width:100%;max-width:260px;padding:14px;font:600 16px/1.2 'Work Sans',sans-serif;color:#333;background:transparent;border:1.5px solid transparent;border-radius:10px;cursor:pointer}.ds-btn-secondary:hover{background:#EFEFEF;text-decoration:underline}.ds-btn-secondary:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-btn-secondary:active{background:#E5E5E5}"
+			"refersTo": "button-outlined",
+			"description": "Every non-primary button, Cancelar and Volver included.",
+			"html": "<button class=\"ds-btn-outlined\">Cancelar</button>",
+			"css": ".ds-btn-outlined{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;max-width:260px;padding:16px;font:600 17px/1.2 'Work Sans',sans-serif;color:#333;background:#fff;border:1.5px solid #333;border-radius:12px;cursor:pointer}.ds-btn-outlined:hover{background:#EFEFEF}.ds-btn-outlined:active{background:#E5E5E5}.ds-btn-outlined:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}"
 		},
 		{
 			"name": "Field",
 			"kind": "input",
 			"refersTo": "input",
-			"description": "Label above (with an optional link aside on its line), input, then a hint or an error.",
-			"html": "<label class=\"ds-field\"><span class=\"ds-field__label\">Fecha del evento</span><input class=\"ds-input\" value=\"vie 14 ago 2026\"><span class=\"ds-field__hint\">La franja se elige abajo</span></label>",
-			"css": ".ds-field{display:block;font-family:'Work Sans',sans-serif}.ds-field__label{display:block;margin-bottom:8px;font:500 15px/1.3 'Work Sans',sans-serif;color:#333}.ds-input{box-sizing:border-box;width:100%;padding:12px 14px;font:400 16px/1.3 'Work Sans',sans-serif;color:#333;background:#fff;border:1.5px solid #E5E5E5;border-radius:10px;outline:none}.ds-input:hover{border-color:#A3A3A3}.ds-input:focus-visible{border-color:#333}.ds-field__hint{display:block;margin-top:6px;font-size:12px;font-style:italic;color:#6B6B6B}"
+			"description": "A form label over a text control with the control border and the focus ring.",
+			"html": "<label class=\"ds-field\"><span class=\"ds-field__label\">Nombre del cliente</span><input class=\"ds-input\" value=\"Ana Gómez\"><span class=\"ds-field__hint\">Como aparece en la cédula</span></label>",
+			"css": ".ds-field{display:block;font-family:'Work Sans',sans-serif}.ds-field__label{display:block;margin-bottom:8px;font:500 15px/1.3 'Work Sans',sans-serif;color:#333}.ds-input{box-sizing:border-box;width:100%;padding:12px 14px;font:400 16px/1.3 'Work Sans',sans-serif;color:#333;background:#fff;border:1.5px solid #8A8A8A;border-radius:10px;outline:none}.ds-input:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-field__hint{display:block;margin-top:6px;font-size:12px;font-style:italic;color:#6B6B6B}"
 		},
 		{
 			"name": "Chip",
 			"kind": "chip",
 			"refersTo": "chip",
-			"description": "Filters and single choices in a scrollable row.",
-			"html": "<span class=\"ds-chips\"><button class=\"ds-chip ds-chip--on\">Mañana</button><button class=\"ds-chip\">Tarde</button></span>",
-			"css": ".ds-chips{display:flex;gap:8px}.ds-chip{min-height:44px;padding:7px 14px;font:500 15px/1.2 'Work Sans',sans-serif;color:#333;background:#F7F7F7;border:1.5px solid #8A8A8A;border-radius:10px;cursor:pointer}.ds-chip:hover{background:#EFEFEF;border-color:#333}.ds-chip:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-chip:active{background:#E5E5E5}.ds-chip--on{font-weight:600;color:#5E4321;background:#F4ECDF;border-color:#7A5A2E;box-shadow:inset 0 0 0 1px #7A5A2E}.ds-chip--on::before{margin-right:4px;content:'✓'}"
+			"description": "A filter or choice; square-cornered, sand when selected.",
+			"html": "<span class=\"ds-chips\"><button class=\"ds-chip\">Todos</button><button class=\"ds-chip ds-chip--on\" aria-pressed=\"true\">Confirmados</button></span>",
+			"css": ".ds-chips{display:flex;gap:8px}.ds-chip{box-sizing:border-box;display:inline-flex;align-items:center;min-height:44px;padding:7px 14px;font:500 15px/1.2 'Work Sans',sans-serif;color:#333;background:#F7F7F7;border:1.5px solid #8A8A8A;border-radius:10px;cursor:pointer}.ds-chip:hover{background:#EFEFEF;border-color:#333}.ds-chip:active{background:#E5E5E5}.ds-chip:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-chip--on,.ds-chip--on:hover{font-weight:600;color:#5E4321;background:#F4ECDF;border-color:#7A5A2E;box-shadow:inset 0 0 0 1px #7A5A2E}.ds-chip--on::before{content:'✓';margin-right:4px}"
 		},
 		{
 			"name": "Card",
 			"kind": "card",
 			"refersTo": "card",
-			"description": "A record on a list: bordered, never shadowed.",
-			"html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-card__head\"><strong>Pedido 1042</strong><span class=\"ds-badge\">Confirmado</span></span><span class=\"ds-card__meta\">María Gómez · vie 14 ago 2026</span></a>",
-			"css": ".ds-card{box-sizing:border-box;display:block;padding:14px 16px;font-family:'Work Sans',sans-serif;color:#333;text-decoration:none;background:#fff;border:1.5px solid #E5E5E5;border-radius:12px}.ds-card:hover{background:#F7F7F7;border-color:#8A8A8A}.ds-card:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-card:active{background:#FAFAFA;border-color:#333}.ds-card__head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:15px}.ds-card__meta{font:400 13px/1.4 'Work Sans',sans-serif;color:#6B6B6B}.ds-badge{display:inline-flex;gap:6px;align-items:center;padding:3px 10px 3px 8px;font:600 12px/1.2 'Work Sans',sans-serif;color:#333;background:#FFFBEB;border-radius:20px;box-shadow:inset 0 0 0 1px #FFD313}.ds-badge::before{width:7px;height:7px;content:'';background:#FFD313;border-radius:20px}"
+			"description": "A record on a list; a Hairline border, a chevron when it opens.",
+			"html": "<a class=\"ds-card\" href=\"#\"><strong>Pedido 1042</strong><span class=\"ds-card__meta\">vie 14 ago 2026 · Ana Gómez</span></a>",
+			"css": ".ds-card{position:relative;box-sizing:border-box;display:block;padding:14px 32px 14px 16px;font:400 15px/1.45 'Work Sans',sans-serif;color:#333;text-decoration:none;background:#fff;border:1.5px solid #E5E5E5;border-radius:12px}.ds-card::after{position:absolute;top:50%;right:14px;font-size:20px;line-height:1;color:#6B6B6B;content:'›';transform:translateY(-50%)}.ds-card:hover{background:#F7F7F7;border-color:#8A8A8A}.ds-card:active{border-color:#333}.ds-card:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-card__meta{display:block;font:400 13px/1.4 'Work Sans',sans-serif;color:#6B6B6B}"
 		},
 		{
 			"name": "Status Badges",
 			"kind": "custom",
 			"refersTo": "badge",
-			"description": "The order status ramp, draft to cancelled.",
-			"html": "<span class=\"ds-row\"><span class=\"ds-b\" style=\"color:#6B6B6B;background:#F7F7F7\">Borrador</span><span class=\"ds-b\" style=\"color:#333;background:#FFFBEB;box-shadow:inset 0 0 0 1px #FFD313\">Confirmado</span><span class=\"ds-b\" style=\"color:#B45309;background:#FEF3C7\">Alistado</span><span class=\"ds-b\" style=\"color:#1D4ED8;background:#DBEAFE\">En entrega</span><span class=\"ds-b\" style=\"color:#0F766E;background:#CCFBF1\">Entregado</span><span class=\"ds-b\" style=\"color:#6D28D9;background:#EDE9FE\">En recogida</span><span class=\"ds-b\" style=\"color:#1B7F4B;background:#DCFCE7\">Completado</span><span class=\"ds-b\" style=\"color:#B3261E;background:#FEE2E2\">Cancelado</span></span>",
-			"css": ".ds-row{display:flex;flex-wrap:wrap;gap:6px}.ds-b{display:inline-block;padding:3px 10px 3px 8px;font:600 12px/1.2 'Work Sans',sans-serif;white-space:nowrap;border-radius:20px}"
+			"description": "The only pills; the order-status ramp.",
+			"html": "<span class=\"ds-badges\"><span class=\"ds-badge ds-badge--draft\">Borrador</span><span class=\"ds-badge ds-badge--confirmed\">Confirmado</span><span class=\"ds-badge ds-badge--delivered\">Entregado</span><span class=\"ds-badge ds-badge--completed\">Completado</span></span>",
+			"css": ".ds-badges{display:flex;flex-wrap:wrap;gap:8px}.ds-badge{display:inline-flex;gap:6px;align-items:center;padding:3px 10px 3px 8px;font:600 12px/1.2 'Work Sans',sans-serif;white-space:nowrap;border-radius:20px}.ds-badge::before{width:7px;height:7px;content:'';background:var(--dot,currentColor);border-radius:20px}.ds-badge--draft{color:#6B6B6B;background:#F7F7F7;box-shadow:inset 0 0 0 1px #E5E5E5}.ds-badge--confirmed{--dot:#B38F00;color:#333;background:#FFFBEB;box-shadow:inset 0 0 0 1px #FFD313}.ds-badge--delivered{color:#0F766E;background:#CCFBF1}.ds-badge--completed{color:#1B7F4B;background:#DCFCE7}"
 		},
 		{
-			"name": "Warning Notice",
+			"name": "Pagination",
+			"kind": "nav",
+			"refersTo": "pagination-item",
+			"description": "The shared pager at 50 rows a page; the current page is sand.",
+			"html": "<nav class=\"ds-pages\" aria-label=\"Páginas\"><a class=\"ds-page\" href=\"#\">‹ Anterior</a><a class=\"ds-page\" href=\"#\">1</a><span class=\"ds-page ds-page--current\" aria-current=\"page\">2</span><a class=\"ds-page\" href=\"#\">3</a><a class=\"ds-page\" href=\"#\">Siguiente ›</a></nav>",
+			"css": ".ds-pages{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.ds-page{box-sizing:border-box;display:inline-grid;place-items:center;min-width:44px;height:44px;padding:0 10px;font:500 15px/1.2 'Work Sans',sans-serif;font-variant-numeric:tabular-nums;color:#333;text-decoration:none;background:#F7F7F7;border:1.5px solid #8A8A8A;border-radius:10px}a.ds-page:hover{background:#EFEFEF;border-color:#333}a.ds-page:active{background:#E5E5E5}a.ds-page:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-page--current{font-weight:600;color:#5E4321;background:#F4ECDF;border-color:#7A5A2E;box-shadow:inset 0 0 0 1px #7A5A2E}"
+		},
+		{
+			"name": "Next Step",
 			"kind": "custom",
-			"refersTo": "notice",
-			"description": "A soft business-rule warning that lets the user continue.",
-			"html": "<p class=\"ds-notice\">⚠ Supera el inventario disponible. Puedes continuar igual.</p>",
-			"css": ".ds-notice{margin:0;padding:10px 12px;font:600 13px/1.4 'Work Sans',sans-serif;color:#B45309;background:#FEF3C7;border:1.5px solid #FDE68A;border-radius:8px}"
+			"refersTo": "button-primary",
+			"description": "A detail screen's next step at the end of its content: an outlined secondary and the yellow primary.",
+			"html": "<section class=\"ds-next\" aria-label=\"Siguiente paso\"><p class=\"ds-next__context\">Listo para salir a entrega</p><div class=\"ds-next__row\"><button class=\"ds-next__btn\">Ver remisión</button><button class=\"ds-next__btn ds-next__btn--primary\">Marcar como En entrega</button></div></section>",
+			"css": ".ds-next{padding-top:16px;border-top:1px solid #E5E5E5;font-family:'Work Sans',sans-serif}.ds-next__context{margin:0 0 10px;font:400 13px/1.4 'Work Sans',sans-serif;color:#6B6B6B}.ds-next__row{display:grid;grid-auto-columns:260px;grid-auto-flow:column;gap:8px;justify-content:end}.ds-next__btn{min-height:48px;padding:16px;font:600 17px/1.2 'Work Sans',sans-serif;color:#333;background:#fff;border:1.5px solid #333;border-radius:12px;cursor:pointer}.ds-next__btn:hover{background:#EFEFEF}.ds-next__btn:active{background:#E5E5E5}.ds-next__btn:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-next__btn--primary{font-weight:700;background:#FFD313;border-color:#FFD313}.ds-next__btn--primary:hover{background:#F2C500;border-color:#F2C500}.ds-next__btn--primary:active{background:#E0B600;border-color:#E0B600}"
+		},
+		{
+			"name": "Action Menu",
+			"kind": "nav",
+			"refersTo": "action-menu",
+			"description": "The «⋯» dropdown in the screen header, rows in fixed groups, danger last.",
+			"html": "<div class=\"ds-menu\"><button class=\"ds-menu__toggle\" aria-label=\"Más acciones\" aria-expanded=\"true\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/></svg></button><ul class=\"ds-menu__list\"><li><a class=\"ds-menu__row\" href=\"#\">Ver remisión</a></li><li><a class=\"ds-menu__row\" href=\"#\">Editar pedido</a></li><li class=\"ds-menu__sep\" role=\"separator\"></li><li><button class=\"ds-menu__row ds-menu__row--danger\">Cancelar pedido</button></li></ul></div>",
+			"css": ".ds-menu{position:relative;display:inline-block;font:400 15px/1.3 'Work Sans',sans-serif}.ds-menu__toggle{display:grid;place-items:center;width:48px;height:48px;padding:0;color:#333;background:#F7F7F7;border:0;border-radius:50%;cursor:pointer}.ds-menu__toggle:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-menu__list{min-width:240px;padding:4px;margin:4px 0 0;list-style:none;background:#fff;border-radius:12px;box-shadow:0 8px 24px rgb(51 51 51 / 16%)}.ds-menu__row{box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:48px;padding:8px 12px;font:inherit;color:#333;text-align:left;text-decoration:none;background:none;border:0;border-radius:10px;cursor:pointer}.ds-menu__row:hover{background:#F7F7F7}.ds-menu__row:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-menu__row--danger{color:#B3261E}.ds-menu__sep{height:1px;margin:4px 0;background:#E5E5E5}"
 		},
 		{
 			"name": "Bottom Bar",
 			"kind": "nav",
-			"refersTo": "bottom-nav",
-			"description": "Phone navigation, sticky at the bottom.",
-			"html": "<nav class=\"ds-nav\"><a class=\"ds-nav__i\" aria-current=\"page\" href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"/><path d=\"M15 18H9\"/><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/></svg>Despachos</a><a class=\"ds-nav__i\" href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/></svg>Efectivo</a></nav>",
-			"css": ".ds-nav{display:flex;padding:8px 4px 22px;background:#fff;border-top:1px solid #E5E5E5}.ds-nav__i{display:flex;flex:1;flex-direction:column;align-items:center;gap:3px;min-height:44px;font:400 11px/1.2 'Work Sans',sans-serif;color:#6B6B6B;text-decoration:none}.ds-nav__i:hover{color:#333}.ds-nav__i:focus-visible{outline:2px solid #333;outline-offset:2px}.ds-nav__i:active{color:#333}.ds-nav__i[aria-current=page]{font-weight:700;color:#333}"
-		},
-		{
-			"name": "Sort Header",
-			"kind": "custom",
-			"description": "A table column header that links to its sort: faint chevrons unsorted, ink label and arrow when sorted.",
-			"html": "<table class=\"ds-sort-table\"><thead><tr><th class=\"ds-sort\" aria-sort=\"ascending\"><a class=\"ds-sort__link ds-sort__link--active\" href=\"#\">Evento<svg class=\"ds-sort__icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg></a></th><th class=\"ds-sort\"><a class=\"ds-sort__link\" href=\"#\">Estado<svg class=\"ds-sort__icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m7 15 5 5 5-5\"/><path d=\"m7 9 5-5 5 5\"/></svg></a></th><th class=\"ds-sort ds-sort--num\"><a class=\"ds-sort__link\" href=\"#\">Total<svg class=\"ds-sort__icon\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m7 15 5 5 5-5\"/><path d=\"m7 9 5-5 5 5\"/></svg></a></th></tr></thead></table>",
-			"css": ".ds-sort-table{border-collapse:collapse;font-family:'Work Sans',sans-serif}.ds-sort{padding:6px 8px;font:700 12px/1.5 'Work Sans',sans-serif;color:#6B6B6B;text-align:left;border-bottom:1.5px solid #E5E5E5}.ds-sort--num{text-align:right}.ds-sort__link{display:inline-flex;gap:4px;align-items:center;color:inherit;text-decoration:none}.ds-sort__icon{opacity:.45}.ds-sort__link--active{color:#333}.ds-sort__link--active .ds-sort__icon{opacity:1}.ds-sort__link:hover{color:#333;text-decoration:underline}.ds-sort__link:focus-visible{outline:2px solid #333;outline-offset:2px}.ds-sort__link:active{color:#1E1E1E}"
+			"refersTo": "bottom-bar",
+			"description": "Phone navigation; the current slot is a sand block.",
+			"html": "<nav class=\"ds-bar\" aria-label=\"Principal\"><a class=\"ds-bar__item\" href=\"#\" aria-current=\"page\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/></svg><span>Pedidos</span></a><a class=\"ds-bar__item\" href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M4 6h16M4 12h16M4 18h16\"/></svg><span>Más</span></a></nav>",
+			"css": ".ds-bar{display:flex;padding:6px 4px 22px;background:#fff;border-top:1px solid #E5E5E5}.ds-bar__item{display:flex;flex:1;flex-direction:column;gap:2px;align-items:center;justify-content:center;min-height:52px;margin:0 2px;font:400 12px/1.2 'Work Sans',sans-serif;color:#6B6B6B;text-decoration:none;border-radius:14px}.ds-bar__item:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-bar__item[aria-current='page']{font-weight:600;color:#5E4321;background:#F4ECDF}"
 		}
 	],
 	"narrative": {
 		"northStar": "The Dispatch Clipboard",
-		"overview": "The ERP is a working tool carried between the office, the truck and the warehouse. Like a clipboard on a delivery run, it has to read at a glance in sunlight, in one hand, by someone who isn't comfortable with software, and still hold every peso and every chair exactly. Everything on a screen is either the record or the next thing to do with it.\n\nThe page is white and ink. Yellow is the brand's only accent, and here it means one thing: the action to take. Solid yellow fills the primary button and the list actions, and nothing else; it also underlines links, and Confirmed takes only a pale tint of it. The screens are dense but never cramped: plain labels over every field, generous tap targets, one primary action per screen, at the bottom where the thumb is. Events range from weddings to funerals, so nothing is festive by default: no decoration, gradients, illustrations or celebratory motion.\n\nOn a phone the app is one column with a bottom bar; on a tablet or desktop (container 1024px and up) a dark sidebar takes over navigation and the content centers at 1120px. Printouts are sheets of paper drawn on screen and printed as is.",
+		"overview": "The ERP is a working tool carried between the office, the truck and the warehouse. Like a clipboard on a delivery run, it must read at a glance in sunlight, in one hand, by someone who is not at ease with software, and still hold every peso and every chair exactly. Everything on a screen is either the record or the next thing to do with it.\n\nThe page is white and ink. Yellow is the brand's only accent, and it means one thing: the action to take. Solid yellow fills the primary button and the list actions, and nothing else; it also underlines links, and Confirmed takes only a pale tint of it. Screens are dense but not cramped: a plain label over every field, large tap targets, one primary action at the end of the content. Events range from weddings to funerals, so nothing is festive: no decoration, gradients, illustrations or celebratory motion.\n\nOn a phone the app is one column over a bottom bar. From a 1024px container width a dark sidebar takes over navigation. Every screen fills one shared column, centered at 1120px. Printouts are sheets of paper drawn on screen and printed as they are.",
 		"keyCharacteristics": [
-			"White surfaces, ink text, yellow only for the next action",
-			"One primary action per screen, full width on phones",
-			"Plain labels above fields, hints in italics, errors in red under the field",
-			"A status color ramp that tracks an order from draft to completed",
-			"Borders, not shadows, outline what sits on the page; shadows only lift what floats"
+			"White surfaces, ink text, solid yellow only for the next action",
+			"Selected means sand; links are sand with a yellow underline; blue is information only",
+			"Controls are square-cornered at 10px; only status badges are pills",
+			"Every text control has a 1.5px Control Gray border and the shared focus ring",
+			"No text under 12px on screen, and no opacity to show a state",
+			"One primary action per screen, in the page flow, never pinned",
+			"Every screen fills the same column; every long list pages at 50 rows"
 		],
 		"rules": [
 			{
 				"name": "The Next Action Rule",
-				"body": "Yellow marks what to do next. If a solid yellow element isn't something to press, it's wrong.",
+				"body": "Solid yellow marks what to do next. If a solid yellow element is not something to press, it is wrong. Confirmed is a tint with a yellow ring, so a page of orders is not a page of buttons.",
+				"section": "colors"
+			},
+			{
+				"name": "The Sand Rule",
+				"body": "Selected means sand: a Sand Tint fill, a 2px sand outline, Sand Hover text and a ✓. A link is sand text at 600 with a 2px yellow underline. Blue never marks a link or a selection.",
 				"section": "colors"
 			},
 			{
 				"name": "The Ink Floor Rule",
-				"body": "Text on white is never lighter than Secondary Gray (#6B6B6B); Disabled Gray is for disabled things only. The manager and the drivers outdoors depend on it.",
+				"body": "Text on white is never lighter than Secondary Gray (#6B6B6B); Disabled Gray is for disabled things only.",
 				"section": "colors"
+			},
+			{
+				"name": "The Full Contrast Rule",
+				"body": "Opacity never shows a state. An inactive, reversed or cancelled record stays at full contrast and says so with a badge or a line of text.",
+				"section": "colors"
+			},
+			{
+				"name": "The 12px Floor Rule",
+				"body": "No text on screen is smaller than 12px (`--text-label`). A smaller size needs a new token, and there is none.",
+				"section": "typography"
 			},
 			{
 				"name": "The Bold Number Rule",
@@ -548,26 +735,41 @@
 			},
 			{
 				"name": "The Border Holds Rule",
-				"body": "Cards, chips and inputs are outlined by a 1.5px Hairline border, not a shadow: a soft shadow vanishes on a phone in sunlight. This departs from the Brand's \"shadows instead of borders\" and is pending a Brand amendment; until the branding repo is changed, raise it before building on it.",
+				"body": "Cards are outlined by a 1.5px Hairline border, and controls by a 1.5px Control Gray border, not a shadow: a soft shadow vanishes on a phone in sunlight. The brand gives an application this border and keeps the soft shadow (`shadow-sm`) for its website.",
 				"section": "elevation"
 			}
 		],
 		"dos": [
-			"**Do** use yellow (#FFD313) only for the action to take; Confirmed is a pale yellow tint with a yellow border.",
-			"**Do** put one primary action per screen, at the bottom, full width on phones.",
-			"**Do** label every field and group above it in 15px medium ink, 8px above the control and 24px between groups.",
-			"**Do** keep taps at 48px, never under 44px.",
-			"**Do** keep typed text at 16px so phones don't zoom.",
-			"**Do** use the status ramp's pairs for order status, and the Brand's four pairs for messages.",
-			"**Do** use the shared components and `app.css` tokens; a new value goes in `app.css` and here first."
+			"Do use solid yellow (#FFD313) only for the action to take; Confirmed is a pale tint with a yellow ring.",
+			"Do make every non-primary button `outlined` (white, a 1.5px ink border, the 12px card radius), Cancelar and Volver included.",
+			"Do give every text control the 1.5px `--control-border` and the `--focus-ring` on `:focus-visible` only.",
+			"Do put one primary action per screen at the end of the content, in the page flow: a form's in `.screen__action`, a detail screen's in `NextStep`, the rest in the «⋯» menu.",
+			"Do let every screen fill the shared `Screen` column (`--content-max-w`, 1120px).",
+			"Do page every long list at `PAGE_SIZE` (50) with the `Pagination` component.",
+			"Do show a single choice of up to four options as a full-width segmented bar.",
+			"Do label every field and choice group above it in 500 15px ink, 8px above the control.",
+			"Do keep taps at 48px, never under 44px, and typed text at 16px.",
+			"Do use the status ramp's pairs for order status, and the brand's four pairs for messages.",
+			"Do use the shared components and `app.css` tokens; a new value goes in `app.css` and here first."
 		],
 		"donts": [
-			"**Don't** put yellow text on white, or the logo on yellow.",
-			"**Don't** set text on white lighter than #6B6B6B; #A3A3A3 is for disabled things.",
-			"**Don't** outline a card with a shadow alone; shadows are for what floats.",
-			"**Don't** add gradients, textures, illustrations, emojis or celebratory motion.",
-			"**Don't** add a second accent color; teal and violet belong to the status ramp only.",
-			"**Don't** use a hard-coded hex, size or radius in a component; use the token."
+			"Don't put yellow text on white, or the logo on yellow.",
+			"Don't set text on white lighter than #6B6B6B; #A3A3A3 is for disabled things.",
+			"Don't set text under 12px on screen.",
+			"Don't use opacity to show that something is inactive, reversed or unavailable; say it with a badge or a line.",
+			"Don't make a text button; a button is primary or outlined.",
+			"Don't pin or fix an action bar.",
+			"Don't give a screen its own width, page size, `pageHref` or pager spacing.",
+			"Don't outline a card with a shadow alone; shadows are for what floats.",
+			"Don't add gradients, textures, illustrations, emojis or celebratory motion.",
+			"Don't use blue or yellow for a link, a dark fill for a selected control, or a pill for anything but a status.",
+			"Don't add a second accent color; teal and violet belong to the status ramp only.",
+			"Don't hard-code a hex, size or radius in a component; use the token."
 		]
+	},
+	"designMdFingerprint": {
+		"algorithm": "sha256",
+		"normalization": "lf-v1",
+		"digest": "54f90665548ef5e0cfed14c984396b880d5322b302d8ffcca02da69d6c39c4ad"
 	}
 }
