@@ -121,8 +121,9 @@
 
 	.order-head__title {
 		margin: 0;
+		font-family: var(--font-serif);
 		font-size: var(--text-3xl);
-		font-weight: var(--weight-bold);
+		font-weight: 600;
 	}
 
 	.order-client {

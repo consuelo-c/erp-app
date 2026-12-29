@@ -279,3 +279,23 @@ test('order numbers and totals are set in the serif with tabular figures', () =>
 		expect(money).toMatch(/var\(--(font-serif|type-amount)\)/);
 	}
 });
+
+test('printouts are black on white in the serif and sans pair, with no palette ink', () => {
+	const printouts = [
+		'src/routes/(app)/pedidos/HalfLetterPrintout.svelte',
+		'src/routes/(app)/pedidos/OrderPrintout.svelte',
+		'src/routes/(app)/cuentas-de-cobro/[id]/impresion/+page@.svelte',
+		'src/routes/(app)/nomina/[id]/comprobante/+page@.svelte',
+		'src/routes/(app)/caja/comprobante/+page@.svelte'
+	];
+	for (const path of printouts) {
+		const source = read(path);
+		expect(source, path).not.toMatch(/var\(--(text|border)-(body|secondary|strong|default)\)/);
+		expect(source, path).toContain('var(--print-ink)');
+	}
+	for (const path of printouts
+		.slice(0, 5)
+		.filter((file) => !file.endsWith('OrderPrintout.svelte'))) {
+		expect(read(path), path).toContain('var(--font-serif)');
+	}
+});

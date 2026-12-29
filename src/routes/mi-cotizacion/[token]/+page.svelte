@@ -121,8 +121,9 @@
 <style>
 	.quote-title {
 		margin: 36px 0 0;
+		font-family: var(--font-serif);
 		font-size: var(--text-3xl);
-		font-weight: var(--weight-bold);
+		font-weight: 600;
 	}
 
 	.quote-client {

@@ -171,7 +171,7 @@
 		height: var(--print-sheet-h);
 		padding: 22px 26px;
 		font: var(--weight-regular) var(--print-base) / 1.35 var(--font-sans);
-		color: var(--text-body);
+		color: var(--print-ink);
 		background: var(--print-paper);
 		box-shadow: var(--shadow-paper);
 	}
@@ -196,13 +196,14 @@
 
 	.print-head__title {
 		margin-bottom: 3px;
+		font-family: var(--font-serif);
 		font-size: var(--print-title);
-		font-weight: var(--weight-bold);
+		font-weight: 600;
 	}
 
 	.print-small {
 		font-size: var(--print-sm);
-		color: var(--text-secondary);
+		color: var(--print-ink);
 	}
 
 	.print-page {
@@ -244,7 +245,7 @@
 	}
 
 	.print-row > :first-child {
-		color: var(--text-secondary);
+		color: var(--print-ink);
 	}
 
 	.print-row > :last-child {
@@ -271,15 +272,15 @@
 		padding: 3px 5px;
 		font-size: var(--print-xs);
 		font-weight: var(--weight-bold);
-		color: var(--text-secondary);
+		color: var(--print-ink);
 		text-align: left;
-		border-bottom: var(--border-w) solid var(--border-strong);
+		border-bottom: var(--border-w) solid var(--print-ink);
 	}
 
 	.print-table td {
 		padding: 3px 5px;
 		vertical-align: top;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
+		border-bottom: var(--border-w-hair) solid var(--print-ink);
 	}
 
 	.print-table .num {
@@ -297,7 +298,9 @@
 	}
 
 	.print-net__amount {
+		font-family: var(--font-serif);
 		font-size: var(--print-amount);
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
 
@@ -315,8 +318,8 @@
 		width: 100%;
 		padding-top: var(--space-2);
 		font-size: var(--print-sm);
-		color: var(--text-secondary);
-		border-top: var(--border-w-hair) solid var(--border-strong);
+		color: var(--print-ink);
+		border-top: var(--border-w-hair) solid var(--print-ink);
 	}
 
 	.print-prepared {
