@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A′ · Marfil y oro, ajustada — prototipo #1362</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Palette (all pairs checked WCAG AA) */
+  --color-ivory:#F7F5F0;      /* page */
+  --color-cream:#FFFFFF;      /* cards, fields, controls */
+  --color-sand:#ECE8E0;       /* bands, disabled, header rows */
+  --color-ink:#4A4038;        /* text, strong borders, selected */
+  --color-ink-soft:#655A50;   /* secondary text */
+  --color-gold:#FFD313;       /* brand fill, never text on light */
+  --color-gold-hover:#F0C000;
+  --color-gold-press:#DDAE00;
+  --color-bronze:#7A5800;     /* accent text, links, focus ring */
+  --color-line:#7E7366;       /* control borders (3:1+) */
+  --color-line-soft:#DAD4CA;  /* decorative dividers only */
+  --color-placeholder:#6E655B;
+  --color-danger:#A3281C;  --color-danger-bg:#FCE9E4;
+  --color-success:#2C6A34; --color-success-bg:#E6F2E3;
+  --color-warning:#7A4B00; --color-warning-bg:#FFF0C7;
+  --color-info:#1F5A85;    --color-info-bg:#E3EEF6;
+  --font-serif:'Fraunces',Georgia,serif; --font-sans:'Public Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --radius-sm:6px; --radius-md:10px; --radius-lg:16px; --radius-pill:999px;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px;
+  --border-control:2px solid var(--color-line);
+  --border-strong:2px solid var(--color-ink);
+  --ring:0 0 0 3px var(--color-ivory),0 0 0 6px var(--color-bronze);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--color-ivory);color:var(--color-ink);font:400 15px/1.55 var(--font-sans);padding-bottom:96px}
+.wrap{max-width:960px;margin:0 auto;padding:var(--space-5) var(--space-4)}
+section{margin-top:var(--space-7)}
+h2.sec{font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--color-bronze);margin:0 0 var(--space-4);padding-bottom:var(--space-2);border-bottom:2px solid var(--color-gold)}
+h3{font-size:13px;font-weight:700;margin:var(--space-5) 0 var(--space-2);color:var(--color-ink-soft)}
+.card{background:var(--color-cream);border:1px solid var(--color-line-soft);border-radius:var(--radius-lg);padding:var(--space-5)}
+.row{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center}
+.row.top{align-items:flex-start}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4)}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+.tnum{font-variant-numeric:tabular-nums}
+.small{font-size:13px;color:var(--color-ink-soft)}
+
+/* ---- Header ---- */
+.hero{display:flex;gap:var(--space-5);align-items:center;flex-wrap:wrap}
+.hero img{height:56px;width:auto;display:block}
+.hero h1{font-size:26px;line-height:1.2;margin:0;font-weight:800;letter-spacing:-.01em}
+.hero p{margin:var(--space-1) 0 0;color:var(--color-ink-soft);max-width:60ch}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--space-3);margin-top:var(--space-5)}
+.sw{border:1px solid var(--color-line-soft);border-radius:var(--radius-md);overflow:hidden;background:var(--color-cream);font-size:13px}
+.sw i{display:block;height:44px;border-bottom:1px solid var(--color-line-soft)}
+.sw b{display:block;padding:var(--space-2) var(--space-2) 0;font-weight:700}
+.sw span{display:block;padding:0 var(--space-2) var(--space-2);color:var(--color-ink-soft);font-size:12px;line-height:1.35}
+.font-note{margin-top:var(--space-4);font-size:13px;color:var(--color-ink-soft);max-width:75ch}
+.font-sample{font-size:20px;font-weight:600;color:var(--color-ink);margin:var(--space-2) 0 0}
+
+/* ---- Buttons ---- */
+.btn{font:700 15px/1 var(--font-sans);min-height:44px;padding:0 var(--space-5);border-radius:var(--radius-sm);border:var(--border-strong);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);box-shadow:0 3px 0 var(--color-ink);transition:background .12s,transform .08s,box-shadow .08s;text-decoration:none}
+.btn.lg{min-height:48px;font-size:16px}
+.btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
+.btn-primary{background:var(--color-gold);color:var(--color-ink)}
+.btn-primary:hover,.btn-primary.is-hover{background:var(--color-gold-hover)}
+.btn-primary:active,.btn-primary.is-active{background:var(--color-gold-press);transform:translateY(3px);box-shadow:0 0 0 var(--color-ink)}
+.btn-outline{background:var(--color-cream);color:var(--color-ink)}
+.btn-outline:hover,.btn-outline.is-hover{background:var(--color-sand)}
+.btn-outline:active,.btn-outline.is-active{background:var(--color-line-soft);transform:translateY(3px);box-shadow:0 0 0 var(--color-ink)}
+.btn-danger{background:var(--color-danger);color:#fff;border-color:#5E130C;box-shadow:0 3px 0 #5E130C}
+.btn-danger:hover,.btn-danger.is-hover{background:#8A2017}
+.btn-danger:active,.btn-danger.is-active{background:#731A11;transform:translateY(3px);box-shadow:0 0 0 #5E130C}
+.btn[disabled],.btn.is-disabled{background:var(--color-sand);color:var(--color-ink-soft);border:2px dashed var(--color-line);box-shadow:none;cursor:not-allowed;text-decoration:line-through;text-decoration-thickness:1.5px}
+:focus-visible,.is-focus{outline:none;box-shadow:var(--ring)!important}
+.state-row{display:grid;grid-template-columns:110px 1fr;gap:var(--space-3);align-items:center;padding:var(--space-2) 0;border-top:1px solid var(--color-line-soft)}
+.state-row:first-child{border-top:0}
+.state-row .lbl{font-size:13px;font-weight:700;color:var(--color-ink-soft)}
+.btn-ico{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- Fields ---- */
+label.l,.legend{display:block;font-size:13px;font-weight:700;margin-bottom:var(--space-1);color:var(--color-ink)}
+.field{width:100%;min-height:48px;padding:0 var(--space-3);font:500 16px var(--font-sans);color:var(--color-ink);background:var(--color-cream);border:var(--border-control);border-radius:var(--radius-sm);box-shadow:inset 0 2px 3px rgba(74,64,56,.14)}
+textarea.field{padding:var(--space-3);min-height:96px;resize:vertical;line-height:1.45}
+.field::placeholder{color:var(--color-placeholder);opacity:1}
+.field:hover{border-color:var(--color-ink)}
+.field:focus,.field.is-focus{border-color:var(--color-bronze);border-width:2px;background:#fff}
+.field.err{border-color:var(--color-danger);background:var(--color-danger-bg)}
+.errmsg{display:flex;gap:6px;margin-top:var(--space-1);font-size:13px;font-weight:600;color:var(--color-danger)}
+select.field{appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%232A2118' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+.money{position:relative}
+.money span{position:absolute;left:14px;top:0;height:48px;display:flex;align-items:center;font-weight:700;color:var(--color-ink-soft)}
+.money .field{padding-left:34px;text-align:right;font-variant-numeric:tabular-nums}
+.stepper{display:inline-flex;border:var(--border-control);border-radius:var(--radius-sm);background:var(--color-cream);overflow:hidden}
+.stepper button{width:48px;min-height:44px;border:0;background:var(--color-sand);font:800 20px var(--font-sans);color:var(--color-ink);cursor:pointer}
+.stepper button:hover{background:var(--color-line-soft)}
+.stepper output{min-width:60px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;border-inline:2px solid var(--color-line)}
+.opt{display:flex;align-items:center;gap:var(--space-3);min-height:48px;cursor:pointer;font-weight:500}
+.opt input{appearance:none;margin:0;width:26px;height:26px;flex:none;background:var(--color-cream);border:2px solid var(--color-line);box-shadow:inset 0 2px 2px rgba(74,64,56,.15);display:grid;place-content:center;cursor:pointer}
+.opt input[type=radio]{border-radius:50%}
+.opt input[type=checkbox]{border-radius:5px}
+.opt input[type=radio]:checked{border-color:var(--color-ink);background:var(--color-gold)}
+.opt input[type=radio]:checked::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--color-ink)}
+.opt input[type=checkbox]:checked{background:var(--color-ink);border-color:var(--color-ink)}
+.opt input[type=checkbox]:checked::after{content:"";width:6px;height:12px;border:solid var(--color-gold);border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.seg{display:inline-flex;border:var(--border-strong);border-radius:var(--radius-sm);overflow:hidden;background:var(--color-cream)}
+.seg button{min-height:44px;padding:0 var(--space-5);border:0;background:transparent;font:700 15px var(--font-sans);color:var(--color-ink);cursor:pointer}
+.seg button+button{border-left:2px solid var(--color-ink)}
+.seg button[aria-pressed=true]{background:var(--color-ink);color:var(--color-gold)}
+.search{position:relative}
+.search svg{position:absolute;left:14px;top:14px;width:20px;height:20px;stroke:var(--color-ink);fill:none;stroke-width:2.25;stroke-linecap:round}
+.search .field{padding-left:44px}
+
+/* ---- Chips and switches ---- */
+.chip{min-height:48px;padding:0 var(--space-4) 0 var(--space-3);display:inline-flex;align-items:center;gap:var(--space-2);border-radius:var(--radius-pill);border:2px solid var(--color-line);background:var(--color-cream);color:var(--color-ink);font:600 15px var(--font-sans);cursor:pointer}
+.chip::before{content:"";width:18px;height:18px;border-radius:50%;border:2px solid var(--color-line)}
+.chip:hover{border-color:var(--color-ink)}
+.chip[aria-pressed=true]{background:var(--color-ink);border-color:var(--color-ink);color:var(--color-cream);font-weight:700}
+.chip[aria-pressed=true]::before{content:"✓";display:grid;place-content:center;background:var(--color-gold);border-color:var(--color-gold);color:var(--color-ink);font-size:12px;font-weight:800;line-height:1}
+.sw-wrap{display:inline-flex;align-items:center;gap:var(--space-3);min-height:48px;font-weight:600;cursor:pointer}
+.switch{width:56px;height:32px;flex:none;border-radius:var(--radius-pill);border:2px solid var(--color-line);background:var(--color-sand);position:relative;cursor:pointer;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--color-line);transition:transform .15s}
+.switch[aria-checked=true]{background:var(--color-gold);border-color:var(--color-ink)}
+.switch[aria-checked=true]::after{transform:translateX(24px);background:var(--color-ink)}
+.sw-state{font-size:13px;font-weight:800;min-width:28px;color:var(--color-ink-soft)}
+.test-row{display:flex;flex-wrap:wrap;gap:var(--space-5);align-items:flex-end}
+.test-row>div{display:flex;flex-direction:column;gap:var(--space-2)}
+.test-row .cap{font-size:12px;color:var(--color-ink-soft);font-weight:600}
+
+/* ---- Table ---- */
+.tablewrap{overflow-x:auto;border:2px solid var(--color-ink);border-radius:var(--radius-md);background:var(--color-cream)}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th{background:var(--color-sand);font-size:13px;text-align:left;padding:var(--space-3);border-bottom:2px solid var(--color-ink);font-weight:800}
+td{padding:var(--space-3);border-bottom:1px solid var(--color-line-soft);font-size:15px}
+tr:last-child td{border-bottom:0}
+th.r,td.r{text-align:right;font-variant-numeric:tabular-nums}
+tr.hov td{background:var(--color-warning-bg);box-shadow:inset 0 -1px 0 var(--color-bronze)}
+tbody tr:hover td{background:var(--color-warning-bg)}
+td a{color:var(--color-bronze);font-weight:800}
+.badge{display:inline-flex;gap:5px;align-items:center;padding:3px 10px;border-radius:var(--radius-pill);font-size:13px;font-weight:700;border:1.5px solid currentColor;white-space:nowrap}
+.b-quote{background:var(--color-sand);color:var(--color-ink-soft)}
+.b-conf{background:var(--color-info-bg);color:var(--color-info)}
+.b-route{background:var(--color-warning-bg);color:var(--color-warning)}
+.b-deliv{background:var(--color-success-bg);color:var(--color-success)}
+.b-pick{background:#fff;color:var(--color-ink)}
+.b-void{background:var(--color-danger-bg);color:var(--color-danger);text-decoration:line-through}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-top:var(--space-3);flex-wrap:wrap;gap:var(--space-3)}
+
+/* ---- Alerts ---- */
+.alert{display:flex;gap:var(--space-3);padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);border:2px solid;border-left-width:8px;font-weight:600;margin-bottom:var(--space-3)}
+.alert .g{font-weight:800;font-size:18px;line-height:1.3}
+.a-ok{background:var(--color-success-bg);border-color:var(--color-success);color:#1D4A24}
+.a-warn{background:var(--color-warning-bg);border-color:var(--color-warning);color:#5C3800}
+.a-err{background:var(--color-danger-bg);border-color:var(--color-danger);color:#7E1D13}
+.a-info{background:var(--color-info-bg);border-color:var(--color-info);color:#164666}
+
+/* ---- Tabs, details ---- */
+.tabs{display:flex;border-bottom:2px solid var(--color-ink);gap:var(--space-1);overflow-x:auto}
+.tabs button{min-height:48px;padding:0 var(--space-5);border:2px solid transparent;border-bottom:0;background:transparent;font:700 15px var(--font-sans);color:var(--color-ink-soft);cursor:pointer;border-radius:var(--radius-sm) var(--radius-sm) 0 0;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--color-gold);color:var(--color-ink);border-color:var(--color-ink);margin-bottom:-2px;padding-bottom:2px}
+.tabs button:hover:not([aria-selected=true]){background:var(--color-sand);color:var(--color-ink)}
+.panel{padding:var(--space-4) 0}
+.detail{border:2px solid var(--color-ink);border-radius:var(--radius-md);background:var(--color-cream);margin-top:var(--space-4)}
+.detail header{display:flex;justify-content:space-between;align-items:center;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--color-line-soft)}
+.detail h4{margin:0;font-size:20px}
+.iconbtn{width:44px;height:44px;border:var(--border-strong);border-radius:var(--radius-sm);background:var(--color-cream);font:800 20px var(--font-sans);cursor:pointer;color:var(--color-ink)}
+.iconbtn:hover{background:var(--color-sand)}
+dl{margin:0;padding:var(--space-2) var(--space-4)}
+dl div{display:flex;justify-content:space-between;gap:var(--space-4);padding:var(--space-2) 0;border-bottom:1px dashed var(--color-line-soft)}
+dl div:last-child{border:0}
+dt{color:var(--color-ink-soft);font-size:13px;font-weight:600}
+dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+
+/* ---- Dialog ---- */
+.dlg{background:var(--color-cream);border:2px solid var(--color-ink);border-radius:var(--radius-lg);box-shadow:0 8px 0 var(--color-ink);padding:var(--space-5);max-width:440px;width:100%}
+.dlg h4{margin:0 0 var(--space-4);font-size:20px}
+.dlg .actions{display:flex;justify-content:flex-end;gap:var(--space-3);margin-top:var(--space-5);flex-wrap:wrap}
+.static-stage{background:var(--color-sand);border-radius:var(--radius-lg);padding:var(--space-6) var(--space-4);display:flex;justify-content:center}
+dialog.dlg{margin:auto}
+dialog::backdrop{background:rgba(74,64,56,.6)}
+
+/* ---- Mobile ---- */
+.phone{width:390px;max-width:100%;margin:0 auto;border:3px solid var(--color-ink);border-radius:28px;background:var(--color-ivory);overflow:hidden;min-height:620px;display:flex;flex-direction:column}
+.phone .top{background:var(--color-ink);color:var(--color-cream);padding:var(--space-4);display:flex;align-items:center;gap:var(--space-3)}
+.phone .top b{font-size:20px}
+.phone .top i{width:10px;height:10px;border-radius:50%;background:var(--color-gold);display:block}
+.phone .body{padding:var(--space-4);flex:1}
+.phone .foot{padding:var(--space-4);display:grid;gap:var(--space-3);background:var(--color-cream);border-top:2px solid var(--color-ink)}
+.phone .foot .btn{width:100%}
+
+/* ---- Print ---- */
+.paper{background:#fff;color:#000;max-width:420px;padding:var(--space-5);border:1px solid #999;box-shadow:0 2px 6px rgba(0,0,0,.15);font-family:var(--font-sans)}
+.paper h5{font-size:20px;margin:0 0 4px;letter-spacing:.12em}
+.paper .ln{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #000;font-size:14px;font-variant-numeric:tabular-nums}
+.paper .tot{font-weight:800;border-bottom:2px solid #000;font-size:16px}
+
+/* ---- Pill bar ---- */
+.pillbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;background:#17110B;padding:6px;border-radius:var(--radius-pill);z-index:50;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.pillbar a{color:#F7F5F0;text-decoration:none;font-weight:700;font-size:13px;padding:8px 16px;border-radius:var(--radius-pill);min-height:36px;display:inline-flex;align-items:center}
+.pillbar a[aria-current=page]{background:var(--color-gold);color:var(--color-ink)}
+</style>
+<style>/* A′ overrides: C's type (Fraunces titles and amounts, Public Sans for the rest) */
+h1,h4,h5,.hero h1,[style*="font-size:26px"],[style*="font-size:30px"],[style*="font-size:20px"],.tnum[style*="font-size:17px"],.paper .tot,td.num,.amount,.amt{font-family:var(--font-serif)!important;font-weight:600!important;font-variant-numeric:lining-nums tabular-nums}
+.small,[style*="font-size:20px"] .small,[style*="font-size:26px"] .small,[style*="font-size:30px"] .small,.tnum .small{font-family:var(--font-sans)!important}
+[style*="font-weight:800"]{font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- 1 HEADER -->
+<section style="margin-top:0">
+  <h2 class="sec">1 · Encabezado</h2>
+  <div class="hero">
+    <img src="./logo-ink.svg" alt="Banquetes Consuelo C">
+    <div>
+      <h1>A′ · Marfil y oro, ajustada</h1>
+      <p>Superficies marfil y crema con tinta café oscura. El amarillo de la marca queda como relleno de acción y de selección; el bronce lleva el acento en texto. Ajustes: tipografía de C, tinta café grisácea en lugar de casi negro, fondo blanco cálido en lugar de marfil amarillo.</p>
+    </div>
+  </div>
+  <div class="swatches" id="sw"></div>
+  <p class="font-note"><b>Tipografía: Fraunces + Public Sans</b> (de la dirección C). Fraunces 600 para títulos y montos; Public Sans 400–700 para cuerpo, etiquetas, campos y botones. Sans humanista-geométrica con aperturas amplias y cifras tabulares nativas: más fina y con más carácter que Work Sans, y sigue legible a 13–15 px al sol. Un solo family, jerarquía por peso (800 títulos, 700 etiquetas, 500 cuerpo).</p>
+  <p class="font-sample">Banquetes Consuelo C — Pedido 1.204 · $1.180.000</p>
+</section>
+
+<!-- 2 TYPE -->
+<section>
+  <h2 class="sec">2 · Escala tipográfica</h2>
+  <div class="card">
+    <div style="font-size:26px;font-weight:800;line-height:1.2">Pedido 1.204 <span class="small">26 px · título de pantalla</span></div>
+    <div style="font-size:20px;font-weight:700;margin-top:var(--space-4)">Productos <span class="small" style="font-size:13px">20 px · título de sección</span></div>
+    <p style="margin:var(--space-3) 0 0">Mantel blanco redondo, 10 unidades, entrega con montaje incluido. <span class="small">15 px · cuerpo</span></p>
+    <div style="font-size:13px;font-weight:700;margin-top:var(--space-3)">Nombre del cliente <span class="small">13 px · etiqueta</span></div>
+    <div class="tnum" style="font-size:30px;font-weight:800;margin-top:var(--space-3)">$1.180.000 <span class="small" style="font-size:13px;font-weight:500">30 px · monto neto</span></div>
+    <div class="tnum" style="font-size:17px;font-weight:700;margin-top:var(--space-2);color:var(--color-danger)">−$104.000 <span class="small" style="font-size:13px;font-weight:500">17 px · monto</span></div>
+    <div class="small" style="margin-top:var(--space-3)">vie 14 ago 2026 · 2:00 p.m. · Laureles <span>· 13 px · línea de datos</span></div>
+  </div>
+</section>
+
+<!-- 3 BUTTONS -->
+<section>
+  <h2 class="sec">3 · Botones</h2>
+  <div class="row">
+    <button class="btn btn-primary">Guardar pago</button>
+    <button class="btn btn-outline">Cancelar</button>
+    <button class="btn btn-outline">Volver</button>
+    <button class="btn btn-danger">Anular pedido</button>
+    <button class="btn" disabled>Guardar pago · no disponible</button>
+    <button class="btn btn-primary"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nuevo pedido</button>
+  </div>
+  <h3>Tamaño de campo (48 px)</h3>
+  <div class="row">
+    <button class="btn btn-primary lg">Marcar como entregado</button>
+    <button class="btn btn-outline lg">Cobrar</button>
+  </div>
+  <h3>Estados</h3>
+  <div class="card" style="padding:var(--space-3) var(--space-5)">
+    <div class="state-row"><span class="lbl">Reposo</span><div class="row"><button class="btn btn-primary">Guardar pago</button><button class="btn btn-outline">Cancelar</button><button class="btn btn-danger">Anular pedido</button></div></div>
+    <div class="state-row"><span class="lbl">Hover</span><div class="row"><button class="btn btn-primary is-hover">Guardar pago</button><button class="btn btn-outline is-hover">Cancelar</button><button class="btn btn-danger is-hover">Anular pedido</button></div></div>
+    <div class="state-row"><span class="lbl">Presionado</span><div class="row"><button class="btn btn-primary is-active">Guardar pago</button><button class="btn btn-outline is-active">Cancelar</button><button class="btn btn-danger is-active">Anular pedido</button></div></div>
+    <div class="state-row"><span class="lbl">Foco</span><div class="row" style="padding:6px"><button class="btn btn-primary is-focus">Guardar pago</button><button class="btn btn-outline is-focus">Cancelar</button><button class="btn btn-danger is-focus">Anular pedido</button></div></div>
+  </div>
+</section>
+
+<!-- 4 KEY TEST -->
+<section>
+  <h2 class="sec">4 · La prueba clave</h2>
+  <div class="card">
+    <div class="test-row">
+      <div style="min-width:200px;flex:1"><span class="cap">Campo de texto</span><input class="field" placeholder="Nombre del cliente" aria-label="Nombre del cliente"></div>
+      <div><span class="cap">Opción sin elegir</span><button class="chip" aria-pressed="false">Recogida</button></div>
+      <div><span class="cap">Opción elegida</span><button class="chip" aria-pressed="true">Entrega</button></div>
+      <div><span class="cap">Interruptor apagado</span><span class="sw-wrap"><button class="switch" role="switch" aria-checked="false" aria-label="Apagado"></button><span class="sw-state">No</span></span></div>
+      <div><span class="cap">Interruptor encendido</span><span class="sw-wrap"><button class="switch" role="switch" aria-checked="true" aria-label="Encendido"></button><span class="sw-state">Sí</span></span></div>
+      <div><span class="cap">Botón</span><button class="btn btn-outline lg">Agregar producto</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 FORM -->
+<section>
+  <h2 class="sec">5 · Formulario</h2>
+  <div class="card">
+    <div class="grid2">
+      <div><label class="l" for="f1">Nombre (vacío)</label><input id="f1" class="field" placeholder="Nombre del cliente"></div>
+      <div><label class="l" for="f2">Nombre (lleno)</label><input id="f2" class="field" value="Valentina Restrepo"></div>
+      <div><label class="l" for="f3">Teléfono (foco)</label><input id="f3" class="field is-focus" value="300 123"></div>
+      <div><label class="l" for="f4">Teléfono (error)</label><input id="f4" class="field err" value="300 123" aria-invalid="true" aria-describedby="e4"><div class="errmsg" id="e4"><span>×</span><span>Escribe un teléfono de 10 dígitos.</span></div></div>
+      <div><label class="l" for="f5">Franja</label><select id="f5" class="field"><option>Mañana</option><option>Tarde</option><option>Noche</option></select></div>
+      <div><label class="l" for="f6">Fecha</label><input id="f6" type="date" class="field" value="2026-08-14"></div>
+      <div><label class="l" for="f7">Valor del pago</label><div class="money"><span>$</span><input id="f7" class="field" value="250.000" inputmode="numeric"></div></div>
+      <div><span class="legend">Cantidad</span><div class="stepper"><button type="button" data-d="-1" aria-label="Menos">−</button><output id="qty">12</output><button type="button" data-d="1" aria-label="Más">+</button></div></div>
+      <div style="grid-column:1/-1"><label class="l" for="f8">Notas</label><textarea id="f8" class="field" placeholder="Acceso por el parqueadero, llamar al llegar…"></textarea></div>
+      <div><span class="legend">Forma de pago</span>
+        <label class="opt"><input type="radio" name="pay" checked>Efectivo</label>
+        <label class="opt"><input type="radio" name="pay">Transferencia</label>
+        <label class="opt"><input type="radio" name="pay">Bre-B</label></div>
+      <div><span class="legend">Servicios</span>
+        <label class="opt"><input type="checkbox" checked>Montaje</label>
+        <label class="opt"><input type="checkbox">Desmontaje</label>
+        <label class="opt"><input type="checkbox">Limpieza</label></div>
+      <div><span class="legend">Tipo</span><div class="seg" role="group"><button aria-pressed="true">Pedido</button><button aria-pressed="false">Cotización</button></div></div>
+      <div><label class="l" for="f9">Buscar contacto</label><div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="f9" class="field" placeholder="Buscar contacto"></div></div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:var(--space-5)">
+      <button class="btn btn-outline lg">Cancelar</button><button class="btn btn-primary lg">Guardar pedido</button>
+    </div>
+  </div>
+</section>
+
+<!-- 6 TABLE -->
+<section>
+  <h2 class="sec">6 · Tabla</h2>
+  <div class="tablewrap" tabindex="0" aria-label="Lista de pedidos">
+  <table>
+    <thead><tr><th>Pedido</th><th>Cliente</th><th>Fecha</th><th>Estado</th><th class="r">Total</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#">1.204</a></td><td>Valentina Restrepo</td><td>14 ago 2026</td><td><span class="badge b-quote">◇ Cotización</span></td><td class="r">$1.180.000</td></tr>
+      <tr class="hov"><td><a href="#">1.203</a></td><td>Andrés Salazar</td><td>13 ago 2026</td><td><span class="badge b-conf">● Confirmado</span></td><td class="r">$2.460.000</td></tr>
+      <tr><td><a href="#">1.202</a></td><td>Laura Gómez</td><td>13 ago 2026</td><td><span class="badge b-route">➜ En ruta</span></td><td class="r">$640.500</td></tr>
+      <tr><td><a href="#">1.201</a></td><td>Lanzamientos Poblado</td><td>12 ago 2026</td><td><span class="badge b-deliv">✓ Entregado</span></td><td class="r">$5.320.000</td></tr>
+      <tr><td><a href="#">1.200</a></td><td>Camila Ospina</td><td>11 ago 2026</td><td><span class="badge b-pick">↩ Recogido</span></td><td class="r">$915.000</td></tr>
+      <tr><td><a href="#">1.199</a></td><td>Jorge Builes</td><td>10 ago 2026</td><td><span class="badge b-void">× Anulado</span></td><td class="r">$0</td></tr>
+    </tbody>
+  </table></div>
+  <div class="pager"><span class="small tnum">1–50 de 312</span><div class="row"><button class="btn btn-outline" disabled>← Anterior</button><button class="btn btn-outline">Siguiente →</button></div></div>
+</section>
+
+<!-- 7 ALERTS -->
+<section>
+  <h2 class="sec">7 · Alertas</h2>
+  <div class="alert a-ok" role="status"><span class="g">✓</span><span>Pago guardado.</span></div>
+  <div class="alert a-warn" role="status"><span class="g">⚠</span><span>Este producto está agotado para esa fecha. Puedes continuar igual.</span></div>
+  <div class="alert a-err" role="alert"><span class="g">×</span><span>No se pudo guardar el pedido. Revisa los campos marcados.</span></div>
+  <div class="alert a-info" role="status"><span class="g">i</span><span>La cotización vence el vie 14 ago 2026.</span></div>
+</section>
+
+<!-- 8 TOGGLES AND TABS -->
+<section>
+  <h2 class="sec">8 · Interruptores y pestañas</h2>
+  <div class="row" style="gap:var(--space-6)">
+    <label class="sw-wrap"><button class="switch" role="switch" aria-checked="true"></button><span>Incluye transporte</span><span class="sw-state">Sí</span></label>
+    <label class="sw-wrap"><button class="switch" role="switch" aria-checked="false"></button><span>Cliente frecuente</span><span class="sw-state">No</span></label>
+  </div>
+  <div style="margin-top:var(--space-5)">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-t="0">Resumen</button>
+      <button role="tab" aria-selected="false" data-t="1">Productos</button>
+      <button role="tab" aria-selected="false" data-t="2">Pagos</button>
+    </div>
+    <div class="panel" data-p="0">Resumen del pedido 1.204: entrega el viernes en Laureles.</div>
+    <div class="panel" data-p="1" hidden>12 mesas, 96 sillas Tiffany, 10 manteles blancos redondos.</div>
+    <div class="panel" data-p="2" hidden>Anticipo $250.000 en Bre-B. Saldo pendiente $930.000.</div>
+  </div>
+  <div class="detail">
+    <header><h4>Pedido 1.204</h4><button class="iconbtn" aria-label="Más acciones">⋯</button></header>
+    <dl>
+      <div><dt>Cliente</dt><dd>Valentina Restrepo</dd></div>
+      <div><dt>Fecha</dt><dd>vie 14 ago 2026 · 2:00 p.m.</dd></div>
+      <div><dt>Barrio</dt><dd>Laureles</dd></div>
+      <div><dt>Total</dt><dd>$1.180.000</dd></div>
+      <div><dt>Saldo</dt><dd>$930.000</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- 9 DIALOG -->
+<section>
+  <h2 class="sec">9 · Ventana emergente</h2>
+  <button class="btn btn-primary" id="openDlg">Contar</button>
+  <h3>Abierta de forma estática</h3>
+  <div class="static-stage">
+    <div class="dlg" role="group" aria-label="Conteo">
+      <h4>Conteo · Mantel blanco redondo</h4>
+      <label class="l" for="c1">Cantidad contada</label>
+      <input id="c1" class="field tnum" inputmode="numeric" value="42">
+      <div class="actions"><button class="btn btn-outline lg">Cancelar</button><button class="btn btn-primary lg">Guardar conteo</button></div>
+    </div>
+  </div>
+  <dialog class="dlg" id="dlg" aria-labelledby="dlgT">
+    <h4 id="dlgT">Conteo · Mantel blanco redondo</h4>
+    <label class="l" for="c2">Cantidad contada</label>
+    <input id="c2" class="field" inputmode="numeric" placeholder="0">
+    <div class="actions"><button class="btn btn-outline lg" id="closeDlg">Cancelar</button><button class="btn btn-primary lg" id="saveDlg">Guardar conteo</button></div>
+  </dialog>
+</section>
+
+<!-- 10 MOBILE -->
+<section>
+  <h2 class="sec">10 · Tira móvil</h2>
+  <div class="phone">
+    <div class="top"><i></i><b>Entregas de hoy</b></div>
+    <div class="body">
+      <div class="detail" style="margin-top:0">
+        <header><h4>Pedido 1.202</h4><span class="badge b-route">➜ En ruta</span></header>
+        <dl>
+          <div><dt>Dirección</dt><dd>Cra 70 #44-21, Laureles</dd></div>
+          <div><dt>Hora</dt><dd>2:00 p.m.</dd></div>
+          <div><dt>Por cobrar</dt><dd style="font-size:17px">$640.500</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn btn-primary lg">Marcar como entregado</button>
+      <button class="btn btn-outline lg">Cobrar</button>
+    </div>
+  </div>
+</section>
+
+<!-- 11 PRINT -->
+<section>
+  <h2 class="sec">11 · Impresión</h2>
+  <div class="paper">
+    <h5>COTIZACIÓN</h5>
+    <div style="font-size:13px;margin-bottom:var(--space-3)">Banquetes Consuelo C · Pedido 1.204 · vie 14 ago 2026</div>
+    <div class="ln"><span>12 × Mesa redonda</span><span>$480.000</span></div>
+    <div class="ln"><span>96 × Silla Tiffany</span><span>$700.000</span></div>
+    <div class="ln tot"><span>Total</span><span>$1.180.000</span></div>
+  </div>
+</section>
+
+</div>
+
+<nav class="pillbar" aria-label="Direcciones">
+  <a href="a-ivory-gold.html">A</a>
+  <a href="a2-ivory-gold-revised.html" aria-current="page">A′</a>
+  <a href="b-charcoal-champagne.html">B</a>
+  <a href="c-classic-serif.html">C</a>
+</nav>
+
+<script>
+const P=[['Marfil','#F7F5F0','Fondo de página'],['Crema','#FFFFFF','Tarjetas y campos'],['Arena','#ECE8E0','Bandas, deshabilitado'],['Tinta','#4A4038','Texto y bordes fuertes'],['Tinta suave','#655A50','Texto secundario'],['Oro marca','#FFD313','Relleno de acción (nunca texto)'],['Bronce','#7A5800','Texto de acento y foco'],['Línea','#7E7366','Bordes de controles'],['Rojo','#A3281C','Peligro y error'],['Verde','#2C6A34','Éxito'],['Ámbar','#7A4B00','Aviso'],['Azul','#1F5A85','Información']];
+document.getElementById('sw').innerHTML=P.map(([n,h,r])=>`<div class="sw"><i style="background:${h}"></i><b>${n} · ${h}</b><span>${r}</span></div>`).join('');
+document.querySelectorAll('.chip,.seg button').forEach(b=>b.addEventListener('click',()=>{
+  if(b.parentElement.classList.contains('seg')){b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}
+  else b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
+}));
+document.querySelectorAll('.switch').forEach(s=>s.addEventListener('click',e=>{
+  e.preventDefault();const on=s.getAttribute('aria-checked')!=='true';s.setAttribute('aria-checked',on);
+  const st=s.parentElement.querySelector('.sw-state');if(st)st.textContent=on?'Sí':'No';
+}));
+document.querySelectorAll('.stepper button').forEach(b=>b.addEventListener('click',()=>{
+  const o=document.getElementById('qty');o.textContent=Math.max(0,+o.textContent+ +b.dataset.d);
+}));
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('.panel').forEach(p=>p.hidden=p.dataset.p!==b.dataset.t);
+}));
+const dlg=document.getElementById('dlg');
+document.getElementById('openDlg').onclick=()=>dlg.showModal();
+document.getElementById('closeDlg').onclick=()=>dlg.close();
+document.getElementById('saveDlg').onclick=()=>dlg.close();
+addEventListener('keydown',e=>{
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))return;
+  const f=['a-ivory-gold.html','a2-ivory-gold-revised.html','b-charcoal-champagne.html','c-classic-serif.html'];
+  const i=f.findIndex(x=>location.pathname.endsWith(x));
+  if(e.key==='ArrowRight')location.href=f[(i+1)%4];
+  if(e.key==='ArrowLeft')location.href=f[(i+3)%4];
+});
+</script>
+</body>
+</html>
