@@ -224,6 +224,13 @@ body {
 	background: var(--surface-page);
 }
 
+button,
+input,
+select,
+textarea {
+	font: inherit;
+}
+
 @media print {
 	body {
 		background: var(--print-paper);

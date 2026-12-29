@@ -197,6 +197,10 @@ test('the page color fills the whole viewport, behind the content', () => {
 	expect(css).toMatch(/(?:^|\n)html \{[^}]*min-height: 100%/);
 });
 
+test('form controls inherit the page font instead of the browser default', () => {
+	expect(css).toMatch(/(?:^|\n)button,\ninput,\nselect,\ntextarea \{[^}]*font: inherit/);
+});
+
 test('the fonts are self-hosted with their license and Work Sans is gone', () => {
 	for (const file of ['PublicSans-Variable.woff2', 'Fraunces-SemiBold.woff2', 'OFL.txt']) {
 		expect(existsSync(`static/fonts/${file}`), file).toBe(true);
