@@ -79,7 +79,7 @@
 				{#each data.quotes as quote (quote.id)}
 					<Card href={quoteHref(quote)}>
 						{#snippet head()}
-							<b>#{quote.id}</b>
+							<b class="figure">#{quote.id}</b>
 							{@render badge(quote)}
 						{/snippet}
 						<p class="meta">
@@ -129,7 +129,7 @@
 							<td class="nowrap">{formatLongDay(quote.validUntil)}</td>
 							<td>{@render badge(quote)}</td>
 							<td class="num nowrap">
-								<b>{formatPesos(quote.quoteTotal)}</b>
+								<b class="figure">{formatPesos(quote.quoteTotal)}</b>
 								{#if quote.isTransportPending}
 									<div class="meta">Sin transporte</div>
 								{/if}
@@ -167,8 +167,8 @@
 	}
 
 	.card__amount {
-		font: var(--weight-bold) var(--text-lg) / 1.3 var(--font-sans);
-		font-variant-numeric: tabular-nums;
+		font: var(--type-amount);
+		font-variant-numeric: lining-nums tabular-nums;
 	}
 
 	.empty,
@@ -194,6 +194,7 @@
 		line-height: 1.5;
 		color: var(--text-secondary);
 		text-align: left;
+		background: var(--surface-subtle);
 		border-bottom: var(--border-w-strong) solid var(--border-strong);
 	}
 

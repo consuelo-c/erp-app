@@ -56,6 +56,12 @@
 {/each}
 
 <style>
+	li > :global(span:last-child) {
+		font-family: var(--font-serif);
+		font-weight: 600;
+		font-variant-numeric: lining-nums tabular-nums;
+	}
+
 	li :global(.credit) {
 		color: var(--message-success-fg);
 	}

@@ -105,7 +105,7 @@
 				{#each data.orders as order (order.id)}
 					<Card href={resolve('/(app)/pedidos/[id]', { id: String(order.id) })}>
 						{#snippet head()}
-							<b>#{order.id}</b>
+							<b class="figure">#{order.id}</b>
 							{@render badges(order)}
 						{/snippet}
 						<p class="meta">{order.clientName} · {formatLongDay(order.eventDate)}</p>
@@ -144,7 +144,7 @@
 						<tr>
 							<td>
 								<a class="row-link" href={resolve('/(app)/pedidos/[id]', { id: String(order.id) })}>
-									<b>{order.id}</b>
+									<b class="figure">{order.id}</b>
 								</a>
 							</td>
 							<td>{order.clientName}</td>
@@ -157,7 +157,7 @@
 								}).text}
 							</td>
 							<td>{DELIVERY_METHOD_LABELS[order.deliveryMethod]}</td>
-							<td class="num nowrap"><b>{formatPesos(order.orderTotal)}</b></td>
+							<td class="num nowrap"><b class="figure">{formatPesos(order.orderTotal)}</b></td>
 							{#if null !== order.receivableId}
 								<td class="num nowrap secondary">CC Nº {order.receivableId}</td>
 							{:else if order.balanceDue < 0}
@@ -199,8 +199,8 @@
 	}
 
 	.card__amount {
-		font: var(--weight-bold) var(--text-lg) / 1.3 var(--font-sans);
-		font-variant-numeric: tabular-nums;
+		font: var(--type-amount);
+		font-variant-numeric: lining-nums tabular-nums;
 	}
 
 	.empty,
@@ -226,6 +226,7 @@
 		line-height: 1.5;
 		color: var(--text-secondary);
 		text-align: left;
+		background: var(--surface-subtle);
 		border-bottom: var(--border-w-strong) solid var(--border-strong);
 	}
 

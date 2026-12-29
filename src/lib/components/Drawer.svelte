@@ -75,7 +75,7 @@
 		color: var(--text-on-dark);
 		background: var(--surface-sidebar);
 		border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
-		box-shadow: var(--shadow-paper);
+		box-shadow: var(--shadow-dialog);
 	}
 
 	.drawer__grip {

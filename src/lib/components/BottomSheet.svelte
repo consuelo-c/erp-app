@@ -53,6 +53,7 @@
 		background: var(--surface-card);
 		border: 0;
 		border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+		box-shadow: var(--shadow-dialog);
 	}
 
 	.bottom-sheet::backdrop {

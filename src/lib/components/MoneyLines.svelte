@@ -22,6 +22,11 @@
 		font-size: var(--text-base);
 	}
 
+	.money-line :global(b) {
+		font: var(--type-amount);
+		font-variant-numeric: lining-nums tabular-nums;
+	}
+
 	.money-line--collect {
 		color: var(--message-success-fg);
 	}

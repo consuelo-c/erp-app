@@ -224,6 +224,7 @@
 		line-height: 1.5;
 		color: var(--text-secondary);
 		text-align: left;
+		background: var(--surface-subtle);
 		border-bottom: var(--border-w-strong) solid var(--border-strong);
 	}
 

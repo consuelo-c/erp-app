@@ -781,3 +781,9 @@ input.tick:disabled {
 	border-color: var(--disabled-border);
 	border-style: dashed;
 }
+
+/* Order numbers and totals: the serif, lining and tabular so columns line up. */
+.figure {
+	font: var(--type-amount);
+	font-variant-numeric: lining-nums tabular-nums;
+}

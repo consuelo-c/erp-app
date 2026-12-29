@@ -227,3 +227,55 @@ function styleParts(svelte: string) {
 	const attributes = svelte.match(/style="[^"]*"/g) ?? [];
 	return [...blocks, ...attributes].join('\n');
 }
+
+const read = (path: string) => readFileSync(path, 'utf8');
+
+test('the menu sits on the espresso surface, on desktop and on phones', () => {
+	for (const name of ['Sidebar', 'BottomNav', 'Drawer']) {
+		expect(read(`src/lib/components/${name}.svelte`)).toContain(
+			'background: var(--surface-sidebar)'
+		);
+	}
+	expect(read('src/lib/components/BottomNav.svelte')).not.toContain('--surface-card');
+});
+
+test('popups, modals, sheets and drawers share the float shadow', () => {
+	for (const name of ['Modal', 'Popup', 'BottomSheet', 'Drawer', 'HelpCallout']) {
+		expect(read(`src/lib/components/${name}.svelte`)).toContain('box-shadow: var(--shadow-dialog)');
+	}
+});
+
+test('HelpCallout takes the info pair', () => {
+	const style = read('src/lib/components/HelpCallout.svelte');
+	expect(style).toContain('background: var(--message-info-bg)');
+	expect(style).toContain('color: var(--message-info-fg)');
+});
+
+test('every table header on screen is on sand, and the printouts stay as they are', () => {
+	const rules = sources('src')
+		.filter((path) => '.svelte' === extname(path))
+		.flatMap((path) =>
+			[...read(path).matchAll(/\.table(?: :global\(th\)| th) \{[^}]*\}/g)].map(([rule]) => ({
+				path,
+				rule
+			}))
+		);
+	const offenders = rules.filter(({ rule }) => !rule.includes('background: var(--surface-subtle)'));
+	expect(rules.length).toBeGreaterThan(10);
+	expect(offenders).toEqual([]);
+});
+
+test('order numbers and totals are set in the serif with tabular figures', () => {
+	expect(css).toMatch(/\.figure \{[^}]*font: var\(--type-amount\);[^}]*tabular-nums/);
+	for (const path of [
+		'src/routes/(app)/pedidos/+page.svelte',
+		'src/routes/(app)/cotizaciones/+page.svelte',
+		'src/routes/(app)/cuentas-de-cobro/+page.svelte'
+	]) {
+		expect(read(path)).toContain('class="figure"');
+	}
+	for (const name of ['MoneyRows', 'MoneyLines']) {
+		const money = read(`src/lib/components/${name}.svelte`);
+		expect(money).toMatch(/var\(--(font-serif|type-amount)\)/);
+	}
+});

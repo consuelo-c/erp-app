@@ -313,7 +313,7 @@
 		font-weight: var(--weight-bold);
 		color: var(--text-secondary);
 		text-align: left;
-		background: var(--surface-page);
+		background: var(--surface-subtle);
 		border-bottom: var(--border-w-strong) solid var(--border-strong);
 	}
 
