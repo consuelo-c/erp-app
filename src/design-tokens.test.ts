@@ -18,7 +18,7 @@ const PALETTE: Record<string, string> = {
 	'ink-soft': '#655a50',
 	'ink-deep': '#2e2620',
 	white: '#ffffff',
-	ivory: '#f7f5f0',
+	ivory: '#fcfcfa',
 	sand: '#ece8e0',
 	line: '#7e7366',
 	'line-soft': '#dad4ca',

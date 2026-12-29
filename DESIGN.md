@@ -10,7 +10,7 @@ colors:
   ink-soft: '#655A50'
   ink-deep: '#2E2620'
   white: '#FFFFFF'
-  ivory: '#F7F5F0'
+  ivory: '#FCFCFA'
   sand: '#ECE8E0'
   line: '#7E7366'
   line-soft: '#DAD4CA'
@@ -230,7 +230,7 @@ components:
 <!-- impeccable:design-map -->
 
 Name: Banquetes Consuelo C ERP
-Colors: primary: brand-yellow #FFD313; neutral: ink #4A4038; surface: ivory #F7F5F0; interactive: bronze #7A5800; dark: ink-deep #2E2620; semantic: success-fg #2C6A34; status: teal-fg #1D5E5A (+ the rest in the frontmatter)
+Colors: primary: brand-yellow #FFD313; neutral: ink #4A4038; surface: ivory #FCFCFA; interactive: bronze #7A5800; dark: ink-deep #2E2620; semantic: success-fg #2C6A34; status: teal-fg #1D5E5A (+ the rest in the frontmatter)
 Fonts: Fraunces 600 (screen-title, section-title); Public Sans (net, total, amount, button, input, form-label, body, meta, label, badge, nav)
 Type sizes: net 30px, screen-title 26px, total 22px, section-title 20px, amount 17px, button 17px, input 16px, form-label 16px, body 16px, meta 13px, label 12px, badge 13px, nav 12px
 Spacing: 1 2px, 2 4px, 3 6px, 4 8px, 5 10px, 6 12px, 7 14px, 8 16px, 9 18px, 10 20px, 11 22px, 12 24px, 14 32px, space-section-above 28px, screen-pad-x 20px, control-gap 10px, field-gap 14px (+1 more in the frontmatter)

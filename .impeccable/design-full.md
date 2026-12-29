@@ -10,7 +10,7 @@ colors:
   ink-soft: '#655A50'
   ink-deep: '#2E2620'
   white: '#FFFFFF'
-  ivory: '#F7F5F0'
+  ivory: '#FCFCFA'
   sand: '#ECE8E0'
   line: '#7E7366'
   line-soft: '#DAD4CA'
@@ -271,7 +271,7 @@ Espresso ink on warm white, with one bright accent and one bronze for what is in
 - **Ink Soft** (#655A50): hints, meta lines, table captions and disabled text. The lightest text allowed on white.
 - **Placeholder** (#6E655B, `--text-placeholder`): the hint inside an empty field.
 - **Ink Deep** (#2E2620, `--surface-sidebar`): the sidebar, the phone's bottom bar and its «Más» sheet. Its text is Sand, strong text White, muted text Line Soft.
-- **Ivory** (#F7F5F0, `--surface-page`): the page.
+- **Ivory** (#FCFCFA, `--surface-page`): the page.
 - **Sand** (#ECE8E0, `--surface-subtle`): table headers, the back button and «⋯» toggle, disabled fills, a toneless badge, code and quote blocks.
 - **Line Soft** (#DAD4CA): card borders and row dividers.
 - **White** (#FFFFFF): cards, fields, modals, outlined buttons.
