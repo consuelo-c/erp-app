@@ -259,7 +259,7 @@
 
 	.event code {
 		padding: 1px 5px;
-		font-family: var(--font-mono);
+		font-family: var(--font-sans);
 		overflow-wrap: anywhere;
 		background: var(--surface-subtle);
 		border-radius: var(--radius-sm);

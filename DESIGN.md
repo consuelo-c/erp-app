@@ -33,7 +33,7 @@ colors:
   plum-bg: '#EEE6F2'
 typography:
   net:
-    fontFamily: "'Fraunces', Georgia, serif"
+    fontFamily: "'Public Sans', system-ui, sans-serif"
     fontSize: '30px'
     fontWeight: 600
     lineHeight: 1.1
@@ -43,7 +43,7 @@ typography:
     fontWeight: 600
     lineHeight: 1.15
   total:
-    fontFamily: "'Fraunces', Georgia, serif"
+    fontFamily: "'Public Sans', system-ui, sans-serif"
     fontSize: '22px'
     fontWeight: 600
     lineHeight: 1.2
@@ -53,7 +53,7 @@ typography:
     fontWeight: 600
     lineHeight: 1.25
   amount:
-    fontFamily: "'Fraunces', Georgia, serif"
+    fontFamily: "'Public Sans', system-ui, sans-serif"
     fontSize: '17px'
     fontWeight: 600
     lineHeight: 1.2
@@ -69,12 +69,12 @@ typography:
     lineHeight: 1.3
   form-label:
     fontFamily: "'Public Sans', system-ui, sans-serif"
-    fontSize: '15px'
+    fontSize: '16px'
     fontWeight: 500
     lineHeight: 1.3
   body:
     fontFamily: "'Public Sans', system-ui, sans-serif"
-    fontSize: '15px'
+    fontSize: '16px'
     fontWeight: 400
     lineHeight: 1.45
   meta:
@@ -231,8 +231,8 @@ components:
 
 Name: Banquetes Consuelo C ERP
 Colors: primary: brand-yellow #FFD313; neutral: ink #4A4038; surface: ivory #F7F5F0; interactive: bronze #7A5800; dark: ink-deep #2E2620; semantic: success-fg #2C6A34; status: teal-fg #1D5E5A (+ the rest in the frontmatter)
-Fonts: Fraunces 600 (net, screen-title, total, section-title, amount); Public Sans (button, input, form-label, body, meta, label, badge, nav)
-Type sizes: net 30px, screen-title 26px, total 22px, section-title 20px, amount 17px, button 17px, input 16px, form-label 15px, body 15px, meta 13px, label 12px, badge 13px, nav 12px
+Fonts: Fraunces 600 (screen-title, section-title); Public Sans (net, total, amount, button, input, form-label, body, meta, label, badge, nav)
+Type sizes: net 30px, screen-title 26px, total 22px, section-title 20px, amount 17px, button 17px, input 16px, form-label 16px, body 16px, meta 13px, label 12px, badge 13px, nav 12px
 Spacing: 1 2px, 2 4px, 3 6px, 4 8px, 5 10px, 6 12px, 7 14px, 8 16px, 9 18px, 10 20px, 11 22px, 12 24px, 14 32px, space-section-above 28px, screen-pad-x 20px, control-gap 10px, field-gap 14px (+1 more in the frontmatter)
 Radius: sm 6px, md 10px, input 6px, card 16px, net 16px, dialog 16px, pill 999px, round 50%
 North Star: "The Dispatch Clipboard"
@@ -242,7 +242,7 @@ Rules:
 - The Selection Rule. Selected means a solid ink pill with a yellow ✓.
 - The Ink Floor Rule. Text on white is never lighter than Ink Soft (#655A50); a placeholder never lighter than #6E655B.
 - The Full Contrast Rule. Opacity never shows a state; disabled is sand, dashed and struck through.
-- The Serif Figure Rule. Money and list figures are Fraunces, lining and tabular.
+- The Sans Figure Rule. Money and list figures are Public Sans, lining and tabular.
 - The Border Holds Rule. Cards and controls are outlined by a border; shadows are for what floats.
   Elevation:
 - Float: 0 8px 24px rgb(46 38 32 / 16%)

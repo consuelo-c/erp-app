@@ -63,7 +63,7 @@ The Brand lives in `consuelo-c/branding` (`README.md`, `tokens.json`, `assets/`)
 - Voice: Colombian Spanish, «tú», plain and direct, the company's own words, no exclamation marks, buttons are verb + object («Guardar pago»).
 - Numbers: COP with dot thousands and no decimals ($1.180.000), a true minus (−$104.000), «2:00 p.m.», «vie 14 ago 2026», « · » as a joiner, ✓ ⚠ × glyphs, no emojis.
 - Yellow only means act or selected: the primary action and what is chosen, never a status, text or decoration.
-- Type pair: Fraunces for titles and amounts, Public Sans for everything else.
+- Type pair: Fraunces for titles only, Public Sans for everything else, numbers included.
 - Messages: four types (success, warning, error, info), saying what happened or what to do in one or two short sentences.
 
 ## Evidence on Hand

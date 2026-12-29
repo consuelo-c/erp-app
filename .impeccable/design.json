@@ -611,7 +611,7 @@
 			"refersTo": "input",
 			"description": "A form label over a flat white well with the control border and the focus ring.",
 			"html": "<label class=\"ds-field\"><span class=\"ds-field__label\">Nombre del cliente</span><input class=\"ds-input\" value=\"Ana Gómez\"><span class=\"ds-field__hint\">Como aparece en la cédula</span></label>",
-			"css": ".ds-field{display:block;font-family:'Public Sans',system-ui,sans-serif}.ds-field__label{display:block;margin-bottom:8px;font:500 15px/1.3 'Public Sans',system-ui,sans-serif;color:#4A4038}.ds-input{box-sizing:border-box;width:100%;min-height:48px;padding:12px 14px;font:400 16px/1.3 'Public Sans',system-ui,sans-serif;color:#4A4038;background:#FFFFFF;border:1.5px solid #7E7366;border-radius:6px;box-shadow:inset 0 2px 3px rgb(74 64 56 / 14%);outline:none}.ds-input:focus-visible{box-shadow:inset 0 2px 3px rgb(74 64 56 / 14%),0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-field__hint{display:block;margin-top:6px;font-size:12px;font-style:italic;color:#655A50}"
+			"css": ".ds-field{display:block;font-family:'Public Sans',system-ui,sans-serif}.ds-field__label{display:block;margin-bottom:8px;font:500 16px/1.3 'Public Sans',system-ui,sans-serif;color:#4A4038}.ds-input{box-sizing:border-box;width:100%;min-height:48px;padding:12px 14px;font:400 16px/1.3 'Public Sans',system-ui,sans-serif;color:#4A4038;background:#FFFFFF;border:1.5px solid #7E7366;border-radius:6px;box-shadow:inset 0 2px 3px rgb(74 64 56 / 14%);outline:none}.ds-input:focus-visible{box-shadow:inset 0 2px 3px rgb(74 64 56 / 14%),0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-field__hint{display:block;margin-top:6px;font-size:12px;font-style:italic;color:#655A50}"
 		},
 		{
 			"name": "Chip",
@@ -619,7 +619,7 @@
 			"refersTo": "chip",
 			"description": "A choice is a pill: white with an empty ring, a solid ink pill with a yellow ✓ when selected.",
 			"html": "<span class=\"ds-chips\"><button class=\"ds-chip\">Todos</button><button class=\"ds-chip ds-chip--on\" aria-pressed=\"true\">Confirmados</button></span>",
-			"css": ".ds-chips{display:flex;gap:8px}.ds-chip{box-sizing:border-box;display:inline-flex;gap:8px;align-items:center;min-height:48px;padding:7px 14px;font:500 15px/1.2 'Public Sans',system-ui,sans-serif;color:#4A4038;background:#FFFFFF;border:2px solid #7E7366;border-radius:999px;cursor:pointer}.ds-chip::before{width:16px;height:16px;box-sizing:border-box;content:'';border:2px solid #7E7366;border-radius:50%}.ds-chip:hover{background:#ECE8E0}.ds-chip:active{background:#DAD4CA}.ds-chip:focus-visible{outline:none;box-shadow:0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-chip--on,.ds-chip--on:hover{font-weight:600;color:#FFFFFF;background:#4A4038;border-color:#4A4038}.ds-chip--on::before{content:'✓';display:grid;place-items:center;width:auto;height:auto;font-size:15px;color:#FFD313;border:0}"
+			"css": ".ds-chips{display:flex;gap:8px}.ds-chip{box-sizing:border-box;display:inline-flex;gap:8px;align-items:center;min-height:48px;padding:7px 14px;font:500 16px/1.2 'Public Sans',system-ui,sans-serif;color:#4A4038;background:#FFFFFF;border:2px solid #7E7366;border-radius:999px;cursor:pointer}.ds-chip::before{width:16px;height:16px;box-sizing:border-box;content:'';border:2px solid #7E7366;border-radius:50%}.ds-chip:hover{background:#ECE8E0}.ds-chip:active{background:#DAD4CA}.ds-chip:focus-visible{outline:none;box-shadow:0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-chip--on,.ds-chip--on:hover{font-weight:600;color:#FFFFFF;background:#4A4038;border-color:#4A4038}.ds-chip--on::before{content:'✓';display:grid;place-items:center;width:auto;height:auto;font-size:16px;color:#FFD313;border:0}"
 		},
 		{
 			"name": "Card",
@@ -627,7 +627,7 @@
 			"refersTo": "card",
 			"description": "A record on a list; a Line Soft border, a chevron when it opens.",
 			"html": "<a class=\"ds-card\" href=\"#\"><strong>Pedido 1042</strong><span class=\"ds-card__meta\">vie 14 ago 2026 · Ana Gómez</span></a>",
-			"css": ".ds-card{position:relative;box-sizing:border-box;display:block;padding:14px 32px 14px 16px;font:400 15px/1.45 'Public Sans',system-ui,sans-serif;color:#4A4038;text-decoration:none;background:#FFFFFF;border:1.5px solid #DAD4CA;border-radius:16px}.ds-card::after{position:absolute;top:50%;right:14px;font-size:20px;line-height:1;color:#655A50;content:'›';transform:translateY(-50%)}.ds-card:hover{background:#F7F5F0;border-color:#7E7366}.ds-card:active{border-color:#4A4038}.ds-card:focus-visible{outline:none;box-shadow:0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-card__meta{display:block;font:400 13px/1.4 'Public Sans',system-ui,sans-serif;color:#655A50}"
+			"css": ".ds-card{position:relative;box-sizing:border-box;display:block;padding:14px 32px 14px 16px;font:400 16px/1.45 'Public Sans',system-ui,sans-serif;color:#4A4038;text-decoration:none;background:#FFFFFF;border:1.5px solid #DAD4CA;border-radius:16px}.ds-card::after{position:absolute;top:50%;right:14px;font-size:20px;line-height:1;color:#655A50;content:'›';transform:translateY(-50%)}.ds-card:hover{background:#F7F5F0;border-color:#7E7366}.ds-card:active{border-color:#4A4038}.ds-card:focus-visible{outline:none;box-shadow:0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-card__meta{display:block;font:400 13px/1.4 'Public Sans',system-ui,sans-serif;color:#655A50}"
 		},
 		{
 			"name": "Status Badges",
@@ -643,7 +643,7 @@
 			"refersTo": "pagination-item",
 			"description": "The shared pager at 50 rows a page; the current page is an ink block.",
 			"html": "<nav class=\"ds-pages\" aria-label=\"Páginas\"><a class=\"ds-page\" href=\"#\">‹ Anterior</a><a class=\"ds-page\" href=\"#\">1</a><span class=\"ds-page ds-page--current\" aria-current=\"page\">2</span><a class=\"ds-page\" href=\"#\">3</a><a class=\"ds-page\" href=\"#\">Siguiente ›</a></nav>",
-			"css": ".ds-pages{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.ds-page{box-sizing:border-box;display:inline-grid;place-items:center;min-width:44px;height:44px;padding:0 10px;font:500 15px/1.2 'Public Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#4A4038;text-decoration:none;background:#FFFFFF;border:1.5px solid #7E7366;border-radius:6px}a.ds-page:hover{background:#ECE8E0;border-color:#4A4038}a.ds-page:active{background:#DAD4CA}a.ds-page:focus-visible{outline:none;box-shadow:0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-page--current{font-weight:600;color:#FFFFFF;background:#4A4038;border-color:#4A4038}"
+			"css": ".ds-pages{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.ds-page{box-sizing:border-box;display:inline-grid;place-items:center;min-width:44px;height:44px;padding:0 10px;font:500 16px/1.2 'Public Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#4A4038;text-decoration:none;background:#FFFFFF;border:1.5px solid #7E7366;border-radius:6px}a.ds-page:hover{background:#ECE8E0;border-color:#4A4038}a.ds-page:active{background:#DAD4CA}a.ds-page:focus-visible{outline:none;box-shadow:0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-page--current{font-weight:600;color:#FFFFFF;background:#4A4038;border-color:#4A4038}"
 		},
 		{
 			"name": "Next Step",
@@ -659,7 +659,7 @@
 			"refersTo": "action-menu",
 			"description": "The «⋯» dropdown in the screen header, rows in fixed groups, danger last.",
 			"html": "<div class=\"ds-menu\"><button class=\"ds-menu__toggle\" aria-label=\"Más acciones\" aria-expanded=\"true\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/></svg></button><ul class=\"ds-menu__list\"><li><a class=\"ds-menu__row\" href=\"#\">Ver remisión</a></li><li><a class=\"ds-menu__row\" href=\"#\">Editar pedido</a></li><li class=\"ds-menu__sep\" role=\"separator\"></li><li><button class=\"ds-menu__row ds-menu__row--danger\">Cancelar pedido</button></li></ul></div>",
-			"css": ".ds-menu{position:relative;display:inline-block;font:400 15px/1.3 'Public Sans',system-ui,sans-serif}.ds-menu__toggle{display:grid;place-items:center;width:48px;height:48px;padding:0;color:#4A4038;background:#ECE8E0;border:0;border-radius:50%;cursor:pointer}.ds-menu__toggle:focus-visible{outline:none;box-shadow:0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-menu__list{min-width:240px;padding:4px;margin:4px 0 0;list-style:none;background:#FFFFFF;border-radius:16px;box-shadow:0 8px 24px rgb(46 38 32 / 16%)}.ds-menu__row{box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:48px;padding:8px 12px;font:inherit;color:#4A4038;text-align:left;text-decoration:none;background:none;border:0;border-radius:10px;cursor:pointer}.ds-menu__row:hover{background:#ECE8E0}.ds-menu__row:focus-visible{outline:none;box-shadow:0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-menu__row:disabled{color:#655A50;text-decoration:line-through;cursor:not-allowed;background:#ECE8E0;border:1px dashed #7E7366}.ds-menu__row--danger{color:#A3281C}.ds-menu__sep{height:1px;margin:4px 0;background:#DAD4CA}"
+			"css": ".ds-menu{position:relative;display:inline-block;font:400 16px/1.3 'Public Sans',system-ui,sans-serif}.ds-menu__toggle{display:grid;place-items:center;width:48px;height:48px;padding:0;color:#4A4038;background:#ECE8E0;border:0;border-radius:50%;cursor:pointer}.ds-menu__toggle:focus-visible{outline:none;box-shadow:0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-menu__list{min-width:240px;padding:4px;margin:4px 0 0;list-style:none;background:#FFFFFF;border-radius:16px;box-shadow:0 8px 24px rgb(46 38 32 / 16%)}.ds-menu__row{box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:48px;padding:8px 12px;font:inherit;color:#4A4038;text-align:left;text-decoration:none;background:none;border:0;border-radius:10px;cursor:pointer}.ds-menu__row:hover{background:#ECE8E0}.ds-menu__row:focus-visible{outline:none;box-shadow:0 0 0 2px #F7F5F0,0 0 0 4px #7A5800}.ds-menu__row:disabled{color:#655A50;text-decoration:line-through;cursor:not-allowed;background:#ECE8E0;border:1px dashed #7E7366}.ds-menu__row--danger{color:#A3281C}.ds-menu__sep{height:1px;margin:4px 0;background:#DAD4CA}"
 		},
 		{
 			"name": "Bottom Bar",
@@ -675,7 +675,7 @@
 		"overview": "The ERP is a working tool carried between the office, the truck and the warehouse. Like a clipboard on a delivery run, it must read at a glance in sunlight, in one hand, by someone who is not at ease with software, and still hold every peso and every chair exactly. Everything on a screen is either the record or the next thing to do with it. The brand is \"Marfil y oro\": warm white, espresso ink and bronze, elegant and sober, as the company's clients describe it.\n\nThe page is warm white (Ivory) under white cards and fields, in espresso ink. Yellow is the company's color and means one thing at a time: the action to take, or what is selected. It fills the primary button and the list actions, it is the check inside a selected choice, the track of a switch that is on and the active menu item; it is never text on a light ground and never a status. Each kind of control has its own shape, so a person tells them apart without relying on color: a button is a solid block with a ledge, a text field is a flat white well, a choice is a pill, a switch says «No» or «Sí». Screens are dense but not cramped: a plain label over every field, large tap targets, one primary action at the end of the content. Events range from weddings to funerals, so nothing is festive: no decoration, gradients, illustrations or celebratory motion.\n\nOn a phone the app is one column over an espresso bottom bar. From a 1024px container width an espresso sidebar takes over navigation. Every screen fills one shared column, centered at 1120px. Printouts are sheets of paper drawn on screen and printed as they are: black on white, in the same two typefaces.",
 		"keyCharacteristics": [
 			"Ivory page, white cards and fields, espresso ink; yellow only for the next action or a selection",
-			"Fraunces for titles and amounts, Public Sans for everything else",
+			"Fraunces for titles only, Public Sans for everything else, numbers included",
 			"Selected means a solid ink pill with a yellow ✓; links are bronze with a bronze underline; blue is information only",
 			"A button is a block with an ink border and a ledge that sinks when pressed; a text field is a flat white well; disabled is sand, dashed and struck through",
 			"Every control keeps a visible border and the shared double focus ring",
@@ -710,8 +710,8 @@
 				"section": "typography"
 			},
 			{
-				"name": "The Serif Figure Rule",
-				"body": "Money and the key numbers of a list (order numbers, totals) are set in Fraunces, lining and tabular so columns line up; the label beside them is Public Sans.",
+				"name": "The Sans Figure Rule",
+				"body": "Every number (money, order numbers, totals) is set in Public Sans, lining and tabular so columns line up; Fraunces never sets a digit that is not part of a title.",
 				"section": "typography"
 			},
 			{
@@ -731,9 +731,9 @@
 			"Do let every screen fill the shared `Screen` column (`--content-max-w`, 1120px).",
 			"Do page every long list at `PAGE_SIZE` (50) with the `Pagination` component.",
 			"Do show a single choice of up to four options as a full-width bar of pills.",
-			"Do label every field and choice group above it in 500 15px ink, 8px above the control.",
+			"Do label every field and choice group above it in 500 16px ink, 8px above the control.",
 			"Do keep taps at 48px, never under 44px, and typed text at 16px.",
-			"Do set titles and amounts in Fraunces, lining and tabular for amounts, and everything else in Public Sans.",
+			"Do set titles in Fraunces, and everything else, amounts included, in Public Sans (lining and tabular for amounts).",
 			"Do use the shared components and `app.css` tokens; a new value goes in `app.css` and here first."
 		],
 		"donts": [

@@ -33,7 +33,7 @@ colors:
   plum-bg: '#EEE6F2'
 typography:
   net:
-    fontFamily: "'Fraunces', Georgia, serif"
+    fontFamily: "'Public Sans', system-ui, sans-serif"
     fontSize: '30px'
     fontWeight: 600
     lineHeight: 1.1
@@ -43,7 +43,7 @@ typography:
     fontWeight: 600
     lineHeight: 1.15
   total:
-    fontFamily: "'Fraunces', Georgia, serif"
+    fontFamily: "'Public Sans', system-ui, sans-serif"
     fontSize: '22px'
     fontWeight: 600
     lineHeight: 1.2
@@ -53,7 +53,7 @@ typography:
     fontWeight: 600
     lineHeight: 1.25
   amount:
-    fontFamily: "'Fraunces', Georgia, serif"
+    fontFamily: "'Public Sans', system-ui, sans-serif"
     fontSize: '17px'
     fontWeight: 600
     lineHeight: 1.2
@@ -69,12 +69,12 @@ typography:
     lineHeight: 1.3
   form-label:
     fontFamily: "'Public Sans', system-ui, sans-serif"
-    fontSize: '15px'
+    fontSize: '16px'
     fontWeight: 500
     lineHeight: 1.3
   body:
     fontFamily: "'Public Sans', system-ui, sans-serif"
-    fontSize: '15px'
+    fontSize: '16px'
     fontWeight: 400
     lineHeight: 1.45
   meta:
@@ -242,7 +242,7 @@ On a phone the app is one column over an espresso bottom bar. From a 1024px cont
 **Key Characteristics:**
 
 - Ivory page, white cards and fields, espresso ink; yellow only for the next action or a selection
-- Fraunces for titles and amounts, Public Sans for everything else
+- Fraunces for titles only, Public Sans for everything else, numbers included
 - Selected means a solid ink pill with a yellow ✓; links are bronze with a bronze underline; blue is information only
 - A button is a block with an ink border and a ledge that sinks when pressed; a text field is a flat white well; disabled is sand, dashed and struck through
 - Every control keeps a visible border and the shared double focus ring
@@ -296,21 +296,21 @@ An order's status is a badge with its own muted pair and one symbol, so color is
 
 ## Typography
 
-**Fonts:** Fraunces 600 (the only weight loaded) for titles and amounts, Public Sans (variable, 100 to 900) for everything else, both self-hosted as WOFF2 in `static/fonts/` with `font-display: swap`, and `Georgia, serif` and `system-ui, sans-serif` as fallbacks. A monospace (`ui-monospace`) only for code in help pages and the audit report's stat grid. Sentence case for titles, buttons and labels; printout titles in UPPERCASE, as the brand says.
+**Fonts:** Fraunces 600 (the only weight loaded) for titles, Public Sans (variable, 100 to 900) for everything else, numbers included, both self-hosted as WOFF2 in `static/fonts/` with `font-display: swap`, and `Georgia, serif` and `system-ui, sans-serif` as fallbacks. No third family: code in help pages, the audit report and the Markdown editor is Public Sans too. Sentence case for titles, buttons and labels; printout titles in UPPERCASE, as the brand says.
 
 ### Hierarchy
 
 The screen scale runs from 12px to 30px. The `--text-*` sizes are 12, 13, 14, 15, 16, 17, 18, 19, 20, 22 and 30px; the roles below are the ones in use.
 
-- **Net** (Fraunces 600, 30px, 1.1, `--type-net`): the one figure a screen exists to show, such as a cash net or a payroll total.
+- **Net** (Public Sans 600, 30px, 1.1, `--type-net`): the one figure a screen exists to show, such as a cash net or a payroll total.
 - **Screen title** (Fraunces 600, 26px, 1.15, `--type-screen-title`): the screen header and bottom-sheet titles.
-- **Total** (Fraunces 600, 22px, 1.2, `--type-total`): document and section totals.
+- **Total** (Public Sans 600, 22px, 1.2, `--type-total`): document and section totals.
 - **Section title** (Fraunces 600, 20px, 1.25, `--type-section-title`): sections within a screen, modal and popup titles; 28px above and 10px below.
-- **Amount** (Fraunces 600, 17px, 1.2, `--type-amount`, lining and tabular figures): money in a row, and order numbers and totals in lists (the `.figure` class).
+- **Amount** (Public Sans 600, 17px, 1.2, `--type-amount`, lining and tabular figures): money in a row, and order numbers and totals in lists (the `.figure` class).
 - **Button** (Public Sans 700, 17px, 1.2, `--type-button`): button text. An outlined button is 600.
 - **Input** (400, 16px, 1.3, `--type-input`): every typed field, at 16px so phones do not zoom.
-- **Form label** (500, 15px, 1.3, `--type-form-label`, ink): the label of a field and the legend of a choice group.
-- **Body** (400, 15px, 1.45, `--type-body`): running text, detail rows, help prose.
+- **Form label** (500, 16px, 1.3, `--type-form-label`, ink): the label of a field and the legend of a choice group.
+- **Body** (400, 16px, 1.45, `--type-body`): running text, detail rows, help prose.
 - **Navigation** (600, 14px on the phone sheet, 15px on the sidebar): section rows; page rows are 400.
 - **Meta** (400, 13px, 1.4, `--type-meta`): secondary lines in Ink Soft, facts joined with « · »; a disabled action's reason.
 - **Label** (600, 12px, `--type-label`): table headers and captions in Ink Soft.
@@ -323,7 +323,7 @@ Printouts use their own scale (9.5px to 20px, `--print-*`), sized for a half-let
 
 **The 12px Floor Rule.** No text on screen is smaller than 12px (`--text-label`). A smaller size needs a new token, and there is none.
 
-**The Serif Figure Rule.** Money and the key numbers of a list (order numbers, totals) are set in Fraunces, lining and tabular so columns line up; the label beside them is Public Sans.
+**The Sans Figure Rule.** Every number (money, order numbers, totals) is set in Public Sans, lining and tabular so columns line up; Fraunces never sets a digit that is not part of a title.
 
 ## Layout
 
@@ -382,7 +382,7 @@ A solid block you can press, full width on phones, so the next step is hard to m
 
 ### Inputs and fields
 
-- **Field:** a form label (500 15px ink) 8px above the control, then an italic 12px hint in Ink Soft or a 600 12px error in red. An optional aside (a 12px link such as «Todas las fechas») sits at the right of the label's line.
+- **Field:** a form label (500 16px ink) 8px above the control, then an italic 12px hint in Ink Soft or a 600 12px error in red. An optional aside (a 12px link such as «Todas las fechas») sits at the right of the label's line.
 - **Text controls** (`Input`, `Select`, `Textarea`, `SearchInput`, `ClockField`, the quantity stepper, the Markdown editor): a flat white well, a 1.5px Line border (`--field-border`, lighter than a button's ink), the inset Well shadow, 6px radius, 48px tall, 16px text, 12px × 14px padding, no ledge. The placeholder is `--text-placeholder`. Focus: the shared ring on `:focus-visible` only. Invalid: red border, and a 2px red outline on focus. Disabled: sand fill, dashed border, struck-through text, no well. A textarea grows from 3 to 5 lines, then scrolls.
 - **SearchInput** adds a 48px clear button inside the right edge.
 - **Switch:** a real checkbox with `role="switch"`. A 56px × 32px sand track with a Line thumb and «No» when off; a yellow track with an ink thumb and «Sí» when on; the label beside it, 48px tall. Disabled: a dashed sand track and a struck-through label.
@@ -429,7 +429,7 @@ The brand's messages on screen: 600 13px text on its muted pair, 10px radius, a 
 
 ### Detail list
 
-`.detail-list` is the layout of a detail screen and of a person's page: label–value rows at least 48px tall, the value at 600 and right-aligned, under a 2px ink top rule, with Line Soft dividers. A strong row (a total) is bold on both sides, its amount in the serif; a plain row's value is 400.
+`.detail-list` is the layout of a detail screen and of a person's page: label–value rows at least 48px tall, the value at 600 and right-aligned, under a 2px ink top rule, with Line Soft dividers. A strong row (a total) is bold on both sides, its amount in Public Sans; a plain row's value is 400.
 
 ### Next step
 
@@ -461,7 +461,7 @@ The driver's and warehouse's clock-in button: a full-width white tile, a 2px Lin
 
 ### Printouts
 
-The order and quote half-letter sheet, the cuenta de cobro, the payroll slip and the Caja receipt read only `--print-ink` and `--print-paper`: black on white, no palette color, no grey. Titles, block titles and totals are Fraunces 600; the rest is Public Sans. The public pages `mi-pedido` and `mi-cotizacion` use the app's tokens, with serif page titles.
+The order and quote half-letter sheet, the cuenta de cobro, the payroll slip and the Caja receipt read only `--print-ink` and `--print-paper`: black on white, no palette color, no grey. Titles and block titles are Fraunces 600; totals and every other number are Public Sans 600. The public pages `mi-pedido` and `mi-cotizacion` use the app's tokens, with serif page titles.
 
 ## Do's and Don'ts
 
@@ -477,9 +477,9 @@ The order and quote half-letter sheet, the cuenta de cobro, the payroll slip and
 - **Do** let every screen fill the shared `Screen` column (`--content-max-w`, 1120px).
 - **Do** page every long list at `PAGE_SIZE` (50) with the `Pagination` component.
 - **Do** show a single choice of up to four options as a full-width bar of pills.
-- **Do** label every field and choice group above it in 500 15px ink, 8px above the control.
+- **Do** label every field and choice group above it in 500 16px ink, 8px above the control.
 - **Do** keep taps at 48px, never under 44px, and typed text at 16px.
-- **Do** set titles and amounts in Fraunces, lining and tabular for amounts, and everything else in Public Sans.
+- **Do** set titles in Fraunces, and everything else, amounts included, in Public Sans (lining and tabular for amounts).
 - **Do** use the shared components and `app.css` tokens; a new value goes in `app.css` and here first.
 
 ### Don't:

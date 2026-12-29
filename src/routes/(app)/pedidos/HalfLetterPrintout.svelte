@@ -224,9 +224,10 @@
 	}
 
 	.print-sheet :global(.print-total) {
-		font-family: var(--font-serif);
+		font-family: var(--font-sans);
 		font-size: var(--print-lg);
 		font-weight: 600;
+		font-variant-numeric: lining-nums tabular-nums;
 	}
 
 	.print-table {

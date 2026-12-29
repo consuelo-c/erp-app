@@ -233,10 +233,10 @@
 	}
 
 	.print-amount__number {
-		font-family: var(--font-serif);
+		font-family: var(--font-sans);
 		font-size: var(--print-amount);
 		font-weight: 600;
-		font-variant-numeric: tabular-nums;
+		font-variant-numeric: lining-nums tabular-nums;
 	}
 
 	.print-amount__words {

@@ -132,13 +132,69 @@ test('each order status has a color pair and the draft status is gone', () => {
 	expect(tokens.get('status-completed-bg')).toBe('var(--sand)');
 });
 
-test('titles and amounts use Fraunces at 600 and the rest Public Sans', () => {
+test('titles use Fraunces at 600, numbers and everything else Public Sans', () => {
 	expect(tokens.get('font-sans')).toMatch(/^'Public Sans'/);
 	expect(tokens.get('font-serif')).toMatch(/^'Fraunces'/);
-	for (const name of ['screen-title', 'section-title', 'amount', 'total', 'net']) {
+	for (const name of ['screen-title', 'section-title']) {
 		expect(tokens.get(`type-${name}`), name).toMatch(/^600 .*var\(--font-serif\)$/);
 	}
+	for (const name of ['amount', 'total', 'net']) {
+		expect(tokens.get(`type-${name}`), name).toMatch(/^600 .*var\(--font-sans\)$/);
+	}
 	expect(tokens.get('type-body')).toContain('var(--font-sans)');
+});
+
+test('the base text size is 16px', () => {
+	expect(tokens.get('text-base')).toBe('16px');
+	expect(tokens.get('type-body')).toMatch(/^400 16px\//);
+	expect(tokens.get('type-form-label')).toMatch(/^500 16px\//);
+});
+
+const FONT_SOURCES = [...sources('src'), 'src/app.css', 'src/app.html'];
+const OTHER_FAMILY =
+	/["']|monospace|ui-|system-ui|Georgia|Arial|Helvetica|Courier|Menlo|--font-mono/i;
+
+function fontDeclarations(path: string) {
+	const text = readFileSync(path, 'utf8').replace(/@font-face\s*\{[^}]*\}/g, '');
+	return [...text.matchAll(/(?<![\w-])(font(?:-family)?:[^;}]*)[;}]/g)].map(([, declaration]) => ({
+		path,
+		declaration: declaration.trim(),
+		family: declaration.replace(/^font(?:-family)?:\s*/, '').trim()
+	}));
+}
+
+test('only two font families exist: Fraunces and Public Sans', () => {
+	expect(tokens.has('font-mono')).toBe(false);
+	expect(css).not.toMatch(/monospace/i);
+	const strayFamilies = FONT_SOURCES.flatMap(fontDeclarations)
+		.filter(
+			({ family }) => OTHER_FAMILY.test(family) && !/^var\(--font-(sans|serif)\)$/.test(family)
+		)
+		.map(({ path, declaration }) => `${path}: ${declaration}`);
+	const strayClasses = FONT_SOURCES.filter((path) =>
+		/--font-mono|(?<![-\w])font-(?:mono|sans)\b/.test(read(path))
+	);
+	expect([...strayFamilies, ...strayClasses]).toEqual([]);
+});
+
+test('Fraunces sets only titles, never a number', () => {
+	const offenders = [...sources('src'), 'src/app.css']
+		.flatMap((path) =>
+			[...read(path).matchAll(/([^{}]*)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
+				path,
+				selector: selector.trim(),
+				body
+			}))
+		)
+		.filter(({ body }) => /var\(--font-serif\)/.test(body))
+		.filter(({ selector }) => /amount|total|net|number|figure|money|price/i.test(selector))
+		.map(({ path, selector }) => `${path}: ${selector}`);
+	expect(offenders).toEqual([]);
+});
+
+test('the page color fills the whole viewport, behind the content', () => {
+	expect(css).toMatch(/(?:^|\n)html \{[^}]*background: var\(--surface-page\)/);
+	expect(css).toMatch(/(?:^|\n)html \{[^}]*min-height: 100%/);
 });
 
 test('the fonts are self-hosted with their license and Work Sans is gone', () => {
@@ -302,8 +358,8 @@ test('every table header on screen is on sand, and the printouts stay as they ar
 	expect(offenders).toEqual([]);
 });
 
-test('order numbers and totals are set in the serif with tabular figures', () => {
-	expect(css).toMatch(/\.figure \{[^}]*font: var\(--type-amount\);[^}]*tabular-nums/);
+test('order numbers and totals are set in the sans with lining, tabular figures', () => {
+	expect(css).toMatch(/\.figure \{[^}]*font: var\(--type-amount\);[^}]*lining-nums tabular-nums/);
 	for (const path of [
 		'src/routes/(app)/pedidos/+page.svelte',
 		'src/routes/(app)/cotizaciones/+page.svelte',
@@ -313,7 +369,8 @@ test('order numbers and totals are set in the serif with tabular figures', () =>
 	}
 	for (const name of ['MoneyRows', 'MoneyLines']) {
 		const money = read(`src/lib/components/${name}.svelte`);
-		expect(money).toMatch(/var\(--(font-serif|type-amount)\)/);
+		expect(money).toMatch(/var\(--(font-sans|type-amount)\)/);
+		expect(money).not.toContain('--font-serif');
 	}
 });
 
