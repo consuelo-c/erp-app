@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estados de pedido en A′ — prototipo #1363</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ivory:#F7F5F0;--cream:#FFFFFF;--sand:#ECE8E0;--ink:#4A4038;--ink-soft:#655A50;
+  --gold:#FFD313;--bronze:#7A5800;--line:#7E7366;--line-soft:#DAD4CA;
+  --serif:'Fraunces',Georgia,serif;--sans:'Public Sans',system-ui,sans-serif;
+  /* status pairs: text on fill, all >= 6:1 */
+  --st-conf-fg:#1F5A85;  --st-conf-bg:#E3EEF6;
+  --st-pick-fg:#8A3F12;  --st-pick-bg:#F8E8DC;
+  --st-outd-fg:#1D5E5A;  --st-outd-bg:#DFF0EC;
+  --st-deliv-fg:#2C6A34; --st-deliv-bg:#E6F2E3;
+  --st-outp-fg:#5E3A6E;  --st-outp-bg:#EEE6F2;
+  --st-done-fg:#4A4038;  --st-done-bg:#ECE8E0;
+  --st-void-fg:#A3281C;  --st-void-bg:#FCE9E4;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ivory);color:var(--ink);font:400 15px/1.55 var(--sans)}
+.wrap{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font:600 26px/1.2 var(--serif);margin:0 0 4px}
+p.lead{margin:0 0 24px;color:var(--ink-soft)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.card{background:var(--cream);border:1px solid var(--line-soft);border-radius:16px;padding:20px}
+.card h2{font:600 20px/1.2 var(--serif);margin:0 0 4px}
+.card .note{font-size:13px;color:var(--ink-soft);margin:0 0 16px}
+h3{font-size:13px;font-weight:700;color:var(--ink-soft);margin:20px 0 8px;text-transform:uppercase;letter-spacing:.08em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* choice pills (tappable) */
+.chip{min-height:48px;padding:0 16px 0 12px;display:inline-flex;align-items:center;gap:8px;border-radius:999px;border:2px solid var(--line);background:var(--cream);color:var(--ink);font:600 15px var(--sans);cursor:pointer}
+.chip::before{content:"";width:18px;height:18px;border-radius:50%;border:2px solid var(--line)}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--cream);font-weight:700}
+.chip[aria-pressed=true]::before{content:"✓";display:grid;place-content:center;background:var(--gold);border-color:var(--gold);color:var(--ink);font-size:12px;font-weight:800;line-height:1}
+
+/* badges, shared */
+.badge{display:inline-flex;gap:6px;align-items:center;padding:3px 10px 3px 8px;font:700 13px/1.3 var(--sans);white-space:nowrap;border:1px solid currentColor}
+.badge .g{font-size:12px;line-height:1;width:1em;text-align:center}
+.pill .badge{border-radius:999px}
+.tag  .badge{border-radius:6px}
+
+.conf{color:var(--st-conf-fg);background:var(--st-conf-bg)}
+.pick{color:var(--st-pick-fg);background:var(--st-pick-bg)}
+.outd{color:var(--st-outd-fg);background:var(--st-outd-bg)}
+.deliv{color:var(--st-deliv-fg);background:var(--st-deliv-bg)}
+.outp{color:var(--st-outp-fg);background:var(--st-outp-bg)}
+.done{color:var(--st-done-fg);background:var(--st-done-bg)}
+.void{color:var(--st-void-fg);background:var(--st-void-bg)}
+
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{background:var(--sand);text-align:left;font-size:13px;font-weight:700;padding:8px 10px}
+td{padding:10px;border-top:1px solid var(--line-soft);vertical-align:middle}
+td.n{font:600 16px var(--serif);font-variant-numeric:lining-nums tabular-nums}
+td.r{text-align:right;font-variant-numeric:tabular-nums}
+.detail{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-top:1px solid var(--line-soft)}
+.detail strong{font:600 20px var(--serif)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Estados de pedido en A′</h1>
+  <p class="lead">Compara la forma de la insignia de estado junto a las opciones que se tocan. Los colores y símbolos son una propuesta; sin amarillo.</p>
+
+  <div class="cols">
+    <section class="card pill">
+      <h2>1 · Insignia en píldora</h2>
+      <p class="note">Misma forma redonda que las opciones de arriba.</p>
+      <h3>Filtro (se toca)</h3>
+      <div class="row">
+        <button class="chip" aria-pressed="true">Confirmado</button>
+        <button class="chip" aria-pressed="false">En ruta</button>
+      </div>
+      <h3>Los 7 estados</h3>
+      <div class="row">
+        <span class="badge conf"><span class="g">●</span>Confirmado</span>
+        <span class="badge pick"><span class="g">▣</span>Separado</span>
+        <span class="badge outd"><span class="g">➜</span>En ruta de entrega</span>
+        <span class="badge deliv"><span class="g">✓</span>Entregado</span>
+        <span class="badge outp"><span class="g">↩</span>En ruta de recogida</span>
+        <span class="badge done"><span class="g">◆</span>Completado</span>
+        <span class="badge void"><span class="g">×</span>Cancelado</span>
+      </div>
+      <h3>En una lista</h3>
+      <table>
+        <tr><th>Pedido</th><th>Estado</th><th style="text-align:right">Total</th></tr>
+        <tr><td class="n">1.203</td><td><span class="badge conf"><span class="g">●</span>Confirmado</span></td><td class="r">$2.460.000</td></tr>
+        <tr><td class="n">1.202</td><td><span class="badge outd"><span class="g">➜</span>En ruta de entrega</span></td><td class="r">$640.500</td></tr>
+        <tr><td class="n">1.199</td><td><span class="badge void"><span class="g">×</span>Cancelado</span></td><td class="r">$0</td></tr>
+      </table>
+      <div class="detail"><strong>Pedido 1.202</strong><span class="badge outd"><span class="g">➜</span>En ruta de entrega</span></div>
+    </section>
+
+    <section class="card tag">
+      <h2>2 · Insignia en etiqueta</h2>
+      <p class="note">Esquinas apenas redondeadas (6px): las píldoras quedan solo para lo que se toca.</p>
+      <h3>Filtro (se toca)</h3>
+      <div class="row">
+        <button class="chip" aria-pressed="true">Confirmado</button>
+        <button class="chip" aria-pressed="false">En ruta</button>
+      </div>
+      <h3>Los 7 estados</h3>
+      <div class="row">
+        <span class="badge conf"><span class="g">●</span>Confirmado</span>
+        <span class="badge pick"><span class="g">▣</span>Separado</span>
+        <span class="badge outd"><span class="g">➜</span>En ruta de entrega</span>
+        <span class="badge deliv"><span class="g">✓</span>Entregado</span>
+        <span class="badge outp"><span class="g">↩</span>En ruta de recogida</span>
+        <span class="badge done"><span class="g">◆</span>Completado</span>
+        <span class="badge void"><span class="g">×</span>Cancelado</span>
+      </div>
+      <h3>En una lista</h3>
+      <table>
+        <tr><th>Pedido</th><th>Estado</th><th style="text-align:right">Total</th></tr>
+        <tr><td class="n">1.203</td><td><span class="badge conf"><span class="g">●</span>Confirmado</span></td><td class="r">$2.460.000</td></tr>
+        <tr><td class="n">1.202</td><td><span class="badge outd"><span class="g">➜</span>En ruta de entrega</span></td><td class="r">$640.500</td></tr>
+        <tr><td class="n">1.199</td><td><span class="badge void"><span class="g">×</span>Cancelado</span></td><td class="r">$0</td></tr>
+      </table>
+      <div class="detail"><strong>Pedido 1.202</strong><span class="badge outd"><span class="g">➜</span>En ruta de entrega</span></div>
+    </section>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')));
+</script>
+</body>
+</html>
