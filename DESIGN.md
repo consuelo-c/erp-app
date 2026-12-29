@@ -130,7 +130,7 @@ components:
     backgroundColor: '{colors.brand-yellow}'
     textColor: '{colors.ink}'
     typography: '{typography.button}'
-    rounded: '{rounded.card}'
+    rounded: '{rounded.sm}'
     padding: '16px'
   button-primary-hover:
     backgroundColor: '{colors.brand-yellow-hover}'
@@ -139,7 +139,7 @@ components:
   button-outlined:
     backgroundColor: '{colors.white}'
     textColor: '{colors.ink}'
-    rounded: '{rounded.card}'
+    rounded: '{rounded.sm}'
     padding: '16px'
   button-outlined-hover:
     backgroundColor: '{colors.control-hover-bg}'
@@ -153,20 +153,28 @@ components:
     textColor: '{colors.ink}'
     typography: '{typography.input}'
     rounded: '{rounded.input}'
+    height: '48px'
     padding: '12px 14px'
   card:
     backgroundColor: '{colors.white}'
     rounded: '{rounded.card}'
     padding: '14px 16px'
   chip:
-    backgroundColor: '{colors.sand}'
+    backgroundColor: '{colors.white}'
     textColor: '{colors.ink}'
-    rounded: '{rounded.input}'
-    height: '44px'
+    rounded: '{rounded.pill}'
+    height: '48px'
     padding: '7px 14px'
   chip-selected:
     backgroundColor: '{colors.ink}'
     textColor: '{colors.white}'
+  switch:
+    backgroundColor: '{colors.sand}'
+    rounded: '{rounded.pill}'
+    height: '32px'
+    width: '56px'
+  switch-on:
+    backgroundColor: '{colors.brand-yellow}'
   badge:
     backgroundColor: '{colors.sand}'
     textColor: '{colors.ink-soft}'
@@ -180,7 +188,7 @@ components:
     height: '44px'
     padding: '0 12px'
   pagination-item:
-    backgroundColor: '{colors.sand}'
+    backgroundColor: '{colors.white}'
     textColor: '{colors.ink}'
     rounded: '{rounded.input}'
     height: '44px'
@@ -197,13 +205,13 @@ components:
     textColor: '{colors.sand}'
     rounded: '{rounded.dialog}'
   bottom-bar:
-    backgroundColor: '{colors.white}'
-    textColor: '{colors.ink-soft}'
+    backgroundColor: '{colors.ink-deep}'
+    textColor: '{colors.sand}'
     typography: '{typography.nav}'
     height: '52px'
   bottom-bar-current:
-    backgroundColor: '{colors.ink}'
-    textColor: '{colors.white}'
+    backgroundColor: '{colors.brand-yellow}'
+    textColor: '{colors.ink}'
     rounded: '{rounded.net}'
   action-menu:
     backgroundColor: '{colors.white}'
@@ -222,36 +230,39 @@ components:
 <!-- impeccable:design-map -->
 
 Name: Banquetes Consuelo C ERP
-Colors: primary: brand-yellow #FFD313; neutral: brand-ink #333333; interactive: control-hover #EFEFEF; semantic: success-fg #1B7F4B; status: teal-fg #0F766E; primary: brand-yellow-hover #F2C500 (+25 more in the sidecar)
-Fonts: Work Sans (net, screen-title, total, section-title, amount, button, input, form-label, body, meta, label, badge, nav)
-Type sizes: net 30px, screen-title 26px, total 22px, section-title 20px, amount 17px, button 17px, input 16px, form-label 15px, body 15px, meta 13px, label 12px, badge 12px, nav 12px
+Colors: primary: brand-yellow #FFD313; neutral: ink #4A4038; surface: ivory #F7F5F0; interactive: bronze #7A5800; dark: ink-deep #2E2620; semantic: success-fg #2C6A34; status: teal-fg #1D5E5A (+ the rest in the frontmatter)
+Fonts: Fraunces 600 (net, screen-title, total, section-title, amount); Public Sans (button, input, form-label, body, meta, label, badge, nav)
+Type sizes: net 30px, screen-title 26px, total 22px, section-title 20px, amount 17px, button 17px, input 16px, form-label 15px, body 15px, meta 13px, label 12px, badge 13px, nav 12px
 Spacing: 1 2px, 2 4px, 3 6px, 4 8px, 5 10px, 6 12px, 7 14px, 8 16px, 9 18px, 10 20px, 11 22px, 12 24px, 14 32px, space-section-above 28px, screen-pad-x 20px, control-gap 10px, field-gap 14px (+1 more in the frontmatter)
-Radius: sm 6px, md 8px, input 10px, card 12px, net 14px, dialog 16px, pill 20px, round 50%
+Radius: sm 6px, md 10px, input 6px, card 16px, net 16px, dialog 16px, pill 999px, round 50%
 North Star: "The Dispatch Clipboard"
 Rules:
 
-- The Next Action Rule. Solid yellow marks what to do next.
-- The Sand Rule. Selected means sand: a Sand Tint fill, a 2px sand outline, Sand Hover text and a ✓.
-- The Ink Floor Rule. Text on white is never lighter than Secondary Gray (#6B6B6B); Disabled Gray is for disabled things only.
-- The Full Contrast Rule. Opacity never shows a state.
-- (+3 more)
+- The Next Action Rule. Yellow means act or selected.
+- The Selection Rule. Selected means a solid ink pill with a yellow ✓.
+- The Ink Floor Rule. Text on white is never lighter than Ink Soft (#655A50); a placeholder never lighter than #6E655B.
+- The Full Contrast Rule. Opacity never shows a state; disabled is sand, dashed and struck through.
+- The Serif Figure Rule. Money and list figures are Fraunces, lining and tabular.
+- The Border Holds Rule. Cards and controls are outlined by a border; shadows are for what floats.
   Elevation:
-- Float: 0 8px 24px rgb(51 51 51 / 16%)
+- Float: 0 8px 24px rgb(46 38 32 / 16%)
+- Ledge: 0 3px 0 ink (a button's block, sinks when pressed)
+- Well: inset 0 2px 3px rgb(74 64 56 / 14%) (a text field)
 - Paper: 0 4px 20px rgb(0 0 0 / 15%)
   Don't:
-- Don't put yellow text on white, or the logo on yellow.
-- Don't set text on white lighter than #6B6B6B; #A3A3A3 is for disabled things.
+- Don't put yellow text on a light ground, make a status yellow, or put the logo on yellow.
+- Don't set text on white lighter than #655A50, or a placeholder lighter than #6E655B.
 - Don't set text under 12px on screen.
-- Don't use opacity to show that something is inactive, reversed or unavailable; say it with a badge or a line.
+- Don't use opacity to show that something is inactive, reversed or unavailable; say it with a badge, a line, or the disabled look.
 - Don't make a text button; a button is primary or outlined.
 - Don't pin or fix an action bar.
 - Don't give a screen its own width, page size, `pageHref` or pager spacing.
 - Don't outline a card with a shadow alone; shadows are for what floats.
 - Don't add gradients, textures, illustrations, emojis or celebratory motion.
-- Don't use blue or yellow for a link, a dark fill for a selected control, or a pill for anything but a status.
-- Don't add a second accent color; teal and violet belong to the status ramp only.
+- Don't use blue or yellow for a link; links are bronze.
+- Don't add a second accent color; copper, teal and plum belong to the order status ramp.
 - Don't hard-code a hex, size or radius in a component; use the token.
-  Components (25): Buttons, Inputs and fields, Search form, Chips and choices, Pagination, Cards, Badges, Links, Notices, Detail list, Next step, «⋯» menu, Navigation, Dialogs, Sortable table header, Signature: Punch tile, Primary Button, Outlined Button, Field, Chip, Card, Status Badges, Next Step, Action Menu, Bottom Bar
+  Components (17): Buttons, Inputs and fields (Switch, Tick box), Search form, Chips and choices, Pagination, Cards, Badges, Links, Notices, Detail list, Next step, «⋯» menu, Navigation, Dialogs, Sortable table header, Signature: Punch tile, Printouts
   Map: GLOSSARY.md
   Map: src/app.css
   Map: src/lib/components/
