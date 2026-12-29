@@ -4,7 +4,6 @@
 	import type { QuoteState } from '#lib/quotes.ts';
 
 	type StatusTone =
-		| 'draft'
 		| 'confirmed'
 		| 'picked'
 		| 'out-delivery'
@@ -39,6 +38,20 @@
 		APPROVED: 'success',
 		REJECTED: 'error'
 	};
+
+	const TONE_SYMBOLS: Record<string, string> = {
+		confirmed: '●',
+		picked: '▣',
+		'out-delivery': '➜',
+		delivered: '✓',
+		'out-pickup': '↩',
+		completed: '◆',
+		cancelled: '×',
+		success: '✓',
+		warning: '!',
+		info: 'i',
+		error: '×'
+	};
 </script>
 
 <script lang="ts">
@@ -52,7 +65,12 @@
 	let { tone, children }: Props = $props();
 </script>
 
-<span class={['badge', tone && `badge--${tone}`]}>{@render children()}</span>
+<span class={['badge', tone && `badge--${tone}`]}>
+	{#if tone && TONE_SYMBOLS[tone]}<span class="badge__symbol" aria-hidden="true">
+			{TONE_SYMBOLS[tone]}
+		</span>{/if}
+	{@render children()}
+</span>
 
 <style>
 	.badge {
@@ -61,53 +79,42 @@
 		align-items: center;
 		padding: 3px 10px 3px 8px;
 		font: var(--type-badge);
-		color: var(--neutral-600);
+		color: var(--disabled-fg);
 		white-space: nowrap;
-		background: var(--neutral-50);
+		background: var(--surface-subtle);
+		border: var(--border-w-hair) solid currentcolor;
 		border-radius: var(--radius-pill);
 	}
 
-	.badge::before {
+	.badge__symbol {
 		flex: none;
-		width: 7px;
-		height: 7px;
-		content: '';
-		background: var(--badge-dot, currentcolor);
-		border-radius: var(--radius-pill);
+		font-size: var(--text-label);
+		line-height: 1;
 	}
 
 	.badge--success {
-		color: var(--success-fg);
-		background: var(--success-bg);
+		color: var(--message-success-fg);
+		background: var(--message-success-bg);
 	}
 
 	.badge--info {
-		color: var(--info-fg);
-		background: var(--info-bg);
+		color: var(--message-info-fg);
+		background: var(--message-info-bg);
 	}
 
 	.badge--warning {
-		color: var(--warning-fg);
-		background: var(--warning-bg);
+		color: var(--message-warning-fg);
+		background: var(--message-warning-bg);
 	}
 
 	.badge--error {
-		color: var(--error-fg);
-		background: var(--error-bg);
-	}
-
-	.badge--draft {
-		color: var(--status-draft-fg);
-		background: var(--status-draft-bg);
-		box-shadow: inset 0 0 0 1px var(--border-default);
+		color: var(--message-error-fg);
+		background: var(--message-error-bg);
 	}
 
 	.badge--confirmed {
 		color: var(--status-confirmed-fg);
 		background: var(--status-confirmed-bg);
-		box-shadow: inset 0 0 0 1px var(--status-confirmed-border);
-
-		--badge-dot: var(--status-confirmed-dot);
 	}
 
 	.badge--picked {

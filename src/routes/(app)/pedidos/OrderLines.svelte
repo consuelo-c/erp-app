@@ -467,7 +467,7 @@
 		width: 20px;
 		height: 20px;
 		margin: 0;
-		accent-color: var(--neutral-800);
+		accent-color: var(--selected-bg);
 	}
 
 	.col-pick {
@@ -478,7 +478,7 @@
 		width: 20px;
 		height: 20px;
 		margin: 0;
-		accent-color: var(--neutral-800);
+		accent-color: var(--selected-bg);
 	}
 
 	.pick__name {
@@ -497,7 +497,7 @@
 	.field-error {
 		margin: var(--space-3) 0;
 		font-size: var(--text-label);
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.order-line {
@@ -566,7 +566,7 @@
 	}
 
 	.over {
-		color: var(--warning-fg);
+		color: var(--message-warning-fg);
 	}
 
 	.field-row {

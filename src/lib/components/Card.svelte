@@ -48,7 +48,7 @@
 
 	.card--modified,
 	a.card--modified:hover {
-		border: var(--border-w-strong) solid var(--warning-fg);
+		border: var(--border-w-strong) solid var(--message-warning-fg);
 	}
 
 	.card__notice {

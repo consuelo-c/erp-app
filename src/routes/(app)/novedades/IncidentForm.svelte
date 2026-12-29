@@ -451,7 +451,7 @@
 		margin-top: var(--space-3);
 		font-size: var(--text-label);
 		font-weight: var(--weight-semibold);
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.stepper {
@@ -493,7 +493,7 @@
 	}
 
 	.stepper__qty[aria-invalid='true'] {
-		border-color: var(--error-fg);
+		border-color: var(--message-error-fg);
 	}
 
 	.sheet__lead {

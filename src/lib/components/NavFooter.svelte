@@ -58,8 +58,8 @@
 		width: var(--avatar-size);
 		height: var(--avatar-size);
 		font: var(--weight-bold) var(--text-md) / 1 var(--font-sans);
-		color: var(--sand-hover);
-		background: var(--sand-tint);
+		color: var(--nav-active-fg);
+		background: var(--nav-active-bg);
 		border-radius: 50%;
 	}
 
@@ -81,7 +81,7 @@
 		width: var(--tap-min);
 		height: var(--tap-min);
 		padding: 0;
-		color: var(--brand-white);
+		color: var(--text-on-dark-strong);
 		cursor: pointer;
 		background: none;
 		border: 0;

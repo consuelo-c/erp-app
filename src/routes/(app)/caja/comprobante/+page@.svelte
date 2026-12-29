@@ -153,7 +153,7 @@
 		padding: 22px 28px;
 		font: var(--weight-regular) var(--print-base) / 1.35 var(--font-sans);
 		color: var(--text-body);
-		background: var(--neutral-0);
+		background: var(--print-paper);
 		box-shadow: var(--shadow-paper);
 	}
 

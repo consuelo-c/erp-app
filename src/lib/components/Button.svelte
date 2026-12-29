@@ -48,7 +48,7 @@
 
 	.btn--outlined {
 		font-weight: var(--weight-semibold);
-		color: var(--brand-ink);
+		color: var(--text-body);
 		background: var(--surface-card);
 		border-color: var(--action-secondary-border);
 	}
@@ -88,7 +88,7 @@
 	.btn[aria-disabled='true'] {
 		color: var(--text-disabled);
 		cursor: default;
-		background: var(--neutral-50);
+		background: var(--disabled-bg);
 		border-color: var(--border-default);
 	}
 

@@ -1,121 +1,124 @@
 @font-face {
-	font-family: 'Work Sans';
+	font-family: 'Public Sans';
 	font-style: normal;
-	font-weight: 400;
-	src: url('/fonts/WorkSans-Regular.woff2') format('woff2');
+	font-weight: 100 900;
+	src: url('/fonts/PublicSans-Variable.woff2') format('woff2');
 	font-display: swap;
 }
 
 @font-face {
-	font-family: 'Work Sans';
-	font-style: normal;
-	font-weight: 500;
-	src: url('/fonts/WorkSans-Medium.woff2') format('woff2');
-	font-display: swap;
-}
-
-@font-face {
-	font-family: 'Work Sans';
+	font-family: Fraunces;
 	font-style: normal;
 	font-weight: 600;
-	src: url('/fonts/WorkSans-SemiBold.woff2') format('woff2');
-	font-display: swap;
-}
-
-@font-face {
-	font-family: 'Work Sans';
-	font-style: normal;
-	font-weight: 700;
-	src: url('/fonts/WorkSans-Bold.woff2') format('woff2');
+	src: url('/fonts/Fraunces-SemiBold.woff2') format('woff2');
 	font-display: swap;
 }
 
 :root {
+	/* Palette: the brand's values, copied from consuelo-c/branding. Never read outside this file. */
 	--brand-yellow: #ffd313;
-	--brand-yellow-tint: #fffbeb;
-	--brand-yellow-hover: #f2c500;
-	--brand-yellow-pressed: #e0b600;
-	--brand-ink: #333;
-	--brand-white: #fff;
-	--neutral-0: #fff;
-	--neutral-50: #f7f7f7;
-	--neutral-200: #e5e5e5;
-	--neutral-300: #d4d4d4;
-	--neutral-400: #a3a3a3;
-	--neutral-500: #8a8a8a;
-	--neutral-600: #6b6b6b;
-	--neutral-800: #333;
-	--neutral-900: #1e1e1e;
-	--success-fg: #1b7f4b;
-	--success-bg: #dcfce7;
-	--warning-fg: #b45309;
-	--warning-bg: #fef3c7;
-	--warning-border: #fde68a;
-	--error-fg: #b3261e;
-	--error-bg: #fee2e2;
-	--info-fg: #1d4ed8;
-	--info-bg: #dbeafe;
-	--sand: #7a5a2e;
-	--sand-hover: #5e4321;
-	--sand-tint: #f4ecdf;
-	--teal-fg: #0f766e;
-	--teal-bg: #ccfbf1;
-	--violet-fg: #6d28d9;
-	--violet-bg: #ede9fe;
-	--status-draft-bg: var(--neutral-50);
-	--status-draft-fg: var(--neutral-600);
-	--status-confirmed-bg: var(--brand-yellow-tint);
-	--status-confirmed-border: var(--brand-yellow);
-	--status-confirmed-dot: #b38f00;
-	--status-confirmed-fg: var(--brand-ink);
-	--status-picked-bg: var(--warning-bg);
-	--status-picked-fg: var(--warning-fg);
-	--status-out-delivery-bg: var(--info-bg);
-	--status-out-delivery-fg: var(--info-fg);
-	--status-delivered-bg: var(--teal-bg);
-	--status-delivered-fg: var(--teal-fg);
-	--status-out-pickup-bg: var(--violet-bg);
-	--status-out-pickup-fg: var(--violet-fg);
-	--status-completed-bg: var(--success-bg);
-	--status-completed-fg: var(--success-fg);
+	--brand-yellow-hover: #f0c000;
+	--brand-yellow-pressed: #ddae00;
+	--brand-yellow-tint: #fff6d1;
+	--ink: #4a4038;
+	--ink-soft: #655a50;
+	--ink-deep: #2e2620;
+	--white: #fff;
+	--ivory: #f7f5f0;
+	--sand: #ece8e0;
+	--line: #7e7366;
+	--line-soft: #dad4ca;
+	--placeholder: #6e655b;
+	--bronze: #7a5800;
+	--success-fg: #2c6a34;
+	--success-bg: #e6f2e3;
+	--warning-fg: #7a4b00;
+	--warning-bg: #fff0c7;
+	--error-fg: #a3281c;
+	--error-bg: #fce9e4;
+	--info-fg: #1f5a85;
+	--info-bg: #e3eef6;
+	--copper-fg: #8a3f12;
+	--copper-bg: #f8e8dc;
+	--teal-fg: #1d5e5a;
+	--teal-bg: #dff0ec;
+	--plum-fg: #5e3a6e;
+	--plum-bg: #eee6f2;
+
+	/* Semantic layer: what the rest of the app reads. */
+	--message-success-fg: var(--success-fg);
+	--message-success-bg: var(--success-bg);
+	--message-warning-fg: var(--warning-fg);
+	--message-warning-bg: var(--warning-bg);
+	--message-error-fg: var(--error-fg);
+	--message-error-bg: var(--error-bg);
+	--message-info-fg: var(--info-fg);
+	--message-info-bg: var(--info-bg);
+	--status-confirmed-bg: var(--info-bg);
+	--status-confirmed-fg: var(--info-fg);
+	--status-picked-bg: var(--copper-bg);
+	--status-picked-fg: var(--copper-fg);
+	--status-out-delivery-bg: var(--teal-bg);
+	--status-out-delivery-fg: var(--teal-fg);
+	--status-delivered-bg: var(--success-bg);
+	--status-delivered-fg: var(--success-fg);
+	--status-out-pickup-bg: var(--plum-bg);
+	--status-out-pickup-fg: var(--plum-fg);
+	--status-completed-bg: var(--sand);
+	--status-completed-fg: var(--ink);
 	--status-cancelled-bg: var(--error-bg);
 	--status-cancelled-fg: var(--error-fg);
-	--surface-page: var(--neutral-0);
-	--surface-subtle: var(--neutral-50);
-	--surface-card: var(--neutral-0);
-	--surface-sidebar: var(--neutral-900);
+	--surface-page: var(--ivory);
+	--surface-subtle: var(--sand);
+	--surface-card: var(--white);
+	--surface-sidebar: var(--ink-deep);
 	--surface-highlight: var(--brand-yellow-tint);
-	--surface-canvas: #efeae0;
-	--text-body: var(--neutral-800);
-	--text-secondary: var(--neutral-600);
-	--text-disabled: var(--neutral-400);
-	--text-on-dark: var(--neutral-300);
-	--text-on-accent: var(--brand-ink);
-	--border-default: var(--neutral-200);
-	--border-strong: var(--neutral-800);
+	--surface-canvas: var(--sand);
+	--text-body: var(--ink);
+	--text-secondary: var(--ink-soft);
+	--text-disabled: var(--disabled-fg);
+	--text-on-dark: var(--sand);
+	--text-on-dark-strong: var(--white);
+	--text-on-dark-muted: var(--line-soft);
+	--text-on-accent: var(--ink);
+	--border-default: var(--line-soft);
+	--border-strong: var(--ink);
 	--border-accent: var(--brand-yellow);
-	--border-sidebar: #333;
+	--border-sidebar: var(--ink);
 	--action-primary-bg: var(--brand-yellow);
 	--action-primary-bg-hover: var(--brand-yellow-hover);
 	--action-primary-bg-pressed: var(--brand-yellow-pressed);
-	--action-primary-fg: var(--brand-ink);
-	--action-secondary-border: var(--neutral-800);
-	--link: var(--sand);
-	--link-hover: var(--sand-hover);
-	--control-bg: var(--surface-subtle);
-	--control-border: var(--neutral-500);
-	--control-hover-bg: #efefef;
-	--control-pressed-bg: var(--neutral-200);
-	--selected-bg: var(--sand-tint);
-	--selected-border: var(--sand);
-	--selected-fg: var(--sand-hover);
-	--focus-ring: 0 0 0 2px var(--brand-white), 0 0 0 4px var(--brand-ink);
+	--action-primary-fg: var(--ink);
+	--action-secondary-border: var(--ink);
+	--button-ledge: 0 3px 0 var(--ink);
+	--link: var(--bronze);
+	--link-hover: var(--ink);
+	--control-bg: var(--white);
+	--control-border: var(--line);
+	--control-hover-bg: var(--sand);
+	--control-pressed-bg: var(--line-soft);
+	--field-border: var(--line);
+	--field-shadow: inset 0 2px 3px rgb(74 64 56 / 14%);
+	--disabled-bg: var(--sand);
+	--disabled-border: var(--line);
+	--disabled-fg: var(--ink-soft);
+	--selected-bg: var(--ink);
+	--selected-border: var(--ink);
+	--selected-fg: var(--white);
+	--selected-mark: var(--brand-yellow);
+	--nav-active-bg: var(--brand-yellow);
+	--nav-active-fg: var(--ink);
+	--nav-active-rule: var(--brand-yellow);
+	--focus-ring: 0 0 0 2px var(--surface-page), 0 0 0 4px var(--bronze);
 	--income: var(--success-fg);
 	--expense: var(--error-fg);
+	--print-ink: #000;
+	--print-paper: #fff;
 	--scrim: rgb(0 0 0 / 35%);
 	--sidebar-hover: rgb(255 255 255 / 6%);
 	--sidebar-pressed: rgb(255 255 255 / 8%);
-	--font-sans: 'Work Sans', sans-serif;
+	--font-sans: 'Public Sans', system-ui, sans-serif;
+	--font-serif: 'Fraunces', georgia, serif;
 	--font-mono: ui-monospace, monospace;
 	--weight-regular: 400;
 	--weight-medium: 500;
@@ -140,17 +143,17 @@
 	--print-lg: 13px;
 	--print-title: 15px;
 	--print-amount: 20px;
-	--type-screen-title: 700 26px/1.15 var(--font-sans);
-	--type-section-title: 700 20px/1.25 var(--font-sans);
+	--type-screen-title: 600 26px/1.15 var(--font-serif);
+	--type-section-title: 600 20px/1.25 var(--font-serif);
 	--type-label: 600 12px/1.3 var(--font-sans);
 	--type-form-label: 500 15px/1.3 var(--font-sans);
 	--type-body: 400 15px/1.45 var(--font-sans);
 	--type-input: 400 16px/1.3 var(--font-sans);
 	--type-meta: 400 13px/1.4 var(--font-sans);
-	--type-badge: 600 12px/1.2 var(--font-sans);
-	--type-amount: 700 17px/1.2 var(--font-sans);
-	--type-total: 700 22px/1.2 var(--font-sans);
-	--type-net: 700 30px/1.1 var(--font-sans);
+	--type-badge: 700 13px/1.2 var(--font-sans);
+	--type-amount: 600 17px/1.2 var(--font-serif);
+	--type-total: 600 22px/1.2 var(--font-serif);
+	--type-net: 600 30px/1.1 var(--font-serif);
 	--type-button: 700 17px/1.2 var(--font-sans);
 	--type-nav: 400 12px/1.2 var(--font-sans);
 	--space-1: 2px;
@@ -174,17 +177,17 @@
 	--field-gap: 14px;
 	--section-gap: 20px;
 	--radius-sm: 6px;
-	--radius-md: 8px;
-	--radius-input: 10px;
-	--radius-card: 12px;
-	--radius-net: 14px;
+	--radius-md: 10px;
+	--radius-input: 6px;
+	--radius-card: 16px;
+	--radius-net: 16px;
 	--radius-dialog: 16px;
-	--radius-pill: 20px;
+	--radius-pill: 999px;
 	--radius-round: 50%;
 	--border-w-hair: 1px;
 	--border-w: 1.5px;
 	--border-w-strong: 2px;
-	--shadow-dialog: 0 8px 24px rgb(51 51 51 / 16%);
+	--shadow-dialog: 0 8px 24px rgb(46 38 32 / 16%);
 	--shadow-paper: 0 4px 20px rgb(0 0 0 / 15%);
 	--tap-min: 48px;
 	--bar-item-min: 52px;
@@ -224,7 +227,7 @@ a.link,
 button.link {
 	font-weight: var(--weight-semibold);
 	color: var(--link);
-	text-decoration: underline var(--brand-yellow) 2px;
+	text-decoration: underline var(--border-accent) 2px;
 	text-underline-offset: 3px;
 }
 
@@ -253,7 +256,7 @@ a:not([class]):hover,
 a.link:hover,
 button.link:hover:not(:disabled) {
 	color: var(--link-hover);
-	text-decoration-color: var(--sand);
+	text-decoration-color: var(--border-accent);
 }
 
 .card-link {
@@ -273,12 +276,12 @@ button.link:hover:not(:disabled) {
 
 a.card-link:hover {
 	background: var(--surface-subtle);
-	border-color: var(--neutral-500);
+	border-color: var(--control-border);
 }
 
 a.card-link:active {
-	background: var(--neutral-50);
-	border-color: var(--brand-ink);
+	background: var(--surface-subtle);
+	border-color: var(--border-strong);
 }
 
 a.card-link:focus-visible {
@@ -345,7 +348,7 @@ a.card-link:focus-visible {
 	width: 18px;
 	height: 18px;
 	margin: 0;
-	accent-color: var(--neutral-800);
+	accent-color: var(--selected-bg);
 }
 
 .client__text {

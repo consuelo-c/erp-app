@@ -392,8 +392,8 @@
 
 	.franja {
 		padding-inline: var(--space-2);
-		color: var(--info-fg);
-		background: var(--info-bg);
+		color: var(--message-info-fg);
+		background: var(--message-info-bg);
 		border-radius: var(--radius-sm);
 	}
 
@@ -404,8 +404,8 @@
 	.shortages {
 		padding: var(--space-5) var(--space-7);
 		margin-bottom: var(--space-8);
-		color: var(--warning-fg);
-		background: var(--warning-bg);
+		color: var(--message-warning-fg);
+		background: var(--message-warning-bg);
 		border-radius: var(--radius-md);
 	}
 
@@ -469,7 +469,7 @@
 		width: 20px;
 		height: 20px;
 		margin: 0;
-		accent-color: var(--neutral-800);
+		accent-color: var(--selected-bg);
 	}
 
 	.line--ticked {

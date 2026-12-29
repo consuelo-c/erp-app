@@ -150,14 +150,14 @@
 	}
 
 	.band--exact {
-		color: var(--success-fg);
-		background: var(--success-bg);
+		color: var(--message-success-fg);
+		background: var(--message-success-bg);
 	}
 
 	.band--short,
 	.band--over {
-		color: var(--warning-fg);
-		background: var(--warning-bg);
+		color: var(--message-warning-fg);
+		background: var(--message-warning-bg);
 	}
 
 	.confirm p {

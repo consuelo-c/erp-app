@@ -604,7 +604,7 @@
 		margin: var(--space-3) 0 0;
 		font-size: var(--text-label);
 		font-weight: var(--weight-semibold);
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 		text-align: left;
 	}
 
@@ -696,7 +696,7 @@
 		line-height: 1.2;
 		color: var(--text-body);
 		background: var(--surface-highlight);
-		border: var(--border-w-strong) solid var(--brand-yellow);
+		border: var(--border-w-strong) solid var(--border-accent);
 		border-radius: var(--radius-net);
 	}
 

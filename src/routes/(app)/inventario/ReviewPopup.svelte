@@ -143,11 +143,11 @@
 	}
 
 	.difference--below {
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.difference--above {
-		color: var(--success-fg);
+		color: var(--message-success-fg);
 	}
 
 	.difference--even {

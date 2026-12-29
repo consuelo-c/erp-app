@@ -116,7 +116,7 @@
 	.editing {
 		margin: 0 0 var(--space-4);
 		font-size: var(--text-sm);
-		color: var(--warning-fg);
+		color: var(--message-warning-fg);
 	}
 
 	.facts > li {

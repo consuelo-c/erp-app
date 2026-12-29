@@ -145,6 +145,6 @@
 	.seasons__error {
 		margin: var(--space-3) 0 0;
 		font: var(--type-caption);
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 </style>

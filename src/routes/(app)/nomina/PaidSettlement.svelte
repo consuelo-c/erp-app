@@ -161,7 +161,7 @@
 		line-height: 1.2;
 		color: var(--text-body);
 		background: var(--surface-highlight);
-		border: var(--border-w-strong) solid var(--brand-yellow);
+		border: var(--border-w-strong) solid var(--border-accent);
 		border-radius: var(--radius-net);
 	}
 

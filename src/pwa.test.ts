@@ -5,7 +5,20 @@ const manifest = JSON.parse(readFileSync('static/manifest.json', 'utf8'));
 
 test('manifest declares name and theme color', () => {
 	expect(manifest.name).toBe('Banquetes Consuelo C');
-	expect(manifest.theme_color).toBe('#333333');
+	expect(manifest.theme_color).toBe('#2E2620');
+	expect(manifest.background_color).toBe('#2E2620');
+});
+
+test('the theme-color meta tag matches the manifest', () => {
+	const html = readFileSync('src/app.html', 'utf8');
+	expect(html).toContain('<meta name="theme-color" content="#2E2620" />');
+});
+
+test('the maskable icon is a white C on ink-deep', () => {
+	const icon = readFileSync('static/icon-maskable.svg', 'utf8');
+	expect(icon).toContain('<rect width="512" height="512" fill="#2E2620"/>');
+	expect(icon).toContain('fill="#FFFFFF"');
+	expect(existsSync('static/apple-touch-icon.png')).toBe(true);
 });
 
 test('each manifest icon is declared once as any and once as maskable, and exists in static/', () => {

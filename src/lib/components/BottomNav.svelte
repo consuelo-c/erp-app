@@ -83,7 +83,7 @@
 
 	.bottom-nav__item[aria-current='page'] {
 		font-weight: var(--weight-semibold);
-		color: var(--sand-hover);
-		background: var(--sand-tint);
+		color: var(--nav-active-fg);
+		background: var(--nav-active-bg);
 	}
 </style>

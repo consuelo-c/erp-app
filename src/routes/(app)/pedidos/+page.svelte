@@ -245,7 +245,7 @@
 	}
 
 	.credit {
-		color: var(--success-fg);
+		color: var(--message-success-fg);
 	}
 
 	.nowrap {

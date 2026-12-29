@@ -280,7 +280,7 @@
 	}
 
 	.load-failed {
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.none {
@@ -357,11 +357,11 @@
 	}
 
 	.flag--pending {
-		color: var(--warning-fg);
+		color: var(--message-warning-fg);
 	}
 
 	.flag--rejected {
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.notes {
@@ -381,7 +381,7 @@
 
 	@keyframes flash {
 		from {
-			background: var(--warning-bg);
+			background: var(--message-warning-bg);
 		}
 	}
 

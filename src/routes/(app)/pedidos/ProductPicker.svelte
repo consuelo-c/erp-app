@@ -289,11 +289,11 @@
 		margin-bottom: var(--space-5);
 		font-size: var(--text-label);
 		font-weight: var(--weight-semibold);
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.search--trigger[data-invalid='true'] {
-		border-color: var(--error-fg);
+		border-color: var(--message-error-fg);
 	}
 
 	.picker {

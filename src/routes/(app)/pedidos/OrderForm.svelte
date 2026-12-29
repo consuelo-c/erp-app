@@ -1017,7 +1017,7 @@
 	.trip__title {
 		margin: 0;
 		font: var(--type-form-label);
-		color: var(--brand-ink);
+		color: var(--text-body);
 	}
 
 	.trip {

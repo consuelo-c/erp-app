@@ -567,8 +567,43 @@ test('Badge renders its tone class, Confirmado included', () => {
 	}).body;
 	expect(confirmed).toContain('badge badge--confirmed');
 	expect(confirmed).toContain('Confirmado');
-	const draft = render(Badge, { props: { tone: 'draft', children: text('Borrador') } }).body;
-	expect(draft).toContain('badge--draft');
+});
+
+test('Badge shows one symbol per order status and per generic tone, hidden from screen readers', () => {
+	const symbols = {
+		CONFIRMED: '●',
+		PICKED: '▣',
+		OUT_FOR_DELIVERY: '➜',
+		DELIVERED: '✓',
+		OUT_FOR_PICKUP: '↩',
+		COMPLETED: '◆',
+		CANCELLED: '×'
+	} as const;
+	for (const [status, symbol] of Object.entries(symbols)) {
+		const tone = ORDER_STATUS_TONES[status as keyof typeof symbols];
+		const { body } = render(Badge, { props: { tone, children: text('Estado') } });
+		expect(body).toMatch(
+			new RegExp(`<span class="badge__symbol[^"]*" aria-hidden="true">${symbol}</span>`)
+		);
+	}
+	const generic = { success: '✓', warning: '!', info: 'i', error: '×' } as const;
+	for (const [tone, symbol] of Object.entries(generic)) {
+		const { body } = render(Badge, {
+			props: { tone: tone as keyof typeof generic, children: text('Estado') }
+		});
+		expect(body).toContain(`aria-hidden="true">${symbol}</span>`);
+	}
+	expect(render(Badge, { props: { children: text('Sin tono') } }).body).not.toContain(
+		'badge__symbol'
+	);
+});
+
+test('Badge has no draft tone', () => {
+	const draft = render(Badge, {
+		// @ts-expect-error `draft` is no longer a tone
+		props: { tone: 'draft', children: text('Borrador') }
+	}).body;
+	expect(draft).not.toContain('badge__symbol');
 });
 
 test('Sidebar renders the groups, marks the current page and keeps its group open and locked', () => {

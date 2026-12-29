@@ -63,7 +63,7 @@
 		padding: 0;
 		margin-bottom: var(--space-4);
 		font: var(--type-form-label);
-		color: var(--brand-ink);
+		color: var(--text-body);
 	}
 
 	.choice__hint {
@@ -83,13 +83,13 @@
 		margin: var(--space-3) 0 0;
 		font-size: var(--text-label);
 		font-weight: var(--weight-semibold);
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.choice--invalid:not(:has(.choice__group)),
 	.choice--invalid .choice__group {
 		padding: var(--space-3);
-		outline: var(--border-w-strong) solid var(--error-fg);
+		outline: var(--border-w-strong) solid var(--message-error-fg);
 		outline-offset: calc(-1 * var(--border-w-strong));
 		border-radius: var(--radius-input);
 	}

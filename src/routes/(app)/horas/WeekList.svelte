@@ -141,7 +141,7 @@
 	}
 
 	.table__cell--missing {
-		color: var(--warning-fg);
+		color: var(--message-warning-fg);
 	}
 
 	.visually-hidden {

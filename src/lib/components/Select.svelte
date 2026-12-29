@@ -27,11 +27,11 @@
 	}
 
 	.select[aria-invalid='true'] {
-		border-color: var(--error-fg);
+		border-color: var(--message-error-fg);
 	}
 
 	.select[aria-invalid='true']:focus-visible {
-		outline: var(--border-w-strong) solid var(--error-fg);
+		outline: var(--border-w-strong) solid var(--message-error-fg);
 		outline-offset: var(--space-1);
 	}
 </style>

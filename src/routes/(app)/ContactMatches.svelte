@@ -41,7 +41,7 @@
 	.warning {
 		font-style: normal;
 		font-weight: var(--weight-semibold);
-		color: var(--warning-fg);
+		color: var(--message-warning-fg);
 	}
 
 	.match,

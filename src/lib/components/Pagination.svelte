@@ -83,7 +83,7 @@
 	a.pagination__item:hover,
 	a.pagination__step:hover {
 		background: var(--control-hover-bg);
-		border-color: var(--brand-ink);
+		border-color: var(--text-body);
 	}
 
 	a.pagination__item:active,
@@ -107,7 +107,7 @@
 
 	.pagination__step--disabled {
 		color: var(--text-disabled);
-		background: var(--neutral-50);
+		background: var(--disabled-bg);
 		border-color: var(--border-default);
 	}
 

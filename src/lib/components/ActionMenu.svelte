@@ -219,7 +219,7 @@
 	}
 
 	.action-menu__row--danger {
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.action-menu__row:disabled {

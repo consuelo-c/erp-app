@@ -44,14 +44,14 @@
 	}
 
 	.field--invalid :global(:is(.input, .select, .textarea)) {
-		border-color: var(--error-fg);
+		border-color: var(--message-error-fg);
 	}
 
 	.field__label {
 		display: block;
 		margin-bottom: var(--space-4);
 		font: var(--type-form-label);
-		color: var(--brand-ink);
+		color: var(--text-body);
 	}
 
 	.field__head {
@@ -78,6 +78,6 @@
 		margin: var(--space-3) 0 0;
 		font-size: var(--text-label);
 		font-weight: var(--weight-semibold);
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 </style>

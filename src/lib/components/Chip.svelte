@@ -40,7 +40,7 @@
 
 	.chip:hover {
 		background: var(--control-hover-bg);
-		border-color: var(--brand-ink);
+		border-color: var(--text-body);
 	}
 
 	.chip:active {
@@ -64,20 +64,20 @@
 	.chip--error:hover,
 	.chip--error:active,
 	.chip--error:has(input:checked) {
-		color: var(--error-fg);
-		background: var(--error-bg);
-		border-color: var(--error-fg);
+		color: var(--message-error-fg);
+		background: var(--message-error-bg);
+		border-color: var(--message-error-fg);
 	}
 
 	.chip--error:has(input:checked) {
-		box-shadow: inset 0 0 0 var(--border-w-hair) var(--error-fg);
+		box-shadow: inset 0 0 0 var(--border-w-hair) var(--message-error-fg);
 	}
 
 	.chip:has(input:disabled) {
 		color: var(--text-disabled);
 		pointer-events: none;
 		cursor: default;
-		background: var(--neutral-50);
+		background: var(--disabled-bg);
 		border-color: var(--border-default);
 		box-shadow: none;
 	}
@@ -94,7 +94,7 @@
 
 	.chip--error:has(input:checked:focus-visible) {
 		box-shadow:
-			inset 0 0 0 var(--border-w-hair) var(--error-fg),
+			inset 0 0 0 var(--border-w-hair) var(--message-error-fg),
 			var(--focus-ring);
 	}
 
