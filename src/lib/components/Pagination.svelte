@@ -106,9 +106,11 @@
 	}
 
 	.pagination__step--disabled {
-		color: var(--text-disabled);
+		color: var(--disabled-fg);
+		text-decoration: line-through;
 		background: var(--disabled-bg);
-		border-color: var(--border-default);
+		border-color: var(--disabled-border);
+		border-style: dashed;
 	}
 
 	.pagination__gap {

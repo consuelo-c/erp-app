@@ -39,7 +39,6 @@
 		border-radius: var(--radius-pill);
 	}
 
-	/* The empty ring of an unselected choice; a selected one fills it with a yellow ✓. */
 	.chip::before {
 		box-sizing: border-box;
 		display: grid;

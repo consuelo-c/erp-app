@@ -32,7 +32,7 @@
 	}
 
 	.money-line--return {
-		color: var(--status-out-pickup-fg);
+		color: var(--message-warning-fg);
 	}
 
 	.money-line--receivable {

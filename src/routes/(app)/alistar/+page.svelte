@@ -81,7 +81,7 @@
 				type="button"
 				role="tab"
 				id="tab-dias"
-				class="tabs__tab btn-face"
+				class="tabs__tab button-face"
 				aria-controls="por-dia"
 				aria-selected={'days' === view}
 				onclick={() => (view = 'days')}
@@ -92,7 +92,7 @@
 				type="button"
 				role="tab"
 				id="tab-totales"
-				class="tabs__tab btn-face"
+				class="tabs__tab button-face"
 				aria-controls="totales"
 				aria-selected={'totals' === view}
 				onclick={() => (view = 'totals')}

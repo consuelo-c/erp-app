@@ -15,7 +15,6 @@
 }
 
 :root {
-	/* Palette: the brand's values, copied from consuelo-c/branding. Never read outside this file. */
 	--brand-yellow: #ffd313;
 	--brand-yellow-hover: #f0c000;
 	--brand-yellow-pressed: #ddae00;
@@ -44,8 +43,6 @@
 	--teal-bg: #dff0ec;
 	--plum-fg: #5e3a6e;
 	--plum-bg: #eee6f2;
-
-	/* Semantic layer: what the rest of the app reads. */
 	--message-success-fg: var(--success-fg);
 	--message-success-bg: var(--success-bg);
 	--message-warning-fg: var(--warning-fg);
@@ -223,12 +220,20 @@ body {
 	background: var(--surface-page);
 }
 
+@media print {
+	body {
+		background: var(--print-paper);
+	}
+}
+
 a:not([class]),
+a[class^='svelte-']:not([class*=' ']),
 a.link,
+a.tap-link,
 button.link {
 	font-weight: var(--weight-semibold);
 	color: var(--link);
-	text-decoration: underline var(--border-accent) 2px;
+	text-decoration: underline var(--link) 2px;
 	text-underline-offset: 3px;
 }
 
@@ -247,17 +252,21 @@ button.link:disabled {
 }
 
 a:not([class]):focus-visible,
+a[class^='svelte-']:not([class*=' ']):focus-visible,
 a.link:focus-visible,
+a.tap-link:focus-visible,
 button.link:focus-visible {
 	outline: none;
 	box-shadow: var(--focus-ring);
 }
 
 a:not([class]):hover,
+a[class^='svelte-']:not([class*=' ']):hover,
 a.link:hover,
+a.tap-link:hover,
 button.link:hover:not(:disabled) {
 	color: var(--link-hover);
-	text-decoration-color: var(--border-accent);
+	text-decoration-color: var(--link-hover);
 }
 
 .card-link {
@@ -697,8 +706,8 @@ a.card-link:focus-visible {
 	opacity: 1;
 }
 
-/* A button face for the screens that build their own buttons: the same block as `Button`. */
-.btn-face {
+.button-face {
+	min-height: var(--tap-min);
 	color: var(--text-body);
 	cursor: pointer;
 	background: var(--surface-card);
@@ -707,12 +716,12 @@ a.card-link:focus-visible {
 	box-shadow: var(--button-ledge);
 }
 
-.btn-face:focus-visible {
+.button-face:focus-visible {
 	outline: none;
 	box-shadow: var(--button-ledge), var(--focus-ring);
 }
 
-.btn-face:disabled {
+.button-face:disabled {
 	color: var(--disabled-fg);
 	text-decoration: line-through;
 	cursor: not-allowed;
@@ -722,17 +731,16 @@ a.card-link:focus-visible {
 	box-shadow: none;
 }
 
-.btn-face:hover:not(:disabled) {
+.button-face:hover:not(:disabled) {
 	background: var(--control-hover-bg);
 }
 
-.btn-face:active:not(:disabled) {
+.button-face:active:not(:disabled) {
 	background: var(--control-pressed-bg);
 	box-shadow: none;
 	transform: translateY(3px);
 }
 
-/* The small square box of a tick list: the order detail checklist and the order lines pick column. */
 input.tick {
 	position: relative;
 	display: grid;
@@ -748,7 +756,6 @@ input.tick {
 	border-radius: var(--radius-sm);
 }
 
-/* The 48px hit area, outside the box so a table row does not grow. */
 input.tick::before {
 	position: absolute;
 	inset: -12px;
@@ -782,7 +789,6 @@ input.tick:disabled {
 	border-style: dashed;
 }
 
-/* Order numbers and totals: the serif, lining and tabular so columns line up. */
 .figure {
 	font: var(--type-amount);
 	font-variant-numeric: lining-nums tabular-nums;

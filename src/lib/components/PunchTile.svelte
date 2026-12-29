@@ -47,7 +47,7 @@
 		font-weight: var(--weight-bold);
 		color: var(--text-body);
 		background: var(--surface-highlight);
-		border-color: var(--border-accent);
+		border-color: var(--border-strong);
 	}
 
 	.punch--done :global(.icon) {

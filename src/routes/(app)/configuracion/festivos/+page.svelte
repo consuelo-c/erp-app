@@ -223,7 +223,7 @@
 						<li class="holidays__row holidays__row--closed">
 							{#if data.canOverrideFreeze}
 								<button
-									class="holidays__toggle btn-face"
+									class="holidays__toggle button-face"
 									type="button"
 									aria-expanded={holiday.date === expanded}
 									onclick={() => (expanded = holiday.date === expanded ? null : holiday.date)}

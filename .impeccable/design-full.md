@@ -243,7 +243,7 @@ On a phone the app is one column over an espresso bottom bar. From a 1024px cont
 
 - Ivory page, white cards and fields, espresso ink; yellow only for the next action or a selection
 - Fraunces for titles and amounts, Public Sans for everything else
-- Selected means a solid ink pill with a yellow ✓; links are bronze with a yellow underline; blue is information only
+- Selected means a solid ink pill with a yellow ✓; links are bronze with a bronze underline; blue is information only
 - A button is a block with an ink border and a ledge that sinks when pressed; a text field is a flat white well; disabled is sand, dashed and struck through
 - Every control keeps a visible border and the shared double focus ring
 - No text under 12px on screen, and no opacity to show a state
@@ -256,7 +256,7 @@ Espresso ink on warm white, with one bright accent and one bronze for what is in
 
 ### Primary
 
-- **Consuelo Yellow** (#FFD313, `--brand-yellow`): the action to take and the selection mark. The fill of primary buttons, list actions, the active menu item, the on-track of a switch, the ✓ in a selected choice or tick box, link underlines. Never text on a light ground (1.5:1) and never a status. Hover is **Hover Yellow** (#F0C000); pressed is **Pressed Yellow** (#DDAE00).
+- **Consuelo Yellow** (#FFD313, `--brand-yellow`): the action to take and the selection mark. The fill of primary buttons, list actions, the active menu item, the on-track of a switch, the ✓ in a selected choice or tick box. Never text on a light ground (1.5:1) and never a status. Hover is **Hover Yellow** (#F0C000); pressed is **Pressed Yellow** (#DDAE00).
 - **Yellow Tint** (#FFF6D1, `--surface-highlight`): a soft surface for a highlighted block, a done punch tile and the hover or keyboard row in a picker.
 
 ### Interactive
@@ -288,7 +288,7 @@ An order's status is a badge with its own muted pair and one symbol, so color is
 
 **The Next Action Rule.** Yellow means act or selected. Solid yellow marks what to do next, and a yellow ✓ marks what is chosen; if a yellow element is neither, it is wrong.
 
-**The Selection Rule.** Selected means a solid ink pill with a yellow ✓, on a choice, a client row or a tick box. An unselected choice is a white pill with an empty ring. A link is bronze text at 600 with a 2px yellow underline. Blue never marks a link or a selection.
+**The Selection Rule.** Selected means a solid ink pill with a yellow ✓, on a choice, a client row or a tick box. An unselected choice is a white pill with an empty ring. A link is bronze text at 600 with a 2px bronze underline. Blue never marks a link or a selection.
 
 **The Ink Floor Rule.** Text on white is never lighter than Ink Soft (#655A50) and a placeholder never lighter than #6E655B; disabled things use the same ink, struck through.
 
@@ -377,7 +377,7 @@ A solid block you can press, full width on phones, so the next step is hard to m
 - **Disabled:** sand fill, a dashed Line border, Ink Soft text struck through, no ledge, never faded.
 - **A destructive confirm** keeps the yellow fill and names the act («Borrar marcas»), never «Sí»; there is no red button.
 - **Icon button:** a white 44px block (48px for `lg`) with the same ink border, ledge and states, and 6px radius.
-- **Button face:** `.btn-face` in `app.css` gives the same block to a screen that builds its own buttons (the product picker, Alistar tabs, the closed-day toggle, new-staff candidates, incident results). The selected Alistar tab is an ink block.
+- **Button face:** `.button-face` in `app.css` gives the same block to a screen that builds its own buttons (the product picker, Alistar tabs, the closed-day toggle, new-staff candidates, incident results). The selected Alistar tab is an ink block.
 - **List action:** a compact yellow button on a list row: 44px tall, 6px radius, no border, 600 15px, the primary's hover and pressed yellows, the focus ring; its label is cut at 20 characters.
 
 ### Inputs and fields
@@ -421,7 +421,7 @@ The only status marks, drawn as pills (999px radius): 700 13px text on a semanti
 
 ### Links
 
-Bronze text at 600 with a 2px yellow underline offset 3px. Hover: Ink text, yellow underline. Focus: the shared ring. It applies to plain anchors, `a.link` and `button.link`; anchors drawn as controls carry their own class and look.
+Bronze text at 600 with a 2px bronze underline offset 3px. Hover: Ink text, Ink underline. Focus: the shared ring. It applies to plain anchors, `a.link` and `button.link`; anchors drawn as controls carry their own class and look.
 
 ### Notices
 

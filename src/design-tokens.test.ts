@@ -174,6 +174,43 @@ test('every disabled control is sand, dashed and struck through', () => {
 	}
 });
 
+test('every disabled rule in a component or screen is sand, dashed and struck through', () => {
+	const offenders = sources('src')
+		.filter((path) => '.svelte' === extname(path) && !path.endsWith('IconButton.svelte'))
+		.filter((path) => !path.endsWith('Switch.svelte'))
+		.flatMap((path) => {
+			const style = readFileSync(path, 'utf8').split('<style>')[1] ?? '';
+			return [...style.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+				.map(([, selector, body]) => ({ selector: selector.trim(), body }))
+				.filter(({ selector }) =>
+					/:disabled|aria-disabled|--disabled/.test(selector.replace(/:not\([^)]*\)/g, ''))
+				)
+				.filter(({ body }) => /color|background/.test(body))
+				.filter(
+					({ body }) =>
+						!(
+							body.includes('--disabled-bg') &&
+							body.includes('dashed') &&
+							body.includes('line-through')
+						)
+				)
+				.map(({ selector }) => `${path}: ${selector}`);
+		});
+	expect(offenders).toEqual([]);
+});
+
+test('links are never yellow, the button face is 48px and the printed page is paper', () => {
+	const linkRules = css.match(/[^{}]*\b(?:a|button\.link)\b[^{}]*\{[^}]*\}/g) ?? [];
+	expect(linkRules.filter((rule) => rule.includes('--border-accent'))).toEqual([]);
+	expect(css).toMatch(/\.button-face \{\s*min-height: var\(--tap-min\)/);
+	expect(css).toMatch(/@media print \{\s*body \{\s*background: var\(--print-paper\)/);
+	expect(
+		sources('src').filter(
+			(path) => /status-[\w-]+-fg/.test(readFileSync(path, 'utf8')) && path.includes('MoneyLines')
+		)
+	).toEqual([]);
+});
+
 // Token guard: outside the main stylesheet and the tests, a color comes from a semantic token.
 // Exceptions, each with its reason: none yet.
 const EXCEPTIONS: Record<string, string> = {};

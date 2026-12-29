@@ -188,7 +188,8 @@
 
 	.badges {
 		display: flex;
-		flex: none;
+		flex: 0 1 auto;
+		flex-wrap: wrap;
 		gap: var(--space-3);
 	}
 

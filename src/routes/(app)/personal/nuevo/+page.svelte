@@ -109,7 +109,7 @@
 					<li>
 						<button
 							type="button"
-							class="candidate btn-face"
+							class="candidate button-face"
 							disabled={candidate.isEmployee}
 							onclick={() => pick(candidate)}
 						>

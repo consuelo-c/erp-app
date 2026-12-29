@@ -131,7 +131,7 @@
 
 {#snippet otherProduct()}
 	<button
-		class="result btn-face"
+		class="result button-face"
 		type="button"
 		onclick={chooseOther}
 		onkeydown={(event) => keyInResults(event, chooseOther)}
@@ -150,7 +150,7 @@
 	{/if}
 	{#each found as product (product.id)}
 		<button
-			class="result btn-face"
+			class="result button-face"
 			type="button"
 			onclick={() => choose(product)}
 			onkeydown={(event) => keyInResults(event, () => choose(product))}
@@ -181,7 +181,7 @@
 
 <div>
 	<button
-		class="search search--trigger btn-face"
+		class="search search--trigger button-face"
 		type="button"
 		aria-keyshortcuts="Control+K"
 		data-invalid={undefined !== error}
@@ -349,8 +349,9 @@
 		text-align: left;
 	}
 
-	.result:hover,
-	.result:focus-visible {
+	.result.button-face:focus-visible,
+	.result.button-face:hover:not(:disabled),
+	.result.button-face:active:not(:disabled) {
 		background: var(--surface-highlight);
 	}
 

@@ -28,6 +28,8 @@
 	}
 
 	.renew {
-		margin-top: var(--space-16);
+		display: flex;
+		justify-content: center;
+		margin-top: var(--space-12);
 	}
 </style>

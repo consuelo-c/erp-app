@@ -39,7 +39,9 @@
 		REJECTED: 'error'
 	};
 
-	const TONE_SYMBOLS: Record<string, string> = {
+	type Tone = 'success' | 'info' | 'warning' | 'error' | StatusTone;
+
+	const TONE_SYMBOLS: Record<Tone, string> = {
 		confirmed: '●',
 		picked: '▣',
 		'out-delivery': '➜',
@@ -58,7 +60,7 @@
 	import type { Snippet } from 'svelte';
 
 	interface Props {
-		tone?: 'success' | 'info' | 'warning' | 'error' | StatusTone;
+		tone?: Tone;
 		children: Snippet;
 	}
 
@@ -79,7 +81,7 @@
 		align-items: center;
 		padding: 3px 10px 3px 8px;
 		font: var(--type-badge);
-		color: var(--disabled-fg);
+		color: var(--text-secondary);
 		white-space: nowrap;
 		background: var(--surface-subtle);
 		border: var(--border-w-hair) solid currentcolor;
