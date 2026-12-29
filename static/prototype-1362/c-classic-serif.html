@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C · Serif clásica — prototipo #1362</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Palette */
+  --color-paper:#FBF7EE;        /* page surface */
+  --color-card:#FFFFFF;         /* fields, cards */
+  --color-sand:#F6EFDC;         /* quiet panels */
+  --color-hover:#F1E9D2;        /* row hover, soft fills */
+  --color-ink:#1B1A17;          /* text, selected fills */
+  --color-muted:#5A5448;        /* secondary text */
+  --color-line:#6B6455;         /* control borders */
+  --color-rule:#D6CBB0;         /* decorative rules only */
+  --color-green:#1F4D3A;        /* primary action, focus */
+  --color-green-dark:#163828;   /* hover/pressed */
+  --color-gold:#FFD313;         /* fill/rule only */
+  --color-gold-text:#7A5C0A;    /* gold used as text */
+  --color-oxblood:#7A1F2B;      /* danger */
+  --color-oxblood-dark:#5B141F;
+  --color-disabled-bg:#E4DDCB;
+  --color-success:#1F5C3A; --color-success-bg:#E3F0E6;
+  --color-warning-bg:#FFEFB8;
+  --color-error-bg:#F9E3E3;
+  --color-info:#1F3A5F; --color-info-bg:#E3EAF4;
+  /* Type */
+  --font-serif:"Fraunces","Libre Caslon Text",Georgia,serif;
+  --font-sans:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  /* Shape */
+  --radius-button:4px; --radius-field:2px; --radius-chip:999px; --radius-card:6px;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px;
+  --focus-ring:3px solid var(--color-green);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--color-paper);color:var(--color-ink);font:400 15px/1.55 var(--font-sans);padding-bottom:88px}
+.wrap{max-width:960px;margin:0 auto;padding:var(--space-5) var(--space-4)}
+h1,h2,h3{font-family:var(--font-serif);font-weight:600;margin:0;letter-spacing:-.005em}
+.sec{margin-top:var(--space-7)}
+.sec>h2.sh{font:700 13px/1 var(--font-sans);text-transform:uppercase;letter-spacing:.14em;color:var(--color-muted);padding-bottom:var(--space-3);border-bottom:3px double var(--color-ink);margin-bottom:var(--space-5)}
+.sec>h2.sh::before{content:"";display:inline-block;width:10px;height:10px;background:var(--color-gold);border:1px solid var(--color-ink);transform:rotate(45deg);margin-right:10px}
+.row{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center}
+.sub{font:600 13px/1.3 var(--font-sans);color:var(--color-muted);margin:var(--space-5) 0 var(--space-2)}
+:focus-visible,.is-focus{outline:var(--focus-ring);outline-offset:3px}
+
+/* header */
+.hd{display:flex;gap:var(--space-5);align-items:center;flex-wrap:wrap;border-bottom:4px solid var(--color-gold);padding-bottom:var(--space-5)}
+.hd img{height:56px;width:auto}
+.hd h1{font-size:34px;line-height:1.1}
+.hd p{margin:4px 0 0;color:var(--color-muted);max-width:56ch}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:var(--space-3);margin-top:var(--space-4)}
+.sw div{display:flex;gap:10px;align-items:center;font-size:13px;line-height:1.3}
+.sw i{flex:none;width:36px;height:36px;border:1.5px solid var(--color-ink);border-radius:2px}
+.sw b{display:block;font-weight:600}
+.sw span{color:var(--color-muted)}
+.fonts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--space-4);margin-top:var(--space-5)}
+.fonts div{background:var(--color-card);border:1.5px solid var(--color-line);border-radius:var(--radius-card);padding:var(--space-4)}
+.fonts small{font-size:13px;color:var(--color-muted);display:block}
+
+/* type scale */
+.ts{background:var(--color-card);border:1.5px solid var(--color-line);border-radius:var(--radius-card)}
+.ts>div{display:grid;grid-template-columns:130px 1fr;gap:var(--space-4);align-items:baseline;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--color-rule)}
+.ts>div:last-child{border:0}
+.ts em{font:600 12px var(--font-sans);color:var(--color-muted);font-style:normal}
+.t-screen{font:600 26px/1.2 var(--font-serif)}
+.t-section{font:600 20px/1.25 var(--font-serif)}
+.t-body{font-size:15px}
+.t-label{font:600 13px/1.3 var(--font-sans)}
+.t-net{font:600 30px/1.1 var(--font-serif);font-variant-numeric:lining-nums tabular-nums}
+.t-amt{font:600 17px/1.2 var(--font-serif);font-variant-numeric:lining-nums tabular-nums}
+.t-meta{font-size:13px;color:var(--color-muted)}
+@media(max-width:560px){.ts>div{grid-template-columns:1fr;gap:2px}}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;font:600 15px/1 var(--font-sans);border-radius:var(--radius-button);border:2px solid var(--color-green);background:var(--color-green);color:#fff;cursor:pointer;letter-spacing:.01em;box-shadow:0 2px 0 var(--color-ink)}
+.btn svg{width:18px;height:18px;flex:none}
+.btn.lg{min-height:48px}
+.btn:hover,.btn.is-hover{background:var(--color-green-dark);border-color:var(--color-green-dark)}
+.btn:active,.btn.is-active{transform:translateY(2px);box-shadow:none;background:var(--color-green-dark)}
+.btn.out{background:var(--color-card);color:var(--color-green);box-shadow:none}
+.btn.out:hover,.btn.out.is-hover{background:var(--color-hover);color:var(--color-green-dark);border-color:var(--color-green-dark)}
+.btn.out:active,.btn.out.is-active{background:var(--color-green);color:#fff;transform:none}
+.btn.danger{background:var(--color-card);color:var(--color-oxblood);border-color:var(--color-oxblood);box-shadow:none}
+.btn.danger:hover,.btn.danger.is-hover{background:var(--color-oxblood);color:#fff}
+.btn.danger:active,.btn.danger.is-active{background:var(--color-oxblood-dark);border-color:var(--color-oxblood-dark);color:#fff;transform:none}
+.btn[disabled]{background:var(--color-disabled-bg);color:var(--color-muted);border:2px dashed var(--color-line);box-shadow:none;cursor:not-allowed;text-decoration:line-through;text-decoration-thickness:1px}
+.states{display:grid;grid-template-columns:90px 1fr;gap:var(--space-3) var(--space-4);align-items:center}
+.states em{font:600 13px var(--font-sans);color:var(--color-muted);font-style:normal}
+
+/* the key test */
+.key{display:flex;flex-wrap:wrap;gap:var(--space-4);align-items:flex-end;background:var(--color-sand);border:1.5px solid var(--color-ink);border-radius:var(--radius-card);padding:var(--space-5)}
+.key>div{display:flex;flex-direction:column;gap:6px}
+.key small{font:600 12px var(--font-sans);color:var(--color-muted)}
+
+/* fields */
+label,.lbl{display:block;font:600 13px/1.3 var(--font-sans);margin-bottom:6px;color:var(--color-ink)}
+.fld{width:100%;min-height:48px;padding:10px 12px;font:400 16px/1.3 var(--font-sans);color:var(--color-ink);background:var(--color-card);border:1.5px solid var(--color-line);border-bottom:3px solid var(--color-ink);border-radius:var(--radius-field)}
+.fld::placeholder{color:var(--color-muted);opacity:1}
+.fld:hover{background:#FFFDF6}
+.fld:focus,.fld.is-focus{outline:var(--focus-ring);outline-offset:2px;border-color:var(--color-green);border-bottom-color:var(--color-green)}
+.fld.err{border-color:var(--color-oxblood);border-bottom-color:var(--color-oxblood);background:#FFF8F8}
+.hint{font-size:13px;color:var(--color-muted);margin-top:4px}
+.errtxt{font:600 13px/1.4 var(--font-sans);color:var(--color-oxblood);margin-top:6px}
+textarea.fld{min-height:96px;resize:vertical}
+select.fld{appearance:none;padding-right:40px;background:var(--color-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231B1A17' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center}
+.fld.w-key{width:220px}
+.money{display:flex}
+.money span{display:flex;align-items:center;padding:0 12px;font:600 16px var(--font-serif);background:var(--color-hover);border:1.5px solid var(--color-line);border-right:0;border-bottom:3px solid var(--color-ink);border-radius:var(--radius-field) 0 0 var(--radius-field)}
+.money .fld{border-radius:0 var(--radius-field) var(--radius-field) 0;font-variant-numeric:tabular-nums}
+.stepper{display:inline-flex;border:1.5px solid var(--color-ink);border-radius:var(--radius-field);background:var(--color-card)}
+.stepper button{width:48px;min-height:48px;border:0;background:var(--color-hover);font:600 22px var(--font-serif);cursor:pointer;color:var(--color-ink)}
+.stepper button:first-child{border-right:1.5px solid var(--color-ink)}
+.stepper button:last-child{border-left:1.5px solid var(--color-ink)}
+.stepper button:hover{background:var(--color-gold)}
+.stepper output{min-width:64px;display:flex;align-items:center;justify-content:center;font:600 18px var(--font-serif);font-variant-numeric:tabular-nums}
+.search{position:relative}
+.search svg{position:absolute;left:12px;top:15px;width:18px;height:18px}
+.search .fld{padding-left:40px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-5)}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}.fld.w-key{width:100%}}
+
+/* chips, switches, choices */
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:var(--radius-chip);font:600 15px var(--font-sans);cursor:pointer;background:var(--color-paper);color:var(--color-ink);border:2px dashed var(--color-line)}
+.chip:hover{background:var(--color-hover)}
+.chip[aria-pressed=true]{background:var(--color-ink);color:#fff;border:2px solid var(--color-ink)}
+.chip[aria-pressed=true]::before{content:"✓";color:var(--color-gold);font-weight:700}
+.sw-toggle{display:inline-flex;align-items:center;gap:10px;font:600 15px var(--font-sans);cursor:pointer;background:none;border:0;padding:6px 0;color:var(--color-ink);min-height:44px}
+.sw-toggle .track{position:relative;width:60px;height:32px;border-radius:999px;border:2px solid var(--color-ink);background:var(--color-card);flex:none}
+.sw-toggle .track::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--color-ink);transition:left .15s}
+.sw-toggle .track b{position:absolute;right:7px;top:50%;transform:translateY(-50%);font:700 11px var(--font-sans);color:var(--color-ink)}
+.sw-toggle[aria-checked=true] .track{background:var(--color-green);border-color:var(--color-green)}
+.sw-toggle[aria-checked=true] .track::after{left:31px;background:#fff}
+.sw-toggle[aria-checked=true] .track b{left:8px;right:auto;color:#fff}
+.opt{display:flex;align-items:center;gap:10px;min-height:44px;font:400 15px var(--font-sans);margin:0;cursor:pointer}
+.opt input{appearance:none;margin:0;flex:none;width:24px;height:24px;border:2px solid var(--color-ink);background:var(--color-card);display:grid;place-items:center;cursor:pointer}
+.opt input[type=radio]{border-radius:50%}
+.opt input[type=checkbox]{border-radius:2px}
+.opt input[type=radio]:checked{background:var(--color-card)}
+.opt input[type=radio]:checked::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--color-green)}
+.opt input[type=checkbox]:checked{background:var(--color-green);border-color:var(--color-green)}
+.opt input[type=checkbox]:checked::after{content:"✓";color:#fff;font:700 15px/1 var(--font-sans)}
+.seg{display:inline-flex;border:2px solid var(--color-ink);border-radius:var(--radius-button);overflow:hidden;background:var(--color-card)}
+.seg button{min-height:44px;padding:0 22px;border:0;background:var(--color-card);font:600 15px var(--font-sans);cursor:pointer;color:var(--color-ink)}
+.seg button+button{border-left:2px solid var(--color-ink)}
+.seg button[aria-pressed=true]{background:var(--color-gold);box-shadow:inset 0 -4px 0 var(--color-ink)}
+.seg button:focus-visible{outline-offset:-5px}
+.formbar{display:flex;gap:var(--space-3);justify-content:flex-end;border-top:3px double var(--color-ink);padding-top:var(--space-4);margin-top:var(--space-5)}
+
+/* table */
+.tw{overflow-x:auto;background:var(--color-card);border:1.5px solid var(--color-ink);border-radius:var(--radius-card)}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{font:700 12px var(--font-sans);text-transform:uppercase;letter-spacing:.1em;text-align:left;padding:12px 14px;background:var(--color-sand);border-bottom:2px solid var(--color-ink)}
+td{padding:12px 14px;border-bottom:1px solid var(--color-rule);font-size:15px}
+tr:last-child td{border-bottom:0}
+tr.hov td{background:var(--color-hover);box-shadow:inset 0 0 0 0 transparent}
+tr.hov td:first-child{box-shadow:inset 4px 0 0 var(--color-gold)}
+td.num,th.num{text-align:right;font-variant-numeric:lining-nums tabular-nums}
+td.num{font:600 16px var(--font-serif);font-variant-numeric:lining-nums tabular-nums}
+td.ord{font:600 16px var(--font-serif)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:2px;font:700 12px/1.4 var(--font-sans);border:1.5px solid;white-space:nowrap}
+.b-quote{background:var(--color-paper);color:var(--color-ink);border-style:dashed;border-color:var(--color-ink)}
+.b-conf{background:var(--color-success-bg);color:var(--color-success);border-color:var(--color-success)}
+.b-route{background:var(--color-info-bg);color:var(--color-info);border-color:var(--color-info)}
+.b-done{background:var(--color-success);color:#fff;border-color:var(--color-success)}
+.b-pick{background:var(--color-warning-bg);color:var(--color-ink);border-color:var(--color-ink)}
+.b-void{background:var(--color-error-bg);color:var(--color-oxblood);border-color:var(--color-oxblood);text-decoration:line-through}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);margin-top:var(--space-4);flex-wrap:wrap}
+
+/* alerts */
+.al{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1.5px solid;border-left-width:8px;border-radius:var(--radius-card);margin-bottom:var(--space-3);font-size:15px}
+.al b{font:700 18px/1.2 var(--font-sans);flex:none;width:22px;text-align:center}
+.al-s{background:var(--color-success-bg);border-color:var(--color-success);color:#14402A}
+.al-w{background:var(--color-warning-bg);border-color:var(--color-ink);color:var(--color-ink)}
+.al-e{background:var(--color-error-bg);border-color:var(--color-oxblood);color:var(--color-oxblood-dark)}
+.al-i{background:var(--color-info-bg);border-color:var(--color-info);color:#16304F}
+
+/* tabs, card */
+.tabs{display:flex;border-bottom:3px solid var(--color-ink);gap:4px;overflow-x:auto}
+.tabs button{min-height:48px;padding:0 22px;background:var(--color-paper);border:1.5px solid var(--color-line);border-bottom:0;border-radius:var(--radius-button) var(--radius-button) 0 0;font:600 15px var(--font-sans);color:var(--color-ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--color-ink);color:#fff;border-color:var(--color-ink);box-shadow:inset 0 4px 0 var(--color-gold)}
+.tabpanel{padding:var(--space-4) 0;color:var(--color-muted)}
+.card{background:var(--color-card);border:1.5px solid var(--color-ink);border-radius:var(--radius-card);padding:var(--space-5);margin-top:var(--space-4);box-shadow:4px 4px 0 var(--color-gold)}
+.card header{display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-3)}
+.card dl{margin:0;display:grid;grid-template-columns:140px 1fr;gap:0}
+.card dt,.card dd{padding:9px 0;border-bottom:1px solid var(--color-rule);margin:0}
+.card dt{font:600 13px var(--font-sans);color:var(--color-muted)}
+.card dd{font-size:15px}
+.icobtn{width:48px;height:48px;border:2px solid var(--color-green);background:var(--color-card);color:var(--color-green);border-radius:var(--radius-button);font:700 20px var(--font-sans);cursor:pointer}
+.icobtn:hover{background:var(--color-hover)}
+
+/* modal */
+.dlg{background:var(--color-card);border:2px solid var(--color-ink);border-radius:var(--radius-card);box-shadow:8px 8px 0 var(--color-gold);padding:var(--space-5);max-width:440px;width:100%}
+.dlg h3{font-size:22px;margin-bottom:var(--space-4)}
+.backdrop{background:var(--color-sand);border:1.5px dashed var(--color-line);padding:var(--space-5);display:flex;justify-content:center;border-radius:var(--radius-card)}
+dialog{padding:0;border:0;background:none;max-width:calc(100% - 24px)}
+dialog::backdrop{background:rgba(27,26,23,.7)}
+
+/* mobile */
+.phone{width:390px;max-width:100%;margin:0 auto;border:3px solid var(--color-ink);border-radius:28px;background:var(--color-paper);padding:20px 16px;min-height:640px;display:flex;flex-direction:column;box-shadow:6px 6px 0 var(--color-gold)}
+.phone .card{box-shadow:none;padding:var(--space-4);margin-top:var(--space-4)}
+.phone .push{margin-top:auto;display:grid;gap:10px;padding-top:var(--space-5)}
+.phone .btn{width:100%}
+
+/* printout */
+.paper{background:#fff;color:#000;max-width:420px;padding:28px;border:1px solid #000;box-shadow:3px 3px 0 #bbb}
+.paper h3{font:600 24px var(--font-serif);letter-spacing:.14em;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px}
+.paper .ln{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #000;font-size:14px}
+.paper .tot{display:flex;justify-content:space-between;padding-top:10px;font:600 22px var(--font-serif);font-variant-numeric:lining-nums tabular-nums}
+
+/* nav pill */
+.pill{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;background:var(--color-ink);border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35);z-index:50}
+.pill a{min-width:48px;text-align:center;padding:9px 16px;border-radius:999px;color:var(--color-paper);font:600 13px var(--font-sans);text-decoration:none}
+.pill a[aria-current=page]{background:var(--color-gold);color:var(--color-ink)}
+.pill a:focus-visible{outline:3px solid #fff;outline-offset:1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- 1 HEADER -->
+<header class="hd">
+  <img src="./logo-ink.svg" alt="Banquetes Consuelo C">
+  <div>
+    <h1>C · Serif clásica</h1>
+    <p>Una invitación impresa convertida en herramienta: serif Fraunces para títulos y montos, sans Public Sans para datos y controles, papel cálido, tinta profunda, verde botella en las acciones y oro como filete.</p>
+  </div>
+</header>
+<section class="sec" style="margin-top:var(--space-5)">
+  <h2 class="sh">1 · Paleta y tipografías</h2>
+  <div class="sw">
+    <div><i style="background:#FBF7EE"></i><span><b>Papel #FBF7EE</b>superficie de la página</span></div>
+    <div><i style="background:#FFFFFF"></i><span><b>Tarjeta #FFFFFF</b>campos, tarjetas, tabla</span></div>
+    <div><i style="background:#F6EFDC"></i><span><b>Arena #F6EFDC</b>paneles tranquilos</span></div>
+    <div><i style="background:#F1E9D2"></i><span><b>Pergamino #F1E9D2</b>hover, fondos suaves</span></div>
+    <div><i style="background:#1B1A17"></i><span><b>Tinta #1B1A17</b>texto, selección</span></div>
+    <div><i style="background:#5A5448"></i><span><b>Humo #5A5448</b>texto secundario</span></div>
+    <div><i style="background:#6B6455"></i><span><b>Trazo #6B6455</b>bordes de controles</span></div>
+    <div><i style="background:#1F4D3A"></i><span><b>Verde botella #1F4D3A</b>acción principal, foco</span></div>
+    <div><i style="background:#FFD313"></i><span><b>Oro #FFD313</b>solo relleno y filete</span></div>
+    <div><i style="background:#7A5C0A"></i><span><b>Oro viejo #7A5C0A</b>oro cuando es texto</span></div>
+    <div><i style="background:#7A1F2B"></i><span><b>Vino #7A1F2B</b>peligro, error</span></div>
+    <div><i style="background:#1F3A5F"></i><span><b>Tinta azul #1F3A5F</b>información, en ruta</span></div>
+  </div>
+  <div class="fonts">
+    <div><small>Títulos y montos · Fraunces 600</small><span class="t-section">Banquetes Consuelo C</span><br><span class="t-net">$1.180.000</span></div>
+    <div><small>Cuerpo, etiquetas y controles · Public Sans</small><span class="t-body">Mantel blanco redondo, 12 unidades, entrega en Laureles.</span></div>
+  </div>
+</section>
+
+<!-- 2 TYPE -->
+<section class="sec">
+  <h2 class="sh">2 · Escala tipográfica</h2>
+  <div class="ts">
+    <div><em>Título 26</em><span class="t-screen">Pedido 1.204</span></div>
+    <div><em>Sección 20</em><span class="t-section">Productos</span></div>
+    <div><em>Cuerpo 15</em><span class="t-body">Mantel blanco redondo, 12 unidades para el salón principal.</span></div>
+    <div><em>Etiqueta 13</em><span class="t-label">Nombre del cliente</span></div>
+    <div><em>Monto neto 30</em><span class="t-net">$1.180.000</span></div>
+    <div><em>Monto 17</em><span class="t-amt">−$104.000</span></div>
+    <div><em>Meta 13</em><span class="t-meta">vie 14 ago 2026 · 2:00 p.m. · Laureles</span></div>
+  </div>
+</section>
+
+<!-- 3 BUTTONS -->
+<section class="sec">
+  <h2 class="sh">3 · Botones</h2>
+  <div class="row">
+    <button class="btn">Guardar pago</button>
+    <button class="btn out">Cancelar</button>
+    <button class="btn out">Volver</button>
+    <button class="btn danger">Anular pedido</button>
+    <button class="btn" disabled>Guardar pago</button>
+    <button class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Nuevo pedido</button>
+  </div>
+  <div class="row" style="margin-top:var(--space-4)">
+    <button class="btn out lg">Marcar como entregado</button>
+    <button class="btn lg">Cobrar</button>
+  </div>
+  <p class="sub">Estados forzados</p>
+  <div class="states">
+    <em>Normal</em><div class="row"><button class="btn">Guardar pago</button><button class="btn out">Cancelar</button><button class="btn danger">Anular pedido</button></div>
+    <em>Hover</em><div class="row"><button class="btn is-hover">Guardar pago</button><button class="btn out is-hover">Cancelar</button><button class="btn danger is-hover">Anular pedido</button></div>
+    <em>Presionado</em><div class="row"><button class="btn is-active">Guardar pago</button><button class="btn out is-active">Cancelar</button><button class="btn danger is-active">Anular pedido</button></div>
+    <em>Foco</em><div class="row"><button class="btn is-focus">Guardar pago</button><button class="btn out is-focus">Cancelar</button><button class="btn danger is-focus">Anular pedido</button></div>
+  </div>
+</section>
+
+<!-- 4 KEY TEST -->
+<section class="sec">
+  <h2 class="sh">4 · La prueba clave</h2>
+  <div class="key">
+    <div><small>Campo de texto</small><input class="fld w-key" type="text" placeholder="Nombre del cliente" aria-label="Nombre del cliente"></div>
+    <div><small>Opción sin elegir</small><button class="chip" aria-pressed="false">Recogida</button></div>
+    <div><small>Opción elegida</small><button class="chip" aria-pressed="true">Entrega</button></div>
+    <div><small>Interruptor apagado</small><button class="sw-toggle" role="switch" aria-checked="false" aria-label="Apagado"><span class="track"><b>NO</b></span></button></div>
+    <div><small>Interruptor encendido</small><button class="sw-toggle" role="switch" aria-checked="true" aria-label="Encendido"><span class="track"><b>SÍ</b></span></button></div>
+    <div><small>Botón</small><button class="btn out">Agregar producto</button></div>
+  </div>
+</section>
+
+<!-- 5 FORM -->
+<section class="sec">
+  <h2 class="sh">5 · Formulario</h2>
+  <form onsubmit="return false">
+  <div class="grid2">
+    <div><label for="f1">Teléfono</label><input id="f1" class="fld" placeholder="3001234567"></div>
+    <div><label for="f2">Nombre del cliente</label><input id="f2" class="fld" value="Laura Restrepo"></div>
+    <div><label for="f3">Teléfono (con foco)</label><input id="f3" class="fld is-focus" value="30012"></div>
+    <div><label for="f4">Teléfono (con error)</label><input id="f4" class="fld err" value="30012" aria-invalid="true" aria-describedby="e4"><div class="errtxt" id="e4">× Escribe un teléfono de 10 dígitos.</div></div>
+    <div><label for="f5">Franja</label><select id="f5" class="fld"><option>Mañana</option><option>Tarde</option><option>Noche</option></select></div>
+    <div><label for="f6">Valor del abono</label><div class="money"><span>$</span><input id="f6" class="fld" value="250.000" inputmode="numeric"></div></div>
+    <div><label for="f7">Fecha del evento</label><input id="f7" class="fld" type="date" value="2026-08-14"></div>
+    <div><span class="lbl">Cantidad</span><div class="stepper"><button type="button" aria-label="Menos">−</button><output>12</output><button type="button" aria-label="Más">+</button></div></div>
+    <div style="grid-column:1/-1"><label for="f8">Notas</label><textarea id="f8" class="fld" placeholder="Acceso por el parqueadero, portería 2"></textarea></div>
+    <fieldset style="border:0;padding:0;margin:0"><legend class="lbl">Forma de pago</legend>
+      <label class="opt"><input type="radio" name="pay" checked>Efectivo</label>
+      <label class="opt"><input type="radio" name="pay">Transferencia</label>
+      <label class="opt"><input type="radio" name="pay">Bre-B</label>
+    </fieldset>
+    <fieldset style="border:0;padding:0;margin:0"><legend class="lbl">Opciones</legend>
+      <label class="opt"><input type="checkbox" checked>Enviar cotización por WhatsApp</label>
+      <label class="opt"><input type="checkbox">Requiere montaje</label>
+    </fieldset>
+    <div><span class="lbl">Tipo</span><div class="seg" role="group" aria-label="Tipo"><button type="button" aria-pressed="true">Pedido</button><button type="button" aria-pressed="false">Cotización</button></div></div>
+    <div class="search"><label for="f9">Buscar contacto</label><svg viewBox="0 0 24 24" style="top:39px" fill="none" stroke="#1B1A17" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="f9" class="fld" type="search" placeholder="Buscar contacto"></div>
+  </div>
+  <div class="formbar"><button class="btn out lg" type="button">Cancelar</button><button class="btn lg" type="submit">Guardar pedido</button></div>
+  </form>
+</section>
+
+<!-- 6 TABLE -->
+<section class="sec">
+  <h2 class="sh">6 · Tabla</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Pedido</th><th>Cliente</th><th>Fecha</th><th>Estado</th><th class="num">Total</th></tr></thead>
+    <tbody>
+      <tr><td class="ord">1.204</td><td>Laura Restrepo</td><td>14 ago 2026</td><td><span class="badge b-quote">◇ Cotización</span></td><td class="num">$1.180.000</td></tr>
+      <tr class="hov"><td class="ord">1.203</td><td>Hotel Poblado Plaza</td><td>13 ago 2026</td><td><span class="badge b-conf">✓ Confirmado</span></td><td class="num">$4.320.000</td></tr>
+      <tr><td class="ord">1.202</td><td>Andrés Giraldo</td><td>13 ago 2026</td><td><span class="badge b-route">→ En ruta</span></td><td class="num">$862.500</td></tr>
+      <tr><td class="ord">1.201</td><td>Sofía Mejía</td><td>12 ago 2026</td><td><span class="badge b-done">● Entregado</span></td><td class="num">$2.040.000</td></tr>
+      <tr><td class="ord">1.200</td><td>Eventos Aburrá</td><td>12 ago 2026</td><td><span class="badge b-pick">↩ Recogido</span></td><td class="num">$610.000</td></tr>
+      <tr><td class="ord">1.199</td><td>Camila Duque</td><td>11 ago 2026</td><td><span class="badge b-void">× Anulado</span></td><td class="num">$395.000</td></tr>
+    </tbody></table></div>
+  <div class="pager"><span class="t-meta" style="color:var(--color-muted)">1–50 de 312</span><div class="row"><button class="btn out" disabled style="background:var(--color-disabled-bg)">‹ Anterior</button><button class="btn out">Siguiente ›</button></div></div>
+</section>
+
+<!-- 7 ALERTS -->
+<section class="sec">
+  <h2 class="sh">7 · Alertas</h2>
+  <div class="al al-s" role="status"><b>✓</b><span>Pago guardado.</span></div>
+  <div class="al al-w" role="status"><b>⚠</b><span>Este producto está agotado para esa fecha. Puedes continuar igual.</span></div>
+  <div class="al al-e" role="alert"><b>×</b><span>No se pudo guardar el pedido. Revisa los campos marcados.</span></div>
+  <div class="al al-i" role="status"><b>i</b><span>La cotización vence el vie 14 ago 2026.</span></div>
+</section>
+
+<!-- 8 TOGGLES AND TABS -->
+<section class="sec">
+  <h2 class="sh">8 · Interruptores y pestañas</h2>
+  <div class="row" style="gap:var(--space-6)">
+    <button class="sw-toggle" role="switch" aria-checked="true"><span class="track"><b>SÍ</b></span>Incluye transporte</button>
+    <button class="sw-toggle" role="switch" aria-checked="false"><span class="track"><b>NO</b></span>Cliente frecuente</button>
+  </div>
+  <div style="margin-top:var(--space-5)">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-p="0">Resumen</button>
+      <button role="tab" aria-selected="false" data-p="1">Productos</button>
+      <button role="tab" aria-selected="false" data-p="2">Pagos</button>
+    </div>
+    <div class="tabpanel" id="tp0">Resumen del pedido, estado y entrega.</div>
+    <div class="tabpanel" id="tp1" hidden>Mantel blanco redondo ×12, silla Tiffany ×80.</div>
+    <div class="tabpanel" id="tp2" hidden>Abono $250.000 · saldo $930.000.</div>
+  </div>
+  <article class="card">
+    <header><h3 class="t-section">Pedido 1.204</h3><button class="icobtn" aria-label="Más acciones">⋯</button></header>
+    <dl>
+      <dt>Cliente</dt><dd>Laura Restrepo</dd>
+      <dt>Fecha</dt><dd>vie 14 ago 2026 · 2:00 p.m.</dd>
+      <dt>Lugar</dt><dd>Laureles, Cra. 70 #45-12</dd>
+      <dt>Saldo</dt><dd class="t-amt">$930.000</dd>
+    </dl>
+  </article>
+</section>
+
+<!-- 9 POPUP -->
+<section class="sec">
+  <h2 class="sh">9 · Ventana emergente</h2>
+  <button class="btn" id="openDlg">Contar</button>
+  <p class="sub">Abierta, de forma estática</p>
+  <div class="backdrop">
+    <div class="dlg" role="group" aria-label="Conteo (ejemplo)">
+      <h3>Conteo · Mantel blanco redondo</h3>
+      <label for="c0">Cantidad contada</label><input id="c0" class="fld" inputmode="numeric" value="48">
+      <div class="formbar"><button class="btn out" type="button">Cancelar</button><button class="btn" type="button">Guardar conteo</button></div>
+    </div>
+  </div>
+  <dialog id="dlg">
+    <div class="dlg">
+      <h3>Conteo · Mantel blanco redondo</h3>
+      <label for="c1">Cantidad contada</label><input id="c1" class="fld" inputmode="numeric" placeholder="0">
+      <div class="formbar"><button class="btn out" type="button" id="closeDlg">Cancelar</button><button class="btn" type="button" id="saveDlg">Guardar conteo</button></div>
+    </div>
+  </dialog>
+</section>
+
+<!-- 10 MOBILE -->
+<section class="sec">
+  <h2 class="sh">10 · Móvil del conductor</h2>
+  <div class="phone">
+    <h1 class="t-screen">Ruta de hoy</h1>
+    <div class="t-meta">vie 14 ago 2026 · 3 entregas</div>
+    <article class="card">
+      <div class="row" style="justify-content:space-between"><h3 class="t-section">Pedido 1.202</h3><span class="badge b-route">→ En ruta</span></div>
+      <p style="margin:8px 0 4px">Cra. 70 #45-12, Laureles<br><span class="t-meta">Portería 2 · llamar al llegar</span></p>
+      <div class="t-net" style="margin-top:8px">$862.500</div>
+    </article>
+    <div class="push">
+      <button class="btn out lg">Marcar como entregado</button>
+      <button class="btn lg">Cobrar</button>
+    </div>
+  </div>
+</section>
+
+<!-- 11 PRINT -->
+<section class="sec">
+  <h2 class="sh">11 · Impreso</h2>
+  <div class="paper">
+    <h3>COTIZACIÓN</h3>
+    <div class="ln"><span>Mantel blanco redondo × 12</span><span>$240.000</span></div>
+    <div class="ln"><span>Silla Tiffany × 80</span><span>$640.000</span></div>
+    <div class="tot"><span>Total</span><span>$880.000</span></div>
+  </div>
+</section>
+
+</div>
+
+<nav class="pill" aria-label="Direcciones">
+  <a href="./a-ivory-gold.html">A</a>
+  <a href="./b-charcoal-champagne.html">B</a>
+  <a href="./c-classic-serif.html" aria-current="page">C</a>
+</nav>
+
+<script>
+document.querySelectorAll('.chip').forEach(function(b){b.addEventListener('click',function(){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')})});
+document.querySelectorAll('.sw-toggle').forEach(function(b){b.addEventListener('click',function(){b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true')})});
+document.querySelectorAll('.seg').forEach(function(g){g.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){g.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)})})})});
+document.querySelectorAll('[role=tab]').forEach(function(t){t.addEventListener('click',function(){document.querySelectorAll('[role=tab]').forEach(function(x,i){var on=x===t;x.setAttribute('aria-selected',on);document.getElementById('tp'+i).hidden=!on})})});
+var d=document.getElementById('dlg');
+document.getElementById('openDlg').onclick=function(){d.showModal()};
+document.getElementById('closeDlg').onclick=function(){d.close()};
+document.getElementById('saveDlg').onclick=function(){d.close()};
+var pages=['a-ivory-gold.html','b-charcoal-champagne.html','c-classic-serif.html'];
+document.addEventListener('keydown',function(e){
+  var t=e.target.tagName;if(/INPUT|TEXTAREA|SELECT/.test(t)||d.open)return;
+  var i=2;if(e.key==='ArrowLeft'&&i>0)location.href='./'+pages[i-1];
+  if(e.key==='ArrowRight'&&i<2)location.href='./'+pages[i+1];
+});
+</script>
+</body>
+</html>
