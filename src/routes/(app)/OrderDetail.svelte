@@ -170,7 +170,12 @@
 			<li class={['detail-list__row--plain', { 'line--ticked': isTicked }]}>
 				{#if checklist}
 					<label class="line__check">
-						<input type="checkbox" checked={isTicked} onchange={() => checklist.toggle(item)} />
+						<input
+							class="tick"
+							type="checkbox"
+							checked={isTicked}
+							onchange={() => checklist.toggle(item)}
+						/>
 						{@render lineName(item)}
 					</label>
 				{:else}
@@ -462,14 +467,6 @@
 		align-items: center;
 		align-self: stretch;
 		cursor: pointer;
-	}
-
-	.line__check input {
-		flex: none;
-		width: 20px;
-		height: 20px;
-		margin: 0;
-		accent-color: var(--selected-bg);
 	}
 
 	.line--ticked {

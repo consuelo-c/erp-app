@@ -154,6 +154,26 @@ test('no disabled rule in the stylesheet fades with opacity', () => {
 	expect(css).not.toMatch(/:disabled[^{]*\{[^}]*opacity/);
 });
 
+test('no disabled rule in any component or screen fades with opacity', () => {
+	const rules = sources('src').flatMap((path) =>
+		[...readFileSync(path, 'utf8').matchAll(/([^{}]*disabled[^{}]*)\{([^{}]*)\}/g)].map(
+			([, selector, body]) => ({ where: `${path}: ${selector.trim()}`, body })
+		)
+	);
+	const offenders = rules.filter(({ body }) => /opacity/.test(body)).map(({ where }) => where);
+	expect(offenders).toEqual([]);
+});
+
+test('every disabled control is sand, dashed and struck through', () => {
+	for (const name of ['Button', 'Input', 'Select', 'Textarea', 'Chip']) {
+		const style = readFileSync(`src/lib/components/${name}.svelte`, 'utf8').split('<style>')[1];
+		const rule = style.match(/[^{}]*disabled[^{}]*\{[^}]*\}/)![0];
+		expect(rule, name).toContain('var(--disabled-bg)');
+		expect(rule, name).toContain('dashed');
+		expect(rule, name).toContain('line-through');
+	}
+});
+
 // Token guard: outside the main stylesheet and the tests, a color comes from a semantic token.
 // Exceptions, each with its reason: none yet.
 const EXCEPTIONS: Record<string, string> = {};

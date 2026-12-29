@@ -79,14 +79,16 @@
 						{note.author} · {formatInstant(note.createdAt)}{#if null !== note.editedAt}
 							· editada {formatInstant(note.editedAt)}{/if}{#if note.canChange}
 							·
-							<button
+							<Button
 								type="button"
-								class="link notes__change"
+								variant="outlined"
+								size="sm"
+								inline
 								disabled={isOffline}
 								onclick={() => startChange(note)}
 							>
 								Cambiar
-							</button>{/if}
+							</Button>{/if}
 					</p>
 				</li>
 			{/each}
@@ -166,12 +168,6 @@
 
 	.notes {
 		padding-bottom: var(--space-14);
-	}
-
-	.notes__change {
-		display: inline-block;
-		padding-block: var(--space-3);
-		margin-block: calc(-1 * var(--space-3));
 	}
 
 	.notes__text {

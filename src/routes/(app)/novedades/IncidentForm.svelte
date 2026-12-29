@@ -341,7 +341,7 @@
 	<p class="meta sheet__lead">Solo los productos de este pedido.</p>
 	<div class="results">
 		{#each reportableLines as line (line.product_id)}
-			<button class="result" type="button" onclick={() => add(line)}>
+			<button class="result btn-face" type="button" onclick={() => add(line)}>
 				<span class="result__text">
 					<span>{line.name}</span>
 					<span class="meta">{line.qty} en el pedido</span>
@@ -502,8 +502,8 @@
 
 	.results {
 		max-height: 60vh;
+		padding: 0 0 var(--space-3);
 		overflow: auto;
-		border-top: var(--border-w-hair) solid var(--border-default);
 	}
 
 	.result {
@@ -513,14 +513,10 @@
 		align-items: center;
 		width: 100%;
 		min-height: 56px;
-		padding: var(--space-4) 0;
+		padding: var(--space-4) var(--space-7);
+		margin-bottom: var(--space-6);
 		font: inherit;
-		color: inherit;
 		text-align: left;
-		cursor: pointer;
-		background: var(--surface-card);
-		border: 0;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
 	}
 
 	.result__text {

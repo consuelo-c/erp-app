@@ -42,15 +42,15 @@
 		cursor: pointer;
 		user-select: none;
 		background: var(--action-primary-bg);
-		border: var(--border-w) solid var(--action-primary-bg);
-		border-radius: var(--radius-card);
+		border: var(--border-w-strong) solid var(--border-strong);
+		border-radius: var(--radius-sm);
+		box-shadow: var(--button-ledge);
 	}
 
 	.btn--outlined {
 		font-weight: var(--weight-semibold);
 		color: var(--text-body);
 		background: var(--surface-card);
-		border-color: var(--action-secondary-border);
 	}
 
 	.btn--xl {
@@ -81,34 +81,35 @@
 
 	.btn:focus-visible {
 		outline: none;
-		box-shadow: var(--focus-ring);
+		box-shadow: var(--button-ledge), var(--focus-ring);
 	}
 
 	.btn:disabled,
 	.btn[aria-disabled='true'] {
-		color: var(--text-disabled);
-		cursor: default;
+		color: var(--disabled-fg);
+		text-decoration: line-through;
+		cursor: not-allowed;
 		background: var(--disabled-bg);
-		border-color: var(--border-default);
+		border-color: var(--disabled-border);
+		border-style: dashed;
+		box-shadow: none;
 	}
 
 	.btn:hover:not(:disabled, [aria-disabled='true']) {
 		background: var(--action-primary-bg-hover);
-		border-color: var(--action-primary-bg-hover);
 	}
 
 	.btn:active:not(:disabled, [aria-disabled='true']) {
 		background: var(--action-primary-bg-pressed);
-		border-color: var(--action-primary-bg-pressed);
+		box-shadow: none;
+		transform: translateY(3px);
 	}
 
 	.btn--outlined:hover:not(:disabled, [aria-disabled='true']) {
 		background: var(--control-hover-bg);
-		border-color: var(--action-secondary-border);
 	}
 
 	.btn--outlined:active:not(:disabled, [aria-disabled='true']) {
 		background: var(--control-pressed-bg);
-		border-color: var(--action-secondary-border);
 	}
 </style>

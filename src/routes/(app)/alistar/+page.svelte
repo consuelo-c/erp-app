@@ -81,7 +81,7 @@
 				type="button"
 				role="tab"
 				id="tab-dias"
-				class="tabs__tab"
+				class="tabs__tab btn-face"
 				aria-controls="por-dia"
 				aria-selected={'days' === view}
 				onclick={() => (view = 'days')}
@@ -92,7 +92,7 @@
 				type="button"
 				role="tab"
 				id="tab-totales"
-				class="tabs__tab"
+				class="tabs__tab btn-face"
 				aria-controls="totales"
 				aria-selected={'totals' === view}
 				onclick={() => (view = 'totals')}
@@ -172,28 +172,25 @@
 	.tabs {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
+		gap: var(--space-5);
 		max-width: 360px;
-		margin: var(--space-7) 0 var(--space-6);
-		border: var(--border-w) solid var(--control-border);
-		border-radius: var(--radius-input);
+		margin: var(--space-7) 0 var(--space-8);
 	}
 
 	.tabs__tab {
-		min-height: 48px;
+		min-height: var(--tap-min);
 		font: inherit;
-		color: var(--text-body);
-		cursor: pointer;
-		background: var(--control-bg);
-		border: 0;
-	}
-
-	.tabs__tab + .tabs__tab {
-		border-left: var(--border-w) solid var(--control-border);
+		font-weight: var(--weight-semibold);
 	}
 
 	.tabs__tab[aria-selected='true'] {
-		font-weight: var(--weight-semibold);
+		font-weight: var(--weight-bold);
 		color: var(--selected-fg);
+		background: var(--selected-bg);
+		border-color: var(--selected-border);
+	}
+
+	.tabs__tab[aria-selected='true']:hover:not(:disabled) {
 		background: var(--selected-bg);
 	}
 

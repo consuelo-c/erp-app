@@ -12,18 +12,30 @@
 	.select {
 		box-sizing: border-box;
 		width: 100%;
+		min-height: var(--tap-min);
 		padding: var(--space-6) var(--space-7);
 		margin: 0;
 		font: var(--type-input);
 		color: var(--text-body);
 		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--control-border);
+		background: var(--control-bg);
+		border: var(--border-w) solid var(--field-border);
 		border-radius: var(--radius-input);
+		box-shadow: var(--field-shadow);
 	}
 
 	.select:focus-visible {
-		box-shadow: var(--focus-ring);
+		box-shadow: var(--field-shadow), var(--focus-ring);
+	}
+
+	.select:disabled {
+		color: var(--disabled-fg);
+		text-decoration: line-through;
+		cursor: not-allowed;
+		background: var(--disabled-bg);
+		border-color: var(--disabled-border);
+		border-style: dashed;
+		box-shadow: none;
 	}
 
 	.select[aria-invalid='true'] {

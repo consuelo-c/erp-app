@@ -131,7 +131,7 @@
 
 {#snippet otherProduct()}
 	<button
-		class="result"
+		class="result btn-face"
 		type="button"
 		onclick={chooseOther}
 		onkeydown={(event) => keyInResults(event, chooseOther)}
@@ -150,7 +150,7 @@
 	{/if}
 	{#each found as product (product.id)}
 		<button
-			class="result"
+			class="result btn-face"
 			type="button"
 			onclick={() => choose(product)}
 			onkeydown={(event) => keyInResults(event, () => choose(product))}
@@ -181,7 +181,7 @@
 
 <div>
 	<button
-		class="search search--trigger"
+		class="search search--trigger btn-face"
 		type="button"
 		aria-keyshortcuts="Control+K"
 		data-invalid={undefined !== error}
@@ -263,14 +263,9 @@
 		width: 100%;
 		min-height: 56px;
 		padding: 0 var(--space-7);
-		margin: var(--space-6) 0;
+		margin: var(--space-6) 0 var(--space-7);
 		font: var(--type-input);
 		font-weight: var(--weight-semibold);
-		color: var(--text-body);
-		cursor: pointer;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--action-secondary-border);
-		border-radius: var(--radius-card);
 	}
 
 	.search--trigger :global(.icon) {
@@ -336,6 +331,7 @@
 	.picker__list {
 		flex: 1;
 		min-height: 0;
+		padding: var(--space-6) var(--space-7);
 		overflow: auto;
 		overscroll-behavior: contain;
 	}
@@ -348,13 +344,9 @@
 		width: 100%;
 		min-height: 56px;
 		padding: var(--space-4) var(--space-7);
+		margin-bottom: var(--space-6);
 		font: inherit;
-		color: inherit;
 		text-align: left;
-		cursor: pointer;
-		background: var(--surface-card);
-		border: 0;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
 	}
 
 	.result:hover,
@@ -377,8 +369,8 @@
 	}
 
 	@media (hover: hover) {
-		.search--trigger:hover {
-			background: var(--surface-subtle);
+		.search--trigger:hover:not(:disabled) {
+			background: var(--control-hover-bg);
 		}
 	}
 

@@ -103,38 +103,14 @@
 
 	.choice__bar {
 		grid-auto-columns: minmax(0, 1fr);
-		gap: 0;
+		gap: var(--space-4);
 	}
 
 	.choice__bar > :global(.chip) {
 		justify-content: center;
 		min-height: var(--tap-min);
-		margin-left: calc(-1 * var(--border-w));
 		text-align: center;
 		white-space: normal;
-		border-radius: 0;
-	}
-
-	.choice__bar > :global(.chip:first-child) {
-		margin-left: 0;
-		border-radius: var(--radius-input) 0 0 var(--radius-input);
-	}
-
-	.choice__bar > :global(.chip:last-child) {
-		border-radius: 0 var(--radius-input) var(--radius-input) 0;
-	}
-
-	.choice__bar > :global(.chip:only-child) {
-		border-radius: var(--radius-input);
-	}
-
-	.choice__bar > :global(.chip:hover),
-	.choice__bar > :global(.chip:has(input:checked)) {
-		z-index: 1;
-	}
-
-	.choice__bar > :global(.chip:has(input:focus-visible)) {
-		z-index: 2;
 	}
 
 	.choice__stack {

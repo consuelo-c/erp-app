@@ -21,13 +21,24 @@
 		field-sizing: content;
 		resize: none;
 		outline: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--control-border);
+		background: var(--control-bg);
+		border: var(--border-w) solid var(--field-border);
 		border-radius: var(--radius-input);
+		box-shadow: var(--field-shadow);
 	}
 
 	.textarea:focus-visible {
-		box-shadow: var(--focus-ring);
+		box-shadow: var(--field-shadow), var(--focus-ring);
+	}
+
+	.textarea:disabled {
+		color: var(--disabled-fg);
+		text-decoration: line-through;
+		cursor: not-allowed;
+		background: var(--disabled-bg);
+		border-color: var(--disabled-border);
+		border-style: dashed;
+		box-shadow: none;
 	}
 
 	.textarea[aria-invalid='true'] {

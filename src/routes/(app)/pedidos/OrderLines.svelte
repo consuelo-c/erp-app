@@ -191,7 +191,12 @@
 		<legend class="picks__legend">Líneas del pedido #{original.id}</legend>
 		{#each rentedLines(original.items) as item (item.product_id)}
 			<label class="pick">
-				<input type="checkbox" checked={isPicked(item)} onchange={() => toggle(item)} />
+				<input
+					class="tick"
+					type="checkbox"
+					checked={isPicked(item)}
+					onchange={() => toggle(item)}
+				/>
 				<span class="pick__name">{item.name}</span>
 				<span class="meta">hasta {item.qty}</span>
 			</label>
@@ -300,6 +305,7 @@
 					<tr>
 						<td class="col-pick">
 							<input
+								class="tick"
 								type="checkbox"
 								aria-label="Incluir {item!.name}"
 								onchange={() => toggle(item!)}
@@ -313,6 +319,7 @@
 						{#if original}
 							<td class="col-pick">
 								<input
+									class="tick"
 									type="checkbox"
 									aria-label="Incluir {line.name}"
 									checked
@@ -462,23 +469,8 @@
 		border-top: var(--border-w-strong) solid var(--border-strong);
 	}
 
-	.pick input {
-		flex: none;
-		width: 20px;
-		height: 20px;
-		margin: 0;
-		accent-color: var(--selected-bg);
-	}
-
 	.col-pick {
 		width: 48px;
-	}
-
-	.col-pick input {
-		width: 20px;
-		height: 20px;
-		margin: 0;
-		accent-color: var(--selected-bg);
 	}
 
 	.pick__name {

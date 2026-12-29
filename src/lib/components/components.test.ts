@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -8,6 +9,9 @@ import ActionMenu from './ActionMenu.svelte';
 import Badge, { ORDER_STATUS_TONES } from './Badge.svelte';
 import BreBBlock from './BreBBlock.svelte';
 import Button from './Button.svelte';
+import Chip from './Chip.svelte';
+import IconButton from './IconButton.svelte';
+import Switch from './Switch.svelte';
 import Choice from './Choice.svelte';
 import Field from './Field.svelte';
 import ListAction from './ListAction.svelte';
@@ -695,4 +699,37 @@ test('Pagination: its links keep the query, drop `pagina` for page 1 and set it 
 		'?texto=luz&desde=2026-10-01&orden=id&pagina=3',
 		'?texto=luz&desde=2026-10-01&orden=id&pagina=3'
 	]);
+});
+
+test('Switch reads «No» when off and «Sí» when on', () => {
+	const off = render(Switch, { props: { label: 'Cliente frecuente', checked: false } });
+	const on = render(Switch, { props: { label: 'Incluye transporte', checked: true } });
+	expect(off.body).toContain('role="switch"');
+	expect(off.body).toMatch(/switch__state[^>]*>No</);
+	expect(on.body).toMatch(/switch__state[^>]*>Sí</);
+	expect(on.body).toContain('checked');
+});
+
+test('a selected Chip shows a ✓ and an unselected one an empty ring', () => {
+	const style = readFileSync('src/lib/components/Chip.svelte', 'utf8').split('<style>')[1];
+	const ring = style.match(/\.chip::before \{[^}]*\}/)![0];
+	const selected = style.match(/\.chip:has\(input:checked\)::before \{[^}]*\}/)![0];
+	expect(ring).toContain("content: ''");
+	expect(selected).toContain("content: '✓'");
+	const chip = render(Chip, { props: { label: 'Activo', type: 'radio', checked: true } });
+	expect(chip.body).toContain('type="radio"');
+	expect(chip.body).toContain('checked');
+});
+
+test('a disabled Button, IconButton or Chip carries the disabled attribute', () => {
+	const children = text('<span>Guardar</span>');
+	expect(render(Button, { props: { disabled: true, children } }).body).toMatch(
+		/<button[^>]* disabled/
+	);
+	expect(
+		render(IconButton, { props: { icon: 'trash', label: 'Quitar', disabled: true } }).body
+	).toMatch(/<button[^>]* disabled/);
+	expect(render(Chip, { props: { label: 'No', type: 'radio', disabled: true } }).body).toMatch(
+		/<input[^>]* disabled/
+	);
 });
