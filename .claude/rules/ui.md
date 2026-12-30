@@ -27,5 +27,5 @@ paths:
 - No font size under 12px (`--text-label` is the floor).
 - No screen sets its own width: every screen fills the shared `Screen` column (`--content-max-w`), forms included. A narrower block inside a screen (a stat grid) is the exception.
 - Every paginated list uses `PAGE_SIZE` (50, in `src/lib/server/query.ts`) and the `Pagination` component, which builds its own links; no page defines its own page size, `pageHref` or pager spacing.
-- Two fonts only: Fraunces for titles, Public Sans for everything else, every number included (`--type-amount`, `--type-total`, `--type-net`, lining and tabular). No monospace, no third `font-family`; a form control takes `font: var(--type-input)`. The base size is 16px (`--text-base`).
+- Two custom fonts only: Fraunces for titles, Public Sans for everything else, every number included (`--type-amount`, `--type-total`, `--type-net`, lining and tabular). Code (help pages, the audit report, the Markdown editor) uses the system monospace, `--font-mono`, never a loaded font. No other `font-family`; a form control takes `font: var(--type-input)` or inherits it. The base size is 16px (`--text-base`).
 - The page color (`--surface-page`) is set on `html` as well as `body`, so it fills the viewport behind short and long pages.

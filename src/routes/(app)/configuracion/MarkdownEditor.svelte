@@ -83,6 +83,7 @@
 		padding: var(--space-6) var(--space-7);
 		margin: 0;
 		font: var(--type-input);
+		font-family: var(--font-mono);
 		line-height: 1.55;
 		color: var(--text-body);
 		resize: vertical;
@@ -121,7 +122,7 @@
 
 	.markdown-editor__syntax code {
 		padding: 1px 5px;
-		font-family: var(--font-sans);
+		font-family: var(--font-mono);
 		font-size: var(--text-label);
 		color: var(--text-body);
 		background: var(--surface-subtle);

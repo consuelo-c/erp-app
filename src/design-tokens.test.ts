@@ -151,8 +151,7 @@ test('the base text size is 16px', () => {
 });
 
 const FONT_SOURCES = [...sources('src'), 'src/app.css', 'src/app.html'];
-const OTHER_FAMILY =
-	/["']|monospace|ui-|system-ui|Georgia|Arial|Helvetica|Courier|Menlo|--font-mono/i;
+const OTHER_FAMILY = /["']|monospace|ui-|system-ui|Georgia|Arial|Helvetica|Courier|Menlo/i;
 
 function fontDeclarations(path: string) {
 	const text = readFileSync(path, 'utf8').replace(/@font-face\s*\{[^}]*\}/g, '');
@@ -163,16 +162,19 @@ function fontDeclarations(path: string) {
 	}));
 }
 
-test('only two font families exist: Fraunces and Public Sans', () => {
-	expect(tokens.has('font-mono')).toBe(false);
-	expect(css).not.toMatch(/monospace/i);
+test('only two custom fonts exist, Fraunces and Public Sans, plus the system monospace', () => {
+	const fontFaces = [...css.matchAll(/@font-face\s*\{[^}]*font-family:\s*([^;]+);/g)].map(
+		([, family]) => family.replace(/["']/g, '').trim()
+	);
+	expect(new Set(fontFaces)).toEqual(new Set(['Public Sans', 'Fraunces']));
+	expect(tokens.get('font-mono')).toBe('ui-monospace, monospace');
 	const strayFamilies = FONT_SOURCES.flatMap(fontDeclarations)
 		.filter(
-			({ family }) => OTHER_FAMILY.test(family) && !/^var\(--font-(sans|serif)\)$/.test(family)
+			({ family }) => OTHER_FAMILY.test(family) && !/^var\(--font-(sans|serif|mono)\)$/.test(family)
 		)
 		.map(({ path, declaration }) => `${path}: ${declaration}`);
 	const strayClasses = FONT_SOURCES.filter((path) =>
-		/--font-mono|(?<![-\w])font-(?:mono|sans)\b/.test(read(path))
+		/(?<![-\w])font-(?:mono|sans)\b/.test(read(path))
 	);
 	expect([...strayFamilies, ...strayClasses]).toEqual([]);
 });

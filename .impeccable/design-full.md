@@ -296,7 +296,7 @@ An order's status is a badge with its own muted pair and one symbol, so color is
 
 ## Typography
 
-**Fonts:** Fraunces 600 (the only weight loaded) for titles, Public Sans (variable, 100 to 900) for everything else, numbers included, both self-hosted as WOFF2 in `static/fonts/` with `font-display: swap`, and `Georgia, serif` and `system-ui, sans-serif` as fallbacks. No third family: code in help pages, the audit report and the Markdown editor is Public Sans too. Sentence case for titles, buttons and labels; printout titles in UPPERCASE, as the brand says.
+**Fonts:** Fraunces 600 (the only weight loaded) for titles, Public Sans (variable, 100 to 900) for everything else, numbers included, both self-hosted as WOFF2 in `static/fonts/` with `font-display: swap`, and `Georgia, serif` and `system-ui, sans-serif` as fallbacks. No third custom font: code in help pages, the audit report and the Markdown editor uses the system monospace (`--font-mono: ui-monospace, monospace`), which loads nothing. Sentence case for titles, buttons and labels; printout titles in UPPERCASE, as the brand says.
 
 ### Hierarchy
 

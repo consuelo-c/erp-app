@@ -117,6 +117,7 @@
 	--sidebar-pressed: rgb(255 255 255 / 8%);
 	--font-sans: 'Public Sans', system-ui, sans-serif;
 	--font-serif: 'Fraunces', georgia, serif;
+	--font-mono: ui-monospace, monospace;
 	--weight-regular: 400;
 	--weight-medium: 500;
 	--weight-semibold: 600;
@@ -605,7 +606,7 @@ a.card-link:focus-visible {
 
 .prose code {
 	padding: 1px 5px;
-	font-family: var(--font-sans);
+	font-family: var(--font-mono);
 	font-size: 0.9em;
 	background: var(--surface-subtle);
 	border-radius: var(--radius-sm);
