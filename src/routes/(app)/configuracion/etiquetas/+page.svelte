@@ -236,7 +236,7 @@
 	}
 
 	.labels__name--danger {
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.labels__form {

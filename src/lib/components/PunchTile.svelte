@@ -47,12 +47,12 @@
 		font-weight: var(--weight-bold);
 		color: var(--text-body);
 		background: var(--surface-highlight);
-		border-color: var(--brand-yellow);
+		border-color: var(--border-strong);
 	}
 
 	.punch--done :global(.icon) {
 		margin-right: var(--space-3);
-		color: var(--success-fg);
+		color: var(--message-success-fg);
 		stroke-width: 2.5;
 	}
 

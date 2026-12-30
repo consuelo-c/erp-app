@@ -280,7 +280,7 @@
 	}
 
 	.load-failed {
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.none {
@@ -313,7 +313,7 @@
 		font-weight: var(--weight-bold);
 		color: var(--text-secondary);
 		text-align: left;
-		background: var(--surface-page);
+		background: var(--surface-subtle);
 		border-bottom: var(--border-w-strong) solid var(--border-strong);
 	}
 
@@ -357,11 +357,11 @@
 	}
 
 	.flag--pending {
-		color: var(--warning-fg);
+		color: var(--message-warning-fg);
 	}
 
 	.flag--rejected {
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.notes {
@@ -381,7 +381,7 @@
 
 	@keyframes flash {
 		from {
-			background: var(--warning-bg);
+			background: var(--message-warning-bg);
 		}
 	}
 

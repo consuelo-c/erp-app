@@ -98,7 +98,7 @@
 	}
 
 	.markdown-editor__text[aria-invalid='true'] {
-		border-color: var(--error-fg);
+		border-color: var(--message-error-fg);
 	}
 
 	.markdown-editor__foot {
@@ -139,7 +139,7 @@
 	}
 
 	.markdown-editor__counter--over {
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.markdown-editor__action {

@@ -223,7 +223,7 @@
 						<li class="holidays__row holidays__row--closed">
 							{#if data.canOverrideFreeze}
 								<button
-									class="holidays__toggle"
+									class="holidays__toggle button-face"
 									type="button"
 									aria-expanded={holiday.date === expanded}
 									onclick={() => (expanded = holiday.date === expanded ? null : holiday.date)}
@@ -538,14 +538,11 @@
 		flex: 1;
 		gap: var(--space-6);
 		align-items: center;
-		min-height: 48px;
-		padding: 0;
+		min-height: var(--tap-min);
+		padding: var(--space-3) var(--space-6);
+		margin-bottom: 3px;
 		font: inherit;
-		color: inherit;
 		text-align: left;
-		cursor: pointer;
-		background: none;
-		border: 0;
 	}
 
 	.holidays__day {

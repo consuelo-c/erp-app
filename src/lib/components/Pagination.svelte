@@ -83,7 +83,7 @@
 	a.pagination__item:hover,
 	a.pagination__step:hover {
 		background: var(--control-hover-bg);
-		border-color: var(--brand-ink);
+		border-color: var(--text-body);
 	}
 
 	a.pagination__item:active,
@@ -106,9 +106,11 @@
 	}
 
 	.pagination__step--disabled {
-		color: var(--text-disabled);
-		background: var(--neutral-50);
-		border-color: var(--border-default);
+		color: var(--disabled-fg);
+		text-decoration: line-through;
+		background: var(--disabled-bg);
+		border-color: var(--disabled-border);
+		border-style: dashed;
 	}
 
 	.pagination__gap {

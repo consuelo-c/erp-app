@@ -134,10 +134,10 @@
 		margin: 0;
 		overflow: visible;
 		font: var(--weight-regular) var(--text-md) / 1.45 var(--font-sans);
-		color: var(--text-body);
+		color: var(--message-info-fg);
 		text-align: left;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-strong);
+		background: var(--message-info-bg);
+		border: var(--border-w) solid var(--message-info-fg);
 		border-radius: var(--radius-card);
 		box-shadow: var(--shadow-dialog);
 	}

@@ -49,6 +49,7 @@
 	}
 
 	.week-picker__arrow {
+		box-sizing: border-box;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -60,6 +61,9 @@
 	}
 
 	.week-picker__arrow[aria-disabled='true'] {
-		color: var(--text-disabled);
+		color: var(--disabled-fg);
+		text-decoration: line-through;
+		background: var(--disabled-bg);
+		border: var(--border-w-hair) dashed var(--disabled-border);
 	}
 </style>

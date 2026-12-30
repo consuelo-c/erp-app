@@ -219,12 +219,15 @@
 	}
 
 	.action-menu__row--danger {
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.action-menu__row:disabled {
-		color: var(--text-disabled);
-		cursor: default;
+		color: var(--disabled-fg);
+		text-decoration: line-through;
+		cursor: not-allowed;
+		background: var(--disabled-bg);
+		border: var(--border-w-hair) dashed var(--disabled-border);
 	}
 
 	.action-menu__text {

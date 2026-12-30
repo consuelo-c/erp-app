@@ -22,15 +22,20 @@
 		font-size: var(--text-base);
 	}
 
+	.money-line :global(b) {
+		font: var(--type-amount);
+		font-variant-numeric: lining-nums tabular-nums;
+	}
+
 	.money-line--collect {
-		color: var(--success-fg);
+		color: var(--message-success-fg);
 	}
 
 	.money-line--return {
-		color: var(--violet-fg);
+		color: var(--message-warning-fg);
 	}
 
 	.money-line--receivable {
-		color: var(--info-fg);
+		color: var(--message-info-fg);
 	}
 </style>

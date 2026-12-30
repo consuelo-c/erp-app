@@ -225,8 +225,8 @@
 		height: 1056px;
 		padding: 52px 64px;
 		font: var(--weight-regular) var(--print-base) / 1.3 var(--font-sans);
-		color: var(--text-body);
-		background: var(--neutral-0);
+		color: var(--print-ink);
+		background: var(--print-paper);
 		box-shadow: var(--shadow-paper);
 	}
 
@@ -244,7 +244,7 @@
 
 	.print-small {
 		font-size: var(--print-sm);
-		color: var(--text-secondary);
+		color: var(--print-ink);
 	}
 
 	.print-page {
@@ -259,7 +259,7 @@
 
 	.print-title {
 		margin: 12px 0;
-		font: var(--weight-bold) var(--print-title) var(--font-sans);
+		font: 600 var(--print-title) var(--font-serif);
 		text-align: center;
 		letter-spacing: 0.02em;
 	}
@@ -272,7 +272,7 @@
 	}
 
 	.print-field > :first-child {
-		color: var(--text-secondary);
+		color: var(--print-ink);
 	}
 
 	.print-client {
@@ -289,8 +289,9 @@
 
 	.print-block__title {
 		padding-bottom: 3px;
+		font-family: var(--font-serif);
 		font-size: var(--print-lg);
-		font-weight: var(--weight-bold);
+		font-weight: 600;
 	}
 
 	.print-table {
@@ -305,15 +306,15 @@
 		padding: 1px 5px;
 		font-size: var(--print-xs);
 		font-weight: var(--weight-bold);
-		color: var(--text-secondary);
+		color: var(--print-ink);
 		text-align: left;
-		border-bottom: var(--border-w) solid var(--border-strong);
+		border-bottom: var(--border-w) solid var(--print-ink);
 	}
 
 	.print-table td {
 		padding: 1px 5px;
 		vertical-align: top;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
+		border-bottom: var(--border-w-hair) solid var(--print-ink);
 	}
 
 	.print-table .num {
@@ -344,7 +345,7 @@
 	.print-totals--grand {
 		padding-top: 10px;
 		margin-top: 28px;
-		border-top: 4px double var(--border-strong);
+		border-top: 4px double var(--print-ink);
 	}
 
 	.print-row {
@@ -354,7 +355,7 @@
 	}
 
 	.print-row > :first-child {
-		color: var(--text-secondary);
+		color: var(--print-ink);
 	}
 
 	.print-row--strong {
@@ -400,7 +401,7 @@
 		flex: none;
 		width: 300px;
 		padding-top: var(--space-2);
-		border-top: var(--border-w-hair) solid var(--border-strong);
+		border-top: var(--border-w-hair) solid var(--print-ink);
 	}
 
 	.signature--payment {

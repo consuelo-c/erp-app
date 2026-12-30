@@ -93,8 +93,8 @@
 		z-index: 200;
 		padding: var(--space-4) var(--space-6);
 		font: var(--weight-semibold) var(--text-md) / 1.2 var(--font-sans);
-		color: var(--brand-ink);
-		background: var(--brand-yellow);
+		color: var(--text-on-accent);
+		background: var(--action-primary-bg);
 		border-radius: var(--radius-md);
 		transform: translateY(-100%);
 	}

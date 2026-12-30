@@ -150,7 +150,7 @@ test('a late trip has an Atrasado badge and its time line has no prefix', async 
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date('2026-08-15T17:00:00Z'));
 	const body = await tripCard({}, '2026-08-15');
-	expect(body).toMatch(/badge--error[^>]*><!---->Atrasado|badge--error[^>]*>Atrasado/);
+	expect(body).toMatch(/badge--error[^>]*>.*?Atrasado/);
 	expect(body).not.toContain('Atrasado ·');
 });
 

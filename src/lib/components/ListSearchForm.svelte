@@ -184,7 +184,7 @@
 
 	.search-form__title {
 		font: var(--type-form-label);
-		color: var(--brand-ink);
+		color: var(--text-body);
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
 	}
@@ -274,7 +274,7 @@
 
 	.search-form > .search-form__actions > .search-form__submit--changed {
 		color: var(--action-primary-fg);
-		outline: var(--border-w-strong) solid var(--success-fg);
+		outline: var(--border-w-strong) solid var(--message-success-fg);
 		background: var(--action-primary-bg);
 		border-color: var(--action-primary-bg);
 	}

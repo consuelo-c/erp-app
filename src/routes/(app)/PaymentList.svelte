@@ -47,7 +47,7 @@
 				<div class="payment__head">
 					{#if readsCashBook}
 						<a
-							class="payment__link"
+							class="payment__link link"
 							href="{resolve('/(app)/caja/[id]', { id: String(payment.id) })}{volverSearch(
 								page.url
 							)}"

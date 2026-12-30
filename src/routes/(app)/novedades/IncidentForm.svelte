@@ -341,7 +341,7 @@
 	<p class="meta sheet__lead">Solo los productos de este pedido.</p>
 	<div class="results">
 		{#each reportableLines as line (line.product_id)}
-			<button class="result" type="button" onclick={() => add(line)}>
+			<button class="result button-face" type="button" onclick={() => add(line)}>
 				<span class="result__text">
 					<span>{line.name}</span>
 					<span class="meta">{line.qty} en el pedido</span>
@@ -451,7 +451,7 @@
 		margin-top: var(--space-3);
 		font-size: var(--text-label);
 		font-weight: var(--weight-semibold);
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 
 	.stepper {
@@ -493,7 +493,7 @@
 	}
 
 	.stepper__qty[aria-invalid='true'] {
-		border-color: var(--error-fg);
+		border-color: var(--message-error-fg);
 	}
 
 	.sheet__lead {
@@ -502,8 +502,8 @@
 
 	.results {
 		max-height: 60vh;
+		padding: 0 0 var(--space-3);
 		overflow: auto;
-		border-top: var(--border-w-hair) solid var(--border-default);
 	}
 
 	.result {
@@ -513,14 +513,16 @@
 		align-items: center;
 		width: 100%;
 		min-height: 56px;
-		padding: var(--space-4) 0;
+		padding: var(--space-4) var(--space-7);
+		margin-bottom: var(--space-6);
 		font: inherit;
-		color: inherit;
 		text-align: left;
-		cursor: pointer;
-		background: var(--surface-card);
-		border: 0;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
+	}
+
+	.result.button-face:focus-visible,
+	.result.button-face:hover:not(:disabled),
+	.result.button-face:active:not(:disabled) {
+		background: var(--surface-highlight);
 	}
 
 	.result__text {

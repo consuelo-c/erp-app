@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -8,6 +9,9 @@ import ActionMenu from './ActionMenu.svelte';
 import Badge, { ORDER_STATUS_TONES } from './Badge.svelte';
 import BreBBlock from './BreBBlock.svelte';
 import Button from './Button.svelte';
+import Chip from './Chip.svelte';
+import IconButton from './IconButton.svelte';
+import Switch from './Switch.svelte';
 import Choice from './Choice.svelte';
 import Field from './Field.svelte';
 import ListAction from './ListAction.svelte';
@@ -567,8 +571,43 @@ test('Badge renders its tone class, Confirmado included', () => {
 	}).body;
 	expect(confirmed).toContain('badge badge--confirmed');
 	expect(confirmed).toContain('Confirmado');
-	const draft = render(Badge, { props: { tone: 'draft', children: text('Borrador') } }).body;
-	expect(draft).toContain('badge--draft');
+});
+
+test('Badge shows one symbol per order status and per generic tone, hidden from screen readers', () => {
+	const symbols = {
+		CONFIRMED: '●',
+		PICKED: '▣',
+		OUT_FOR_DELIVERY: '➜',
+		DELIVERED: '✓',
+		OUT_FOR_PICKUP: '↩',
+		COMPLETED: '◆',
+		CANCELLED: '×'
+	} as const;
+	for (const [status, symbol] of Object.entries(symbols)) {
+		const tone = ORDER_STATUS_TONES[status as keyof typeof symbols];
+		const { body } = render(Badge, { props: { tone, children: text('Estado') } });
+		expect(body).toMatch(
+			new RegExp(`<span class="badge__symbol[^"]*" aria-hidden="true">${symbol}</span>`)
+		);
+	}
+	const generic = { success: '✓', warning: '!', info: 'i', error: '×' } as const;
+	for (const [tone, symbol] of Object.entries(generic)) {
+		const { body } = render(Badge, {
+			props: { tone: tone as keyof typeof generic, children: text('Estado') }
+		});
+		expect(body).toContain(`aria-hidden="true">${symbol}</span>`);
+	}
+	expect(render(Badge, { props: { children: text('Sin tono') } }).body).not.toContain(
+		'badge__symbol'
+	);
+});
+
+test('Badge has no draft tone', () => {
+	const draft = render(Badge, {
+		// @ts-expect-error `draft` is no longer a tone
+		props: { tone: 'draft', children: text('Borrador') }
+	}).body;
+	expect(draft).not.toContain('badge__symbol');
 });
 
 test('Sidebar renders the groups, marks the current page and keeps its group open and locked', () => {
@@ -660,4 +699,37 @@ test('Pagination: its links keep the query, drop `pagina` for page 1 and set it 
 		'?texto=luz&desde=2026-10-01&orden=id&pagina=3',
 		'?texto=luz&desde=2026-10-01&orden=id&pagina=3'
 	]);
+});
+
+test('Switch reads «No» when off and «Sí» when on', () => {
+	const off = render(Switch, { props: { label: 'Cliente frecuente', checked: false } });
+	const on = render(Switch, { props: { label: 'Incluye transporte', checked: true } });
+	expect(off.body).toContain('role="switch"');
+	expect(off.body).toMatch(/switch__state[^>]*>No</);
+	expect(on.body).toMatch(/switch__state[^>]*>Sí</);
+	expect(on.body).toContain('checked');
+});
+
+test('a selected Chip shows a ✓ and an unselected one an empty ring', () => {
+	const style = readFileSync('src/lib/components/Chip.svelte', 'utf8').split('<style>')[1];
+	const ring = style.match(/\.chip::before \{[^}]*\}/)![0];
+	const selected = style.match(/\.chip:has\(input:checked\)::before \{[^}]*\}/)![0];
+	expect(ring).toContain("content: ''");
+	expect(selected).toContain("content: '✓'");
+	const chip = render(Chip, { props: { label: 'Activo', type: 'radio', checked: true } });
+	expect(chip.body).toContain('type="radio"');
+	expect(chip.body).toContain('checked');
+});
+
+test('a disabled Button, IconButton or Chip carries the disabled attribute', () => {
+	const children = text('<span>Guardar</span>');
+	expect(render(Button, { props: { disabled: true, children } }).body).toMatch(
+		/<button[^>]* disabled/
+	);
+	expect(
+		render(IconButton, { props: { icon: 'trash', label: 'Quitar', disabled: true } }).body
+	).toMatch(/<button[^>]* disabled/);
+	expect(render(Chip, { props: { label: 'No', type: 'radio', disabled: true } }).body).toMatch(
+		/<input[^>]* disabled/
+	);
 });

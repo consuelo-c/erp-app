@@ -228,7 +228,7 @@ test('each pedido row shows Total, Pagado and Saldo, the origin first and locked
 	expect(body).toContain('Pagado</span>$400.000');
 	expect(body).toMatch(/Saldo<\/span><b>\$600\.000<\/b>/);
 	expect(body).toMatch(/Pagado<\/span>\$300\.000/);
-	expect(body).toMatch(/badge--success[^>]*>Pagado</);
+	expect(body).toMatch(/badge--success[^>]*>(?:<[^>]*>[^<]*<\/span>)? Pagado</);
 	expect(body).toContain('Fecha del servicio 26 dic 2026 (el último evento)');
 	expect(body).toContain('En contabilidad desde el');
 	expect(body).toMatch(/<input type="hidden" name="orders" value="/);

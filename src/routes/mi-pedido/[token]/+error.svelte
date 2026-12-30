@@ -11,8 +11,9 @@
 <style>
 	.unavailable {
 		margin: 48px 0 0;
+		font-family: var(--font-serif);
 		font-size: var(--text-2xl);
-		font-weight: var(--weight-bold);
+		font-weight: 600;
 		text-align: center;
 		text-wrap: balance;
 	}

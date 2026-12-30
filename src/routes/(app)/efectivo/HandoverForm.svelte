@@ -220,7 +220,7 @@
 
 <style>
 	.negative {
-		color: var(--warning-fg);
+		color: var(--message-warning-fg);
 	}
 
 	.giver {

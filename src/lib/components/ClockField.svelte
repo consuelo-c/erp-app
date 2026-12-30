@@ -140,6 +140,6 @@
 		margin: var(--space-3) 0 0;
 		font-size: var(--text-label);
 		font-weight: var(--weight-semibold);
-		color: var(--error-fg);
+		color: var(--message-error-fg);
 	}
 </style>

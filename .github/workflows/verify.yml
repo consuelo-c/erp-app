@@ -20,6 +20,7 @@ jobs:
           key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         run: npm ci
+      - run: npx svelte-kit sync
       - run: npm run verify
       - run: npm run build
       - run: npx cf deploy --prebuilt --dry-run

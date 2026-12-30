@@ -120,7 +120,7 @@
 		width: 80%;
 		padding-top: var(--space-2);
 		font-size: var(--print-sm);
-		color: var(--text-secondary);
-		border-top: var(--border-w-hair) solid var(--border-strong);
+		color: var(--print-ink);
+		border-top: var(--border-w-hair) solid var(--print-ink);
 	}
 </style>

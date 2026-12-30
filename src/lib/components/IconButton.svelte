@@ -36,22 +36,28 @@
 		min-width: 44px;
 		min-height: 44px;
 		padding: 0;
-		margin: -12px;
-		color: inherit;
+		margin: 0 0 3px;
+		color: var(--text-body);
 		cursor: pointer;
-		background: none;
-		border: 0;
-		border-radius: var(--radius-input);
+		background: var(--surface-card);
+		border: var(--border-w-strong) solid var(--border-strong);
+		border-radius: var(--radius-sm);
+		box-shadow: var(--button-ledge);
 	}
 
-	.icon-btn:disabled {
-		color: var(--text-disabled);
-		cursor: default;
+	.icon-btn:disabled,
+	.icon-btn[aria-disabled='true'] {
+		color: var(--disabled-fg);
+		cursor: not-allowed;
+		background: var(--disabled-bg);
+		border-color: var(--disabled-border);
+		border-style: dashed;
+		box-shadow: none;
 	}
 
 	.icon-btn:focus-visible {
 		outline: none;
-		box-shadow: var(--focus-ring);
+		box-shadow: var(--button-ledge), var(--focus-ring);
 	}
 
 	.icon-btn:hover:not(:disabled) {
@@ -60,11 +66,12 @@
 
 	.icon-btn:active:not(:disabled) {
 		background: var(--control-pressed-bg);
+		box-shadow: none;
+		transform: translateY(3px);
 	}
 
 	.icon-btn--lg {
 		min-width: var(--tap-min);
 		min-height: var(--tap-min);
-		margin: -11px;
 	}
 </style>

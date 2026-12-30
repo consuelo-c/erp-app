@@ -179,7 +179,7 @@
 							</td>
 							<td>{receivable.clientName}</td>
 							<td class="nowrap">{formatLongDay(receivable.serviceDate)}</td>
-							<td class="num nowrap"><b>{formatPesos(receivable.total)}</b></td>
+							<td class="num nowrap"><b class="figure">{formatPesos(receivable.total)}</b></td>
 							<td class="num nowrap">{@render balance(receivable, false)}</td>
 							<td>{@render status(receivable)}</td>
 						</tr>
@@ -239,6 +239,7 @@
 		line-height: 1.5;
 		color: var(--text-secondary);
 		text-align: left;
+		background: var(--surface-subtle);
 		border-bottom: var(--border-w-strong) solid var(--border-strong);
 	}
 
@@ -254,7 +255,7 @@
 	}
 
 	.credit {
-		color: var(--success-fg);
+		color: var(--message-success-fg);
 	}
 
 	.nowrap {

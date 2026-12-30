@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-12-28T03:10:08.985973+00:00",
+	"generatedAt": "2026-12-29T04:21:39.585732+00:00",
 	"title": "Design System: Banquetes Consuelo C ERP",
 	"extensions": {
 		"colorMeta": {
@@ -9,464 +9,434 @@
 				"displayName": "Consuelo Yellow",
 				"canonical": "#FFD313",
 				"tonalRamp": [
-					"#3D350F",
-					"#856C00",
-					"#BD9A00",
-					"#F5C700",
-					"#FFD933",
-					"#FFE470",
-					"#FFF0AD",
-					"#FAF7EB"
+					"#3B3311",
+					"#716016",
+					"#AE9113",
+					"#F3C708",
+					"#F9D63D",
+					"#F1DC7F",
+					"#F2E7B9",
+					"#F9F7EB"
 				]
 			},
 			"brand-yellow-hover": {
 				"role": "primary",
 				"displayName": "Hover Yellow",
-				"canonical": "#F2C500",
+				"canonical": "#F0C000",
 				"tonalRamp": [
-					"#3D350F",
-					"#856C00",
-					"#BD9A00",
-					"#F5C700",
-					"#FFD933",
-					"#FFE470",
-					"#FFF0AD",
-					"#FAF7EB"
+					"#3B3311",
+					"#715F16",
+					"#AE8F13",
+					"#F3C408",
+					"#F9D33D",
+					"#F1DA7F",
+					"#F2E6B9",
+					"#F9F6EB"
 				]
 			},
 			"brand-yellow-pressed": {
 				"role": "primary",
 				"displayName": "Pressed Yellow",
-				"canonical": "#E0B600",
+				"canonical": "#DDAE00",
 				"tonalRamp": [
-					"#3B3311",
-					"#8A7000",
-					"#C7A200",
-					"#FFD005",
-					"#FFDC42",
-					"#FFE780",
-					"#FFF2B8",
-					"#F9F7EB"
+					"#3B3211",
+					"#715E16",
+					"#AE8D13",
+					"#F3C108",
+					"#F9D13D",
+					"#F1D97F",
+					"#F2E5B9",
+					"#F9F6EB"
 				]
 			},
 			"brand-yellow-tint": {
 				"role": "primary",
-				"displayName": "Highlight Tint",
-				"canonical": "#FFFBEB",
+				"displayName": "Yellow Tint",
+				"canonical": "#FFF6D1",
 				"tonalRamp": [
-					"#3D340F",
-					"#856A00",
-					"#BD9700",
-					"#F5C400",
-					"#FFD633",
-					"#FFE270",
-					"#FFEFAD",
-					"#FAF7EB"
+					"#3B3311",
+					"#715F16",
+					"#AE9013",
+					"#F3C508",
+					"#F9D43D",
+					"#F1DB7F",
+					"#F2E6B9",
+					"#F9F7EB"
 				]
 			},
-			"brand-ink": {
+			"ink": {
 				"role": "neutral",
 				"displayName": "Ink",
-				"canonical": "#333333",
+				"canonical": "#4A4038",
 				"tonalRamp": [
-					"#262626",
-					"#424242",
-					"#5E5E5E",
-					"#7A7A7A",
-					"#999999",
-					"#B8B8B8",
-					"#D6D6D6",
-					"#F2F2F2"
+					"#292623",
+					"#4A433D",
+					"#6B5F56",
+					"#8E7C6D",
+					"#A8998E",
+					"#C0B7B0",
+					"#D9D5D1",
+					"#F3F2F1"
 				]
 			},
-			"neutral-0": {
+			"ink-soft": {
 				"role": "neutral",
+				"displayName": "Ink Soft",
+				"canonical": "#655A50",
+				"tonalRamp": [
+					"#292624",
+					"#49433E",
+					"#6A6057",
+					"#8B7D70",
+					"#A69A90",
+					"#BFB8B1",
+					"#D8D5D2",
+					"#F3F2F1"
+				]
+			},
+			"ink-deep": {
+				"role": "dark",
+				"displayName": "Ink Deep",
+				"canonical": "#2E2620",
+				"tonalRamp": [
+					"#2A2622",
+					"#4C423B",
+					"#6F5F53",
+					"#937B69",
+					"#AC988A",
+					"#C2B6AE",
+					"#DAD4D0",
+					"#F4F2F1"
+				]
+			},
+			"white": {
+				"role": "surface",
 				"displayName": "White",
 				"canonical": "#FFFFFF",
 				"tonalRamp": [
 					"#262626",
-					"#424242",
-					"#5E5E5E",
-					"#7A7A7A",
-					"#999999",
+					"#434343",
+					"#616161",
+					"#7E7E7E",
+					"#9B9B9B",
 					"#B8B8B8",
-					"#D6D6D6",
+					"#D5D5D5",
 					"#F2F2F2"
 				]
 			},
-			"neutral-50": {
-				"role": "neutral",
-				"displayName": "Subtle Surface",
-				"canonical": "#F7F7F7",
+			"ivory": {
+				"role": "surface",
+				"displayName": "Ivory",
+				"canonical": "#FCFCFA",
 				"tonalRamp": [
-					"#262626",
-					"#424242",
-					"#5E5E5E",
-					"#7A7A7A",
-					"#999999",
-					"#B8B8B8",
-					"#D6D6D6",
-					"#F2F2F2"
+					"#2D2920",
+					"#514935",
+					"#786B49",
+					"#A18D5A",
+					"#B7A77E",
+					"#C9BFA7",
+					"#DED9CC",
+					"#F4F3F0"
+				]
+			},
+			"sand": {
+				"role": "surface",
+				"displayName": "Sand",
+				"canonical": "#ECE8E0",
+				"tonalRamp": [
+					"#2B2821",
+					"#4E4738",
+					"#73674E",
+					"#9A8761",
+					"#B1A284",
+					"#C6BDAA",
+					"#DCD7CE",
+					"#F4F3F1"
+				]
+			},
+			"line": {
+				"role": "neutral",
+				"displayName": "Line",
+				"canonical": "#7E7366",
+				"tonalRamp": [
+					"#282624",
+					"#48443F",
+					"#696158",
+					"#8A7F71",
+					"#A59C91",
+					"#BEB8B2",
+					"#D8D5D2",
+					"#F3F2F2"
+				]
+			},
+			"line-soft": {
+				"role": "neutral",
+				"displayName": "Line Soft",
+				"canonical": "#DAD4CA",
+				"tonalRamp": [
+					"#2A2723",
+					"#4C453B",
+					"#6E6453",
+					"#938369",
+					"#AB9F8A",
+					"#C2BBAE",
+					"#DAD6D0",
+					"#F3F3F1"
+				]
+			},
+			"placeholder": {
+				"role": "neutral",
+				"displayName": "Placeholder",
+				"canonical": "#6E655B",
+				"tonalRamp": [
+					"#282624",
+					"#48443F",
+					"#686159",
+					"#897E73",
+					"#A49B92",
+					"#BDB8B3",
+					"#D8D5D2",
+					"#F3F2F2"
+				]
+			},
+			"bronze": {
+				"role": "interactive",
+				"displayName": "Bronze",
+				"canonical": "#7A5800",
+				"tonalRamp": [
+					"#3B3011",
+					"#715816",
+					"#AE8313",
+					"#F3B208",
+					"#F9C43D",
+					"#F1D17F",
+					"#F2E2B9",
+					"#F9F5EB"
 				]
 			},
 			"control-hover-bg": {
-				"role": "interactive",
+				"role": "status",
 				"displayName": "Control Hover",
-				"canonical": "#EFEFEF",
+				"canonical": "#ECE8E0",
 				"tonalRamp": [
-					"#262626",
-					"#454545",
-					"#636363",
-					"#828282",
-					"#A1A1A1",
-					"#BFBFBF",
-					"#DBDBDB",
-					"#F2F2F2"
-				]
-			},
-			"neutral-200": {
-				"role": "neutral",
-				"displayName": "Hairline",
-				"canonical": "#E5E5E5",
-				"tonalRamp": [
-					"#262626",
-					"#424242",
-					"#5E5E5E",
-					"#7A7A7A",
-					"#999999",
-					"#B8B8B8",
-					"#D6D6D6",
-					"#F2F2F2"
-				]
-			},
-			"neutral-300": {
-				"role": "neutral",
-				"displayName": "Night Text",
-				"canonical": "#D4D4D4",
-				"tonalRamp": [
-					"#262626",
-					"#424242",
-					"#5E5E5E",
-					"#7A7A7A",
-					"#999999",
-					"#B8B8B8",
-					"#D6D6D6",
-					"#F2F2F2"
-				]
-			},
-			"neutral-400": {
-				"role": "neutral",
-				"displayName": "Disabled Gray",
-				"canonical": "#A3A3A3",
-				"tonalRamp": [
-					"#262626",
-					"#424242",
-					"#5E5E5E",
-					"#7A7A7A",
-					"#999999",
-					"#B8B8B8",
-					"#D6D6D6",
-					"#F2F2F2"
-				]
-			},
-			"neutral-500": {
-				"role": "interactive",
-				"displayName": "Control Gray",
-				"canonical": "#8A8A8A",
-				"tonalRamp": [
-					"#262626",
-					"#454545",
-					"#636363",
-					"#828282",
-					"#A1A1A1",
-					"#BFBFBF",
-					"#DBDBDB",
-					"#F2F2F2"
-				]
-			},
-			"neutral-600": {
-				"role": "neutral",
-				"displayName": "Secondary Gray",
-				"canonical": "#6B6B6B",
-				"tonalRamp": [
-					"#262626",
-					"#424242",
-					"#5E5E5E",
-					"#7A7A7A",
-					"#999999",
-					"#B8B8B8",
-					"#D6D6D6",
-					"#F2F2F2"
-				]
-			},
-			"neutral-900": {
-				"role": "neutral",
-				"displayName": "Night",
-				"canonical": "#1E1E1E",
-				"tonalRamp": [
-					"#262626",
-					"#424242",
-					"#5E5E5E",
-					"#7A7A7A",
-					"#999999",
-					"#B8B8B8",
-					"#D6D6D6",
-					"#F2F2F2"
+					"#2B2821",
+					"#4E4738",
+					"#73674E",
+					"#9A8761",
+					"#B1A284",
+					"#C6BDAA",
+					"#DCD7CE",
+					"#F4F3F1"
 				]
 			},
 			"success-fg": {
 				"role": "semantic",
-				"displayName": "Success",
-				"canonical": "#1B7F4B",
+				"displayName": "Success Text",
+				"canonical": "#2C6A34",
 				"tonalRamp": [
-					"#173526",
-					"#176D41",
-					"#219C5C",
-					"#2BCA77",
-					"#57DB96",
-					"#89E6B6",
-					"#BCF1D5",
-					"#EDF7F2"
+					"#1E2F20",
+					"#305635",
+					"#408149",
+					"#4DAE5A",
+					"#74C27E",
+					"#A0D0A6",
+					"#C9E1CC",
+					"#EFF5F0"
 				]
 			},
 			"success-bg": {
 				"role": "semantic",
 				"displayName": "Success Fill",
-				"canonical": "#DCFCE7",
+				"canonical": "#E6F2E3",
 				"tonalRamp": [
-					"#133A20",
-					"#0A7A31",
-					"#0FAE46",
-					"#13E15A",
-					"#43EF7E",
-					"#7BF4A5",
-					"#B4F9CB",
-					"#ECF9F0"
+					"#222E1F",
+					"#395433",
+					"#4F7D44",
+					"#64A953",
+					"#86BD79",
+					"#ABCDA3",
+					"#CFE0CB",
+					"#F1F5F0"
 				]
 			},
 			"warning-fg": {
 				"role": "semantic",
-				"displayName": "Warning",
-				"canonical": "#B45309",
+				"displayName": "Warning Text",
+				"canonical": "#7A4B00",
 				"tonalRamp": [
-					"#3B2311",
-					"#7E3A06",
-					"#B45309",
-					"#E96C0C",
-					"#F58D3D",
-					"#F8AF77",
-					"#FBD1B1",
-					"#F9F1EB"
+					"#3B2B11",
+					"#714E16",
+					"#AE7213",
+					"#F39908",
+					"#F9B03D",
+					"#F1C57F",
+					"#F2DCB9",
+					"#F9F4EB"
 				]
 			},
 			"warning-bg": {
 				"role": "semantic",
 				"displayName": "Warning Fill",
-				"canonical": "#FEF3C7",
+				"canonical": "#FFF0C7",
 				"tonalRamp": [
-					"#3C3410",
-					"#826902",
-					"#B99503",
-					"#F1C104",
-					"#FBD437",
-					"#FCE173",
-					"#FEEEAF",
-					"#FAF7EB"
-				]
-			},
-			"warning-border": {
-				"role": "semantic",
-				"displayName": "Warning Border",
-				"canonical": "#FDE68A",
-				"tonalRamp": [
-					"#3C3410",
-					"#826902",
-					"#BA9503",
-					"#F1C104",
-					"#FCD436",
-					"#FDE173",
-					"#FEEEAF",
-					"#FAF7EB"
+					"#3B3011",
+					"#715916",
+					"#AE8513",
+					"#F3B408",
+					"#F9C63D",
+					"#F1D37F",
+					"#F2E2B9",
+					"#F9F6EB"
 				]
 			},
 			"error-fg": {
 				"role": "semantic",
-				"displayName": "Error",
-				"canonical": "#B3261E",
+				"displayName": "Error Text",
+				"canonical": "#A3281C",
 				"tonalRamp": [
-					"#371816",
-					"#721813",
-					"#A2221B",
-					"#D22D23",
-					"#E25850",
-					"#EB8A85",
-					"#F3BCB9",
-					"#F8EDED"
+					"#351A17",
+					"#642923",
+					"#983329",
+					"#D1392B",
+					"#DD6459",
+					"#E0978F",
+					"#E9C5C1",
+					"#F7EEED"
 				]
 			},
 			"error-bg": {
 				"role": "semantic",
 				"displayName": "Error Fill",
-				"canonical": "#FEE2E2",
+				"canonical": "#FCE9E4",
 				"tonalRamp": [
-					"#3C1111",
-					"#800404",
-					"#B60606",
-					"#ED0808",
-					"#F83A3A",
-					"#FA7575",
-					"#FCB0B0",
-					"#F9EBEB"
+					"#371C15",
+					"#682E1F",
+					"#9F3C22",
+					"#DC4720",
+					"#E66F50",
+					"#E69D8A",
+					"#ECC8BE",
+					"#F8EFED"
 				]
 			},
 			"info-fg": {
 				"role": "semantic",
-				"displayName": "Info",
-				"canonical": "#1D4ED8",
+				"displayName": "Info Text",
+				"canonical": "#1F5A85",
 				"tonalRamp": [
-					"#151E38",
-					"#102A75",
-					"#163CA6",
-					"#1D4ED8",
-					"#4B74E7",
-					"#819EEE",
-					"#B7C7F5",
-					"#ECEFF8"
+					"#192833",
+					"#274860",
+					"#306891",
+					"#3589C7",
+					"#61A4D5",
+					"#94BEDC",
+					"#C3D8E7",
+					"#EEF3F7"
 				]
 			},
 			"info-bg": {
 				"role": "semantic",
 				"displayName": "Info Fill",
-				"canonical": "#DBEAFE",
+				"canonical": "#E3EEF6",
 				"tonalRamp": [
-					"#11233C",
-					"#043981",
-					"#0552B8",
-					"#076AEE",
-					"#398BF9",
-					"#74AEFB",
-					"#B0D1FD",
-					"#EBF1F9"
+					"#1B2831",
+					"#2C475B",
+					"#396789",
+					"#4187BA",
+					"#6BA2CB",
+					"#9BBDD5",
+					"#C7D7E4",
+					"#EFF3F6"
+				]
+			},
+			"copper-fg": {
+				"role": "status",
+				"displayName": "Copper Text",
+				"canonical": "#8A3F12",
+				"tonalRamp": [
+					"#362216",
+					"#673B20",
+					"#9C5225",
+					"#D86723",
+					"#E38953",
+					"#E4AD8C",
+					"#EBD0BF",
+					"#F8F1ED"
+				]
+			},
+			"copper-bg": {
+				"role": "status",
+				"displayName": "Copper Fill",
+				"canonical": "#F8E8DC",
+				"tonalRamp": [
+					"#342418",
+					"#623F25",
+					"#94592D",
+					"#CC722F",
+					"#D9925C",
+					"#DEB392",
+					"#E8D2C2",
+					"#F7F2EE"
 				]
 			},
 			"teal-fg": {
 				"role": "status",
-				"displayName": "Delivered Teal",
-				"canonical": "#0F766E",
+				"displayName": "Teal Text",
+				"canonical": "#1D5E5A",
 				"tonalRamp": [
-					"#143835",
-					"#0F766E",
-					"#15A79C",
-					"#1CD9CA",
-					"#4AE8DC",
-					"#80EFE6",
-					"#B7F6F1",
-					"#ECF8F7"
+					"#1B3130",
+					"#2B5C59",
+					"#378A85",
+					"#40BCB4",
+					"#69CCC6",
+					"#9AD6D3",
+					"#C6E4E2",
+					"#EFF6F5"
 				]
 			},
 			"teal-bg": {
 				"role": "status",
-				"displayName": "Delivered Fill",
-				"canonical": "#CCFBF1",
+				"displayName": "Teal Fill",
+				"canonical": "#DFF0EC",
 				"tonalRamp": [
-					"#133A32",
-					"#0A7B63",
-					"#0EAF8D",
-					"#12E3B6",
-					"#42F0CB",
-					"#7BF5DB",
-					"#B3F9EA",
-					"#ECF9F6"
+					"#1F2E2A",
+					"#33544C",
+					"#447D6F",
+					"#53A894",
+					"#79BDAD",
+					"#A3CDC3",
+					"#CBDFDB",
+					"#F0F5F4"
 				]
 			},
-			"violet-fg": {
+			"plum-fg": {
 				"role": "status",
-				"displayName": "Pickup Violet",
-				"canonical": "#6D28D9",
+				"displayName": "Plum Text",
+				"canonical": "#5E3A6E",
 				"tonalRamp": [
-					"#231636",
-					"#381471",
-					"#501CA0",
-					"#6825D0",
-					"#8952E0",
-					"#AD86EA",
-					"#D0BAF3",
-					"#F1EDF8"
+					"#29202D",
+					"#493552",
+					"#6A4879",
+					"#8C59A2",
+					"#A67EB8",
+					"#BFA6CA",
+					"#D8CCDE",
+					"#F3F0F4"
 				]
 			},
-			"violet-bg": {
+			"plum-bg": {
 				"role": "status",
-				"displayName": "Pickup Fill",
-				"canonical": "#EDE9FE",
+				"displayName": "Plum Fill",
+				"canonical": "#EEE6F2",
 				"tonalRamp": [
-					"#19113B",
-					"#1D067F",
-					"#2908B4",
-					"#350BEA",
-					"#5F3CF6",
-					"#8F76F9",
-					"#BFB1FB",
-					"#EEEBF9"
-				]
-			},
-			"status-confirmed-dot": {
-				"role": "status",
-				"displayName": "Gold",
-				"canonical": "#B38F00",
-				"tonalRamp": [
-					"#3B3311",
-					"#8A6E00",
-					"#C79F00",
-					"#FFCD05",
-					"#FFD942",
-					"#FFE580",
-					"#FFF1B8",
-					"#F9F6EB"
-				]
-			},
-			"sand": {
-				"role": "interactive",
-				"displayName": "Sand",
-				"canonical": "#7A5A2E",
-				"tonalRamp": [
-					"#30281D",
-					"#644A26",
-					"#906B36",
-					"#BB8B4A",
-					"#CBA776",
-					"#DCC4A2",
-					"#EBDECB",
-					"#F5F3EF"
-				]
-			},
-			"sand-hover": {
-				"role": "interactive",
-				"displayName": "Sand Hover",
-				"canonical": "#5E4321",
-				"tonalRamp": [
-					"#30271C",
-					"#664924",
-					"#936934",
-					"#BE8946",
-					"#CEA673",
-					"#DEC3A1",
-					"#ECDDCA",
-					"#F6F3EF"
-				]
-			},
-			"sand-tint": {
-				"role": "interactive",
-				"displayName": "Sand Tint",
-				"canonical": "#F4ECDF",
-				"tonalRamp": [
-					"#31291C",
-					"#664D23",
-					"#946F33",
-					"#BF9145",
-					"#CFAC73",
-					"#DEC7A0",
-					"#EDDFCA",
-					"#F6F3EF"
+					"#28202D",
+					"#483552",
+					"#694879",
+					"#8A59A3",
+					"#A57DB8",
+					"#BEA6CA",
+					"#D8CCDE",
+					"#F3F0F4"
 				]
 			}
 		},
@@ -527,8 +497,18 @@
 		"shadows": [
 			{
 				"name": "float",
-				"value": "0 8px 24px rgb(51 51 51 / 16%)",
-				"purpose": "Modals, popups, the «⋯» menu, help callouts, the product picker. The brand's shadow-lg."
+				"value": "0 8px 24px rgb(46 38 32 / 16%)",
+				"purpose": "Everything that floats: modals, popups, the «⋯» menu, help callouts, the product picker, drawers and bottom sheets."
+			},
+			{
+				"name": "ledge",
+				"value": "0 3px 0 #4A4038",
+				"purpose": "The solid block under a button; it sinks 3px when pressed."
+			},
+			{
+				"name": "well",
+				"value": "inset 0 2px 3px rgb(74 64 56 / 14%)",
+				"purpose": "Inside a text field."
 			},
 			{
 				"name": "paper",
@@ -538,8 +518,8 @@
 		],
 		"focusRing": {
 			"name": "focus-ring",
-			"value": "0 0 0 2px #FFFFFF, 0 0 0 4px #333333",
-			"purpose": "Every control, on :focus-visible only, drawn as a box-shadow."
+			"value": "0 0 0 2px #FCFCFA, 0 0 0 4px #7A5800",
+			"purpose": "Every control, on :focus-visible only, drawn as a box-shadow: a 2px page-color gap and a 2px bronze ring."
 		},
 		"motion": [
 			{
@@ -613,9 +593,9 @@
 			"name": "Primary Button",
 			"kind": "button",
 			"refersTo": "button-primary",
-			"description": "The one action to take on a screen; full width on phones, up to 260px from 1024px.",
+			"description": "The one action to take on a screen; a block with a ledge, full width on phones, up to 260px from 1024px.",
 			"html": "<button class=\"ds-btn\">Guardar pago</button>",
-			"css": ".ds-btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;max-width:260px;padding:16px;font:700 17px/1.2 'Work Sans',sans-serif;color:#333;background:#FFD313;border:1.5px solid #FFD313;border-radius:12px;cursor:pointer}.ds-btn:hover{background:#F2C500;border-color:#F2C500}.ds-btn:active{background:#E0B600;border-color:#E0B600}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}"
+			"css": ".ds-btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;max-width:260px;min-height:48px;padding:16px;font:700 17px/1.2 'Public Sans',system-ui,sans-serif;color:#4A4038;background:#FFD313;border:2px solid #4A4038;border-radius:6px;box-shadow:0 3px 0 #4A4038;cursor:pointer}.ds-btn:hover{background:#F0C000}.ds-btn:active{background:#DDAE00;box-shadow:none;transform:translateY(3px)}.ds-btn:focus-visible{outline:none;box-shadow:0 3px 0 #4A4038,0 0 0 2px #FCFCFA,0 0 0 4px #7A5800}.ds-btn:disabled{color:#655A50;text-decoration:line-through;cursor:not-allowed;background:#ECE8E0;border:2px dashed #7E7366;box-shadow:none}"
 		},
 		{
 			"name": "Outlined Button",
@@ -623,55 +603,55 @@
 			"refersTo": "button-outlined",
 			"description": "Every non-primary button, Cancelar and Volver included.",
 			"html": "<button class=\"ds-btn-outlined\">Cancelar</button>",
-			"css": ".ds-btn-outlined{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;max-width:260px;padding:16px;font:600 17px/1.2 'Work Sans',sans-serif;color:#333;background:#fff;border:1.5px solid #333;border-radius:12px;cursor:pointer}.ds-btn-outlined:hover{background:#EFEFEF}.ds-btn-outlined:active{background:#E5E5E5}.ds-btn-outlined:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}"
+			"css": ".ds-btn-outlined{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;max-width:260px;min-height:48px;padding:16px;font:600 17px/1.2 'Public Sans',system-ui,sans-serif;color:#4A4038;background:#FFFFFF;border:2px solid #4A4038;border-radius:6px;box-shadow:0 3px 0 #4A4038;cursor:pointer}.ds-btn-outlined:hover{background:#ECE8E0}.ds-btn-outlined:active{background:#DAD4CA;box-shadow:none;transform:translateY(3px)}.ds-btn-outlined:focus-visible{outline:none;box-shadow:0 3px 0 #4A4038,0 0 0 2px #FCFCFA,0 0 0 4px #7A5800}.ds-btn-outlined:disabled{color:#655A50;text-decoration:line-through;cursor:not-allowed;background:#ECE8E0;border:2px dashed #7E7366;box-shadow:none}"
 		},
 		{
 			"name": "Field",
 			"kind": "input",
 			"refersTo": "input",
-			"description": "A form label over a text control with the control border and the focus ring.",
+			"description": "A form label over a flat white well with the control border and the focus ring.",
 			"html": "<label class=\"ds-field\"><span class=\"ds-field__label\">Nombre del cliente</span><input class=\"ds-input\" value=\"Ana Gómez\"><span class=\"ds-field__hint\">Como aparece en la cédula</span></label>",
-			"css": ".ds-field{display:block;font-family:'Work Sans',sans-serif}.ds-field__label{display:block;margin-bottom:8px;font:500 15px/1.3 'Work Sans',sans-serif;color:#333}.ds-input{box-sizing:border-box;width:100%;padding:12px 14px;font:400 16px/1.3 'Work Sans',sans-serif;color:#333;background:#fff;border:1.5px solid #8A8A8A;border-radius:10px;outline:none}.ds-input:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-field__hint{display:block;margin-top:6px;font-size:12px;font-style:italic;color:#6B6B6B}"
+			"css": ".ds-field{display:block;font-family:'Public Sans',system-ui,sans-serif}.ds-field__label{display:block;margin-bottom:8px;font:500 16px/1.3 'Public Sans',system-ui,sans-serif;color:#4A4038}.ds-input{box-sizing:border-box;width:100%;min-height:48px;padding:12px 14px;font:400 16px/1.3 'Public Sans',system-ui,sans-serif;color:#4A4038;background:#FFFFFF;border:1.5px solid #7E7366;border-radius:6px;box-shadow:inset 0 2px 3px rgb(74 64 56 / 14%);outline:none}.ds-input:focus-visible{box-shadow:inset 0 2px 3px rgb(74 64 56 / 14%),0 0 0 2px #FCFCFA,0 0 0 4px #7A5800}.ds-field__hint{display:block;margin-top:6px;font-size:12px;font-style:italic;color:#655A50}"
 		},
 		{
 			"name": "Chip",
 			"kind": "chip",
 			"refersTo": "chip",
-			"description": "A filter or choice; square-cornered, sand when selected.",
+			"description": "A choice is a pill: white with an empty ring, a solid ink pill with a yellow ✓ when selected.",
 			"html": "<span class=\"ds-chips\"><button class=\"ds-chip\">Todos</button><button class=\"ds-chip ds-chip--on\" aria-pressed=\"true\">Confirmados</button></span>",
-			"css": ".ds-chips{display:flex;gap:8px}.ds-chip{box-sizing:border-box;display:inline-flex;align-items:center;min-height:44px;padding:7px 14px;font:500 15px/1.2 'Work Sans',sans-serif;color:#333;background:#F7F7F7;border:1.5px solid #8A8A8A;border-radius:10px;cursor:pointer}.ds-chip:hover{background:#EFEFEF;border-color:#333}.ds-chip:active{background:#E5E5E5}.ds-chip:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-chip--on,.ds-chip--on:hover{font-weight:600;color:#5E4321;background:#F4ECDF;border-color:#7A5A2E;box-shadow:inset 0 0 0 1px #7A5A2E}.ds-chip--on::before{content:'✓';margin-right:4px}"
+			"css": ".ds-chips{display:flex;gap:8px}.ds-chip{box-sizing:border-box;display:inline-flex;gap:8px;align-items:center;min-height:48px;padding:7px 14px;font:500 16px/1.2 'Public Sans',system-ui,sans-serif;color:#4A4038;background:#FFFFFF;border:2px solid #7E7366;border-radius:999px;cursor:pointer}.ds-chip::before{width:16px;height:16px;box-sizing:border-box;content:'';border:2px solid #7E7366;border-radius:50%}.ds-chip:hover{background:#ECE8E0}.ds-chip:active{background:#DAD4CA}.ds-chip:focus-visible{outline:none;box-shadow:0 0 0 2px #FCFCFA,0 0 0 4px #7A5800}.ds-chip--on,.ds-chip--on:hover{font-weight:600;color:#FFFFFF;background:#4A4038;border-color:#4A4038}.ds-chip--on::before{content:'✓';display:grid;place-items:center;width:auto;height:auto;font-size:16px;color:#FFD313;border:0}"
 		},
 		{
 			"name": "Card",
 			"kind": "card",
 			"refersTo": "card",
-			"description": "A record on a list; a Hairline border, a chevron when it opens.",
+			"description": "A record on a list; a Line Soft border, a chevron when it opens.",
 			"html": "<a class=\"ds-card\" href=\"#\"><strong>Pedido 1042</strong><span class=\"ds-card__meta\">vie 14 ago 2026 · Ana Gómez</span></a>",
-			"css": ".ds-card{position:relative;box-sizing:border-box;display:block;padding:14px 32px 14px 16px;font:400 15px/1.45 'Work Sans',sans-serif;color:#333;text-decoration:none;background:#fff;border:1.5px solid #E5E5E5;border-radius:12px}.ds-card::after{position:absolute;top:50%;right:14px;font-size:20px;line-height:1;color:#6B6B6B;content:'›';transform:translateY(-50%)}.ds-card:hover{background:#F7F7F7;border-color:#8A8A8A}.ds-card:active{border-color:#333}.ds-card:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-card__meta{display:block;font:400 13px/1.4 'Work Sans',sans-serif;color:#6B6B6B}"
+			"css": ".ds-card{position:relative;box-sizing:border-box;display:block;padding:14px 32px 14px 16px;font:400 16px/1.45 'Public Sans',system-ui,sans-serif;color:#4A4038;text-decoration:none;background:#FFFFFF;border:1.5px solid #DAD4CA;border-radius:16px}.ds-card::after{position:absolute;top:50%;right:14px;font-size:20px;line-height:1;color:#655A50;content:'›';transform:translateY(-50%)}.ds-card:hover{background:#FCFCFA;border-color:#7E7366}.ds-card:active{border-color:#4A4038}.ds-card:focus-visible{outline:none;box-shadow:0 0 0 2px #FCFCFA,0 0 0 4px #7A5800}.ds-card__meta{display:block;font:400 13px/1.4 'Public Sans',system-ui,sans-serif;color:#655A50}"
 		},
 		{
 			"name": "Status Badges",
 			"kind": "custom",
 			"refersTo": "badge",
-			"description": "The only pills; the order-status ramp.",
-			"html": "<span class=\"ds-badges\"><span class=\"ds-badge ds-badge--draft\">Borrador</span><span class=\"ds-badge ds-badge--confirmed\">Confirmado</span><span class=\"ds-badge ds-badge--delivered\">Entregado</span><span class=\"ds-badge ds-badge--completed\">Completado</span></span>",
-			"css": ".ds-badges{display:flex;flex-wrap:wrap;gap:8px}.ds-badge{display:inline-flex;gap:6px;align-items:center;padding:3px 10px 3px 8px;font:600 12px/1.2 'Work Sans',sans-serif;white-space:nowrap;border-radius:20px}.ds-badge::before{width:7px;height:7px;content:'';background:var(--dot,currentColor);border-radius:20px}.ds-badge--draft{color:#6B6B6B;background:#F7F7F7;box-shadow:inset 0 0 0 1px #E5E5E5}.ds-badge--confirmed{--dot:#B38F00;color:#333;background:#FFFBEB;box-shadow:inset 0 0 0 1px #FFD313}.ds-badge--delivered{color:#0F766E;background:#CCFBF1}.ds-badge--completed{color:#1B7F4B;background:#DCFCE7}"
+			"description": "The only pills: the order-status ramp, each with its muted pair and one symbol.",
+			"html": "<span class=\"ds-badges\"><span class=\"ds-badge ds-badge--confirmed\"><span aria-hidden=\"true\">●</span>Confirmado</span><span class=\"ds-badge ds-badge--picked\"><span aria-hidden=\"true\">▣</span>Separado</span><span class=\"ds-badge ds-badge--delivery\"><span aria-hidden=\"true\">➜</span>En ruta de entrega</span><span class=\"ds-badge ds-badge--delivered\"><span aria-hidden=\"true\">✓</span>Entregado</span><span class=\"ds-badge ds-badge--pickup\"><span aria-hidden=\"true\">↩</span>En ruta de recogida</span><span class=\"ds-badge ds-badge--completed\"><span aria-hidden=\"true\">◆</span>Completado</span><span class=\"ds-badge ds-badge--cancelled\"><span aria-hidden=\"true\">×</span>Cancelado</span></span>",
+			"css": ".ds-badges{display:flex;flex-wrap:wrap;gap:8px}.ds-badge{display:inline-flex;gap:6px;align-items:center;padding:3px 10px 3px 8px;font:700 13px/1.2 'Public Sans',system-ui,sans-serif;white-space:nowrap;border:1px solid currentColor;border-radius:999px}.ds-badge--confirmed{color:#1F5A85;background:#E3EEF6}.ds-badge--picked{color:#8A3F12;background:#F8E8DC}.ds-badge--delivery{color:#1D5E5A;background:#DFF0EC}.ds-badge--delivered{color:#2C6A34;background:#E6F2E3}.ds-badge--pickup{color:#5E3A6E;background:#EEE6F2}.ds-badge--completed{color:#4A4038;background:#ECE8E0}.ds-badge--cancelled{color:#A3281C;background:#FCE9E4}"
 		},
 		{
 			"name": "Pagination",
 			"kind": "nav",
 			"refersTo": "pagination-item",
-			"description": "The shared pager at 50 rows a page; the current page is sand.",
+			"description": "The shared pager at 50 rows a page; the current page is an ink block.",
 			"html": "<nav class=\"ds-pages\" aria-label=\"Páginas\"><a class=\"ds-page\" href=\"#\">‹ Anterior</a><a class=\"ds-page\" href=\"#\">1</a><span class=\"ds-page ds-page--current\" aria-current=\"page\">2</span><a class=\"ds-page\" href=\"#\">3</a><a class=\"ds-page\" href=\"#\">Siguiente ›</a></nav>",
-			"css": ".ds-pages{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.ds-page{box-sizing:border-box;display:inline-grid;place-items:center;min-width:44px;height:44px;padding:0 10px;font:500 15px/1.2 'Work Sans',sans-serif;font-variant-numeric:tabular-nums;color:#333;text-decoration:none;background:#F7F7F7;border:1.5px solid #8A8A8A;border-radius:10px}a.ds-page:hover{background:#EFEFEF;border-color:#333}a.ds-page:active{background:#E5E5E5}a.ds-page:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-page--current{font-weight:600;color:#5E4321;background:#F4ECDF;border-color:#7A5A2E;box-shadow:inset 0 0 0 1px #7A5A2E}"
+			"css": ".ds-pages{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.ds-page{box-sizing:border-box;display:inline-grid;place-items:center;min-width:44px;height:44px;padding:0 10px;font:500 16px/1.2 'Public Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#4A4038;text-decoration:none;background:#FFFFFF;border:1.5px solid #7E7366;border-radius:6px}a.ds-page:hover{background:#ECE8E0;border-color:#4A4038}a.ds-page:active{background:#DAD4CA}a.ds-page:focus-visible{outline:none;box-shadow:0 0 0 2px #FCFCFA,0 0 0 4px #7A5800}.ds-page--current{font-weight:600;color:#FFFFFF;background:#4A4038;border-color:#4A4038}"
 		},
 		{
 			"name": "Next Step",
 			"kind": "custom",
 			"refersTo": "button-primary",
 			"description": "A detail screen's next step at the end of its content: an outlined secondary and the yellow primary.",
-			"html": "<section class=\"ds-next\" aria-label=\"Siguiente paso\"><p class=\"ds-next__context\">Listo para salir a entrega</p><div class=\"ds-next__row\"><button class=\"ds-next__btn\">Ver remisión</button><button class=\"ds-next__btn ds-next__btn--primary\">Marcar como En entrega</button></div></section>",
-			"css": ".ds-next{padding-top:16px;border-top:1px solid #E5E5E5;font-family:'Work Sans',sans-serif}.ds-next__context{margin:0 0 10px;font:400 13px/1.4 'Work Sans',sans-serif;color:#6B6B6B}.ds-next__row{display:grid;grid-auto-columns:260px;grid-auto-flow:column;gap:8px;justify-content:end}.ds-next__btn{min-height:48px;padding:16px;font:600 17px/1.2 'Work Sans',sans-serif;color:#333;background:#fff;border:1.5px solid #333;border-radius:12px;cursor:pointer}.ds-next__btn:hover{background:#EFEFEF}.ds-next__btn:active{background:#E5E5E5}.ds-next__btn:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-next__btn--primary{font-weight:700;background:#FFD313;border-color:#FFD313}.ds-next__btn--primary:hover{background:#F2C500;border-color:#F2C500}.ds-next__btn--primary:active{background:#E0B600;border-color:#E0B600}"
+			"html": "<section class=\"ds-next\" aria-label=\"Siguiente paso\"><p class=\"ds-next__context\">Listo para salir a entrega</p><div class=\"ds-next__row\"><button class=\"ds-next__btn\">Ver remisión</button><button class=\"ds-next__btn ds-next__btn--primary\">Marcar en ruta</button></div></section>",
+			"css": ".ds-next{padding-top:16px;border-top:2px solid #4A4038;font-family:'Public Sans',system-ui,sans-serif}.ds-next__context{margin:0 0 10px;font:400 13px/1.4 'Public Sans',system-ui,sans-serif;color:#655A50}.ds-next__row{display:grid;grid-auto-columns:260px;grid-auto-flow:column;gap:8px;justify-content:end}.ds-next__btn{min-height:48px;padding:16px;font:600 17px/1.2 'Public Sans',system-ui,sans-serif;color:#4A4038;background:#FFFFFF;border:2px solid #4A4038;border-radius:6px;box-shadow:0 3px 0 #4A4038;cursor:pointer}.ds-next__btn:hover{background:#ECE8E0}.ds-next__btn:active{background:#DAD4CA;box-shadow:none;transform:translateY(3px)}.ds-next__btn:focus-visible{outline:none;box-shadow:0 3px 0 #4A4038,0 0 0 2px #FCFCFA,0 0 0 4px #7A5800}.ds-next__btn--primary{font-weight:700;background:#FFD313}.ds-next__btn--primary:hover{background:#F0C000}.ds-next__btn--primary:active{background:#DDAE00}"
 		},
 		{
 			"name": "Action Menu",
@@ -679,25 +659,26 @@
 			"refersTo": "action-menu",
 			"description": "The «⋯» dropdown in the screen header, rows in fixed groups, danger last.",
 			"html": "<div class=\"ds-menu\"><button class=\"ds-menu__toggle\" aria-label=\"Más acciones\" aria-expanded=\"true\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/></svg></button><ul class=\"ds-menu__list\"><li><a class=\"ds-menu__row\" href=\"#\">Ver remisión</a></li><li><a class=\"ds-menu__row\" href=\"#\">Editar pedido</a></li><li class=\"ds-menu__sep\" role=\"separator\"></li><li><button class=\"ds-menu__row ds-menu__row--danger\">Cancelar pedido</button></li></ul></div>",
-			"css": ".ds-menu{position:relative;display:inline-block;font:400 15px/1.3 'Work Sans',sans-serif}.ds-menu__toggle{display:grid;place-items:center;width:48px;height:48px;padding:0;color:#333;background:#F7F7F7;border:0;border-radius:50%;cursor:pointer}.ds-menu__toggle:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-menu__list{min-width:240px;padding:4px;margin:4px 0 0;list-style:none;background:#fff;border-radius:12px;box-shadow:0 8px 24px rgb(51 51 51 / 16%)}.ds-menu__row{box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:48px;padding:8px 12px;font:inherit;color:#333;text-align:left;text-decoration:none;background:none;border:0;border-radius:10px;cursor:pointer}.ds-menu__row:hover{background:#F7F7F7}.ds-menu__row:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-menu__row--danger{color:#B3261E}.ds-menu__sep{height:1px;margin:4px 0;background:#E5E5E5}"
+			"css": ".ds-menu{position:relative;display:inline-block;font:400 16px/1.3 'Public Sans',system-ui,sans-serif}.ds-menu__toggle{display:grid;place-items:center;width:48px;height:48px;padding:0;color:#4A4038;background:#ECE8E0;border:0;border-radius:50%;cursor:pointer}.ds-menu__toggle:focus-visible{outline:none;box-shadow:0 0 0 2px #FCFCFA,0 0 0 4px #7A5800}.ds-menu__list{min-width:240px;padding:4px;margin:4px 0 0;list-style:none;background:#FFFFFF;border-radius:16px;box-shadow:0 8px 24px rgb(46 38 32 / 16%)}.ds-menu__row{box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:48px;padding:8px 12px;font:inherit;color:#4A4038;text-align:left;text-decoration:none;background:none;border:0;border-radius:10px;cursor:pointer}.ds-menu__row:hover{background:#ECE8E0}.ds-menu__row:focus-visible{outline:none;box-shadow:0 0 0 2px #FCFCFA,0 0 0 4px #7A5800}.ds-menu__row:disabled{color:#655A50;text-decoration:line-through;cursor:not-allowed;background:#ECE8E0;border:1px dashed #7E7366}.ds-menu__row--danger{color:#A3281C}.ds-menu__sep{height:1px;margin:4px 0;background:#DAD4CA}"
 		},
 		{
 			"name": "Bottom Bar",
 			"kind": "nav",
 			"refersTo": "bottom-bar",
-			"description": "Phone navigation; the current slot is a sand block.",
+			"description": "Phone navigation over espresso; the current slot is a yellow block.",
 			"html": "<nav class=\"ds-bar\" aria-label=\"Principal\"><a class=\"ds-bar__item\" href=\"#\" aria-current=\"page\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/></svg><span>Pedidos</span></a><a class=\"ds-bar__item\" href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M4 6h16M4 12h16M4 18h16\"/></svg><span>Más</span></a></nav>",
-			"css": ".ds-bar{display:flex;padding:6px 4px 22px;background:#fff;border-top:1px solid #E5E5E5}.ds-bar__item{display:flex;flex:1;flex-direction:column;gap:2px;align-items:center;justify-content:center;min-height:52px;margin:0 2px;font:400 12px/1.2 'Work Sans',sans-serif;color:#6B6B6B;text-decoration:none;border-radius:14px}.ds-bar__item:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #333}.ds-bar__item[aria-current='page']{font-weight:600;color:#5E4321;background:#F4ECDF}"
+			"css": ".ds-bar{display:flex;padding:6px 4px 22px;background:#2E2620}.ds-bar__item{display:flex;flex:1;flex-direction:column;gap:2px;align-items:center;justify-content:center;min-height:52px;margin:0 2px;font:400 12px/1.2 'Public Sans',system-ui,sans-serif;color:#ECE8E0;text-decoration:none;border-radius:16px}.ds-bar__item:focus-visible{outline:none;box-shadow:0 0 0 2px #FCFCFA,0 0 0 4px #7A5800}.ds-bar__item[aria-current='page']{font-weight:600;color:#4A4038;background:#FFD313}"
 		}
 	],
 	"narrative": {
 		"northStar": "The Dispatch Clipboard",
-		"overview": "The ERP is a working tool carried between the office, the truck and the warehouse. Like a clipboard on a delivery run, it must read at a glance in sunlight, in one hand, by someone who is not at ease with software, and still hold every peso and every chair exactly. Everything on a screen is either the record or the next thing to do with it.\n\nThe page is white and ink. Yellow is the brand's only accent, and it means one thing: the action to take. Solid yellow fills the primary button and the list actions, and nothing else; it also underlines links, and Confirmed takes only a pale tint of it. Screens are dense but not cramped: a plain label over every field, large tap targets, one primary action at the end of the content. Events range from weddings to funerals, so nothing is festive: no decoration, gradients, illustrations or celebratory motion.\n\nOn a phone the app is one column over a bottom bar. From a 1024px container width a dark sidebar takes over navigation. Every screen fills one shared column, centered at 1120px. Printouts are sheets of paper drawn on screen and printed as they are.",
+		"overview": "The ERP is a working tool carried between the office, the truck and the warehouse. Like a clipboard on a delivery run, it must read at a glance in sunlight, in one hand, by someone who is not at ease with software, and still hold every peso and every chair exactly. Everything on a screen is either the record or the next thing to do with it. The brand is \"Marfil y oro\": warm white, espresso ink and bronze, elegant and sober, as the company's clients describe it.\n\nThe page is warm white (Ivory) under white cards and fields, in espresso ink. Yellow is the company's color and means one thing at a time: the action to take, or what is selected. It fills the primary button and the list actions, it is the check inside a selected choice, the track of a switch that is on and the active menu item; it is never text on a light ground and never a status. Each kind of control has its own shape, so a person tells them apart without relying on color: a button is a solid block with a ledge, a text field is a flat white well, a choice is a pill, a switch says «No» or «Sí». Screens are dense but not cramped: a plain label over every field, large tap targets, one primary action at the end of the content. Events range from weddings to funerals, so nothing is festive: no decoration, gradients, illustrations or celebratory motion.\n\nOn a phone the app is one column over an espresso bottom bar. From a 1024px container width an espresso sidebar takes over navigation. Every screen fills one shared column, centered at 1120px. Printouts are sheets of paper drawn on screen and printed as they are: black on white, in the same two typefaces.",
 		"keyCharacteristics": [
-			"White surfaces, ink text, solid yellow only for the next action",
-			"Selected means sand; links are sand with a yellow underline; blue is information only",
-			"Controls are square-cornered at 10px; only status badges are pills",
-			"Every text control has a 1.5px Control Gray border and the shared focus ring",
+			"Ivory page, white cards and fields, espresso ink; yellow only for the next action or a selection",
+			"Fraunces for titles only, Public Sans for everything else, numbers included",
+			"Selected means a solid ink pill with a yellow ✓; links are bronze with a bronze underline; blue is information only",
+			"A button is a block with an ink border and a ledge that sinks when pressed; a text field is a flat white well; disabled is sand, dashed and struck through",
+			"Every control keeps a visible border and the shared double focus ring",
 			"No text under 12px on screen, and no opacity to show a state",
 			"One primary action per screen, in the page flow, never pinned",
 			"Every screen fills the same column; every long list pages at 50 rows"
@@ -705,22 +686,22 @@
 		"rules": [
 			{
 				"name": "The Next Action Rule",
-				"body": "Solid yellow marks what to do next. If a solid yellow element is not something to press, it is wrong. Confirmed is a tint with a yellow ring, so a page of orders is not a page of buttons.",
+				"body": "Yellow means act or selected. Solid yellow marks what to do next, and a yellow ✓ marks what is chosen; if a yellow element is neither, it is wrong.",
 				"section": "colors"
 			},
 			{
-				"name": "The Sand Rule",
-				"body": "Selected means sand: a Sand Tint fill, a 2px sand outline, Sand Hover text and a ✓. A link is sand text at 600 with a 2px yellow underline. Blue never marks a link or a selection.",
+				"name": "The Selection Rule",
+				"body": "Selected means a solid ink pill with a yellow ✓, on a choice, a client row or a tick box. An unselected choice is a white pill with an empty ring. A link is bronze text at 600 with a 2px bronze underline. Blue never marks a link or a selection.",
 				"section": "colors"
 			},
 			{
 				"name": "The Ink Floor Rule",
-				"body": "Text on white is never lighter than Secondary Gray (#6B6B6B); Disabled Gray is for disabled things only.",
+				"body": "Text on white is never lighter than Ink Soft (#655A50) and a placeholder never lighter than #6E655B; disabled things use the same ink, struck through.",
 				"section": "colors"
 			},
 			{
 				"name": "The Full Contrast Rule",
-				"body": "Opacity never shows a state. An inactive, reversed or cancelled record stays at full contrast and says so with a badge or a line of text.",
+				"body": "Opacity never shows a state. An inactive, reversed or cancelled record stays at full contrast and says so with a badge or a line of text; a disabled control says so with its sand fill, dashed border and strike.",
 				"section": "colors"
 			},
 			{
@@ -729,47 +710,50 @@
 				"section": "typography"
 			},
 			{
-				"name": "The Bold Number Rule",
-				"body": "Money and quantities that matter are bold; the label beside them is not.",
+				"name": "The Sans Figure Rule",
+				"body": "Every number (money, order numbers, totals) is set in Public Sans, lining and tabular so columns line up; Fraunces never sets a digit that is not part of a title.",
 				"section": "typography"
 			},
 			{
 				"name": "The Border Holds Rule",
-				"body": "Cards are outlined by a 1.5px Hairline border, and controls by a 1.5px Control Gray border, not a shadow: a soft shadow vanishes on a phone in sunlight. The brand gives an application this border and keeps the soft shadow (`shadow-sm`) for its website.",
+				"body": "Cards are outlined by a 1.5px Line Soft border, and controls by a 1.5px Line border, not a shadow: a soft shadow vanishes on a phone in sunlight. Shadows are for what floats.",
 				"section": "elevation"
 			}
 		],
 		"dos": [
-			"Do use solid yellow (#FFD313) only for the action to take; Confirmed is a pale tint with a yellow ring.",
-			"Do make every non-primary button `outlined` (white, a 1.5px ink border, the 12px card radius), Cancelar and Volver included.",
-			"Do give every text control the 1.5px `--control-border` and the `--focus-ring` on `:focus-visible` only.",
+			"Do use solid yellow (#FFD313) only for the action to take and for the mark of a selection (a ✓, a switch that is on, the active menu item).",
+			"Do make every non-primary button `outlined` (white, a 2px ink border and the ledge, the 6px radius), Cancelar and Volver included.",
+			"Do give every text control the 1.5px `--field-border`, the inset well and the `--focus-ring` on `:focus-visible` only.",
+			"Do show a selection as a solid ink pill with a yellow ✓, and an unselected choice as a white pill with an empty ring.",
+			"Do show a disabled control with a sand fill, a dashed border and struck-through text.",
+			"Do give each order status its own muted pair and symbol.",
 			"Do put one primary action per screen at the end of the content, in the page flow: a form's in `.screen__action`, a detail screen's in `NextStep`, the rest in the «⋯» menu.",
 			"Do let every screen fill the shared `Screen` column (`--content-max-w`, 1120px).",
 			"Do page every long list at `PAGE_SIZE` (50) with the `Pagination` component.",
-			"Do show a single choice of up to four options as a full-width segmented bar.",
-			"Do label every field and choice group above it in 500 15px ink, 8px above the control.",
+			"Do show a single choice of up to four options as a full-width bar of pills.",
+			"Do label every field and choice group above it in 500 16px ink, 8px above the control.",
 			"Do keep taps at 48px, never under 44px, and typed text at 16px.",
-			"Do use the status ramp's pairs for order status, and the brand's four pairs for messages.",
+			"Do set titles in Fraunces, and everything else, amounts included, in Public Sans (lining and tabular for amounts).",
 			"Do use the shared components and `app.css` tokens; a new value goes in `app.css` and here first."
 		],
 		"donts": [
-			"Don't put yellow text on white, or the logo on yellow.",
-			"Don't set text on white lighter than #6B6B6B; #A3A3A3 is for disabled things.",
+			"Don't put yellow text on a light ground, make a status yellow, or put the logo on yellow.",
+			"Don't set text on white lighter than #655A50, or a placeholder lighter than #6E655B.",
 			"Don't set text under 12px on screen.",
-			"Don't use opacity to show that something is inactive, reversed or unavailable; say it with a badge or a line.",
+			"Don't use opacity to show that something is inactive, reversed or unavailable; say it with a badge, a line, or the disabled look.",
 			"Don't make a text button; a button is primary or outlined.",
 			"Don't pin or fix an action bar.",
 			"Don't give a screen its own width, page size, `pageHref` or pager spacing.",
 			"Don't outline a card with a shadow alone; shadows are for what floats.",
 			"Don't add gradients, textures, illustrations, emojis or celebratory motion.",
-			"Don't use blue or yellow for a link, a dark fill for a selected control, or a pill for anything but a status.",
-			"Don't add a second accent color; teal and violet belong to the status ramp only.",
+			"Don't use blue or yellow for a link; links are bronze.",
+			"Don't add a second accent color; copper, teal and plum belong to the order status ramp.",
 			"Don't hard-code a hex, size or radius in a component; use the token."
 		]
 	},
 	"designMdFingerprint": {
 		"algorithm": "sha256",
 		"normalization": "lf-v1",
-		"digest": "54f90665548ef5e0cfed14c984396b880d5322b302d8ffcca02da69d6c39c4ad"
+		"digest": "add4a858e71a67d2365a993e8e201931c6c4e01293845c5c2c3e7870432afa1d"
 	}
 }

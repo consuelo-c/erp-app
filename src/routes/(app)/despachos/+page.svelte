@@ -304,7 +304,10 @@
 	}
 
 	.day__arrow[aria-disabled='true'] {
-		color: var(--text-disabled);
+		color: var(--disabled-fg);
+		text-decoration: line-through;
+		background: var(--disabled-bg);
+		border: var(--border-w-hair) dashed var(--disabled-border);
 	}
 
 	.filters {
@@ -372,7 +375,7 @@
 		display: flex;
 		width: 16px;
 		height: 16px;
-		color: var(--neutral-0);
+		color: var(--surface-card);
 		background: var(--border-strong);
 		border-radius: var(--radius-round);
 	}
@@ -472,11 +475,11 @@
 	}
 
 	.row__when--delivery {
-		color: var(--info-fg);
+		color: var(--message-info-fg);
 	}
 
 	.row__when--pickup {
-		color: var(--teal-fg);
+		color: var(--status-out-delivery-fg);
 	}
 
 	.row__when--franja {
@@ -486,11 +489,11 @@
 	}
 
 	.row__when--franja.row__when--delivery {
-		background: var(--info-bg);
+		background: var(--message-info-bg);
 	}
 
 	.row__when--franja.row__when--pickup {
-		background: var(--teal-bg);
+		background: var(--status-out-delivery-bg);
 	}
 
 	.row__when--none {

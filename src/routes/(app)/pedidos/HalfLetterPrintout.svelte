@@ -129,8 +129,8 @@
 		height: var(--print-sheet-h);
 		padding: 22px 26px;
 		font: var(--weight-regular) var(--print-base) / 1.35 var(--font-sans);
-		color: var(--text-body);
-		background: var(--neutral-0);
+		color: var(--print-ink);
+		background: var(--print-paper);
 		box-shadow: var(--shadow-paper);
 	}
 
@@ -154,13 +154,14 @@
 
 	.print-head__title {
 		margin-bottom: 3px;
+		font-family: var(--font-serif);
 		font-size: var(--print-title);
-		font-weight: var(--weight-bold);
+		font-weight: 600;
 	}
 
 	.print-sheet :global(.print-small) {
 		font-size: var(--print-sm);
-		color: var(--text-secondary);
+		color: var(--print-ink);
 	}
 
 	.print-page {
@@ -206,7 +207,7 @@
 	}
 
 	.print-sheet :global(.print-row > :first-child) {
-		color: var(--text-secondary);
+		color: var(--print-ink);
 	}
 
 	.print-sheet :global(.print-row > :last-child) {
@@ -223,7 +224,10 @@
 	}
 
 	.print-sheet :global(.print-total) {
+		font-family: var(--font-sans);
 		font-size: var(--print-lg);
+		font-weight: 600;
+		font-variant-numeric: lining-nums tabular-nums;
 	}
 
 	.print-table {
@@ -238,15 +242,15 @@
 		padding: 2px 5px;
 		font-size: var(--print-xs);
 		font-weight: var(--weight-bold);
-		color: var(--text-secondary);
+		color: var(--print-ink);
 		text-align: left;
-		border-bottom: var(--border-w) solid var(--border-strong);
+		border-bottom: var(--border-w) solid var(--print-ink);
 	}
 
 	.print-table td {
 		padding: 2px 5px;
 		vertical-align: top;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
+		border-bottom: var(--border-w-hair) solid var(--print-ink);
 	}
 
 	.print-table__quantity {

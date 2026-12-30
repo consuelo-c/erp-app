@@ -21,14 +21,14 @@
 		justify-content: center;
 		width: var(--whatsapp-size);
 		height: var(--whatsapp-size);
-		color: var(--success-fg);
+		color: var(--message-success-fg);
 		background: var(--surface-card);
 		border: var(--border-w) solid var(--border-default);
 		border-radius: var(--radius-round);
 	}
 
 	.whatsapp:hover {
-		color: var(--success-fg);
+		color: var(--message-success-fg);
 	}
 
 	@media print {

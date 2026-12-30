@@ -29,7 +29,7 @@ Success means two things, weighted equally:
 - **Fast capture.** Sales takes an order or quote while the client is still on the phone; a driver records a payment or a time in seconds.
 - **Exact records.** Every peso and every item can be traced: envelopes, the drawer, cuentas de cobro and counts reconcile without outside spreadsheets.
 
-It has been in production since November 23, 2026; production data is the company's record. Phases 44–53 reworked its look and navigation (controls, buttons, badges, the Sidebar and phone menu, one detail layout, one search form, shared page widths, accessibility and performance) without changing what it does.
+It has been in production since November 23, 2026; production data is the company's record. Phases 44–54 reworked its look and navigation (the palette and Design System, controls, buttons, badges, the Sidebar and phone menu, one detail layout, one search form, shared page widths, accessibility and performance) without changing what it does.
 
 ## Positioning
 
@@ -62,6 +62,8 @@ The Brand lives in `consuelo-c/branding` (`README.md`, `tokens.json`, `assets/`)
 - Calligraphic «Banquetes Consuelo C» logotype and ornate «C» mark; the logo never sets text and never sits on yellow.
 - Voice: Colombian Spanish, «tú», plain and direct, the company's own words, no exclamation marks, buttons are verb + object («Guardar pago»).
 - Numbers: COP with dot thousands and no decimals ($1.180.000), a true minus (−$104.000), «2:00 p.m.», «vie 14 ago 2026», « · » as a joiner, ✓ ⚠ × glyphs, no emojis.
+- Yellow only means act or selected: the primary action and what is chosen, never a status, text or decoration.
+- Type pair: Fraunces for titles only, Public Sans for everything else, numbers included.
 - Messages: four types (success, warning, error, info), saying what happened or what to do in one or two short sentences.
 
 ## Evidence on Hand

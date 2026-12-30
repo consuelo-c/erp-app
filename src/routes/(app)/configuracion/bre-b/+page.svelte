@@ -116,7 +116,7 @@
 	}
 
 	.breb-form input[type='file'][aria-invalid='true'] {
-		outline: var(--border-w-strong) solid var(--error-fg);
+		outline: var(--border-w-strong) solid var(--message-error-fg);
 		outline-offset: var(--space-1);
 	}
 

@@ -23,27 +23,27 @@
 	}
 
 	.notice--warning {
-		color: var(--warning-fg);
-		background: var(--warning-bg);
-		border-color: var(--warning-border);
+		color: var(--message-warning-fg);
+		background: var(--message-warning-bg);
+		border-color: var(--message-warning-bg);
 	}
 
 	.notice--error {
-		color: var(--error-fg);
-		background: var(--error-bg);
-		border-color: var(--error-bg);
+		color: var(--message-error-fg);
+		background: var(--message-error-bg);
+		border-color: var(--message-error-bg);
 	}
 
 	.notice--success {
-		color: var(--success-fg);
-		background: var(--success-bg);
-		border-color: var(--success-bg);
+		color: var(--message-success-fg);
+		background: var(--message-success-bg);
+		border-color: var(--message-success-bg);
 	}
 
 	.notice--info {
-		color: var(--info-fg);
-		background: var(--info-bg);
-		border-color: var(--info-bg);
+		color: var(--message-info-fg);
+		background: var(--message-info-bg);
+		border-color: var(--message-info-bg);
 	}
 
 	.notice--strong {

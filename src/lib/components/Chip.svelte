@@ -24,78 +24,90 @@
 		box-sizing: border-box;
 		display: inline-flex;
 		flex: none;
+		gap: var(--space-3);
 		align-items: center;
-		min-height: 44px;
+		min-height: var(--tap-min);
 		padding: var(--chip-pad-md);
 		margin: 0;
-		font: 500 var(--text-base) / 1.2 var(--font-sans);
+		font: 600 var(--text-base) / 1.2 var(--font-sans);
 		color: var(--text-body);
 		white-space: nowrap;
 		cursor: pointer;
 		user-select: none;
 		background: var(--control-bg);
-		border: var(--border-w) solid var(--control-border);
-		border-radius: var(--radius-input);
+		border: var(--border-w-strong) solid var(--control-border);
+		border-radius: var(--radius-pill);
+	}
+
+	.chip::before {
+		box-sizing: border-box;
+		display: grid;
+		flex: none;
+		place-content: center;
+		width: 20px;
+		height: 20px;
+		font-size: var(--text-label);
+		font-weight: var(--weight-bold);
+		line-height: 1;
+		content: '';
+		border: var(--border-w-strong) solid var(--control-border);
+		border-radius: var(--radius-round);
 	}
 
 	.chip:hover {
 		background: var(--control-hover-bg);
-		border-color: var(--brand-ink);
+		border-color: var(--border-strong);
 	}
 
 	.chip:active {
 		background: var(--control-pressed-bg);
 	}
 
-	.chip:has(input:checked)::before {
-		margin-right: var(--space-2);
-		content: '✓';
-	}
-
 	.chip:has(input:checked) {
-		font-weight: var(--weight-semibold);
+		font-weight: var(--weight-bold);
 		color: var(--selected-fg);
 		background: var(--selected-bg);
 		border-color: var(--selected-border);
-		box-shadow: inset 0 0 0 var(--border-w-hair) var(--selected-border);
+	}
+
+	.chip:has(input:checked)::before {
+		color: var(--selected-bg);
+		content: '✓';
+		background: var(--selected-mark);
+		border-color: var(--selected-mark);
 	}
 
 	.chip--error,
 	.chip--error:hover,
 	.chip--error:active,
 	.chip--error:has(input:checked) {
-		color: var(--error-fg);
-		background: var(--error-bg);
-		border-color: var(--error-fg);
+		color: var(--message-error-fg);
+		background: var(--message-error-bg);
+		border-color: var(--message-error-fg);
 	}
 
-	.chip--error:has(input:checked) {
-		box-shadow: inset 0 0 0 var(--border-w-hair) var(--error-fg);
+	.chip--error::before {
+		border-color: var(--message-error-fg);
+	}
+
+	.chip--error:has(input:checked)::before {
+		color: var(--message-error-bg);
+		background: var(--message-error-fg);
+		border-color: var(--message-error-fg);
 	}
 
 	.chip:has(input:disabled) {
-		color: var(--text-disabled);
+		color: var(--disabled-fg);
+		text-decoration: line-through;
 		pointer-events: none;
-		cursor: default;
-		background: var(--neutral-50);
-		border-color: var(--border-default);
-		box-shadow: none;
+		cursor: not-allowed;
+		background: var(--disabled-bg);
+		border-color: var(--disabled-border);
+		border-style: dashed;
 	}
 
 	.chip:has(input:focus-visible) {
 		box-shadow: var(--focus-ring);
-	}
-
-	.chip:has(input:checked:focus-visible) {
-		box-shadow:
-			inset 0 0 0 var(--border-w-hair) var(--selected-border),
-			var(--focus-ring);
-	}
-
-	.chip--error:has(input:checked:focus-visible) {
-		box-shadow:
-			inset 0 0 0 var(--border-w-hair) var(--error-fg),
-			var(--focus-ring);
 	}
 
 	.chip input {

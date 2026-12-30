@@ -216,7 +216,7 @@
 	}
 
 	.settled {
-		color: var(--success-fg);
+		color: var(--message-success-fg);
 	}
 
 	.void {

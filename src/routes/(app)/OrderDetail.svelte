@@ -170,7 +170,12 @@
 			<li class={['detail-list__row--plain', { 'line--ticked': isTicked }]}>
 				{#if checklist}
 					<label class="line__check">
-						<input type="checkbox" checked={isTicked} onchange={() => checklist.toggle(item)} />
+						<input
+							class="tick"
+							type="checkbox"
+							checked={isTicked}
+							onchange={() => checklist.toggle(item)}
+						/>
 						{@render lineName(item)}
 					</label>
 				{:else}
@@ -392,8 +397,8 @@
 
 	.franja {
 		padding-inline: var(--space-2);
-		color: var(--info-fg);
-		background: var(--info-bg);
+		color: var(--message-info-fg);
+		background: var(--message-info-bg);
 		border-radius: var(--radius-sm);
 	}
 
@@ -404,8 +409,8 @@
 	.shortages {
 		padding: var(--space-5) var(--space-7);
 		margin-bottom: var(--space-8);
-		color: var(--warning-fg);
-		background: var(--warning-bg);
+		color: var(--message-warning-fg);
+		background: var(--message-warning-bg);
 		border-radius: var(--radius-md);
 	}
 
@@ -462,14 +467,6 @@
 		align-items: center;
 		align-self: stretch;
 		cursor: pointer;
-	}
-
-	.line__check input {
-		flex: none;
-		width: 20px;
-		height: 20px;
-		margin: 0;
-		accent-color: var(--neutral-800);
 	}
 
 	.line--ticked {

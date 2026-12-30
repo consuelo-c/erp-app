@@ -11,8 +11,10 @@ const rule = (css: string, selector: string) =>
 
 test('the product picker tints the hovered and the keyboard-focused result', () => {
 	const css = style('./ProductPicker.svelte');
-	const tinted = rule(css, '.result:focus-visible');
-	expect(css).toMatch(/\.result:hover,\s*\.result:focus-visible\s*\{/);
+	const tinted = rule(css, '.result.button-face:active:not(:disabled)');
+	expect(css).toMatch(
+		/\.result\.button-face:focus-visible,\s*\.result\.button-face:hover:not\(:disabled\),\s*\.result\.button-face:active:not\(:disabled\)\s*\{/
+	);
 	expect(tinted).toContain('background: var(--surface-highlight)');
 });
 

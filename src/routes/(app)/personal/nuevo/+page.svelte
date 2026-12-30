@@ -109,7 +109,7 @@
 					<li>
 						<button
 							type="button"
-							class="candidate"
+							class="candidate button-face"
 							disabled={candidate.isEmployee}
 							onclick={() => pick(candidate)}
 						>
@@ -214,7 +214,10 @@
 		padding: 0;
 		margin: var(--space-5) 0 0;
 		list-style: none;
-		border-top: var(--border-w) solid var(--border-default);
+	}
+
+	.candidates li {
+		margin-bottom: var(--space-6);
 	}
 
 	.candidate {
@@ -224,19 +227,9 @@
 		align-items: center;
 		width: 100%;
 		min-height: var(--tap-min);
-		padding: var(--space-4) 0;
+		padding: var(--space-4) var(--space-6);
 		font: inherit;
-		color: var(--text-body);
 		text-align: left;
-		cursor: pointer;
-		background: none;
-		border: 0;
-		border-bottom: var(--border-w) solid var(--border-default);
-	}
-
-	.candidate:disabled {
-		color: var(--text-disabled);
-		cursor: default;
 	}
 
 	.candidate__name {

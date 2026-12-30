@@ -75,7 +75,7 @@ for (const [role, { fontSize, fontWeight, lineHeight }] of Object.entries(design
 		`${fontWeight} ${fontSize}/${lineHeight} ${design.typography[role].fontFamily}`
 	]);
 }
-expectations.push(['Float', '--shadow-dialog', '0 8px 24px rgba(51, 51, 51, 0.16)']);
+expectations.push(['Float', '--shadow-dialog', '0 8px 24px rgba(46, 38, 32, 0.16)']);
 
 test.each(expectations)('DESIGN.md %s matches %s in app.css', (token, property, expected) => {
 	const actual = properties[property];

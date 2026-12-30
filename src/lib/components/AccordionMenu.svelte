@@ -124,7 +124,7 @@
 	}
 
 	.accordion__item:hover {
-		color: var(--brand-white);
+		color: var(--text-on-dark-strong);
 		background: var(--sidebar-hover);
 	}
 
@@ -146,8 +146,8 @@
 	.accordion__item--child[aria-current='page'],
 	.accordion__item--child[aria-current='page']:hover {
 		font-weight: var(--weight-semibold);
-		color: var(--sand-hover);
-		background: var(--sand-tint);
+		color: var(--nav-active-fg);
+		background: var(--nav-active-bg);
 	}
 
 	.accordion__item--child[aria-current='page']::before {
@@ -157,14 +157,14 @@
 		left: calc(-1 * var(--space-4) - 2px);
 		width: 2px;
 		content: '';
-		background: var(--sand);
+		background: var(--nav-active-rule);
 	}
 
 	.accordion__subheading {
 		padding: var(--space-6) var(--space-6) var(--space-2);
 		margin: 0;
 		font: var(--weight-semibold) var(--text-label) / 1.2 var(--font-sans);
-		color: var(--neutral-400);
+		color: var(--text-on-dark-muted);
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
 	}
@@ -174,7 +174,7 @@
 		font-size: 22px;
 		font-weight: var(--weight-regular);
 		line-height: 0;
-		color: var(--neutral-400);
+		color: var(--text-on-dark-muted);
 		transition: transform 0.2s ease;
 	}
 
