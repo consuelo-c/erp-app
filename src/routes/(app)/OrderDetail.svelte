@@ -23,6 +23,7 @@
 	import { singleReach } from '#lib/whatsapp.ts';
 	import ClientObservations from './ClientObservations.svelte';
 	import IncidentCards from './IncidentCards.svelte';
+	import NovedadesTable from './NovedadesTable.svelte';
 	import NoteThread from './NoteThread.svelte';
 	import PaymentList from './PaymentList.svelte';
 	import PaymentNotice from './PaymentNotice.svelte';
@@ -320,8 +321,11 @@
 
 		<div class="order-detail__products">{@render products()}</div>
 
-		{#if incidents?.length}
-			<h2 class="section-title" id="novedades">Novedades ({incidents.length})</h2>
+		{#if incidents}
+			<NovedadesTable {order} {incidents} canReport />
+		{/if}
+		{#if false}
+			<h2 class="section-title" id="novedades">Novedades ({incidents?.length})</h2>
 			{#if incidentCards.showMoney}
 				<p class="meta incidents__money">
 					{incidentMoney.map((row) => `${row.label} ${formatBalance(row.amount ?? 0)}`).join(' · ')}
