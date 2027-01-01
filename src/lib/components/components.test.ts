@@ -21,6 +21,7 @@ import Pagination from './Pagination.svelte';
 import { getMenu } from '#lib/navigation.ts';
 import { withoutComments } from '#lib/test-html.ts';
 import Modal from './Modal.svelte';
+import PartialPaymentModal from './PartialPaymentModal.svelte';
 import Popup from './Popup.svelte';
 import SearchInput from './SearchInput.svelte';
 import FormBanner from './FormBanner.svelte';
@@ -732,4 +733,39 @@ test('a disabled Button, IconButton or Chip carries the disabled attribute', () 
 	expect(render(Chip, { props: { label: 'No', type: 'radio', disabled: true } }).body).toMatch(
 		/<input[^>]* disabled/
 	);
+});
+
+test('PartialPaymentModal opens its dialog only for a partly paid cuenta that is not Anulada', () => {
+	const props = { action: 'imprimir' as const, onconfirm: () => {} };
+	const partly = render(PartialPaymentModal, {
+		props: { ...props, receivable: { paid: 400000, balance: 600000, isVoid: false } }
+	}).body;
+	expect(partly).toContain('<dialog');
+	expect(partly).toContain('Usted va a imprimir una cuenta de cobro con');
+	expect(partly).toMatch(/class="phrase[^"]*"[^>]*>Abono y Saldo pendiente</);
+	expect(partly).toContain('Pagado $400.000');
+	expect(partly).toContain('Saldo $600.000');
+	expect(partly).toContain('Imprimir de todos modos');
+	expect(partly).toContain('Cancelar');
+	for (const receivable of [
+		{ paid: 0, balance: 1000, isVoid: false },
+		{ paid: 1000, balance: 0, isVoid: false },
+		{ paid: 400, balance: 600, isVoid: true }
+	]) {
+		expect(render(PartialPaymentModal, { props: { ...props, receivable } }).body).not.toContain(
+			'<dialog'
+		);
+	}
+});
+
+test('PartialPaymentModal has a download wording', () => {
+	const { body } = render(PartialPaymentModal, {
+		props: {
+			action: 'descargar',
+			onconfirm: () => {},
+			receivable: { paid: 400, balance: 600, isVoid: false }
+		}
+	});
+	expect(body).toContain('Usted va a descargar una cuenta de cobro con');
+	expect(body).toContain('Descargar de todos modos');
 });

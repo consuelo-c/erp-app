@@ -816,14 +816,25 @@ test('pedidos: a trip time that is still a franja is highlighted, a typed one is
 	);
 });
 
-test('pedidos: a billed order names its cuenta in a notice, linked for each role that opens it', async () => {
+test('pedidos: a billed order says where its payments go, linked for each role that opens the cuenta', async () => {
 	const id = await newOrder();
 	const receivableId = await fixture.receivable([id]);
-	const notice = `Cuenta de cobro Nº ${receivableId}`;
+	const notice = `Los pagos de este pedido se registran en la cuenta de cobro Nº ${receivableId}`;
 	const link = `href="/cuentas-de-cobro/${receivableId}?volver=`;
 	const asStaff = withoutComments(await detailAt(id, '', SALES));
 	expect(asStaff).toContain(link);
-	expect(asStaff.match(new RegExp(notice, 'g'))?.length).toBeGreaterThanOrEqual(2);
+	expect(asStaff).toContain(notice);
+});
+
+test("pedidos: «Registrar pago en la cuenta de cobro» opens the cuenta's payment form, for the receivables policy", async () => {
+	const id = await newOrder();
+	const receivableId = await fixture.receivable([id]);
+	const label = 'Registrar pago en la cuenta de cobro';
+	const asStaff = menuOf(withoutComments(await detailAt(id, '', SALES)));
+	expect(asStaff).toContain(label);
+	expect(asStaff).toContain(`href="/pagos?cuenta=${receivableId}&amp;volver=`);
+	const unbilled = await newOrder();
+	expect(menuOf(withoutComments(await detailAt(unbilled, '', SALES)))).not.toContain(label);
 });
 
 test('pedidos: an order edited after it was picked shows «Modificado después de separado»', async () => {

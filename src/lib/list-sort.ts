@@ -10,9 +10,12 @@ export const DIRECTION_PARAM = 'dir';
 
 const LATEST_FIRST: ActiveSort = { column: 'date', direction: 'desc' };
 
-export function getActiveSort(filters: { sort?: string; direction?: SortDirection }): ActiveSort {
+export function getActiveSort(
+	filters: { sort?: string; direction?: SortDirection },
+	latestFirst = LATEST_FIRST.column
+): ActiveSort {
 	return undefined === filters.sort
-		? LATEST_FIRST
+		? { column: latestFirst, direction: 'desc' }
 		: { column: filters.sort, direction: filters.direction ?? 'asc' };
 }
 

@@ -1,12 +1,23 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
+	import PartialPaymentModal from '#lib/components/PartialPaymentModal.svelte';
+	import { isPartlyPaid } from '#lib/receivable-print.ts';
 	import ReceivablePrintout from '#lib/components/ReceivablePrintout.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const printout = $derived(data.printout);
+	let isConfirmOpen = $state(false);
+
+	function print() {
+		if (isPartlyPaid(printout)) {
+			isConfirmOpen = true;
+		} else {
+			window.print();
+		}
+	}
 </script>
 
 <svelte:head>
@@ -23,11 +34,18 @@
 		>
 			Volver a la cuenta de cobro
 		</Button>
-		<Button type="button" size="sm" inline onclick={() => window.print()}>Imprimir</Button>
+		<Button type="button" size="sm" inline onclick={print}>Imprimir</Button>
 	</div>
 
 	<ReceivablePrintout {printout} />
 </div>
+
+<PartialPaymentModal
+	bind:open={isConfirmOpen}
+	receivable={printout}
+	action="imprimir"
+	onconfirm={() => window.print()}
+/>
 
 <style>
 	.page {

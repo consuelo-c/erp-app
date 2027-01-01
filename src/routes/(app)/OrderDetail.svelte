@@ -224,10 +224,10 @@
 						id: String(order.receivableId)
 					})}{volverSearch(page.url)}"
 				>
-					Cuenta de cobro Nº {order.receivableId}
+					Los pagos de este pedido se registran en la cuenta de cobro Nº {order.receivableId}
 				</a>
 			{:else}
-				Cuenta de cobro Nº {order.receivableId}
+				Los pagos de este pedido se registran en la cuenta de cobro Nº {order.receivableId}
 			{/if}
 		</Notice>
 	</div>

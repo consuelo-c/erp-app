@@ -165,6 +165,16 @@
 			},
 			allows.receivable
 		),
+		null !== order.receivableId &&
+			holdsAnyRole(data.roles, POLICIES.receivables) && {
+				label: 'Registrar pago en la cuenta de cobro',
+				icon: 'wallet',
+				group: 'money',
+				href: `${resolve('/(app)/pagos')}?${new URLSearchParams({
+					cuenta: String(order.receivableId),
+					volver: carryVolver(resolve('/(app)/pedidos/[id]', { id }), page.url)
+				})}`
+			},
 		allowedAction(
 			{ label: 'Reportar novedad', icon: 'alert', group: 'notes', href: reportHref },
 			allows.incident
