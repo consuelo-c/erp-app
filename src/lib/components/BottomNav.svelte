@@ -14,7 +14,7 @@
 	let { items }: { items: Item[] } = $props();
 
 	const hasCurrent = $derived(items.some((item) => item.isCurrent));
-	const buttons: Record<string, HTMLButtonElement | undefined> = {};
+	const buttons: Record<string, HTMLButtonElement | undefined> = $state({});
 
 	function isCurrentItem(item: Item): boolean {
 		return !!item.isCurrent || (!!item.isFallback && !hasCurrent);

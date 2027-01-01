@@ -13,14 +13,13 @@
 
 	let { open = $bindable(false), receivable, action, onconfirm }: Props = $props();
 
-	const verb = $derived('imprimir' === action ? 'imprimir' : 'descargar');
 	const confirmLabel = $derived(
 		'imprimir' === action ? 'Imprimir de todos modos' : 'Descargar de todos modos'
 	);
 </script>
 
 {#snippet body()}
-	Usted va a {verb} una cuenta de cobro con
+	Usted va a {action} una cuenta de cobro con
 	<strong class="phrase">Abono y Saldo pendiente</strong>.
 	<span class="figures">
 		Pagado {formatPesos(receivable.paid)} · Saldo {formatPesos(receivable.balance)}

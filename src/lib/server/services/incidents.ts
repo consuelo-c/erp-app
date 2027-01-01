@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import {
 	INCIDENT_OUTCOMES,
+	isLockedResponsible,
 	isSubtracting,
 	RESPONSIBLE_PARTIES,
+	subtractedByProduct,
 	type IncidentOutcome,
 	type ResponsibleParty
 } from '#lib/incident-outcomes.ts';
@@ -96,11 +98,7 @@ function readItems(row: IncidentRow): IncidentItem[] {
 	}));
 }
 
-function isLocked(item: { responsible: ResponsibleParty }): boolean {
-	return 'UNDETERMINED' !== item.responsible;
-}
-
-function hasIncidentStatement(db: D1Database, orderId: number): D1PreparedStatement {
+function refreshHasIncidentStatement(db: D1Database, orderId: number): D1PreparedStatement {
 	return db
 		.prepare(
 			"update orders set has_incident = exists (select 1 from incidents where order_id = ? and status = 'ACTIVE' and json_array_length(incident_items) > 0) where id = ?"
@@ -109,11 +107,9 @@ function hasIncidentStatement(db: D1Database, orderId: number): D1PreparedStatem
 }
 
 function adjustments(items: NamedItem[] | IncidentItem[], sign: -1 | 1): Map<number, number> {
-	const totals = new Map<number, number>();
-	for (const item of items.filter((each) => isSubtracting(each.outcome))) {
-		totals.set(item.product_id, (totals.get(item.product_id) ?? 0) + sign * item.qty);
-	}
-	return totals;
+	return new Map(
+		[...subtractedByProduct(items)].map(([productId, qty]) => [productId, sign * qty])
+	);
 }
 
 function stockDifference(
@@ -216,26 +212,26 @@ const PAIRING_PASSES: ((before: IncidentItem, after: NamedItem) => boolean)[] = 
 
 type RowMatch = (before: IncidentItem, after: NamedItem) => boolean;
 
-function takePair(
-	{ stored, posted }: { stored: IncidentItem[]; posted: NamedItem[] },
-	before: IncidentItem,
-	matches: RowMatch
-): Pairing['paired'] {
-	const index = posted.findIndex((after) => matches(before, after));
-	if (-1 === index) {
-		return [];
-	}
-	const [after] = posted.splice(index, 1);
-	stored.splice(stored.indexOf(before), 1);
-	return [{ before, after }];
+function pairPass(state: Pairing, matches: RowMatch): Pairing {
+	return state.removed.reduce<Pairing>((next, before) => {
+		const index = next.added.findIndex((after) => matches(before, after));
+		if (-1 === index) {
+			return next;
+		}
+		return {
+			paired: [...next.paired, { before, after: next.added[index] }],
+			removed: next.removed.filter((each) => each !== before),
+			added: next.added.filter((_, position) => position !== index)
+		};
+	}, state);
 }
 
 function pairRows(storedRows: IncidentItem[], postedRows: NamedItem[]): Pairing {
-	const left = { stored: [...storedRows], posted: [...postedRows] };
-	const paired = PAIRING_PASSES.flatMap((matches) =>
-		[...left.stored].flatMap((before) => takePair(left, before, matches))
-	);
-	return { paired, removed: left.stored, added: left.posted };
+	return PAIRING_PASSES.reduce<Pairing>(pairPass, {
+		paired: [],
+		removed: storedRows,
+		added: postedRows
+	});
 }
 
 const LOCKED_MESSAGE =
@@ -245,9 +241,9 @@ const ASSIGN_MESSAGE =
 
 function roleRefusal(pairing: Pairing): Refusal | null {
 	const lockedChanged = pairing.paired.some(
-		({ before, after }) => isLocked(before) && !isSameRow(before, after)
+		({ before, after }) => isLockedResponsible(before) && !isSameRow(before, after)
 	);
-	if (lockedChanged || pairing.removed.some(isLocked)) {
+	if (lockedChanged || pairing.removed.some(isLockedResponsible)) {
 		return messageRefusal(LOCKED_MESSAGE);
 	}
 	const assigns = pairing.paired.some(
@@ -286,13 +282,13 @@ async function countBlock(db: D1Database, pairing: Pairing): Promise<Refusal | n
 function storedRows(pairing: Pairing, actor: Actor): IncidentItem[] {
 	const now = nowInSeconds();
 	const reported = { reported_at: now, reported_by: actor.username };
-	const kept = pairing.paired.map(({ before, after }) => {
+	const paired = pairing.paired.map(({ before, after }) => {
 		const isChanged = before.qty !== after.qty || before.outcome !== after.outcome;
-		const kept = { reported_at: before.reported_at, reported_by: before.reported_by };
-		return { ...after, ...(isChanged ? reported : kept) };
+		const unchanged = { reported_at: before.reported_at, reported_by: before.reported_by };
+		return { ...after, ...(isChanged ? reported : unchanged) };
 	});
 	const added = pairing.added.map((item) => ({ ...item, ...reported }));
-	return [...kept, ...added].map((item) => ({
+	return [...paired, ...added].map((item) => ({
 		product_id: item.product_id,
 		name: item.name,
 		qty: item.qty,
@@ -439,7 +435,7 @@ export async function saveIncident(
 	const results = await db.batch([
 		...stock,
 		...statements,
-		hasIncidentStatement(db, save.order_id)
+		refreshHasIncidentStatement(db, save.order_id)
 	]);
 	const id = null === current ? results[stock.length].meta.last_row_id : current.id;
 	return { ok: true, id };

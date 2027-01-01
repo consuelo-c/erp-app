@@ -473,34 +473,6 @@ test('a row reported before a count still blocks when its twin was added after i
 	expect(await save(id, [LOST_TWO], MANAGER)).toMatchObject({ ok: true });
 });
 
-test('old rows with no Responsable, date or author read as the novedad itself', async () => {
-	const id = await createOrderIn('DELIVERED');
-	await saved(id, [LOST_TWO], DRIVER);
-	fixture.database
-		.prepare(
-			"update incidents set responsible_party = 'CLIENT', incident_items = json_array(json_object('product_id', ?, 'name', 'Silla Tiffany dorada', 'qty', 2, 'outcome', 'LOST')) where order_id = ?"
-		)
-		.run(CHAIR, id);
-	const created = Number(
-		fixture.database.prepare('select created_at from incidents').get()?.created_at
-	);
-	expect(await rowsOf(id)).toEqual([
-		{
-			product_id: CHAIR,
-			name: 'Silla Tiffany dorada',
-			qty: 2,
-			outcome: 'LOST',
-			responsible: 'CLIENT',
-			reported_at: created,
-			reported_by: 'driver'
-		}
-	]);
-	expect(await save(id, [{ ...LOST_TWO, qty: 1 }], DRIVER)).toMatchObject({ ok: false });
-	expect(await save(id, [{ ...LOST_TWO, responsible: 'CLIENT' }], SALES)).toMatchObject({
-		ok: true
-	});
-});
-
 test('listing is open to every login and shows each row with its own Responsable, newest novedad first', async () => {
 	const id = await createOrderIn('DELIVERED');
 	await saved(

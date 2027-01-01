@@ -1,8 +1,9 @@
 import { isHttpError } from '@sveltejs/kit';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
-import { createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { actorWith, createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
+import { PDF_FALLBACK_MESSAGE } from '#lib/receivable-print.ts';
 import { GET } from './+server';
 
 let fixture: ReturnType<typeof createFixture>;
@@ -46,8 +47,7 @@ function download(id: number | string, user: Actor | null = SALES) {
 
 test('users outside the receivables policy get a 403 and nothing is rendered', async () => {
 	const { id } = await cuenta();
-	for (const role of ['WAREHOUSE', 'DRIVER'] as const) {
-		const user: Actor = { username: 'u', employeeId: null, roles: [role], kind: 'user' };
+	for (const user of [actorWith('WAREHOUSE'), actorWith('DRIVER')]) {
 		await expect(download(id, user)).rejects.toSatisfy((thrown) => isHttpError(thrown, 403));
 	}
 	await expect(download(id, null)).rejects.toSatisfy((thrown) => isHttpError(thrown, 401));
@@ -90,8 +90,25 @@ test('a binding failure answers a 502 with the try-again message', async () => {
 		quickAction.mockImplementationOnce(failure);
 		const response = await download(id);
 		expect(response.status).toBe(502);
-		expect(((await response.json()) as { message: string }).message).toBe(
-			'No se pudo crear el PDF. Intente de nuevo en unos segundos o use «Imprimir > Guardar como PDF».'
-		);
+		expect(((await response.json()) as { message: string }).message).toBe(PDF_FALLBACK_MESSAGE);
 	}
+});
+
+test('a render that never answers ends in the 502 instead of hanging', async () => {
+	const { id } = await cuenta();
+	vi.useFakeTimers();
+	try {
+		quickAction.mockImplementationOnce(() => new Promise(() => {}));
+		const pending = download(id);
+		await vi.advanceTimersByTimeAsync(60000);
+		expect((await pending).status).toBe(502);
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+test('a missing browser binding answers the 502', async () => {
+	const { id } = await cuenta();
+	useTestEnvironment({ DB: fixture.db });
+	expect((await download(id)).status).toBe(502);
 });

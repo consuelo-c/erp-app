@@ -3027,7 +3027,8 @@ const OPEN: OrderAllows = {
 	receivable: null,
 	despachos: null,
 	clientLink: null,
-	incident: INCIDENT_REFUSAL
+	incident: INCIDENT_REFUSAL,
+	setResponsible: null
 };
 
 const ON_THE_ROAD_ALLOWS = OPEN;
