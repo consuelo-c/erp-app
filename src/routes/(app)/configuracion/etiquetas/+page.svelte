@@ -5,6 +5,7 @@
 	import FormBanner from '#lib/components/FormBanner.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import Input from '#lib/components/Input.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
@@ -23,6 +24,12 @@
 	let draft = $state('');
 	let deleting = $state<LabelRow | null>(null);
 	let isDeleteOpen = $state(false);
+
+	const SAVED_NOTICES: Record<string, string> = {
+		crear: 'Etiqueta creada con éxito',
+		renombrar: 'Etiqueta renombrada con éxito',
+		eliminar: 'Etiqueta eliminada con éxito'
+	};
 
 	const errorOf = (action: string) => (action === form?.action ? form.message : undefined);
 	const create = createMessageErrors('name', 'message', () => errorOf('crear'));
@@ -82,6 +89,10 @@
 	{/snippet}
 
 	<UnsavedChangesGuard form="label" />
+
+	{#if form?.saved}
+		<Notice tone="success">{SAVED_NOTICES[form.saved]}</Notice>
+	{/if}
 
 	<p class="meta labels__intro">
 		Marcan a los contactos: proveedores, empleados y clientes. Transportador y Vetado no se

@@ -32,7 +32,7 @@
 	import type { DispatchRow } from '#lib/server/services/dispatch.ts';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import { telHref } from '#lib/phone.ts';
-	import { formatNameAndReach, whatsappUsernameHref } from '#lib/whatsapp.ts';
+	import { formatNameAndReach, singleReach } from '#lib/whatsapp.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -177,6 +177,7 @@
 	{/if}
 
 	{#each rows as row (`${row.direction}-${row.id}`)}
+		{@const reach = singleReach(row.clientPhone, row.clientWhatsapp)}
 		<div class="trip">
 			<Card href={rowHref(row)} modified={row.modifiedAfterStaging}>
 				{#snippet head()}
@@ -214,9 +215,9 @@
 				{#each row.extensionIds as extensionId (extensionId)}
 					<p class="row__extension">Sigue en el pedido #{extensionId}</p>
 				{/each}
-				{#if row.clientPhone || row.clientWhatsapp}<div class="trip__spacer"></div>{/if}
+				{#if reach}<div class="trip__spacer"></div>{/if}
 			</Card>
-			{#if row.clientPhone || row.clientWhatsapp}
+			{#if reach}
 				<div class="trip__reach">
 					{#if row.clientPhone}
 						<IconButton
@@ -225,15 +226,13 @@
 							href={telHref(row.clientPhone)}
 						/>
 					{/if}
-					{#if row.clientWhatsapp}
-						<IconButton
-							icon="whatsapp"
-							label="WhatsApp a {row.clientName}"
-							href={whatsappUsernameHref(row.clientWhatsapp)}
-							target="_blank"
-							rel="noopener"
-						/>
-					{/if}
+					<IconButton
+						icon="whatsapp"
+						label="WhatsApp a {row.clientName}"
+						href={reach.href}
+						target="_blank"
+						rel="noopener"
+					/>
 				</div>
 			{/if}
 		</div>

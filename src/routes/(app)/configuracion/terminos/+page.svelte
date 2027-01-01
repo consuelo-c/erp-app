@@ -29,7 +29,7 @@
 	>
 		{#snippet notice()}
 			{#if form?.saved}
-				<Notice tone="success">✓ Guardado</Notice>
+				<Notice tone="success">Términos guardados con éxito</Notice>
 			{/if}
 		{/snippet}
 	</MarkdownEditor>

@@ -438,12 +438,12 @@ test('AccordionMenu opens only the parent holding the current page, its pages th
 	expect(body).toMatch(/<a [^>]*href="\/caja"[^>]*aria-current="page"/);
 });
 
-test('AccordionMenu draws the «Nómina» subheading once, before its first page', () => {
+test('AccordionMenu draws no subheading: Configuración ends with its two payroll pages', () => {
 	const menu = getMenu(['ADMIN']);
 	const { body } = render(AccordionMenu, { props: { menu, currentHref: '/configuracion' } });
-	expect(body.match(/accordion__subheading[^>]*>Nómina</g)).toHaveLength(1);
-	expect(body.indexOf('>Nómina<')).toBeLessThan(body.indexOf('Parámetros de nómina'));
-	expect(body.indexOf('Logins')).toBeLessThan(body.indexOf('>Nómina<'));
+	expect(body).not.toContain('>Nómina<');
+	expect(body.indexOf('Logins')).toBeLessThan(body.indexOf('Parámetros de nómina'));
+	expect(body.indexOf('Parámetros de nómina')).toBeLessThan(body.indexOf('Festivos'));
 });
 
 test('AccordionMenu with no current page opens no parent and renders no link', () => {

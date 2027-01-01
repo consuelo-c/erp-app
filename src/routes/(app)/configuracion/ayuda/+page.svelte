@@ -31,7 +31,7 @@
 		{#snippet notice()}
 			{#if form?.saved}
 				<Notice tone="success">
-					✓ Guardado · <a class="link" href={resolve('/(app)/ayuda')}>Ver en Ayuda</a>
+					Ayuda guardada con éxito · <a class="link" href={resolve('/(app)/ayuda')}>Ver en Ayuda</a>
 				</Notice>
 			{/if}
 		{/snippet}

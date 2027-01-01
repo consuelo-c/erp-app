@@ -59,7 +59,7 @@
 	>
 		<FormBanner message={errors.banner} />
 		{#if form?.saved}
-			<Notice tone="success">✓ Guardado</Notice>
+			<Notice tone="success">Pagos Bre-B guardados con éxito</Notice>
 		{/if}
 
 		<Field

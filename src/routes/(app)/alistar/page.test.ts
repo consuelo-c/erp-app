@@ -61,10 +61,18 @@ function pageOf(data: Data): string {
 
 const ONLINE: Data = { report, capturedAt: null, openOrderIds: null, text: '' };
 
-test('two tabs, «Por día» selected first and «Totales» beside it', () => {
+test('no tabs: Totales comes first, then Por día, both visible', () => {
 	const body = pageOf(ONLINE);
-	expect(body).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>\s*Por día\s*</);
-	expect(body).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>\s*Totales\s*</);
+	expect(body).not.toContain('role="tab"');
+	expect(body).not.toMatch(/hidden/);
+	expect(body.indexOf('id="totales"')).toBeGreaterThan(-1);
+	expect(body.indexOf('id="por-dia"')).toBeGreaterThan(body.indexOf('id="totales"'));
+});
+
+test('«Totales» and «Por día» are in-page links to their sections', () => {
+	const body = pageOf(ONLINE);
+	expect(body).toMatch(/<a[^>]*href="#totales"[^>]*>\s*Totales\s*</);
+	expect(body).toMatch(/<a[^>]*href="#por-dia"[^>]*>\s*Por día\s*</);
 });
 
 test('Por día: one block per day, oldest first, titled with its orders, only the first open', () => {
@@ -82,10 +90,10 @@ test('Por día: a day holds its product totals', () => {
 	expect(body).toMatch(/Vie 4 dic[^]*?Silla Tiffany dorada[^]*?>120</);
 });
 
-test('Totales sums the whole range, in its own panel', () => {
+test('Totales sums the whole range, in its own section', () => {
 	const body = pageOf(ONLINE);
 	expect(body).toMatch(
-		/<div[^>]*id="totales"[^>]*hidden[^>]*>[^]*?Mantel blanco 3×3[^]*?>12<[^]*?Silla Tiffany dorada[^]*?>120</
+		/<div[^>]*id="totales"[^>]*>[^]*?Mantel blanco 3×3[^]*?>12<[^]*?Silla Tiffany dorada[^]*?>120</
 	);
 });
 

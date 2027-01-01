@@ -7,7 +7,7 @@
 	import Drawer from '#lib/components/Drawer.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
 	import { BOTTOM_BAR_TOP } from '#lib/bottom-bar.ts';
-	import { findCurrentHref, getBarSlots, getMenu } from '#lib/navigation.ts';
+	import { findBarSlotHref, findCurrentHref, getBarSlots, getMenu } from '#lib/navigation.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -35,10 +35,14 @@
 		403 === page.status ? undefined : findCurrentHref(menu, page.url.pathname)
 	);
 
+	const barSlotList = $derived(getBarSlots(menu));
+	const barHref = $derived(
+		403 === page.status ? undefined : findBarSlotHref(barSlotList, page.url.pathname)
+	);
 	const barSlots = $derived(
-		getBarSlots(menu).map((slot) => ({
+		barSlotList.map((slot) => ({
 			...slot,
-			isCurrent: !isDrawerOpen && slot.href === currentHref
+			isCurrent: !isDrawerOpen && slot.href === barHref
 		}))
 	);
 	const barItems = $derived([
