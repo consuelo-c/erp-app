@@ -384,7 +384,7 @@ test('printouts are black on white in the serif and sans pair, with no palette i
 	const printouts = [
 		'src/routes/(app)/pedidos/HalfLetterPrintout.svelte',
 		'src/routes/(app)/pedidos/OrderPrintout.svelte',
-		'src/routes/(app)/cuentas-de-cobro/[id]/impresion/+page@.svelte',
+		'src/lib/components/ReceivablePrintout.svelte',
 		'src/routes/(app)/nomina/[id]/comprobante/+page@.svelte',
 		'src/routes/(app)/caja/comprobante/+page@.svelte'
 	];

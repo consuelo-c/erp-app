@@ -4,6 +4,8 @@
 	import { page } from '$app/state';
 	import { allowedAction } from '#lib/allows.ts';
 	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+	import CopyNotice from '#lib/components/CopyNotice.svelte';
+	import { LinkCopier } from '#lib/copy-link.svelte.ts';
 	import Badge from '#lib/components/Badge.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
@@ -25,6 +27,8 @@
 
 	const isRedirected = $derived('contabilidad' === page.url.searchParams.get('aviso'));
 
+	const linkCopier = new LinkCopier();
+
 	const menuActions: (MenuAction | false)[] = $derived([
 		{
 			label: 'Imprimir',
@@ -32,6 +36,18 @@
 			group: 'view',
 			href: resolve('/(app)/cuentas-de-cobro/[id]/impresion', { id }),
 			reload: true
+		},
+		!!receivable.publicToken && {
+			label: 'Copiar enlace del cliente',
+			icon: 'copy',
+			group: 'view',
+			onclick: () =>
+				linkCopier.copy(
+					new URL(
+						resolve('/mi-cuenta-de-cobro/[token]', { token: String(receivable.publicToken) }),
+						page.url.origin
+					).href
+				)
 		},
 		allowedAction(
 			{
@@ -179,6 +195,7 @@
 	<div class="payments">
 		<PaymentList payments={receivable.payments} readsCashBook={data.readsCashBook} />
 	</div>
+	<CopyNotice notice={linkCopier.notice} />
 </Screen>
 
 <style>

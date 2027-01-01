@@ -10,7 +10,12 @@ import {
 	setSessionCookie
 } from '#lib/server/session-cookie.ts';
 
-const CLIENT_ROUTES = new Set(['/', '/mi-pedido/[token]', '/mi-cotizacion/[token]']);
+const CLIENT_ROUTES = new Set([
+	'/',
+	'/mi-pedido/[token]',
+	'/mi-cotizacion/[token]',
+	'/mi-cuenta-de-cobro/[token]'
+]);
 
 async function resolveUser(event: RequestEvent): Promise<Actor | null> {
 	const token = event.cookies.get(SESSION_COOKIE);

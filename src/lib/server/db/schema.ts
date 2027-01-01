@@ -228,6 +228,7 @@ export const receivables = sqliteTable(
 			.notNull()
 			.references(() => contacts.id),
 		issueDate: text('issue_date').notNull(),
+		publicToken: text('public_token').unique(),
 		attributes: text('attributes').notNull().default('{}'),
 		...auditColumns
 	},

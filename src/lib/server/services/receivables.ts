@@ -6,6 +6,7 @@ import { parsePesos } from '#lib/payroll.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, type Diff } from '../audit';
+import { createPublicToken, publicTokenSchema } from '../public-token';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
 import {
 	containing,
@@ -161,6 +162,7 @@ function issueStatements(db: D1Database, actor: Actor, issued: IssuedReceivable)
 			issue_date: getTodaysDate(),
 			attributes: toAttributes(issued.paymentTerms)
 		},
+		unlogged: { public_token: createPublicToken() },
 		logged: { order_ids: toLoggedIds(issued.orders.map(({ id }) => id)) }
 	});
 	const links = issued.orders.flatMap((order) =>
@@ -421,6 +423,7 @@ export type ReceivableDetail = {
 	balance: number;
 	isVoid: boolean;
 	lastOpenDay: string;
+	publicToken: string | null;
 	allows: { payment: string | null; edit: string | null };
 };
 
@@ -438,23 +441,28 @@ type DetailRow = ClientRow & {
 	service_date: string;
 	attributes: string;
 	contact_attributes: string;
+	public_token: string | null;
 	total: number;
 	paid: number;
 	balance: number;
 	is_void: number;
 };
 
-async function findDetailRow(db: D1Database, id: number): Promise<DetailRow | null> {
+async function findDetailRow(
+	db: D1Database,
+	key: { id: number } | { token: string }
+): Promise<DetailRow | null> {
+	const [column, value] = 'id' in key ? ['id', key.id] : ['public_token', key.token];
 	return db
 		.prepare(
-			`select receivables.id, issue_date, ${RECEIVABLE_SERVICE_DATE_SQL} as service_date, receivables.attributes, contacts.id as contact_id, full_name, phone, whatsapp, document_id,
+			`select receivables.id, issue_date, ${RECEIVABLE_SERVICE_DATE_SQL} as service_date, receivables.attributes, receivables.public_token, contacts.id as contact_id, full_name, phone, whatsapp, document_id,
 			contacts.attributes as contact_attributes,
 			${RECEIVABLE_TOTAL_SQL} as total, ${RECEIVABLE_PAID_SQL} as paid,
 			${RECEIVABLE_BALANCE_SQL} as balance, ${RECEIVABLE_VOID_SQL} as is_void
 			from receivables join contacts on contacts.id = receivables.client_id
-			where receivables.id = ?`
+			where receivables.${column} = ?`
 		)
-		.bind(id)
+		.bind(value)
 		.first<DetailRow>();
 }
 
@@ -506,7 +514,8 @@ function toDetail(
 		total: row.total,
 		paid: row.paid,
 		balance: row.balance,
-		isVoid: 1 === row.is_void
+		isVoid: 1 === row.is_void,
+		publicToken: row.public_token
 	};
 }
 
@@ -521,7 +530,7 @@ export async function getReceivableDetail(
 		return null;
 	}
 	const [row, orders, payments, shares] = await Promise.all([
-		findDetailRow(db, parsedId.data),
+		findDetailRow(db, { id: parsedId.data }),
 		findOrders(db, parsedId.data),
 		findPayments(db, parsedId.data),
 		findShares(db, parsedId.data)
@@ -586,6 +595,20 @@ function toAddress(contactAttributes: string): string {
 	return [address_1, address_2].filter(Boolean).join(', ');
 }
 
+async function toPrintout(
+	db: D1Database,
+	row: DetailRow | null
+): Promise<ReceivablePrintout | null> {
+	if (null === row) {
+		return null;
+	}
+	const [orders, company] = await Promise.all([
+		findPrintedOrders(db, row.id),
+		readSettings(db, COMPANY_SETTINGS)
+	]);
+	return { ...toDetail(row), orders, company };
+}
+
 export async function getReceivablePrintout(
 	db: D1Database,
 	id: unknown,
@@ -596,15 +619,18 @@ export async function getReceivablePrintout(
 	if (!parsedId.success) {
 		return null;
 	}
-	const [row, orders, company] = await Promise.all([
-		findDetailRow(db, parsedId.data),
-		findPrintedOrders(db, parsedId.data),
-		readSettings(db, COMPANY_SETTINGS)
-	]);
-	if (null === row) {
+	return toPrintout(db, await findDetailRow(db, { id: parsedId.data }));
+}
+
+export async function getReceivablePrintoutByToken(
+	db: D1Database,
+	token: unknown
+): Promise<ReceivablePrintout | null> {
+	const parsedToken = publicTokenSchema.safeParse(token);
+	if (!parsedToken.success) {
 		return null;
 	}
-	return { ...toDetail(row), orders, company };
+	return toPrintout(db, await findDetailRow(db, { token: parsedToken.data }));
 }
 
 export type ReceivableFormOrder = ReceivableOrder & { paid: number; balance: number };

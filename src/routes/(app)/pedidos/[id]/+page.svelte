@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CopyNotice from '#lib/components/CopyNotice.svelte';
+	import { LinkCopier } from '#lib/copy-link.svelte.ts';
 	import Textarea from '#lib/components/Textarea.svelte';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
@@ -62,19 +64,10 @@
 			: 'El transporte, el depósito y el total son lo que se le cobra al cliente, no pagos recibidos. Registra con «Cobrar o devolver» el pago del pedido y el depósito de garantía.'
 	);
 
-	let copyNotice = $state<string | null>(null);
-	let copyTimer: ReturnType<typeof setTimeout> | undefined;
+	const linkCopier = new LinkCopier();
 
-	async function copyClientLink(token: string) {
-		const link = new URL(resolve('/mi-pedido/[token]', { token }), page.url.origin);
-		try {
-			await navigator.clipboard.writeText(link.href);
-			copyNotice = 'Enlace copiado';
-		} catch {
-			copyNotice = 'No se pudo copiar el enlace';
-		}
-		clearTimeout(copyTimer);
-		copyTimer = setTimeout(() => (copyNotice = null), 3000);
+	function copyClientLink(token: string) {
+		return linkCopier.copy(new URL(resolve('/mi-pedido/[token]', { token }), page.url.origin).href);
 	}
 
 	function startCancel() {
@@ -287,9 +280,7 @@
 		{/snippet}
 	</OrderDetail>
 
-	{#if copyNotice}
-		<p class="copy-notice" role="status">{copyNotice}</p>
-	{/if}
+	<CopyNotice notice={linkCopier.notice} />
 </Screen>
 
 {#if null === allows.correctStatus}
@@ -359,18 +350,5 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
-	}
-
-	.copy-notice {
-		position: sticky;
-		bottom: 0;
-		padding: var(--space-6) var(--space-7);
-		margin-top: var(--space-8);
-		font: var(--weight-semibold) var(--text-base) / 1.3 var(--font-sans);
-		color: var(--surface-card);
-		text-align: center;
-		background: var(--text-body);
-		border-radius: var(--radius-input);
-		box-shadow: var(--shadow-dialog);
 	}
 </style>

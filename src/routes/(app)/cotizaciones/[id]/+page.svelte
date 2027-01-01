@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CopyNotice from '#lib/components/CopyNotice.svelte';
+	import { LinkCopier } from '#lib/copy-link.svelte.ts';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { carryVolver, volverSearch } from '#lib/navigation.ts';
@@ -49,19 +51,12 @@
 			};
 	}
 
-	let copyNotice = $state<string | null>(null);
-	let copyTimer: ReturnType<typeof setTimeout> | undefined;
+	const linkCopier = new LinkCopier();
 
-	async function copyClientLink(token: string) {
-		const link = new URL(resolve('/mi-cotizacion/[token]', { token }), page.url.origin);
-		try {
-			await navigator.clipboard.writeText(link.href);
-			copyNotice = 'Enlace copiado';
-		} catch {
-			copyNotice = 'No se pudo copiar el enlace';
-		}
-		clearTimeout(copyTimer);
-		copyTimer = setTimeout(() => (copyNotice = null), 3000);
+	function copyClientLink(token: string) {
+		return linkCopier.copy(
+			new URL(resolve('/mi-cotizacion/[token]', { token }), page.url.origin).href
+		);
 	}
 
 	const convertStep = $derived(
@@ -274,9 +269,7 @@
 		</aside>
 	</div>
 
-	{#if copyNotice}
-		<p class="copy-notice" role="status">{copyNotice}</p>
-	{/if}
+	<CopyNotice notice={linkCopier.notice} />
 </Screen>
 
 {#if null === quote.allows.cancel}
@@ -326,18 +319,5 @@
 
 	.detail-list .meta {
 		display: block;
-	}
-
-	.copy-notice {
-		position: sticky;
-		bottom: 0;
-		padding: var(--space-6) var(--space-7);
-		margin-top: var(--space-8);
-		font: var(--weight-semibold) var(--text-base) / 1.3 var(--font-sans);
-		color: var(--surface-card);
-		text-align: center;
-		background: var(--text-body);
-		border-radius: var(--radius-input);
-		box-shadow: var(--shadow-dialog);
 	}
 </style>

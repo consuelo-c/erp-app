@@ -22,6 +22,7 @@ import {
 	getReceivableEditForm,
 	getReceivableIssueForm,
 	getReceivablePrintout,
+	getReceivablePrintoutByToken,
 	issueReceivable,
 	listBillableOrders,
 	listReceivables,
@@ -348,6 +349,30 @@ test('an order left out of a cuenta can be billed again', async () => {
 test('editing a cuenta that does not exist is refused', async () => {
 	expect(await edit(9999, [ORDER_A])).toMatchObject({ ok: false });
 	expect(linkOf(ORDER_A)).toBeNull();
+});
+
+function tokenOf(id: number): string {
+	return String(readReceivable(id)?.public_token);
+}
+
+test('a new cuenta gets a public token that stays after orders are added or removed', async () => {
+	const id = await issued([ORDER_A]);
+	const token = tokenOf(id);
+	expect(token).toMatch(/^[0-9a-z]{13}$/);
+	await edit(id, [ORDER_A, ORDER_B]);
+	expect(tokenOf(id)).toBe(token);
+	await edit(id, [ORDER_B]);
+	expect(tokenOf(id)).toBe(token);
+	expect((await detailOf(id)).publicToken).toBe(token);
+});
+
+test('the printout by token matches the staff printout; a wrong token gives null', async () => {
+	const id = await issued([ORDER_A, ORDER_B]);
+	const byToken = await getReceivablePrintoutByToken(db, tokenOf(id));
+	expect(byToken).toEqual(await getReceivablePrintout(db, id, MANAGER));
+	expect(byToken?.id).toBe(id);
+	expect(await getReceivablePrintoutByToken(db, 'zzzzzzzzzzzzz')).toBeNull();
+	expect(await getReceivablePrintoutByToken(db, 'short')).toBeNull();
 });
 
 test('issuing logs CREATED with the order ids and payment_terms', async () => {
