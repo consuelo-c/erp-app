@@ -13,10 +13,11 @@
 	const current = $derived(incidents.find((each) => 'ACTIVE' === each.status) ?? null);
 	const items = $derived(current?.items ?? []);
 	const units = $derived(items.reduce((sum, item) => sum + item.qty, 0));
+	const unitsLabel = $derived(`${units} ${1 === units ? 'unidad' : 'unidades'}`);
 </script>
 
 {#if current && 0 < items.length}
-	<h2 class="section-title" id="novedades">Novedades ({units} unidades)</h2>
+	<h2 class="section-title" id="novedades">Novedades ({unitsLabel})</h2>
 	<table class="novedades">
 		<thead>
 			<tr>
