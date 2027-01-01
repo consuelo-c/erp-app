@@ -18,6 +18,7 @@ const OWN_EDITOR_KEYS = [
 	'CONTACTS_LABELS',
 	'BREB_QR',
 	'BREB_KEY',
+	'RECEIVABLES_SIGNATURE',
 	'CASH_NEXT_INFLOW_RECEIPT',
 	'CASH_NEXT_OUTFLOW_RECEIPT'
 ] as const;
@@ -48,34 +49,70 @@ export async function getSystemSettings(
 	return Object.fromEntries(keysOf(modules).map((key) => [key, current[key]]));
 }
 
+type SettingChange = { key: string; before: string; after: string };
+
 export async function updateSystemSettings(
 	db: D1Database,
-	{ modules, values }: { modules: SettingModule[]; values: unknown },
+	{ modules, values, signature }: { modules: SettingModule[]; values: unknown; signature?: string },
 	actor: Actor | null
 ): Promise<SaveResult> {
 	requireRole(actor, POLICIES.settings);
 	const form = formSchema.parse(values);
 	const fields = keysOf(modules).map((key) => ({ key, parsed: parseField(key, form) }));
-	const errors = collectErrors(fields);
+	const parsedSignature = parseSignature(signature);
+	const errors: Record<string, string> = collectErrors(fields);
+	if (parsedSignature && 'message' in parsedSignature) {
+		errors.RECEIVABLES_SIGNATURE = parsedSignature.message;
+	}
 	if (Object.keys(errors).length > 0) {
 		return fieldsRefusal(errors);
 	}
 	const current = await findSystemSettings(db);
-	const statements = fields.flatMap(({ key, parsed }) =>
+	const changes: SettingChange[] = fields.map(({ key, parsed }) => ({
+		key,
+		before: current[key],
+		after: 'value' in parsed ? parsed.value : current[key]
+	}));
+	if (parsedSignature && 'value' in parsedSignature) {
+		const before = await readSignature(db);
+		changes.push({ key: 'RECEIVABLES_SIGNATURE', before, after: parsedSignature.value });
+	}
+	await saveChanges(db, changes, actor);
+	return { ok: true };
+}
+
+async function saveChanges(db: D1Database, changes: SettingChange[], actor: Actor) {
+	const statements = changes.flatMap(({ key, before, after }) =>
 		auditedUpdate(db, {
 			table: 'settings',
 			entityType: 'SETTINGS',
 			actor,
 			idColumn: 'key',
 			id: key,
-			current: { value: current[key] },
-			changes: { value: 'value' in parsed ? parsed.value : current[key] }
+			current: { value: before },
+			changes: { value: after }
 		})
 	);
 	if (statements.length > 0) {
 		await db.batch(statements);
 	}
-	return { ok: true };
+}
+
+function parseSignature(signature: string | undefined): ParsedField | null {
+	if (undefined === signature) {
+		return null;
+	}
+	const result = SETTING_SCHEMAS.RECEIVABLES_SIGNATURE.safeParse(signature);
+	return result.success ? { value: result.data } : { message: result.error.issues[0].message };
+}
+
+async function readSignature(db: D1Database): Promise<string> {
+	return (await readSettings(db, ['RECEIVABLES_SIGNATURE'])).RECEIVABLES_SIGNATURE;
+}
+
+export async function getSignature(db: D1Database, actor: Actor | null): Promise<string> {
+	requireRole(actor, POLICIES.settings);
+	return readSignature(db);
 }
 
 function collectErrors(fields: { key: SystemSettingKey; parsed: ParsedField }[]) {

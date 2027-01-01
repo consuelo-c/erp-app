@@ -3,7 +3,7 @@ import { contactLabelsSchema } from './contact-labels';
 import { normalizePhone } from '#lib/phone.ts';
 import {
 	BREB_KEY_MAX_LENGTH,
-	BREB_QR_MAX_BYTES,
+	IMAGE_MAX_BYTES,
 	type SettingKey,
 	HELP_MAX_LENGTH,
 	TERMS_MAX_LENGTH
@@ -13,7 +13,7 @@ const POSITIVE_INTEGER_MESSAGE = 'Escribe un número entero mayor que cero';
 const VALIDITY_DAYS_MESSAGE = 'Escribe un número entero de 1 a 365';
 const FREEZE_DAY_MESSAGE = 'Escribe un número entero de 1 a 28';
 
-const BREB_QR_PATTERN = /^data:image\/(?:png|svg\+xml);base64,([A-Za-z0-9+/]*={0,2})$/;
+const IMAGE_PATTERN = /^data:image\/(?:png|svg\+xml);base64,([A-Za-z0-9+/]*={0,2})$/;
 
 const textSchema = z.string().trim().min(1, 'Escribe un valor');
 const positiveIntegerSchema = z.coerce
@@ -52,6 +52,21 @@ const jsonTextSchema = z.string().transform((value, context) => {
 function decodedBytes(base64: string): number {
 	const padding = base64.length - base64.replace(/=+$/, '').length;
 	return (base64.length * 3) / 4 - padding;
+}
+
+function imageSchema(subject: string) {
+	return z
+		.string()
+		.trim()
+		.refine(
+			(value) => '' === value || IMAGE_PATTERN.test(value),
+			`${subject} debe ser una imagen PNG o SVG`
+		)
+		.refine(
+			(value) =>
+				'' === value || decodedBytes(value.slice(value.indexOf(',') + 1)) <= IMAGE_MAX_BYTES,
+			`${subject} no puede pesar más de 200 KB`
+		);
 }
 
 export const SETTING_SCHEMAS = {
@@ -103,18 +118,8 @@ export const SETTING_SCHEMAS = {
 		.trim()
 		.min(1, 'Escribe el texto de la ayuda')
 		.max(HELP_MAX_LENGTH, 'La ayuda no puede pasar de 50.000 caracteres'),
-	BREB_QR: z
-		.string()
-		.trim()
-		.refine(
-			(value) => '' === value || BREB_QR_PATTERN.test(value),
-			'El QR debe ser una imagen PNG o SVG'
-		)
-		.refine(
-			(value) =>
-				'' === value || decodedBytes(value.slice(value.indexOf(',') + 1)) <= BREB_QR_MAX_BYTES,
-			'El QR no puede pesar más de 200 KB'
-		),
+	BREB_QR: imageSchema('El QR'),
+	RECEIVABLES_SIGNATURE: imageSchema('La firma'),
 	BREB_KEY: z.string().trim().max(BREB_KEY_MAX_LENGTH, 'La llave no puede pasar de 50 caracteres'),
 	CASH_NEXT_INFLOW_RECEIPT: positiveIntegerSchema,
 	CASH_NEXT_OUTFLOW_RECEIPT: positiveIntegerSchema,

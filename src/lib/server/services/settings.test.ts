@@ -10,6 +10,7 @@ import { openWeek, saveDraft } from './payroll';
 import {
 	getBreB,
 	getHelp,
+	getSignature,
 	getHolidays,
 	getSystemSettings,
 	getTerms,
@@ -590,4 +591,68 @@ test('a vacation season missing a date is refused under its index', async () => 
 		message: CHECK_FIELDS,
 		errors: { 0: 'Escoge la fecha' }
 	});
+});
+
+const signatureModules: SettingModule[] = ['COMPANY', 'QUOTES', 'RECEIVABLES'];
+
+async function saveSignature(signature: string | undefined, actor = ADMIN) {
+	const values = toForm(await getSystemSettings(db, signatureModules, actor));
+	return updateSystemSettings(db, { modules: signatureModules, values, signature }, actor);
+}
+
+test('the signature starts empty and the generic settings ignore it', async () => {
+	expect(await getSignature(db, MANAGER)).toBe('');
+	expect(await getSystemSettings(db, signatureModules, MANAGER)).not.toHaveProperty(
+		'RECEIVABLES_SIGNATURE'
+	);
+	for (const actor of [SALES, WAREHOUSE, DRIVER]) {
+		expect(isHttpError(await getSignature(db, actor).catch((caught) => caught), 403)).toBe(true);
+	}
+});
+
+test('a png or svg signature saves, a cleared one empties it, none keeps it', async () => {
+	expect(await saveSignature(PNG_URL)).toEqual({ ok: true });
+	expect(await getSignature(db, ADMIN)).toBe(PNG_URL);
+	expect(await saveSignature(undefined)).toEqual({ ok: true });
+	expect(await getSignature(db, ADMIN)).toBe(PNG_URL);
+	expect(await saveSignature(SVG_URL)).toEqual({ ok: true });
+	expect(readValue('RECEIVABLES_SIGNATURE')).toMatchObject({ value: SVG_URL, updated_by: 'admin' });
+	expect(await saveSignature('')).toEqual({ ok: true });
+	expect(await getSignature(db, ADMIN)).toBe('');
+});
+
+test('a wrong type or a signature over 200 KB is refused with the signature messages, saving nothing', async () => {
+	const jpeg = `data:image/jpeg;base64,${Buffer.from('x').toString('base64')}`;
+	const big = `data:image/png;base64,${Buffer.alloc(200 * 1024 + 1).toString('base64')}`;
+	const edge = `data:image/png;base64,${Buffer.alloc(200 * 1024).toString('base64')}`;
+	expect(await saveSignature(jpeg)).toMatchObject({
+		ok: false,
+		errors: { RECEIVABLES_SIGNATURE: 'La firma debe ser una imagen PNG o SVG' }
+	});
+	expect(await saveSignature(big)).toMatchObject({
+		ok: false,
+		errors: { RECEIVABLES_SIGNATURE: 'La firma no puede pesar más de 200 KB' }
+	});
+	expect(await getSignature(db, ADMIN)).toBe('');
+	expect(await saveSignature(edge)).toEqual({ ok: true });
+});
+
+test('a refused text setting saves neither the text nor the signature, and a refused signature saves no text', async () => {
+	const values = toForm(await getSystemSettings(db, signatureModules, ADMIN));
+	const bad = { ...values, COMPANY_NAME: '' };
+	const refused = await updateSystemSettings(
+		db,
+		{ modules: signatureModules, values: bad, signature: PNG_URL },
+		ADMIN
+	);
+	expect(refused).toMatchObject({ ok: false, errors: { COMPANY_NAME: expect.any(String) } });
+	expect(await getSignature(db, ADMIN)).toBe('');
+	const jpeg = `data:image/jpeg;base64,${Buffer.from('x').toString('base64')}`;
+	const renamed = { ...values, COMPANY_NAME: 'Otro nombre' };
+	await updateSystemSettings(
+		db,
+		{ modules: signatureModules, values: renamed, signature: jpeg },
+		ADMIN
+	);
+	expect(readValue('COMPANY_NAME')).not.toMatchObject({ value: 'Otro nombre' });
 });

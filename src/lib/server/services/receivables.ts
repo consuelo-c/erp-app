@@ -566,6 +566,7 @@ export type ReceivablePrintout = {
 	paid: number;
 	balance: number;
 	isVoid: boolean;
+	signature: string;
 	company: CompanySettings;
 };
 
@@ -602,11 +603,12 @@ async function toPrintout(
 	if (null === row) {
 		return null;
 	}
-	const [orders, company] = await Promise.all([
+	const [orders, company, { RECEIVABLES_SIGNATURE: signature }] = await Promise.all([
 		findPrintedOrders(db, row.id),
-		readSettings(db, COMPANY_SETTINGS)
+		readSettings(db, COMPANY_SETTINGS),
+		readSettings(db, ['RECEIVABLES_SIGNATURE'])
 	]);
-	return { ...toDetail(row), orders, company };
+	return { ...toDetail(row), orders, company, signature };
 }
 
 export async function getReceivablePrintout(

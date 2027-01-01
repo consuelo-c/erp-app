@@ -40,6 +40,7 @@ const base: ReceivablePrintout = {
 	paid: 0,
 	balance: 2000,
 	isVoid: false,
+	signature: '',
 	company: {
 		COMPANY_NAME: 'Banquetes Consuelo C.',
 		COMPANY_ADDRESS: 'Calle 38a #79-18, Medellín, Colombia',
@@ -181,4 +182,29 @@ test("the cuenta de cobro's header reads the company's address and bare WhatsApp
 		/<div class="print-small[^"]*">Calle 38a #79-18, Medellín, Colombia · 300 611 3392<\/div>/
 	);
 	expect(body).not.toContain('604 411 44 29');
+});
+
+const SIGNATURE = 'data:image/png;base64,c2lnbmVk';
+
+test('the signature prints on the bank-account line, above the legal texts, and nowhere else', () => {
+	const body = printout({ signature: SIGNATURE });
+	expect(body.match(/<img[^>]*class="signature__image/g)).toHaveLength(1);
+	expect(body).toMatch(
+		/Consuelo E\. Cifuentes V\.[\s\S]*src="data:image\/png;base64,c2lnbmVk"[\s\S]*Extienda todos los cheques/
+	);
+});
+
+test('an «Anulada» cuenta, or none uploaded, prints the signature line empty', () => {
+	expect(printout({ signature: SIGNATURE, orders: [], total: 0, isVoid: true })).not.toContain(
+		'signature__image'
+	);
+	const body = printout();
+	expect(body).not.toContain('signature__image');
+	expect(body).toContain('class="signature signature--payment');
+});
+
+test('the empty signature line at the bottom of the page is gone', () => {
+	const body = printout({ signature: SIGNATURE });
+	expect(body.match(/class="signature /g)).toHaveLength(1);
+	expect(body).toMatch(/signature[\s\S]*Extienda todos[\s\S]*Calle 38a #79-18/);
 });

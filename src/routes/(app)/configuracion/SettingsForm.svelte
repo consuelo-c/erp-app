@@ -23,15 +23,16 @@
 
 	interface Props {
 		settings: Partial<SystemSettings>;
+		signature?: string;
 		form: {
 			saved?: boolean;
-			errors?: Partial<Record<SystemSettingKey, string>>;
+			errors?: Record<string, string>;
 			values?: Record<string, FormDataEntryValue>;
 		} | null;
 		children?: Snippet;
 	}
 
-	let { settings, form, children }: Props = $props();
+	let { settings, signature, form, children }: Props = $props();
 
 	const errors = createFormErrors(() =>
 		form?.errors ? { message: CHECK_FIELDS, errors: form.errors } : null
@@ -61,8 +62,22 @@
 		};
 	}
 
+	let picked = $state<string | null>(null);
+	let isCleared = $state(false);
+	const preview = $derived(isCleared ? '' : (picked ?? signature ?? ''));
+
+	function pick(event: Event & { currentTarget: HTMLInputElement }) {
+		const file = event.currentTarget.files?.[0];
+		isCleared = false;
+		picked = file ? URL.createObjectURL(file) : null;
+	}
+
 	const keepValues: SubmitFunction = () => {
-		return ({ update }) => update({ reset: false });
+		return async ({ update }) => {
+			await update({ reset: false });
+			picked = null;
+			isCleared = false;
+		};
 	};
 </script>
 
@@ -72,6 +87,7 @@
 	id="settings"
 	class="settings"
 	method="POST"
+	enctype={undefined === signature ? undefined : 'multipart/form-data'}
 	novalidate
 	use:enhance={withBannerScroll(keepValues)}
 >
@@ -113,6 +129,41 @@
 					</Field>
 				{/if}
 			{/each}
+			{#if 'RECEIVABLES' === module && undefined !== signature}
+				{@const error = errors.of('RECEIVABLES_SIGNATURE')}
+				<Field
+					label={SETTINGS.RECEIVABLES_SIGNATURE.label}
+					id="signature"
+					hint="PNG o SVG, de hasta 200 KB. Se imprime en la línea de la firma de cada cuenta de cobro, menos en las anuladas."
+					{error}
+				>
+					{#if preview}
+						<img class="settings__signature" src={preview} alt="Firma de la cuenta de cobro" />
+					{/if}
+					<input
+						id="signature"
+						name="signature"
+						type="file"
+						accept="image/png,image/svg+xml"
+						aria-invalid={undefined !== error}
+						onchange={pick}
+					/>
+				</Field>
+				{#if signature && !isCleared}
+					<Button
+						type="button"
+						variant="outlined"
+						size="sm"
+						inline
+						onclick={() => (isCleared = true)}
+					>
+						Quitar firma
+					</Button>
+				{/if}
+				{#if isCleared}
+					<input type="hidden" name="clearSignature" value="true" />
+				{/if}
+			{/if}
 		</div>
 	{/each}
 </form>
@@ -146,6 +197,19 @@
 		display: flex;
 		gap: var(--space-4);
 		align-items: center;
+	}
+
+	.settings__signature {
+		display: block;
+		width: 100%;
+		max-width: 320px;
+		height: auto;
+		margin-bottom: var(--space-4);
+	}
+
+	.settings input[type='file'][aria-invalid='true'] {
+		outline: var(--border-w-strong) solid var(--message-error-fg);
+		outline-offset: var(--space-1);
 	}
 
 	.settings__unit {
