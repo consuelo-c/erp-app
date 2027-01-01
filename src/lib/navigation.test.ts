@@ -4,6 +4,7 @@ import {
 	findPageLabel,
 	findCurrentParent,
 	findSection,
+	findBarSlotHref,
 	getBarSlots,
 	getMenu,
 	getPageNumbers,
@@ -14,15 +15,9 @@ import {
 } from './navigation';
 
 function outline(menu: MenuEntry[]): string[] {
-	return menu.map(({ label, children }) => {
-		let subheading: string | undefined;
-		const pages = children.map((child) => {
-			const heading = child.subheading !== subheading ? `[${child.subheading}] ` : '';
-			subheading = child.subheading;
-			return `${heading}${child.label}`;
-		});
-		return `${label}: ${pages.join(', ')}`;
-	});
+	return menu.map(
+		({ label, children }) => `${label}: ${children.map((child) => child.label).join(', ')}`
+	);
 }
 
 test('ADMIN sees the whole tree, in its order, each parent with its icon', () => {
@@ -34,7 +29,7 @@ test('ADMIN sees the whole tree, in its order, each parent with its icon', () =>
 		'Horas: Mi semana, Por empleado, Equipo',
 		'Personas: Personal, Nómina, Contactos',
 		'Reportes: Pérdidas y ganancias, Subalquiler, Auditoría',
-		'Configuración: Empresa, Temporada de vacaciones, Numeración, Términos, Pagos Bre-B, Etiquetas, Editar ayuda, Logins, [Nómina] Parámetros de nómina, Festivos'
+		'Configuración: Empresa, Temporada de vacaciones, Numeración, Términos, Pagos Bre-B, Etiquetas, Editar ayuda, Logins, Parámetros de nómina, Festivos'
 	]);
 	expect(menu.map(({ label, icon }) => `${label} ${icon}`)).toEqual([
 		'Operación truck',
@@ -84,9 +79,9 @@ test('every page sits under a parent, at the route it opens; Ayuda is not in the
 	]);
 });
 
-test('each role sees only what it opens; a parent or subheading with nothing to open is hidden', () => {
+test('each role sees only what it opens; a parent with nothing to open is hidden', () => {
 	expect(outline(getMenu(['MANAGER']))).toContain(
-		'Configuración: Empresa, Temporada de vacaciones, Términos, Pagos Bre-B, Etiquetas, Editar ayuda, [Nómina] Parámetros de nómina, Festivos'
+		'Configuración: Empresa, Temporada de vacaciones, Términos, Pagos Bre-B, Etiquetas, Editar ayuda, Parámetros de nómina, Festivos'
 	);
 	expect(outline(getMenu(['SALES']))).toEqual([
 		'Operación: Despachos, Pedidos, Cotizaciones, Alistar',
@@ -109,12 +104,6 @@ test('each role sees only what it opens; a parent or subheading with nothing to 
 	]);
 	expect(outline(getMenu([]))).toEqual(['Operación: Despachos', 'Horas: Mi semana']);
 	expect(outline(getMenu(['SALES', 'WAREHOUSE']))).toContain('Inventario: Productos, Conteos');
-	const subheadings = (roles: Parameters<typeof getMenu>[0]) =>
-		getMenu(roles)
-			.flatMap(({ children }) => children)
-			.filter(({ subheading }) => undefined !== subheading);
-	expect(subheadings(['SALES'])).toEqual([]);
-	expect(subheadings(['ADMIN'])).toHaveLength(2);
 });
 
 test('every parent only opens and closes, even with a single page: none is a link', () => {
@@ -272,4 +261,14 @@ test('readVolver reads the safe volver of a url, else the fallback', () => {
 		'/pedidos'
 	);
 	expect(readVolver(new URL('https://x.test/p'), '/pedidos')).toBe('/pedidos');
+});
+
+test('the bar lights the slot with the longest href matching the path, one at a time', () => {
+	const slots = getBarSlots(getMenu(['ADMIN']));
+	expect(findBarSlotHref(slots, '/horas')).toBe('/horas');
+	expect(findBarSlotHref(slots, '/horas/empleado/3')).toBe('/horas');
+	expect(findBarSlotHref(slots, '/horas/equipo')).toBe('/horas');
+	expect(findBarSlotHref(slots, '/despachos/5')).toBe('/despachos');
+	expect(findBarSlotHref(slots, '/horasextra')).toBeUndefined();
+	expect(findBarSlotHref(slots, '/personal')).toBeUndefined();
 });

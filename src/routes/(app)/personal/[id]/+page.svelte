@@ -56,7 +56,11 @@
 	let rehireOpen = $state(false);
 	let isAddNoteOpen = $state(false);
 
-	const menuActions: MenuAction[] = $derived([
+	const menuActions: (MenuAction | false)[] = $derived([
+		{ label: 'Horas', icon: 'clock', group: 'view', href: hoursHref },
+		{ label: 'Nómina', icon: 'wallet', group: 'view', href: payrollHref },
+		null === employee.allows.openLogin &&
+			null !== loginHref && { label: 'Login', icon: 'key-round', group: 'view', href: loginHref },
 		employee.isEmployed
 			? {
 					label: 'Terminar contrato',
@@ -112,15 +116,6 @@
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}
-
-	<nav class="links" aria-label="Ver de {employee.fullName}">
-		<Button href={hoursHref} variant="outlined" size="sm">Horas</Button>
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve() plus its query -->
-		<Button href={payrollHref} variant="outlined" size="sm">Nómina</Button>
-		{#if null === employee.allows.openLogin && loginHref}
-			<Button href={loginHref} variant="outlined" size="sm">Login</Button>
-		{/if}
-	</nav>
 
 	<UnsavedChangesGuard form="save" />
 
@@ -220,16 +215,6 @@
 </Screen>
 
 <style>
-	.links {
-		display: flex;
-		gap: var(--space-5);
-		margin-bottom: var(--space-8);
-	}
-
-	.links :global(.btn) {
-		min-height: var(--tap-min);
-	}
-
 	p {
 		margin: 0;
 	}

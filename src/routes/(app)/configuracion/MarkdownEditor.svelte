@@ -42,6 +42,7 @@
 	use:enhance={refusal.submit(keepValues)}
 >
 	<FormBanner message={refusal.errors.banner} />
+	{@render notice?.()}
 	<Field {label} id="text" error={refusal.errors.of('text')}>
 		<textarea
 			class="markdown-editor__text"
@@ -71,7 +72,6 @@
 </form>
 
 <div class="screen__action markdown-editor__action">
-	{@render notice?.()}
 	<Button type="submit" form={id}>Guardar</Button>
 </div>
 
@@ -142,26 +142,9 @@
 		color: var(--message-error-fg);
 	}
 
-	.markdown-editor__action {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-5);
-	}
-
 	@container (width >= 1024px) {
 		.markdown-editor__text {
 			height: 60vh;
-		}
-
-		.markdown-editor__action {
-			flex-direction: row;
-			gap: var(--space-8);
-			align-items: center;
-		}
-
-		.markdown-editor__action > :global(.notice) {
-			flex: 1;
-			min-width: 0;
 		}
 	}
 </style>

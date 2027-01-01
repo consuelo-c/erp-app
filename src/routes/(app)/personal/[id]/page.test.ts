@@ -98,7 +98,7 @@ test("SALES, WAREHOUSE and DRIVER may not read or add an employee's notas", asyn
 	}
 });
 
-test('under the header, «Horas» and «Nómina» link to the employee, retired included', async () => {
+test('the «⋯» menu lists «Horas» and «Nómina» before its actions, retired included; no link row', async () => {
 	const id = await hired();
 	const today = getTodaysDate();
 	const { idNumber } = (await getEmployee(db, id, MANAGER))!;
@@ -111,7 +111,10 @@ test('under the header, «Horas» and «Nómina» link to the employee, retired 
 		const html = await screenOf(id);
 		expect(html).toContain(horas);
 		expect(html).toContain(nomina);
-		expect(html.indexOf('>Horas<')).toBeLessThan(html.indexOf('id="save"'));
+		expect(html).not.toContain('aria-label="Ver de');
+		expect(html.indexOf(' Horas</a>')).toBeLessThan(html.indexOf(' Nómina</a>'));
+		expect(html.indexOf(' Nómina</a>')).toBeLessThan(html.indexOf(' Agregar nota</button>'));
+		expect(html.indexOf(' Horas</a>')).toBeLessThan(html.indexOf('id="save"'));
 	}
 });
 
@@ -182,11 +185,13 @@ test('«Login» links an admin to the login, active or not; a manager and a logi
 	const { login } = (await getEmployee(db, id, ADMIN))!;
 	const link = `href="/logins/${login!.id}"`;
 	expect(await screenOf(id, null, ADMIN)).toContain(link);
-	expect(await screenOf(id, null, ADMIN)).toMatch(/>Nómina<[\s\S]*>Login</);
-	expect(await screenOf(id)).not.toContain('>Login<');
+	expect(await screenOf(id, null, ADMIN)).toMatch(
+		/ Nómina<\/a>[\s\S]* Login<\/a>[\s\S]* Agregar nota<\/button>/
+	);
+	expect(await screenOf(id)).not.toContain(' Login</a>');
 	await actions.deactivateLogin(eventFor(id, {}, ADMIN) as never);
 	expect(await screenOf(id, null, ADMIN)).toContain(link);
-	expect(await screenOf(await withoutLogin(), null, ADMIN)).not.toContain('>Login<');
+	expect(await screenOf(await withoutLogin(), null, ADMIN)).not.toContain(' Login</a>');
 });
 
 test("a manager's «Terminar contrato» dialog says the active login stays", async () => {

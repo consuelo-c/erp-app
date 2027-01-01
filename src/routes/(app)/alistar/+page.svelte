@@ -8,6 +8,7 @@
 	import { readTripTime } from '#lib/franja.ts';
 	import { matchesEveryWord } from '#lib/format.ts';
 	import type { ProductToReadyOrder } from '#lib/server/services/reports.ts';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -22,7 +23,12 @@
 			.filter((day) => 0 < day.products.length)
 	);
 
-	let view = $state<'days' | 'totals'>('days');
+	function jump(event: MouseEvent, id: string) {
+		event.preventDefault();
+		document
+			.getElementById(id)
+			?.scrollIntoView({ behavior: prefersReducedMotion.current ? 'instant' : 'smooth' });
+	}
 
 	function distinctOrders(day: (typeof days)[number]): ProductToReadyOrder[] {
 		const all = day.products.flatMap((product) => product.orders);
@@ -76,32 +82,16 @@
 	{:else if 0 === totals.length}
 		<p class="meta none">Ningún producto coincide con la búsqueda.</p>
 	{:else}
-		<div class="tabs" role="tablist" aria-label="Vista">
-			<button
-				type="button"
-				role="tab"
-				id="tab-dias"
-				class="tabs__tab button-face"
-				aria-controls="por-dia"
-				aria-selected={'days' === view}
-				onclick={() => (view = 'days')}
-			>
-				Por día
-			</button>
-			<button
-				type="button"
-				role="tab"
-				id="tab-totales"
-				class="tabs__tab button-face"
-				aria-controls="totales"
-				aria-selected={'totals' === view}
-				onclick={() => (view = 'totals')}
-			>
+		<nav class="jump" aria-label="Secciones">
+			<a class="jump__link button-face" href="#totales" onclick={(event) => jump(event, 'totales')}>
 				Totales
-			</button>
-		</div>
+			</a>
+			<a class="jump__link button-face" href="#por-dia" onclick={(event) => jump(event, 'por-dia')}>
+				Por día
+			</a>
+		</nav>
 
-		<div id="totales" role="tabpanel" aria-labelledby="tab-totales" hidden={'totals' !== view}>
+		<div id="totales">
 			<ul class="totals">
 				{#each totals as product (product.key)}
 					<li>
@@ -112,7 +102,7 @@
 			</ul>
 		</div>
 
-		<div id="por-dia" role="tabpanel" aria-labelledby="tab-dias" hidden={'days' !== view}>
+		<div id="por-dia">
 			{#each days as day, index (day.date)}
 				{@const orders = distinctOrders(day)}
 				<details class="day" open={0 === index}>
@@ -169,7 +159,7 @@
 		text-align: center;
 	}
 
-	.tabs {
+	.jump {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: var(--space-5);
@@ -177,21 +167,22 @@
 		margin: var(--space-7) 0 var(--space-8);
 	}
 
-	.tabs__tab {
+	.jump__link {
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		min-height: var(--tap-min);
-		font: inherit;
 		font-weight: var(--weight-semibold);
+		text-decoration: none;
 	}
 
-	.tabs__tab[aria-selected='true'] {
-		font-weight: var(--weight-bold);
-		color: var(--selected-fg);
-		background: var(--selected-bg);
-		border-color: var(--selected-border);
+	#totales,
+	#por-dia {
+		scroll-margin-top: var(--space-7);
 	}
 
-	.tabs__tab[aria-selected='true']:hover:not(:disabled) {
-		background: var(--selected-bg);
+	#por-dia {
+		margin-top: var(--space-8);
 	}
 
 	.totals li,

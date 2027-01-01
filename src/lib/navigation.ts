@@ -9,7 +9,6 @@ type MenuPage = {
 	label: string;
 	href: string;
 	policy?: Policy;
-	subheading?: string;
 };
 
 type MenuParent = {
@@ -18,7 +17,7 @@ type MenuParent = {
 	children: MenuPage[];
 };
 
-type MenuPageLink = { label: string; href: string; subheading?: string };
+type MenuPageLink = { label: string; href: string };
 
 export type MenuEntry = {
 	label: string;
@@ -28,7 +27,6 @@ export type MenuEntry = {
 
 const DESPACHOS = resolve('/(app)/despachos');
 const DESPACHOS_LABEL = 'Despachos';
-const PAYROLL_SUBHEADING = 'Nómina';
 
 const MENU: MenuParent[] = [
 	{
@@ -133,14 +131,12 @@ const MENU: MenuParent[] = [
 			{
 				label: 'Parámetros de nómina',
 				href: resolve('/(app)/configuracion/nomina'),
-				policy: 'settings',
-				subheading: PAYROLL_SUBHEADING
+				policy: 'settings'
 			},
 			{
 				label: 'Festivos',
 				href: resolve('/(app)/configuracion/festivos'),
-				policy: 'settings',
-				subheading: PAYROLL_SUBHEADING
+				policy: 'settings'
 			}
 		]
 	}
@@ -154,9 +150,7 @@ export function getMenu(roles: readonly Role[]): MenuEntry[] {
 	return MENU.flatMap(({ label, icon, children }) => {
 		const openChildren = children
 			.filter((child) => canOpen(child, roles))
-			.map(({ label, href, subheading }) =>
-				undefined === subheading ? { label, href } : { label, href, subheading }
-			);
+			.map(({ label, href }) => ({ label, href }));
 		return 0 === openChildren.length ? [] : [{ label, icon, children: openChildren }];
 	});
 }
@@ -233,10 +227,6 @@ export function withVolver(href: string, current: { pathname: string; search: st
 	return `${href}${href.includes('?') ? '&' : '?'}${volverQuery(current)}`;
 }
 
-export function startsSubheading(page: MenuPageLink, previous: MenuPageLink | undefined): boolean {
-	return undefined !== page.subheading && page.subheading !== previous?.subheading;
-}
-
 export type BarSlot = { label: string; icon: IconName; href: string };
 
 const BAR: BarSlot[] = [
@@ -254,6 +244,10 @@ const BAR_SIZE = 4;
 export function getBarSlots(menu: MenuEntry[]): BarSlot[] {
 	const hrefs = new Set(getPages(menu).map(({ href }) => href));
 	return BAR.filter(({ href }) => hrefs.has(href)).slice(0, BAR_SIZE);
+}
+
+export function findBarSlotHref(slots: BarSlot[], pathname: string): string | undefined {
+	return findPageOf(slots, pathname)?.href;
 }
 
 export function getPageNumbers(current: number, count: number): (number | null)[] {

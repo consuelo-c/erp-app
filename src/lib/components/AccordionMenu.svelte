@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { slide } from 'svelte/transition';
-	import { findCurrentParent, startsSubheading, type MenuEntry } from '#lib/navigation.ts';
+	import { findCurrentParent, type MenuEntry } from '#lib/navigation.ts';
 	import { loadOpenGroups, saveOpenGroups } from '#lib/offline.ts';
 	import Icon from './Icon.svelte';
 
@@ -73,10 +73,7 @@
 				class="accordion__pages"
 				transition:slide={{ duration: prefersReducedMotion.current ? 0 : 200 }}
 			>
-				{#each parent.children as page, index (page.href)}
-					{#if startsSubheading(page, parent.children[index - 1])}
-						<p class="accordion__subheading">{page.subheading}</p>
-					{/if}
+				{#each parent.children as page (page.href)}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- MENU builds its hrefs with resolve() -->
 					<a
 						class="accordion__item accordion__item--child"
@@ -158,15 +155,6 @@
 		width: 2px;
 		content: '';
 		background: var(--nav-active-rule);
-	}
-
-	.accordion__subheading {
-		padding: var(--space-6) var(--space-6) var(--space-2);
-		margin: 0;
-		font: var(--weight-semibold) var(--text-label) / 1.2 var(--font-sans);
-		color: var(--text-on-dark-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
 	}
 
 	.accordion__caret {
