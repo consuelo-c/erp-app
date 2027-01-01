@@ -85,6 +85,13 @@
       "when": 1797997388559,
       "tag": "0011_far_hex",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798764050307,
+      "tag": "0012_tough_sway",
+      "breakpoints": true
     }
   ]
 }

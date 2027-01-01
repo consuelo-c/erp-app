@@ -526,7 +526,8 @@ test('receivables: client_id must be a contact, attributes defaults to {}, index
 		'created_at',
 		'created_by',
 		'updated_at',
-		'updated_by'
+		'updated_by',
+		'public_token'
 	]);
 	expect(indexedColumnsOf('receivables')).toContain('client_id');
 });
