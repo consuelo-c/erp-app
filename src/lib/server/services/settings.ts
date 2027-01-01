@@ -46,8 +46,9 @@ export async function getSystemSettings(
 	actor: Actor | null
 ): Promise<Partial<SystemSettings>> {
 	requireRole(actor, POLICIES.settings);
-	const current = await findSystemSettings(db);
-	return Object.fromEntries(keysOf(modules).map((key) => [key, current[key]]));
+	const keys = keysOf(modules);
+	const current = await findSystemSettings(db, keys);
+	return Object.fromEntries(keys.map((key) => [key, current[key]]));
 }
 
 type SignatureInput = { file: FormDataEntryValue | null; isCleared: boolean };
@@ -81,15 +82,25 @@ export async function updateSystemSettings(
 	if (Object.keys(errors).length > 0) {
 		return fieldsRefusal(errors);
 	}
-	const current = await findSystemSettings(db);
-	const changes: SettingChange[] = fields.map(({ key, parsed }) => ({
+	const changes = await settingChanges(db, fields);
+	changes.push(...(await signatureChanges(db, parsedSignature)));
+	await saveChanges(db, changes, actor);
+	return { ok: true };
+}
+
+async function settingChanges(
+	db: D1Database,
+	fields: { key: SystemSettingKey; parsed: ParsedField }[]
+): Promise<SettingChange[]> {
+	const current = await findSystemSettings(
+		db,
+		fields.map(({ key }) => key)
+	);
+	return fields.map(({ key, parsed }) => ({
 		key,
 		before: current[key],
 		after: 'value' in parsed ? parsed.value : current[key]
 	}));
-	changes.push(...(await signatureChanges(db, parsedSignature)));
-	await saveChanges(db, changes, actor);
-	return { ok: true };
 }
 
 async function signatureChanges(
@@ -152,19 +163,23 @@ function collectErrors(fields: { key: SystemSettingKey; parsed: ParsedField }[])
 	);
 }
 
-async function findSystemSettings(db: D1Database): Promise<SystemSettings> {
+async function findSystemSettings(
+	db: D1Database,
+	keys: SystemSettingKey[]
+): Promise<SystemSettings> {
+	if (0 === keys.length) {
+		return {} as SystemSettings;
+	}
 	const { results } = await db
-		.prepare(
-			`select key, value from settings where key in (${SYSTEM_SETTING_KEYS.map(() => '?').join(', ')})`
-		)
-		.bind(...SYSTEM_SETTING_KEYS)
+		.prepare(`select key, value from settings where key in (${keys.map(() => '?').join(', ')})`)
+		.bind(...keys)
 		.all<{ key: string; value: string }>();
 	const values = Object.fromEntries(results.map(({ key, value }) => [key, value]));
-	const missing = SYSTEM_SETTING_KEYS.find((key) => undefined === values[key]);
+	const missing = keys.find((key) => undefined === values[key]);
 	if (undefined !== missing) {
 		throw new Error(`Setting ${missing} is missing: run the settings seed`);
 	}
-	return Object.fromEntries(SYSTEM_SETTING_KEYS.map((key) => [key, values[key]])) as SystemSettings;
+	return values as SystemSettings;
 }
 
 type SettingValue<K extends SettingKey> = z.output<(typeof SETTING_SCHEMAS)[K]>;
