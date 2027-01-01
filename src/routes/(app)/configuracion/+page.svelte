@@ -16,5 +16,5 @@
 		<ScreenHeader title="Empresa" />
 	{/snippet}
 
-	<SettingsForm settings={data.settings} {form} />
+	<SettingsForm settings={data.settings} signature={data.signature} {form} />
 </Screen>

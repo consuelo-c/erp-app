@@ -2,7 +2,8 @@ import { isHttpError } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, expect, test } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
-import { createFixture, DRIVER, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { ADMIN, createFixture, DRIVER, MANAGER, SALES } from '#lib/server/db/fixture.ts';
+import { getSystemSettings, updateSystemSettings } from '#lib/server/services/settings.ts';
 import { getSourceQuoteId } from '#lib/server/services/quotes.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { handle } from '../../../hooks.server';
@@ -109,4 +110,21 @@ test('the client page never leaks its token, is never indexed and never kept', a
 		'x-robots-tag': 'noindex',
 		'cache-control': 'private, no-store'
 	});
+});
+
+test('the signed-out link shows the uploaded signature, and an Anulada cuenta does not', async () => {
+	const { orders, token } = await cuenta(1);
+	const signature = 'data:image/png;base64,c2lnbmVk';
+	const values = Object.fromEntries(
+		Object.entries(await getSystemSettings(db, ['RECEIVABLES'], ADMIN))
+	);
+	await updateSystemSettings(db, { modules: ['RECEIVABLES'], values, signature }, ADMIN);
+	const signed = render(Page, { props: { data: await open(token) } as never }).body;
+	expect(signed).toContain(`src="${signature}"`);
+	await fixture.db
+		.prepare("update orders set status = 'CANCELLED' where id = ?")
+		.bind(orders[0])
+		.run();
+	const voided = render(Page, { props: { data: await open(token) } as never }).body;
+	expect(voided).not.toContain(signature);
 });

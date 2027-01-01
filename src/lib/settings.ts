@@ -23,7 +23,7 @@ export const HELP_MAX_LENGTH = 50_000;
 
 export const TERMS_MAX_LENGTH = 10_000;
 
-export const BREB_QR_MAX_BYTES = 200 * 1024;
+export const IMAGE_MAX_BYTES = 200 * 1024;
 
 export const BREB_KEY_MAX_LENGTH = 50;
 
@@ -71,6 +71,12 @@ export const SETTINGS = {
 		placeholder: '10',
 		hint: 'De 1 a 28. Es el día del mes siguiente a su fecha del servicio: desde el día siguiente, la cuenta de cobro ya no se puede cambiar.',
 		required: true
+	},
+	RECEIVABLES_SIGNATURE: {
+		module: 'RECEIVABLES',
+		label: 'Firma de la cuenta de cobro',
+		unit: null,
+		required: false
 	},
 	PAYROLL_MINIMUM_WAGE: {
 		module: 'PAYROLL',

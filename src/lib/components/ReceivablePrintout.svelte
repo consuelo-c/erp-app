@@ -76,7 +76,13 @@
 			<div>
 				Cuenta de Ahorros<br />Bancolombia<br />N° 10282345377<br />Consuelo E. Cifuentes V.
 			</div>
-			<div class="signature signature--payment">&nbsp;</div>
+			<div class="signature signature--payment">
+				{#if '' !== printout.signature && !printout.isVoid}
+					<img class="signature__image" src={printout.signature} alt="Firma" />
+				{:else}
+					&nbsp;
+				{/if}
+			</div>
 		</div>
 		{#if hasTotalsInClosing}
 			{@render totals(printout.orders[0])}
@@ -105,7 +111,6 @@
 	</div>
 	<div class="print-spacer"></div>
 	<div class="print-company">
-		<div class="signature">&nbsp;</div>
 		<div class="print-small">
 			{company.COMPANY_ADDRESS} · {formatPhone(company.COMPANY_WHATSAPP)}
 		</div>
@@ -374,8 +379,20 @@
 	}
 
 	.signature--payment {
+		position: relative;
 		width: 240px;
-		margin-top: 36px;
+		margin-top: 88px;
+		margin-bottom: 24px;
+	}
+
+	.signature__image {
+		position: absolute;
+		bottom: 100%;
+		left: 0;
+		max-width: 100%;
+		height: 80px;
+		object-fit: contain;
+		object-position: left bottom;
 	}
 
 	.print-spacer {
