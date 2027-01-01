@@ -7,6 +7,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import Input from '#lib/components/Input.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -16,7 +17,9 @@
 	import { createFormErrors, withBannerScroll } from '#lib/form-errors.svelte.ts';
 	import {
 		INCIDENT_OUTCOMES,
+		isLockedResponsible,
 		isSubtracting,
+		subtractedByProduct,
 		RESPONSIBLE_PARTIES,
 		type IncidentOutcome,
 		type ResponsibleParty
@@ -47,7 +50,7 @@
 			qty: item.qty,
 			outcome: item.outcome,
 			responsible: item.responsible,
-			isLocked: 'UNDETERMINED' !== item.responsible
+			isLocked: isLockedResponsible(item)
 		}));
 	}
 
@@ -58,8 +61,10 @@
 	const errors = createFormErrors(() => form);
 	const errorOf = errors.of;
 
+	const canSetResponsible = $derived(null === data.allows.setResponsible);
+
 	function isReadOnly(row: Row): boolean {
-		return row.isLocked && !data.canSetResponsible;
+		return row.isLocked && !canSetResponsible;
 	}
 
 	async function pick(product: { id: number; name: string }) {
@@ -93,34 +98,16 @@
 	const recoverable = $derived(rows.filter((row) => 'RECOVERABLE' === row.outcome));
 	const dirty = $derived(rows.filter((row) => 'DIRTY' === row.outcome));
 
-	function takenByProduct(
-		items: { productId: number; qty: number; outcome: IncidentOutcome | null }[]
-	) {
-		const totals: Record<number, number> = {};
-		for (const item of items.filter((each) => isSubtracting(each.outcome))) {
-			totals[item.productId] = (totals[item.productId] ?? 0) + item.qty;
-		}
-		return totals;
-	}
-
 	const givenBack = $derived.by(() => {
-		const before = takenByProduct(
-			(data.current?.items ?? []).map((item) => ({
-				productId: item.product_id,
-				qty: item.qty,
-				outcome: item.outcome
-			}))
+		const before = subtractedByProduct(data.current?.items ?? []);
+		const now = subtractedByProduct(
+			rows.map((row) => ({ product_id: row.productId, qty: row.qty ?? 0, outcome: row.outcome }))
 		);
-		const now = takenByProduct(
-			rows.map((row) => ({ productId: row.productId, qty: row.qty ?? 0, outcome: row.outcome }))
-		);
-		return Object.entries(before)
-			.filter(([productId, qty]) => qty > (now[Number(productId)] ?? 0))
+		return [...before]
+			.filter(([productId, qty]) => qty > (now.get(productId) ?? 0))
 			.map(([productId, qty]) => ({
-				name:
-					(data.current?.items ?? []).find((item) => item.product_id === Number(productId))?.name ??
-					'',
-				qty: qty - (now[Number(productId)] ?? 0)
+				name: (data.current?.items ?? []).find((item) => item.product_id === productId)?.name ?? '',
+				qty: qty - (now.get(productId) ?? 0)
 			}));
 	});
 
@@ -151,137 +138,141 @@
 		<ScreenHeader title="Novedades" backHref={data.volver} />
 	{/snippet}
 
-	<UnsavedChangesGuard form="incident" />
+	{#if data.allows.incident}
+		<Notice tone="info">{data.allows.incident}</Notice>
+	{:else}
+		<UnsavedChangesGuard form="incident" />
 
-	<form
-		id="incident"
-		class="incident"
-		method="POST"
-		novalidate
-		use:enhance={withBannerScroll(() => async ({ update }) => {
-			await update({ reset: false });
-			isConfirmOpen = false;
-		})}
-	>
-		<FormBanner message={errors.banner} />
-		<p class="meta">Pedido #{data.order.id} · {data.order.clientName}</p>
+		<form
+			id="incident"
+			class="incident"
+			method="POST"
+			novalidate
+			use:enhance={withBannerScroll(() => async ({ update }) => {
+				await update({ reset: false });
+				isConfirmOpen = false;
+			})}
+		>
+			<FormBanner message={errors.banner} />
+			<p class="meta">Pedido #{data.order.id} · {data.order.clientName}</p>
 
-		<h2 class="section-title">Productos</h2>
-		<input type="hidden" name="items" value={payload} />
-		<table class="table">
-			<thead>
-				<tr>
-					<th>Producto</th>
-					<th class="col-qty">Cantidad</th>
-					<th>Resultado</th>
-					<th>Responsable</th>
-					<th class="col-remove"><span class="visually-hidden">Quitar</span></th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each rows as row, index (row.key)}
+			<h2 class="section-title">Productos</h2>
+			<input type="hidden" name="items" value={payload} />
+			<table class="table">
+				<thead>
 					<tr>
-						<td class="cell-name">
-							{row.name}
-							{#each ['product_id', 'qty', 'outcome'] as key (key)}
-								{@const message = errorOf(`items.${index}.${key}`)}
-								{#if message}
-									<span class="row-error">{message}</span>
-								{/if}
-							{/each}
-						</td>
-						<td class="cell-qty">
-							<label class="cell-label" for="qty-{row.key}">Cantidad</label>
-							<Input
-								id="qty-{row.key}"
-								type="number"
-								inputmode="numeric"
-								min="1"
-								aria-label="Cantidad de {row.name}"
-								readonly={isReadOnly(row)}
-								bind:value={row.qty}
-							/>
-						</td>
-						<td class="cell-outcome">
-							<span class="cell-label" aria-hidden="true">Resultado</span>
-							<Select
-								aria-label="Resultado de {row.name}"
-								disabled={isReadOnly(row)}
-								bind:value={row.outcome}
-							>
-								<option value={null}>Elegir…</option>
-								{#each INCIDENT_OUTCOMES as outcome (outcome)}
-									<option value={outcome}>{INCIDENT_OUTCOME_LABELS[outcome]}</option>
+						<th>Producto</th>
+						<th class="col-qty">Cantidad</th>
+						<th>Resultado</th>
+						<th>Responsable</th>
+						<th class="col-remove"><span class="visually-hidden">Quitar</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each rows as row, index (row.key)}
+						<tr>
+							<td class="cell-name">
+								{row.name}
+								{#each ['product_id', 'qty', 'outcome'] as key (key)}
+									{@const message = errorOf(`items.${index}.${key}`)}
+									{#if message}
+										<span class="row-error">{message}</span>
+									{/if}
 								{/each}
-							</Select>
-						</td>
-						<td class="cell-party">
-							<span class="cell-label" aria-hidden="true">Responsable</span>
-							{#if isReadOnly(row)}
-								<span class="locked">
-									<Icon name="lock" />
-									{RESPONSIBLE_PARTY_LABELS[row.responsible]}
-								</span>
-							{:else}
+							</td>
+							<td class="cell-qty">
+								<label class="cell-label" for="qty-{row.key}">Cantidad</label>
+								<Input
+									id="qty-{row.key}"
+									type="number"
+									inputmode="numeric"
+									min="1"
+									aria-label="Cantidad de {row.name}"
+									readonly={isReadOnly(row)}
+									bind:value={row.qty}
+								/>
+							</td>
+							<td class="cell-outcome">
+								<span class="cell-label" aria-hidden="true">Resultado</span>
 								<Select
-									aria-label="Responsable de {row.name}"
-									disabled={!data.canSetResponsible}
-									bind:value={row.responsible}
+									aria-label="Resultado de {row.name}"
+									disabled={isReadOnly(row)}
+									bind:value={row.outcome}
 								>
-									{#each RESPONSIBLE_PARTIES as party (party)}
-										<option value={party}>{RESPONSIBLE_PARTY_LABELS[party]}</option>
+									<option value={null}>Elegir…</option>
+									{#each INCIDENT_OUTCOMES as outcome (outcome)}
+										<option value={outcome}>{INCIDENT_OUTCOME_LABELS[outcome]}</option>
 									{/each}
 								</Select>
-							{/if}
-						</td>
-						<td class="cell-remove">
-							{#if !isReadOnly(row)}
-								<IconButton
-									icon="trash"
-									label="Quitar {row.name}"
-									onclick={() => rows.splice(index, 1)}
-								/>
-							{/if}
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-		{#if 0 === rows.length}
-			<p class="meta empty">Sin productos reportados.</p>
-		{/if}
-		<ProductPicker
-			products={data.lines}
-			namesOnly
-			triggerLabel="Agregar producto del pedido"
-			onpick={pick}
-		/>
-		{#if errorOf('items')}
-			<p class="row-error">{errorOf('items')}</p>
-		{/if}
+							</td>
+							<td class="cell-party">
+								<span class="cell-label" aria-hidden="true">Responsable</span>
+								{#if isReadOnly(row)}
+									<span class="locked">
+										<Icon name="lock" />
+										{RESPONSIBLE_PARTY_LABELS[row.responsible]}
+									</span>
+								{:else}
+									<Select
+										aria-label="Responsable de {row.name}"
+										disabled={!canSetResponsible}
+										bind:value={row.responsible}
+									>
+										{#each RESPONSIBLE_PARTIES as party (party)}
+											<option value={party}>{RESPONSIBLE_PARTY_LABELS[party]}</option>
+										{/each}
+									</Select>
+								{/if}
+							</td>
+							<td class="cell-remove">
+								{#if !isReadOnly(row)}
+									<IconButton
+										icon="trash"
+										label="Quitar {row.name}"
+										onclick={() => rows.splice(index, 1)}
+									/>
+								{/if}
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+			{#if 0 === rows.length}
+				<p class="meta empty">Sin productos reportados.</p>
+			{/if}
+			<ProductPicker
+				products={data.lines}
+				namesOnly
+				triggerLabel="Agregar producto del pedido"
+				onpick={pick}
+			/>
+			{#if errorOf('items')}
+				<p class="row-error">{errorOf('items')}</p>
+			{/if}
 
-		<div class="description">
-			<Field
-				label="Descripción"
-				id="incident_description"
-				hint="Obligatoria mientras haya productos."
-				error={errorOf('incident_description')}
-			>
-				<Textarea
+			<div class="description">
+				<Field
+					label="Descripción"
 					id="incident_description"
-					name="incident_description"
-					required
-					aria-invalid={undefined !== errorOf('incident_description')}
-					bind:value={description}
-				/>
-			</Field>
-		</div>
+					hint="Obligatoria mientras haya productos."
+					error={errorOf('incident_description')}
+				>
+					<Textarea
+						id="incident_description"
+						name="incident_description"
+						required
+						aria-invalid={undefined !== errorOf('incident_description')}
+						bind:value={description}
+					/>
+				</Field>
+			</div>
 
-		<div class="screen__action">
-			<Button href={data.volver} variant="outlined">Cancelar</Button>
-			<Button type="button" onclick={askToConfirm}>Guardar novedad</Button>
-		</div>
-	</form>
+			<div class="screen__action">
+				<Button href={data.volver} variant="outlined">Cancelar</Button>
+				<Button type="button" onclick={askToConfirm}>Guardar novedad</Button>
+			</div>
+		</form>
+	{/if}
 
 	{#if data.older.length}
 		<h2 class="section-title">Novedades anteriores</h2>

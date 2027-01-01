@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { hashPassword, PASSWORD_ITERATIONS } from '../password';
 import { logIn } from '../services/auth';
-import { saveIncident } from '../services/incidents';
+import { listIncidents, saveIncident } from '../services/incidents';
 import { getReceipt, listPayrollRuns, openWeek, saveDraft, type Draft } from '../services/payroll';
 import { getContact } from '../services/contacts';
 import { getProduct } from '../services/products';
@@ -1089,6 +1089,42 @@ test("an order's stale incident flag is worked out again by the next save", asyn
 		);
 	expect(row('has_incident', 'orders', id)).toBe(1);
 	expect(row('total_quantity', 'products', chairs)).toBe(500);
+});
+
+test('old novedad rows with no Responsable, date or author read as the novedad itself', async () => {
+	const fixture = createFixture();
+	const chairs = await fixture.product({ name: 'Silla Tiffany dorada', total_quantity: '500' });
+	const id = await fixture.order({
+		order_items: [{ product_id: chairs, qty: 120, unit_price: 2500 }],
+		status: 'DELIVERED'
+	});
+	const lost = [{ product_id: chairs, qty: 2, outcome: 'LOST' }];
+	const input = { order_id: String(id), incident_description: 'Llegaron mojadas', items: lost };
+	await saveIncident(fixture.db, input, DRIVER);
+	fixture.database
+		.prepare(
+			"update incidents set responsible_party = 'CLIENT', incident_items = json_array(json_object('product_id', ?, 'name', 'Silla Tiffany dorada', 'qty', 2, 'outcome', 'LOST')) where order_id = ?"
+		)
+		.run(chairs, id);
+	const created = Number(
+		fixture.database.prepare('select created_at from incidents').get()?.created_at
+	);
+	const [incident] = await listIncidents(fixture.db, id, MANAGER);
+	expect(incident.items).toMatchObject([
+		{
+			product_id: chairs,
+			name: 'Silla Tiffany dorada',
+			qty: 2,
+			outcome: 'LOST',
+			responsible: 'CLIENT',
+			reported_at: created,
+			reported_by: 'driver'
+		}
+	]);
+	const lowered = { ...input, items: [{ ...lost[0], qty: 1 }] };
+	expect(await saveIncident(fixture.db, lowered, DRIVER)).toMatchObject({ ok: false });
+	const kept = { ...input, items: [{ ...lost[0], responsible: 'CLIENT' }] };
+	expect(await saveIncident(fixture.db, kept, SALES)).toMatchObject({ ok: true });
 });
 
 test('the cuenta de cobro number continues a sequence set by hand, and its orders find it', async () => {

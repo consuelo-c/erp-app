@@ -18,15 +18,17 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page" bind:clientWidth={availableWidth}>
+<div class="page">
 	{#if data.menu}
 		<ClientMenu items={data.menu} />
 	{/if}
 	<div class="toolbar">
 		<Button type="button" size="sm" inline onclick={() => window.print()}>Imprimir</Button>
 	</div>
-	<div class="scaled" style:--scale={scale}>
-		<ReceivablePrintout {printout} />
+	<div class="sheet" bind:clientWidth={availableWidth}>
+		<div class="scaled" style:--scale={scale}>
+			<ReceivablePrintout {printout} />
+		</div>
 	</div>
 </div>
 

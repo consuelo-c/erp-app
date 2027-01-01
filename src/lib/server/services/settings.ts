@@ -5,6 +5,7 @@ import type { Holiday } from '#lib/holidays.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedUpdate } from '../audit';
+import { toDataUrl } from '../data-url';
 import { dialTimeShape } from '../clock-time-schema';
 import { holidaysSchema, SETTING_SCHEMAS, vacationSeasonsSchema } from '../setting-schemas';
 import { fieldsRefusal, invalid, messageRefusal, type SaveResult } from '../result';
@@ -49,17 +50,30 @@ export async function getSystemSettings(
 	return Object.fromEntries(keysOf(modules).map((key) => [key, current[key]]));
 }
 
+type SignatureInput = { file: FormDataEntryValue | null; isCleared: boolean };
+
+async function readPostedSignature(input: SignatureInput | undefined): Promise<string | undefined> {
+	if (input?.file instanceof File && input.file.size > 0) {
+		return toDataUrl(input.file);
+	}
+	return input?.isCleared ? '' : undefined;
+}
+
 type SettingChange = { key: string; before: string; after: string };
 
 export async function updateSystemSettings(
 	db: D1Database,
-	{ modules, values, signature }: { modules: SettingModule[]; values: unknown; signature?: string },
+	{
+		modules,
+		values,
+		signature
+	}: { modules: SettingModule[]; values: unknown; signature?: SignatureInput },
 	actor: Actor | null
 ): Promise<SaveResult> {
 	requireRole(actor, POLICIES.settings);
 	const form = formSchema.parse(values);
 	const fields = keysOf(modules).map((key) => ({ key, parsed: parseField(key, form) }));
-	const parsedSignature = parseSignature(signature);
+	const parsedSignature = parseSignature(await readPostedSignature(signature));
 	const errors: Record<string, string> = collectErrors(fields);
 	if (parsedSignature && 'message' in parsedSignature) {
 		errors.RECEIVABLES_SIGNATURE = parsedSignature.message;
@@ -73,12 +87,19 @@ export async function updateSystemSettings(
 		before: current[key],
 		after: 'value' in parsed ? parsed.value : current[key]
 	}));
-	if (parsedSignature && 'value' in parsedSignature) {
-		const before = await readSignature(db);
-		changes.push({ key: 'RECEIVABLES_SIGNATURE', before, after: parsedSignature.value });
-	}
+	changes.push(...(await signatureChanges(db, parsedSignature)));
 	await saveChanges(db, changes, actor);
 	return { ok: true };
+}
+
+async function signatureChanges(
+	db: D1Database,
+	parsed: ParsedField | null
+): Promise<SettingChange[]> {
+	if (null === parsed || 'message' in parsed) {
+		return [];
+	}
+	return [{ key: 'RECEIVABLES_SIGNATURE', before: await readSignature(db), after: parsed.value }];
 }
 
 async function saveChanges(db: D1Database, changes: SettingChange[], actor: Actor) {
@@ -139,6 +160,8 @@ async function findSystemSettings(db: D1Database): Promise<SystemSettings> {
 type SettingValue<K extends SettingKey> = z.output<(typeof SETTING_SCHEMAS)[K]>;
 export type SettingValues<K extends SettingKey> = { [Key in K]: SettingValue<Key> };
 
+const EMPTY_WHEN_MISSING = new Set<SettingKey>(['RECEIVABLES_SIGNATURE']);
+
 export async function readSettings<K extends SettingKey>(
 	db: D1Database,
 	keys: readonly K[]
@@ -149,7 +172,10 @@ export async function readSettings<K extends SettingKey>(
 		.all<{ key: string; value: string }>();
 	const stored = Object.fromEntries(results.map(({ key, value }) => [key, value]));
 	return Object.fromEntries(
-		keys.map((key) => [key, SETTING_SCHEMAS[key].parse(stored[key])])
+		keys.map((key) => [
+			key,
+			SETTING_SCHEMAS[key].parse(stored[key] ?? (EMPTY_WHEN_MISSING.has(key) ? '' : undefined))
+		])
 	) as SettingValues<K>;
 }
 

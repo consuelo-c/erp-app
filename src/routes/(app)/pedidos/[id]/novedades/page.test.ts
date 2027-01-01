@@ -9,12 +9,15 @@ import { BANNER_FIRST, CHECK_FIELDS, FORM_IS_NOVALIDATE, withoutComments } from 
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 
+type LoadedAllows = { allows: { incident: string | null; setResponsible: string | null } };
+
+let fixture: ReturnType<typeof createFixture>;
 let db: D1Database;
 let orderId: number;
 let chairs: number;
 
 beforeEach(async () => {
-	const fixture = createFixture();
+	fixture = createFixture();
 	useTestEnvironment({ DB: fixture.db });
 	db = fixture.db;
 	chairs = await fixture.product({ name: 'Silla Tiffany dorada' });
@@ -91,11 +94,24 @@ test('a forged return address falls back to the order’s own detail', async () 
 });
 
 test('only those who may set a Responsable are offered it; the page lists the rented lines', async () => {
-	expect(await load(eventOf(DRIVER) as never)).toMatchObject({
-		canSetResponsible: false,
+	const driverData = (await load(eventOf(DRIVER) as never)) as unknown as LoadedAllows;
+	expect(driverData.allows.setResponsible).toEqual(expect.any(String));
+	expect(driverData).toMatchObject({
 		lines: [{ id: chairs, name: 'Silla Tiffany dorada' }]
 	});
-	expect(await load(eventOf(SALES) as never)).toMatchObject({ canSetResponsible: true });
+	expect(await load(eventOf(SALES) as never)).toMatchObject({ allows: { setResponsible: null } });
+});
+
+test('an order that refuses reporting loads the refusal, and the page shows it instead of the form', async () => {
+	orderId = await fixture.order({
+		status: 'CONFIRMED',
+		order_items: [{ product_id: chairs, qty: 10, unit_price: 2500 }]
+	});
+	const data = (await load(eventOf(SALES) as never)) as unknown as LoadedAllows;
+	expect(data.allows.incident).toEqual(expect.any(String));
+	const html = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	expect(html).toContain(String(data.allows.incident));
+	expect(html).not.toContain('id="incident"');
 });
 
 test('the page edits the latest active novedad and lists the others read-only', async () => {

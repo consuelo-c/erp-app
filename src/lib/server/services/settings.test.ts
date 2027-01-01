@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { toDialTime } from '#lib/datetime.ts';
 import { getSettingInput, type SettingModule } from '#lib/settings.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE, payPayroll } from '../db/fixture';
+import { createMemoryD1 } from '../db/memory-d1';
 import { CHECK_FIELDS } from '../../check-fields';
 import type { VacationSeason } from '#lib/vacation-seasons.ts';
 import { openWeek, saveDraft } from './payroll';
@@ -597,7 +598,19 @@ const signatureModules: SettingModule[] = ['COMPANY', 'QUOTES', 'RECEIVABLES'];
 
 async function saveSignature(signature: string | undefined, actor = ADMIN) {
 	const values = toForm(await getSystemSettings(db, signatureModules, actor));
-	return updateSystemSettings(db, { modules: signatureModules, values, signature }, actor);
+	return updateSystemSettings(
+		db,
+		{ modules: signatureModules, values, signature: postedSignature(signature) },
+		actor
+	);
+}
+
+function postedSignature(dataUrl: string | undefined) {
+	const [, type, base64] = dataUrl?.match(/^data:(.+);base64,(.*)$/) ?? [];
+	return {
+		file: undefined === type ? null : new File([Buffer.from(base64, 'base64')], 'firma', { type }),
+		isCleared: '' === dataUrl
+	};
 }
 
 test('the signature starts empty and the generic settings ignore it', async () => {
@@ -608,6 +621,11 @@ test('the signature starts empty and the generic settings ignore it', async () =
 	for (const actor of [SALES, WAREHOUSE, DRIVER]) {
 		expect(isHttpError(await getSignature(db, actor).catch((caught) => caught), 403)).toBe(true);
 	}
+});
+
+test('a database without the settings defaults reads the signature as empty', async () => {
+	const { db: bare } = createMemoryD1();
+	expect(await getSignature(bare, MANAGER)).toBe('');
 });
 
 test('a png or svg signature saves, a cleared one empties it, none keeps it', async () => {
@@ -642,7 +660,7 @@ test('a refused text setting saves neither the text nor the signature, and a ref
 	const bad = { ...values, COMPANY_NAME: '' };
 	const refused = await updateSystemSettings(
 		db,
-		{ modules: signatureModules, values: bad, signature: PNG_URL },
+		{ modules: signatureModules, values: bad, signature: postedSignature(PNG_URL) },
 		ADMIN
 	);
 	expect(refused).toMatchObject({ ok: false, errors: { COMPANY_NAME: expect.any(String) } });
@@ -651,7 +669,7 @@ test('a refused text setting saves neither the text nor the signature, and a ref
 	const renamed = { ...values, COMPANY_NAME: 'Otro nombre' };
 	await updateSystemSettings(
 		db,
-		{ modules: signatureModules, values: renamed, signature: jpeg },
+		{ modules: signatureModules, values: renamed, signature: postedSignature(jpeg) },
 		ADMIN
 	);
 	expect(readValue('COMPANY_NAME')).not.toMatchObject({ value: 'Otro nombre' });

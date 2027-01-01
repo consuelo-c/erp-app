@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { rentedLines } from '#lib/orders.ts';
 import { POLICIES } from '#lib/roles.ts';
-import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
+import { requireRole } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';
 import { readPostedJson } from '#lib/server/posted-json.ts';
 import { listIncidents, saveIncident } from '#lib/server/services/incidents.ts';
@@ -31,7 +31,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		lines,
 		current,
 		older: incidents.filter((each) => each !== current),
-		canSetResponsible: hasAnyRole(locals.user, POLICIES.incidents),
+		allows: { incident: order.allows.incident, setResponsible: order.allows.setResponsible },
 		volver: getIncidentReturnHref(url.searchParams.get('volver'), {
 			orderId: order.id,
 			roles: locals.user.roles

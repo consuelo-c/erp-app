@@ -1,7 +1,5 @@
-const FALLBACK_MESSAGE =
-	'No se pudo crear el PDF. Intente de nuevo en unos segundos o use «Imprimir > Guardar como PDF».';
+import { isPartlyPaid, PDF_FALLBACK_MESSAGE, receivablePdfName } from './receivable-print.ts';
 
-/** Asks the server for a PDF and saves it; a failure leaves the user on the screen with a message. */
 export class PdfDownloader {
 	error = $state<string | null>(null);
 	isBusy = $state(false);
@@ -16,18 +14,45 @@ export class PdfDownloader {
 			const response = await fetch(href);
 			if (!response.ok) {
 				const body = (await response.json().catch(() => null)) as { message?: string } | null;
-				this.error = body?.message ?? FALLBACK_MESSAGE;
+				this.error = body?.message ?? PDF_FALLBACK_MESSAGE;
 				return;
 			}
 			const link = document.createElement('a');
-			link.href = URL.createObjectURL(await response.blob());
+			const objectUrl = URL.createObjectURL(await response.blob());
+			link.href = objectUrl;
 			link.download = fileName;
 			link.click();
-			URL.revokeObjectURL(link.href);
+			setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
 		} catch {
-			this.error = FALLBACK_MESSAGE;
+			this.error = PDF_FALLBACK_MESSAGE;
 		} finally {
 			this.isBusy = false;
 		}
 	}
+}
+
+type PdfReceivable = { id: number; paid: number; balance: number; isVoid: boolean };
+
+export class ReceivablePdf {
+	isConfirmOpen = $state(false);
+	readonly downloader = new PdfDownloader();
+	readonly #getReceivable: () => PdfReceivable;
+	readonly #getHref: () => string;
+
+	constructor(getReceivable: () => PdfReceivable, getHref: () => string) {
+		this.#getReceivable = getReceivable;
+		this.#getHref = getHref;
+	}
+
+	ask = (): void => {
+		if (isPartlyPaid(this.#getReceivable())) {
+			this.isConfirmOpen = true;
+		} else {
+			this.download();
+		}
+	};
+
+	download = (): void => {
+		this.downloader.download(this.#getHref(), receivablePdfName(this.#getReceivable().id));
+	};
 }

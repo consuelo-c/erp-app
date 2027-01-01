@@ -653,6 +653,7 @@ export type OrderAllows = {
 	despachos: string | null;
 	clientLink: string | null;
 	incident: string | null;
+	setResponsible: string | null;
 };
 
 function statusEditRefusal(actor: Actor, status: OrderStatus): string | null {
@@ -717,7 +718,8 @@ function allowsFor(actor: Actor, order: OrderDetailParts): OrderAllows {
 		receivable: refusedFor(actor, POLICIES.receivables, issueRefusal(order)),
 		despachos: despachosRefusal(order),
 		clientLink: refusedFor(actor, POLICIES.orders, null),
-		incident: incidentRefusal(order)
+		incident: incidentRefusal(order),
+		setResponsible: refusedFor(actor, POLICIES.incidents, null)
 	};
 }
 

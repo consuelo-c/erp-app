@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from 'vitest';
 import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES } from '#lib/server/db/fixture.ts';
 import { getSystemSettings, updateSystemSettings } from '#lib/server/services/settings.ts';
+import { cancelOrder } from '#lib/server/services/orders.ts';
 import { getSourceQuoteId } from '#lib/server/services/quotes.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { handle } from '../../../hooks.server';
@@ -89,10 +90,7 @@ test('signed in, the menu has one quote, order and despacho item per order and o
 
 test('an Anulada cuenta renders its title and no orders', async () => {
 	const { id, orders, token } = await cuenta(1);
-	await fixture.db
-		.prepare("update orders set status = 'CANCELLED' where id = ?")
-		.bind(orders[0])
-		.run();
+	await cancelOrder(fixture.db, { id: orders[0], reason: 'El cliente canceló' }, MANAGER);
 	const body = render(Page, { props: { data: await open(token) } as never }).body;
 	expect(body).toContain(`CUENTA DE COBRO Nº ${id} — ANULADA`);
 });
@@ -118,13 +116,21 @@ test('the signed-out link shows the uploaded signature, and an Anulada cuenta do
 	const values = Object.fromEntries(
 		Object.entries(await getSystemSettings(db, ['RECEIVABLES'], ADMIN))
 	);
-	await updateSystemSettings(db, { modules: ['RECEIVABLES'], values, signature }, ADMIN);
+	await updateSystemSettings(
+		db,
+		{
+			modules: ['RECEIVABLES'],
+			values,
+			signature: {
+				file: new File([Buffer.from('c2lnbmVk', 'base64')], 'firma', { type: 'image/png' }),
+				isCleared: false
+			}
+		},
+		ADMIN
+	);
 	const signed = render(Page, { props: { data: await open(token) } as never }).body;
 	expect(signed).toContain(`src="${signature}"`);
-	await fixture.db
-		.prepare("update orders set status = 'CANCELLED' where id = ?")
-		.bind(orders[0])
-		.run();
+	await cancelOrder(fixture.db, { id: orders[0], reason: 'El cliente canceló' }, MANAGER);
 	const voided = render(Page, { props: { data: await open(token) } as never }).body;
 	expect(voided).not.toContain(signature);
 });

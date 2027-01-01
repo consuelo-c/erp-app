@@ -93,6 +93,22 @@ export async function findSourceQuoteId(db: D1Database, orderId: number): Promis
 	return row?.id ?? null;
 }
 
+export async function findSourceQuoteIds(
+	db: D1Database,
+	orderIds: number[]
+): Promise<Map<number, number>> {
+	if (0 === orderIds.length) {
+		return new Map();
+	}
+	const { results } = await db
+		.prepare(
+			`select order_id as orderId, id from quotes where order_id in (${orderIds.map(() => '?').join(', ')})`
+		)
+		.bind(...orderIds)
+		.all<{ orderId: number; id: number }>();
+	return new Map(results.map(({ orderId, id }) => [orderId, id]));
+}
+
 export type PublicQuote = {
 	id: number;
 	state: Extract<QuoteState, 'VALID' | 'CANCELLED'>;

@@ -7,6 +7,7 @@ import { advanceOrder, getOrderDetail, getPublicToken, type OrderStatus } from '
 import {
 	findConvertedOrderToken,
 	findSourceQuoteId,
+	findSourceQuoteIds,
 	getClientTerms,
 	getPublicOrder,
 	getPublicQuote,
@@ -350,6 +351,13 @@ test("a converted quote's link leads to its order's, and the staff's to the quot
 
 test('an order with no quote behind it has no source quote', async () => {
 	expect(await findSourceQuoteId(db, 999_999)).toBeNull();
+});
+
+test('source quotes of several orders come in one read, leaving out orders with none', async () => {
+	const { id: orderId } = await create();
+	const quoteId = Number(await getSourceQuoteId(db, orderId, SALES));
+	expect(await findSourceQuoteIds(db, [orderId, 999_999])).toEqual(new Map([[orderId, quoteId]]));
+	expect(await findSourceQuoteIds(db, [])).toEqual(new Map());
 });
 
 test("the WhatsApp link: the company's number, its text encoded", async () => {

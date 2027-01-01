@@ -1,7 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
-import { toDataUrl } from '#lib/server/data-url.ts';
 import { getDb } from '#lib/server/platform.ts';
 import {
 	getSignature,
@@ -28,16 +27,12 @@ export const actions: Actions = {
 		requireRole(locals.user, POLICIES.settings);
 		const db = getDb();
 		const form = await request.formData();
-		const file = form.get('signature');
+		const signature = {
+			file: form.get('signature'),
+			isCleared: 'true' === form.get('clearSignature')
+		};
 		form.delete('signature');
-		const clear = 'true' === form.get('clearSignature');
 		form.delete('clearSignature');
-		let signature: string | undefined;
-		if (file instanceof File && file.size > 0) {
-			signature = await toDataUrl(file);
-		} else if (clear) {
-			signature = '';
-		}
 		const values = Object.fromEntries(form);
 		const result = await updateSystemSettings(
 			db,
