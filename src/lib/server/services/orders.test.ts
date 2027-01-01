@@ -44,7 +44,7 @@ import { clientAttributesSchema, orderItemsSchema } from './priced-documents';
 import type { MoneyRowKind } from './order-money';
 import { addNote } from './notes';
 import { getQuote, getSourceQuoteId } from './quotes';
-import { reportIncident, reverseIncident } from './incidents';
+import { saveIncident } from './incidents';
 import { getReceivableDetail, issueReceivable } from './receivables';
 import { getCashStatement } from './cash-handovers';
 import { getTodaysDate } from '#lib/datetime.ts';
@@ -2256,7 +2256,7 @@ test('a deposit return over the deposit held is refused for every role, office a
 function reportLost(orderId: number) {
 	const items = [{ product_id: CHAIRS, qty: 2, outcome: 'LOST' }];
 	const input = { order_id: String(orderId), incident_description: 'Se perdieron', items };
-	return reportIncident(db, input, DRIVER);
+	return saveIncident(db, input, DRIVER);
 }
 
 async function bill(orderId: number): Promise<number> {
@@ -2836,8 +2836,13 @@ const damage = (source: string, amount: string, fields: Record<string, string> =
 });
 
 function reverseOnlyIncident() {
-	const [{ id }] = database.prepare('select id from incidents').all();
-	return reverseIncident(db, { id: String(id), reason: 'Era de otro pedido' }, MANAGER);
+	const [{ order_id }] = database.prepare('select order_id from incidents').all();
+	const input = {
+		order_id: String(order_id),
+		incident_description: 'Era de otro pedido',
+		items: []
+	};
+	return saveIncident(db, input, MANAGER);
 }
 
 test('a damage charge is refused while the order has no active incident, reversed ones included', async () => {

@@ -22,8 +22,8 @@
 	import type { Carrier, OrderDetail } from '#lib/server/services/orders.ts';
 	import { singleReach } from '#lib/whatsapp.ts';
 	import ClientObservations from './ClientObservations.svelte';
-	import IncidentCards from './IncidentCards.svelte';
 	import NoteThread from './NoteThread.svelte';
+	import NovedadesTable from './NovedadesTable.svelte';
 	import PaymentList from './PaymentList.svelte';
 	import PaymentNotice from './PaymentNotice.svelte';
 	import ReachLines from './ReachLines.svelte';
@@ -37,9 +37,7 @@
 		envelope: { amount: number; employeeId: number } | null;
 		incidents: Incident[] | null;
 		incidentCards: {
-			volver: string;
 			reportHref: string | null;
-			buttonSize?: 'sm';
 			showMoney?: boolean;
 		};
 		productSubline: 'unit' | 'list';
@@ -107,12 +105,6 @@
 			? null
 			: `acordado ${formatBalance(agreed)} · recibido ${formatBalance(received)}`;
 	});
-
-	const partyHint = $derived(
-		`${incidentMoney
-			.map((row) => `${row.label} ${formatBalance(row.amount ?? 0)}`)
-			.join(' · ')}. Si no fue el cliente, el depósito no se retiene.`
-	);
 
 	function tripWhen(date: string, trip: TripTime): string {
 		return `${formatShortDay(date)} · ${readTripTime(trip).text}`;
@@ -320,20 +312,13 @@
 
 		<div class="order-detail__products">{@render products()}</div>
 
-		{#if incidents?.length}
-			<h2 class="section-title" id="novedades">Novedades ({incidents.length})</h2>
-			{#if incidentCards.showMoney}
+		{#if incidents}
+			{#if incidentCards.showMoney && incidents.some((each) => 'ACTIVE' === each.status && each.items.length)}
 				<p class="meta incidents__money">
 					{incidentMoney.map((row) => `${row.label} ${formatBalance(row.amount ?? 0)}`).join(' · ')}
 				</p>
 			{/if}
-			<IncidentCards
-				{incidents}
-				volver={incidentCards.volver}
-				reportHref={incidentCards.reportHref}
-				buttonSize={incidentCards.buttonSize}
-				{partyHint}
-			/>
+			<NovedadesTable {incidents} reportHref={incidentCards.reportHref} />
 		{/if}
 	</div>
 

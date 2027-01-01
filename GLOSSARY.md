@@ -178,8 +178,8 @@ A physical count of every unit of one product the company owns, sent by whoever 
 _Avoid_: stocktake, audit
 
 **Incident**:
-Damage or loss found on an order's return, each product with what happened to it (lost, unrecoverable, recoverable). Whoever reported it can correct or reverse it until the manager sets who is responsible; from then on only the manager can reverse it. Shown as «Novedad».
-_Avoid_: pickup event, damage report
+Damage, loss or dirt found on an order's return, recorded once per order as rows: a product, a quantity, what happened to it (lost, unrecoverable, recoverable or dirty) and who is responsible for that row. Lost and unrecoverable rows subtract stock; dirty ones are charged to the client for cleaning. Anyone can add rows and edit those whose responsible party isn't set yet; once it's set, only the manager can change or remove that row. Removing a row gives its stock back, unless an approved count has fixed that product since the row was reported. Shown as «Novedad».
+_Avoid_: pickup event, damage report, reversal
 
 **Costo de reposición**:
 What it costs the company to replace one unit of a product, set in the catalog. It values losses, never what a client is charged.

@@ -1,0 +1,10 @@
+export const INCIDENT_OUTCOMES = ['LOST', 'UNRECOVERABLE', 'RECOVERABLE', 'DIRTY'] as const;
+export const RESPONSIBLE_PARTIES = ['UNDETERMINED', 'CLIENT', 'CARRIER', 'COMPANY'] as const;
+export const SUBTRACTING_OUTCOMES: readonly IncidentOutcome[] = ['LOST', 'UNRECOVERABLE'];
+
+export type IncidentOutcome = (typeof INCIDENT_OUTCOMES)[number];
+export type ResponsibleParty = (typeof RESPONSIBLE_PARTIES)[number];
+
+export function isSubtracting(outcome: IncidentOutcome | null): boolean {
+	return null !== outcome && SUBTRACTING_OUTCOMES.includes(outcome);
+}

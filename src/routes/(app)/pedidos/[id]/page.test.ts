@@ -6,7 +6,7 @@ import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, MANAGER, SALES } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { getContact, updateContact } from '#lib/server/services/contacts.ts';
-import { reportIncident } from '#lib/server/services/incidents.ts';
+import { saveIncident } from '#lib/server/services/incidents.ts';
 import {
 	cancelOrder,
 	correctOrderStatus,
@@ -352,7 +352,7 @@ test('«Novedades» reads «Depósito recibido» and Saldo from the statement, o
 	const [{ product_id }] = orderInput.order_items as { product_id: number }[];
 	const items = [{ product_id, qty: 1, outcome: 'LOST' }];
 	const incident = { order_id: id, incident_description: 'Se perdió una silla', items };
-	expect(await reportIncident(db, incident, MANAGER)).toMatchObject({ ok: true });
+	expect(await saveIncident(db, incident, MANAGER)).toMatchObject({ ok: true });
 	const body = await detailAt(id, '');
 	expect(body).toMatch(/Depósito recibido \$50\.000 ·\s*Saldo \$225\.000/);
 	expect(body).not.toContain(`cuenta de cobro Nº ${receivableId}:`);

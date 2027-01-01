@@ -283,13 +283,11 @@ const NOVEDADES_SQL = `select
 		coalesce(sum(json_extract(item.value, '$.qty')) filter (where json_extract(item.value, '$.outcome') = 'LOST'), 0) as lost,
 		coalesce(sum(json_extract(item.value, '$.qty')) filter (where json_extract(item.value, '$.outcome') = 'UNRECOVERABLE'), 0) as unrecoverable,
 		coalesce(sum(json_extract(item.value, '$.qty')) filter (where json_extract(item.value, '$.outcome') = 'RECOVERABLE'), 0) as recoverable
-	from incidents
-	join events on events.entity_type = 'INCIDENT' and events.entity_id = incidents.id and events.action = 'CREATED',
-		json_each(incidents.incident_items) as item
+	from incidents, json_each(incidents.incident_items) as item
 	where incidents.status = 'ACTIVE'
 		and json_extract(item.value, '$.product_id') = ?1
-		and events.id > coalesce((
-			select max(approval.id) from events as approval
+		and coalesce(json_extract(item.value, '$.reported_at'), incidents.created_at) > coalesce((
+			select max(approval.created_at) from events as approval
 			join product_counts on product_counts.id = approval.entity_id
 			where approval.entity_type = 'PRODUCT_COUNT' and approval.action = 'APPROVED'
 				and product_counts.product_id = ?1

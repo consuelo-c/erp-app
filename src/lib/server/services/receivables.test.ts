@@ -13,7 +13,7 @@ import {
 	updateOrder,
 	type OrderStatus
 } from './orders';
-import { reportIncident } from './incidents';
+import { saveIncident } from './incidents';
 import { isBillable, issueRefusal } from './order-money';
 import { recordPayment } from './payments';
 import { updateSystemSettings } from './settings';
@@ -1498,7 +1498,7 @@ test('a deposit taken, charged and given back on a cuenta in contabilidad leaves
 	const order = await getOrderDetail(db, first, MANAGER);
 	const items = [{ product_id: order!.items[0].product_id, qty: 1, outcome: 'LOST' }];
 	const incident = { order_id: String(first), incident_description: 'Se perdió', items };
-	expect(await reportIncident(db, incident, MANAGER)).toMatchObject({ ok: true });
+	expect(await saveIncident(db, incident, MANAGER)).toMatchObject({ ok: true });
 	vi.setSystemTime(FROZEN_FIRST_DAY);
 	const before = {
 		detail: await detailOf(id),

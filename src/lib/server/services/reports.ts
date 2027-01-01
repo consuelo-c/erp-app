@@ -539,17 +539,14 @@ async function sumSold(db: D1Database, from: string, to: string): Promise<Profit
 	return row ?? { count: 0, rental: 0, transport: 0, total: 0 };
 }
 
-const LOST_UNITS_SQL = `select incidents.order_id, incidents.responsible_party,
+const LOST_UNITS_SQL = `select incidents.order_id,
+		coalesce(json_extract(item.value, '$.responsible'), incidents.responsible_party) as responsible_party,
 		json_extract(item.value, '$.product_id') as product_id, json_extract(item.value, '$.qty') as qty
-	from incidents, json_each(incidents.incident_items) as item
-	where incidents.status = 'ACTIVE' and incidents.created_at >= ?1 and incidents.created_at < ?2
+	from incidents join orders on orders.id = incidents.order_id, json_each(incidents.incident_items) as item
+	where incidents.status = 'ACTIVE' and orders.delivery_date between ?1 and ?2
 	and json_extract(item.value, '$.outcome') in ('LOST', 'UNRECOVERABLE')`;
 
 const REPLACEMENT_COST_SQL = `json_extract(products.attributes, '$.replacement_cost')`;
-
-function periodInstants(from: string, to: string): [number, number] {
-	return [getDayStartInstant(from), getDayStartInstant(addDays(to, 1))];
-}
 
 async function sumLosses(
 	db: D1Database,
@@ -563,7 +560,7 @@ async function sumLosses(
 			from (${LOST_UNITS_SQL}) lost join products on products.id = lost.product_id
 			group by products.id order by total desc, products.name`
 		)
-		.bind(...periodInstants(from, to))
+		.bind(from, to)
 		.all<ProfitAndLoss['losses']['products'][number]>();
 	return {
 		products: results,
@@ -586,7 +583,7 @@ async function sumUncollected(
 			where lost.responsible_party = 'CLIENT'
 			group by orders.id order by orders.id`
 		)
-		.bind(...periodInstants(from, to))
+		.bind(from, to)
 		.all<{ orderId: number; clientName: string; loss: number; charged: number }>();
 	const orders = results.map((order) => ({
 		...order,

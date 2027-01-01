@@ -77,8 +77,7 @@
 	}
 
 	const reportHref = $derived(
-		`${resolve('/(app)/novedades/nueva')}?${new URLSearchParams({
-			pedido: id,
+		`${resolve('/(app)/pedidos/[id]/novedades', { id })}?${new URLSearchParams({
 			volver: resolve('/(app)/pedidos/[id]', { id })
 		})}`
 	);
@@ -237,9 +236,7 @@
 		envelope={data.envelope}
 		incidents={data.incidents}
 		incidentCards={{
-			volver: resolve('/(app)/pedidos/[id]', { id }),
 			reportHref: null === allows.incident ? reportHref : null,
-			buttonSize: 'sm',
 			showMoney: true
 		}}
 		productSubline="list"

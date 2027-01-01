@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { actorWith, ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import {
 	approveCount,
@@ -12,7 +12,7 @@ import {
 	rejectCount,
 	submitCount
 } from './inventory';
-import { reportIncident, reverseIncident } from './incidents';
+import { saveIncident } from './incidents';
 import { createExtension, type OrderStatus } from './orders';
 import { adjustStock } from './stock';
 
@@ -38,6 +38,10 @@ beforeEach(async () => {
 		active: 'off'
 	});
 	LUZ_MARINA = await fixture.contact({ full_name: 'Luz Marina Restrepo' });
+});
+
+afterEach(() => {
+	vi.useRealTimers();
 });
 
 function stock(id: number): number {
@@ -269,7 +273,7 @@ async function reportOn(order: number, items: { qty: number; outcome: string }[]
 		incident_description: 'Llegaron mojadas',
 		items: items.map((item) => ({ product_id: CHAIR, ...item }))
 	};
-	const result = await reportIncident(db, input, WAREHOUSE);
+	const result = await saveIncident(db, input, WAREHOUSE);
 	if (!result.ok) {
 		throw new Error(result.message);
 	}
@@ -309,18 +313,27 @@ test('the popup shows a product never counted with no approved, pending or histo
 	expect(await popup()).toMatchObject({ approved: null, pending: null, history: [], onRent: 0 });
 });
 
-test('novedades count active incident items reported after the latest approved count', async () => {
+test('novedades count rows reported after the latest approved count, Sucio left out', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date('2026-11-10T10:00:00-05:00'));
 	const order = await rentChairs(100, 'DELIVERED');
 	await reportOn(order, [{ qty: 4, outcome: 'LOST' }]);
+	vi.setSystemTime(new Date('2026-11-10T11:00:00-05:00'));
 	await fixture.count(CHAIR, { quantity: 700 });
+	vi.setSystemTime(new Date('2026-11-10T12:00:00-05:00'));
 	await reportOn(order, [
-		{ qty: 3, outcome: 'LOST' },
+		{ qty: 4, outcome: 'LOST' },
 		{ qty: 2, outcome: 'UNRECOVERABLE' },
-		{ qty: 5, outcome: 'RECOVERABLE' }
+		{ qty: 5, outcome: 'RECOVERABLE' },
+		{ qty: 6, outcome: 'DIRTY' }
 	]);
-	const reversed = await reportOn(order, [{ qty: 7, outcome: 'LOST' }]);
-	await reverseIncident(db, { id: String(reversed), reason: 'Aparecieron' }, MANAGER);
+	const other = await rentChairs(100, 'DELIVERED');
+	await reportOn(other, [{ qty: 3, outcome: 'LOST' }]);
+	const reversed = await rentChairs(100, 'DELIVERED');
+	await reportOn(reversed, [{ qty: 7, outcome: 'LOST' }]);
+	await reportOn(reversed, []);
 	expect((await popup())?.novedades).toEqual({ lost: 3, unrecoverable: 2, recoverable: 5 });
+	vi.setSystemTime(new Date('2026-11-10T13:00:00-05:00'));
 	await fixture.count(CHAIR, { quantity: 690 });
 	expect((await popup())?.novedades).toEqual({ lost: 0, unrecoverable: 0, recoverable: 0 });
 });

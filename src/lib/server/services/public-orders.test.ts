@@ -1,7 +1,7 @@
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES } from '../db/fixture';
 import { createPublicToken } from '../public-token';
-import { reportIncident } from './incidents';
+import { saveIncident } from './incidents';
 import { addNote } from './notes';
 import { advanceOrder, getOrderDetail, getPublicToken, type OrderStatus } from './orders';
 import {
@@ -188,7 +188,7 @@ test('the observaciones, never the carrier, trip dates, times, notas, list price
 	expect(await advanceOrder(db, pickup, DRIVER)).toMatchObject({ ok: true });
 	const items = [{ product_id: TIFFANY, qty: 1, outcome: 'LOST' }];
 	const incident = { order_id: id, incident_description: 'Se perdió una silla', items };
-	expect(await reportIncident(db, incident, DRIVER)).toMatchObject({ ok: true });
+	expect(await saveIncident(db, incident, DRIVER)).toMatchObject({ ok: true });
 	const order = await getPublicOrder(db, token);
 	expect(order?.observations).toBe('Incluye montaje');
 	const keys = JSON.stringify(order).match(/"\w+":/g) ?? [];
@@ -373,7 +373,7 @@ test('the client sees «Cobrado por novedades», kept from the deposit, apart fr
 	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
 	const items = [{ product_id: COPA, qty: 10, outcome: 'LOST' }];
 	const incident = { order_id: id, incident_description: 'Copas rotas', items };
-	expect(await reportIncident(db, incident, DRIVER)).toMatchObject({ ok: true });
+	expect(await saveIncident(db, incident, DRIVER)).toMatchObject({ ok: true });
 	await fixture.payment(id, {
 		concept: 'DAMAGE_CHARGE',
 		amount: '150.000',

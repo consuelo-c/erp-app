@@ -6,7 +6,7 @@ import type { Actor } from '../actor';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '../db/fixture';
 import { getMovement } from './cash';
 import { recordCount } from './cash-handovers';
-import { reportIncident } from './incidents';
+import { saveIncident } from './incidents';
 import type { OrderStatus } from './orders';
 import { openWeek, saveDraft } from './payroll';
 import {
@@ -65,7 +65,7 @@ function movementsOf(id: number) {
 async function reportLost(orderId: number) {
 	const items = [{ product_id: CHAIRS, qty: 2, outcome: 'LOST' }];
 	const input = { order_id: String(orderId), incident_description: 'Se perdieron', items };
-	expect(await reportIncident(db, input, DRIVER)).toMatchObject({ ok: true });
+	expect(await saveIncident(db, input, DRIVER)).toMatchObject({ ok: true });
 }
 
 test('a Pago and a Depósito are two saves, each one row in the actor’s name', async () => {

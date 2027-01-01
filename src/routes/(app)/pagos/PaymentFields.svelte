@@ -105,10 +105,12 @@
 	});
 
 	function describeIncident(incident: ActiveIncident): string {
-		const items = incident.items.map(
-			(item) => `${item.qty} × ${item.name} · ${INCIDENT_OUTCOME_LABELS[item.outcome]}`
-		);
-		return `${items.join(', ')} · Responsable: ${RESPONSIBLE_PARTY_LABELS[incident.responsibleParty]}`;
+		return incident.items
+			.map(
+				(item) =>
+					`${item.qty} × ${item.name} · ${INCIDENT_OUTCOME_LABELS[item.outcome]} · Responsable: ${RESPONSIBLE_PARTY_LABELS[item.responsible]}`
+			)
+			.join(', ');
 	}
 
 	const incidentsNotice = $derived(

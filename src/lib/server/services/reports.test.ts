@@ -16,7 +16,7 @@ import {
 import { logIn } from './auth';
 import { recordMovement, recordOffset } from './cash';
 import { createContact } from './contacts';
-import { reportIncident, reverseIncident, setResponsibleParty } from './incidents';
+import { listIncidents, saveIncident } from './incidents';
 import { advanceOrder, cancelOrder, getAvailability, type OrderStatus } from './orders';
 import { annulPayment, openWeek } from './payroll';
 import { createProduct } from './products';
@@ -1028,7 +1028,7 @@ describe('getProfitAndLoss', () => {
 		});
 		const items = [{ product_id: productId, qty: 1, outcome: 'LOST' }];
 		const input = { order_id: orderId, incident_description: 'Se perdió', items };
-		savedId(await reportIncident(db, input, MANAGER));
+		savedId(await saveIncident(db, input, MANAGER));
 		return orderId;
 	}
 
@@ -1323,13 +1323,17 @@ describe('getProfitAndLoss', () => {
 		return fixture.product({ name, ...cost });
 	}
 
-	async function completedOrder(productIds: number[], clientName = 'Diana Zuluaga') {
+	async function completedOrder(
+		productIds: number[],
+		clientName = 'Diana Zuluaga',
+		deliveryDate = '2026-11-08'
+	) {
 		return fixture.order({
 			client_id: await fixture.contact({ full_name: clientName }),
 			status: 'COMPLETED',
-			event_date: '2026-11-08',
-			delivery_date: '2026-11-08',
-			pickup_date: '2026-11-08',
+			event_date: deliveryDate,
+			delivery_date: deliveryDate,
+			pickup_date: deliveryDate,
 			order_items: productIds.map((productId) => ({
 				product_id: productId,
 				qty: 100,
@@ -1354,23 +1358,35 @@ describe('getProfitAndLoss', () => {
 		at = '2026-11-10T10:00:00'
 	}: Incident): Promise<void> {
 		vi.setSystemTime(bogota(at));
-		const reported = items.map(([productId, qty, outcome]) => ({
+		const active = (await listIncidents(db, orderId, MANAGER)).find(
+			(each) => 'ACTIVE' === each.status
+		);
+		const kept = (active?.items ?? []).map((item) => ({
+			product_id: item.product_id,
+			qty: item.qty,
+			outcome: item.outcome,
+			responsible: item.responsible
+		}));
+		const added = items.map(([productId, qty, outcome]) => ({
 			product_id: productId,
 			qty,
-			outcome
+			outcome,
+			responsible: party
 		}));
-		const input = { order_id: orderId, incident_description: 'Se perdieron', items: reported };
-		const id = savedId(await reportIncident(db, input, DRIVER));
-		if ('UNDETERMINED' !== party) {
-			savedId(await setResponsibleParty(db, { id, responsible_party: party }, MANAGER));
-		}
+		const save = (rows: object[]) =>
+			saveIncident(
+				db,
+				{ order_id: orderId, incident_description: 'Se perdieron', items: rows },
+				MANAGER
+			);
+		savedId(await save([...kept, ...added]));
 		if (isReversed) {
-			savedId(await reverseIncident(db, { id, reason: 'Aparecieron' }, MANAGER));
+			savedId(await save(kept));
 		}
 		vi.setSystemTime(bogota('2026-11-22T10:00:00'));
 	}
 
-	test('Pérdidas counts only lost and unrecoverable units of active incidents reported in the period, any party', async () => {
+	test("Pérdidas counts only lost and unrecoverable units of active incidents of the period's orders, any party, a row added later in the order's month", async () => {
 		const chair = await insured('Silla Tiffany dorada', 95_000);
 		const glass = await insured('Copa para vino tinto', 12_000);
 		const cloth = await insured('Mantel blanco 3×3', 111_000);
@@ -1386,19 +1402,27 @@ describe('getProfitAndLoss', () => {
 		await incident({ orderId: order, items: [[glass, 18, 'UNRECOVERABLE']], party: 'CARRIER' });
 		await incident({ orderId: order, items: [[cloth, 4, 'LOST']], party: 'UNDETERMINED' });
 		await incident({ orderId: order, items: [[cloth, 9, 'LOST']], isReversed: true });
-		await incident({ orderId: order, items: [[chair, 5, 'LOST']], at: '2026-10-31T23:30:00' });
-		await incident({ orderId: order, items: [[chair, 7, 'LOST']], at: '2026-12-01T00:10:00' });
-		await incident({ orderId: order, items: [[glass, 1, 'LOST']], at: '2026-11-30T23:50:00' });
+		await incident({
+			orderId: order,
+			items: [[cloth, 1, 'UNRECOVERABLE']],
+			at: '2026-12-05T10:00:00'
+		});
+		const october = await completedOrder([chair], 'Luz Restrepo', '2026-10-31');
+		const december = await completedOrder([chair], 'Luz Restrepo', '2026-12-01');
+		const lastDay = await completedOrder([glass], 'Luz Restrepo', '2026-11-30');
+		await incident({ orderId: october, items: [[chair, 5, 'LOST']] });
+		await incident({ orderId: december, items: [[chair, 7, 'LOST']] });
+		await incident({ orderId: lastDay, items: [[glass, 1, 'LOST']] });
 
 		const report = await getProfitAndLoss(db, NOVEMBER, MANAGER);
 
 		expect(report.losses).toEqual({
 			products: [
 				{ productId: chair, name: 'Silla Tiffany dorada', units: 6, cost: 95_000, total: 570_000 },
-				{ productId: cloth, name: 'Mantel blanco 3×3', units: 4, cost: 111_000, total: 444_000 },
+				{ productId: cloth, name: 'Mantel blanco 3×3', units: 5, cost: 111_000, total: 555_000 },
 				{ productId: glass, name: 'Copa para vino tinto', units: 19, cost: 12_000, total: 228_000 }
 			],
-			total: 1_242_000,
+			total: 1_353_000,
 			withoutCost: 0
 		});
 		expect(report.result).toBe(0);
