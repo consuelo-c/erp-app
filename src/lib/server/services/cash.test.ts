@@ -19,7 +19,7 @@ import {
 	linkedOutflowStatements,
 	type Movement
 } from './cash';
-import { reportIncident } from './incidents';
+import { saveIncident } from './incidents';
 import { addNote } from './notes';
 import { cancelOrder } from './orders';
 import { recordReceivablePayment } from './receivables';
@@ -1299,7 +1299,7 @@ test('both halves of a damage charge kept from the deposit take only description
 	await fixture.payment(orderId, { concept: 'SECURITY_DEPOSIT', amount: '50.000' });
 	const items = [{ product_id: line[0].product_id, qty: 1, outcome: 'LOST' }];
 	const incident = { order_id: orderId, incident_description: 'Copa rota', items };
-	expect(await reportIncident(db, incident, DRIVER)).toMatchObject({ ok: true });
+	expect(await saveIncident(db, incident, DRIVER)).toMatchObject({ ok: true });
 	const charge = await fixture.payment(orderId, {
 		concept: 'DAMAGE_CHARGE',
 		amount: '30.000',

@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { hashPassword, PASSWORD_ITERATIONS } from '../password';
 import { logIn } from '../services/auth';
-import { correctIncident, reportIncident } from '../services/incidents';
+import { saveIncident } from '../services/incidents';
 import { getReceipt, listPayrollRuns, openWeek, saveDraft, type Draft } from '../services/payroll';
 import { getContact } from '../services/contacts';
 import { getProduct } from '../services/products';
@@ -1065,7 +1065,7 @@ test('a stored replacement cost that is not whole pesos above zero fails on read
 	await expect(getProduct(fixture.db, id, MANAGER)).rejects.toThrow();
 });
 
-test("an order's stale incident flag is worked out again by the next correction", async () => {
+test("an order's stale incident flag is worked out again by the next save", async () => {
 	const fixture = createFixture();
 	const chairs = await fixture.product({ name: 'Silla Tiffany dorada', total_quantity: '500' });
 	const id = await fixture.order({
@@ -1074,16 +1074,15 @@ test("an order's stale incident flag is worked out again by the next correction"
 	});
 	const lost = [{ product_id: chairs, qty: 2, outcome: 'LOST' }];
 	const input = { order_id: String(id), incident_description: 'Llegaron mojadas', items: lost };
-	const reported = await reportIncident(fixture.db, input, DRIVER);
-	const incident = reported.ok ? reported.id : 0;
+	await saveIncident(fixture.db, input, DRIVER);
 	fixture.database.prepare('update orders set has_incident = 0 where id = ?').run(id);
 	const recoverable = [{ product_id: chairs, qty: 2, outcome: 'RECOVERABLE' }];
 	const correction = {
-		id: String(incident),
+		order_id: String(id),
 		incident_description: 'Llegaron rotas',
 		items: recoverable
 	};
-	expect(await correctIncident(fixture.db, correction, DRIVER)).toMatchObject({ ok: true });
+	expect(await saveIncident(fixture.db, correction, DRIVER)).toMatchObject({ ok: true });
 	const row = (column: string, table: string, rowId: number) =>
 		Number(
 			fixture.database.prepare(`select ${column} from ${table} where id = ?`).get(rowId)?.[column]

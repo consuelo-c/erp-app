@@ -53,8 +53,7 @@
 	}
 
 	const reportHref = $derived(
-		`${resolve('/(app)/novedades/nueva')}?${new URLSearchParams({
-			pedido: id,
+		`${resolve('/(app)/pedidos/[id]/novedades', { id })}?${new URLSearchParams({
 			volver: keepOrigin(resolve('/(app)/despachos/[id]', { id }))
 		})}`
 	);
@@ -221,7 +220,6 @@
 		envelope={data.envelope}
 		incidents={isOffline ? null : data.incidents}
 		incidentCards={{
-			volver: keepOrigin(resolve('/(app)/despachos/[id]', { id })),
 			reportHref: allows && null === allows.incident ? reportHref : null
 		}}
 		productSubline="unit"

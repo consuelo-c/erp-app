@@ -1,6 +1,6 @@
 import { resolve } from '$app/paths';
 import { holdsAnyRole, POLICIES, type Role } from '#lib/roles.ts';
-import { keptDespachos } from '../pagos/volver';
+import { keptDespachos } from '../../../pagos/volver';
 
 export function getIncidentReturnHref(
 	volver: string | null,

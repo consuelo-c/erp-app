@@ -7,7 +7,7 @@ import type { Actor } from '#lib/server/actor.ts';
 import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { recordCount } from '#lib/server/services/cash-handovers.ts';
-import { reportIncident } from '#lib/server/services/incidents.ts';
+import { saveIncident } from '#lib/server/services/incidents.ts';
 import { openWeek, saveDraft } from '#lib/server/services/payroll.ts';
 import type { OrderStatus } from '#lib/server/services/orders.ts';
 import { withoutComments } from '#lib/test-html.ts';
@@ -175,8 +175,11 @@ test('a Driver sees the «Efectivo por entregar» hint only with cash chosen, a 
 test('Cobrar novedad shows the novedad, the two-row textarea and the sources', async () => {
 	const id = await newOrder('OUT_FOR_PICKUP');
 	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
-	const items = [{ product_id: CHAIRS, qty: 2, outcome: 'LOST' }];
-	await reportIncident(db, { order_id: id, incident_description: 'Perdidas', items }, DRIVER);
+	const items = [
+		{ product_id: CHAIRS, qty: 2, outcome: 'LOST', responsible: 'CLIENT' },
+		{ product_id: CHAIRS, qty: 1, outcome: 'DIRTY', responsible: 'COMPANY' }
+	];
+	await saveIncident(db, { order_id: id, incident_description: 'Perdidas', items }, MANAGER);
 	const data = (await load(eventOf(id, { user: DRIVER }) as never)) as unknown as Extract<
 		PageData,
 		{ movementMode: null }
@@ -196,6 +199,8 @@ test('Cobrar novedad shows the novedad, the two-row textarea and the sources', a
 	};
 	const body = withoutComments(render(PaymentFields, { props: props as never }).body);
 	expect(body).toContain('Novedad activa');
+	expect(body).toContain('2 × Silla Tiffany dorada · Perdido · Responsable: Cliente');
+	expect(body).toContain('1 × Silla Tiffany dorada · Sucio · Responsable: La empresa');
 	expect(body).toContain('¿Qué se cobra?');
 	expect(body).toMatch(/<textarea[^>]*name="description"[^>]*rows="3"/);
 	expect(body).toContain('Retener del depósito');
@@ -331,7 +336,7 @@ test('every mode saves for the actor the offer gives it, returning to Pedidos', 
 	const id = await newOrder('OUT_FOR_PICKUP');
 	await fixture.payment(id, { concept: 'SECURITY_DEPOSIT', amount: '200.000' });
 	const items = [{ product_id: CHAIRS, qty: 2, outcome: 'LOST' }];
-	await reportIncident(db, { order_id: id, incident_description: 'Perdidas', items }, DRIVER);
+	await saveIncident(db, { order_id: id, incident_description: 'Perdidas', items }, DRIVER);
 	const saves: [Actor, Record<string, string>][] = [
 		[SALES, { mode: 'INSTALLMENT', amount: '500.000' }],
 		[ADMIN, { mode: 'REFUND', amount: '50.000' }],

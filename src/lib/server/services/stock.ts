@@ -66,7 +66,7 @@ export async function setStock(
 	});
 }
 
-export type StockQuestion = { id: number; productIds: number[]; eventId: number };
+export type StockQuestion = { id: number; productIds: number[]; since: number };
 
 async function firstMoved(
 	db: D1Database,
@@ -81,10 +81,10 @@ async function firstMoved(
 		.prepare(
 			`select question.id, (select product.value from json_each(question.product_ids) as product
 				where (select ${counted} from events where events.entity_type = 'PRODUCT' and events.action = 'INVENTORY_ADJUSTED'
-					and events.entity_id = product.value and events.id > question.event_id) > 0
+					and events.entity_id = product.value and events.created_at >= question.since) > 0
 				limit 1) as product_id
 			from (select json_extract(value, '$.id') as id, json_extract(value, '$.productIds') as product_ids,
-				json_extract(value, '$.eventId') as event_id from json_each(?1)) as question`
+				json_extract(value, '$.since') as since from json_each(?1)) as question`
 		)
 		.bind(JSON.stringify(asked))
 		.all<{ id: number; product_id: number | null }>();

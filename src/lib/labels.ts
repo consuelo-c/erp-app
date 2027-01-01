@@ -5,11 +5,8 @@ import type { CollectConcept, OfferedMode } from './payment-offer';
 import type { DeductionConcept, EarningConcept } from './payroll';
 import type { CashConcept, PaymentMethod } from './server/services/cash';
 import type { StatementLineKind } from './server/services/cash-handovers';
-import type {
-	IncidentOutcome,
-	IncidentStatus,
-	ResponsibleParty
-} from './server/services/incidents';
+import type { IncidentOutcome, ResponsibleParty } from './incident-outcomes';
+import type { IncidentStatus } from './server/services/incidents';
 import type { Novedades, ProductCountStatus } from './server/services/inventory';
 import type { NumberSeries } from './server/services/numbering';
 import type { MoneyRow } from './server/services/order-money';
@@ -234,13 +231,15 @@ export const PAYROLL_STATUS_LABELS = {
 export const INCIDENT_OUTCOME_LABELS: Record<IncidentOutcome, string> = {
 	LOST: 'Perdido',
 	UNRECOVERABLE: 'Inservible',
-	RECOVERABLE: 'Recuperable'
+	RECOVERABLE: 'Recuperable',
+	DIRTY: 'Sucio'
 };
 
 export const INCIDENT_OUTCOME_LINES: Record<IncidentOutcome, string> = {
 	LOST: 'Se perdió, hay que reponerlo',
 	UNRECOVERABLE: 'Se dañó y no tiene arreglo',
-	RECOVERABLE: 'Se dañó pero se puede arreglar'
+	RECOVERABLE: 'Se dañó pero se puede arreglar',
+	DIRTY: 'Volvió sucio, se cobra el lavado'
 };
 
 export const NOVEDAD_KIND_LABELS: Record<keyof Novedades, string> = {
