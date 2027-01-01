@@ -208,3 +208,8 @@ test('the empty signature line at the bottom of the page is gone', () => {
 	expect(body.match(/class="signature /g)).toHaveLength(1);
 	expect(body).toMatch(/signature[\s\S]*Extienda todos[\s\S]*Calle 38a #79-18/);
 });
+
+test('the toolbar offers «Descargar PDF» next to «Imprimir»', () => {
+	const body = printout();
+	expect(body).toMatch(/Descargar PDF[\s\S]*Imprimir/);
+});
