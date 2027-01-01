@@ -1,4 +1,4 @@
-import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { isHttpError } from '@sveltejs/kit';
 import { withoutComments } from '#lib/test-html.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { render } from 'svelte/server';
@@ -8,6 +8,7 @@ import { ADMIN, createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/se
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import { createPublicToken } from '#lib/server/public-token.ts';
 import { getPublicToken, type OrderStatus } from '#lib/server/services/orders.ts';
+import { getSourceQuoteId } from '#lib/server/services/quotes.ts';
 import {
 	getSystemSettings,
 	updateBreB,
@@ -81,34 +82,61 @@ function open(token: string, user: Actor | null = null) {
 	return load(event as never);
 }
 
-async function redirectOf(token: string, user: Actor): Promise<string> {
-	try {
-		await open(token, user);
-	} catch (thrown) {
-		if (isRedirect(thrown) && 303 === thrown.status) {
-			return thrown.location;
-		}
-		throw thrown;
-	}
-	throw new Error('No redirect');
-}
-
 const isUnavailable = (thrown: unknown) =>
 	isHttpError(thrown, 404) && 'Este pedido ya no está disponible' === thrown.body.message;
 
-test('an employee goes to the order in the dashboard: sales to Pedidos, the rest to Despachos', async () => {
+type Menu = { label: string; href: string | null; disabled: boolean }[];
+
+const menuOf = async (token: string, user: Actor) =>
+	((await open(token, user)) as { menu: Menu }).menu.map(({ label, href, disabled }) => [
+		label,
+		disabled ? 'disabled' : href
+	]);
+
+test('a signed-in user stays on the client page and gets the menu: sales, the rest by role', async () => {
 	const { id, token } = await create();
+	const quote = `/cotizaciones/${Number(await getSourceQuoteId(db, id, SALES))}`;
 	for (const user of [SALES, MANAGER, ADMIN]) {
-		expect(await redirectOf(token, user)).toBe(`/pedidos/${id}`);
+		expect(await open(token, user)).toMatchObject({ order: { id } });
+		expect(await menuOf(token, user)).toEqual([
+			['Ir a la cotización', quote],
+			['Ir al pedido', `/pedidos/${id}`],
+			['Ir al despacho', `/despachos/${id}`],
+			['Ir a la cuenta de cobro', 'disabled']
+		]);
 	}
 	for (const user of [WAREHOUSE, DRIVER]) {
-		expect(await redirectOf(token, user)).toBe(`/despachos/${id}`);
+		expect(await menuOf(token, user)).toEqual([
+			['Ir a la cotización', 'disabled'],
+			['Ir al pedido', 'disabled'],
+			['Ir al despacho', `/despachos/${id}`],
+			['Ir a la cuenta de cobro', 'disabled']
+		]);
 	}
 });
 
-test("an event 31 days past: the employee still goes to it, the client doesn't see it", async () => {
+test('the menu links the quote behind the order and its cuenta de cobro', async () => {
+	const { id, token } = await create();
+	const receivableId = await fixture.receivable([id]);
+	const quoteId = Number(await getSourceQuoteId(db, id, SALES));
+	const menu = await menuOf(token, SALES);
+	expect(menu[0]).toEqual(['Ir a la cotización', `/cotizaciones/${quoteId}`]);
+	expect(menu[3]).toEqual(['Ir a la cuenta de cobro', `/cuentas-de-cobro/${receivableId}`]);
+	expect((await menuOf(token, WAREHOUSE))[3]).toEqual(['Ir a la cuenta de cobro', 'disabled']);
+});
+
+test('signed in, the page renders the «⋯» menu; signed out, none', async () => {
+	const { token } = await create();
+	const signedIn = render(Page, { props: { data: await open(token, SALES) } as never }).body;
+	expect(signedIn).toContain('Ir al pedido');
+	expect(signedIn).toContain('Ir al despacho');
+	const signedOut = render(Page, { props: { data: await open(token) } as never }).body;
+	expect(signedOut).not.toContain('Ir al pedido');
+});
+
+test('an event 31 days past: the same 404 for the employee as for the client', async () => {
 	const old = await create({ status: 'COMPLETED', eventDate: '2026-09-27' });
-	expect(await redirectOf(old.token, SALES)).toBe(`/pedidos/${old.id}`);
+	await expect(open(old.token, SALES)).rejects.toSatisfy(isUnavailable);
 	await expect(open(old.token)).rejects.toSatisfy(isUnavailable);
 });
 

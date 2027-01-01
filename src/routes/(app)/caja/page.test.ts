@@ -171,11 +171,9 @@ test('«Registrar» in the header opens the entry form, none at the bottom', asy
 	expect(html).not.toContain('screen__action');
 });
 
-test('an old link to a movement in the book opens its own page', async () => {
-	const thrown = await Promise.resolve()
-		.then(() => route.load(eventFor('?desde=2026-10-01&movimiento=2&aviso=editado') as never))
-		.catch((error: unknown) => error);
-	expect(isRedirect(thrown) && [thrown.status, thrown.location]).toEqual([308, '/caja/2']);
+test('«movimiento» in the address is ignored: the list opens, no redirect', async () => {
+	const data = await route.load(eventFor('?desde=2026-10-01&movimiento=2') as never);
+	expect(data).toHaveProperty('book');
 });
 
 test('SALES opens the book without its totals or «Registrar»; the warehouse and the driver never', async () => {

@@ -1,11 +1,9 @@
-import { error, redirect } from '@sveltejs/kit';
-import { resolve } from '$app/paths';
-import { POLICIES } from '#lib/roles.ts';
-import { hasAnyRole } from '#lib/server/actor.ts';
+import { error } from '@sveltejs/kit';
+import { clientMenu } from '#lib/client-menu.ts';
 import { renderTerms } from '#lib/server/markdown.ts';
 import { getDb } from '#lib/server/platform.ts';
 import {
-	findOrderIdByToken,
+	findSourceQuoteId,
 	getClientTerms,
 	getPublicOrder
 } from '#lib/server/services/public-orders.ts';
@@ -13,20 +11,18 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const db = getDb();
-	if (null !== locals.user) {
-		const id = await findOrderIdByToken(db, params.token);
-		if (null !== id) {
-			redirect(
-				303,
-				hasAnyRole(locals.user, POLICIES.orders)
-					? resolve('/(app)/pedidos/[id]', { id: String(id) })
-					: resolve('/(app)/despachos/[id]', { id: String(id) })
-			);
-		}
-	}
 	const order = await getPublicOrder(db, params.token);
 	if (null === order) {
 		error(404, 'Este pedido ya no está disponible');
 	}
-	return { order, terms: renderTerms(await getClientTerms(db)) };
+	const terms = renderTerms(await getClientTerms(db));
+	if (null === locals.user) {
+		return { order, terms };
+	}
+	const links = {
+		quoteId: await findSourceQuoteId(db, order.id),
+		orderId: order.id,
+		receivableId: order.receivableId
+	};
+	return { order, terms, menu: clientMenu(links, locals.user.roles) };
 };

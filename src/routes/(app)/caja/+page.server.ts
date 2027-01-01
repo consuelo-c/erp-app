@@ -1,5 +1,3 @@
-import { redirect } from '@sveltejs/kit';
-import { resolve } from '$app/paths';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
 import { restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
@@ -10,10 +8,6 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.readsCashBook);
 	const params = url.searchParams;
-	const movementId = params.get('movimiento') ?? '';
-	if (/^\d+$/.test(movementId)) {
-		redirect(308, resolve('/(app)/caja/[id]', { id: movementId }));
-	}
 	restoreFilters('caja', url, cookies);
 	const input = {
 		from: params.get('desde'),
