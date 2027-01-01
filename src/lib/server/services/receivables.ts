@@ -746,7 +746,7 @@ const listSchema = z.object({
 
 const LIST_SORTS = {
 	columns: { id: 'receivables.id', date: 'serviceDate' },
-	latestFirst: 'date',
+	latestFirst: 'id',
 	idSql: 'receivables.id'
 } as const;
 

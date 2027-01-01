@@ -84,13 +84,13 @@ function headerOf(body: string, label: string): string {
 	return header?.[0] ?? '';
 }
 
-test('Nº and Fecha del servicio are sort links; with no sort, the date is active, latest first', () => {
+test('Nº and Fecha del servicio are sort links; with no sort, Nº is active, newest first', () => {
 	const html = listOf({ page: 1 });
-	expect(headerOf(html, 'Fecha del servicio')).toMatch(/aria-sort="descending"/);
+	expect(headerOf(html, 'Nº')).toMatch(/aria-sort="descending"/);
+	expect(headerOf(html, 'Fecha del servicio')).not.toContain('aria-sort');
 	expect(headerOf(html, 'Fecha del servicio')).toContain(
 		'href="?pendiente=1&amp;orden=date&amp;dir=asc"'
 	);
-	expect(headerOf(html, 'Nº')).not.toContain('aria-sort');
 	expect(headerOf(html, 'Nº')).toContain('href="?pendiente=1&amp;orden=id&amp;dir=asc"');
 	for (const label of ['Cliente', 'Total', 'Saldo']) {
 		expect(headerOf(html, label)).not.toContain('<a');

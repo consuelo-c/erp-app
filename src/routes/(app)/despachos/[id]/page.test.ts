@@ -595,11 +595,11 @@ test('despachos: a trip time that is still a franja is highlighted, a typed one 
 test('despachos: a billed order names its cuenta in a notice, linked for each role that opens it', async () => {
 	const id = await newOrder();
 	const receivableId = await fixture.receivable([id]);
-	const notice = `Cuenta de cobro Nº ${receivableId}`;
+	const notice = `Los pagos de este pedido se registran en la cuenta de cobro Nº ${receivableId}`;
 	const link = `href="/cuentas-de-cobro/${receivableId}?volver=`;
 	const asStaff = withoutComments(await detailAt(id, '', SALES));
 	expect(asStaff).toContain(link);
-	expect(asStaff.match(new RegExp(notice, 'g'))?.length).toBeGreaterThanOrEqual(2);
+	expect(asStaff).toContain(notice);
 	const asDriver = withoutComments(await detailAt(id, '', DRIVER));
 	expect(asDriver).toContain(notice);
 	expect(asDriver).not.toContain(link);

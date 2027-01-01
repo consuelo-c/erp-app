@@ -3,6 +3,7 @@ import { getActiveSort, getAriaSort, getSortHref } from './list-sort';
 
 test('with no sort chosen, the date column is the active one, latest first', () => {
 	expect(getActiveSort({})).toEqual({ column: 'date', direction: 'desc' });
+	expect(getActiveSort({}, 'id')).toEqual({ column: 'id', direction: 'desc' });
 	expect(getActiveSort({ sort: 'id' })).toEqual({ column: 'id', direction: 'asc' });
 	expect(getActiveSort({ sort: 'status', direction: 'desc' })).toEqual({
 		column: 'status',

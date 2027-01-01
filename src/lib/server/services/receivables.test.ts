@@ -695,9 +695,9 @@ test('?sort=date lists by service date, ties broken by number in the same direct
 	expect(await listIds({ sort: 'date', direction: 'desc' })).toEqual([twin, october, september]);
 });
 
-test('with no sort, or a tampered one, the list keeps its date-descending order', async () => {
+test('with no sort, or a tampered one, the list opens on the number, newest first', async () => {
 	const { october, september, twin } = await issuedOnDates();
-	const latestFirst = [twin, october, september];
+	const latestFirst = [twin, september, october];
 	expect(await listIds()).toEqual(latestFirst);
 	expect(await listIds({ sort: 'status', direction: 'asc' })).toEqual(latestFirst);
 	const tampered = await listReceivables(db, { sort: 'x', direction: 'up' }, MANAGER);
@@ -791,11 +791,11 @@ test('?desde= and ?hasta= keep the cuentas serviced in the range, both days incl
 	expect(await listIds({ from: '', to: 'ayer' })).toHaveLength(5);
 });
 
-test('the list goes by service date, newest first, number descending on a tie', async () => {
+test('the list goes by number, newest first, whatever the service date', async () => {
 	const late = await issued([await orderFor({ event_date: '2026-10-20' })]);
 	const early = await issued([await orderFor({ event_date: '2026-10-05' })]);
 	const tie = await issued([await orderFor({ event_date: '2026-10-20' })]);
-	expect(await listIds()).toEqual([tie, late, early]);
+	expect(await listIds()).toEqual([tie, early, late]);
 });
 
 test('the filters combine', async () => {

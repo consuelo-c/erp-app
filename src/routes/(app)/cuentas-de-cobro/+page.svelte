@@ -20,7 +20,7 @@
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
-	const sort = $derived(getActiveSort(filters));
+	const sort = $derived(getActiveSort(filters, 'id'));
 
 	const period = $derived(describePeriod(filters.from, filters.to));
 	const applied = $derived(
