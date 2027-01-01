@@ -20,7 +20,8 @@ import {
 import { handle } from '../../../hooks.server';
 import { load as loadLayout } from './+layout.server';
 import { load } from './+page.server';
-import { load as loadOrder } from '../../mi-pedido/[token]/+page.server';
+import { render } from 'svelte/server';
+import Page from './+page.svelte';
 
 const ORIGIN = 'https://app.example.com';
 
@@ -285,15 +286,10 @@ test("a converted quote's link goes to its order's page, whatever the order's st
 	expect(await redirectOf(token)).toBe(`/mi-pedido/${pastToken}`);
 });
 
-test("WAREHOUSE and DRIVER follow a converted quote's link to the order's operational detail", async () => {
-	const { quoteToken, orderId, orderToken } = await convertedQuote();
-	for (const user of [WAREHOUSE, DRIVER]) {
-		const location = await redirectOf(quoteToken, user);
-		expect(location).toBe(`/mi-pedido/${orderToken}`);
-		const event = { locals: { user }, params: { token: orderToken } };
-		await expect(loadOrder({ ...event } as never)).rejects.toSatisfy(
-			(thrown) => isRedirect(thrown) && `/despachos/${orderId}` === thrown.location
-		);
+test("every signed-in user follows a converted quote's link to the order's client page", async () => {
+	const { quoteToken, orderToken } = await convertedQuote();
+	for (const user of [SALES, MANAGER, ADMIN, WAREHOUSE, DRIVER]) {
+		expect(await redirectOf(quoteToken, user)).toBe(`/mi-pedido/${orderToken}`);
 	}
 });
 
@@ -310,27 +306,50 @@ test('opening it writes nothing: events and sessions unchanged', async () => {
 	expect([count('events'), count('sessions')]).toEqual(before);
 });
 
-test('SALES, MANAGER and ADMIN go to the quote, whatever its state', async () => {
-	const converted = await convertedQuote();
-	const quotes = [
-		await saveQuote(),
-		await saveQuote({ validUntil: '2026-10-27' }),
-		{
-			id: Number(await getSourceQuoteId(db, converted.orderId, SALES)),
-			token: converted.quoteToken
-		}
-	];
+const menuOf = (data: PageData | undefined) =>
+	((data as { menu?: { label: string; href: string | null; disabled: boolean }[] }).menu ?? []).map(
+		({ label, href, disabled }) => [label, disabled ? 'disabled' : href]
+	);
+
+test('a signed-in user stays on the quote page, with the menu: quote enabled by role, the rest missing', async () => {
+	const { id, token } = await saveQuote();
 	for (const user of [SALES, MANAGER, ADMIN]) {
-		for (const { id, token } of quotes) {
-			expect(await redirectOf(token, user)).toBe(`/cotizaciones/${id}`);
-		}
+		const data = await open(token, user);
+		expect(data.quote.id).toBe(id);
+		expect(menuOf(data)).toEqual([
+			['Ir a la cotización', `/cotizaciones/${id}`],
+			['Ir al pedido', 'disabled'],
+			['Ir al despacho', 'disabled'],
+			['Ir a la cuenta de cobro', 'disabled']
+		]);
+	}
+	for (const user of [WAREHOUSE, DRIVER]) {
+		expect(menuOf(await open(token, user)).map(([, state]) => state)).toEqual([
+			'disabled',
+			'disabled',
+			'disabled',
+			'disabled'
+		]);
 	}
 });
 
-test("WAREHOUSE and DRIVER get the client's page, a 410 for an expired quote; an unknown token is the same 404 for everyone", async () => {
+test('a signed-out client gets no menu key at all', async () => {
+	const data = await open((await saveQuote()).token);
+	expect(data).not.toHaveProperty('menu');
+});
+
+test('the page renders the «⋯» menu only when the load sends it', async () => {
+	const { token } = await saveQuote();
+	const signedIn = render(Page, { props: { data: await open(token, SALES) } as never }).body;
+	expect(signedIn).toContain('Ir a la cotización');
+	const signedOut = render(Page, { props: { data: await open(token) } as never }).body;
+	expect(signedOut).not.toContain('Ir a la cotización');
+});
+
+test('an expired quote is a 410 for everyone, employees included; an unknown token is the same 404', async () => {
 	const valid = await saveQuote();
 	const expired = await saveQuote({ validUntil: '2026-10-27' });
-	for (const user of [WAREHOUSE, DRIVER]) {
+	for (const user of [SALES, WAREHOUSE, DRIVER]) {
 		expect((await open(valid.token, user)).quote.id).toBe(valid.id);
 		await expect(open(expired.token, user)).rejects.toSatisfy((thrown) => isHttpError(thrown, 410));
 	}

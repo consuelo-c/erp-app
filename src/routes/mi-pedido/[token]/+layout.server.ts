@@ -2,8 +2,6 @@ import { getDb } from '#lib/server/platform.ts';
 import { getWhatsAppHref } from '#lib/server/services/public-orders.ts';
 import type { LayoutServerLoad } from './$types';
 
-export const csr = false;
-
 export const load: LayoutServerLoad = async ({ url }) => {
 	const db = getDb();
 	const text = `Hola. Tengo una duda con mi pedido ${url.origin}${url.pathname}`;

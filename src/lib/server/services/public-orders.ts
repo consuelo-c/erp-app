@@ -85,14 +85,10 @@ export async function getPublicOrder(db: D1Database, token: unknown): Promise<Pu
 	return toPublicOrder(order, { depositHeld, money, breB });
 }
 
-export async function findOrderIdByToken(db: D1Database, token: unknown): Promise<number | null> {
-	const parsed = publicTokenSchema.safeParse(token);
-	if (!parsed.success) {
-		return null;
-	}
+export async function findSourceQuoteId(db: D1Database, orderId: number): Promise<number | null> {
 	const row = await db
-		.prepare('select id from orders where public_token = ?')
-		.bind(parsed.data)
+		.prepare('select id from quotes where order_id = ?')
+		.bind(orderId)
 		.first<{ id: number }>();
 	return row?.id ?? null;
 }
@@ -177,10 +173,6 @@ export async function findConvertedOrderToken(
 		.bind(parsed.data)
 		.first<{ public_token: string }>();
 	return row?.public_token ?? null;
-}
-
-export async function findQuoteIdByToken(db: D1Database, token: unknown): Promise<number | null> {
-	return (await getQuoteByToken(db, token))?.id ?? null;
 }
 
 export async function getClientTerms(db: D1Database): Promise<string> {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ClientMenu from '#lib/components/ClientMenu.svelte';
 	import BreBBlock from '#lib/components/BreBBlock.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import { formatLongDay } from '#lib/datetime.ts';
@@ -24,6 +25,10 @@
 	<meta property="og:title" content="Tu cotización #{quote.id} · Banquetes Consuelo C" />
 	<meta property="og:description" content={previewDescription} />
 </svelte:head>
+
+{#if data.menu}
+	<ClientMenu items={data.menu} />
+{/if}
 
 <h1 class="quote-title">Cotización #{quote.id}</h1>
 <p class="quote-client">{quote.clientName}</p>

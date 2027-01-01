@@ -6,8 +6,7 @@ import { addNote } from './notes';
 import { advanceOrder, getOrderDetail, getPublicToken, type OrderStatus } from './orders';
 import {
 	findConvertedOrderToken,
-	findOrderIdByToken,
-	findQuoteIdByToken,
+	findSourceQuoteId,
 	getClientTerms,
 	getPublicOrder,
 	getPublicQuote,
@@ -244,13 +243,6 @@ test('an event 30 days past and a cancelled order still open', async () => {
 	});
 });
 
-test("the staff's link finds any order by its token, old included, never by its id", async () => {
-	const old = await create('COMPLETED', { event_date: '2026-01-10' });
-	expect(await findOrderIdByToken(db, old.token)).toBe(old.id);
-	expect(await findOrderIdByToken(db, createPublicToken())).toBeNull();
-	expect(await findOrderIdByToken(db, String(old.id))).toBeNull();
-});
-
 async function quote(validUntil = '2026-10-31'): Promise<{ id: number; token: string }> {
 	const id = await fixture.quote({
 		client_id: LUZ_MARINA,
@@ -316,7 +308,7 @@ test('«Su cotización»: exactly the fields the client sees, no list price on a
 	expect(JSON.stringify(shown)).not.toMatch(/"(list_price|phone|clientId|client_id)":/);
 });
 
-test("an expired quote is told apart from a missing one, and the staff's link still finds it", async () => {
+test('an expired quote is told apart from a missing one', async () => {
 	const { id, token } = await quote('2026-10-20');
 	vi.setSystemTime(new Date('2026-10-21T14:00:00Z'));
 	expect(await getPublicQuote(db, token)).toEqual({
@@ -324,7 +316,6 @@ test("an expired quote is told apart from a missing one, and the staff's link st
 		id,
 		validUntil: '2026-10-20'
 	});
-	expect(await findQuoteIdByToken(db, token)).toBe(id);
 	expect(await findConvertedOrderToken(db, token)).toBeNull();
 });
 
@@ -346,8 +337,6 @@ test('an unknown token or an id: no quote page', async () => {
 	expect(await getPublicQuote(db, createPublicToken())).toBeNull();
 	const { id } = await quote();
 	expect(await getPublicQuote(db, String(id))).toBeNull();
-	expect(await findQuoteIdByToken(db, String(id))).toBeNull();
-	expect(await findQuoteIdByToken(db, createPublicToken())).toBeNull();
 });
 
 test("a converted quote's link leads to its order's, and the staff's to the quote", async () => {
@@ -356,7 +345,11 @@ test("a converted quote's link leads to its order's, and the staff's to the quot
 	const token = String(await getQuotePublicToken(db, quoteId, SALES));
 	expect(await getPublicQuote(db, token)).toBeNull();
 	expect(await findConvertedOrderToken(db, token)).toBe(orderToken);
-	expect(await findQuoteIdByToken(db, token)).toBe(quoteId);
+	expect(await findSourceQuoteId(db, orderId)).toBe(quoteId);
+});
+
+test('an order with no quote behind it has no source quote', async () => {
+	expect(await findSourceQuoteId(db, 999_999)).toBeNull();
 });
 
 test("the WhatsApp link: the company's number, its text encoded", async () => {

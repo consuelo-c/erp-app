@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ClientMenu from '#lib/components/ClientMenu.svelte';
 	import BreBBlock from '#lib/components/BreBBlock.svelte';
 	import MoneyRows from '#lib/components/MoneyRows.svelte';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
@@ -23,6 +24,10 @@
 	<meta property="og:title" content="Tu pedido #{order.id} · Banquetes Consuelo C" />
 	<meta property="og:description" content="Evento el {formatLongDay(order.eventDate)}" />
 </svelte:head>
+
+{#if data.menu}
+	<ClientMenu items={data.menu} />
+{/if}
 
 <div class="order-head">
 	<h1 class="order-head__title">Pedido #{order.id}</h1>
