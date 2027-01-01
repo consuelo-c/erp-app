@@ -8,6 +8,9 @@
 	import { LinkCopier } from '#lib/copy-link.svelte.ts';
 	import Badge from '#lib/components/Badge.svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import PartialPaymentModal from '#lib/components/PartialPaymentModal.svelte';
+	import { PdfDownloader } from '#lib/pdf-download.svelte.ts';
+	import { isPartlyPaid } from '#lib/receivable-print.ts';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import { formatLongDay } from '#lib/datetime.ts';
@@ -28,6 +31,15 @@
 	const isRedirected = $derived('contabilidad' === page.url.searchParams.get('aviso'));
 
 	const linkCopier = new LinkCopier();
+	const pdf = new PdfDownloader();
+	let isDownloadConfirmOpen = $state(false);
+
+	function downloadPdf() {
+		pdf.download(
+			resolve('/(app)/cuentas-de-cobro/[id]/pdf', { id }),
+			`Cuenta de cobro Nº ${receivable.id}.pdf`
+		);
+	}
 
 	const menuActions: (MenuAction | false)[] = $derived([
 		{
@@ -36,6 +48,12 @@
 			group: 'view',
 			href: resolve('/(app)/cuentas-de-cobro/[id]/impresion', { id }),
 			reload: true
+		},
+		{
+			label: 'Descargar PDF',
+			icon: 'file-check',
+			group: 'view',
+			onclick: () => (isPartlyPaid(receivable) ? (isDownloadConfirmOpen = true) : downloadPdf())
 		},
 		!!receivable.publicToken && {
 			label: 'Copiar enlace del cliente',
@@ -101,6 +119,10 @@
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}
+
+	{#if pdf.error}
+		<div class="lead-notice"><Notice tone="error">{pdf.error}</Notice></div>
+	{/if}
 
 	{#if isRedirected && null !== receivable.allows.edit}
 		<div class="lead-notice"><Notice tone="info">{receivable.allows.edit}</Notice></div>
@@ -197,6 +219,13 @@
 	</div>
 	<CopyNotice notice={linkCopier.notice} />
 </Screen>
+
+<PartialPaymentModal
+	bind:open={isDownloadConfirmOpen}
+	{receivable}
+	action="descargar"
+	onconfirm={downloadPdf}
+/>
 
 <style>
 	.lead-notice {

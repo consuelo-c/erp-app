@@ -2,6 +2,8 @@
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import PartialPaymentModal from '#lib/components/PartialPaymentModal.svelte';
+	import Notice from '#lib/components/Notice.svelte';
+	import { PdfDownloader } from '#lib/pdf-download.svelte.ts';
 	import { isPartlyPaid } from '#lib/receivable-print.ts';
 	import ReceivablePrintout from '#lib/components/ReceivablePrintout.svelte';
 	import type { PageProps } from './$types';
@@ -10,12 +12,29 @@
 
 	const printout = $derived(data.printout);
 	let isConfirmOpen = $state(false);
+	let isDownloadConfirmOpen = $state(false);
+	const pdf = new PdfDownloader();
 
 	function print() {
 		if (isPartlyPaid(printout)) {
 			isConfirmOpen = true;
 		} else {
 			window.print();
+		}
+	}
+
+	function downloadPdf() {
+		pdf.download(
+			resolve('/(app)/cuentas-de-cobro/[id]/pdf', { id: String(printout.id) }),
+			`Cuenta de cobro Nº ${printout.id}.pdf`
+		);
+	}
+
+	function askToDownload() {
+		if (isPartlyPaid(printout)) {
+			isDownloadConfirmOpen = true;
+		} else {
+			downloadPdf();
 		}
 	}
 </script>
@@ -34,8 +53,16 @@
 		>
 			Volver a la cuenta de cobro
 		</Button>
-		<Button type="button" size="sm" inline onclick={print}>Imprimir</Button>
+		<div class="actions">
+			<Button type="button" variant="outlined" size="sm" inline onclick={askToDownload}>
+				Descargar PDF
+			</Button>
+			<Button type="button" size="sm" inline onclick={print}>Imprimir</Button>
+		</div>
 	</div>
+	{#if pdf.error}
+		<div class="pdf-error"><Notice tone="error">{pdf.error}</Notice></div>
+	{/if}
 
 	<ReceivablePrintout {printout} />
 </div>
@@ -45,6 +72,12 @@
 	receivable={printout}
 	action="imprimir"
 	onconfirm={() => window.print()}
+/>
+<PartialPaymentModal
+	bind:open={isDownloadConfirmOpen}
+	receivable={printout}
+	action="descargar"
+	onconfirm={downloadPdf}
 />
 
 <style>
@@ -66,6 +99,16 @@
 		max-width: 100%;
 	}
 
+	.actions {
+		display: flex;
+		gap: var(--control-gap);
+	}
+
+	.pdf-error {
+		width: 816px;
+		max-width: 100%;
+	}
+
 	@media print {
 		.page {
 			display: block;
@@ -74,7 +117,8 @@
 			background: none;
 		}
 
-		.toolbar {
+		.toolbar,
+		.pdf-error {
 			display: none;
 		}
 	}

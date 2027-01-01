@@ -207,3 +207,8 @@ test('Saldo is emphasized and Pagado is secondary', async () => {
 	expect(body).toMatch(/detail-list__row--strong[^>]*>\s*<span>Saldo<\/span>/);
 	expect(body).toMatch(/[^"]*secondary[^>]*>\s*<span>Pagado<\/span>/);
 });
+
+test("the cuenta's «⋯» menu offers «Descargar PDF»", async () => {
+	const id = await fixture.receivable([orderId]);
+	expect(menuOf((await detailOf(id)).body)).toContain('Descargar PDF');
+});

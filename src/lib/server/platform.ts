@@ -7,3 +7,7 @@ export function getEnv(): Env {
 export function getDb(): D1Database {
 	return env.DB;
 }
+
+export function getBrowser(): BrowserRun {
+	return env.BROWSER;
+}

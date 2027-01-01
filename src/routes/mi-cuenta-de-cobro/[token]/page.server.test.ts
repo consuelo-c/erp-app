@@ -128,3 +128,9 @@ test('the signed-out link shows the uploaded signature, and an Anulada cuenta do
 	const voided = render(Page, { props: { data: await open(token) } as never }).body;
 	expect(voided).not.toContain(signature);
 });
+
+test("the client's link has no «Descargar PDF»", async () => {
+	const { token } = await cuenta();
+	const data = await open(token);
+	expect(render(Page, { props: { data } as never }).body).not.toContain('Descargar PDF');
+});
