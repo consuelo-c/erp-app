@@ -639,6 +639,15 @@ test('a png or svg signature saves, a cleared one empties it, none keeps it', as
 	expect(await getSignature(db, ADMIN)).toBe('');
 });
 
+test('a signature saves and clears on a database whose settings lack the signature row', async () => {
+	database.prepare("delete from settings where key = 'RECEIVABLES_SIGNATURE'").run();
+	expect(await saveSignature(PNG_URL)).toEqual({ ok: true });
+	expect(await getSignature(db, ADMIN)).toBe(PNG_URL);
+	expect(readValue('RECEIVABLES_SIGNATURE')).toMatchObject({ value: PNG_URL, updated_by: 'admin' });
+	expect(await saveSignature('')).toEqual({ ok: true });
+	expect(await getSignature(db, ADMIN)).toBe('');
+});
+
 test('a wrong type or a signature over 200 KB is refused with the signature messages, saving nothing', async () => {
 	const jpeg = `data:image/jpeg;base64,${Buffer.from('x').toString('base64')}`;
 	const big = `data:image/png;base64,${Buffer.alloc(200 * 1024 + 1).toString('base64')}`;

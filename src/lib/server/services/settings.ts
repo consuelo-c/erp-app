@@ -4,7 +4,7 @@ import { getSettingInput, SETTINGS, type SettingKey, type SettingModule } from '
 import type { Holiday } from '#lib/holidays.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
-import { auditedUpdate } from '../audit';
+import { auditedUpdate, nowInSeconds } from '../audit';
 import { toDataUrl } from '../data-url';
 import { dialTimeShape } from '../clock-time-schema';
 import { holidaysSchema, SETTING_SCHEMAS, vacationSeasonsSchema } from '../setting-schemas';
@@ -103,8 +103,9 @@ async function signatureChanges(
 }
 
 async function saveChanges(db: D1Database, changes: SettingChange[], actor: Actor) {
-	const statements = changes.flatMap(({ key, before, after }) =>
-		auditedUpdate(db, {
+	const statements = changes.flatMap(({ key, before, after }) => [
+		...('RECEIVABLES_SIGNATURE' === key ? [ensureRow(db, key, actor)] : []),
+		...auditedUpdate(db, {
 			table: 'settings',
 			entityType: 'SETTINGS',
 			actor,
@@ -113,10 +114,19 @@ async function saveChanges(db: D1Database, changes: SettingChange[], actor: Acto
 			current: { value: before },
 			changes: { value: after }
 		})
-	);
+	]);
 	if (statements.length > 0) {
 		await db.batch(statements);
 	}
+}
+
+function ensureRow(db: D1Database, key: string, actor: Actor): D1PreparedStatement {
+	const now = nowInSeconds();
+	return db
+		.prepare(
+			`insert or ignore into settings (key, value, created_at, created_by, updated_at, updated_by) values (?, '', ?, ?, ?, ?)`
+		)
+		.bind(key, now, actor.username, now, actor.username);
 }
 
 function parseSignature(signature: string | undefined): ParsedField | null {
