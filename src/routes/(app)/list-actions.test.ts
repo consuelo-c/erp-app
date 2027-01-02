@@ -32,13 +32,27 @@ test('Logins: «Nuevo login» in the header, with or without other logins', () =
 		[],
 		[{ id: 1, isActive: true, username: 'a', roles: [], employee: null }]
 	]) {
-		expectHeaderAction(html(LoginsPage as never, { logins }), '\\/logins\\/nuevo', 'Nuevo login');
+		expectHeaderAction(
+			html(LoginsPage as never, {
+				logins,
+				total: logins.length,
+				pageCount: 1,
+				filters: { status: 'activos', page: 1 }
+			}),
+			'\\/logins\\/nuevo',
+			'Nuevo login'
+		);
 	}
 });
 
 test('Personal: «Nuevo empleado» in the header even with no employees', () => {
 	expectHeaderAction(
-		html(PersonalPage as never, { employees: [] }),
+		html(PersonalPage as never, {
+			employees: [],
+			total: 0,
+			pageCount: 1,
+			filters: { status: 'activos', page: 1 }
+		}),
 		'\\/personal\\/nuevo',
 		'Nuevo empleado'
 	);

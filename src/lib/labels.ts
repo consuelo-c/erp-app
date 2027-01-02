@@ -165,6 +165,18 @@ export const PRODUCT_STATUS_LABELS = {
 	todos: 'Todos'
 } as const;
 
+export const EMPLOYEE_STATUS_LABELS = {
+	activos: 'Activos',
+	retirados: 'Retirados',
+	todos: 'Todos'
+} as const;
+
+export const LOGIN_STATUS_LABELS = {
+	activos: 'Activos',
+	inactivos: 'Inactivos',
+	todos: 'Todos'
+} as const;
+
 export const CATEGORY_ICONS = {
 	CHAIRS_TABLES: 'chair',
 	LINENS: 'tablecloth',

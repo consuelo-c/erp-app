@@ -4,6 +4,8 @@
 	import Field from '#lib/components/Field.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import ListingCard from '#lib/components/ListingCard.svelte';
+	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
 	import Screen from '#lib/components/Screen.svelte';
@@ -11,16 +13,35 @@
 	import Select from '#lib/components/Select.svelte';
 	import { formatShortDay } from '#lib/datetime.ts';
 	import { PAYROLL_STATUS_LABELS } from '#lib/labels.ts';
+	import { getActiveSort } from '#lib/list-sort.ts';
+	import type { PayrollRunSummary } from '#lib/server/services/payroll.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
+	const COLUMNS: ListingColumn[] = [
+		{ key: 'week', label: 'Semana', sort: 'week', main: true },
+		{ key: 'date', label: 'Fecha', sort: 'date' },
+		{ key: 'employee', label: 'Empleado', sort: 'employee' },
+		{ key: 'status', label: 'Estado', sort: 'status' }
+	];
+
 	const filters = $derived(data.runs.filters);
+	const sort = $derived(getActiveSort(filters, 'date'));
+
+	const openHref = (run: PayrollRunSummary) =>
+		resolve('/(app)/nomina/[id]', { id: String(run.id) });
 </script>
 
 <svelte:head>
 	<title>Nómina · Banquetes Consuelo C</title>
 </svelte:head>
+
+{#snippet statusBadge(run: PayrollRunSummary)}
+	<Badge tone={'PAID' === run.status ? 'success' : undefined}>
+		{PAYROLL_STATUS_LABELS[run.status]}
+	</Badge>
+{/snippet}
 
 <Screen>
 	{#snippet header()}
@@ -57,36 +78,35 @@
 			<p class="meta">Ninguna liquidación coincide con la búsqueda.</p>
 		</div>
 	{:else}
-		<table class="table">
-			<thead>
-				<tr>
-					<th>Semana</th>
-					<th>Fecha</th>
-					<th>Empleado</th>
-					<th>Estado</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each data.runs.runs as run (run.id)}
-					<tr>
-						<td class="nowrap">
-							<a class="row-link" href={resolve('/(app)/nomina/[id]', { id: String(run.id) })}>
-								{run.weekNumber} · {run.year}
-							</a>
-						</td>
-						<td class="nowrap">
-							{null === run.paymentDate ? '' : formatShortDay(run.paymentDate)}
-						</td>
-						<td>{run.employeeName}</td>
-						<td>
-							<Badge tone={'PAID' === run.status ? 'success' : undefined}>
-								{PAYROLL_STATUS_LABELS[run.status]}
-							</Badge>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+		{#each data.runs.runs as run (run.id)}
+			<ListingCard href={openHref(run)}>
+				{#snippet badges()}{@render statusBadge(run)}{/snippet}
+				{run.weekNumber} · {run.year}
+				{#snippet secondary()}
+					<div>{run.employeeName}</div>
+					{#if null !== run.paymentDate}<div>{formatShortDay(run.paymentDate)}</div>{/if}
+				{/snippet}
+			</ListingCard>
+		{/each}
+		<ListingTable
+			columns={COLUMNS}
+			rows={data.runs.runs}
+			rowKey={(run) => run.id}
+			active={sort}
+			href={openHref}
+		>
+			{#snippet cell(run, column)}
+				{#if 'week' === column.key}
+					{run.weekNumber} · {run.year}
+				{:else if 'date' === column.key}
+					{null === run.paymentDate ? '' : formatShortDay(run.paymentDate)}
+				{:else if 'employee' === column.key}
+					{run.employeeName}
+				{:else}
+					{@render statusBadge(run)}
+				{/if}
+			{/snippet}
+		</ListingTable>
 
 		<Pagination current={filters.page} count={data.runs.pageCount} />
 	{/if}
@@ -95,48 +115,6 @@
 <style>
 	p {
 		margin: 0;
-	}
-
-	.table tbody tr {
-		position: relative;
-	}
-
-	.row-link {
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.row-link::after {
-		position: absolute;
-		inset: 0;
-		content: '';
-	}
-
-	.nowrap {
-		white-space: nowrap;
-	}
-
-	.table {
-		width: 100%;
-		font-size: var(--text-md);
-		border-collapse: collapse;
-	}
-
-	.table th {
-		padding: var(--space-3) var(--space-4);
-		font-size: var(--text-label);
-		font-weight: var(--weight-bold);
-		line-height: 1.5;
-		color: var(--text-secondary);
-		text-align: left;
-		background: var(--surface-subtle);
-		border-bottom: var(--border-w-strong) solid var(--border-strong);
-	}
-
-	.table td {
-		padding: var(--space-4);
-		vertical-align: top;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
 	}
 
 	.empty {

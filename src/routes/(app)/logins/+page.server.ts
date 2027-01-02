@@ -1,11 +1,23 @@
+import { DIRECTION_PARAM, SORT_PARAM } from '#lib/list-sort.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
+import { restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
 import { getDb } from '#lib/server/platform.ts';
-import { listLogins } from '#lib/server/services/logins.ts';
+import { listLoginsPage } from '#lib/server/services/logins.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	requireRole(locals.user, POLICIES.logins);
-	const db = getDb();
-	return { logins: await listLogins(db, locals.user) };
+	restoreFilters('logins', url, cookies);
+	const params = url.searchParams;
+	const input = {
+		text: params.get('texto'),
+		status: params.get('estado') ?? undefined,
+		sort: params.get(SORT_PARAM),
+		direction: params.get(DIRECTION_PARAM),
+		page: params.get('pagina') ?? undefined
+	};
+	const list = await listLoginsPage(getDb(), input, locals.user);
+	saveFilters('logins', url, cookies);
+	return list;
 };

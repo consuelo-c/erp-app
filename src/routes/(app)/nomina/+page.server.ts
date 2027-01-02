@@ -1,3 +1,4 @@
+import { DIRECTION_PARAM, SORT_PARAM } from '#lib/list-sort.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
@@ -14,6 +15,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		to: params.get('hasta'),
 		text: params.get('texto'),
 		status: params.get('estado'),
+		sort: params.get(SORT_PARAM),
+		direction: params.get(DIRECTION_PARAM),
 		page: params.get('pagina') ?? undefined
 	};
 	const runs = await listPayrollRuns(getDb(), input, locals.user);

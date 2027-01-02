@@ -3,7 +3,7 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, MANAGER, SALES, payPayroll } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
-import { saveDraft, openWeek } from '#lib/server/services/payroll.ts';
+import { saveDraft, openWeek, type PayrollRunsPage } from '#lib/server/services/payroll.ts';
 import { withoutComments } from '#lib/test-html.ts';
 import { load } from './+page.server';
 import Page from './+page.svelte';
@@ -164,4 +164,29 @@ test('plain /nomina after «Todas las fechas» comes back to all dates and loads
 		url: new URL(`http://localhost${location}`)
 	} as never))!;
 	expect(data.runs.total).toBe(2);
+});
+
+test('sorts by every column, newest payment date first by default', async () => {
+	await payInWeek('2026-09-28');
+	const ids = async (search: string) => {
+		const data = (await load(eventFor(`?desde=&hasta=${search}`) as never)) as unknown as {
+			runs: PayrollRunsPage;
+		};
+		return data.runs.runs.map((run) => run.id);
+	};
+	// The run of 12 Oct is id 1 and was paid on 17 Oct; the run of 28 Sep is id 2, paid on 3 Oct.
+	expect(await ids('')).toEqual([1, 2]);
+	expect(await ids('&orden=date&dir=asc')).toEqual([2, 1]);
+	expect(await ids('&orden=week&dir=asc')).toEqual([2, 1]);
+	expect(await ids('&orden=week&dir=desc')).toEqual([1, 2]);
+	expect(await ids('&orden=employee&dir=desc')).toEqual([2, 1]);
+	expect(await ids('&orden=status&dir=asc')).toHaveLength(2);
+});
+
+test('the table reads Semana | Fecha | Empleado | Estado', async () => {
+	const html = await screenOf();
+	const headings = [...html.matchAll(/<th[^>]*>(?:<a[^>]*>)?([^<]+)/g)].map(([, text]) =>
+		text.trim()
+	);
+	expect(headings).toEqual(['Semana', 'Fecha', 'Empleado', 'Estado']);
 });

@@ -4,7 +4,16 @@ import { refusedFor, requireRole, type Actor } from '../actor';
 import { findDeactivateProblem } from '../login-rules';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
-import { containing, type Clause } from '../query';
+import {
+	containing,
+	optional,
+	pageOfList,
+	searchTextSchema,
+	sortFields,
+	type Clause
+} from '../query';
+import { matchesEveryWord } from '#lib/format.ts';
+import { getActiveSort } from '#lib/list-sort.ts';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import {
 	contactFieldsSchema,
@@ -153,6 +162,86 @@ export async function listEmployees(
 				Number(second.isEmployed) - Number(first.isEmployed) ||
 				first.fullName.localeCompare(second.fullName, 'es')
 		);
+}
+
+export const EMPLOYEE_STATUSES = ['activos', 'retirados', 'todos'] as const;
+
+const rosterSchema = z.object({
+	text: optional(searchTextSchema),
+	status: z.enum(EMPLOYEE_STATUSES).catch('activos'),
+	...sortFields(['name', 'position', 'status', 'start', 'end']),
+	page: z.coerce.number().int().min(1).catch(1)
+});
+
+export type RosterFilters = z.output<typeof rosterSchema>;
+
+export type RosterEmployee = ListedEmployee & { start: string; end: string | null };
+
+export type Roster = {
+	employees: RosterEmployee[];
+	total: number;
+	pageCount: number;
+	filters: RosterFilters;
+};
+
+function matchesRosterText(employee: ListedEmployee, text: string | undefined): boolean {
+	if (undefined === text) {
+		return true;
+	}
+	const digits = text.replace(/\D/g, '');
+	return (
+		matchesEveryWord(employee.fullName, text) ||
+		(3 <= digits.length && employee.idNumber.replace(/\D/g, '').includes(digits))
+	);
+}
+
+function rosterOrder(
+	filters: RosterFilters
+): (first: RosterEmployee, second: RosterEmployee) => number {
+	const { column, direction } =
+		undefined === filters.sort
+			? { column: 'name', direction: 'asc' as const }
+			: getActiveSort(filters);
+	const sign = 'asc' === direction ? 1 : -1;
+	const byName = (first: RosterEmployee, second: RosterEmployee) =>
+		first.fullName.localeCompare(second.fullName, 'es');
+	const text =
+		(value: (employee: RosterEmployee) => string) =>
+		(first: RosterEmployee, second: RosterEmployee) =>
+			value(first).localeCompare(value(second), 'es');
+	const by = {
+		name: byName,
+		position: text((employee) => employee.position),
+		status: (first: RosterEmployee, second: RosterEmployee) =>
+			Number(second.isEmployed) - Number(first.isEmployed),
+		start: text((employee) => employee.start),
+		// A person still employed has no end date: it sorts after every date.
+		end: text((employee) => employee.end ?? '9999-12-31')
+	}[column as 'name'];
+	return (first, second) => sign * by(first, second) || byName(first, second);
+}
+
+export async function listRoster(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<Roster> {
+	requireRole(actor, POLICIES.employees);
+	const filters = rosterSchema.parse(input ?? {});
+	const everyone = await listEmployees(db, actor);
+	const matching = everyone
+		.map((employee) => {
+			const latest = employee.employment.at(-1)!;
+			return { ...employee, start: latest.start, end: latest.end };
+		})
+		.filter(
+			(employee) =>
+				'todos' === filters.status || employee.isEmployed === ('activos' === filters.status)
+		)
+		.filter((employee) => matchesRosterText(employee, filters.text))
+		.toSorted(rosterOrder(filters));
+	const { items, total, page, pageCount } = pageOfList(matching, filters.page);
+	return { employees: items, total, pageCount, filters: { ...filters, page } };
 }
 
 export type EmployeeLogin = { id: number; username: string; isActive: boolean };
