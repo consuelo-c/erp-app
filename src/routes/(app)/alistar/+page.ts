@@ -1,9 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getTodaysDate } from '#lib/datetime.ts';
 import {
 	fetchJson,
-	loadDispatchCache,
 	loadProductsToReadyCache,
 	NO_PRODUCTS_TO_READY_CACHE_MESSAGE,
 	saveProductsToReadyCache
@@ -22,11 +20,9 @@ export const load: PageLoad = async ({ fetch, url }) => {
 		if (null === cache) {
 			error(503, NO_PRODUCTS_TO_READY_CACHE_MESSAGE);
 		}
-		const details = loadDispatchCache(getTodaysDate())?.details ?? {};
-		const openOrderIds = Object.keys(details).map(Number);
-		return { report: cache.report, capturedAt: cache.capturedAt, openOrderIds, text };
+		return { report: cache.report, capturedAt: cache.capturedAt, text };
 	}
 	const capturedAt = Math.floor(Date.now() / 1000);
 	saveProductsToReadyCache({ from: report.from, to: report.to, capturedAt, report });
-	return { report, capturedAt: null, openOrderIds: null, text };
+	return { report, capturedAt: null, text };
 };
