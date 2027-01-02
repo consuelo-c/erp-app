@@ -131,10 +131,10 @@
 
 {#if 'A' === variant}
 	<nav class="jump" aria-label="Secciones">
-		<a class="jump__link button-face" href="#totales" onclick={(event) => jump(event, 'totales')}>
+		<a class="jump__link tap-link" href="#totales" onclick={(event) => jump(event, 'totales')}>
 			Totales
 		</a>
-		<a class="jump__link button-face" href="#por-dia" onclick={(event) => jump(event, 'por-dia')}>
+		<a class="jump__link tap-link" href="#por-dia" onclick={(event) => jump(event, 'por-dia')}>
 			Por día
 		</a>
 	</nav>
@@ -239,20 +239,16 @@
 	}
 
 	.jump {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-5);
-		max-width: 360px;
-		margin: var(--space-7) 0 var(--space-8);
+		display: flex;
+		gap: var(--space-8);
+		margin: var(--space-5) 0 var(--space-6);
 	}
 
 	.jump__link {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
-		justify-content: center;
 		min-height: var(--tap-min);
 		font-weight: var(--weight-semibold);
-		text-decoration: none;
 	}
 
 	section {
@@ -264,13 +260,13 @@
 	}
 
 	.section-title {
-		font-size: var(--text-lg);
+		font-size: var(--text-3xl);
 		font-weight: var(--weight-bold);
 	}
 
 	.day-title {
-		padding: var(--space-6) 0 var(--space-3);
-		font-size: var(--text-md);
+		padding: var(--space-7) 0 var(--space-3);
+		font-size: var(--text-xl);
 		font-weight: var(--weight-bold);
 	}
 
