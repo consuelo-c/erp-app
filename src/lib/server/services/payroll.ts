@@ -1001,6 +1001,7 @@ export type PayrollRunSummary = {
 export type PayrollRunsPage = {
 	filters: PayrollRunsFilters;
 	runs: PayrollRunSummary[];
+	hasRecords: boolean;
 	total: number;
 	pageCount: number;
 };
@@ -1067,6 +1068,20 @@ const RUNS_FROM_SQL = `from payroll_runs
 	join employees on employees.id = payroll_runs.employee_id
 	join contacts on contacts.id = employees.contact_id`;
 
+async function countRuns(
+	db: D1Database,
+	{ where, params }: { where: string; params: Clause['params'] }
+): Promise<{ total: number; hasRecords: boolean }> {
+	const counted = await db
+		.prepare(
+			`select count(*) as total, exists (select 1 from payroll_runs) as has_records
+			${RUNS_FROM_SQL} ${where}`
+		)
+		.bind(...params)
+		.first<{ total: number; has_records: number }>();
+	return { total: counted!.total, hasRecords: 1 === counted!.has_records };
+}
+
 export async function listPayrollRuns(
 	db: D1Database,
 	input: unknown,
@@ -1078,11 +1093,7 @@ export async function listPayrollRuns(
 	const where =
 		0 === clauses.length ? '' : `where ${clauses.map((clause) => `(${clause.sql})`).join(' and ')}`;
 	const params = clauses.flatMap((clause) => clause.params);
-	const counted = await db
-		.prepare(`select count(*) as total ${RUNS_FROM_SQL} ${where}`)
-		.bind(...params)
-		.first<{ total: number }>();
-	const total = counted!.total;
+	const { total, hasRecords } = await countRuns(db, { where, params });
 	const { page, pageCount, offset } = paginate(total, filters.page, PAGE_SIZE);
 	const { results } = await db
 		.prepare(
@@ -1095,7 +1106,7 @@ export async function listPayrollRuns(
 		.bind(...params, PAGE_SIZE, offset)
 		.all<RunSummaryRow>();
 	const runs = results.map(toRunSummary);
-	return { filters: { ...filters, page }, runs, total, pageCount };
+	return { filters: { ...filters, page }, runs, hasRecords, total, pageCount };
 }
 
 export type PayrollRun = {

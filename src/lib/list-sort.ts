@@ -8,14 +8,13 @@ export const SORT_PARAM = 'orden';
 
 export const DIRECTION_PARAM = 'dir';
 
-const LATEST_FIRST: ActiveSort = { column: 'date', direction: 'desc' };
-
 export function getActiveSort(
 	filters: { sort?: string; direction?: SortDirection },
-	latestFirst = LATEST_FIRST.column
+	defaultColumn = 'date',
+	defaultDirection: SortDirection = 'desc'
 ): ActiveSort {
 	return undefined === filters.sort
-		? { column: latestFirst, direction: 'desc' }
+		? { column: defaultColumn, direction: defaultDirection }
 		: { column: filters.sort, direction: filters.direction ?? 'asc' };
 }
 

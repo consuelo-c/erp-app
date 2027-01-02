@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import type { ContactPage } from '#lib/server/services/contacts.ts';
-import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
+import { linkTexts, searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Page from './+page.svelte';
 
 function listOf(filters: ContactPage['filters']): string {
@@ -17,6 +17,7 @@ function listOf(filters: ContactPage['filters']): string {
 				hasNotes: false
 			}
 		],
+		hasRecords: true,
 		total: 1,
 		pageCount: 1,
 		filters,
@@ -47,29 +48,55 @@ test('the table reads Nombre | Etiquetas | Teléfono | Contactar with «Llamar»
 	const html = listOf({ search: '', page: 1 });
 	const headings = [...html.matchAll(/<th[^>]*>(?:<a[^>]*>)?([^<]+)/g)].map(([, text]) => text);
 	expect(headings).toEqual(['Nombre', 'Etiquetas', 'Teléfono', 'Contactar']);
-	expect(html).toMatch(/<a class="pill[^"]*" href="tel:\+3104420000"[^>]*>.*Llamar/s);
-	expect(html).toMatch(/<a class="pill[^"]*" href="https:\/\/wa\.me\/3104420000"[^>]*>.*WhatsApp/s);
+	expect(linkTexts(html, 'tel:+3104420000')).toContain('Llamar');
+	expect(linkTexts(html, 'https://wa.me/3104420000')).toContain('WhatsApp');
 });
 
 test('the card shows the phone as a tel: link and WhatsApp as its primary action', () => {
 	const html = listOf({ search: '', page: 1 });
-	expect(html).toMatch(/class="call[^"]*"[^>]*href="tel:/);
+	expect(linkTexts(html, 'tel:+3104420000').some((text) => text.includes('3104420000'))).toBe(true);
 	expect(html).toMatch(/aria-label="Escribir por WhatsApp a Ana Restrepo"/);
 });
 
 test('the empty states: no records hides the filters, filters with no match say so', () => {
-	const none = (filters: ContactPage['filters']) =>
+	const none = (filters: ContactPage['filters'], hasRecords: boolean) =>
 		withoutComments(
 			render(Page, {
 				props: {
-					data: { contacts: [], total: 0, pageCount: 1, filters, labels: [] } as ContactPage
+					data: {
+						contacts: [],
+						hasRecords,
+						total: 0,
+						pageCount: 1,
+						filters,
+						labels: []
+					} as ContactPage
 				} as never
 			}).body
 		);
-	const empty = none({ search: '', page: 1 });
+	const empty = none({ search: '', page: 1 }, false);
 	expect(empty).toContain('Aún no hay contactos.');
 	expect(empty).not.toContain('<form');
-	const filtered = none({ search: 'zzz', page: 1 });
+	const filtered = none({ search: 'zzz', page: 1 }, true);
 	expect(filtered).toContain('Ningún contacto coincide con estos filtros.');
 	expect(filtered).toContain('<form');
+});
+
+test('records that every default filter hides still count: the form stays and the filters are offered', () => {
+	const html = withoutComments(
+		render(Page, {
+			props: {
+				data: {
+					contacts: [],
+					hasRecords: true,
+					total: 0,
+					pageCount: 1,
+					filters: { search: '', page: 1 },
+					labels: []
+				} as ContactPage
+			} as never
+		}).body
+	);
+	expect(html).toContain('<form');
+	expect(html).not.toContain('Aún no hay contactos.');
 });

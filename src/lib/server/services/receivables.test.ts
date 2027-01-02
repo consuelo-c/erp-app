@@ -695,11 +695,22 @@ test('?sort=date lists by service date, ties broken by number in the same direct
 	expect(await listIds({ sort: 'date', direction: 'desc' })).toEqual([twin, october, september]);
 });
 
+test('Cliente, Total, Saldo and Estado sort too, and records stay when filters hide them', async () => {
+	const { october } = await issuedOnDates();
+	for (const sort of ['client', 'total', 'balance', 'status']) {
+		expect(await listIds({ sort, direction: 'asc' })).toHaveLength(3);
+		expect(await listIds({ sort, direction: 'desc' })).toHaveLength(3);
+	}
+	const hidden = await listReceivables(db, { from: '2001-01-01', to: '2001-01-02' }, MANAGER);
+	expect(hidden).toMatchObject({ receivables: [], hasRecords: true });
+	expect(october).toBeGreaterThan(0);
+});
+
 test('with no sort, or a tampered one, the list opens on the number, newest first', async () => {
 	const { october, september, twin } = await issuedOnDates();
 	const latestFirst = [twin, september, october];
 	expect(await listIds()).toEqual(latestFirst);
-	expect(await listIds({ sort: 'status', direction: 'asc' })).toEqual(latestFirst);
+	expect(await listIds({ sort: 'nonsense', direction: 'asc' })).toEqual(latestFirst);
 	const tampered = await listReceivables(db, { sort: 'x', direction: 'up' }, MANAGER);
 	expect(tampered.receivables.map(({ id }) => id)).toEqual(latestFirst);
 	expect(tampered.filters).toEqual({ page: 1 });

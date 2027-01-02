@@ -27,8 +27,8 @@ const order: OrderSummary = {
 const THIS_WEEK: OrderPage['filters'] = { from: '2026-10-12', to: '2026-10-18', page: 1 };
 const NO_FILTERS: OrderPage['filters'] = { page: 1 };
 
-function listOf(orders: OrderSummary[], filters: OrderPage['filters']): string {
-	const data = { orders, total: orders.length, pageCount: 1, filters };
+function listOf(orders: OrderSummary[], filters: OrderPage['filters'], hasRecords = true): string {
+	const data = { orders, hasRecords, total: orders.length, pageCount: 1, filters };
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
@@ -57,9 +57,17 @@ test('with none matching the filters, the header action is still there', () => {
 });
 
 test('the empty list shows only «Aún no hay pedidos.» with the header action', () => {
-	const body = listOf([], NO_FILTERS);
-	expect(body).toMatch(/Aún no hay pedidos\.<\/p>\s*<\/div>/);
+	const body = listOf([], NO_FILTERS, false);
+	expect(body).toContain('Aún no hay pedidos.');
+	expect(body).not.toContain('<form');
 	expectHeaderAction(body);
+});
+
+test('orders that the week hides still show the form and say no order matches', () => {
+	const body = listOf([], THIS_WEEK);
+	expect(body).toContain('Ningún pedido coincide con estos filtros.');
+	expect(body).not.toContain('Aún no hay pedidos.');
+	expect(body).toContain('<form');
 });
 
 test('no «Nuevo pedido»', () => {
@@ -96,7 +104,6 @@ test('cleared dates are posted empty, and one «Ver todos» clears them, never r
 
 test("«Entrega» shows the date with its Franja, or the driver's hora, on the rows only", () => {
 	const rows = (orders: OrderSummary[]) => listOf(orders, THIS_WEEK).split('<tbody')[1];
-	expect(headerOf(listOf([order], THIS_WEEK), 'Entrega')).not.toContain('<a');
 	expect(rows([order])).toMatch(/>Vie 16 oct/);
 	expect(rows([{ ...order, deliveryTime: '10:30', isDeliveryTimeSet: true }])).toContain('10:30');
 	expect(rows([{ ...order, deliveryTime: null }])).toContain('Sin hora');
@@ -122,15 +129,21 @@ function headerOf(body: string, label: string): string {
 	return header?.[0] ?? '';
 }
 
-test('#, Evento and Estado are sort links; with no sort, Evento is active, latest first', () => {
+test('every column with an order is a sort link; with no sort, Evento is active, latest first', () => {
 	const body = listOf([order], THIS_WEEK);
 	expect(headerOf(body, 'Evento')).toMatch(/aria-sort="descending"/);
 	expect(headerOf(body, 'Evento')).toContain('href="?texto=luz&amp;orden=date&amp;dir=asc"');
 	expect(headerOf(body, '#')).not.toContain('aria-sort');
 	expect(headerOf(body, '#')).toContain('href="?texto=luz&amp;orden=id&amp;dir=asc"');
 	expect(headerOf(body, 'Estado')).toContain('href="?texto=luz&amp;orden=status&amp;dir=asc"');
-	for (const label of ['Cliente', 'Método', 'Total', 'Saldo']) {
-		expect(headerOf(body, label)).not.toContain('<a');
+	for (const [label, column] of [
+		['Cliente', 'client'],
+		['Entrega', 'delivery'],
+		['Método', 'method'],
+		['Total', 'total'],
+		['Saldo', 'balance']
+	]) {
+		expect(headerOf(body, label)).toContain(`href="?texto=luz&amp;orden=${column}&amp;dir=asc"`);
 	}
 });
 

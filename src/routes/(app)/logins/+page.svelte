@@ -4,6 +4,7 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
+	import ListingEmpty from '#lib/components/ListingEmpty.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
 	import ListingCard from '#lib/components/ListingCard.svelte';
 	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
@@ -16,6 +17,7 @@
 	import { formatListCount } from '#lib/format.ts';
 	import { LOGIN_STATUS_LABELS, ROLE_LABELS } from '#lib/labels.ts';
 	import type { Login } from '#lib/server/services/logins.ts';
+	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -28,13 +30,8 @@
 	];
 
 	const filters = $derived(data.filters);
-	const sort = $derived(
-		undefined === filters.sort
-			? { column: 'username', direction: 'asc' as const }
-			: { column: filters.sort, direction: filters.direction ?? ('asc' as const) }
-	);
-	const isFiltered = $derived(undefined !== filters.text || 'activos' !== filters.status);
-	const isEmpty = $derived(!isFiltered && 1 >= data.logins.length);
+	const sort = $derived(getActiveSort(filters, 'username', 'asc'));
+	const isEmpty = $derived(!data.hasRecords);
 
 	const countLabel = $derived(
 		formatListCount(data.total, ['login', 'logins'], {
@@ -79,14 +76,12 @@
 	{/if}
 
 	{#if isEmpty}
-		<div class="empty">
-			<p><strong>Aún no hay más logins</strong></p>
-			<p class="meta">Crea uno con Nuevo login.</p>
-		</div>
+		<ListingEmpty><p>Aún no hay logins.</p></ListingEmpty>
 	{:else}
 		<ListSearchForm
 			fieldNames={['estado']}
 			clearHref="{resolve('/(app)/logins')}?limpiar"
+			kept={getSortParameters(filters)}
 			text={{ label: 'Usuario o empleado', placeholder: 'Ej. bodega', value: filters.text }}
 		>
 			{#snippet fields()}
@@ -101,9 +96,7 @@
 		</ListSearchForm>
 
 		{#if 0 === data.logins.length}
-			<div class="none">
-				<p class="meta">Ningún login coincide con estos filtros.</p>
-			</div>
+			<ListingEmpty><p>Ningún login coincide con estos filtros.</p></ListingEmpty>
 		{:else}
 			{#each data.logins as login (login.id)}
 				<ListingCard href={openHref(login)}>
@@ -145,17 +138,5 @@
 <style>
 	p {
 		margin: 0;
-	}
-
-	.saved {
-		margin-bottom: var(--space-5);
-	}
-
-	.empty,
-	.none {
-		display: grid;
-		place-content: center;
-		height: 100%;
-		text-align: center;
 	}
 </style>

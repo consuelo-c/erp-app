@@ -2,11 +2,20 @@ import { z } from 'zod';
 import { resolve } from '$app/paths';
 import { addDays, getDayStartInstant, getMonthRange, getTodaysDate } from '#lib/datetime.ts';
 import { fold } from '#lib/format.ts';
+import { EVENT_ACTION_LABELS, EVENT_ENTITY_TYPE_LABELS } from '#lib/labels.ts';
 import { isOtherProduct } from '#lib/orders.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { eventFieldsSchema } from '../audit';
-import { getThisWeek, optional, PAGE_SIZE, paginate, type Clause } from '../query';
+import {
+	getThisWeek,
+	optional,
+	orderBySql,
+	PAGE_SIZE,
+	paginate,
+	sortFields,
+	type Clause
+} from '../query';
 import { type CashConcept } from './cash';
 import { HELD_LINES_SQL } from './inventory';
 import { DAMAGE_CHARGED_SQL } from './order-money';
@@ -61,6 +70,7 @@ const auditLogSchema = z.object({
 	username: optional(z.string().min(1)),
 	entityType: optional(z.enum(EVENT_ENTITY_TYPES)),
 	action: optional(z.enum(EVENT_ACTIONS)),
+	...sortFields(['date', 'user', 'action', 'entity']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -89,6 +99,7 @@ export type AuditEvent = {
 
 export type AuditLog = {
 	events: AuditEvent[];
+	hasRecords: boolean;
 	total: number;
 	pageCount: number;
 	filters: AuditLogFilters;
@@ -188,17 +199,54 @@ function toAuditEvent(row: EventRow): AuditEvent {
 
 async function countEvents(db: D1Database, where: string, params: Clause['params']) {
 	const count = await db
-		.prepare(`select count(*) as total from events where ${where}`)
+		.prepare(
+			`select count(*) as total, exists (select 1 from events) as has_records
+			from events where ${where}`
+		)
 		.bind(...params)
-		.first<{ total: number }>();
-	return count?.total ?? 0;
+		.first<{ total: number; has_records: number }>();
+	return { total: count?.total ?? 0, hasRecords: 1 === count?.has_records };
 }
+
+function rankByLabel(column: string, labels: Record<string, string>): string {
+	const ranked = Object.keys(labels).toSorted((left, right) =>
+		labels[left].localeCompare(labels[right], 'es')
+	);
+	return `case ${column} ${ranked.map((key, rank) => `when '${key}' then ${rank}`).join(' ')} else ${ranked.length} end`;
+}
+
+const AUDIT_SORTS = {
+	columns: {
+		date: 'created_at',
+		user: 'actor_username collate nocase',
+		action: rankByLabel('action', EVENT_ACTION_LABELS),
+		entity: rankByLabel('entity_type', EVENT_ENTITY_TYPE_LABELS)
+	},
+	latestFirst: 'date',
+	idSql: 'id'
+} as const;
 
 async function listUsernames(db: D1Database): Promise<string[]> {
 	const { results } = await db
 		.prepare('select distinct actor_username as username from events order by actor_username')
 		.all<{ username: string }>();
 	return results.map(({ username }) => username);
+}
+
+async function readEvents(
+	db: D1Database,
+	query: { where: string; params: Clause['params']; filters: AuditLogFilters; offset: number }
+): Promise<AuditEvent[]> {
+	const { where, params, filters, offset } = query;
+	const { results } = await db
+		.prepare(
+			`select id, created_at, actor_username, entity_type, entity_id, entity_key, action, before,
+			after, reason, ip, user_agent, ${RECORD_NAME_SQL} as record_name
+			from events where ${where} order by ${orderBySql(filters, AUDIT_SORTS)} limit ? offset ?`
+		)
+		.bind(...params, PAGE_SIZE, offset)
+		.all<EventRow>();
+	return results.map(toAuditEvent);
 }
 
 export async function getAuditLog(
@@ -211,24 +259,14 @@ export async function getAuditLog(
 	const clauses = auditLogClauses(parsed);
 	const where = clauses.map((clause) => `(${clause.sql})`).join(' and ') || '1';
 	const params = clauses.flatMap((clause) => clause.params);
-	const [total, usernames] = await Promise.all([countEvents(db, where, params), listUsernames(db)]);
+	const [{ total, hasRecords }, usernames] = await Promise.all([
+		countEvents(db, where, params),
+		listUsernames(db)
+	]);
 	const { page, pageCount, offset } = paginate(total, parsed.page, PAGE_SIZE);
 	const filters = { ...parsed, page };
-	const { results } = await db
-		.prepare(
-			`select id, created_at, actor_username, entity_type, entity_id, entity_key, action, before,
-			after, reason, ip, user_agent, ${RECORD_NAME_SQL} as record_name
-			from events where ${where} order by created_at desc, id desc limit ? offset ?`
-		)
-		.bind(...params, PAGE_SIZE, offset)
-		.all<EventRow>();
-	return {
-		events: results.map(toAuditEvent),
-		total,
-		pageCount,
-		filters,
-		usernames
-	};
+	const events = await readEvents(db, { where, params, filters, offset });
+	return { events, hasRecords, total, pageCount, filters, usernames };
 }
 
 const dateRangeSchema = z.object({

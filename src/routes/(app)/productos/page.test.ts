@@ -4,7 +4,7 @@ import { createFixture, MANAGER } from '#lib/server/db/fixture.ts';
 import { PAGE_SIZE } from '#lib/server/query.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
 import type { ListedProduct, ProductList } from '#lib/server/services/products.ts';
-import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
+import { linkTexts, searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import { load } from './+page.server';
 import Page from './+page.svelte';
 
@@ -23,9 +23,10 @@ const product: ListedProduct = {
 	hasNotes: false
 };
 
-function listOf(products: ListedProduct[], canEdit: boolean): string {
+function listOf(products: ListedProduct[], canEdit: boolean, hasRecords = true): string {
 	const data = {
 		products,
+		hasRecords,
 		total: products.length,
 		pageCount: 1,
 		filters: { search: '', page: 1 },
@@ -34,7 +35,7 @@ function listOf(products: ListedProduct[], canEdit: boolean): string {
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
-const PAGE_HREF = 'href="https://consueloc.com/producto/silla-tiffany-dorada/"';
+const PAGE_URL = 'https://consueloc.com/producto/silla-tiffany-dorada/';
 
 function columnsOf(body: string): string[] {
 	return [...body.matchAll(/<th[^>]*>(?:<a[^>]*>)?([^<]+)/g)].map(([, text]) => text.trim());
@@ -54,27 +55,42 @@ test('the table reads Categoría | Producto | Etiquetas | Precio/día | Inventar
 test('for every role a row opens the product, and the category is an icon with its label', () => {
 	for (const canEdit of [true, false]) {
 		const body = listOf([product], canEdit);
-		expect(body).toMatch(/<a class="row-link[^"]*" href="\/productos\/7">Silla Tiffany dorada/);
+		expect(linkTexts(body, '/productos/7')).toContain('Silla Tiffany dorada');
 		expect(body).toContain('/icons.svg#chair');
 		expect(body).toMatch(/role="img" aria-label="Sillas y mesas"/);
+	}
+});
+
+test('with no products at all the page says so and hides the filters; with filters that hide them all it keeps the form', () => {
+	const none = listOf([], false, false);
+	expect(none).toContain('Aún no hay productos.');
+	expect(none).not.toContain('<form');
+	const hidden = listOf([], false);
+	expect(hidden).toContain('Ningún producto coincide con estos filtros.');
+	expect(hidden).toContain('<form');
+});
+
+test('Categoría, Producto, Precio/día and Inventario sort', () => {
+	const body = listOf([product], false);
+	for (const column of ['category', 'name', 'price', 'stock']) {
+		expect(body).toContain(`href="?orden=${column}&amp;dir=`);
 	}
 });
 
 test('a product with a page gets «Abrir página» on its row and an icon button on its card', () => {
 	const body = listOf([product], false);
 	const [card, table] = body.split('<table');
-	expect(table).toMatch(new RegExp(`class="pill[^"]*" ${PAGE_HREF}`));
-	expect(table).toContain('Abrir página</a>');
-	expect(card).toMatch(new RegExp(`${PAGE_HREF} class="icon-btn[^"]*" aria-label="Abrir página"`));
+	expect(linkTexts(table, PAGE_URL)).toEqual(['Abrir página']);
+	expect(card).toMatch(new RegExp(`<a[^>]*href="${PAGE_URL}"[^>]*aria-label="Abrir página"`));
 	expect(card).not.toContain('$8.000');
 });
 
 test('a product without a page has no link, and its card shows Precio/día on the right edge', () => {
 	const body = listOf([{ ...product, websiteUrl: null }], true);
 	const [card, table] = body.split('<table');
-	expect(body).not.toContain('external-link');
-	expect(card).toMatch(/listing-card__action[^>]*><span class="price[^"]*">\$8\.000</);
-	expect(table).not.toContain('pill');
+	expect(body).not.toContain(PAGE_URL);
+	expect(card).toContain('$8.000');
+	expect(table).not.toContain('Abrir página</a>');
 });
 
 test('«Inactivo» is a badge and «Tiene notas» a mark, both only when they apply', () => {
@@ -87,7 +103,12 @@ test('«Inactivo» is a badge and «Tiene notas» a mark, both only when they ap
 });
 
 test('one GET form: the labelled text and Categoría, «Buscar» last, no search as you type', () => {
-	const data = { products: [product], filters: { search: 'silla' }, canEdit: false };
+	const data = {
+		products: [product],
+		hasRecords: true,
+		filters: { search: 'silla' },
+		canEdit: false
+	};
 	const html = withoutComments(render(Page, { props: { data } as never }).body);
 	expect(html).toMatch(/<form class="search-form[^"]*" method="GET"/);
 	expect(html.match(/<form/g)).toHaveLength(1);

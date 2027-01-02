@@ -171,11 +171,7 @@ export const EMPLOYEE_STATUS_LABELS = {
 	todos: 'Todos'
 } as const;
 
-export const LOGIN_STATUS_LABELS = {
-	activos: 'Activos',
-	inactivos: 'Inactivos',
-	todos: 'Todos'
-} as const;
+export const LOGIN_STATUS_LABELS = PRODUCT_STATUS_LABELS;
 
 export const CATEGORY_ICONS = {
 	CHAIRS_TABLES: 'chair',

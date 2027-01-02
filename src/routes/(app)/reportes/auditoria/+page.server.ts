@@ -1,4 +1,5 @@
 import { getTodaysDate } from '#lib/datetime.ts';
+import { DIRECTION_PARAM, SORT_PARAM } from '#lib/list-sort.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
@@ -17,6 +18,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		username: params.get('usuario'),
 		entityType: params.get('registro'),
 		action: params.get('accion'),
+		sort: params.get(SORT_PARAM),
+		direction: params.get(DIRECTION_PARAM),
 		page: params.get('pagina') ?? undefined
 	};
 	const log = await getAuditLog(db, input, locals.user);

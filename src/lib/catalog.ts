@@ -29,11 +29,41 @@ export function sortByName<P extends Catalogued>(
 	);
 }
 
-export function sortByNumber<P extends Catalogued>(
+function sortThenName<P extends Catalogued>(
+	products: P[],
+	direction: SortDirection,
+	compare: (first: P, second: P) => number
+): P[] {
+	const sign = 'asc' === direction ? 1 : -1;
+	return sortByName(products).toSorted((first, second) => sign * compare(first, second));
+}
+
+export function sortByNumberThenName<P extends Catalogued>(
 	products: P[],
 	direction: SortDirection,
 	value: (product: P) => number
 ): P[] {
-	const sign = 'asc' === direction ? 1 : -1;
-	return sortByName(products).toSorted((first, second) => sign * (value(first) - value(second)));
+	return sortThenName(products, direction, (first, second) => value(first) - value(second));
+}
+
+export function sortByTextThenName<P extends Catalogued>(
+	products: P[],
+	direction: SortDirection,
+	value: (product: P) => string
+): P[] {
+	return sortThenName(products, direction, (first, second) =>
+		value(first).localeCompare(value(second), 'es')
+	);
+}
+
+export function sortByCategoryThenName<P extends Catalogued>(
+	products: P[],
+	direction: SortDirection
+): P[] {
+	return sortThenName(
+		products,
+		direction,
+		(first, second) =>
+			CATEGORY_ORDER.indexOf(first.category) - CATEGORY_ORDER.indexOf(second.category)
+	);
 }

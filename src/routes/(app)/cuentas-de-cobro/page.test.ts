@@ -24,8 +24,12 @@ const receivable: ReceivableSummary = {
 	isInAccounting: false
 };
 
-function listOf(filters: ReceivablePage['filters'], receivables = [receivable]): string {
-	const data = { receivables, total: receivables.length, pageCount: 1, filters };
+function listOf(
+	filters: ReceivablePage['filters'],
+	receivables = [receivable],
+	hasRecords = true
+): string {
+	const data = { receivables, hasRecords, total: receivables.length, pageCount: 1, filters };
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
@@ -65,7 +69,7 @@ test('the range reads under the form, and with no match «Ver todas» clears the
 });
 
 test('with no cuentas at all, no form', () => {
-	const html = listOf({ page: 1 }, []);
+	const html = listOf({ page: 1 }, [], false);
 	expect(html).toContain('Aún no hay cuentas de cobro.');
 	expect(html).not.toContain('<form');
 });
@@ -84,7 +88,7 @@ function headerOf(body: string, label: string): string {
 	return header?.[0] ?? '';
 }
 
-test('Nº and Fecha del servicio are sort links; with no sort, Nº is active, newest first', () => {
+test('every column with an order is a sort link; with no sort, Nº is active, newest first', () => {
 	const html = listOf({ page: 1 });
 	expect(headerOf(html, 'Nº')).toMatch(/aria-sort="descending"/);
 	expect(headerOf(html, 'Fecha del servicio')).not.toContain('aria-sort');
@@ -92,8 +96,13 @@ test('Nº and Fecha del servicio are sort links; with no sort, Nº is active, ne
 		'href="?pendiente=1&amp;orden=date&amp;dir=asc"'
 	);
 	expect(headerOf(html, 'Nº')).toContain('href="?pendiente=1&amp;orden=id&amp;dir=asc"');
-	for (const label of ['Cliente', 'Total', 'Saldo']) {
-		expect(headerOf(html, label)).not.toContain('<a');
+	for (const [label, column] of [
+		['Cliente', 'client'],
+		['Total', 'total'],
+		['Saldo', 'balance'],
+		['Estado', 'status']
+	]) {
+		expect(headerOf(html, label)).toContain(`href="?pendiente=1&amp;orden=${column}&amp;dir=asc"`);
 	}
 });
 
@@ -122,7 +131,7 @@ test('a phone card has the client on the left and «Saldo $X» on the right, in 
 	const html = listOf({ page: 1 });
 	const [phone] = html.split('<table');
 	expect(phone).toMatch(
-		/<a class="row-link[^"]*" href="\/cuentas-de-cobro\/1250">Postobón S\.A\.<\/a>[\s\S]*?Saldo \$480\.000/
+		/<a[^>]*href="\/cuentas-de-cobro\/1250"[^>]*>Postobón S\.A\.<\/a>[\s\S]*?Saldo \$480\.000/
 	);
 });
 
@@ -194,7 +203,7 @@ test('the table reads Nº | Cliente | Fecha del servicio | Total | Saldo | Estad
 		text.trim()
 	);
 	expect(headings).toEqual(['Nº', 'Cliente', 'Fecha del servicio', 'Total', 'Saldo', 'Estado']);
-	expect(html).toContain('listing-table');
-	expect(html).toContain('listing-card');
+	expect(html).toContain('<table');
+	expect(html.split('<table')[0]).toContain('Saldo $480.000');
 	expect(html).not.toContain('phone-row');
 });

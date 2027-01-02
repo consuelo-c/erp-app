@@ -6,6 +6,7 @@
 	import IconButton from '#lib/components/IconButton.svelte';
 	import LabelledIcon from '#lib/components/LabelledIcon.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
+	import ListingEmpty from '#lib/components/ListingEmpty.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
 	import ListingCard from '#lib/components/ListingCard.svelte';
 	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
@@ -22,12 +23,13 @@
 	import { formatInteger, formatListCount, formatPesos } from '#lib/format.ts';
 	import { CATEGORY_ICONS, CATEGORY_LABELS, PRODUCT_STATUS_LABELS } from '#lib/labels.ts';
 	import type { ListedProduct } from '#lib/server/services/products.ts';
+	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const COLUMNS: ListingColumn[] = [
-		{ key: 'category', label: 'Categoría' },
+		{ key: 'category', label: 'Categoría', sort: 'category' },
 		{ key: 'name', label: 'Producto', sort: 'name', main: true },
 		{ key: 'badges', label: 'Etiquetas', badges: true },
 		{ key: 'price', label: 'Precio/día', sort: 'price', end: true },
@@ -35,15 +37,8 @@
 	];
 
 	const filters = $derived(data.filters);
-	const sort = $derived(
-		undefined === filters.sort
-			? { column: 'name', direction: 'asc' as const }
-			: { column: filters.sort, direction: filters.direction ?? ('asc' as const) }
-	);
-	const isFiltered = $derived(
-		'' !== filters.search || undefined !== filters.category || 'activos' !== filters.status
-	);
-	const isEmpty = $derived(!isFiltered && 0 === data.products.length);
+	const sort = $derived(getActiveSort(filters, 'name', 'asc'));
+	const isEmpty = $derived(!data.hasRecords);
 
 	const countLabel = $derived(
 		formatListCount(data.total, ['producto', 'productos'], {
@@ -81,16 +76,17 @@
 	{/if}
 
 	{#if isEmpty}
-		<div class="empty">
+		<ListingEmpty>
 			<p>Aún no hay productos.</p>
 			{#if data.canEdit}
 				<p class="meta">Crea el primero con Nuevo producto.</p>
 			{/if}
-		</div>
+		</ListingEmpty>
 	{:else}
 		<ListSearchForm
 			fieldNames={['categoria', 'estado']}
 			clearHref="{resolve('/(app)/productos')}?limpiar"
+			kept={getSortParameters(filters)}
 			text={{
 				label: 'Nombre o variante',
 				placeholder: 'Ej. Silla Tiffany',
@@ -117,9 +113,7 @@
 		</ListSearchForm>
 
 		{#if 0 === data.products.length}
-			<div class="none">
-				<p class="meta">Ningún producto coincide con estos filtros.</p>
-			</div>
+			<ListingEmpty><p>Ningún producto coincide con estos filtros.</p></ListingEmpty>
 		{:else}
 			{#each data.products as product (product.id)}
 				<ListingCard href={openHref(product)}>
@@ -185,18 +179,6 @@
 <style>
 	p {
 		margin: 0;
-	}
-
-	.saved {
-		margin-bottom: var(--space-5);
-	}
-
-	.empty,
-	.none {
-		display: grid;
-		place-content: center;
-		height: 100%;
-		text-align: center;
 	}
 
 	.price {

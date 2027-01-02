@@ -1,13 +1,14 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import type { AuditLog } from '#lib/server/services/reports.ts';
-import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
+import { linkTexts, searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import Details from './AuditDetails.svelte';
 import Page from './+page.svelte';
 
 function logOf(filters: AuditLog['filters']): string {
 	const data = {
 		events: [],
+		hasRecords: true,
 		total: 0,
 		pageCount: 1,
 		filters,
@@ -48,9 +49,14 @@ const event: AuditLog['events'][number] = {
 	link: { href: '/logins/3', label: 'admin' }
 };
 
-function trailOf(events: AuditLog['events'], filters: AuditLog['filters']): string {
+function trailOf(
+	events: AuditLog['events'],
+	filters: AuditLog['filters'],
+	hasRecords = true
+): string {
 	const data = {
 		events,
+		hasRecords,
 		total: events.length,
 		pageCount: 1,
 		filters,
@@ -72,20 +78,26 @@ test('the Registro filter has one «Conteo»', () => {
 	expect(html.match(/>Conteo</g)).toHaveLength(1);
 });
 
-test('the log is a table of Fecha | Usuario | Acción | Registro | Ver registro, with no sort of its own', () => {
+test('the log is a table of Fecha | Usuario | Acción | Registro | Ver registro, every column but the link sorting', () => {
 	const html = trailOf([event], { page: 1 });
 	const headings = [...html.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(([, heading]) =>
 		heading.replace(/<[^>]+>/g, '').trim()
 	);
 	expect(headings).toEqual(['Fecha', 'Usuario', 'Acción', 'Registro', 'Ver registro']);
 	expect(html).not.toContain('<details');
-	expect(html).not.toContain('orden=');
+	for (const column of ['date', 'user', 'action', 'entity']) {
+		expect(html).toContain(`href="?orden=${column}&amp;dir=`);
+	}
+	expect(html).toMatch(/aria-sort="descending"><a [^>]*href="\?orden=date&amp;dir=asc"/);
+	expect(html).not.toMatch(/<th[^>]*>\s*<a[^>]*>Ver registro/);
 });
 
 test('a row opens its details under itself, closed at first, and «Ver registro» links on its own', () => {
 	const html = trailOf([event], { page: 1 });
-	expect(html).toMatch(/<button[^>]*class="row-link[^"]*"[^>]*aria-expanded="false"/);
-	expect(html).toMatch(/<a class="pill[^"]*"[^>]*href="\/logins\/3[^"]*"[^>]*>\s*Ver registro/);
+	const opener = /<button[^>]*aria-expanded="false">[^<]+ · [^<]+<\/button>/;
+	expect(html.split('<table')[0]).toMatch(opener);
+	expect(html.split('<table')[1]).toMatch(opener);
+	expect(linkTexts(html, '/logins/3')).toEqual(['Ver registro', 'Ver registro']);
 	expect(html).not.toContain('Aprobado');
 });
 
@@ -95,7 +107,7 @@ test('a record with no screen says so', () => {
 });
 
 test('with no events at all the log says so and hides the filters', () => {
-	const html = trailOf([], { page: 1 });
+	const html = trailOf([], { page: 1 }, false);
 	expect(html).toContain('Aún no hay registros.');
 	expect(html).not.toContain('<form');
 });

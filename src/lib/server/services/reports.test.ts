@@ -115,6 +115,31 @@ describe('getAuditLog', () => {
 		expect(idsOf(log)).toEqual([newest, sameSecondLast, sameSecondFirst, older]);
 	});
 
+	test('sorts by Fecha, Usuario, Acción or Registro, and reports records even when filters hide them', async () => {
+		const first = await productCreated('2026-11-21T09:00:00');
+		const second = await productCreated('2026-11-22T10:00:00', ADMIN);
+		expect(idsOf(await getAuditLog(db, { sort: 'date', direction: 'asc' }, MANAGER))).toEqual([
+			first,
+			second
+		]);
+		const users = await getAuditLog(db, { sort: 'user', direction: 'asc' }, MANAGER);
+		expect(users.events.map((event) => event.username)).toEqual(
+			users.events
+				.map((event) => event.username)
+				.toSorted((left, right) => left.localeCompare(right))
+		);
+		for (const sort of ['action', 'entity']) {
+			expect((await getAuditLog(db, { sort }, MANAGER)).events).toHaveLength(2);
+		}
+		const hidden = await getAuditLog(db, { username: 'nadie' }, MANAGER);
+		expect(hidden).toMatchObject({ total: 0, hasRecords: true });
+	});
+
+	test('with no Events at all there are no records', async () => {
+		database.exec('delete from events');
+		expect((await getAuditLog(db, {}, MANAGER)).hasRecords).toBe(false);
+	});
+
 	test('pages by the page size, with the total and the page count', async () => {
 		for (let minute = 0; minute < PAGE_SIZE + 5; minute++) {
 			await productCreated(`2026-11-22T10:${String(minute).padStart(2, '0')}:00`);

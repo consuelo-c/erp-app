@@ -3,7 +3,8 @@ import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { sortByName, sortByNumber } from '#lib/catalog.ts';
+import { sortByCategoryThenName, sortByName, sortByNumberThenName } from '#lib/catalog.ts';
+import { matchesStatus } from '#lib/status-filter.ts';
 import { fold } from '#lib/format.ts';
 import { pageOfList, sortFields } from '../query';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
@@ -238,7 +239,7 @@ const listSchema = z.object({
 	search: z.string().trim().catch(''),
 	category: z.enum(CATEGORIES).optional().catch(undefined),
 	status: z.enum(PRODUCT_STATUSES).catch('activos'),
-	...sortFields(['name', 'price', 'stock']),
+	...sortFields(['name', 'category', 'price', 'stock']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -246,6 +247,7 @@ export type ProductFilters = z.output<typeof listSchema>;
 
 export type ProductList = {
 	products: ListedProduct[];
+	hasRecords: boolean;
 	total: number;
 	pageCount: number;
 	filters: ProductFilters;
@@ -262,32 +264,36 @@ export function matchesSearch(
 	);
 }
 
-async function readProducts(
-	db: D1Database,
-	filters: Pick<ProductFilters, 'search' | 'category' | 'status'>
-): Promise<ListedProduct[]> {
+async function readProducts(db: D1Database): Promise<ListedProduct[]> {
 	const { results } = await db
 		.prepare(SELECT_LISTED_PRODUCT)
 		.all<ProductRow & { has_notes: number }>();
-	return results
-		.map((row) => ({
-			...toProduct(row),
-			hasNotes: 1 === row.has_notes
-		}))
+	return results.map((row) => ({
+		...toProduct(row),
+		hasNotes: 1 === row.has_notes
+	}));
+}
+
+function filterProducts(
+	products: ListedProduct[],
+	filters: Pick<ProductFilters, 'search' | 'category' | 'status'>
+): ListedProduct[] {
+	return products
 		.filter(({ category }) => undefined === filters.category || category === filters.category)
-		.filter(
-			(product) => 'todos' === filters.status || product.isActive === ('activos' === filters.status)
-		)
+		.filter((product) => matchesStatus(product.isActive, filters.status))
 		.filter((product) => matchesSearch(product, filters.search));
 }
 
 function sortProducts(products: ListedProduct[], filters: ProductFilters): ListedProduct[] {
 	const direction = filters.direction ?? 'asc';
+	if ('category' === filters.sort) {
+		return sortByCategoryThenName(products, direction);
+	}
 	if ('price' === filters.sort) {
-		return sortByNumber(products, direction, (product) => product.rentalPrice);
+		return sortByNumberThenName(products, direction, (product) => product.rentalPrice);
 	}
 	if ('stock' === filters.sort) {
-		return sortByNumber(products, direction, (product) => product.totalQuantity);
+		return sortByNumberThenName(products, direction, (product) => product.totalQuantity);
 	}
 	return sortByName(products, direction);
 }
@@ -299,9 +305,16 @@ export async function listProducts(
 ): Promise<ProductList> {
 	requireRole(actor, POLICIES.products);
 	const parsed = listSchema.parse(input ?? {});
-	const matching = sortProducts(await readProducts(db, parsed), parsed);
+	const everyone = await readProducts(db);
+	const matching = sortProducts(filterProducts(everyone, parsed), parsed);
 	const { items, total, page, pageCount } = pageOfList(matching, parsed.page);
-	return { products: items, total, pageCount, filters: { ...parsed, page } };
+	return {
+		products: items,
+		hasRecords: 0 < everyone.length,
+		total,
+		pageCount,
+		filters: { ...parsed, page }
+	};
 }
 
 export async function listVariantGroups(
@@ -419,7 +432,7 @@ export async function listCatalogProducts(
 	actor: Actor | null
 ): Promise<CatalogProduct[]> {
 	requireRole(actor, POLICIES.products);
-	const products = await readProducts(db, { search: '', status: 'todos' });
+	const products = await readProducts(db);
 	return products
 		.sort((first, second) => first.name.localeCompare(second.name, 'es'))
 		.filter((product) => product.isActive)

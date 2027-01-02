@@ -742,12 +742,19 @@ const listSchema = z.object({
 	hasBalance: optional(z.literal('1').transform(() => true)),
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
-	...sortFields(['id', 'date']),
+	...sortFields(['id', 'client', 'date', 'total', 'balance', 'status']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
 const LIST_SORTS = {
-	columns: { id: 'receivables.id', date: 'serviceDate' },
+	columns: {
+		id: 'receivables.id',
+		client: 'full_name collate nocase',
+		date: 'serviceDate',
+		total: RECEIVABLE_TOTAL_SQL,
+		balance: RECEIVABLE_BALANCE_SQL,
+		status: `case when ${RECEIVABLE_VOID_SQL} then 2 when ${RECEIVABLE_BALANCE_SQL} > 0 then 0 else 1 end`
+	},
 	latestFirst: 'id',
 	idSql: 'receivables.id'
 } as const;
@@ -768,6 +775,7 @@ type SummaryRow = Omit<ReceivableSummary, 'isVoid' | 'isInAccounting'> & { isVoi
 
 export type ReceivablePage = {
 	receivables: ReceivableSummary[];
+	hasRecords: boolean;
 	total: number;
 	pageCount: number;
 	filters: ReceivableFilters;
@@ -800,6 +808,20 @@ function toSummary(row: SummaryRow, freezeDay: number): ReceivableSummary {
 	};
 }
 
+async function countReceivables(
+	db: D1Database,
+	source: string,
+	params: Clause['params']
+): Promise<{ total: number; hasRecords: boolean }> {
+	const count = await db
+		.prepare(
+			`select count(*) as total, exists (select 1 from receivables) as has_records ${source}`
+		)
+		.bind(...params)
+		.first<{ total: number; has_records: number }>();
+	return { total: count?.total ?? 0, hasRecords: 1 === count?.has_records };
+}
+
 export async function listReceivables(
 	db: D1Database,
 	input: unknown,
@@ -810,11 +832,7 @@ export async function listReceivables(
 	const { where, params } = whereOf(parsed);
 	const source = `from receivables join contacts on contacts.id = receivables.client_id
 		where ${where}`;
-	const count = await db
-		.prepare(`select count(*) as total ${source}`)
-		.bind(...params)
-		.first<{ total: number }>();
-	const total = count?.total ?? 0;
+	const { total, hasRecords } = await countReceivables(db, source, params);
 	const { page, pageCount, offset } = paginate(total, parsed.page, PAGE_SIZE);
 	const filters = { ...parsed, page };
 	const { results } = await db
@@ -828,7 +846,7 @@ export async function listReceivables(
 		.all<SummaryRow>();
 	const freezeDay = await readFreezeDay(db);
 	const receivables = results.map((row) => toSummary(row, freezeDay));
-	return { receivables, total, pageCount, filters };
+	return { receivables, hasRecords, total, pageCount, filters };
 }
 
 export const PICKER_SIZE = 50;

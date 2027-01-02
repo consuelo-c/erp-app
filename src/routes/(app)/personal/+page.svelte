@@ -4,6 +4,7 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
+	import ListingEmpty from '#lib/components/ListingEmpty.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
 	import ListingCard from '#lib/components/ListingCard.svelte';
 	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
@@ -18,6 +19,7 @@
 	import { formatListCount } from '#lib/format.ts';
 	import { EMPLOYEE_STATUS_LABELS } from '#lib/labels.ts';
 	import type { RosterEmployee } from '#lib/server/services/employees.ts';
+	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -31,13 +33,8 @@
 	];
 
 	const filters = $derived(data.filters);
-	const sort = $derived(
-		undefined === filters.sort
-			? { column: 'name', direction: 'asc' as const }
-			: { column: filters.sort, direction: filters.direction ?? ('asc' as const) }
-	);
-	const isFiltered = $derived(undefined !== filters.text || 'activos' !== filters.status);
-	const isEmpty = $derived(!isFiltered && 0 === data.employees.length);
+	const sort = $derived(getActiveSort(filters, 'name', 'asc'));
+	const isEmpty = $derived(!data.hasRecords);
 
 	const countLabel = $derived(
 		formatListCount(data.total, ['empleado', 'empleados'], {
@@ -73,14 +70,12 @@
 	{/if}
 
 	{#if isEmpty}
-		<div class="empty">
-			<p><strong>Aún no hay empleados</strong></p>
-			<p class="meta">Crea el primero con Nuevo empleado.</p>
-		</div>
+		<ListingEmpty><p>Aún no hay empleados.</p></ListingEmpty>
 	{:else}
 		<ListSearchForm
 			fieldNames={['estado']}
 			clearHref="{resolve('/(app)/personal')}?limpiar"
+			kept={getSortParameters(filters)}
 			text={{ label: 'Nombre o cédula', placeholder: 'Ej. Ana Pérez', value: filters.text }}
 		>
 			{#snippet fields()}
@@ -95,9 +90,7 @@
 		</ListSearchForm>
 
 		{#if 0 === data.employees.length}
-			<div class="none">
-				<p class="meta">Ningún empleado coincide con estos filtros.</p>
-			</div>
+			<ListingEmpty><p>Ningún empleado coincide con estos filtros.</p></ListingEmpty>
 		{:else}
 			{#each data.employees as employee (employee.id)}
 				<ListingCard href={openHref(employee)}>
@@ -145,17 +138,5 @@
 <style>
 	p {
 		margin: 0;
-	}
-
-	.saved {
-		margin-bottom: var(--space-5);
-	}
-
-	.empty,
-	.none {
-		display: grid;
-		place-content: center;
-		height: 100%;
-		text-align: center;
 	}
 </style>

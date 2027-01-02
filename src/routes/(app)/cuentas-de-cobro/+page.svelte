@@ -5,6 +5,7 @@
 	import ListAction from '#lib/components/ListAction.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Field from '#lib/components/Field.svelte';
+	import ListingEmpty from '#lib/components/ListingEmpty.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
@@ -31,14 +32,13 @@
 			filters.hasBalance && 'Con saldo pendiente'
 		].filter((piece) => 'string' === typeof piece)
 	);
-	const isFiltered = $derived(0 < applied.length);
 	const COLUMNS: ListingColumn[] = [
 		{ key: 'id', label: 'Nº', sort: 'id' },
-		{ key: 'client', label: 'Cliente', main: true },
+		{ key: 'client', label: 'Cliente', sort: 'client', main: true },
 		{ key: 'date', label: 'Fecha del servicio', sort: 'date' },
-		{ key: 'total', label: 'Total', end: true },
-		{ key: 'balance', label: 'Saldo', end: true },
-		{ key: 'status', label: 'Estado', badges: true }
+		{ key: 'total', label: 'Total', sort: 'total', end: true },
+		{ key: 'balance', label: 'Saldo', sort: 'balance', end: true },
+		{ key: 'status', label: 'Estado', sort: 'status', badges: true }
 	];
 
 	const openHref = (receivable: ReceivableSummary) =>
@@ -50,7 +50,7 @@
 			pageCount: data.pageCount
 		})
 	);
-	const isEmpty = $derived(!isFiltered && 0 === data.receivables.length);
+	const isEmpty = $derived(!data.hasRecords);
 
 	function statusOf(receivable: ReceivableSummary): {
 		label: string;
@@ -81,21 +81,19 @@
 
 {#snippet status(receivable: ReceivableSummary)}
 	{@const state = statusOf(receivable)}
-	<span class="badges">
-		<Badge tone={state.tone}>{state.label}</Badge>
-		{#if receivable.isInAccounting}
-			<span class="lock" role="img" aria-label="En contabilidad" title="En contabilidad">
-				<Icon name="lock" />
-			</span>
-		{/if}
-	</span>
+	<Badge tone={state.tone}>{state.label}</Badge>
+	{#if receivable.isInAccounting}
+		<span class="lock" role="img" aria-label="En contabilidad" title="En contabilidad">
+			<Icon name="lock" />
+		</span>
+	{/if}
 {/snippet}
 
 {#snippet balance(receivable: ReceivableSummary, isLabelled: boolean)}
 	{#if receivable.isVoid}
 		<span class="meta">—</span>
 	{:else if receivable.balance < 0}
-		<span class="credit">A favor {formatPesos(-receivable.balance)}</span>
+		<span class="text-credit">A favor {formatPesos(-receivable.balance)}</span>
 	{:else}
 		<b>{isLabelled ? 'Saldo ' : ''}{formatPesos(receivable.balance)}</b>
 	{/if}
@@ -111,10 +109,10 @@
 	{/snippet}
 
 	{#if isEmpty}
-		<div class="empty">
+		<ListingEmpty>
 			<p>Aún no hay cuentas de cobro.</p>
 			<p class="meta">Se emiten desde «Nueva cuenta de cobro» o desde el detalle de un pedido.</p>
-		</div>
+		</ListingEmpty>
 	{:else}
 		<ListSearchForm
 			fieldNames={['pendiente']}
@@ -141,9 +139,7 @@
 		</ListSearchForm>
 
 		{#if 0 === data.receivables.length}
-			<div class="none">
-				<p>Ninguna cuenta de cobro coincide con estos filtros.</p>
-			</div>
+			<ListingEmpty><p>Ninguna cuenta de cobro coincide con estos filtros.</p></ListingEmpty>
 		{:else}
 			{#each data.receivables as receivable (receivable.id)}
 				<ListingCard href={openHref(receivable)}>
@@ -189,33 +185,8 @@
 		margin: 0;
 	}
 
-	.badges {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		align-items: center;
-	}
-
 	.lock {
 		display: inline-flex;
 		color: var(--text-secondary);
-	}
-
-	.empty,
-	.none {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-		align-items: center;
-		padding: var(--space-14) 0 var(--space-12);
-		text-align: center;
-	}
-
-	.empty {
-		gap: var(--space-3);
-	}
-
-	.credit {
-		color: var(--message-success-fg);
 	}
 </style>

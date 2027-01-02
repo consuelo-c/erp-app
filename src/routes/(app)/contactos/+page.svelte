@@ -6,6 +6,7 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Field from '#lib/components/Field.svelte';
+	import ListingEmpty from '#lib/components/ListingEmpty.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
 	import ListingCard from '#lib/components/ListingCard.svelte';
 	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
@@ -20,6 +21,7 @@
 	import Select from '#lib/components/Select.svelte';
 	import { formatListCount } from '#lib/format.ts';
 	import { BANNED, contactBadges, EMPLOYEE_FILTER } from '#lib/contact-labels.ts';
+	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -35,13 +37,8 @@
 		contact.whatsapp ? whatsappUsernameHref(contact.whatsapp) : `https://wa.me/${contact.phone}`;
 
 	const filters = $derived(data.filters);
-	const sort = $derived(
-		undefined === filters.sort
-			? { column: 'name', direction: 'asc' as const }
-			: { column: filters.sort, direction: filters.direction ?? ('asc' as const) }
-	);
-	const isFiltered = $derived('' !== filters.search || undefined !== filters.label);
-	const isEmpty = $derived(!isFiltered && 0 === data.contacts.length);
+	const sort = $derived(getActiveSort(filters, 'name', 'asc'));
+	const isEmpty = $derived(!data.hasRecords);
 
 	const filterOptions = $derived([{ key: EMPLOYEE_FILTER, name: 'Empleado' }, ...data.labels]);
 	const countLabel = $derived(
@@ -78,13 +75,12 @@
 	{/if}
 
 	{#if isEmpty}
-		<div class="empty">
-			<p class="meta">Aún no hay contactos.</p>
-		</div>
+		<ListingEmpty><p>Aún no hay contactos.</p></ListingEmpty>
 	{:else}
 		<ListSearchForm
 			fieldNames={['etiqueta']}
 			clearHref="{resolve('/(app)/contactos')}?limpiar"
+			kept={getSortParameters(filters)}
 			text={{
 				label: 'Nombre, teléfono, usuario (WA) o NIT',
 				placeholder: 'Ej. Restrepo, 310 442 o 900 123',
@@ -104,9 +100,7 @@
 		</ListSearchForm>
 
 		{#if 0 === data.contacts.length}
-			<div class="none">
-				<p class="meta">Ningún contacto coincide con estos filtros.</p>
-			</div>
+			<ListingEmpty><p>Ningún contacto coincide con estos filtros.</p></ListingEmpty>
 		{:else}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- tel: and wa.me links are external -->
 			{#each data.contacts as contact (contact.id)}
@@ -179,26 +173,6 @@
 
 	p {
 		margin: 0;
-	}
-
-	.saved {
-		margin-bottom: var(--space-5);
-	}
-
-	.empty {
-		display: grid;
-		place-content: center;
-		height: 100%;
-		text-align: center;
-	}
-
-	.none {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-		align-items: center;
-		padding-top: var(--space-14);
-		text-align: center;
 	}
 
 	.call {

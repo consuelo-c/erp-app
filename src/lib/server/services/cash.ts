@@ -1011,7 +1011,7 @@ const cashBookFiltersSchema = z.object({
 		.transform((values) => CASH_CONCEPTS.filter((concept) => values.includes(concept))),
 	text: optional(z.string().trim().min(1)),
 	method: z.enum(PAYMENT_METHODS).optional().catch(undefined),
-	...sortFields(['date', 'concept', 'receipt', 'amount']),
+	...sortFields(['date', 'concept', 'description', 'receipt', 'amount']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -1069,6 +1069,16 @@ function textClause(pattern: string): Clause {
 	};
 }
 
+function readableClause(actor: Actor): Clause | null {
+	const hidden = CASH_CONCEPTS.filter((concept) => !readsConcept(actor, concept));
+	return 0 === hidden.length
+		? null
+		: {
+				sql: `cash_movements.concept not in (${hidden.map(() => '?').join(', ')})`,
+				params: hidden
+			};
+}
+
 const CLAUSES: ((filters: CashBookFilters, actor: Actor) => Clause | null)[] = [
 	({ from, to }) => ({ sql: 'cash_movements.movement_date between ? and ?', params: [from, to] }),
 	({ concepts }) =>
@@ -1080,15 +1090,7 @@ const CLAUSES: ((filters: CashBookFilters, actor: Actor) => Clause | null)[] = [
 				},
 	({ text }) => (text ? textClause(containing(text)) : null),
 	({ method }) => (method ? { sql: 'cash_movements.payment_method = ?', params: [method] } : null),
-	(_, actor) => {
-		const hidden = CASH_CONCEPTS.filter((concept) => !readsConcept(actor, concept));
-		return 0 === hidden.length
-			? null
-			: {
-					sql: `cash_movements.concept not in (${hidden.map(() => '?').join(', ')})`,
-					params: hidden
-				};
-	}
+	(_, actor) => readableClause(actor)
 ];
 
 function readsConcept(actor: Actor, concept: CashConcept): boolean {
@@ -1178,6 +1180,7 @@ const BOOK_SORTS = {
 	columns: {
 		date: 'cash_movements.movement_date',
 		concept: CONCEPT_RANK_SQL,
+		description: "json_extract(cash_movements.attributes, '$.description') collate nocase",
 		receipt: 'cash_movements.receipt_number',
 		amount: 'cash_movements.amount'
 	},
@@ -1410,11 +1413,21 @@ async function findReceiptLines(
 export type CashBook = {
 	filters: CashBookFilters;
 	entries: CashBookRow[];
+	hasRecords: boolean;
 	total: number;
 	pageCount: number;
 	totals: CashBookTotals | null;
 	conceptField: ConceptField;
 };
+
+async function hasReadableMovements(db: D1Database, actor: Actor): Promise<boolean> {
+	const readable = readableClause(actor) ?? { sql: '1', params: [] };
+	const found = await db
+		.prepare(`select exists (select 1 from cash_movements where ${readable.sql}) as found`)
+		.bind(...readable.params)
+		.first<{ found: number }>();
+	return 1 === found?.found;
+}
 
 export async function getCashBook(
 	db: D1Database,
@@ -1436,6 +1449,7 @@ export async function getCashBook(
 	return {
 		filters: { ...filters, page },
 		entries: await listEntries(db, { where, filters, offset }),
+		hasRecords: await hasReadableMovements(db, actor),
 		total,
 		pageCount,
 		totals: hasAnyRole(actor, POLICIES.cashBookTotals) ? totals : null,

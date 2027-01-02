@@ -13,7 +13,8 @@
 <script lang="ts" generics="Row">
 	import type { Snippet } from 'svelte';
 	import type { ActiveSort } from '#lib/list-sort.ts';
-	import Icon from './Icon.svelte';
+	import InfoButton from './InfoButton.svelte';
+	import RowLink from './RowLink.svelte';
 	import SortHeader from './SortHeader.svelte';
 
 	interface Props {
@@ -52,6 +53,10 @@
 
 	let openKey = $state<string | number | null>(null);
 	const width = $derived(columns.length + (actions ? 1 : 0));
+
+	function toggle(key: string | number) {
+		openKey = openKey === key ? null : key;
+	}
 </script>
 
 <table class="listing-table">
@@ -59,7 +64,7 @@
 		<tr>
 			{#each columns as column (column.key)}
 				{#if column.sort}
-					<SortHeader label={column.label} column={column.sort} {active} />
+					<SortHeader label={column.label} column={column.sort} {active} isNumeric={column.end} />
 				{:else}
 					<th class={[(column.end || column.info) && 'end', column.badges && 'col-badges']}>
 						{column.label}
@@ -83,33 +88,17 @@
 						]}
 					>
 						{#if column.info}
-							<button
-								type="button"
-								class="info"
-								aria-expanded={openKey === key}
-								aria-label="Más información"
-								onclick={() => (openKey = openKey === key ? null : key)}
-							>
-								<Icon name="info" />
-							</button>
+							<InfoButton expanded={openKey === key} onclick={() => toggle(key)} />
 						{:else if column.badges}
 							<span class="badges">{@render badges?.(row)}</span>
 						{:else if column.main && link}
-							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page resolves it -->
-							<a class="row-link" href={link}>{@render cell(row, column)}</a>
+							<RowLink href={link}>{@render cell(row, column)}</RowLink>
 						{:else if column.main && onopen && canOpen(row)}
-							<button type="button" class="row-link" onclick={() => onopen(row)}>
-								{@render cell(row, column)}
-							</button>
+							<RowLink onclick={() => onopen(row)}>{@render cell(row, column)}</RowLink>
 						{:else if column.main && panel}
-							<button
-								type="button"
-								class="row-link"
-								aria-expanded={openKey === key}
-								onclick={() => (openKey = openKey === key ? null : key)}
-							>
+							<RowLink expanded={openKey === key} onclick={() => toggle(key)}>
 								{@render cell(row, column)}
-							</button>
+							</RowLink>
 						{:else}
 							{@render cell(row, column)}
 						{/if}
@@ -206,7 +195,7 @@
 
 	.col-badges {
 		width: 1%;
-		min-width: 140px;
+		min-width: 9rem;
 	}
 
 	.badges {
@@ -225,42 +214,6 @@
 		display: inline-flex;
 		gap: var(--space-3);
 		justify-content: flex-end;
-	}
-
-	.info {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 36px;
-		height: 36px;
-		padding: 0;
-		color: var(--text-secondary);
-		cursor: pointer;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-default);
-		border-radius: var(--radius-round);
-	}
-
-	.info[aria-expanded='true'] {
-		color: var(--text-body);
-		border-color: var(--border-strong);
-	}
-
-	.row-link {
-		padding: 0;
-		font: inherit;
-		color: inherit;
-		text-align: left;
-		text-decoration: none;
-		cursor: pointer;
-		background: none;
-		border: 0;
-	}
-
-	.row-link::after {
-		position: absolute;
-		inset: 0;
-		content: '';
 	}
 
 	td :global(a:not(.row-link)),

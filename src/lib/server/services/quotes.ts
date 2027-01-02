@@ -437,7 +437,7 @@ const listSchema = z.object({
 	text: optional(searchTextSchema),
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
-	...sortFields(['id', 'date', 'status']),
+	...sortFields(['id', 'client', 'date', 'validUntil', 'status', 'total']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -446,7 +446,14 @@ const STATE_RANK_SQL = `case when order_id is not null then 2
 	when json_extract(attributes, '$.valid_until') < ? then 1 else 0 end`;
 
 const LIST_SORTS = {
-	columns: { id: 'id', date: 'event_date', status: 'state_rank' },
+	columns: {
+		id: 'id',
+		client: "json_extract(client_attributes, '$.name') collate nocase",
+		date: 'event_date',
+		validUntil: "json_extract(attributes, '$.valid_until')",
+		status: 'state_rank',
+		total: 'quote_total'
+	},
 	latestFirst: 'id',
 	idSql: 'id'
 } as const;
@@ -469,7 +476,7 @@ export type QuotePage = {
 	total: number;
 	pageCount: number;
 	filters: QuoteFilters;
-	hasQuotes: boolean;
+	hasRecords: boolean;
 };
 
 function listSearch({ text }: QuoteFilters) {
@@ -526,7 +533,7 @@ async function countQuotes(
 		)
 		.bind(...params)
 		.first<{ total: number; everyone: number }>();
-	return { total: count?.total ?? 0, hasQuotes: 0 < (count?.everyone ?? 0) };
+	return { total: count?.total ?? 0, hasRecords: 0 < (count?.everyone ?? 0) };
 }
 
 export async function listQuotes(
@@ -538,7 +545,7 @@ export async function listQuotes(
 	const today = getTodaysDate();
 	const parsed = listSchema.parse(withThisWeek(input));
 	const { where, params } = listWhere(listClauses(parsed), listSearch(parsed));
-	const { total, hasQuotes } = await countQuotes(db, { where, params });
+	const { total, hasRecords } = await countQuotes(db, { where, params });
 	const { page, pageCount, offset } = paginate(total, parsed.page, PAGE_SIZE);
 	const filters = { ...parsed, page };
 	const { results } = await db
@@ -552,7 +559,7 @@ export async function listQuotes(
 		.bind(today, ...params, PAGE_SIZE, offset)
 		.all<SummaryRow>();
 	const quotes = results.map((row) => toSummary(row, today));
-	return { quotes, total, pageCount, filters, hasQuotes };
+	return { quotes, total, pageCount, filters, hasRecords };
 }
 
 export type QuoteAllows = {

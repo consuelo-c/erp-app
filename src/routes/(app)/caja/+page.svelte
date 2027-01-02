@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Badge from '#lib/components/Badge.svelte';
 	import Field from '#lib/components/Field.svelte';
+	import ListingEmpty from '#lib/components/ListingEmpty.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
@@ -40,7 +41,7 @@
 	const COLUMNS: ListingColumn[] = [
 		{ key: 'date', label: 'Fecha', sort: 'date' },
 		{ key: 'concept', label: 'Concepto', sort: 'concept', main: true },
-		{ key: 'description', label: 'Descripción' },
+		{ key: 'description', label: 'Descripción', sort: 'description' },
 		{ key: 'receipt', label: 'Recibo/Comprobante', sort: 'receipt' },
 		{ key: 'badges', label: 'Etiquetas', badges: true },
 		{ key: 'amount', label: 'Monto', sort: 'amount', end: true },
@@ -128,98 +129,104 @@
 		</ScreenHeader>
 	{/snippet}
 
-	<ListSearchForm
-		fieldNames={['metodo', 'concepto']}
-		clearHref="{resolve('/(app)/caja')}?limpiar"
-		kept={getSortParameters(filters)}
-		dates={{ from: filters.from, to: filters.to, isRequired: true }}
-		text={{ label: 'Nombre o descripción', placeholder: 'Ej. Almacén Éxito', value: filters.text }}
-	>
-		{#snippet fields()}
-			<Field label="Método" id="search-metodo">
-				<Select id="search-metodo" name="metodo" value={filters.method ?? ''}>
-					<option value="">Todos</option>
-					{#each PAYMENT_METHODS as method (method)}
-						<option value={method}>{PAYMENT_METHOD_LABELS[method]}</option>
-					{/each}
-				</Select>
-			</Field>
-			<Field label="Concepto" id="search-concepto">
-				<Select id="search-concepto" name="concepto" value={conceptField.selected}>
-					{#each conceptField.options as option (option.value)}
-						<option value={option.value}>{option.label}</option>
-					{/each}
-				</Select>
-			</Field>
-		{/snippet}
-	</ListSearchForm>
-	<ListCount>
-		{countLabel} · {period} · {methodLabel}
-	</ListCount>
-
-	{#if totals}
-		<div class="stat-grid">
-			<div class="stat stat--income">
-				<div class="stat__label">Entradas</div>
-				<div class="stat__value">{formatPesos(totals.inflow)}</div>
-			</div>
-			<div class="stat stat--expense">
-				<div class="stat__label">Salidas</div>
-				<div class="stat__value">{formatPesos(totals.outflow)}</div>
-			</div>
-			<div class="stat">
-				<div class="stat__label">Neto</div>
-				<div class="stat__value">{formatBalance(totals.net)}</div>
-			</div>
-		</div>
-	{/if}
-
-	{#if 0 === entries.length}
-		<div class="none">
-			<p class="meta">Ningún movimiento coincide con estos filtros.</p>
-		</div>
+	{#if !data.book.hasRecords}
+		<ListingEmpty><p>Aún no hay movimientos.</p></ListingEmpty>
 	{:else}
-		{#each entries as entry (entry.id)}
-			<ListingCard href={openHref(entry)}>
-				{#snippet badges()}{@render badgeList(entry)}{/snippet}
-				{title(entry)}
-				{#snippet secondary()}
-					<div>{formatCivilDate(entry.movementDate)} · {receipt(entry)}</div>
-					{#if summary(entry)}<div>{short(summary(entry))}</div>{/if}
+		<ListSearchForm
+			fieldNames={['metodo', 'concepto']}
+			clearHref="{resolve('/(app)/caja')}?limpiar"
+			kept={getSortParameters(filters)}
+			dates={{ from: filters.from, to: filters.to, isRequired: true }}
+			text={{
+				label: 'Nombre o descripción',
+				placeholder: 'Ej. Almacén Éxito',
+				value: filters.text
+			}}
+		>
+			{#snippet fields()}
+				<Field label="Método" id="search-metodo">
+					<Select id="search-metodo" name="metodo" value={filters.method ?? ''}>
+						<option value="">Todos</option>
+						{#each PAYMENT_METHODS as method (method)}
+							<option value={method}>{PAYMENT_METHOD_LABELS[method]}</option>
+						{/each}
+					</Select>
+				</Field>
+				<Field label="Concepto" id="search-concepto">
+					<Select id="search-concepto" name="concepto" value={conceptField.selected}>
+						{#each conceptField.options as option (option.value)}
+							<option value={option.value}>{option.label}</option>
+						{/each}
+					</Select>
+				</Field>
+			{/snippet}
+		</ListSearchForm>
+		<ListCount>
+			{countLabel} · {period} · {methodLabel}
+		</ListCount>
+
+		{#if totals}
+			<div class="stat-grid">
+				<div class="stat stat--income">
+					<div class="stat__label">Entradas</div>
+					<div class="stat__value">{formatPesos(totals.inflow)}</div>
+				</div>
+				<div class="stat stat--expense">
+					<div class="stat__label">Salidas</div>
+					<div class="stat__value">{formatPesos(totals.outflow)}</div>
+				</div>
+				<div class="stat">
+					<div class="stat__label">Neto</div>
+					<div class="stat__value">{formatBalance(totals.net)}</div>
+				</div>
+			</div>
+		{/if}
+
+		{#if 0 === entries.length}
+			<ListingEmpty><p>Ningún movimiento coincide con estos filtros.</p></ListingEmpty>
+		{:else}
+			{#each entries as entry (entry.id)}
+				<ListingCard href={openHref(entry)}>
+					{#snippet badges()}{@render badgeList(entry)}{/snippet}
+					{title(entry)}
+					{#snippet secondary()}
+						<div>{formatCivilDate(entry.movementDate)} · {receipt(entry)}</div>
+						{#if summary(entry)}<div>{short(summary(entry))}</div>{/if}
+					{/snippet}
+					{#snippet amount()}{@render amountOf(entry)}{/snippet}
+					{#snippet details()}
+						<CashMovementDetails {entry} description={summary(entry)} />
+					{/snippet}
+				</ListingCard>
+			{/each}
+			<ListingTable
+				columns={COLUMNS}
+				rows={entries}
+				rowKey={(entry) => entry.id}
+				active={sort}
+				href={openHref}
+			>
+				{#snippet cell(entry, column)}
+					{#if 'date' === column.key}
+						{formatCivilDate(entry.movementDate)}
+					{:else if 'concept' === column.key}
+						<b>{title(entry)}</b>
+					{:else if 'description' === column.key}
+						{short(summary(entry))}
+					{:else if 'receipt' === column.key}
+						{receipt(entry)}
+					{:else}
+						{@render amountOf(entry)}
+					{/if}
 				{/snippet}
-				{#snippet amount()}{@render amountOf(entry)}{/snippet}
-				{#snippet details()}
+				{#snippet badges(entry)}{@render badgeList(entry)}{/snippet}
+				{#snippet panel(entry)}
 					<CashMovementDetails {entry} description={summary(entry)} />
 				{/snippet}
-			</ListingCard>
-		{/each}
-		<ListingTable
-			columns={COLUMNS}
-			rows={entries}
-			rowKey={(entry) => entry.id}
-			active={sort}
-			href={openHref}
-		>
-			{#snippet cell(entry, column)}
-				{#if 'date' === column.key}
-					{formatCivilDate(entry.movementDate)}
-				{:else if 'concept' === column.key}
-					<b>{title(entry)}</b>
-				{:else if 'description' === column.key}
-					{short(summary(entry))}
-				{:else if 'receipt' === column.key}
-					{receipt(entry)}
-				{:else}
-					{@render amountOf(entry)}
-				{/if}
-			{/snippet}
-			{#snippet badges(entry)}{@render badgeList(entry)}{/snippet}
-			{#snippet panel(entry)}
-				<CashMovementDetails {entry} description={summary(entry)} />
-			{/snippet}
-		</ListingTable>
+			</ListingTable>
 
-		<Pagination current={filters.page} count={data.book.pageCount} />
+			<Pagination current={filters.page} count={data.book.pageCount} />
+		{/if}
 	{/if}
 </Screen>
 
@@ -260,14 +267,5 @@
 	.stat--expense .stat__value,
 	.expense {
 		color: var(--expense);
-	}
-
-	.none {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-		align-items: center;
-		padding: var(--space-14) 0 var(--space-12);
-		text-align: center;
 	}
 </style>
