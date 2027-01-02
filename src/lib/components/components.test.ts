@@ -161,7 +161,7 @@ test('ActionMenu: a «…» button, each action a row with its icon and full nam
 		/<button[^>]*>\s*<svg[^>]*><use href="\/icons.svg#close"><\/use><\/svg>\s*Cancelar pedido\s*<\/button>/
 	);
 	expect(html).toMatch(
-		/<button[^>]*disabled[^>]*>\s*<svg[^>]*><use href="\/icons.svg#wallet"><\/use><\/svg>\s*Registrar pago\s*<\/button>/
+		/<button[^>]*disabled[^>]*>\s*<svg[^>]*><use href="\/icons.svg#wallet"><\/use><\/svg>\s*<span[^>]*>\s*<span[^>]*>Registrar pago<\/span>[\s\S]*<\/button>/
 	);
 	expect(html).not.toContain('href="/despachos/1/pago"');
 });

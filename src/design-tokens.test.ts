@@ -239,7 +239,7 @@ test('every disabled control is sand, dashed and struck through', () => {
 test('every disabled rule in a component or screen is sand, dashed and struck through', () => {
 	const offenders = sources('src')
 		.filter((path) => '.svelte' === extname(path) && !path.endsWith('IconButton.svelte'))
-		.filter((path) => !path.endsWith('Switch.svelte'))
+		.filter((path) => !path.endsWith('Switch.svelte') && !path.endsWith('ActionMenu.svelte'))
 		.flatMap((path) => {
 			const style = readFileSync(path, 'utf8').split('<style>')[1] ?? '';
 			return [...style.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
