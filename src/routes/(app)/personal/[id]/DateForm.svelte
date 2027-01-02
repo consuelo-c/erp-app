@@ -10,7 +10,10 @@
 	} from '#lib/form-errors.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
 
-	type Refused = { message?: string; errors?: Record<string, string> } | null | undefined;
+	type Refused =
+		| { message?: string; errors?: Record<string, string>; values?: Record<string, unknown> }
+		| null
+		| undefined;
 
 	interface Props {
 		id: string;
@@ -35,7 +38,7 @@
 			id="{id}_date"
 			{name}
 			type="date"
-			value={today}
+			value={String(form?.values?.[name] ?? today)}
 			aria-invalid={undefined !== errors.of(name)}
 			required
 		/>

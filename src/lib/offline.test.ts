@@ -10,6 +10,8 @@ import {
 	lineMark,
 	PRODUCTS_TO_READY_CACHE_KEY,
 	TO_READY_TICKS_KEY,
+	currentToReadyTicks,
+	packToReadyTicks,
 	readToReadyTicks,
 	readChecklist,
 	readDispatchCache,
@@ -206,4 +208,27 @@ test('Alistar ticks come back only for the range they were made in', () => {
 	expect(readToReadyTicks(raw, '2026-11-30', '2026-12-06')).toEqual([]);
 	expect(readToReadyTicks('{"range":', '2026-11-23', '2026-11-29')).toEqual([]);
 	expect(readToReadyTicks(null, '2026-11-23', '2026-11-29')).toEqual([]);
+});
+
+const weekReport = {
+	from: '2026-11-23',
+	to: '2026-11-29',
+	totals: [{ key: '3', qty: 120 }],
+	days: [{ date: '2026-11-23', products: [{ key: '3', qty: 120 }] }]
+};
+
+test('Alistar keeps only the ticks whose line and quantity are still there', () => {
+	const raw = packToReadyTicks('2026-11-23', '2026-11-29', ['total|3|120', '2026-11-23|3|120']);
+	expect(currentToReadyTicks(raw, weekReport)).toEqual(['total|3|120', '2026-11-23|3|120']);
+	const changed = { ...weekReport, totals: [{ key: '3', qty: 90 }] };
+	expect(currentToReadyTicks(raw, changed)).toEqual(['2026-11-23|3|120']);
+});
+
+test('Alistar ticks cannot come back after the range changed and changed back', () => {
+	const stored = packToReadyTicks('2026-11-23', '2026-11-29', ['total|3|120']);
+	const nextWeek = { ...weekReport, from: '2026-11-30', to: '2026-12-06' };
+	const onNextWeek = currentToReadyTicks(stored, nextWeek);
+	expect(onNextWeek).toEqual([]);
+	const afterVisit = packToReadyTicks(nextWeek.from, nextWeek.to, onNextWeek);
+	expect(currentToReadyTicks(afterVisit, weekReport)).toEqual([]);
 });

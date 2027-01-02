@@ -497,6 +497,12 @@ function parseBreB(input: BreB): { value: BreB } | { errors: Record<string, stri
 	};
 }
 
+async function batchNonEmpty(db: D1Database, statements: D1PreparedStatement[]): Promise<void> {
+	if (0 < statements.length) {
+		await db.batch(statements);
+	}
+}
+
 export async function updateBreB(
 	db: D1Database,
 	input: BreB,
@@ -514,14 +520,16 @@ export async function updateBreB(
 	};
 	const statements = Object.entries(changes).flatMap(([key, [before, after]]) =>
 		auditedUpdate(db, {
-			...{ table: 'settings', entityType: 'SETTINGS', actor, idColumn: 'key', id: key },
+			table: 'settings',
+			entityType: 'SETTINGS',
+			actor,
+			idColumn: 'key',
+			id: key,
 			current: { value: before },
 			changes: { value: after }
 		})
 	);
-	if (statements.length > 0) {
-		await db.batch(statements);
-	}
+	await batchNonEmpty(db, statements);
 	return { ok: true };
 }
 
