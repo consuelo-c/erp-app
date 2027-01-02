@@ -2,8 +2,10 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { formatListCount } from '#lib/format.ts';
+	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import { withVolver } from '#lib/navigation.ts';
 	import Field from '#lib/components/Field.svelte';
+	import ListingEmpty from '#lib/components/ListingEmpty.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
 	import ListingCard from '#lib/components/ListingCard.svelte';
 	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
@@ -22,22 +24,16 @@
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
+	const sort = $derived(getActiveSort(filters));
 
 	const COLUMNS: ListingColumn[] = [
-		{ key: 'date', label: 'Fecha', main: true },
-		{ key: 'user', label: 'Usuario' },
-		{ key: 'action', label: 'Acción' },
-		{ key: 'entity', label: 'Registro' }
+		{ key: 'date', label: 'Fecha', sort: 'date', main: true },
+		{ key: 'user', label: 'Usuario', sort: 'user' },
+		{ key: 'action', label: 'Acción', sort: 'action' },
+		{ key: 'entity', label: 'Registro', sort: 'entity' }
 	];
 
-	const isFiltered = $derived(
-		undefined !== filters.from ||
-			undefined !== filters.to ||
-			undefined !== filters.username ||
-			undefined !== filters.entityType ||
-			undefined !== filters.action
-	);
-	const isEmpty = $derived(!isFiltered && 0 === data.events.length);
+	const isEmpty = $derived(!data.hasRecords);
 
 	const countLabel = $derived(
 		formatListCount(data.total, ['registro', 'registros'], {
@@ -124,21 +120,18 @@
 	{/snippet}
 
 	{#if isEmpty}
-		<div class="none">
-			<p>Aún no hay registros.</p>
-		</div>
+		<ListingEmpty><p>Aún no hay registros.</p></ListingEmpty>
 	{:else}
 		<ListSearchForm
 			fieldNames={['usuario', 'registro', 'accion']}
 			{clearHref}
+			kept={getSortParameters(filters)}
 			dates={{ from: filters.from, to: filters.to }}
 			{fields}
 		/>
 
 		{#if 0 === data.events.length}
-			<div class="none">
-				<p class="meta">Ningún registro coincide con estos filtros.</p>
-			</div>
+			<ListingEmpty><p>Ningún registro coincide con estos filtros.</p></ListingEmpty>
 		{:else}
 			{#each data.events as event (event.id)}
 				<ListingCard>
@@ -155,7 +148,7 @@
 				columns={COLUMNS}
 				rows={data.events}
 				rowKey={(event) => event.id}
-				active={{ column: 'date', direction: 'desc' }}
+				active={sort}
 				actionsLabel="Ver registro"
 			>
 				{#snippet cell(event, column)}
@@ -177,18 +170,3 @@
 		{/if}
 	{/if}
 </Screen>
-
-<style>
-	p {
-		margin: 0;
-	}
-
-	.none {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-7);
-		align-items: center;
-		padding: var(--space-14) 0 var(--space-12);
-		text-align: center;
-	}
-</style>

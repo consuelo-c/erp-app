@@ -4,6 +4,7 @@
 	import ListingCard from '#lib/components/ListingCard.svelte';
 	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
 	import LabelledNotesMark from '#lib/components/LabelledNotesMark.svelte';
+	import ListingEmpty from '#lib/components/ListingEmpty.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
@@ -20,15 +21,15 @@
 	let { data }: PageProps = $props();
 
 	const filters = $derived(data.filters);
-	const sort = $derived(getActiveSort(filters));
+	const sort = $derived(getActiveSort(filters, 'id'));
 
 	const COLUMNS: ListingColumn[] = [
 		{ key: 'id', label: '#', sort: 'id' },
-		{ key: 'client', label: 'Cliente', main: true },
+		{ key: 'client', label: 'Cliente', sort: 'client', main: true },
 		{ key: 'date', label: 'Evento', sort: 'date' },
-		{ key: 'validUntil', label: 'Válida hasta' },
+		{ key: 'validUntil', label: 'Válida hasta', sort: 'validUntil' },
 		{ key: 'status', label: 'Estado', sort: 'status', badges: true },
-		{ key: 'total', label: 'Total', end: true }
+		{ key: 'total', label: 'Total', sort: 'total', end: true }
 	];
 
 	const countLabel = $derived(
@@ -48,15 +49,13 @@
 </svelte:head>
 
 {#snippet badge(quote: QuoteSummary)}
-	<span class="badges">
-		<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
-		{#if quote.hasNotes}<LabelledNotesMark />{/if}
-	</span>
+	<Badge tone={QUOTE_STATE_TONES[quote.state]}>{QUOTE_STATE_LABELS[quote.state]}</Badge>
+	{#if quote.hasNotes}<LabelledNotesMark />{/if}
 {/snippet}
 
 {#snippet eventDate(quote: QuoteSummary)}
 	{#if null === quote.eventDate}
-		<span class="secondary">Sin fecha</span>
+		<span class="text-secondary">Sin fecha</span>
 	{:else}
 		{formatLongDay(quote.eventDate)}
 	{/if}
@@ -71,10 +70,8 @@
 		</ScreenHeader>
 	{/snippet}
 
-	{#if !data.hasQuotes}
-		<div class="empty">
-			<p>Aún no hay cotizaciones.</p>
-		</div>
+	{#if !data.hasRecords}
+		<ListingEmpty><p>Aún no hay cotizaciones.</p></ListingEmpty>
 	{:else}
 		<ListSearchForm
 			clearHref="{resolve('/(app)/cotizaciones')}?limpiar"
@@ -89,9 +86,7 @@
 		/>
 
 		{#if 0 === data.quotes.length}
-			<div class="none">
-				<p>Ninguna cotización coincide con estos filtros.</p>
-			</div>
+			<ListingEmpty><p>Ninguna cotización coincide con estos filtros.</p></ListingEmpty>
 		{:else}
 			{#each data.quotes as quote (quote.id)}
 				<ListingCard href={quoteHref(quote)}>
@@ -124,7 +119,7 @@
 					{:else}
 						<b class="figure">{formatPesos(quote.quoteTotal)}</b>
 						{#if quote.isTransportPending}
-							<div class="secondary">Sin transporte</div>
+							<div class="text-secondary">Sin transporte</div>
 						{/if}
 					{/if}
 				{/snippet}
@@ -139,25 +134,5 @@
 <style>
 	p {
 		margin: 0;
-	}
-
-	.badges {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-	}
-
-	.empty,
-	.none {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-		align-items: center;
-		padding: var(--space-14) 0 var(--space-12);
-		text-align: center;
-	}
-
-	.secondary {
-		color: var(--text-secondary);
 	}
 </style>

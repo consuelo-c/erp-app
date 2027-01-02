@@ -156,6 +156,21 @@ test('Inactivo deactivates the product, which leaves Activos and shows under Ina
 	]);
 });
 
+test('with every product inactive the listing is empty but still has records, and sorts by category', async () => {
+	const id = await product(chair);
+	const other = { ...chair, name: 'Mantel', category: 'LINENS' };
+	const otherId = await product(other);
+	await updateProduct(db, { ...chair, id, active: 'off' }, MANAGER);
+	const active = await listProducts(db, {}, MANAGER);
+	expect(active.products).toHaveLength(1);
+	expect(active.hasRecords).toBe(true);
+	await updateProduct(db, { ...other, id: otherId, active: 'off' }, MANAGER);
+	const none = await listProducts(db, {}, MANAGER);
+	expect(none).toMatchObject({ products: [], hasRecords: true });
+	const byCategory = await listProducts(db, { status: 'todos', sort: 'category' }, MANAGER);
+	expect(byCategory.products.map((each) => each.category)).toEqual(['CHAIRS_TABLES', 'LINENS']);
+});
+
 test('the picker lists each group once, with its category', async () => {
 	await product(golden);
 	const picked = { ...golden, new_variant_group: '', variant_group: 'Mantel cuadrado 50×50' };

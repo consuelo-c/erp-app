@@ -19,7 +19,7 @@ function expectHeaderAction(body: string, href: string, label: string) {
 }
 
 test('Cotizaciones: «Nueva cotización» in the header', () => {
-	const data = { quotes: [], total: 0, pageCount: 1, filters: { page: 1 }, hasQuotes: true };
+	const data = { quotes: [], total: 0, pageCount: 1, filters: { page: 1 }, hasRecords: true };
 	expectHeaderAction(
 		html(CotizacionesPage as never, data),
 		'\\/cotizaciones\\/nueva',

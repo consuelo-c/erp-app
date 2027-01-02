@@ -7,6 +7,21 @@ export function withoutComments(html: string): string {
 	return html;
 }
 
+export function textOf(html: string): string {
+	return html
+		.replaceAll(/<[^>]+>/g, ' ')
+		.replaceAll(/\s+/g, ' ')
+		.trim();
+}
+
+export function linkTexts(html: string, href: string): string[] {
+	const escaped = href.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+	const links = html.matchAll(
+		new RegExp(`<a[^>]*href="${escaped}(?:\\?[^"]*)?"[^>]*>([\\s\\S]*?)</a>`, 'g')
+	);
+	return [...links].map(([, inner]) => textOf(inner));
+}
+
 export interface SearchFormLayout {
 	rows: string[][];
 	endsWithSubmit: boolean;

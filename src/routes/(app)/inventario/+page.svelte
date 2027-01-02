@@ -7,6 +7,7 @@
 	import { page } from '$app/state';
 	import Field from '#lib/components/Field.svelte';
 	import Badge from '#lib/components/Badge.svelte';
+	import ListingEmpty from '#lib/components/ListingEmpty.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
 	import ListingCard from '#lib/components/ListingCard.svelte';
@@ -23,6 +24,7 @@
 	import type { CountSheetProduct, CountSheetRow } from '#lib/server/services/inventory.ts';
 	import CountPopup from './CountPopup.svelte';
 	import ReviewPopup from './ReviewPopup.svelte';
+	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -40,13 +42,8 @@
 	const products = $derived(data.products);
 
 	const filters = $derived(data.filters);
-	const sort = $derived(
-		undefined === filters.sort
-			? { column: 'name', direction: 'asc' as const }
-			: { column: filters.sort, direction: filters.direction ?? ('asc' as const) }
-	);
-	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
-	const isEmpty = $derived(!isFiltered && 0 === products.length);
+	const sort = $derived(getActiveSort(filters, 'name', 'asc'));
+	const isEmpty = $derived(!data.hasRecords);
 
 	function isReviewable(read: CountSheetProduct): boolean {
 		return null !== read.pending && null === read.allows.approve;
@@ -164,9 +161,7 @@
 	{/snippet}
 
 	{#if isEmpty}
-		<div class="empty">
-			<p class="meta">Aún no hay productos.</p>
-		</div>
+		<ListingEmpty><p>Aún no hay productos.</p></ListingEmpty>
 	{:else}
 		{#if loadFailed}
 			<p class="load-failed" role="alert">No se pudo abrir el conteo. Intenta de nuevo.</p>
@@ -174,6 +169,7 @@
 		<ListSearchForm
 			fieldNames={['categoria']}
 			clearHref="{resolve('/(app)/inventario')}?limpiar"
+			kept={getSortParameters(filters)}
 			text={{
 				label: 'Nombre o variante',
 				placeholder: 'Ej. Silla Tiffany',
@@ -193,9 +189,7 @@
 		</ListSearchForm>
 
 		{#if 0 === products.length}
-			<div class="none">
-				<p class="meta">Ningún producto coincide con estos filtros.</p>
-			</div>
+			<ListingEmpty><p>Ningún producto coincide con estos filtros.</p></ListingEmpty>
 		{:else}
 			{#each products as product (product.id)}
 				{@const count = product.approved}
@@ -272,24 +266,8 @@
 		margin: 0;
 	}
 
-	.empty {
-		display: grid;
-		place-content: center;
-		height: 100%;
-		text-align: center;
-	}
-
 	.load-failed {
 		color: var(--message-error-fg);
-	}
-
-	.none {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-		align-items: center;
-		padding-top: var(--space-14);
-		text-align: center;
 	}
 
 	.notes {

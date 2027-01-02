@@ -3,7 +3,7 @@ import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate, nowInSeconds } from '../audit';
 import { invalid, messageRefusal, type Refusal, type SaveResult } from '../result';
-import { sortByName, sortByNumber } from '#lib/catalog.ts';
+import { sortByName, sortByNumberThenName, sortByTextThenName } from '#lib/catalog.ts';
 import { pageOfList, sortFields } from '../query';
 import { setStock, STOCK_FIXED } from './stock';
 import { CATEGORIES, matchesSearch, type Category } from './products';
@@ -54,7 +54,7 @@ export function tapOf(pending: { isOwn: boolean } | null, isReviewer: boolean): 
 const sheetFiltersSchema = z.object({
 	search: z.string().trim().catch(''),
 	category: z.enum(CATEGORIES).optional().catch(undefined),
-	...sortFields(['name', 'stock', 'quantity']),
+	...sortFields(['name', 'stock', 'quantity', 'counter', 'sentAt', 'note']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -75,6 +75,7 @@ export type CountSheetRow = {
 
 export type CountSheet = {
 	products: CountSheetRow[];
+	hasRecords: boolean;
 	total: number;
 	pageCount: number;
 	filters: CountSheetFilters;
@@ -172,13 +173,26 @@ function sheetRow(
 
 function sortSheet(rows: CountSheetRow[], filters: CountSheetFilters): CountSheetRow[] {
 	const direction = filters.direction ?? 'asc';
-	if ('stock' === filters.sort) {
-		return sortByNumber(rows, direction, (row) => row.stock);
-	}
-	if ('quantity' === filters.sort) {
-		return sortByNumber(rows, direction, (row) => row.approved?.quantity ?? -1);
-	}
-	return sortByName(rows, direction);
+	const by = {
+		stock: () => sortByNumberThenName(rows, direction, (row) => row.stock),
+		quantity: () => sortByNumberThenName(rows, direction, (row) => row.approved?.quantity ?? -1),
+		counter: () => sortByTextThenName(rows, direction, (row) => row.approved?.counter ?? ''),
+		sentAt: () => sortByNumberThenName(rows, direction, (row) => row.approved?.sentAt ?? -1),
+		note: () => sortByTextThenName(rows, direction, (row) => row.approved?.note ?? '')
+	};
+	return filters.sort && 'name' !== filters.sort ? by[filters.sort]() : sortByName(rows, direction);
+}
+
+function isOnSheet(product: SheetProductRow, filters: CountSheetFilters): boolean {
+	const name = {
+		name: product.name,
+		variantGroup: product.variant_group,
+		variantName: product.variant_name
+	};
+	return (
+		(undefined === filters.category || product.category === filters.category) &&
+		matchesSearch(name, filters.search)
+	);
 }
 
 export async function listCountSheet(
@@ -195,20 +209,16 @@ export async function listCountSheet(
 	const byProduct = groupByProduct(counts.results);
 	const isReviewer = hasAnyRole(actor, POLICIES.inventoryReview);
 	const rows = products.results
-		.filter(({ category }) => undefined === filters.category || category === filters.category)
-		.filter((product) =>
-			matchesSearch(
-				{
-					name: product.name,
-					variantGroup: product.variant_group,
-					variantName: product.variant_name
-				},
-				filters.search
-			)
-		)
+		.filter((product) => isOnSheet(product, filters))
 		.map((product) => sheetRow(product, byProduct.get(product.id) ?? [], { actor, isReviewer }));
 	const { items, total, page, pageCount } = pageOfList(sortSheet(rows, filters), filters.page);
-	return { products: items, total, pageCount, filters: { ...filters, page } };
+	return {
+		products: items,
+		hasRecords: 0 < products.results.length,
+		total,
+		pageCount,
+		filters: { ...filters, page }
+	};
 }
 
 export async function getUnitsOnRent(

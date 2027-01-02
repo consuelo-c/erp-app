@@ -19,7 +19,7 @@ const THIS_WEEK: QuotePage['filters'] = { from: '2026-10-12', to: '2026-10-18', 
 const NO_FILTERS: QuotePage['filters'] = { page: 1 };
 
 function listOf(quotes: QuoteSummary[], filters: QuotePage['filters']): string {
-	const data = { quotes, total: quotes.length, pageCount: 1, filters, hasQuotes: true };
+	const data = { quotes, total: quotes.length, pageCount: 1, filters, hasRecords: true };
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
@@ -67,14 +67,19 @@ function headerOf(body: string, label: string): string {
 	return header?.[0] ?? '';
 }
 
-test('#, Evento and Estado are sort links, Evento active latest first; the rest are plain', () => {
+test('every column with an order is a sort link, # active newest first', () => {
 	const body = listOf([quote], THIS_WEEK);
-	expect(headerOf(body, 'Evento')).toMatch(/aria-sort="descending"/);
+	expect(headerOf(body, '#')).toMatch(/aria-sort="descending"/);
+	expect(headerOf(body, 'Evento')).not.toContain('aria-sort');
 	expect(headerOf(body, 'Evento')).toContain('href="?orden=date&amp;dir=asc"');
 	expect(headerOf(body, '#')).toContain('href="?orden=id&amp;dir=asc"');
 	expect(headerOf(body, 'Estado')).toContain('href="?orden=status&amp;dir=asc"');
-	for (const label of ['Cliente', 'Válida hasta', 'Total']) {
-		expect(headerOf(body, label)).not.toContain('<a');
+	for (const [label, column] of [
+		['Cliente', 'client'],
+		['Válida hasta', 'validUntil'],
+		['Total', 'total']
+	]) {
+		expect(headerOf(body, label)).toContain(`href="?orden=${column}&amp;dir=asc"`);
 	}
 });
 
@@ -90,8 +95,9 @@ test('the table reads # | Cliente | Evento | Válida hasta | Estado | Total, on 
 		text.trim()
 	);
 	expect(headings).toEqual(['#', 'Cliente', 'Evento', 'Válida hasta', 'Estado', 'Total']);
-	expect(body).toContain('listing-table');
-	expect(body).toContain('listing-card');
+	const [cards, rows] = body.split('<table');
+	expect(cards).toContain('Vencida');
+	expect(rows).toContain('Vencida');
 });
 
 test('the phone card carries the badges in its head, and the notes mark and «Sin transporte» show', () => {

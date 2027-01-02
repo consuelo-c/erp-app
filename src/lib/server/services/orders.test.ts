@@ -1301,6 +1301,18 @@ async function listIds(input: Record<string, string> = {}): Promise<number[]> {
 	return (await listOrders(db, { ...ANY_DELIVERY, ...input }, SALES)).orders.map(({ id }) => id);
 }
 
+test('the list reports records even when the filters hide them, and sorts by every column', async () => {
+	await createThree();
+	const hidden = await listOrders(db, { from: '2001-01-01', to: '2001-01-02' }, SALES);
+	expect(hidden).toMatchObject({ orders: [], hasRecords: true });
+	for (const sort of ['client', 'delivery', 'method', 'total', 'balance']) {
+		expect(await listIds({ sort })).toHaveLength(3);
+	}
+	const byClient = await listOrders(db, { ...ANY_DELIVERY, sort: 'client' }, SALES);
+	const names = byClient.orders.map((each) => each.clientName);
+	expect(names).toEqual(names.toSorted((left, right) => left.localeCompare(right, 'es')));
+});
+
 async function createThree(): Promise<[number, number, number]> {
 	const luzMarina = await create();
 	const atWarehouse = { ...order1043.delivery_attributes, method: 'CLIENT_PICKUP' };

@@ -9,6 +9,7 @@ import { findLogin, listEmployees } from './employees';
 import { optional, pageOfList, searchTextSchema, sortFields } from '../query';
 import { matchesEveryWord } from '#lib/format.ts';
 import { ROLE_LABELS } from '#lib/labels.ts';
+import { matchesStatus } from '#lib/status-filter.ts';
 
 type Environment = { db: D1Database; pepper: string };
 
@@ -103,6 +104,7 @@ export type LoginFilters = z.output<typeof loginListSchema>;
 
 export type LoginsPage = {
 	logins: Login[];
+	hasRecords: boolean;
 	total: number;
 	pageCount: number;
 	filters: LoginFilters;
@@ -130,10 +132,9 @@ export async function listLoginsPage(
 ): Promise<LoginsPage> {
 	const filters = loginListSchema.parse(input ?? {});
 	const { text } = filters;
-	const matching = (await listLogins(db, actor))
-		.filter(
-			({ isActive }) => 'todos' === filters.status || isActive === ('activos' === filters.status)
-		)
+	const everyone = await listLogins(db, actor);
+	const matching = everyone
+		.filter(({ isActive }) => matchesStatus(isActive, filters.status))
 		.filter(
 			({ username, employee }) =>
 				undefined === text ||
@@ -142,7 +143,13 @@ export async function listLoginsPage(
 		)
 		.toSorted(loginOrder(filters));
 	const { items, total, page, pageCount } = pageOfList(matching, filters.page);
-	return { logins: items, total, pageCount, filters: { ...filters, page } };
+	return {
+		logins: items,
+		hasRecords: 0 < everyone.length,
+		total,
+		pageCount,
+		filters: { ...filters, page }
+	};
 }
 
 export async function listEmployeesWithoutLogin(

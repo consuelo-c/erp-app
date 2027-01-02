@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
 	import LabelledIcon from '#lib/components/LabelledIcon.svelte';
+	import ListingEmpty from '#lib/components/ListingEmpty.svelte';
 	import ListingCard from '#lib/components/ListingCard.svelte';
 	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
 	import HelpCallout from '#lib/components/HelpCallout.svelte';
@@ -31,13 +32,13 @@
 
 	const COLUMNS: ListingColumn[] = [
 		{ key: 'id', label: '#', sort: 'id' },
-		{ key: 'client', label: 'Cliente', main: true },
+		{ key: 'client', label: 'Cliente', sort: 'client', main: true },
 		{ key: 'date', label: 'Evento', sort: 'date' },
 		{ key: 'status', label: 'Estado', sort: 'status', badges: true },
-		{ key: 'delivery', label: 'Entrega' },
-		{ key: 'method', label: 'Método' },
-		{ key: 'total', label: 'Total', end: true },
-		{ key: 'balance', label: 'Saldo', end: true }
+		{ key: 'delivery', label: 'Entrega', sort: 'delivery' },
+		{ key: 'method', label: 'Método', sort: 'method' },
+		{ key: 'total', label: 'Total', sort: 'total', end: true },
+		{ key: 'balance', label: 'Saldo', sort: 'balance', end: true }
 	];
 
 	const METHOD_ICONS = {
@@ -56,18 +57,13 @@
 	const filters = $derived(data.filters);
 	const sort = $derived(getActiveSort(filters));
 
-	const isFiltered = $derived(
-		[filters.text, filters.from, filters.to, filters.hasIncident].some(
-			(value) => undefined !== value
-		)
-	);
 	const countLabel = $derived(
 		formatListCount(data.total, ['pedido', 'pedidos'], {
 			page: filters.page,
 			pageCount: data.pageCount
 		})
 	);
-	const isEmpty = $derived(!isFiltered && 0 === data.orders.length);
+	const isEmpty = $derived(!data.hasRecords);
 </script>
 
 <svelte:head>
@@ -75,13 +71,11 @@
 </svelte:head>
 
 {#snippet statusBadges(order: OrderSummary)}
-	<span class="badges">
-		<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
-		{#if order.hasIncident}
-			<Badge tone="error">Con novedad</Badge>
-		{/if}
-		{#if order.hasNotes}<LabelledNotesMark />{/if}
-	</span>
+	<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
+	{#if order.hasIncident}
+		<Badge tone="error">Con novedad</Badge>
+	{/if}
+	{#if order.hasNotes}<LabelledNotesMark />{/if}
 {/snippet}
 
 {#snippet method(order: OrderSummary)}
@@ -104,15 +98,15 @@
 
 {#snippet balance(order: OrderSummary, isCard: boolean)}
 	{#if null !== order.receivableId}
-		<span class="secondary">CC Nº {order.receivableId}</span>
+		<span class="text-secondary">CC Nº {order.receivableId}</span>
 	{:else if order.balanceDue < 0}
-		<span class="credit">
+		<span class="text-credit">
 			{`${isCard ? 'Saldo a favor' : 'A favor'} ${formatPesos(-order.balanceDue)}`}
 		</span>
 	{:else if 0 === order.balanceDue}
-		<span class="secondary">Pagado</span>
+		<span class="text-secondary">Pagado</span>
 	{:else}
-		<span class="secondary">{isCard ? 'Saldo ' : ''}{formatPesos(order.balanceDue)}</span>
+		<span class="text-secondary">{isCard ? 'Saldo ' : ''}{formatPesos(order.balanceDue)}</span>
 	{/if}
 {/snippet}
 
@@ -131,9 +125,7 @@
 	{/snippet}
 
 	{#if isEmpty}
-		<div class="empty">
-			<p>Aún no hay pedidos.</p>
-		</div>
+		<ListingEmpty><p>Aún no hay pedidos.</p></ListingEmpty>
 	{:else}
 		<ListSearchForm
 			fieldNames={['novedad']}
@@ -159,9 +151,7 @@
 		</ListSearchForm>
 
 		{#if 0 === data.orders.length}
-			<div class="none">
-				<p>Ningún pedido coincide con estos filtros.</p>
-			</div>
+			<ListingEmpty><p>Ningún pedido coincide con estos filtros.</p></ListingEmpty>
 		{:else}
 			{#each data.orders as order (order.id)}
 				<ListingCard href={openHref(order.id)}>
@@ -215,33 +205,9 @@
 		margin: 0;
 	}
 
-	.badges {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-	}
-
 	.delivery {
 		display: flex;
 		gap: var(--space-3);
 		align-items: center;
-	}
-
-	.empty,
-	.none {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-		align-items: center;
-		padding: var(--space-14) 0 var(--space-12);
-		text-align: center;
-	}
-
-	.secondary {
-		color: var(--text-secondary);
-	}
-
-	.credit {
-		color: var(--message-success-fg);
 	}
 </style>

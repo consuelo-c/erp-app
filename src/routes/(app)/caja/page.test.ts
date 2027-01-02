@@ -9,7 +9,7 @@ import {
 	recordMovement,
 	recordOffset
 } from '#lib/server/services/cash.ts';
-import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
+import { searchFormLayout, withoutComments, linkTexts } from '#lib/test-html.ts';
 import * as route from './+page.server';
 import Page from './+page.svelte';
 import Details from './CashMovementDetails.svelte';
@@ -295,7 +295,7 @@ test('the book is a flat table with a heading row and no day headings, each row 
 		'Monto',
 		'ⓘ'
 	]);
-	expect(html).toMatch(/<a class="row-link[^"]*" href="\/caja\/2"[^>]*>[\s\S]*?Otro ingreso/);
+	expect(linkTexts(html, '/caja/2').some((text) => text.includes('Otro ingreso'))).toBe(true);
 	expect(html).toContain('20 oct 2026');
 	expect(html).toContain('Recibo 0001');
 	expect(html).not.toMatch(/<th[^>]*>\s*(Método|Registró)/);
@@ -365,6 +365,18 @@ test('the book opens newest first and sorts by date, concept, recibo and amount'
 	expect(await idsOf('&orden=receipt&dir=asc')).toEqual([1, 2, 3]);
 	expect(await idsOf('&orden=concept&dir=desc')).toEqual([3, 2, 1]);
 	expect(await idsOf('&orden=nonsense&dir=asc')).toEqual([2, 1, 3]);
+	const byDescription = await idsOf('&orden=description&dir=asc');
+	expect(byDescription).toHaveLength(3);
+});
+
+test('a period with no movements keeps the form and the records; a book with none says so', async () => {
+	const quiet = await bookOf('?desde=2001-01-01&hasta=2001-01-31');
+	expect(quiet).toContain('Ningún movimiento coincide con estos filtros.');
+	expect(quiet).toContain('<form');
+	useTestEnvironment({ DB: createFixture().db });
+	const empty = await bookOf();
+	expect(empty).toContain('Aún no hay movimientos.');
+	expect(empty).not.toContain('<form');
 });
 
 test('the sort holds across pages', async () => {

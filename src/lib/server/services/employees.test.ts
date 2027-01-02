@@ -12,6 +12,7 @@ import {
 	endEmployment,
 	getEmployee,
 	listEmployees,
+	listRoster,
 	rehire,
 	searchContactCandidates,
 	updateEmployee
@@ -416,4 +417,14 @@ test("the create form's «Nota» is the employee's first nota; a blank one adds 
 	expect(database.prepare('select entity_type, entity_id from notes').all()).toEqual([
 		{ entity_type: 'EMPLOYEE', entity_id: id }
 	]);
+});
+
+test('the roster searches the cédula from the first digit, and keeps records that a filter hides', async () => {
+	await hire();
+	const byDigits = async (text: string) => (await listRoster(db, { text }, MANAGER)).employees;
+	expect(await byDigits('71')).toHaveLength(1);
+	expect(await byDigits('7 1 3 8')).toHaveLength(1);
+	expect(await byDigits('99')).toHaveLength(0);
+	const retired = await listRoster(db, { status: 'retirados' }, MANAGER);
+	expect(retired).toMatchObject({ employees: [], hasRecords: true });
 });

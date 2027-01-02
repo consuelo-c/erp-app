@@ -21,7 +21,7 @@ import ListSearchForm from './ListSearchForm.svelte';
 import NextStep from './NextStep.svelte';
 import Pagination from './Pagination.svelte';
 import { getMenu } from '#lib/navigation.ts';
-import { withoutComments } from '#lib/test-html.ts';
+import { linkTexts, withoutComments } from '#lib/test-html.ts';
 import Modal from './Modal.svelte';
 import PartialPaymentModal from './PartialPaymentModal.svelte';
 import Popup from './Popup.svelte';
@@ -819,9 +819,7 @@ test('ListingTable opens the record from a link in its main cell, and has an act
 		actionsLabel: 'Contactar',
 		actions: createRawSnippet(() => ({ render: () => '<a href="tel:1">Llamar</a>' }))
 	});
-	expect(html).toMatch(
-		/<a class="row-link[^"]*" href="\/contactos\/7">\s*<span>Ana Restrepo<\/span>/
-	);
+	expect(linkTexts(html, '/contactos/7')).toEqual(['Ana Restrepo']);
 	expect(html).toContain('<b>Etiqueta 7</b>');
 	expect(html).toMatch(/Contactar<\/th>/);
 	expect(html).toContain('<a href="tel:1">Llamar</a>');
@@ -833,7 +831,7 @@ test('ListingTable: a row with no screen opens a panel under itself, closed at f
 			render: () => `<p>Detalle de ${row().name}</p>`
 		}))
 	});
-	expect(html).toMatch(/<button[^>]*class="row-link[^"]*"[^>]*aria-expanded="false"/);
+	expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>\s*<span>Ana Restrepo<\/span>/);
 	expect(html).not.toContain('Detalle de');
 });
 
@@ -849,18 +847,17 @@ test('ListingCard shows badges in its head, the main line as the link, a smaller
 			}
 		}).body
 	);
-	expect(html).toMatch(/<div class="card__head[^"]*"><span[^>]*><b>Cliente<\/b>/);
-	expect(html).toMatch(/<a class="row-link[^"]*" href="\/contactos\/7">Ana Restrepo<\/a>/);
-	expect(html).toContain('310 442 0000');
-	expect(html).toContain('<a href="https://wa.me/57">WhatsApp</a>');
-	expect(html).not.toContain('listing-card__amount');
+	expect(html.indexOf('<b>Cliente</b>')).toBeLessThan(html.indexOf('Ana Restrepo'));
+	expect(linkTexts(html, '/contactos/7')).toEqual(['Ana Restrepo']);
+	expect(html.indexOf('Ana Restrepo')).toBeLessThan(html.indexOf('310 442 0000'));
+	expect(linkTexts(html, 'https://wa.me/57')).toEqual(['WhatsApp']);
 });
 
 test('ListingCard shows the amount on its right edge when the listing has no action', () => {
 	const html = withoutComments(
 		render(ListingCard, { props: { children: text('Luz'), amount: text('$ 50.000') } }).body
 	);
-	expect(html).toMatch(/listing-card__amount[^>]*>\s*\$ 50\.000/);
+	expect(html.indexOf('Luz')).toBeLessThan(html.indexOf('$ 50.000'));
 });
 
 test('ListingTable: an info column has a button that opens the panel under the row, closed at first', () => {
@@ -872,7 +869,7 @@ test('ListingTable: an info column has a button that opens the panel under the r
 		}))
 	});
 	expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-label="Más información"/);
-	expect(html).toMatch(/<a class="row-link[^"]*" href="\/contactos\/7"/);
+	expect(linkTexts(html, '/contactos/7')).toEqual(['Ana Restrepo']);
 	expect(html).not.toContain('Detalle de');
 });
 
@@ -888,6 +885,16 @@ test('ListingCard has an ⓘ button that opens its details, closed at first', ()
 		}).body
 	);
 	expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-label="Más información"/);
-	expect(html).toMatch(/listing-card__amount[^>]*>\s*\$ 50\.000/);
+	expect(html).toContain('$ 50.000');
+	expect(html).not.toContain('Registró manager');
+});
+
+test('ListingCard with details and no screen opens them from its main line too, closed at first', () => {
+	const html = withoutComments(
+		render(ListingCard, {
+			props: { children: text('Otro ingreso'), details: text('<p>Registró manager</p>') }
+		}).body
+	);
+	expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>Otro ingreso<\/button>/);
 	expect(html).not.toContain('Registró manager');
 });

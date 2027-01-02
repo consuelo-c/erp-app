@@ -88,3 +88,11 @@ test('renders Usuario | Empleado | Roles | Estado, linking each row', async () =
 	expect(html).toContain('Inactivo');
 	expect(html).toContain('4 logins');
 });
+
+test('filters that hide every login keep the form and the records, never «Aún no hay logins»', async () => {
+	const hidden = await dataOf('?texto=zzzz');
+	expect(hidden).toMatchObject({ logins: [], hasRecords: true });
+	const html = withoutComments(render(Page, { props: { data: hidden } as never }).body);
+	expect(html).toContain('Ningún login coincide con estos filtros.');
+	expect(html).toContain('<form');
+});

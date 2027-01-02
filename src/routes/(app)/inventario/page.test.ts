@@ -105,16 +105,14 @@ test('a rejected latest count shows the tag under the name', async () => {
 	expect(html).toContain('Conteo rechazado');
 });
 
-const OPENER = /<button[^>]*class="row-link[^"]*"[^>]*>\s*Silla Tiffany dorada/;
+const OPENER = /<button[^>]*>\s*Silla Tiffany dorada/;
 
 test('a row is a button only when a tap opens something: not for someone else’s pending count', async () => {
 	await fixture.count(chair, { quantity: 790, status: 'PENDING', actor: DRIVER });
 	expect(await sheetOf('?texto=silla', WAREHOUSE)).not.toMatch(OPENER);
 	expect(await sheetOf('?texto=silla', DRIVER)).toMatch(OPENER);
 	expect(await sheetOf('?texto=silla', MANAGER)).toMatch(OPENER);
-	expect(await sheetOf('?texto=mantel', WAREHOUSE)).toMatch(
-		/<button[^>]*class="row-link[^"]*"[^>]*>\s*Mantel blanco/
-	);
+	expect(await sheetOf('?texto=mantel', WAREHOUSE)).toMatch(/<button[^>]*>\s*Mantel blanco/);
 });
 
 test('rows are ordered by name A–Z, whatever their category or count', async () => {
@@ -133,7 +131,7 @@ test('a search and a category filter keep name order', async () => {
 	expect(html).not.toContain('Copa de vino');
 });
 
-test('the headings sort by product, En sistema and Cantidad, in either direction', async () => {
+test('the headings sort by product, En sistema, Cantidad, Contó, Contado and Notas, in either direction', async () => {
 	await fixture.count(chair, { quantity: 790 });
 	const byStock = await loaded('?orden=stock&dir=desc', MANAGER);
 	expect(byStock.products.map(({ id }) => id)).toEqual([chair, tablecloth, glass]);
@@ -141,13 +139,22 @@ test('the headings sort by product, En sistema and Cantidad, in either direction
 	expect(byQuantity.products[0].id).toBe(chair);
 	const byName = await loaded('?orden=name&dir=desc', MANAGER);
 	expect(byName.products.map(({ id }) => id)).toEqual([chair, tablecloth, glass]);
+	for (const column of ['counter', 'sentAt']) {
+		const sorted = await loaded(`?orden=${column}&dir=desc`, MANAGER);
+		expect(sorted.products[0].id).toBe(chair);
+	}
+	expect((await loaded('?orden=note&dir=asc', MANAGER)).products).toHaveLength(3);
+});
+
+test('filters that hide every product still leave the sheet with records', async () => {
+	const hidden = await loaded('?texto=zzz', MANAGER);
+	expect(hidden.products).toEqual([]);
+	expect(hidden.hasRecords).toBe(true);
 });
 
 test('a warehouse worker’s own pending count is tappable', async () => {
 	await fixture.count(glass, { quantity: 5, status: 'PENDING', actor: WAREHOUSE });
-	expect(await sheetOf('', WAREHOUSE)).toMatch(
-		/<button[^>]*class="row-link[^"]*"[^>]*>\s*Copa de vino/
-	);
+	expect(await sheetOf('', WAREHOUSE)).toMatch(/<button[^>]*>\s*Copa de vino/);
 });
 
 test('approving a count clears its badge, and rejecting one shows «Conteo rechazado»', async () => {

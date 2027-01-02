@@ -1412,7 +1412,7 @@ const listSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
 	hasIncident: optional(z.literal('1').transform(() => true)),
-	...sortFields(['id', 'date', 'status']),
+	...sortFields(['id', 'client', 'date', 'status', 'delivery', 'method', 'total', 'balance']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -1420,8 +1420,19 @@ const STATUS_RANK_SQL = `case status ${ORDER_STATUSES.map(
 	(status, rank) => `when '${status}' then ${rank}`
 ).join(' ')} end`;
 
+const FOLDED_NAME_SQL = foldedSql("json_extract(client_attributes, '$.name')");
+
 const LIST_SORTS = {
-	columns: { id: 'id', date: 'event_date', status: STATUS_RANK_SQL },
+	columns: {
+		id: 'id',
+		client: FOLDED_NAME_SQL,
+		date: 'event_date',
+		status: STATUS_RANK_SQL,
+		delivery: "delivery_date || ' ' || coalesce(json_extract(delivery_attributes, '$.time'), '')",
+		method: "json_extract(delivery_attributes, '$.method')",
+		total: 'order_total',
+		balance: BALANCE_DUE_SQL
+	},
 	latestFirst: 'date',
 	idSql: 'id'
 } as const;
@@ -1446,12 +1457,11 @@ export type OrderSummary = {
 
 export type OrderPage = {
 	orders: OrderSummary[];
+	hasRecords: boolean;
 	total: number;
 	pageCount: number;
 	filters: OrderFilters;
 };
-
-const FOLDED_NAME_SQL = foldedSql("json_extract(client_attributes, '$.name')");
 
 function listClauses(filters: OrderFilters): Clause[] {
 	const candidates: [unknown, Clause][] = [
@@ -1505,6 +1515,20 @@ function toSummary(row: SummaryRow): OrderSummary {
 	};
 }
 
+async function countOrders(
+	db: D1Database,
+	{ where, params }: { where: string; params: Clause['params'] }
+): Promise<{ total: number; hasRecords: boolean }> {
+	const count = await db
+		.prepare(
+			`select count(*) as total, exists (select 1 from orders) as has_records
+			from orders where ${where}`
+		)
+		.bind(...params)
+		.first<{ total: number; has_records: number }>();
+	return { total: count?.total ?? 0, hasRecords: 1 === count?.has_records };
+}
+
 export async function listOrders(
 	db: D1Database,
 	input: unknown,
@@ -1513,11 +1537,7 @@ export async function listOrders(
 	requireRole(actor, POLICIES.orders);
 	const parsed = listSchema.parse(withThisWeek(input));
 	const { where, params } = listWhere(listClauses(parsed), listSearch(parsed));
-	const count = await db
-		.prepare(`select count(*) as total from orders where ${where}`)
-		.bind(...params)
-		.first<{ total: number }>();
-	const total = count?.total ?? 0;
+	const { total, hasRecords } = await countOrders(db, { where, params });
 	const { page, pageCount, offset } = paginate(total, parsed.page, PAGE_SIZE);
 	const filters = { ...parsed, page };
 	const { results } = await db
@@ -1532,7 +1552,7 @@ export async function listOrders(
 		)
 		.bind(...params, PAGE_SIZE, offset)
 		.all<SummaryRow>();
-	return { orders: results.map(toSummary), total, pageCount, filters };
+	return { orders: results.map(toSummary), hasRecords, total, pageCount, filters };
 }
 
 export type OrderPayment = {

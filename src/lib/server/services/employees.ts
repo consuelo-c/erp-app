@@ -14,6 +14,7 @@ import {
 } from '../query';
 import { matchesEveryWord } from '#lib/format.ts';
 import { getActiveSort } from '#lib/list-sort.ts';
+import { matchesStatus } from '#lib/status-filter.ts';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import {
 	contactFieldsSchema,
@@ -179,6 +180,7 @@ export type RosterEmployee = ListedEmployee & { start: string; end: string | nul
 
 export type Roster = {
 	employees: RosterEmployee[];
+	hasRecords: boolean;
 	total: number;
 	pageCount: number;
 	filters: RosterFilters;
@@ -191,17 +193,14 @@ function matchesRosterText(employee: ListedEmployee, text: string | undefined): 
 	const digits = text.replace(/\D/g, '');
 	return (
 		matchesEveryWord(employee.fullName, text) ||
-		(3 <= digits.length && employee.idNumber.replace(/\D/g, '').includes(digits))
+		('' !== digits && employee.idNumber.replace(/\D/g, '').includes(digits))
 	);
 }
 
 function rosterOrder(
 	filters: RosterFilters
 ): (first: RosterEmployee, second: RosterEmployee) => number {
-	const { column, direction } =
-		undefined === filters.sort
-			? { column: 'name', direction: 'asc' as const }
-			: getActiveSort(filters);
+	const { column, direction } = getActiveSort(filters, 'name', 'asc');
 	const sign = 'asc' === direction ? 1 : -1;
 	const byName = (first: RosterEmployee, second: RosterEmployee) =>
 		first.fullName.localeCompare(second.fullName, 'es');
@@ -234,14 +233,17 @@ export async function listRoster(
 			const latest = employee.employment.at(-1)!;
 			return { ...employee, start: latest.start, end: latest.end };
 		})
-		.filter(
-			(employee) =>
-				'todos' === filters.status || employee.isEmployed === ('activos' === filters.status)
-		)
+		.filter((employee) => matchesStatus(employee.isEmployed, filters.status))
 		.filter((employee) => matchesRosterText(employee, filters.text))
 		.toSorted(rosterOrder(filters));
 	const { items, total, page, pageCount } = pageOfList(matching, filters.page);
-	return { employees: items, total, pageCount, filters: { ...filters, page } };
+	return {
+		employees: items,
+		hasRecords: 0 < everyone.length,
+		total,
+		pageCount,
+		filters: { ...filters, page }
+	};
 }
 
 export type EmployeeLogin = { id: number; username: string; isActive: boolean };

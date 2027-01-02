@@ -641,6 +641,7 @@ export type ContactFilters = z.output<typeof listSchema>;
 
 export type ContactPage = {
 	contacts: ContactSummary[];
+	hasRecords: boolean;
 	total: number;
 	pageCount: number;
 	filters: ContactFilters;
@@ -749,6 +750,22 @@ function orderOf({ sort, direction }: ContactFilters): string {
 	return `${column} ${'desc' === direction ? 'desc' : 'asc'}, contacts.id`;
 }
 
+const CONTACTS_FROM_SQL = 'from contacts left join employees on employees.contact_id = contacts.id';
+
+async function countContacts(
+	db: D1Database,
+	{ where, params }: { where: string; params: Clause['params'] }
+): Promise<{ total: number; hasRecords: boolean }> {
+	const count = await db
+		.prepare(
+			`select count(*) as total, exists (select 1 from contacts) as has_records
+			${CONTACTS_FROM_SQL} where ${where}`
+		)
+		.bind(...params)
+		.first<{ total: number; has_records: number }>();
+	return { total: count?.total ?? 0, hasRecords: 1 === count?.has_records };
+}
+
 export async function listContacts(
 	db: D1Database,
 	input: unknown,
@@ -758,24 +775,26 @@ export async function listContacts(
 	const labels = await readContactLabels(db);
 	const parsed = parseFilters(input, labels);
 	const { where, params } = whereOf(parsed);
-	const from = 'from contacts left join employees on employees.contact_id = contacts.id';
-	const count = await db
-		.prepare(`select count(*) as total ${from} where ${where}`)
-		.bind(...params)
-		.first<{ total: number }>();
-	const total = count?.total ?? 0;
+	const { total, hasRecords } = await countContacts(db, { where, params });
 	const { page, pageCount, offset } = paginate(total, parsed.page, PAGE_SIZE);
 	const filters = { ...parsed, page };
 	const { results } = await db
 		.prepare(
 			`select contacts.id, full_name, phone, contacts.whatsapp, labels, employees.id is not null as is_employee,
 			${hasNotesSql('CONTACT')} as has_notes
-			${from} where ${where}
+			${CONTACTS_FROM_SQL} where ${where}
 			order by ${orderOf(parsed)} limit ? offset ?`
 		)
 		.bind(...params, PAGE_SIZE, offset)
 		.all<SummaryRow>();
-	return { contacts: results.map(toSummary), total, pageCount, filters, labels };
+	return {
+		contacts: results.map(toSummary),
+		hasRecords,
+		total,
+		pageCount,
+		filters,
+		labels
+	};
 }
 
 export type NewClient = {

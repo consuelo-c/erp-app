@@ -532,6 +532,14 @@ test('rows keep their state with no state filter; an old link or cookie with est
 	expect(listed.filters).not.toHaveProperty('state');
 });
 
+test('Cliente, Válida hasta and Total sort too', async () => {
+	await createThreeStates();
+	for (const sort of ['client', 'validUntil', 'total']) {
+		expect(await listIds({ sort, direction: 'asc' })).toHaveLength(3);
+		expect(await listIds({ sort, direction: 'desc' })).toHaveLength(3);
+	}
+});
+
 test('?orden sorts by number, event date or lifecycle state, ties by number; none keeps number descending', async () => {
 	const { valid, expired, converted } = await createThreeStates();
 	expect(await listIds({ sort: 'id', direction: 'asc' })).toEqual([valid, expired, converted]);
@@ -606,7 +614,7 @@ test('each row carries what the list shows: the state, the event date and a pend
 
 test('newest first, a page at a time; a page past the last shows the last; no quote at all is told apart', async () => {
 	const empty = await listQuotes(db, ANY_EVENT, SALES);
-	expect([empty.hasQuotes, empty.total, empty.pageCount]).toEqual([false, 0, 1]);
+	expect([empty.hasRecords, empty.total, empty.pageCount]).toEqual([false, 0, 1]);
 	const line = { product_id: TIFFANY, qty: 10, unit_price: 2500 };
 	const ids: number[] = [];
 	for (let i = 0; i < PAGE_SIZE + 3; i += 1) {
@@ -615,7 +623,7 @@ test('newest first, a page at a time; a page past the last shows the last; no qu
 	}
 	const first = await listQuotes(db, ANY_EVENT, SALES);
 	expect(first.quotes).toHaveLength(PAGE_SIZE);
-	expect([first.quotes[0].id, first.total, first.pageCount, first.hasQuotes]).toEqual([
+	expect([first.quotes[0].id, first.total, first.pageCount, first.hasRecords]).toEqual([
 		ids[PAGE_SIZE + 2],
 		PAGE_SIZE + 3,
 		2,
@@ -625,7 +633,7 @@ test('newest first, a page at a time; a page past the last shows the last; no qu
 	const oldestThree = ids.slice(0, 3).reverse();
 	expect([last.filters.page, last.quotes.map((quote) => quote.id)]).toEqual([2, oldestThree]);
 	const none = await listQuotes(db, { from: '2031-01-01', to: '' }, SALES);
-	expect([none.total, none.hasQuotes]).toEqual([0, true]);
+	expect([none.total, none.hasRecords]).toEqual([0, true]);
 });
 
 test('WAREHOUSE and DRIVER get a 403 on the list', async () => {

@@ -119,3 +119,11 @@ test('an empty roster shows the invitation, a filter with no match does not', as
 	const html = withoutComments(render(Page, { props: { data: await dataOf() } as never }).body);
 	expect(html).toContain('Aún no hay empleados');
 });
+
+test('people that the Activos filter hides keep the form, so Retirados stays reachable', async () => {
+	const hidden = await dataOf('?estado=retirados&texto=zzzz');
+	expect(hidden).toMatchObject({ employees: [], hasRecords: true });
+	const html = withoutComments(render(Page, { props: { data: hidden } as never }).body);
+	expect(html).toContain('Ningún empleado coincide con estos filtros.');
+	expect(html).toContain('<form');
+});
