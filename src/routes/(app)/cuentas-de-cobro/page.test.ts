@@ -118,11 +118,11 @@ test('no pencil column; a cuenta en contabilidad shows a lock marker, not a badg
 	expect(html).not.toMatch(/badge[^>]*>\s*En contabilidad/);
 });
 
-test('a phone row has the client on the left and «Saldo $X» on the right, in one link', () => {
+test('a phone card has the client on the left and «Saldo $X» on the right, in one link', () => {
 	const html = listOf({ page: 1 });
 	const [phone] = html.split('<table');
 	expect(phone).toMatch(
-		/<a class="phone-row[^"]*" href="\/cuentas-de-cobro\/1250">[\s\S]*?<b>Postobón S\.A\.<\/b>[\s\S]*?Saldo \$480\.000/
+		/<a class="row-link[^"]*" href="\/cuentas-de-cobro\/1250">Postobón S\.A\.<\/a>[\s\S]*?Saldo \$480\.000/
 	);
 });
 
@@ -186,4 +186,15 @@ test('each cuenta carries one badge, Pendiente, Pagada or Anulada, and a lock ma
 	expect(rowOf('Cliente Antiguo')).toContain('aria-label="En contabilidad"');
 	expect(rowOf('Cliente Pendiente')).not.toContain('En contabilidad');
 	expect(html).toContain('Saldo $100.000');
+});
+
+test('the table reads Nº | Cliente | Fecha del servicio | Total | Saldo | Estado, on the shared table and card', () => {
+	const html = listOf({ page: 1 });
+	const headings = [...html.matchAll(/<th[^>]*>(?:<a[^>]*>)?([^<]+)/g)].map(([, text]) =>
+		text.trim()
+	);
+	expect(headings).toEqual(['Nº', 'Cliente', 'Fecha del servicio', 'Total', 'Saldo', 'Estado']);
+	expect(html).toContain('listing-table');
+	expect(html).toContain('listing-card');
+	expect(html).not.toContain('phone-row');
 });

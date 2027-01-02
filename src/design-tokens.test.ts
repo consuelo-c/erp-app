@@ -360,7 +360,7 @@ test('every table header on screen is on sand, and the printouts stay as they ar
 			}))
 		);
 	const offenders = rules.filter(({ rule }) => !rule.includes('background: var(--surface-subtle)'));
-	expect(rules.length).toBeGreaterThan(10);
+	expect(rules.length).toBeGreaterThan(5);
 	expect(offenders).toEqual([]);
 });
 

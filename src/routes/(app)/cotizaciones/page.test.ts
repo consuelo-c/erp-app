@@ -83,3 +83,27 @@ test('the chosen sort is kept by the form', () => {
 	expect(headerOf(body, '#')).toMatch(/aria-sort="ascending"/);
 	expect(body).toMatch(/<input type="hidden" name="orden" value="id"/);
 });
+
+test('the table reads # | Cliente | Evento | Válida hasta | Estado | Total, on the shared table', () => {
+	const body = listOf([quote], THIS_WEEK);
+	const headings = [...body.matchAll(/<th[^>]*>(?:<a[^>]*>)?([^<]+)/g)].map(([, text]) =>
+		text.trim()
+	);
+	expect(headings).toEqual(['#', 'Cliente', 'Evento', 'Válida hasta', 'Estado', 'Total']);
+	expect(body).toContain('listing-table');
+	expect(body).toContain('listing-card');
+});
+
+test('the phone card carries the badges in its head, and the notes mark and «Sin transporte» show', () => {
+	const body = listOf([{ ...quote, hasNotes: true, isTransportPending: true }], THIS_WEEK);
+	const [cards, rows] = body.split('<tbody');
+	expect(cards).toContain('Vencida');
+	expect(cards).toContain('Sin transporte');
+	expect(rows).toContain('Vencida');
+	expect(rows).toContain('aria-label="Tiene notas"');
+	expect(rows).toContain('Sin transporte');
+});
+
+test('a quote with no event date reads «Sin fecha» on the row and the card', () => {
+	expect(listOf([{ ...quote, eventDate: null }], THIS_WEEK).match(/Sin fecha/g)).toHaveLength(2);
+});
