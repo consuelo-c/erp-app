@@ -34,4 +34,5 @@ vite.config.ts.timestamp-*
 .agents
 .claude/skills/*
 !.claude/skills/browser-check/
+!.claude/skills/er-diagram/
 .claude/agents/impeccable-*.md
