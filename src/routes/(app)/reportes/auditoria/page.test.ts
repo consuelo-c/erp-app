@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import type { AuditLog } from '#lib/server/services/reports.ts';
-import { linkTexts, searchFormLayout, withoutComments } from '#lib/test-html.ts';
+import { linkTexts, searchFormLayout, textOf, withoutComments } from '#lib/test-html.ts';
 import Details from './AuditDetails.svelte';
 import Page from './+page.svelte';
 
@@ -81,7 +81,7 @@ test('the Registro filter has one «Conteo»', () => {
 test('the log is a table of Fecha | Usuario | Acción | Registro | Ver registro, every column but the link sorting', () => {
 	const html = trailOf([event], { page: 1 });
 	const headings = [...html.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(([, heading]) =>
-		heading.replace(/<[^>]+>/g, '').trim()
+		textOf(heading)
 	);
 	expect(headings).toEqual(['Fecha', 'Usuario', 'Acción', 'Registro', 'Ver registro']);
 	expect(html).not.toContain('<details');

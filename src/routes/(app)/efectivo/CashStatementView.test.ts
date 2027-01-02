@@ -1,6 +1,7 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import type { CashStatement } from '#lib/server/services/cash-handovers.ts';
+import { textOf, withoutComments } from '#lib/test-html.ts';
 import CashStatementView from './CashStatementView.svelte';
 
 const statement: CashStatement = {
@@ -13,11 +14,7 @@ const statement: CashStatement = {
 	isOwn: true
 };
 
-const plain = (body: string) =>
-	body
-		.replace(/<!--.*?-->/g, '')
-		.replace(/<[^>]+>/g, ' ')
-		.replace(/\s+/g, ' ');
+const plain = (body: string) => textOf(withoutComments(body));
 
 test('the starting row says the day and the amount it counts from, under the anchor line', () => {
 	const text = plain(render(CashStatementView, { props: { statement, name: 'Juan' } }).body);

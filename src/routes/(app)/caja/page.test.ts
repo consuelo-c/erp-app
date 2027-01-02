@@ -9,7 +9,7 @@ import {
 	recordMovement,
 	recordOffset
 } from '#lib/server/services/cash.ts';
-import { searchFormLayout, withoutComments, linkTexts } from '#lib/test-html.ts';
+import { searchFormLayout, withoutComments, linkTexts, textOf } from '#lib/test-html.ts';
 import * as route from './+page.server';
 import Page from './+page.svelte';
 import Details from './CashMovementDetails.svelte';
@@ -284,7 +284,7 @@ test('the book is a flat table with a heading row and no day headings, each row 
 	const html = await bookOf();
 	expect(html).not.toMatch(/<h2/);
 	const headings = [...html.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(([, heading]) =>
-		heading.replace(/<[^>]+>/g, '').trim()
+		textOf(heading)
 	);
 	expect(headings).toEqual([
 		'Fecha',
