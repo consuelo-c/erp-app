@@ -21,8 +21,13 @@
 	import { PAYMENT_METHODS } from '#lib/payment-methods.ts';
 	import type { CashBookRow } from '#lib/server/services/cash.ts';
 	import type { PageProps } from './$types';
+	import { page } from '$app/state';
+	import PrototypeSwitcher from '#lib/components/PrototypeSwitcher.svelte';
+	import CajaListing from './CajaListing.prototype.svelte';
 
 	let { data }: PageProps = $props();
+
+	const variant = $derived(page.url.searchParams.get('variant') ?? 'A');
 
 	const filters = $derived(data.book.filters);
 	const conceptField = $derived(data.book.conceptField);
@@ -142,40 +147,20 @@
 			<p class="meta">Ningún movimiento coincide con la búsqueda.</p>
 		</div>
 	{:else}
-		{#each byDay as [day, dayEntries] (day)}
-			<h2 class="day">{formatLongDay(day)}</h2>
-			<ul class="phone-rows">
-				{#each dayEntries as entry (entry.id)}
-					<li>
-						<a class="phone-row" href={resolve('/(app)/caja/[id]', { id: String(entry.id) })}>
-							<span class="phone-row__main">
-								<span class="row__title">
-									<b>{title(entry)}</b>
-									{#if entry.isReversed}<Badge tone="warning">Corregido</Badge>{/if}
-									{#if entry.hasNotes}<NotesMark />{/if}
-								</span>
-								{#if summary(entry)}<span class="meta">{summary(entry)}</span>{/if}
-								<span class="meta">
-									{joined(
-										formatInstantTime(entry.recordedAt),
-										`${0 < entry.amount ? 'Recibo' : 'Comprobante'} ${formatReceiptNumber(entry.receiptNumber)}`,
-										PAYMENT_METHOD_LABELS[entry.method],
-										`Registró ${entry.recordedBy}`
-									)}
-								</span>
-							</span>
-							<b class={['phone-row__amount', 0 < entry.amount ? 'income' : 'expense']}>
-								{formatSignedPesos(entry.amount)}
-							</b>
-						</a>
-					</li>
-				{/each}
-			</ul>
-		{/each}
+		<CajaListing {entries} {variant} {title} {summary} />
 
 		<Pagination current={filters.page} count={data.book.pageCount} />
 	{/if}
 </Screen>
+
+<PrototypeSwitcher
+	current={variant}
+	variants={[
+		{ key: 'A', name: 'Info icon tooltip' },
+		{ key: 'B', name: 'Row hover card' },
+		{ key: 'C', name: 'Info icon opens panel' }
+	]}
+/>
 
 <style>
 	p {
