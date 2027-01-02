@@ -1,10 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Badge from '#lib/components/Badge.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
-	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import Screen from '#lib/components/Screen.svelte';
@@ -12,11 +10,34 @@
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { formatListCount } from '#lib/format.ts';
-	import { BANNED, contactBadges, EMPLOYEE_FILTER, noMatchText } from '#lib/contact-labels.ts';
-	import ReachLines from '../ReachLines.svelte';
+	import { BANNED, EMPLOYEE_FILTER, noMatchText } from '#lib/contact-labels.ts';
 	import type { PageProps } from './$types';
+	import PrototypeSwitcher from '#lib/components/PrototypeSwitcher.svelte';
+	import { getActiveSort, type SortDirection } from '#lib/list-sort.ts';
+	import ListingVariantA from './ListingVariantA.prototype.svelte';
+	import ListingVariantB from './ListingVariantB.prototype.svelte';
+	import ListingVariantC from './ListingVariantC.prototype.svelte';
 
 	let { data }: PageProps = $props();
+
+	const variant = $derived(page.url.searchParams.get('variant') ?? 'A');
+	const sort = $derived(
+		page.url.searchParams.has('orden')
+			? getActiveSort(
+			{
+				sort: page.url.searchParams.get('orden') ?? undefined,
+				direction: (page.url.searchParams.get('dir') as SortDirection | null) ?? undefined
+			},
+			'name'
+		)
+			: { column: 'name', direction: 'asc' as const }
+	);
+	const sortedContacts = $derived.by(() => {
+		const key = (contact: (typeof data.contacts)[number]): string =>
+			'phone' === sort.column ? (contact.phone ?? '') : contact.fullName;
+		const sign = 'desc' === sort.direction ? -1 : 1;
+		return [...data.contacts].sort((a, b) => sign * key(a).localeCompare(key(b), 'es'));
+	});
 
 	const filters = $derived(data.filters);
 	const isFiltered = $derived('' !== filters.search || undefined !== filters.label);
@@ -86,37 +107,13 @@
 				<p class="meta">{noneText}</p>
 			</div>
 		{:else}
-			<ul class="contacts">
-				{#each data.contacts as contact (contact.id)}
-					{@const { badges, more } = contactBadges(contact, data.labels)}
-					<li class="contact">
-						<a
-							class="contact__open"
-							href={resolve('/(app)/contactos/[id]', { id: String(contact.id) })}
-						>
-							<span class="contact__name">
-								{contact.fullName}
-								{#if contact.hasNotes}<NotesMark />{/if}
-							</span>
-							{#if 0 < badges.length}
-								<span class="contact__badges">
-									{#each badges as { text, tone }, i (i)}
-										<Badge {tone}>{text}</Badge>
-									{/each}
-									{#if 0 < more}
-										<span class="meta">+{more}</span>
-									{/if}
-								</span>
-							{/if}
-						</a>
-						{#if contact.phone || contact.whatsapp}
-							<div class="contact__reach">
-								<ReachLines phone={contact.phone} whatsapp={contact.whatsapp} />
-							</div>
-						{/if}
-					</li>
-				{/each}
-			</ul>
+			{#if 'B' === variant}
+				<ListingVariantB contacts={sortedContacts} labels={data.labels} {sort} />
+			{:else if 'C' === variant}
+				<ListingVariantC contacts={sortedContacts} labels={data.labels} {sort} />
+			{:else}
+				<ListingVariantA contacts={sortedContacts} labels={data.labels} {sort} />
+			{/if}
 			<div class="note">
 				<p>{countLabel}</p>
 			</div>
@@ -124,6 +121,15 @@
 		{/if}
 	{/if}
 </Screen>
+
+<PrototypeSwitcher
+	current={variant}
+	variants={[
+		{ key: 'A', name: 'Ledger' },
+		{ key: 'B', name: 'Two-line rows' },
+		{ key: 'C', name: 'Action column' }
+	]}
+/>
 
 <style>
 	.banned {
@@ -152,60 +158,6 @@
 		align-items: center;
 		padding-top: var(--space-14);
 		text-align: center;
-	}
-
-	.contacts {
-		padding: 0;
-		margin: 0;
-		list-style: none;
-		border-top: var(--border-w-strong) solid var(--border-strong);
-	}
-
-	.contact {
-		display: flex;
-		gap: var(--space-4);
-		align-items: center;
-		min-height: 64px;
-		border-bottom: var(--border-w) solid var(--border-default);
-	}
-
-	.contact__open {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		gap: var(--space-2);
-		align-self: stretch;
-		justify-content: center;
-		min-width: 0;
-		padding: var(--space-4) 0;
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.contact__name {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		font: var(--weight-semibold) var(--text-base) / 1.3 var(--font-sans);
-		white-space: nowrap;
-	}
-
-	.contact__badges {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		align-items: center;
-	}
-
-	.contact__reach {
-		flex: none;
-		padding: var(--space-4) var(--space-6);
-	}
-
-	.contact__reach :global(.reach-lines__value) {
-		font: var(--weight-semibold) var(--text-base) / 1.2 var(--font-sans);
-		font-variant-numeric: tabular-nums;
-		color: var(--text-body);
-		white-space: nowrap;
 	}
 
 	.note {
