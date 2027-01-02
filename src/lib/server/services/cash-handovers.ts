@@ -435,6 +435,7 @@ export type HandoverTotals = { amount: number; depositsAmount: number; total: nu
 
 export type HandoverList = {
 	handovers: HandoverListRow[];
+	hasRecords: boolean;
 	count: number;
 	pageCount: number;
 	totals: HandoverTotals;
@@ -586,6 +587,15 @@ async function readHandoverPage(
 	return results.map(toHandoverListRow);
 }
 
+async function hasHandovers(db: D1Database, actor: Actor): Promise<boolean> {
+	const scope = personScope(actor, undefined);
+	const found = await db
+		.prepare(`select exists (select 1 from cash_handovers where ${scope?.sql ?? '1'}) as found`)
+		.bind(...(scope?.params ?? []))
+		.first<{ found: number }>();
+	return 1 === found?.found;
+}
+
 export async function listHandovers(
 	db: D1Database,
 	input: unknown,
@@ -594,13 +604,15 @@ export async function listHandovers(
 	requireRole(actor, POLICIES.readsCashTab);
 	const applied = handoverListFilters(input, hasAnyRole(actor, POLICIES.managesCash));
 	const where = handoverListWhere(applied, actor);
-	const [{ count, totals }, depositsToReturn] = await Promise.all([
+	const [{ count, totals }, depositsToReturn, hasRecords] = await Promise.all([
 		sumHandoverList(db, where),
-		sumDepositsToReturn(db)
+		sumDepositsToReturn(db),
+		hasHandovers(db, actor)
 	]);
 	const { page, pageCount, offset } = paginate(count, applied.page, PAGE_SIZE);
 	return {
 		handovers: await readHandoverPage(db, { filters: applied, where, offset }),
+		hasRecords,
 		count,
 		pageCount,
 		totals,

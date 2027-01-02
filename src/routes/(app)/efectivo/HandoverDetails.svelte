@@ -50,21 +50,3 @@
 		<dd>{formatInstant(row.recordedAt)}</dd>
 	{/if}
 </dl>
-
-<style>
-	.details {
-		display: grid;
-		grid-template-columns: max-content minmax(0, 1fr);
-		gap: var(--space-2) var(--space-6);
-		margin: 0;
-	}
-
-	dt {
-		color: var(--text-secondary);
-	}
-
-	dd {
-		margin: 0;
-		overflow-wrap: anywhere;
-	}
-</style>
