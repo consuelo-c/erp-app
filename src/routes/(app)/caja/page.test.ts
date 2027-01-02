@@ -3,10 +3,16 @@ import { render } from 'svelte/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createFixture, DRIVER, MANAGER, SALES, WAREHOUSE } from '#lib/server/db/fixture.ts';
 import { useTestEnvironment } from '#lib/server/test-workers.ts';
-import { movementStatements, recordMovement, recordOffset } from '#lib/server/services/cash.ts';
+import {
+	type CashBook,
+	movementStatements,
+	recordMovement,
+	recordOffset
+} from '#lib/server/services/cash.ts';
 import { searchFormLayout, withoutComments } from '#lib/test-html.ts';
 import * as route from './+page.server';
 import Page from './+page.svelte';
+import Details from './CashMovementDetails.svelte';
 import { PAGE_SIZE } from '#lib/server/query.ts';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/caja') } }));
@@ -274,14 +280,118 @@ test('the method is remembered with the other filters', async () => {
 	expect(new URL(thrown.location, 'http://localhost').searchParams.get('metodo')).toBe('TRANSFER');
 });
 
-test('rows are grouped under a day heading, each one a link with its recibo, method and who recorded it', async () => {
+test('the book is a flat table with a heading row and no day headings, each row a link to its movement', async () => {
 	const html = await bookOf();
-	expect(html).not.toContain('<table');
-	expect(html).toMatch(/<h2[^>]*>\s*Mar 20 oct 2026\s*<\/h2>/);
-	expect(html).toMatch(
-		/<a[^>]*href="\/caja\/2"[^>]*>[\s\S]*?Otro ingreso[\s\S]*?Recibo 0001 · Efectivo · Registró manager[\s\S]*?<\/a>/
+	expect(html).not.toMatch(/<h2/);
+	const headings = [...html.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(([, heading]) =>
+		heading.replace(/<[^>]+>/g, '').trim()
 	);
-	expect(html).toMatch(/<a[^>]*href="\/caja\/1"[^>]*>[\s\S]*?Registró manager/);
+	expect(headings).toEqual([
+		'Fecha',
+		'Concepto',
+		'Descripción',
+		'Recibo/Comprobante',
+		'Etiquetas',
+		'Monto',
+		'ⓘ'
+	]);
+	expect(html).toMatch(/<a class="row-link[^"]*" href="\/caja\/2"[^>]*>[\s\S]*?Otro ingreso/);
+	expect(html).toContain('20 oct 2026');
+	expect(html).toContain('Recibo 0001');
+	expect(html).not.toMatch(/<th[^>]*>\s*(Método|Registró)/);
+});
+
+test('a description over 30 characters is cut with «…» and the ⓘ button opens the rest, closed at first', async () => {
+	const html = await bookOf();
+	expect(html).toContain('Compra de jabón y desinfectant…');
+	expect(html).not.toContain('Compra de jabón y desinfectante');
+	expect(html).toContain('Venta de sillas · Silvia Ruiz');
+	expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-label="Más información"/);
+	expect(html).not.toContain('Registró');
+});
+
+test('the ⓘ details show when it was registered, who, the method and the full description', () => {
+	const html = withoutComments(
+		render(Details, {
+			props: {
+				entry: {
+					recordedAt: Date.UTC(2026, 9, 20, 15, 30) / 1000,
+					recordedBy: 'manager',
+					method: 'CASH'
+				},
+				description: 'Compra de jabón y desinfectante · Almacén Éxito Laureles'
+			} as never
+		}).body
+	);
+	expect(html).toMatch(/Registrado<\/dt>\s*<dd[^>]*>20 de octubre de 2026, /);
+	expect(html).toMatch(/Registró<\/dt>\s*<dd[^>]*>manager</);
+	expect(html).toMatch(/Método<\/dt>\s*<dd[^>]*>Efectivo</);
+	expect(html).toContain('Compra de jabón y desinfectante · Almacén Éxito Laureles');
+});
+
+test('the totals stay above the table', async () => {
+	const html = await bookOf();
+	expect(html.indexOf('Entradas')).toBeGreaterThan(-1);
+	expect(html.indexOf('Entradas')).toBeLessThan(html.indexOf('<table'));
+});
+
+async function loadBook(search: string): Promise<CashBook> {
+	const data = (await route.load(eventFor(search) as never)) as unknown as { book: CashBook };
+	return data.book;
+}
+
+async function idsOf(search: string): Promise<number[]> {
+	const book = await loadBook(`?desde=2026-10-01&hasta=2026-10-31${search}`);
+	return book.entries.map((entry) => entry.id);
+}
+
+test('the book opens newest first and sorts by date, concept, recibo and amount', async () => {
+	await recordMovement(
+		db,
+		{
+			direction: 'IN',
+			description: 'Anticipo',
+			payee: 'Ana',
+			payment_method: 'CASH',
+			amount: '$10.000',
+			movement_date: '2026-10-18'
+		},
+		MANAGER
+	);
+	expect(await idsOf('')).toEqual([2, 1, 3]);
+	expect(await idsOf('&orden=date&dir=asc')).toEqual([3, 1, 2]);
+	expect(await idsOf('&orden=amount&dir=asc')).toEqual([1, 3, 2]);
+	expect(await idsOf('&orden=amount&dir=desc')).toEqual([2, 3, 1]);
+	expect(await idsOf('&orden=receipt&dir=asc')).toEqual([1, 2, 3]);
+	expect(await idsOf('&orden=concept&dir=desc')).toEqual([3, 2, 1]);
+	expect(await idsOf('&orden=nonsense&dir=asc')).toEqual([2, 1, 3]);
+});
+
+test('the sort holds across pages', async () => {
+	for (let count = 0; count < PAGE_SIZE; count++) {
+		await recordMovement(
+			db,
+			{
+				direction: 'OUT',
+				description: 'Compra de bolsas',
+				payee: 'Almacén Éxito Laureles',
+				payment_method: 'CASH',
+				amount: '$1.000',
+				movement_date: '2026-10-21'
+			},
+			MANAGER
+		);
+	}
+	const search = '?desde=2026-10-01&hasta=2026-10-31&orden=amount&dir=asc';
+	const first = await loadBook(search);
+	const second = await loadBook(`${search}&pagina=2`);
+	expect(first.entries).toHaveLength(PAGE_SIZE);
+	expect(first.entries[0].id).toBe(1);
+	expect(second.entries.at(-1)?.id).toBe(2);
+	const html = await bookOf(search);
+	expect(html).toMatch(
+		/href="\?desde=2026-10-01&amp;hasta=2026-10-31&amp;orden=amount&amp;dir=asc&amp;pagina=2"/
+	);
 });
 
 test('a movimiento contrario reads «Contrario de #N» and the movement it corrects is «Corregido»', async () => {
@@ -299,7 +409,8 @@ test('a movimiento contrario reads «Contrario de #N» and the movement it corre
 	);
 	const html = await bookOf();
 	expect(html).toMatch(/<a[^>]*href="\/caja\/3"[^>]*>[\s\S]*?Contrario de #0001/);
-	const corrected = html.match(/<a[^>]*href="\/caja\/1"[\s\S]*?<\/a>/)?.[0] ?? '';
+	const corrected =
+		html.match(/<tr[^>]*>(?:(?!<\/tr>)[\s\S])*href="\/caja\/1"[\s\S]*?<\/tr>/)?.[0] ?? '';
 	expect(corrected).toContain('Corregido');
-	expect(html.match(/Corregido/g)).toHaveLength(1);
+	expect(html.match(/Corregido/g)).toHaveLength(2);
 });

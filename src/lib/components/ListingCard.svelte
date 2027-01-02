@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Card from './Card.svelte';
+	import Icon from './Icon.svelte';
 
 	interface Props {
 		href?: string;
@@ -10,9 +11,12 @@
 		secondary?: Snippet;
 		action?: Snippet;
 		amount?: Snippet;
+		details?: Snippet;
 	}
 
-	let { href, onopen, badges, children, secondary, action, amount }: Props = $props();
+	let { href, onopen, badges, children, secondary, action, amount, details }: Props = $props();
+
+	let isOpen = $state(false);
 </script>
 
 <div class="listing-card">
@@ -35,6 +39,18 @@
 				<div class="listing-card__amount">{@render amount()}</div>
 			{/if}
 		</div>
+		{#if details}
+			<button
+				type="button"
+				class="listing-card__info"
+				aria-expanded={isOpen}
+				aria-label="Más información"
+				onclick={() => (isOpen = !isOpen)}
+			>
+				<Icon name="info" />
+			</button>
+			{#if isOpen}<div class="listing-card__details">{@render details()}</div>{/if}
+		{/if}
 	</Card>
 </div>
 
@@ -111,6 +127,35 @@
 	.listing-card__amount {
 		font-weight: var(--weight-bold);
 		font-variant-numeric: tabular-nums;
+	}
+
+	.listing-card__info {
+		position: relative;
+		z-index: 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 48px;
+		height: 48px;
+		padding: 0;
+		margin-top: var(--space-4);
+		color: var(--text-secondary);
+		cursor: pointer;
+		background: var(--surface-card);
+		border: var(--border-w) solid var(--border-default);
+		border-radius: var(--radius-round);
+	}
+
+	.listing-card__info[aria-expanded='true'] {
+		color: var(--text-body);
+		border-color: var(--border-strong);
+	}
+
+	.listing-card__details {
+		padding-top: var(--space-4);
+		margin-top: var(--space-4);
+		font-size: var(--text-row-secondary);
+		border-top: var(--border-w-hair) solid var(--border-default);
 	}
 
 	.listing-card__secondary :global(a),

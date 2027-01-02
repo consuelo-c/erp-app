@@ -8,7 +8,15 @@ import type { SettingKey } from '#lib/settings.ts';
 import { hasCashTab, POLICIES, type Role } from '#lib/roles.ts';
 import { hasAnyRole, refusedFor, requireRole, rolesSchema, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
-import { containing, optional, PAGE_SIZE, paginate, type Clause } from '../query';
+import {
+	containing,
+	optional,
+	orderBySql,
+	PAGE_SIZE,
+	paginate,
+	sortFields,
+	type Clause
+} from '../query';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
 import {
 	buildMoneyStatement,
@@ -1003,6 +1011,7 @@ const cashBookFiltersSchema = z.object({
 		.transform((values) => CASH_CONCEPTS.filter((concept) => values.includes(concept))),
 	text: optional(z.string().trim().min(1)),
 	method: z.enum(PAYMENT_METHODS).optional().catch(undefined),
+	...sortFields(['date', 'concept', 'receipt', 'amount']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -1159,7 +1168,28 @@ function toBookRow(row: BookRowColumns): CashBookRow {
 	};
 }
 
-async function listEntries(db: D1Database, where: Clause, offset: number): Promise<CashBookRow[]> {
+const CONCEPT_RANK_SQL = `case cash_movements.concept ${CASH_CONCEPTS.toSorted((left, right) =>
+	CASH_CONCEPT_LABELS[left].localeCompare(CASH_CONCEPT_LABELS[right], 'es')
+)
+	.map((concept, rank) => `when '${concept}' then ${rank}`)
+	.join(' ')} end`;
+
+const BOOK_SORTS = {
+	columns: {
+		date: 'cash_movements.movement_date',
+		concept: CONCEPT_RANK_SQL,
+		receipt: 'cash_movements.receipt_number',
+		amount: 'cash_movements.amount'
+	},
+	latestFirst: 'date',
+	idSql: 'cash_movements.id'
+} as const;
+
+async function listEntries(
+	db: D1Database,
+	query: { where: Clause; filters: CashBookFilters; offset: number }
+): Promise<CashBookRow[]> {
+	const { where, filters, offset } = query;
 	const { results } = await db
 		.prepare(
 			`select cash_movements.id, cash_movements.movement_date, cash_movements.concept, cash_movements.amount,
@@ -1174,7 +1204,7 @@ async function listEntries(db: D1Database, where: Clause, offset: number): Promi
 			left join employees on employees.id = payroll_runs.employee_id
 			left join contacts on contacts.id = employees.contact_id
 			where ${where.sql}
-			order by cash_movements.movement_date desc, cash_movements.id desc
+			order by ${orderBySql(filters, BOOK_SORTS)}
 			limit ? offset ?`
 		)
 		.bind(...where.params, PAGE_SIZE, offset)
@@ -1405,7 +1435,7 @@ export async function getCashBook(
 	const { page, pageCount, offset } = paginate(total, filters.page, PAGE_SIZE);
 	return {
 		filters: { ...filters, page },
-		entries: await listEntries(db, where, offset),
+		entries: await listEntries(db, { where, filters, offset }),
 		total,
 		pageCount,
 		totals: hasAnyRole(actor, POLICIES.cashBookTotals) ? totals : null,

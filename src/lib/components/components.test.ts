@@ -866,3 +866,32 @@ test('ListingCard shows the amount on its right edge when the listing has no act
 	);
 	expect(html).toMatch(/listing-card__amount[^>]*>\s*\$ 50\.000/);
 });
+
+test('ListingTable: an info column has a button that opens the panel under the row, closed at first', () => {
+	const html = tableOf({
+		columns: [...tableColumns, { key: 'info', label: 'ⓘ', info: true }],
+		href: (row: Person) => `/contactos/${row.id}`,
+		panel: createRawSnippet((row: () => Person) => ({
+			render: () => `<p>Detalle de ${row().name}</p>`
+		}))
+	});
+	expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-label="Más información"/);
+	expect(html).toMatch(/<a class="row-link[^"]*" href="\/contactos\/7"/);
+	expect(html).not.toContain('Detalle de');
+});
+
+test('ListingCard has an ⓘ button that opens its details, closed at first', () => {
+	const html = withoutComments(
+		render(ListingCard, {
+			props: {
+				href: '/caja/1',
+				children: text('Otro ingreso'),
+				amount: text('$ 50.000'),
+				details: text('<p>Registró manager</p>')
+			}
+		}).body
+	);
+	expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-label="Más información"/);
+	expect(html).toMatch(/listing-card__amount[^>]*>\s*\$ 50\.000/);
+	expect(html).not.toContain('Registró manager');
+});
