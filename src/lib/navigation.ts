@@ -199,6 +199,11 @@ export function readVolver(url: UrlLike, fallback: string): string {
 	return getSafeVolver(url.searchParams.get('volver'), fallback);
 }
 
+export function readBackHref(url: UrlLike): string | null {
+	const volver = readVolver(url, '');
+	return '' === volver ? null : volver;
+}
+
 export function carryVolver(href: string, url: UrlLike): string {
 	const volver = readVolver(url, '');
 	return '' === volver ? href : `${href}?${new URLSearchParams({ volver })}`;

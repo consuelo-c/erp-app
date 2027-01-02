@@ -5,6 +5,7 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Field from '#lib/components/Field.svelte';
+	import ListingEmpty from '#lib/components/ListingEmpty.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
 	import ListingCard from '#lib/components/ListingCard.svelte';
 	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
@@ -28,7 +29,7 @@
 	const sort = $derived(getActiveSort(filters));
 
 	const COLUMNS: ListingColumn[] = [
-		{ key: 'date', label: 'Fecha', sort: 'date' },
+		{ key: 'date', label: 'Fecha', sort: 'date', main: true },
 		{ key: 'from', label: 'De', sort: 'from' },
 		{ key: 'to', label: 'A', sort: 'to' },
 		{ key: 'amount', label: 'Monto', sort: 'amount', end: true },
@@ -95,6 +96,13 @@
 	{#if row.isCount}<Badge tone="info">Cuadre</Badge>{:else}{receiverOf(row)}{/if}
 {/snippet}
 
+{#snippet depositsLine()}
+	<p class="deposits">
+		<span>Depósitos por devolver (de todos los clientes)</span>
+		<b class="nowrap">{formatPesos(data.depositsToReturn)}</b>
+	</p>
+{/snippet}
+
 <Screen>
 	{#snippet header()}
 		<ScreenHeader title="Efectivo">
@@ -108,100 +116,94 @@
 		<Notice tone="success">{savedNotice}</Notice>
 	{/if}
 
-	<ListSearchForm
-		fieldNames={0 < data.people.length ? ['persona'] : []}
-		clearHref="{resolve('/(app)/efectivo')}?limpiar"
-		kept={getSortParameters(filters)}
-		dates={{ from: filters.from, to: filters.to, isRequired: true }}
-	>
-		{#snippet fields()}
-			{#if 0 < data.people.length}
-				<Field label="Persona" id="search-persona">
-					<Select id="search-persona" name="persona" value={String(filters.person ?? '')}>
-						<option value="">Todas</option>
-						{#each data.people as person (person.employeeId)}
-							<option value={String(person.employeeId)}>{person.name}</option>
-						{/each}
-					</Select>
-				</Field>
-			{/if}
-		{/snippet}
-	</ListSearchForm>
-	<ListCount>{countLabel}</ListCount>
-
-	{#if 0 === data.handovers.length}
-		<div class="none">
-			<p class="meta">Ningún registro coincide con estos filtros.</p>
-		</div>
+	{#if !data.hasRecords}
+		<ListingEmpty><p>Aún no hay registros.</p></ListingEmpty>
+		{@render depositsLine()}
 	{:else}
-		{#each data.handovers as row (row.id)}
-			<ListingCard>
-				{row.giver} → {#if row.isCount}Cuadre{:else}{receiverOf(row)}{/if}
-				{#snippet secondary()}
-					<div>{formatCivilDate(row.handoverDate)}</div>
-				{/snippet}
-				{#snippet amount()}{totalOf(row)}{/snippet}
-				{#snippet details()}<HandoverDetails {row} />{/snippet}
-			</ListingCard>
-		{/each}
-		<div class="phone-totals">
-			<Card>
-				{#snippet head()}
-					<b>Total del periodo</b>
-					<b class="total">{formatPesos(data.totals.total)}</b>
-				{/snippet}
-				<p class="meta">
-					Monto {formatPesos(data.totals.amount)} · Depósitos {formatPesos(
-						data.totals.depositsAmount
-					)}
-				</p>
-			</Card>
-		</div>
-		<ListingTable columns={COLUMNS} rows={data.handovers} rowKey={(row) => row.id} active={sort}>
-			{#snippet cell(row, column)}
-				{#if 'date' === column.key}
-					{formatCivilDate(row.handoverDate)}
-				{:else if 'from' === column.key}
-					{row.giver}
-				{:else if 'to' === column.key}
-					{@render receiverCell(row)}
-				{:else if 'amount' === column.key}
-					{formatPesos(row.amount)}
-				{:else if 'deposits' === column.key}
-					{row.isCount ? '—' : formatPesos(row.depositsAmount)}
-				{:else}
-					<b>{totalOf(row)}</b>
+		<ListSearchForm
+			fieldNames={0 < data.people.length ? ['persona'] : []}
+			clearHref="{resolve('/(app)/efectivo')}?limpiar"
+			kept={getSortParameters(filters)}
+			dates={{ from: filters.from, to: filters.to, isRequired: true }}
+		>
+			{#snippet fields()}
+				{#if 0 < data.people.length}
+					<Field label="Persona" id="search-persona">
+						<Select id="search-persona" name="persona" value={String(filters.person ?? '')}>
+							<option value="">Todas</option>
+							{#each data.people as person (person.employeeId)}
+								<option value={String(person.employeeId)}>{person.name}</option>
+							{/each}
+						</Select>
+					</Field>
 				{/if}
 			{/snippet}
-			{#snippet panel(row)}<HandoverDetails {row} />{/snippet}
-			{#snippet footer()}
-				<tr>
-					<th colspan="3">Total del periodo</th>
-					<td class="end">{formatPesos(data.totals.amount)}</td>
-					<td class="end">{formatPesos(data.totals.depositsAmount)}</td>
-					<td class="end">{formatPesos(data.totals.total)}</td>
-					<td></td>
-				</tr>
-			{/snippet}
-		</ListingTable>
+		</ListSearchForm>
+		<ListCount>{countLabel}</ListCount>
 
-		<Pagination current={filters.page} count={data.pageCount} />
+		{#if 0 === data.handovers.length}
+			<ListingEmpty><p>Ningún registro coincide con estos filtros.</p></ListingEmpty>
+			{@render depositsLine()}
+		{:else}
+			{#each data.handovers as row (row.id)}
+				<ListingCard>
+					{#snippet badges()}
+						{row.giver} → {@render receiverCell(row)}
+					{/snippet}
+					{formatCivilDate(row.handoverDate)}
+					{#snippet amount()}{totalOf(row)}{/snippet}
+					{#snippet details()}<HandoverDetails {row} />{/snippet}
+				</ListingCard>
+			{/each}
+			<div class="phone-totals">
+				<Card>
+					{#snippet head()}
+						<b>Total del periodo</b>
+						<b class="total">{formatPesos(data.totals.total)}</b>
+					{/snippet}
+					<p class="meta">
+						Monto {formatPesos(data.totals.amount)} · Depósitos {formatPesos(
+							data.totals.depositsAmount
+						)}
+					</p>
+				</Card>
+			</div>
+			<ListingTable columns={COLUMNS} rows={data.handovers} rowKey={(row) => row.id} active={sort}>
+				{#snippet cell(row, column)}
+					{#if 'date' === column.key}
+						{formatCivilDate(row.handoverDate)}
+					{:else if 'from' === column.key}
+						{row.giver}
+					{:else if 'to' === column.key}
+						{@render receiverCell(row)}
+					{:else if 'amount' === column.key}
+						{formatPesos(row.amount)}
+					{:else if 'deposits' === column.key}
+						{row.isCount ? '—' : formatPesos(row.depositsAmount)}
+					{:else}
+						<b>{totalOf(row)}</b>
+					{/if}
+				{/snippet}
+				{#snippet panel(row)}<HandoverDetails {row} />{/snippet}
+				{#snippet footer()}
+					<tr>
+						<th colspan="3">Total del periodo</th>
+						<td class="end">{formatPesos(data.totals.amount)}</td>
+						<td class="end">{formatPesos(data.totals.depositsAmount)}</td>
+						<td class="end">{formatPesos(data.totals.total)}</td>
+						<td></td>
+					</tr>
+				{/snippet}
+			</ListingTable>
+			{@render depositsLine()}
+			<Pagination current={filters.page} count={data.pageCount} />
+		{/if}
 	{/if}
-
-	<p class="deposits">
-		<span>Depósitos por devolver (de todos los clientes)</span>
-		<b class="nowrap">{formatPesos(data.depositsToReturn)}</b>
-	</p>
 </Screen>
 
 <style>
 	p {
 		margin: 0;
-	}
-
-	.none {
-		padding: var(--space-14) 0 var(--space-12);
-		text-align: center;
 	}
 
 	.total {

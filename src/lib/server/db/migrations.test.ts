@@ -815,6 +815,33 @@ test('an entrega that carried deposits, before one envelope per person, gives it
 	]);
 });
 
+test('an old entrega with no receiver keeps its deposits and a cuadre from before the difference reads none', async () => {
+	const fixture = createFixture();
+	const { db } = fixture;
+	const driver = await fixture.employee({ roles: ['DRIVER'] });
+	const old = `{"deposits":[{"order_id":41,"amount":50000}]}`;
+	fixture.database
+		.prepare(
+			`insert into cash_handovers (employee_id, amount, handover_date, note, attributes, created_by, created_at, updated_by, updated_at)
+			values (?, 20000, '2026-12-05', 'Antigua', ?, 'system', 0, 'system', 0)`
+		)
+		.run(driver.employeeId!, old);
+	fixture.database
+		.prepare(
+			`insert into cash_handovers (employee_id, amount, handover_date, attributes, created_by, created_at, updated_by, updated_at)
+			values (?, 580000, '2026-12-06', '{"kind":"COUNT"}', 'system', 0, 'system', 0)`
+		)
+		.run(driver.employeeId!);
+	const { handovers } = await listHandovers(db, { from: '2026-12-01', to: '2026-12-13' }, MANAGER);
+	expect(handovers.find((row) => !row.isCount)).toMatchObject({
+		receiver: null,
+		amount: 20_000,
+		depositsAmount: 50_000,
+		orderIds: [41]
+	});
+	expect(handovers.find((row) => row.isCount)?.difference).toBeNull();
+});
+
 function seedPesoDiscounts(stored: DatabaseSync) {
 	stored.exec(
 		`insert into contacts (phone, full_name, document_id, created_at, created_by, updated_at, updated_by) values ('573104428890', 'Luz Marina Restrepo', '1036452118', ${AUDIT})`

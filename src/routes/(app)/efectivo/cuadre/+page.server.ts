@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getSafeVolver, readVolver } from '#lib/navigation.ts';
+import { getSafeVolver, readBackHref } from '#lib/navigation.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { getDb } from '#lib/server/platform.ts';
@@ -21,8 +21,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		getPersonWithTab(db, chosen, locals.user),
 		getCashStatement(db, { employee_id: chosen }, locals.user)
 	]);
-	const volver = readVolver(url, '');
-	return { people, person, statement, back: '' === volver ? null : volver };
+	return { people, person, statement, back: readBackHref(url) };
 };
 
 export const actions: Actions = {

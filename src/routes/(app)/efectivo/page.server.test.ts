@@ -63,16 +63,6 @@ async function count(giver: Actor, counted: string): Promise<void> {
 	expect(await recordCount(fixture.db, input, MANAGER)).toMatchObject({ ok: true });
 }
 
-function addOldEntrega(giver: Actor, amount: number, date: string): void {
-	const attributes = JSON.stringify({ deposits: [{ order_id: 41, amount: 50_000 }] });
-	fixture.database
-		.prepare(
-			`insert into cash_handovers (employee_id, amount, handover_date, note, attributes, created_by, created_at, updated_by, updated_at)
-			values (?, ?, ?, 'Antigua', ?, 'system', 0, 'system', 0)`
-		)
-		.run(giver.employeeId!, amount, date, attributes);
-}
-
 type Data = HandoverList & { people: HandoverPerson[] };
 
 async function listFor(user: Actor, search = RANGE): Promise<Data> {
@@ -95,7 +85,6 @@ async function seed(): Promise<void> {
 	await hand(otherDriver, { amount: '30.000', date: '2026-12-03', to: seller });
 	await hand(seller, { amount: '50.000', date: '2026-12-04' });
 	await count(driver, '580.000');
-	addOldEntrega(otherDriver, 20_000, '2026-12-05');
 }
 
 test('a driver sees only the rows where they are De or A', async () => {
@@ -116,10 +105,10 @@ test('a Sales rep sees the rows they gave or received, and no Persona filter app
 test('the manager and admin see every row and filter by Persona', async () => {
 	await seed();
 	for (const user of [MANAGER, ADMIN]) {
-		expect(await idsFor(user)).toHaveLength(5);
+		expect(await idsFor(user)).toHaveLength(4);
 	}
 	const data = await listFor(MANAGER, `${RANGE}&persona=${otherDriver.employeeId}`);
-	expect(data.handovers.map((row) => row.giver)).toEqual(['Diego Arango', 'Diego Arango']);
+	expect(data.handovers.map((row) => row.giver)).toEqual(['Diego Arango']);
 	expect(data.people.map((person) => person.name)).toContain('Carlos Ospina');
 });
 
@@ -127,29 +116,19 @@ test('a warehouse login is refused', async () => {
 	await expect(listFor(WAREHOUSE)).rejects.toMatchObject({ status: 403 });
 });
 
-test('a cuadre shows its counted amount and its difference, or none when it predates the difference', async () => {
+test('a cuadre shows its counted amount and its difference', async () => {
 	await seed();
 	const cuadre = (await listFor(MANAGER)).handovers.find((row) => row.isCount);
 	expect(cuadre).toMatchObject({ giver: 'Carlos Ospina', amount: 580_000, difference: 0 });
-	fixture.database
-		.prepare(
-			`update cash_handovers set attributes = json_remove(attributes, '$.difference')
-			where 'COUNT' is json_extract(attributes, '$.kind')`
-		)
-		.run();
-	const old = (await listFor(MANAGER)).handovers.find((row) => row.isCount);
-	expect(old?.difference).toBeNull();
 });
 
-test('an old entrega carries its deposits and has no receiver, a new one has $0 of deposits', async () => {
+test('an entrega with a receiver has $0 of deposits and none of the old orders', async () => {
 	await seed();
 	const rows = (await listFor(MANAGER)).handovers;
-	expect(rows.find((row) => null === row.receiver && !row.isCount)).toMatchObject({
-		amount: 20_000,
-		depositsAmount: 50_000,
-		orderIds: [41]
+	expect(rows.find((row) => 'Primera' === row.note)).toMatchObject({
+		depositsAmount: 0,
+		orderIds: []
 	});
-	expect(rows.find((row) => 'Primera' === row.note)).toMatchObject({ depositsAmount: 0 });
 });
 
 test('the footer totals leave the cuadres out, and the deposits to return show for everyone', async () => {
@@ -157,9 +136,9 @@ test('the footer totals leave the cuadres out, and the deposits to return show f
 	const data = await listFor(driver);
 	expect(data.totals).toEqual({ amount: 100_000, depositsAmount: 0, total: 100_000 });
 	expect((await listFor(MANAGER)).totals).toEqual({
-		amount: 200_000,
-		depositsAmount: 50_000,
-		total: 250_000
+		amount: 180_000,
+		depositsAmount: 0,
+		total: 180_000
 	});
 	expect(typeof data.depositsToReturn).toBe('number');
 });
@@ -171,13 +150,12 @@ test('every column but ⓘ sorts, and the cuadre sorts last in Depósitos and To
 			(row) => `${row.giver}|${row.amount}`
 		);
 	expect(await order('amount', 'asc')).toEqual([
-		'Diego Arango|20000',
 		'Diego Arango|30000',
 		'Ana Restrepo|50000',
 		'Carlos Ospina|100000',
 		'Carlos Ospina|580000'
 	]);
-	expect(await order('from', 'asc')).toHaveLength(5);
+	expect(await order('from', 'asc')).toHaveLength(4);
 	expect((await order('from', 'asc'))[0]).toMatch(/^Ana/);
 	expect((await order('from', 'desc'))[0]).toMatch(/^Diego/);
 	const receivers = async (direction: string) =>
@@ -192,8 +170,6 @@ test('every column but ⓘ sorts, and the cuadre sorts last in Depósitos and To
 			expect(rows.at(-1)?.isCount).toBe(true);
 		}
 	}
-	const byDeposits = (await listFor(MANAGER, `${RANGE}&orden=deposits&dir=desc`)).handovers;
-	expect(byDeposits[0]?.depositsAmount).toBe(50_000);
 	const newest = (await listFor(MANAGER)).handovers.map((row) => row.handoverDate);
 	expect(newest).toEqual([...newest].sort().reverse());
 });
@@ -214,9 +190,11 @@ function html(data: unknown, search = ''): string {
 
 test('the page reads De, A with «Caja» and the «Cuadre» badge, Monto, Depósitos and Total', async () => {
 	await seed();
-	const body = html(await listFor(MANAGER));
+	const data = await listFor(MANAGER);
+	const noReceiver = { ...data, handovers: [{ ...data.handovers[1], receiver: null }] };
+	expect(html(noReceiver)).toContain('>Caja<');
+	const body = html(data);
 	expect(body).toContain('Depósitos por devolver');
-	expect(body).toContain('Caja');
 	expect(body).toContain('Cuadre');
 	expect(body).toMatch(/Fecha[\s\S]*De[\s\S]*A[\s\S]*Monto[\s\S]*Depósitos[\s\S]*Total/);
 	expect(body).toContain('Persona');
@@ -227,6 +205,22 @@ test('a driver gets no Persona filter on the page', async () => {
 	expect(html(await listFor(driver))).not.toContain('Persona');
 });
 
-test('an empty period says so', async () => {
-	expect(html(await listFor(MANAGER))).toContain('Ningún registro coincide con estos filtros.');
+test('an empty period says so and keeps the form', async () => {
+	await seed();
+	const body = html(await listFor(MANAGER, 'desde=2027-01-01&hasta=2027-01-07'));
+	expect(body).toContain('Ningún registro coincide con estos filtros.');
+	expect(body).toContain('<form');
+});
+
+test('with no rows at all the page says so and hides the form', async () => {
+	const body = html(await listFor(MANAGER));
+	expect(body).toContain('Aún no hay registros.');
+	expect(body).not.toContain('<form');
+});
+
+test('a driver with no rows of their own sees no rows at all, though others have some', async () => {
+	await seed();
+	const data = await listFor(await fixture.employee({ roles: ['DRIVER'] }));
+	expect(data.hasRecords).toBe(false);
+	expect((await listFor(driver)).hasRecords).toBe(true);
 });
