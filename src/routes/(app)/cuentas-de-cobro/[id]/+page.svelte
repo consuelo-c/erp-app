@@ -47,7 +47,9 @@
 			label: 'Descargar PDF',
 			icon: 'file-check',
 			group: 'view',
-			onclick: pdf.ask
+			onclick: pdf.ask,
+			disabled: pdf.downloader.isBusy,
+			reason: pdf.downloader.isBusy ? 'Generando PDF…' : undefined
 		},
 		!!receivable.publicToken && {
 			label: 'Copiar enlace del cliente',
@@ -114,7 +116,11 @@
 		</ScreenHeader>
 	{/snippet}
 
-	{#if pdf.downloader.error}
+	{#if pdf.downloader.isBusy}
+		<div class="lead-notice">
+			<Notice tone="info">Generando PDF… Puede tardar unos segundos.</Notice>
+		</div>
+	{:else if pdf.downloader.error}
 		<div class="lead-notice"><Notice tone="error">{pdf.downloader.error}</Notice></div>
 	{/if}
 

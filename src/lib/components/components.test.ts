@@ -72,6 +72,7 @@ test('Modal is a native dialog labelled by its title', () => {
 	const titleId = body.match(/<h2[^>]*id="([^"]+)"/)?.[1];
 	expect(body).toContain('<dialog');
 	expect(body).toContain(`aria-labelledby="${titleId}"`);
+	expect(body).toMatch(/<dialog[^>]*\sautofocus/);
 });
 
 test('Popup is a native dialog with an eyebrow, a title, a close button, a body and a footer', () => {

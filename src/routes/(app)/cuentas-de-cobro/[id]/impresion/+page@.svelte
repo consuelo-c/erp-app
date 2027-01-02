@@ -41,13 +41,24 @@
 			Volver a la cuenta de cobro
 		</Button>
 		<div class="actions">
-			<Button type="button" variant="outlined" size="sm" inline onclick={pdf.ask}>
+			<Button
+				type="button"
+				variant="outlined"
+				size="sm"
+				inline
+				disabled={pdf.downloader.isBusy}
+				onclick={pdf.ask}
+			>
 				Descargar PDF
 			</Button>
 			<Button type="button" size="sm" inline onclick={print}>Imprimir</Button>
 		</div>
 	</div>
-	{#if pdf.downloader.error}
+	{#if pdf.downloader.isBusy}
+		<div class="pdf-error">
+			<Notice tone="info">Generando PDF… Puede tardar unos segundos.</Notice>
+		</div>
+	{:else if pdf.downloader.error}
 		<div class="pdf-error"><Notice tone="error">{pdf.downloader.error}</Notice></div>
 	{/if}
 

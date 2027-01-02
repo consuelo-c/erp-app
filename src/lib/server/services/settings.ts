@@ -514,16 +514,14 @@ export async function updateBreB(
 	};
 	const statements = Object.entries(changes).flatMap(([key, [before, after]]) =>
 		auditedUpdate(db, {
-			table: 'settings',
-			entityType: 'SETTINGS',
-			actor,
-			idColumn: 'key',
-			id: key,
+			...{ table: 'settings', entityType: 'SETTINGS', actor, idColumn: 'key', id: key },
 			current: { value: before },
 			changes: { value: after }
 		})
 	);
-	await db.batch(statements);
+	if (statements.length > 0) {
+		await db.batch(statements);
+	}
 	return { ok: true };
 }
 
