@@ -1,10 +1,9 @@
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
-import { getDb } from '#lib/server/platform.ts';
-import { listHoldingPeople } from '#lib/server/services/cash-handovers.ts';
 import type { PageServerLoad } from './$types';
 
+// PROTOTYPE: the listing reads in-file mock rows; only the auth guard is real.
 export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals.user, POLICIES.readsCashTab);
-	return { holding: await listHoldingPeople(getDb(), locals.user) };
+	return {};
 };

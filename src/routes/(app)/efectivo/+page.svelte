@@ -1,120 +1,172 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import ListCount from '#lib/components/ListCount.svelte';
+	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import PrototypeSwitcher from '#lib/components/PrototypeSwitcher.svelte';
 	import Screen from '#lib/components/Screen.svelte';
-	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
-	import { formatShortDay } from '#lib/datetime.ts';
-	import { formatBalance, formatPesos } from '#lib/format.ts';
-	import type { PageProps } from './$types';
+	import Select from '#lib/components/Select.svelte';
+	import { allowedAction, ROLE_REFUSED } from '#lib/allows.ts';
+	import Listing from './Listing.prototype.svelte';
+	import { DEPOSITS_TO_RETURN, ME, PEOPLE, ROWS, type Role } from './mock.prototype.ts';
 
-	let { data }: PageProps = $props();
+	const params = $derived(page.url.searchParams);
+	const variant = $derived(params.get('variant') ?? 'A');
+	const role = $derived(
+		(['conductor', 'vendedor', 'gerente'].includes(params.get('rol') ?? '')
+			? params.get('rol')
+			: 'gerente') as Role
+	);
+	const from = $derived(params.get('desde') || undefined);
+	const to = $derived(params.get('hasta') || undefined);
+	const persona = $derived(params.get('persona') ?? '');
+	const sort = $derived({
+		column: 'date',
+		direction: 'asc' === params.get('dir') ? ('asc' as const) : ('desc' as const)
+	});
 
-	const { people, depositsToReturn, allows } = $derived(data.holding);
-	const total = $derived(people.reduce((sum, { balance }) => sum + balance, 0));
+	const rows = $derived.by(() => {
+		const me = ME[role];
+		const visible = ROWS.filter((row) => {
+			if ('gerente' !== role && row.from !== me && row.to !== me) return false;
+			if ('gerente' === role && persona && row.from !== persona && row.to !== persona) return false;
+			if (from && row.date < from) return false;
+			if (to && row.date > to) return false;
+			return true;
+		});
+		return visible.toSorted((a, b) =>
+			'asc' === sort.direction ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)
+		);
+	});
 
-	function lastHandoverText(date: string | null): string {
-		return null === date ? 'Nunca' : formatShortDay(date);
-	}
+	const refusals = $derived({
+		mine: 'gerente' === role ? 'Usted es la caja: no tiene efectivo por entregar' : null,
+		receive: 'conductor' === role ? 'Un conductor no recibe entregas' : null,
+		count: 'gerente' === role ? null : ROLE_REFUSED
+	});
+
+	// The Cuadre refusal is the shared role-refused text, which allowedAction hides; the prototype
+	// shows it disabled instead, so the reason can be seen.
+	const menu: (MenuAction | false)[] = $derived([
+		allowedAction(
+			{ label: 'Mi efectivo', icon: 'wallet', group: 'money', href: resolve('/(app)/efectivo') + '/mi-efectivo' },
+			refusals.mine
+		),
+		allowedAction(
+			{ label: 'Recibir efectivo', icon: 'check', group: 'money', href: resolve('/(app)/efectivo') + '/recibir' },
+			refusals.receive
+		),
+		null === refusals.count
+			? { label: 'Cuadre', icon: 'clipboard-list', group: 'money', href: resolve('/(app)/efectivo') + '/cuadre' }
+			: {
+					label: 'Cuadre',
+					icon: 'clipboard-list',
+					group: 'money',
+					disabled: true,
+					reason: refusals.count
+				}
+	]);
+	const enabled = $derived(menu.filter((action): action is MenuAction => !!action && !action.disabled));
+
+	const countLabel = $derived(`${rows.length} ${1 === rows.length ? 'registro' : 'registros'}`);
 </script>
 
 <svelte:head>
-	<title>Efectivo por entregar · Banquetes Consuelo C</title>
+	<title>Efectivo · Banquetes Consuelo C</title>
 </svelte:head>
 
 <Screen>
 	{#snippet header()}
-		<ScreenHeader title="Efectivo por entregar">
+		<ScreenHeader title="Efectivo">
 			{#snippet actions()}
-				{#if null === allows.record}
-					<ListAction label="Registrar entrega" href={resolve('/(app)/efectivo/entrega')} />
-				{/if}
+				<ActionMenu actions={menu} />
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}
 
-	{#if 0 === people.length}
-		<p class="meta none">Nadie tiene efectivo por entregar.</p>
+	{#if 'C' === variant}
+		<div class="primary-actions">
+			{#each menu as action, index (index)}
+				{#if action}
+					<div class="primary-actions__item">
+						{#if action.disabled}
+							<Button variant="outlined" size="xl" disabled>{action.label}</Button>
+							<span class="meta">{action.reason}</span>
+						{:else}
+							<Button variant={0 === enabled.indexOf(action) ? 'primary' : 'outlined'} size="xl" href={action.href}>
+								{action.label}
+							</Button>
+						{/if}
+					</div>
+				{/if}
+			{/each}
+		</div>
 	{/if}
 
-	{#if 0 < people.length}
-		<ul class="phone-rows">
-			{#each people as person (person.employeeId)}
-				<li>
-					<a
-						class="phone-row"
-						href={resolve('/(app)/efectivo/[persona]', { persona: String(person.employeeId) })}
-					>
-						<span class="phone-row__main">
-							<b>{person.name}</b>
-							<span class="meta">
-								Última entrega: {lastHandoverText(person.lastHandoverDate)}
-							</span>
-						</span>
-						<span class="phone-row__amount">Tiene <b>{formatBalance(person.balance)}</b></span>
-					</a>
-					{#if null === allows.count}
-						<a
-							class="row__count"
-							href={resolve('/(app)/efectivo/[persona]/cuadre', {
-								persona: String(person.employeeId)
-							})}
-						>
-							Cuadrar
-						</a>
-					{/if}
-				</li>
-			{/each}
-		</ul>
-		{#if 1 < people.length}
-			<p class="total">
-				<span>Total por entregar</span>
-				<b class="nowrap">{formatPesos(total)}</b>
-			</p>
-		{/if}
+	<ListSearchForm
+		fieldNames={'gerente' === role ? ['persona'] : []}
+		clearHref="{resolve('/(app)/efectivo')}?limpiar"
+		dates={{ from, to }}
+		kept={{ rol: params.get('rol') ?? undefined, variant: params.get('variant') ?? undefined }}
+	>
+		{#snippet fields()}
+			{#if 'gerente' === role}
+				<Field label="Persona" id="search-persona">
+					<Select id="search-persona" name="persona" value={persona}>
+						<option value="">Todas</option>
+						{#each PEOPLE as person (person)}
+							<option value={person}>{person}</option>
+						{/each}
+					</Select>
+				</Field>
+			{/if}
+		{/snippet}
+	</ListSearchForm>
+	<ListCount>{countLabel} · Rol de prueba: {role}</ListCount>
+
+	{#if 0 === rows.length}
+		<p class="meta none">Ningún registro coincide con estos filtros.</p>
+	{:else}
+		<Listing {rows} {variant} {sort} depositsToReturn={DEPOSITS_TO_RETURN} />
+		<Pagination current={1} count={1} />
 	{/if}
-	<p class="deposits">
-		<span>Depósitos por devolver (de todos los clientes)</span>
-		<b class="nowrap">{formatPesos(depositsToReturn)}</b>
-	</p>
 </Screen>
 
-<style>
-	p {
-		margin: 0;
-	}
+<PrototypeSwitcher
+	current={variant}
+	variants={[
+		{ key: 'A', name: 'Tabla decidida, totales al pie' },
+		{ key: 'B', name: 'Totales arriba, cuadres aparte' },
+		{ key: 'C', name: 'Acciones grandes, cuadres en banda' }
+	]}
+/>
 
+<style>
 	.none {
-		padding: var(--space-14) 0 var(--space-12);
+		padding: var(--space-12) 0;
 		text-align: center;
 	}
 
-	.row__count {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		padding: 0 var(--space-3);
-		font-weight: var(--weight-semibold);
-		color: var(--text-body);
+	.primary-actions {
+		display: grid;
+		gap: var(--space-4);
+		margin-bottom: var(--space-8);
 	}
 
-	.total,
-	.deposits {
+	.primary-actions__item {
 		display: flex;
-		gap: var(--space-5);
-		justify-content: space-between;
-		padding: var(--space-4) 0;
-		font-variant-numeric: tabular-nums;
+		flex-direction: column;
+		gap: var(--space-2);
 	}
 
-	.total {
-		border-bottom: var(--border-w-strong) solid var(--border-strong);
-	}
-
-	.deposits {
-		color: var(--text-secondary);
-	}
-
-	.nowrap {
-		white-space: nowrap;
+	@container (width >= 1024px) {
+		.primary-actions {
+			grid-template-columns: repeat(3, 1fr);
+		}
 	}
 </style>
