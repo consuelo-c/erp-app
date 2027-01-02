@@ -1,0 +1,580 @@
+{
+	"title": "Banquetes Consuelo C — ERP data model (after migration 0012)",
+	"subtitle": "Source: src/lib/server/db/schema.ts, cross-checked with migrations/0000–0012 (17 tables). SQLite / Cloudflare D1.",
+	"width": 2040,
+	"height": 1640,
+	"groups": [
+		{
+			"label": "Staff, login & hours",
+			"x": 20,
+			"y": 60,
+			"w": 400,
+			"h": 960
+		},
+		{
+			"label": "Contacts & receivables",
+			"x": 440,
+			"y": 60,
+			"w": 390,
+			"h": 520
+		},
+		{
+			"label": "Orders, quotes & incidents",
+			"x": 850,
+			"y": 60,
+			"w": 390,
+			"h": 1040
+		},
+		{
+			"label": "Inventory & stock",
+			"x": 1260,
+			"y": 60,
+			"w": 380,
+			"h": 560
+		},
+		{
+			"label": "Settings, audit events & notes",
+			"x": 1660,
+			"y": 60,
+			"w": 350,
+			"h": 920
+		},
+		{
+			"label": "Payroll & cash",
+			"x": 20,
+			"y": 1110,
+			"w": 1220,
+			"h": 490,
+			"labelOffset": 60
+		}
+	],
+	"tables": [
+		{
+			"name": "settings",
+			"x": 1700,
+			"y": 90,
+			"columns": [
+				["key", "text", "pk"],
+				["value", "text", "nn"]
+			]
+		},
+		{
+			"name": "events",
+			"x": 1700,
+			"y": 220,
+			"audit": false,
+			"columns": [
+				["id", "integer", "pk"],
+				["entity_type", "text", "nn"],
+				["entity_id", "integer"],
+				["entity_key", "text"],
+				["action", "text", "nn"],
+				["actor_username", "text", "nn"],
+				["actor_kind", "text", "nn"],
+				["before", "text"],
+				["after", "text"],
+				["reason", "text"],
+				["ip", "text"],
+				["user_agent", "text"],
+				["created_at", "integer", "nn"]
+			]
+		},
+		{
+			"name": "contacts",
+			"x": 500,
+			"y": 90,
+			"columns": [
+				["id", "integer", "pk"],
+				["phone", "text"],
+				["whatsapp", "text"],
+				["full_name", "text", "nn"],
+				["document_id", "text", "uq", "nn"],
+				["labels", "text", "nn"],
+				["attributes", "text", "nn"]
+			]
+		},
+		{
+			"name": "employees",
+			"x": 100,
+			"y": 590,
+			"columns": [
+				["id", "integer", "pk"],
+				["contact_id", "integer", "fk", "uq", "nn"],
+				["attributes", "text", "nn"]
+			]
+		},
+		{
+			"name": "users",
+			"x": 100,
+			"y": 290,
+			"columns": [
+				["id", "integer", "pk"],
+				["username", "text", "uq", "nn"],
+				["roles", "text", "nn"],
+				["employee_id", "integer", "fk", "uq"],
+				["password_hash", "text", "nn"],
+				["password_salt", "text", "nn"],
+				["password_iterations", "integer", "nn"],
+				["active", "integer", "nn"]
+			]
+		},
+		{
+			"name": "sessions",
+			"x": 100,
+			"y": 90,
+			"columns": [
+				["id", "text", "pk"],
+				["user_id", "integer", "fk", "nn"],
+				["expires_at", "integer", "nn"]
+			]
+		},
+		{
+			"name": "timesheets",
+			"x": 100,
+			"y": 800,
+			"columns": [
+				["id", "integer", "pk"],
+				["employee_id", "integer", "fk", "nn"],
+				["work_date", "text", "nn"],
+				["morning_in", "text"],
+				["morning_out", "text"],
+				["afternoon_in", "text"],
+				["afternoon_out", "text"]
+			]
+		},
+		{
+			"name": "payroll_runs",
+			"x": 100,
+			"y": 1170,
+			"columns": [
+				["id", "integer", "pk"],
+				["employee_id", "integer", "fk", "nn"],
+				["status", "text", "nn"],
+				["week_number", "integer", "nn"],
+				["period_start", "text", "nn"],
+				["period_end", "text", "nn"],
+				["payment_date", "text", "nn"],
+				["employee_snapshot", "text", "nn"],
+				["prepared_by", "text", "nn"],
+				["earnings", "text", "nn"],
+				["deductions", "text", "nn"],
+				["settings_snapshot", "text", "nn"],
+				["total_earnings", "integer", "nn"],
+				["total_deductions", "integer", "nn"],
+				["net_pay", "integer", "nn"]
+			]
+		},
+		{
+			"name": "products",
+			"x": 1300,
+			"y": 330,
+			"columns": [
+				["id", "integer", "pk"],
+				["name", "text", "nn"],
+				["category", "text", "nn"],
+				["variant_group", "text"],
+				["variant_name", "text"],
+				["rental_price", "integer", "nn"],
+				["total_quantity", "integer", "nn"],
+				["active", "integer", "nn"],
+				["attributes", "text", "nn"]
+			]
+		},
+		{
+			"name": "product_counts",
+			"x": 1300,
+			"y": 90,
+			"columns": [
+				["id", "integer", "pk"],
+				["product_id", "integer", "fk", "nn"],
+				["status", "text", "nn"],
+				["reviewed_by", "text"],
+				["reviewed_at", "integer"],
+				["details", "text", "nn"]
+			]
+		},
+		{
+			"name": "orders",
+			"x": 900,
+			"y": 90,
+			"columns": [
+				["id", "integer", "pk"],
+				["public_token", "text", "uq", "nn"],
+				["client_id", "integer", "fk", "nn"],
+				["status", "text", "nn"],
+				["has_incident", "integer", "nn"],
+				["event_date", "text", "nn"],
+				["delivery_date", "text", "nn"],
+				["pickup_date", "text", "nn"],
+				["rental_days", "integer", "nn"],
+				["client_attributes", "text", "nn"],
+				["delivery_attributes", "text", "nn"],
+				["pickup_attributes", "text", "nn"],
+				["order_items", "text", "nn"],
+				["items_total", "integer", "nn"],
+				["transport_cost", "integer", "nn"],
+				["order_total", "integer", "nn"],
+				["deposit_amount", "integer", "nn"],
+				["attributes", "text", "nn"],
+				["receivable_id", "integer", "fk"]
+			]
+		},
+		{
+			"name": "receivables",
+			"x": 500,
+			"y": 380,
+			"columns": [
+				["id", "integer", "pk"],
+				["client_id", "integer", "fk", "nn"],
+				["issue_date", "text", "nn"],
+				["public_token", "text", "uq"],
+				["attributes", "text", "nn"]
+			]
+		},
+		{
+			"name": "quotes",
+			"x": 900,
+			"y": 540,
+			"columns": [
+				["id", "integer", "pk"],
+				["public_token", "text", "uq", "nn"],
+				["client_id", "integer", "fk", "nn"],
+				["order_id", "integer", "fk", "uq"],
+				["event_date", "text"],
+				["rental_days", "integer", "nn"],
+				["client_attributes", "text", "nn"],
+				["quote_items", "text", "nn"],
+				["items_total", "integer", "nn"],
+				["transport_cost", "integer"],
+				["quote_total", "integer", "nn"],
+				["attributes", "text", "nn"]
+			]
+		},
+		{
+			"name": "incidents",
+			"x": 900,
+			"y": 860,
+			"columns": [
+				["id", "integer", "pk"],
+				["order_id", "integer", "fk", "nn"],
+				["incident_items", "text", "nn"],
+				["incident_description", "text", "nn"],
+				["responsible_party", "text", "nn"],
+				["status", "text", "nn"],
+				["reversal_reason", "text"],
+				["reversed_by", "text"],
+				["reversed_at", "integer"]
+			]
+		},
+		{
+			"name": "cash_movements",
+			"x": 900,
+			"y": 1170,
+			"columns": [
+				["id", "integer", "pk"],
+				["concept", "text", "nn"],
+				["payment_method", "text", "nn"],
+				["amount", "integer", "nn"],
+				["movement_date", "text", "nn"],
+				["entity_type", "text"],
+				["entity_id", "integer"],
+				["payee", "text"],
+				["attributes", "text", "nn"],
+				["receipt_number", "integer", "nn"],
+				["reverses_id", "integer", "fk", "uq"]
+			]
+		},
+		{
+			"name": "cash_handovers",
+			"x": 500,
+			"y": 1170,
+			"columns": [
+				["id", "integer", "pk"],
+				["employee_id", "integer", "fk", "nn"],
+				["amount", "integer", "nn"],
+				["handover_date", "text", "nn"],
+				["note", "text"],
+				["attributes", "text", "nn"]
+			]
+		},
+		{
+			"name": "notes",
+			"x": 1700,
+			"y": 650,
+			"columns": [
+				["id", "integer", "pk"],
+				["entity_type", "text", "nn"],
+				["entity_id", "integer", "nn"],
+				["body", "text", "nn"],
+				["attributes", "text", "nn"]
+			]
+		}
+	],
+	"stubs": [
+		{
+			"x": 1700,
+			"y": 540,
+			"h": 50,
+			"title": "Any table (audited row)",
+			"lines": ["entity_type + entity_id, or entity_key"]
+		},
+		{
+			"x": 1700,
+			"y": 850,
+			"h": 112,
+			"title": "Target of a nota (entity_type)",
+			"lines": [
+				"CONTACT → contacts",
+				"ORDER → orders · QUOTE → quotes",
+				"EMPLOYEE → employees · PRODUCT → products",
+				"PAYROLL_RUN → payroll_runs",
+				"CASH_MOVEMENT → cash_movements"
+			]
+		}
+	],
+	"relations": [
+		{
+			"path": [
+				["sessions.left", "sessions.user_id"],
+				[80, "sessions.user_id"],
+				[80, "users.id"],
+				["users.left", "users.id"]
+			],
+			"ends": ["many0", "one"],
+			"label": "user_id",
+			"labelSegment": 1
+		},
+		{
+			"path": [
+				["users.left", "users.employee_id"],
+				[65, "users.employee_id"],
+				[65, 622],
+				["employees.left", 622]
+			],
+			"ends": ["one0", "one0"],
+			"label": "employee_id",
+			"labelSegment": 1
+		},
+		{
+			"path": [
+				["timesheets.left", "timesheets.employee_id"],
+				[50, "timesheets.employee_id"],
+				[50, 637],
+				["employees.left", 637]
+			],
+			"ends": ["many0", "one"],
+			"label": "employee_id",
+			"labelSegment": 1
+		},
+		{
+			"path": [
+				["payroll_runs.left", "payroll_runs.employee_id"],
+				[35, "payroll_runs.employee_id"],
+				[35, 652],
+				["employees.left", 652]
+			],
+			"ends": ["many0", "one"]
+		},
+		{
+			"path": [
+				["employees.right", "employees.contact_id"],
+				[470, "employees.contact_id"],
+				[470, 200],
+				["contacts.left", 200]
+			],
+			"ends": ["one0", "one"],
+			"label": "contact_id",
+			"labelSegment": 1
+		},
+		{
+			"path": [
+				["cash_handovers.left", "cash_handovers.employee_id"],
+				[445, "cash_handovers.employee_id"],
+				[445, "employees.id"],
+				["employees.right", "employees.id"]
+			],
+			"ends": ["many0", "one"],
+			"label": "employee_id",
+			"labelSegment": 1
+		},
+		{
+			"path": [
+				[560, "receivables.top"],
+				[560, "contacts.bottom"]
+			],
+			"ends": ["many0", "one"],
+			"label": "client_id"
+		},
+		{
+			"path": [
+				["orders.left", 165],
+				[850, 165],
+				[850, 150],
+				["contacts.right", 150]
+			],
+			"ends": ["many0", "one"],
+			"label": "client_id",
+			"labelSegment": 2
+		},
+		{
+			"path": [
+				["quotes.left", "quotes.client_id"],
+				[830, "quotes.client_id"],
+				[830, 190],
+				["contacts.right", 190]
+			],
+			"ends": ["many0", "one"],
+			"label": "client_id",
+			"labelSegment": 1
+		},
+		{
+			"path": [
+				["orders.left", "orders.receivable_id"],
+				[844, "orders.receivable_id"],
+				[844, 440],
+				["receivables.right", 440]
+			],
+			"ends": ["many0", "one0"]
+		},
+		{
+			"path": [
+				[1000, "quotes.top"],
+				[1000, "orders.bottom"]
+			],
+			"ends": ["one0", "one0"],
+			"label": "order_id"
+		},
+		{
+			"path": [
+				["incidents.right", "incidents.order_id"],
+				[1215, "incidents.order_id"],
+				[1215, 420],
+				["orders.right", 420]
+			],
+			"ends": ["many0", "one"],
+			"label": "order_id",
+			"labelSegment": 1
+		},
+		{
+			"path": [
+				[1550, "product_counts.bottom"],
+				[1550, "products.top"]
+			],
+			"ends": ["many0", "one"],
+			"label": "product_id"
+		},
+		{
+			"path": [
+				["orders.right", "orders.order_items"],
+				[1230, "orders.order_items"],
+				[1230, 312],
+				[1360, 312],
+				[1360, 330]
+			],
+			"ends": ["many0", null],
+			"label": "order_items[].product_id (logical)",
+			"logical": true,
+			"labelAt": [1300, 300]
+		},
+		{
+			"path": [
+				["quotes.right", "quotes.quote_items"],
+				[1500, "quotes.quote_items"],
+				[1500, "products.bottom"]
+			],
+			"ends": ["many0", null],
+			"label": "quote_items[].product_id (logical)",
+			"logical": true,
+			"labelAt": [1345, 684]
+		},
+		{
+			"path": [
+				["incidents.right", "incidents.incident_items"],
+				[1400, "incidents.incident_items"],
+				[1400, "products.bottom"]
+			],
+			"ends": ["many0", null],
+			"label": "incident_items[].product_id (logical)",
+			"logical": true,
+			"labelAt": [1295, 923]
+		},
+		{
+			"path": [
+				["cash_movements.left", "cash_movements.entity_id"],
+				[872, "cash_movements.entity_id"],
+				[872, 400],
+				["orders.left", 400]
+			],
+			"ends": ["many0", null],
+			"label": "entity_type=ORDER + entity_id (logical)",
+			"logical": true,
+			"labelAt": [864, 860, "end"]
+		},
+		{
+			"path": [
+				["cash_movements.left", "cash_movements.attributes"],
+				[858, "cash_movements.attributes"],
+				[858, 500],
+				["receivables.right", 500]
+			],
+			"ends": ["many0", null],
+			"label": "attributes.receivable_id (logical)",
+			"logical": true,
+			"labelAt": [850, 1000, "end"]
+		},
+		{
+			"path": [
+				[1000, "cash_movements.bottom"],
+				[1000, 1560],
+				[300, 1560],
+				[300, "payroll_runs.bottom"]
+			],
+			"ends": ["many0", null],
+			"label": "entity_type=PAYROLL_RUN + entity_id (logical)",
+			"labelSegment": 1,
+			"logical": true
+		},
+		{
+			"path": [
+				["cash_movements.right", "cash_movements.reverses_id"],
+				[1220, "cash_movements.reverses_id"],
+				[1220, "cash_movements.id"],
+				["cash_movements.right", "cash_movements.id"]
+			],
+			"ends": ["one0", "one0"],
+			"label": "reverses_id",
+			"labelSegment": 1
+		},
+		{
+			"path": [
+				[1845, "events.bottom"],
+				[1845, 540]
+			],
+			"ends": ["many0", null],
+			"label": "entity_type / entity_id (logical)",
+			"logical": true
+		},
+		{
+			"path": [
+				[1845, "notes.bottom"],
+				[1845, 850]
+			],
+			"ends": ["many0", null],
+			"label": "entity_type / entity_id (logical)",
+			"logical": true
+		}
+	],
+	"legend": {
+		"x": 1300,
+		"y": 1130,
+		"w": 700,
+		"h": 290,
+		"notes": [
+			"Audit row: every table except events has created_at (integer),",
+			"created_by (text), updated_at (integer), updated_by (text), NOT NULL.",
+			"Money: whole pesos. Dates: text. Instants: integer. JSON: text.",
+			"events is append-only (triggers block UPDATE/DELETE).",
+			"inventory_counts was dropped in 0011 (now product_counts)."
+		]
+	}
+}
