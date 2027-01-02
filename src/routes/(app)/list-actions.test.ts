@@ -64,7 +64,7 @@ test('Efectivo: «Registrar entrega» in the header', () => {
 	};
 	expectHeaderAction(
 		html(EfectivoPage as never, data),
-		'\\/efectivo\\/entrega',
+		'\\/efectivo\\/recibir',
 		'Registrar entrega'
 	);
 });

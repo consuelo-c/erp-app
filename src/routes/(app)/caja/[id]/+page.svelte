@@ -162,13 +162,7 @@
 			<Notice tone="success">
 				Movimiento registrado con éxito
 				{#if data.envelope}
-					<a
-						href={resolve('/(app)/efectivo/[persona]', {
-							persona: String(data.envelope.employeeId)
-						})}
-					>
-						{data.envelope.name} tiene {formatPesos(data.envelope.amount)} por entregar
-					</a>
+					{data.envelope.name} tiene {formatPesos(data.envelope.amount)} por entregar
 				{/if}
 			</Notice>
 		</div>

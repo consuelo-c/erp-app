@@ -307,11 +307,8 @@ test('a Salida «pagado por» a driver says what they now hold, linked to their 
 	state.page.url = event.url;
 	const data = await load(event as never);
 	const html = withoutComments(render(Page, { props: { data, form: null } as never }).body);
-	expect(html).toMatch(
-		new RegExp(
-			`<a[^>]*href="/efectivo/${driver.employeeId}"[^>]*>[\\s\\S]*tiene[\\s\\S]*por entregar`
-		)
-	);
+	expect(html).toMatch(/tiene[\s\S]*por entregar/);
+	expect(html).not.toContain(`href="/efectivo/${driver.employeeId}"`);
 	expect(await screenOf(null, MANAGER, '1')).not.toContain('por entregar');
 });
 

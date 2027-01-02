@@ -193,7 +193,9 @@ test('the saved-payment toast adds «Tienes $X por entregar» for the Driver who
 	const manager = await fixture.employee({ roles: ['MANAGER'] });
 	const cash = await savedAs(id, driver, { concept: 'INSTALLMENT', amount: '100.000' });
 	const body = await detailAt(id, `?pago=${cash}`, driver);
-	expect(body).toMatch(/<a href="\/efectivo\/\d+">\s*Tienes \$100\.000 por entregar\s*<\/a>/);
+	expect(body).toMatch(
+		/<a href="\/efectivo\/mi-efectivo">\s*Tienes \$100\.000 por entregar\s*<\/a>/
+	);
 	const transfer = await savedAs(id, driver, {
 		concept: 'INSTALLMENT',
 		amount: '30.000',

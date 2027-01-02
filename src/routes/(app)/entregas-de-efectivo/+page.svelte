@@ -30,7 +30,7 @@
 	const totalLabel = $derived(`${data.count} ${1 === data.count ? 'entrega' : 'entregas'}`);
 
 	function personHref(employeeId: number): string {
-		return `${resolve('/(app)/efectivo/[persona]', { persona: String(employeeId) })}${volverSearch(page.url)}`;
+		return `${resolve('/(app)/efectivo/recibir')}?${new URLSearchParams({ de: String(employeeId), volver: `${page.url.pathname}${page.url.search}` })}`;
 	}
 
 	function receiverName(handover: HandoverListRow): string {

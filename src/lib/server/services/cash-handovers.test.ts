@@ -996,3 +996,35 @@ test('a movement edit gets the holder’s latest cuadre and when the movement wa
 	expect(check.latestCuadre).toMatchObject({ name: 'Carlos Ospina', date: '2026-11-20' });
 	expect(check.recordedSequence).toBeLessThan(check.latestCuadre!.sequence);
 });
+
+test("a cuadre saves its difference in the marker's attributes, $0 too", async () => {
+	await collect(driver, await onTheRoad());
+	await count(driver, '650.000');
+	await count(driver, '650.000');
+	await count(driver, '700.000');
+	const markers = database
+		.prepare("select attributes from cash_handovers where attributes like '%COUNT%' order by id")
+		.all() as { attributes: string }[];
+	expect(markers.map(({ attributes }) => JSON.parse(attributes))).toEqual([
+		{ kind: 'COUNT', counted: 650000, difference: -30000 },
+		{ kind: 'COUNT', counted: 650000, difference: 0 },
+		{ kind: 'COUNT', counted: 700000, difference: 50000 }
+	]);
+});
+
+test("the entrega form brings the chosen giver's statement, Sales reps included", async () => {
+	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
+	await collect(driver, await onTheRoad());
+	const asSeller = await getHandoverForm(db, { employee_id: driver.employeeId }, seller);
+	expect(asSeller.statement).toMatchObject({
+		employeeId: driver.employeeId,
+		closing: 680000,
+		isOwn: false
+	});
+	const asManager = await getHandoverForm(db, { employee_id: driver.employeeId }, MANAGER);
+	expect(asManager.statement?.closing).toBe(680000);
+});
+
+test('the entrega form has no statement when nobody holds cash', async () => {
+	expect((await getHandoverForm(db, {}, MANAGER)).statement).toBeNull();
+});

@@ -5,12 +5,26 @@
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import { formatShortDay } from '#lib/datetime.ts';
 	import { formatBalance, formatPesos } from '#lib/format.ts';
+	import { page } from '$app/state';
+	import Notice from '#lib/components/Notice.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const { people, depositsToReturn, allows } = $derived(data.holding);
 	const total = $derived(people.reduce((sum, { balance }) => sum + balance, 0));
+
+	function personHref(employeeId: number): string {
+		return null === allows.count
+			? `${resolve('/(app)/efectivo/recibir')}?de=${employeeId}`
+			: resolve('/(app)/efectivo/mi-efectivo');
+	}
+
+	const savedNotice = $derived(
+		{ entrega: 'Entrega guardada con éxito', cuadre: 'Cuadre guardado con éxito' }[
+			page.url.searchParams.get('guardado') ?? ''
+		]
+	);
 
 	function lastHandoverText(date: string | null): string {
 		return null === date ? 'Nunca' : formatShortDay(date);
@@ -26,11 +40,15 @@
 		<ScreenHeader title="Efectivo por entregar">
 			{#snippet actions()}
 				{#if null === allows.record}
-					<ListAction label="Registrar entrega" href={resolve('/(app)/efectivo/entrega')} />
+					<ListAction label="Registrar entrega" href={resolve('/(app)/efectivo/recibir')} />
 				{/if}
 			{/snippet}
 		</ScreenHeader>
 	{/snippet}
+
+	{#if undefined !== savedNotice}
+		<Notice tone="success">{savedNotice}</Notice>
+	{/if}
 
 	{#if 0 === people.length}
 		<p class="meta none">Nadie tiene efectivo por entregar.</p>
@@ -40,10 +58,8 @@
 		<ul class="phone-rows">
 			{#each people as person (person.employeeId)}
 				<li>
-					<a
-						class="phone-row"
-						href={resolve('/(app)/efectivo/[persona]', { persona: String(person.employeeId) })}
-					>
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() -->
+					<a class="phone-row" href={personHref(person.employeeId)}>
 						<span class="phone-row__main">
 							<b>{person.name}</b>
 							<span class="meta">
@@ -55,9 +71,7 @@
 					{#if null === allows.count}
 						<a
 							class="row__count"
-							href={resolve('/(app)/efectivo/[persona]/cuadre', {
-								persona: String(person.employeeId)
-							})}
+							href="{resolve('/(app)/efectivo/cuadre')}?persona={person.employeeId}"
 						>
 							Cuadrar
 						</a>

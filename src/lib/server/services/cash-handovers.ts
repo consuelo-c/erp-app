@@ -45,7 +45,8 @@ const handoverAttributesSchema = z.object({
 		.array(z.object({ order_id: z.number().int().positive(), amount: z.number().int() }))
 		.default([]),
 	kind: z.literal('COUNT').optional(),
-	counted: z.number().int().optional()
+	counted: z.number().int().optional(),
+	difference: z.number().int().optional()
 });
 
 const newHandoverAttributesSchema = handoverAttributesSchema.omit({ deposits: true }).strict();
@@ -373,6 +374,14 @@ export async function getCashStatement(
 	if (!canReadTab(actor, employeeId) || !(await employeeHasTab(db, employeeId))) {
 		return null;
 	}
+	return buildStatement(db, employeeId, actor);
+}
+
+async function buildStatement(
+	db: D1Database,
+	employeeId: number,
+	actor: Actor
+): Promise<CashStatement> {
 	return {
 		...(await readStatement(db, employeeId)),
 		allows: {
@@ -705,6 +714,7 @@ export type HandoverFormRead = {
 	giver: PersonWithTab | null;
 	back: number | null;
 	latestCuadres: Record<number, LatestCuadre>;
+	statement: CashStatement | null;
 };
 
 const handoverFormInputSchema = z.object({
@@ -725,11 +735,13 @@ export async function getHandoverForm(
 		readReceiverChoices(db, actor)
 	]);
 	const chosen = givers.find(({ row }) => row.id === asked.employee_id) ?? givers.at(0);
+	const statement = undefined === chosen ? null : await buildStatement(db, chosen.row.id, actor);
 	return {
 		givers: givers.map(toPersonWithTab),
 		...choices,
 		giver: undefined === chosen ? null : toPersonWithTab(chosen),
 		back: readBack(asked, chosen?.row.id),
+		statement,
 		latestCuadres: await readLatestCuadres(db, [chosen?.row.id, ...receiverIds(choices, actor)])
 	};
 }
@@ -954,7 +966,9 @@ export async function recordCount(
 		amount: 0,
 		handover_date: getTodaysDate(),
 		note,
-		attributes: JSON.stringify(newHandoverAttributesSchema.parse({ kind: 'COUNT', counted }))
+		attributes: JSON.stringify(
+			newHandoverAttributesSchema.parse({ kind: 'COUNT', counted, difference })
+		)
 	});
 	const results = await db.batch([...movement, ...marker]);
 	return { ok: true, id: results[movement.length].meta.last_row_id };

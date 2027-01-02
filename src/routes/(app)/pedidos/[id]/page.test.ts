@@ -227,7 +227,9 @@ test('the saved-payment notice names amount, method, receipt and Saldo, plus «T
 	expect(body).toMatch(
 		/Pago registrado: \$100\.000 en efectivo · Recibo de caja # \d+\. Saldo \$[\d.]+\./
 	);
-	expect(body).toMatch(/<a href="\/efectivo\/\d+">\s*Tienes \$100\.000 por entregar\s*<\/a>/);
+	expect(body).toMatch(
+		/<a href="\/efectivo\/mi-efectivo">\s*Tienes \$100\.000 por entregar\s*<\/a>/
+	);
 	const transfer = await savedAs(id, sales, {
 		concept: 'INSTALLMENT',
 		amount: '30.000',
