@@ -1,3 +1,4 @@
+import { DIRECTION_PARAM, SORT_PARAM } from '#lib/list-sort.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
@@ -12,6 +13,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const input = {
 		search: url.searchParams.get('texto') ?? undefined,
 		label: url.searchParams.get('etiqueta') ?? undefined,
+		sort: url.searchParams.get(SORT_PARAM),
+		direction: url.searchParams.get(DIRECTION_PARAM),
 		page: url.searchParams.get('pagina') ?? undefined
 	};
 	const list = await listContacts(db, input, locals.user);

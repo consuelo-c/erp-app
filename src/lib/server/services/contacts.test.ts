@@ -870,3 +870,13 @@ test('a contact has the same CREATED and EDITED fields from Contactos, Personal 
 		[fromPersonal, ['phone']]
 	]);
 });
+
+test('the listing starts A–Z by name and sorts by the heading asked, both ways', async () => {
+	await createContact(db, { phone: '310 442 8890', full_name: 'Zoila Mora' }, MANAGER);
+	await createContact(db, { phone: '311 000 0001', full_name: 'Ana Pérez' }, MANAGER);
+	const names = async (input: object) =>
+		(await listContacts(db, input, MANAGER)).contacts.map(({ fullName }) => fullName);
+	expect(await names({})).toEqual(['Ana Pérez', 'Zoila Mora']);
+	expect(await names({ sort: 'name', direction: 'desc' })).toEqual(['Zoila Mora', 'Ana Pérez']);
+	expect(await names({ sort: 'phone', direction: 'asc' })).toEqual(['Zoila Mora', 'Ana Pérez']);
+});

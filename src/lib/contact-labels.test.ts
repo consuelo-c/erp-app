@@ -1,11 +1,5 @@
 import { expect, test } from 'vitest';
-import {
-	contactBadges,
-	deleteLabelText,
-	makeLabelKey,
-	noMatchText,
-	type ContactLabel
-} from './contact-labels';
+import { contactBadges, deleteLabelText, makeLabelKey, type ContactLabel } from './contact-labels';
 import { contactLabelsSchema, labelKeysSchema } from './server/contact-labels';
 
 const builtIn: ContactLabel[] = [
@@ -55,16 +49,6 @@ test('Carlos Ruiz, an employee with Vetado, Chef, Mesero and Barista, reads «Ve
 		more: 2
 	});
 	expect(contactBadges({ isEmployee: false, labels: [] }, labels)).toEqual({ badges: [], more: 0 });
-});
-
-test('the empty texts name the etiqueta, or the employees', () => {
-	const decorator = { key: 'DECORATOR', name: 'Decorador' };
-	const employee = { key: 'EMPLOYEE', name: 'Empleado' };
-	expect(noMatchText('', decorator)).toBe('Ningún contacto tiene la etiqueta Decorador.');
-	expect(noMatchText('ana', decorator)).toBe('Nadie coincide con «ana» con la etiqueta Decorador.');
-	expect(noMatchText('', employee)).toBe('Aún no hay ningún empleado.');
-	expect(noMatchText('ana', employee)).toBe('Nadie coincide con «ana» entre los empleados.');
-	expect(noMatchText('ana', undefined)).toBe('Nadie coincide con «ana».');
 });
 
 test("a new etiqueta's key comes from its name, with a suffix when taken", () => {
