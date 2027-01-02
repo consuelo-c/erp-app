@@ -26,11 +26,19 @@ _Avoid_: artboard
 **Screen**:
 One route of the app, drawn in one or more frames.
 
+**Listing**:
+A screen that shows the records of one kind, one row per record: Pedidos, Cotizaciones, Cuentas de cobro, Productos, Conteos, Contactos, Caja, Efectivo, Nómina, Personal, Logins and Auditoría. A row opens its record's screen, or opens in place when the record has none. Reports are not listings, and neither are work sheets.
+_Avoid_: list, list view, index, table
+
+**Work sheet**:
+A screen the operation works from for a day or a date range, read on a phone by a driver or the warehouse: Despachos and Alistar. It isn't a listing.
+_Avoid_: report, board
+
 **Printout**:
 A printed sheet (order, quote, receipt, payroll slip), drawn in frames like a screen.
 
 **Menu group**:
-One of the seven groups the Sidebar and the phone menu list their screens under, each screen with one name and one address: Operación (Despachos, Pedidos, Cotizaciones, Alistar), Inventario (Productos, Conteos), Dinero (Cuentas de cobro, Caja, Efectivo por entregar, Entregas de efectivo), Horas, Personas (Personal, Nómina, Contactos), Reportes (Pérdidas y ganancias, Subalquiler, Auditoría) and Configuración. Ayuda sits outside the groups, in the Sidebar's footer.
+One of the seven groups the Sidebar and the phone menu list their screens under, each screen with one name and one address: Operación (Despachos, Pedidos, Cotizaciones, Alistar), Inventario (Productos, Conteos), Dinero (Cuentas de cobro, Caja, Efectivo), Horas, Personas (Personal, Nómina, Contactos), Reportes (Pérdidas y ganancias, Subalquiler, Auditoría) and Configuración. Ayuda sits outside the groups, in the Sidebar's footer.
 _Avoid_: section, module, Ventas
 
 **Horas**:
@@ -38,7 +46,7 @@ The menu group for worked hours, with three screens: Mi semana (the login's own 
 _Avoid_: Mis horas, Planilla horas, Timesheet
 
 **Bottom bar**:
-The four screens a login reaches from the phone's bottom edge, the first four it can open of Despachos, Alistar, Efectivo (Efectivo por entregar), Horas (Mi semana), Conteos, Pedidos and Cotizaciones; «Más» opens the rest of the menu.
+The four screens a login reaches from the phone's bottom edge, the first four it can open of Despachos, Alistar, Efectivo, Horas (Mi semana), Conteos, Pedidos and Cotizaciones; «Más» opens the rest of the menu.
 _Avoid_: tab bar
 
 **Siguiente paso**:
