@@ -11,23 +11,24 @@ The look lives in `scripts/render.py`: table boxes with a slate header, PK/FK/UQ
 
 ## Steps
 
-1. **Read the schema.** Read `src/lib/server/db/schema.ts`, then every file in `migrations/*.sql`, oldest first, so dropped tables and columns don't reach the diagram. Use the newest migration's number in the title. Done when every table and column in the schema is accounted for, and the migrations agree with it.
-2. **Find the links.**
+1. **Ask where to save it.** If the request doesn't name a path, ask with AskUserQuestion before reading anything, offering `~/Downloads/erp-data-model.svg` first.
+2. **Read the schema.** Read `src/lib/server/db/schema.ts`, then every file in `migrations/*.sql`, oldest first, so dropped tables and columns don't reach the diagram. Put today's date (`date +%F`) in the title and the newest migration's number in the subtitle. Done when every table and column in the schema is accounted for, and the migrations agree with it.
+3. **Find the links.**
    - **Declared foreign keys** (`.references(...)`) are solid lines.
    - **Logical references** are dashed, with `"logical": true`: an `entity_type` + `entity_id` pair, or an id inside a JSON column (`order_items[].product_id`, `attributes.receivable_id`). Confirm each one in `src/lib/server/services/` before drawing it, and list any you inferred without confirming in the report.
    - **Ends:**
      - the FK side is `many0`, or `one0` when the FK column is also unique;
      - the referenced side is `one` when the FK is NOT NULL, `one0` when it's nullable.
-3. **Write the spec.** Copy the example to a new directory outside the repo and edit it (the format is below). Keep the example's positions for the tables that didn't change, so the diagrams stay comparable over time. Put new tables in their domain's group, and grow the group and the canvas if needed.
-4. **Render and fix.** Run `python3 -I scripts/render.py <spec.json> <out.svg>`. It prints a `layout:` line for every box that overlaps another or runs past the canvas; fix the spec until it prints none. Then run `xmllint --noout <out.svg>`.
-5. **Look at it.** Run `scripts/preview.sh <out.svg> <tmp-dir>`. Quick Look crops every render to a square, so the script writes one PNG per square crop; Read each PNG it prints. Fix any line that runs through a box, any label covering another label or a crow's foot, and any route that's hard to follow, then render again. Done when every crop has been read after the last render and none shows a problem.
-6. **Deliver.** Save the SVG where the developer asked (by default `~/Downloads/erp-data-model.svg`) and keep the spec next to it, with the same name and `.json`, for the next redraw. Report the table, foreign-key and logical-link counts, and anything you simplified or inferred.
+4. **Write the spec.** Copy the example to a new directory outside the repo and edit it (the format is below). Keep the example's positions for the tables that didn't change, so the diagrams stay comparable over time. Put new tables in their domain's group, and grow the group and the canvas if needed.
+5. **Render and fix.** Run `python3 -I scripts/render.py <spec.json> <out.svg>`. It prints a `layout:` line for every box that overlaps another or runs past the canvas; fix the spec until it prints none. Then run `xmllint --noout <out.svg>`.
+6. **Look at it.** Run `scripts/preview.sh <out.svg> <tmp-dir>`. Quick Look crops every render to a square, so the script writes one PNG per square crop; Read each PNG it prints. Fix any line that runs through a box, any label covering another label or a crow's foot, and any route that's hard to follow, then render again. Done when every crop has been read after the last render and none shows a problem.
+7. **Deliver.** Save the SVG at the destination from step 1 and keep the spec next to it, with the same name and `.json`, for the next redraw. Report the table, foreign-key and logical-link counts, and anything you simplified or inferred.
 
 ## The spec
 
 ```jsonc
 {
-	"title": "Banquetes Consuelo C — ERP data model (after migration 0012)",
+	"title": "Banquetes Consuelo C — ERP data model (2027-01-01)",
 	"subtitle": "Source: …",
 	"width": 2040,
 	"height": 1640,
