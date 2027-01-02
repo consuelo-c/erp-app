@@ -50,20 +50,6 @@ export function contactBadges(
 	return { badges: all.slice(0, MAX_BADGES), more: Math.max(0, all.length - MAX_BADGES) };
 }
 
-export function noMatchText(search: string, filter: ContactLabel | undefined): string {
-	if (EMPLOYEE_FILTER === filter?.key) {
-		return '' === search
-			? 'Aún no hay ningún empleado.'
-			: `Nadie coincide con «${search}» entre los empleados.`;
-	}
-	if (undefined === filter) {
-		return `Nadie coincide con «${search}».`;
-	}
-	return '' === search
-		? `Ningún contacto tiene la etiqueta ${filter.name}.`
-		: `Nadie coincide con «${search}» con la etiqueta ${filter.name}.`;
-}
-
 export function contactCountText(count: number): string {
 	if (0 === count) {
 		return 'Ningún contacto';

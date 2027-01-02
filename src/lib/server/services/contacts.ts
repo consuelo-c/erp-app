@@ -15,7 +15,15 @@ import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { containing, foldedSql, IN_IDS_SQL, PAGE_SIZE, paginate, type Clause } from '../query';
+import {
+	containing,
+	foldedSql,
+	IN_IDS_SQL,
+	PAGE_SIZE,
+	paginate,
+	sortFields,
+	type Clause
+} from '../query';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { readSettings } from './settings';
 
@@ -615,6 +623,7 @@ export async function findContactsByPhone(
 const listSchema = z.object({
 	search: z.string().trim().catch(''),
 	label: z.string().optional().catch(undefined),
+	...sortFields(['name', 'phone']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -735,6 +744,11 @@ function whereOf({ search, label }: ContactFilters): { where: string; params: Cl
 	};
 }
 
+function orderOf({ sort, direction }: ContactFilters): string {
+	const column = 'phone' === sort ? 'phone' : 'full_name collate nocase';
+	return `${column} ${'desc' === direction ? 'desc' : 'asc'}, contacts.id`;
+}
+
 export async function listContacts(
 	db: D1Database,
 	input: unknown,
@@ -757,7 +771,7 @@ export async function listContacts(
 			`select contacts.id, full_name, phone, contacts.whatsapp, labels, employees.id is not null as is_employee,
 			${hasNotesSql('CONTACT')} as has_notes
 			${from} where ${where}
-			order by full_name collate nocase, contacts.id limit ? offset ?`
+			order by ${orderOf(parsed)} limit ? offset ?`
 		)
 		.bind(...params, PAGE_SIZE, offset)
 		.all<SummaryRow>();

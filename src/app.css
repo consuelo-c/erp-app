@@ -70,6 +70,7 @@
 	--surface-card: var(--white);
 	--surface-sidebar: var(--ink-deep);
 	--surface-highlight: var(--brand-yellow-tint);
+	--surface-row-alt: color-mix(in srgb, var(--surface-subtle) 40%, transparent);
 	--surface-canvas: var(--sand);
 	--text-body: var(--ink);
 	--text-secondary: var(--ink-soft);
@@ -126,6 +127,8 @@
 	--text-sm: 13px;
 	--text-md: 14px;
 	--text-base: 16px;
+	--text-row: var(--text-base);
+	--text-row-secondary: var(--text-md);
 	--text-input: 16px;
 	--text-lg: 17px;
 	--text-xl: 19px;

@@ -15,6 +15,8 @@ import Switch from './Switch.svelte';
 import Choice from './Choice.svelte';
 import Field from './Field.svelte';
 import ListAction from './ListAction.svelte';
+import ListingCard from './ListingCard.svelte';
+import ListingTable from './ListingTable.svelte';
 import ListSearchForm from './ListSearchForm.svelte';
 import NextStep from './NextStep.svelte';
 import Pagination from './Pagination.svelte';
@@ -768,4 +770,99 @@ test('PartialPaymentModal has a download wording', () => {
 	});
 	expect(body).toContain('Usted va a descargar una cuenta de cobro con');
 	expect(body).toContain('Descargar de todos modos');
+});
+
+type Person = { id: number; name: string; phone: string };
+
+const people: Person[] = [{ id: 7, name: 'Ana Restrepo', phone: '310 442 0000' }];
+
+const tableColumns = [
+	{ key: 'name', label: 'Nombre', sort: 'name', main: true },
+	{ key: 'badges', label: 'Etiquetas', badges: true },
+	{ key: 'phone', label: 'Teléfono' }
+];
+
+const tableSnippets = {
+	cell: createRawSnippet((row: () => Person, column: () => { key: string }) => ({
+		render: () => `<span>${'name' === column().key ? row().name : row().phone}</span>`
+	})),
+	badges: createRawSnippet((row: () => Person) => ({
+		render: () => `<b>Etiqueta ${row().id}</b>`
+	}))
+};
+
+function tableOf(extra: Record<string, unknown> = {}): string {
+	return withoutComments(
+		render(ListingTable<Person>, {
+			props: {
+				columns: tableColumns,
+				rows: people,
+				rowKey: (row: Person) => row.id,
+				active: { column: 'name', direction: 'asc' },
+				...tableSnippets,
+				...extra
+			}
+		}).body
+	);
+}
+
+test('ListingTable builds its headings from the columns: only sortable ones sort, by the given key', () => {
+	const html = tableOf();
+	expect(html).toMatch(
+		/<th class="sort-header[^"]*" aria-sort="ascending"><a [^>]*href="\?[^"]*orden=name/
+	);
+	expect(html).toContain('>Etiquetas</th>');
+	expect(html).toContain('>Teléfono</th>');
+	expect(html).not.toMatch(/<a [^>]*>Teléfono/);
+	expect(html).not.toContain('Acciones');
+});
+
+test('ListingTable opens the record from a link in its main cell, and has an actions column only with actions', () => {
+	const html = tableOf({
+		href: (row: Person) => `/contactos/${row.id}`,
+		actionsLabel: 'Contactar',
+		actions: createRawSnippet(() => ({ render: () => '<a href="tel:1">Llamar</a>' }))
+	});
+	expect(html).toMatch(
+		/<a class="row-link[^"]*" href="\/contactos\/7">\s*<span>Ana Restrepo<\/span>/
+	);
+	expect(html).toContain('<b>Etiqueta 7</b>');
+	expect(html).toMatch(/Contactar<\/th>/);
+	expect(html).toContain('<a href="tel:1">Llamar</a>');
+});
+
+test('ListingTable: a row with no screen opens a panel under itself, closed at first', () => {
+	const html = tableOf({
+		panel: createRawSnippet((row: () => Person) => ({
+			render: () => `<p>Detalle de ${row().name}</p>`
+		}))
+	});
+	expect(html).toMatch(/<button[^>]*class="row-link[^"]*"[^>]*aria-expanded="false"/);
+	expect(html).not.toContain('Detalle de');
+});
+
+test('ListingCard shows badges in its head, the main line as the link, a smaller secondary line and a primary action', () => {
+	const html = withoutComments(
+		render(ListingCard, {
+			props: {
+				href: '/contactos/7',
+				badges: text('<b>Cliente</b>'),
+				children: text('Ana Restrepo'),
+				secondary: text('310 442 0000'),
+				action: text('<a href="https://wa.me/57">WhatsApp</a>')
+			}
+		}).body
+	);
+	expect(html).toMatch(/<div class="card__head[^"]*"><span[^>]*><b>Cliente<\/b>/);
+	expect(html).toMatch(/<a class="row-link[^"]*" href="\/contactos\/7">Ana Restrepo<\/a>/);
+	expect(html).toContain('310 442 0000');
+	expect(html).toContain('<a href="https://wa.me/57">WhatsApp</a>');
+	expect(html).not.toContain('listing-card__amount');
+});
+
+test('ListingCard shows the amount on its right edge when the listing has no action', () => {
+	const html = withoutComments(
+		render(ListingCard, { props: { children: text('Luz'), amount: text('$ 50.000') } }).body
+	);
+	expect(html).toMatch(/listing-card__amount[^>]*>\s*\$ 50\.000/);
 });

@@ -42,3 +42,34 @@ test('«Nuevo contacto» sits in the header, none at the bottom', () => {
 	expect(html).toMatch(/class="list-action[^"]*" href="\/contactos\/nuevo"/);
 	expect(html).not.toContain('screen__action');
 });
+
+test('the table reads Nombre | Etiquetas | Teléfono | Contactar with «Llamar» and «WhatsApp» pills', () => {
+	const html = listOf({ search: '', page: 1 });
+	const headings = [...html.matchAll(/<th[^>]*>(?:<a[^>]*>)?([^<]+)/g)].map(([, text]) => text);
+	expect(headings).toEqual(['Nombre', 'Etiquetas', 'Teléfono', 'Contactar']);
+	expect(html).toMatch(/<a class="pill[^"]*" href="tel:\+3104420000"[^>]*>.*Llamar/s);
+	expect(html).toMatch(/<a class="pill[^"]*" href="https:\/\/wa\.me\/3104420000"[^>]*>.*WhatsApp/s);
+});
+
+test('the card shows the phone as a tel: link and WhatsApp as its primary action', () => {
+	const html = listOf({ search: '', page: 1 });
+	expect(html).toMatch(/class="call[^"]*"[^>]*href="tel:/);
+	expect(html).toMatch(/aria-label="Escribir por WhatsApp a Ana Restrepo"/);
+});
+
+test('the empty states: no records hides the filters, filters with no match say so', () => {
+	const none = (filters: ContactPage['filters']) =>
+		withoutComments(
+			render(Page, {
+				props: {
+					data: { contacts: [], total: 0, pageCount: 1, filters, labels: [] } as ContactPage
+				} as never
+			}).body
+		);
+	const empty = none({ search: '', page: 1 });
+	expect(empty).toContain('Aún no hay contactos.');
+	expect(empty).not.toContain('<form');
+	const filtered = none({ search: 'zzz', page: 1 });
+	expect(filtered).toContain('Ningún contacto coincide con estos filtros.');
+	expect(filtered).toContain('<form');
+});
