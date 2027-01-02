@@ -143,15 +143,15 @@ test('a driver sees only their own row, at $0 too, and no «Registrar entrega»'
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
 	await collect(seller, '50.000');
 	const body = await screen(driver);
-	expect(body).toContain(`href="/efectivo/${driver.employeeId}"`);
-	expect(body).not.toContain(`href="/efectivo/${seller.employeeId}"`);
+	expect(body).toContain('href="/efectivo/mi-efectivo"');
+	expect(body).not.toContain(`de=${seller.employeeId}`);
 	expect(body).toContain('Última entrega: Nunca');
 	expect(body).not.toContain('Registrar entrega');
 });
 
 test("a Sales rep's «Registrar entrega» opens the one form", async () => {
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
-	expect(await screen(seller)).toContain('href="/efectivo/entrega"');
+	expect(await screen(seller)).toContain('href="/efectivo/recibir"');
 });
 
 test("a statement's «Registrar entrega» starts on that person and returns to it", async () => {
@@ -205,7 +205,6 @@ test('the old cash-handover routes are gone', () => {
 		'/entrega-efectivo',
 		'/entrega-efectivo/[persona]',
 		'/entrega-efectivo/registrar',
-		'/efectivo/recibir',
 		'/reportes/entrega-efectivo'
 	]) {
 		expect(routes).not.toContain(gone);
@@ -269,8 +268,8 @@ test('the list shows each holder with Tiene and their last entrega, then the tot
 	expect(body.match(/Depósitos por devolver/g)).toHaveLength(1);
 	expect(body).toContain('Depósitos por devolver (de todos los clientes)');
 	expect(body).toContain('$300.000');
-	expect(body).toContain(`href="/efectivo/${driver.employeeId}"`);
-	expect(body).toContain(`href="/efectivo/${seller.employeeId}"`);
+	expect(body).toContain(`href="/efectivo/recibir?de=${driver.employeeId}"`);
+	expect(body).toContain(`href="/efectivo/recibir?de=${seller.employeeId}"`);
 	expect(body).toContain('$980.000');
 	expect(body).toContain('$50.000');
 	expect(body).toContain('Tiene');
@@ -278,7 +277,7 @@ test('the list shows each holder with Tiene and their last entrega, then the tot
 	expect(body).toContain('Total por entregar');
 	expect(body).toContain('$1.030.000');
 	expect(body).not.toContain('<table');
-	expect(body).toContain('href="/efectivo/entrega"');
+	expect(body).toContain('href="/efectivo/recibir"');
 });
 
 test('the total shows only when the list has more than one row; a driver still reads the deposits', async () => {
@@ -292,7 +291,7 @@ test('the total shows only when the list has more than one row; a driver still r
 test('«Cuadrar» ends each row for whoever counts cash, linking to that cuadre', async () => {
 	await collect(driver, '680.000');
 	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
-	expect(await screen()).toContain(`href="/efectivo/${driver.employeeId}/cuadre"`);
+	expect(await screen()).toContain(`href="/efectivo/cuadre?persona=${driver.employeeId}"`);
 	expect(await screen(driver)).not.toContain('Cuadrar');
 	expect(await screen(seller)).not.toContain('/cuadre');
 });
@@ -385,7 +384,7 @@ test('after an entrega, the page opens on it and names its receiver', async () =
 	await collect(driver, '680.000');
 	await locationAfterSaving('600.000');
 	const body = plain(await statementBody(MANAGER, driver.employeeId ?? 0));
-	expect(body).toContain('Inicio $80.000');
+	expect(body).toContain('Inicia el Lun 7 dic con $80.000');
 	expect(body).toContain('después de su última entrega a Gloria Cárdenas');
 });
 
@@ -424,7 +423,7 @@ test("a cuadre saves back on the person's page, which then opens on it", async (
 	await collect(driver, '680.000');
 	expect(await saveCount('650.000')).toBe(`/efectivo/${driver.employeeId}`);
 	const body = plain(await statementBody(MANAGER, driver.employeeId ?? 0));
-	expect(body).toContain('Inicio $650.000');
+	expect(body).toContain('Inicia el Lun 7 dic con $650.000');
 	expect(body).toContain('cuadre del');
 	expect(await saveCount('')).toMatchObject({ status: 400 });
 });

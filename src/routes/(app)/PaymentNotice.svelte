@@ -33,7 +33,7 @@
 <Notice tone="success">
 	{text}
 	{#if envelope}
-		<a href={resolve('/(app)/efectivo/[persona]', { persona: String(envelope.employeeId) })}>
+		<a href={resolve('/(app)/efectivo/mi-efectivo')}>
 			Tienes {formatPesos(envelope.amount)} por entregar
 		</a>
 	{/if}

@@ -76,7 +76,7 @@ test('on desktop, «Entregó → Recibió» links each name to that person, and 
 		2
 	);
 	expect(html).toContain('Entregó → Recibió');
-	expect(html).toMatch(/<a [^>]*href="[^"]*\/efectivo\/7[^"]*"[^>]*>Carlos Gómez<\/a>/);
-	expect(html).toMatch(/<a [^>]*href="[^"]*\/efectivo\/9[^"]*"[^>]*>Ana Ruiz<\/a>/);
+	expect(html).toMatch(/<a [^>]*href="[^"]*\/efectivo\/recibir\?de=7[^"]*"[^>]*>Carlos Gómez<\/a>/);
+	expect(html).toMatch(/<a [^>]*href="[^"]*\/efectivo\/recibir\?de=9[^"]*"[^>]*>Ana Ruiz<\/a>/);
 	expect(html).not.toMatch(/<a [^>]*>Caja<\/a>/);
 });

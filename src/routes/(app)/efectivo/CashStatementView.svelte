@@ -45,7 +45,11 @@
 
 <ul class="detail-list statement">
 	<li class="detail-list__row--plain">
-		<span>Inicio</span>
+		<span>
+			{null === statement.anchor
+				? 'Inicio'
+				: `Inicia el ${formatShortDay(statement.anchor.date)} con`}
+		</span>
 		<span class="nowrap">{formatBalance(statement.opening)}</span>
 	</li>
 
