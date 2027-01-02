@@ -1,3 +1,4 @@
+import type { SortDirection } from '#lib/list-sort.ts';
 import { CATEGORY_LABELS } from '#lib/labels.ts';
 import type { Category, Product } from '#lib/server/services/products.ts';
 
@@ -18,10 +19,21 @@ export function sortCatalog<P extends Catalogued>(products: P[]): P[] {
 	);
 }
 
-export function sortCountSheet<P extends Catalogued & { pending: unknown }>(products: P[]): P[] {
-	const hasPendingCount = (product: P) => null !== product.pending;
-	const sorted = sortCatalog(products);
-	const pending = sorted.filter(hasPendingCount);
-	const settled = sorted.filter((product) => !hasPendingCount(product));
-	return [...pending, ...settled];
+export function sortByName<P extends Catalogued>(
+	products: P[],
+	direction: SortDirection = 'asc'
+): P[] {
+	const sign = 'asc' === direction ? 1 : -1;
+	return products.toSorted(
+		(first, second) => sign * catalogName(first).localeCompare(catalogName(second), 'es')
+	);
+}
+
+export function sortByNumber<P extends Catalogued>(
+	products: P[],
+	direction: SortDirection,
+	value: (product: P) => number
+): P[] {
+	const sign = 'asc' === direction ? 1 : -1;
+	return sortByName(products).toSorted((first, second) => sign * (value(first) - value(second)));
 }

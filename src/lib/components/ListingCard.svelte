@@ -4,6 +4,7 @@
 
 	interface Props {
 		href?: string;
+		onopen?: () => void;
 		badges?: Snippet;
 		children: Snippet;
 		secondary?: Snippet;
@@ -11,7 +12,7 @@
 		amount?: Snippet;
 	}
 
-	let { href, badges, children, secondary, action, amount }: Props = $props();
+	let { href, onopen, badges, children, secondary, action, amount }: Props = $props();
 </script>
 
 <div class="listing-card">
@@ -21,6 +22,8 @@
 				{#if href}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page resolves it -->
 					<a class="row-link" {href}>{@render children()}</a>
+				{:else if onopen}
+					<button type="button" class="row-link" onclick={onopen}>{@render children()}</button>
 				{:else}
 					<span class="main-line">{@render children()}</span>
 				{/if}
@@ -64,6 +67,16 @@
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
+	}
+
+	button.row-link {
+		padding: 0;
+		font: inherit;
+		font-weight: var(--weight-bold);
+		text-align: left;
+		cursor: pointer;
+		background: none;
+		border: 0;
 	}
 
 	.row-link,

@@ -159,6 +159,12 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 	DECOR: 'Decoración'
 };
 
+export const PRODUCT_STATUS_LABELS = {
+	activos: 'Activos',
+	inactivos: 'Inactivos',
+	todos: 'Todos'
+} as const;
+
 export const CATEGORY_ICONS = {
 	CHAIRS_TABLES: 'chair',
 	LINENS: 'tablecloth',

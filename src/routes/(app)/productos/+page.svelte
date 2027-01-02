@@ -3,29 +3,47 @@
 	import { page } from '$app/state';
 	import Badge from '#lib/components/Badge.svelte';
 	import Field from '#lib/components/Field.svelte';
-	import Icon from '#lib/components/Icon.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
+	import LabelledIcon from '#lib/components/LabelledIcon.svelte';
+	import ListAction from '#lib/components/ListAction.svelte';
+	import ListCount from '#lib/components/ListCount.svelte';
+	import ListingCard from '#lib/components/ListingCard.svelte';
+	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Notice from '#lib/components/Notice.svelte';
-	import ListCount from '#lib/components/ListCount.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
+	import PillLink from '#lib/components/PillLink.svelte';
 	import Screen from '#lib/components/Screen.svelte';
-	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import { formatInteger, formatListCount, formatPesos } from '#lib/format.ts';
-	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
+	import Icon from '#lib/components/Icon.svelte';
 	import { catalogName } from '#lib/catalog.ts';
+	import { formatInteger, formatListCount, formatPesos } from '#lib/format.ts';
+	import { CATEGORY_ICONS, CATEGORY_LABELS, PRODUCT_STATUS_LABELS } from '#lib/labels.ts';
+	import type { ListedProduct } from '#lib/server/services/products.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const products = $derived(data.products);
+	const COLUMNS: ListingColumn[] = [
+		{ key: 'category', label: 'Categoría' },
+		{ key: 'name', label: 'Producto', sort: 'name', main: true },
+		{ key: 'badges', label: 'Etiquetas', badges: true },
+		{ key: 'price', label: 'Precio/día', sort: 'price', end: true },
+		{ key: 'stock', label: 'Inventario', sort: 'stock', end: true }
+	];
 
 	const filters = $derived(data.filters);
-	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
-	const isEmpty = $derived(!isFiltered && 0 === products.length);
+	const sort = $derived(
+		undefined === filters.sort
+			? { column: 'name', direction: 'asc' as const }
+			: { column: filters.sort, direction: filters.direction ?? ('asc' as const) }
+	);
+	const isFiltered = $derived(
+		'' !== filters.search || undefined !== filters.category || 'activos' !== filters.status
+	);
+	const isEmpty = $derived(!isFiltered && 0 === data.products.length);
 
 	const countLabel = $derived(
 		formatListCount(data.total, ['producto', 'productos'], {
@@ -34,18 +52,18 @@
 		})
 	);
 
-	const noneText = $derived.by(() => {
-		const { search, category } = filters;
-		const among = category ? ` en ${CATEGORY_LABELS[category]}` : '';
-		return '' === search
-			? `Aún no hay productos${among}.`
-			: `Nada coincide con «${search}»${among}.`;
-	});
+	const openHref = (product: ListedProduct) =>
+		resolve('/(app)/productos/[id]', { id: String(product.id) });
 </script>
 
 <svelte:head>
 	<title>Productos · Banquetes Consuelo C</title>
 </svelte:head>
+
+{#snippet badgeList(product: ListedProduct)}
+	{#if !product.isActive}<Badge>Inactivo</Badge>{/if}
+	{#if product.hasNotes}<NotesMark />{/if}
+{/snippet}
 
 <Screen>
 	{#snippet header()}
@@ -64,14 +82,14 @@
 
 	{#if isEmpty}
 		<div class="empty">
-			<p><strong>Aún no hay productos</strong></p>
+			<p>Aún no hay productos.</p>
 			{#if data.canEdit}
 				<p class="meta">Crea el primero con Nuevo producto.</p>
 			{/if}
 		</div>
 	{:else}
 		<ListSearchForm
-			fieldNames={['categoria']}
+			fieldNames={['categoria', 'estado']}
 			clearHref="{resolve('/(app)/productos')}?limpiar"
 			text={{
 				label: 'Nombre o variante',
@@ -88,73 +106,77 @@
 						{/each}
 					</Select>
 				</Field>
+				<Field label="Estado" id="search-estado">
+					<Select id="search-estado" name="estado" value={filters.status}>
+						{#each Object.entries(PRODUCT_STATUS_LABELS) as [status, label] (status)}
+							<option value={status}>{label}</option>
+						{/each}
+					</Select>
+				</Field>
 			{/snippet}
 		</ListSearchForm>
 
-		{#if 0 === products.length}
+		{#if 0 === data.products.length}
 			<div class="none">
-				<p class="meta">{noneText}</p>
+				<p class="meta">Ningún producto coincide con estos filtros.</p>
 			</div>
 		{:else}
-			<div class="scroll">
-				<table class="table">
-					<thead>
-						<tr>
-							<th class="table__icon"><span class="visually-hidden">Categoría</span></th>
-							<th>Producto</th>
-							<th class="num">Precio/día</th>
-							<th class="num">Inventario</th>
-							{#if data.canEdit}<th><span class="visually-hidden">Abrir</span></th>{/if}
-						</tr>
-					</thead>
-					<tbody>
-						{#each products as product (product.id)}
-							{@const category = CATEGORY_LABELS[product.category]}
-							<tr class={[data.canEdit && 'table__row--link']}>
-								<td class="table__icon">
-									<span class="hint" title={category}>
-										<Icon name={CATEGORY_ICONS[product.category]} />
-										<span class="visually-hidden">{category}</span>
-									</span>
-								</td>
-								<td>
-									<span class="name">
-										{#if data.canEdit}
-											<a
-												class="table__link"
-												href={resolve('/(app)/productos/[id]', { id: String(product.id) })}
-											>
-												{catalogName(product)}
-											</a>
-										{:else}
-											{catalogName(product)}
-										{/if}
-										{#if product.websiteUrl}
-											<span class="page-link">
-												<IconButton
-													href={product.websiteUrl}
-													icon="external-link"
-													label="Abrir página"
-													target="_blank"
-													rel="noopener"
-												/>
-											</span>
-										{/if}
-										{#if product.hasNotes}<NotesMark />{/if}
-										{#if !product.isActive}<Badge>Inactivo</Badge>{/if}
-									</span>
-								</td>
-								<td class="num">{formatPesos(product.rentalPrice)}</td>
-								<td class="num">{formatInteger(product.totalQuantity)}</td>
-								{#if data.canEdit}<td class="num chevron">›</td>{/if}
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-			<div class="below-table">
-				<ListCount>{countLabel}</ListCount>
-			</div>
+			{#each data.products as product (product.id)}
+				<ListingCard href={openHref(product)}>
+					{#snippet badges()}{@render badgeList(product)}{/snippet}
+					{catalogName(product)}
+					{#snippet secondary()}
+						<div>{CATEGORY_LABELS[product.category]}</div>
+						<div>{formatInteger(product.totalQuantity)} en inventario</div>
+					{/snippet}
+					{#snippet action()}
+						{#if product.websiteUrl}
+							<IconButton
+								href={product.websiteUrl}
+								icon="external-link"
+								label="Abrir página"
+								size="lg"
+								target="_blank"
+								rel="noopener"
+							/>
+						{:else}
+							<span class="price">{formatPesos(product.rentalPrice)}</span>
+						{/if}
+					{/snippet}
+				</ListingCard>
+			{/each}
+			<ListingTable
+				columns={COLUMNS}
+				rows={data.products}
+				rowKey={(product) => product.id}
+				active={sort}
+				href={openHref}
+				actionsLabel="Abrir página"
+			>
+				{#snippet cell(product, column)}
+					{#if 'category' === column.key}
+						<LabelledIcon
+							name={CATEGORY_ICONS[product.category]}
+							label={CATEGORY_LABELS[product.category]}
+						/>
+					{:else if 'name' === column.key}
+						{catalogName(product)}
+					{:else if 'price' === column.key}
+						{formatPesos(product.rentalPrice)}
+					{:else}
+						{formatInteger(product.totalQuantity)}
+					{/if}
+				{/snippet}
+				{#snippet badges(product)}{@render badgeList(product)}{/snippet}
+				{#snippet actions(product)}
+					{#if product.websiteUrl}
+						<PillLink href={product.websiteUrl} target="_blank" rel="noopener">
+							<Icon name="external-link" />Abrir página
+						</PillLink>
+					{/if}
+				{/snippet}
+			</ListingTable>
+			<ListCount>{countLabel}</ListCount>
 			<Pagination current={filters.page} count={data.pageCount} />
 		{/if}
 	{/if}
@@ -169,113 +191,16 @@
 		margin-bottom: var(--space-5);
 	}
 
-	.empty {
+	.empty,
+	.none {
 		display: grid;
 		place-content: center;
 		height: 100%;
 		text-align: center;
 	}
 
-	.none {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-		align-items: center;
-		padding-top: var(--space-14);
-		text-align: center;
-	}
-
-	.scroll {
-		position: relative;
-		overflow-x: auto;
-	}
-
-	.below-table {
-		--list-count-margin: var(--space-4) 0 var(--space-10);
-	}
-
-	.table {
-		width: 100%;
-		font-size: var(--text-md);
-		white-space: nowrap;
-		border-collapse: collapse;
-	}
-
-	.table th {
-		padding: var(--space-3) var(--space-4);
-		font-size: var(--text-label);
+	.price {
 		font-weight: var(--weight-bold);
-		color: var(--text-secondary);
-		text-align: left;
-		background: var(--surface-subtle);
-		border-bottom: var(--border-w-strong) solid var(--border-strong);
-	}
-
-	.table td {
-		height: 48px;
-		padding: 0 var(--space-4);
-		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.table .num {
 		font-variant-numeric: tabular-nums;
-		text-align: right;
-	}
-
-	.table .table__icon {
-		width: 20px;
-		padding-right: 0;
-	}
-
-	.name {
-		display: flex;
-		gap: var(--space-4);
-		align-items: center;
-		font-weight: var(--weight-semibold);
-	}
-
-	.hint {
-		position: relative;
-		z-index: 1;
-		display: inline-flex;
-	}
-
-	.page-link {
-		position: relative;
-		z-index: 1;
-		display: inline-flex;
-	}
-
-	.page-link :global(.icon-btn) {
-		margin: -12px -4px;
-	}
-
-	.chevron {
-		font-size: var(--text-xl);
-		color: var(--text-disabled);
-	}
-
-	.table__row--link {
-		position: relative;
-	}
-
-	.table__link {
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.table__link::after {
-		position: absolute;
-		inset: 0;
-		content: '';
-	}
-
-	.visually-hidden {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		white-space: nowrap;
-		clip-path: inset(50%);
 	}
 </style>

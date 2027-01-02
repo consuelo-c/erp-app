@@ -12,6 +12,7 @@
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import PillLink from '#lib/components/PillLink.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
@@ -155,12 +156,12 @@
 				{#snippet badges(contact)}{@render badgeList(contact)}{/snippet}
 				{#snippet actions(contact)}
 					{#if contact.phone}
-						<a class="pill" href={telHref(contact.phone)}><Icon name="phone" />Llamar</a>
+						<PillLink href={telHref(contact.phone)}><Icon name="phone" />Llamar</PillLink>
 					{/if}
 					{#if contact.phone || contact.whatsapp}
-						<a class="pill" href={whatsappHref(contact)} target="_blank" rel="noopener">
+						<PillLink href={whatsappHref(contact)} target="_blank" rel="noopener">
 							<Icon name="whatsapp" />WhatsApp
-						</a>
+						</PillLink>
 					{/if}
 				{/snippet}
 			</ListingTable>
@@ -221,18 +222,5 @@
 		background: var(--surface-card);
 		border: var(--border-w) solid var(--border-default);
 		border-radius: var(--radius-round);
-	}
-
-	.pill {
-		display: inline-flex;
-		gap: var(--space-2);
-		align-items: center;
-		padding: var(--space-2) var(--space-5);
-		font-size: var(--text-row-secondary);
-		color: var(--text-body);
-		text-decoration: none;
-		background: var(--surface-card);
-		border: var(--border-w) solid var(--border-strong);
-		border-radius: var(--radius-pill);
 	}
 </style>

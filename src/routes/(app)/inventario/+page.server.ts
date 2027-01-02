@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { DIRECTION_PARAM, SORT_PARAM } from '#lib/list-sort.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { requireRole } from '#lib/server/actor.ts';
 import { restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
@@ -20,6 +21,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const input = {
 		search: url.searchParams.get('texto') ?? undefined,
 		category: url.searchParams.get('categoria') ?? undefined,
+		sort: url.searchParams.get(SORT_PARAM),
+		direction: url.searchParams.get(DIRECTION_PARAM),
 		page: url.searchParams.get('pagina') ?? undefined
 	};
 	const sheet = await listCountSheet(getDb(), input, locals.user);
