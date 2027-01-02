@@ -97,7 +97,7 @@ test('cleared dates are posted empty, and one «Ver todos» clears them, never r
 test("«Entrega» shows the date with its Franja, or the driver's hora, on the rows only", () => {
 	const rows = (orders: OrderSummary[]) => listOf(orders, THIS_WEEK).split('<tbody')[1];
 	expect(headerOf(listOf([order], THIS_WEEK), 'Entrega')).not.toContain('<a');
-	expect(rows([order])).toMatch(/>Vie 16 oct · Por la mañana</);
+	expect(rows([order])).toMatch(/>Vie 16 oct/);
 	expect(rows([{ ...order, deliveryTime: '10:30', isDeliveryTimeSet: true }])).toContain('10:30');
 	expect(rows([{ ...order, deliveryTime: null }])).toContain('Sin hora');
 });
@@ -129,7 +129,7 @@ test('#, Evento and Estado are sort links; with no sort, Evento is active, lates
 	expect(headerOf(body, '#')).not.toContain('aria-sort');
 	expect(headerOf(body, '#')).toContain('href="?texto=luz&amp;orden=id&amp;dir=asc"');
 	expect(headerOf(body, 'Estado')).toContain('href="?texto=luz&amp;orden=status&amp;dir=asc"');
-	for (const label of ['Cliente', 'Método de entrega', 'Total', 'Saldo']) {
+	for (const label of ['Cliente', 'Método', 'Total', 'Saldo']) {
 		expect(headerOf(body, label)).not.toContain('<a');
 	}
 });
@@ -181,4 +181,55 @@ test('the count line shows only the count', () => {
 	expect(body).not.toContain('Filtros guardados');
 	expect(body).not.toMatch(/<a [^>]*href="\?limpiar"[^>]*>Limpiar<\/a>/);
 	expect(body).toMatch(/>Limpiar filtros</);
+});
+
+test('the table reads # | Cliente | Evento | Estado | Entrega | Método | Total | Saldo', () => {
+	const body = listOf([order], THIS_WEEK);
+	const headings = [...body.matchAll(/<th[^>]*>(?:<a[^>]*>)?([^<]+)/g)].map(([, text]) =>
+		text.trim()
+	);
+	expect(headings).toEqual([
+		'#',
+		'Cliente',
+		'Evento',
+		'Estado',
+		'Entrega',
+		'Método',
+		'Total',
+		'Saldo'
+	]);
+});
+
+test('each delivery method is an icon named by its title and accessible name', () => {
+	const rows = listOf(
+		[
+			order,
+			{ ...order, id: 2, deliveryMethod: 'CLIENT_PICKUP' },
+			{ ...order, id: 3, deliveryMethod: 'EXTERNAL_CARRIER' }
+		],
+		THIS_WEEK
+	).split('<tbody')[1];
+	for (const label of ['Entrega la empresa', 'Recoge el cliente', 'Transportador externo']) {
+		expect(rows).toMatch(new RegExp(`role="img" aria-label="${label}" title="${label}"`));
+		expect(rows).not.toMatch(new RegExp(`>\\s*${label}\\s*<`));
+	}
+});
+
+test('a Franja is an icon with a label, an exact hora stays as text', () => {
+	const rows = (orders: OrderSummary[]) => listOf(orders, THIS_WEEK).split('<tbody')[1];
+	expect(rows([order])).toMatch(/role="img" aria-label="Por la mañana" title="Por la mañana"/);
+	expect(rows([{ ...order, deliveryTime: '14:00' }])).toMatch(
+		/role="img" aria-label="Por la tarde" title="Por la tarde"/
+	);
+	const exact = rows([{ ...order, deliveryTime: '10:30', isDeliveryTimeSet: true }]);
+	expect(exact).toContain('10:30');
+	expect(exact).not.toContain('aria-label="Por la');
+});
+
+test('the Estado cell keeps the status, «Con novedad» and the notes mark', () => {
+	const rows = listOf([{ ...order, hasIncident: true, hasNotes: true }], THIS_WEEK).split(
+		'<tbody'
+	)[1];
+	expect(rows).toContain('Con novedad');
+	expect(rows).toContain('aria-label="Tiene notas"');
 });

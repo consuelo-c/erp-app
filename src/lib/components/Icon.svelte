@@ -56,7 +56,10 @@
 		| 'arrow-up'
 		| 'arrow-down'
 		| 'chevrons-up-down'
-		| 'wrench';
+		| 'wrench'
+		| 'store'
+		| 'sun'
+		| 'sunset';
 
 	interface Props {
 		name: IconName;
