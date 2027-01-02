@@ -5,9 +5,11 @@ import { requireRole, type Actor } from '../actor';
 import {
 	foldedSql,
 	optional,
+	orderBySql,
 	PAGE_SIZE,
 	paginate,
 	searchTextSchema,
+	sortFields,
 	withThisWeek,
 	type Clause
 } from '../query';
@@ -981,6 +983,7 @@ const runsFiltersSchema = z.object({
 	to: optional(z.iso.date()),
 	text: optional(searchTextSchema),
 	status: optional(z.enum(['DRAFT', 'PAID'])),
+	...sortFields(['week', 'date', 'employee', 'status']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -1049,6 +1052,17 @@ function toRunSummary(row: RunSummaryRow): PayrollRunSummary {
 	};
 }
 
+const RUNS_SORTS = {
+	columns: {
+		week: 'payroll_runs.period_end',
+		date: 'payroll_runs.payment_date',
+		employee: 'contacts.full_name collate nocase',
+		status: "(payroll_runs.status = 'PAID')"
+	},
+	latestFirst: 'date' as const,
+	idSql: 'contacts.full_name collate nocase, payroll_runs.id'
+};
+
 const RUNS_FROM_SQL = `from payroll_runs
 	join employees on employees.id = payroll_runs.employee_id
 	join contacts on contacts.id = employees.contact_id`;
@@ -1075,7 +1089,7 @@ export async function listPayrollRuns(
 			`select payroll_runs.id, payroll_runs.week_number, payroll_runs.period_end,
 				payroll_runs.payment_date, payroll_runs.status, contacts.full_name
 			${RUNS_FROM_SQL} ${where}
-			order by payroll_runs.payment_date desc, contacts.full_name collate nocase, payroll_runs.id
+			order by ${orderBySql(filters, RUNS_SORTS)}
 			limit ? offset ?`
 		)
 		.bind(...params, PAGE_SIZE, offset)

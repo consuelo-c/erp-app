@@ -10,6 +10,8 @@ const LISTS = [
 	'productos',
 	'caja',
 	'nomina',
+	'personal',
+	'logins',
 	'inventario',
 	'entregas',
 	'auditoria'

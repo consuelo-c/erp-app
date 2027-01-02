@@ -6,6 +6,9 @@ import { hashPassword } from '../password';
 import { invalid, messageRefusal, type SaveResult } from '../result';
 import { findDeactivateProblem, NOT_FOUND } from '../login-rules';
 import { findLogin, listEmployees } from './employees';
+import { optional, pageOfList, searchTextSchema, sortFields } from '../query';
+import { matchesEveryWord } from '#lib/format.ts';
+import { ROLE_LABELS } from '#lib/labels.ts';
 
 type Environment = { db: D1Database; pepper: string };
 
@@ -85,6 +88,61 @@ export async function listLogins(db: D1Database, actor: Actor | null): Promise<L
 		.prepare(`${SELECT_LOGIN} order by users.active desc, users.username`)
 		.all<LoginRow>();
 	return results.map(toLogin);
+}
+
+export const LOGIN_STATUSES = ['activos', 'inactivos', 'todos'] as const;
+
+const loginListSchema = z.object({
+	text: optional(searchTextSchema),
+	status: z.enum(LOGIN_STATUSES).catch('activos'),
+	...sortFields(['username', 'employee', 'roles', 'status']),
+	page: z.coerce.number().int().min(1).catch(1)
+});
+
+export type LoginFilters = z.output<typeof loginListSchema>;
+
+export type LoginsPage = {
+	logins: Login[];
+	total: number;
+	pageCount: number;
+	filters: LoginFilters;
+};
+
+function loginOrder(filters: LoginFilters): (first: Login, second: Login) => number {
+	const sign = 'desc' === filters.direction ? -1 : 1;
+	const byUsername = (first: Login, second: Login) =>
+		first.username.localeCompare(second.username, 'es');
+	const roles = (login: Login) => login.roles.map((role) => ROLE_LABELS[role]).join(' ');
+	const by = {
+		username: byUsername,
+		employee: (first: Login, second: Login) =>
+			(first.employee?.fullName ?? '').localeCompare(second.employee?.fullName ?? '', 'es'),
+		roles: (first: Login, second: Login) => roles(first).localeCompare(roles(second), 'es'),
+		status: (first: Login, second: Login) => Number(second.isActive) - Number(first.isActive)
+	}[filters.sort ?? 'username'];
+	return (first, second) => sign * by(first, second) || byUsername(first, second);
+}
+
+export async function listLoginsPage(
+	db: D1Database,
+	input: unknown,
+	actor: Actor | null
+): Promise<LoginsPage> {
+	const filters = loginListSchema.parse(input ?? {});
+	const { text } = filters;
+	const matching = (await listLogins(db, actor))
+		.filter(
+			({ isActive }) => 'todos' === filters.status || isActive === ('activos' === filters.status)
+		)
+		.filter(
+			({ username, employee }) =>
+				undefined === text ||
+				matchesEveryWord(username, text) ||
+				(null !== employee && matchesEveryWord(employee.fullName, text))
+		)
+		.toSorted(loginOrder(filters));
+	const { items, total, page, pageCount } = pageOfList(matching, filters.page);
+	return { logins: items, total, pageCount, filters: { ...filters, page } };
 }
 
 export async function listEmployeesWithoutLogin(
