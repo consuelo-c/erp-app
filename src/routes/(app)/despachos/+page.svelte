@@ -466,7 +466,8 @@
 	.row__client,
 	.row__method,
 	.row__address {
-		font-size: var(--text-base);
+		font-size: var(--text-row);
+		overflow-wrap: anywhere;
 	}
 
 	.row__when {
@@ -514,7 +515,7 @@
 
 	.row__extension {
 		margin-top: var(--space-4);
-		font-size: var(--text-sm);
+		font-size: var(--text-row-secondary);
 		font-weight: var(--weight-semibold);
 	}
 </style>

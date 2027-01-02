@@ -116,6 +116,7 @@ export function clearDispatchCache(): void {
 	try {
 		localStorage.removeItem(DISPATCH_CACHE_KEY);
 		localStorage.removeItem(PRODUCTS_TO_READY_CACHE_KEY);
+		localStorage.removeItem(TO_READY_TICKS_KEY);
 		localStorage.removeItem(CHECKLIST_KEY);
 		localStorage.removeItem(DISPATCH_FILTERS_KEY);
 		localStorage.removeItem(OPEN_GROUPS_KEY);
@@ -249,6 +250,34 @@ export function loadProductsToReadyCache(): ProductsToReadyCache | null {
 export function saveProductsToReadyCache(cache: ProductsToReadyCache): void {
 	try {
 		localStorage.setItem(PRODUCTS_TO_READY_CACHE_KEY, JSON.stringify(cache));
+		// eslint-disable-next-line no-empty -- localStorage may be blocked, full or missing
+	} catch {}
+}
+
+export const TO_READY_TICKS_KEY = 'alistar-marcas';
+
+export function readToReadyTicks(raw: string | null, from: string, to: string): string[] {
+	try {
+		const saved: unknown = JSON.parse(raw ?? 'null');
+		return isObject(saved) && `${from}..${to}` === saved.range && isStringArray(saved.ticks)
+			? saved.ticks
+			: [];
+	} catch {
+		return [];
+	}
+}
+
+export function loadToReadyTicks(from: string, to: string): string[] {
+	try {
+		return readToReadyTicks(localStorage.getItem(TO_READY_TICKS_KEY), from, to);
+	} catch {
+		return [];
+	}
+}
+
+export function saveToReadyTicks(from: string, to: string, ticks: string[]): void {
+	try {
+		localStorage.setItem(TO_READY_TICKS_KEY, JSON.stringify({ range: `${from}..${to}`, ticks }));
 		// eslint-disable-next-line no-empty -- localStorage may be blocked, full or missing
 	} catch {}
 }

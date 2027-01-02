@@ -4,10 +4,18 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
+	import {
+		dayProgress,
+		isDayTicked,
+		isTotalTicked,
+		keepCurrentTicks,
+		toggleDay,
+		toggleTotal,
+		totalsProgress
+	} from '#lib/alistar-ticks.ts';
 	import { formatInstant, formatShortDay } from '#lib/datetime.ts';
-	import { readTripTime } from '#lib/franja.ts';
 	import { matchesEveryWord } from '#lib/format.ts';
-	import type { ProductToReadyOrder } from '#lib/server/services/reports.ts';
+	import { loadToReadyTicks, saveToReadyTicks } from '#lib/offline.ts';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import type { PageProps } from './$types';
 
@@ -15,13 +23,25 @@
 
 	const report = $derived(data.report);
 
+	const byName = (first: { name: string }, second: { name: string }): number =>
+		first.name.localeCompare(second.name, 'es');
 	const isTyped = (product: { name: string }): boolean => matchesEveryWord(product.name, data.text);
-	const totals = $derived(report.totals.filter(isTyped));
+	const totals = $derived(report.totals.filter(isTyped).toSorted(byName));
 	const days = $derived(
 		report.days
-			.map((day) => ({ ...day, products: day.products.filter(isTyped) }))
+			.map((day) => ({ ...day, products: day.products.filter(isTyped).toSorted(byName) }))
 			.filter((day) => 0 < day.products.length)
 	);
+
+	let ticks = $derived(keepCurrentTicks(new Set(loadToReadyTicks(report.from, report.to)), report));
+
+	function save(next: Set<string>) {
+		ticks = next;
+		saveToReadyTicks(report.from, report.to, [...next]);
+	}
+
+	const totalsDone = $derived(totalsProgress(ticks, report));
+	const daysDone = $derived(dayProgress(ticks, report));
 
 	function jump(event: MouseEvent, id: string) {
 		event.preventDefault();
@@ -29,32 +49,23 @@
 			.getElementById(id)
 			?.scrollIntoView({ behavior: prefersReducedMotion.current ? 'instant' : 'smooth' });
 	}
-
-	function distinctOrders(day: (typeof days)[number]): ProductToReadyOrder[] {
-		const all = day.products.flatMap((product) => product.orders);
-		const distinct = all.filter(
-			(order, index) => index === all.findIndex((other) => other.orderId === order.orderId)
-		);
-		return distinct.toSorted(
-			(first, second) =>
-				Number(null === first.time) - Number(null === second.time) ||
-				(first.time ?? '').localeCompare(second.time ?? '') ||
-				first.orderId - second.orderId
-		);
-	}
-
-	function canOpen(orderId: number): boolean {
-		return null === data.openOrderIds || data.openOrderIds.includes(orderId);
-	}
-
-	function clientAndTime(order: ProductToReadyOrder): string {
-		const time =
-			null === order.time
-				? []
-				: [readTripTime({ time: order.time, driver_set: order.isMarked }).text];
-		return [order.clientName, ...time].map((part) => ` · ${part}`).join('');
-	}
 </script>
+
+{#snippet line(name: string, qty: number, isTicked: boolean, ontoggle: () => void)}
+	<li>
+		<button
+			type="button"
+			class="line"
+			class:is-ticked={isTicked}
+			aria-pressed={isTicked}
+			onclick={ontoggle}
+		>
+			<span class="line__check" aria-hidden="true">{isTicked ? '✓' : ''}</span>
+			<span class="line__name">{name}</span>
+			<span class="line__qty">{qty}</span>
+		</button>
+	</li>
+{/snippet}
 
 <svelte:head>
 	<title>Alistar · Banquetes Consuelo C</title>
@@ -83,64 +94,48 @@
 		<p class="meta none">Ningún producto coincide con la búsqueda.</p>
 	{:else}
 		<nav class="jump" aria-label="Secciones">
-			<a class="jump__link button-face" href="#totales" onclick={(event) => jump(event, 'totales')}>
+			<a class="jump__link tap-link" href="#totales" onclick={(event) => jump(event, 'totales')}>
 				Totales
 			</a>
-			<a class="jump__link button-face" href="#por-dia" onclick={(event) => jump(event, 'por-dia')}>
+			<a class="jump__link tap-link" href="#por-dia" onclick={(event) => jump(event, 'por-dia')}>
 				Por día
 			</a>
 		</nav>
 
-		<div id="totales">
-			<ul class="totals">
+		<section id="totales">
+			<h2 class="section-title">Totales</h2>
+			<p class="progress meta">{totalsDone.done} de {totalsDone.all} listos</p>
+			<p class="hint meta">Marcar un total marca ese producto en todos los días.</p>
+			<ul class="lines">
 				{#each totals as product (product.key)}
-					<li>
-						<span>{product.name}</span>
-						<span class="totals__qty">{product.qty}</span>
-					</li>
+					{@render line(product.name, product.qty, isTotalTicked(ticks, report, product.key), () =>
+						save(toggleTotal(ticks, report, product.key))
+					)}
 				{/each}
 			</ul>
-		</div>
+		</section>
 
-		<div id="por-dia">
-			{#each days as day, index (day.date)}
-				{@const orders = distinctOrders(day)}
-				<details class="day" open={0 === index}>
-					<summary class="day__summary">
-						<span>{formatShortDay(day.date)}</span>
-						<span class="meta">· {orders.length} {1 === orders.length ? 'pedido' : 'pedidos'}</span>
-					</summary>
-					<ul class="totals">
-						{#each day.products as product (product.key)}
-							<li>
-								<span>{product.name}</span>
-								<span class="totals__qty">{product.qty}</span>
-							</li>
-						{/each}
-					</ul>
-					<h2 class="day__orders-title">Pedidos</h2>
-					<ul class="orders">
-						{#each orders as order (order.orderId)}
-							{@const label = `Pedido ${order.orderId}`}
-							<li>
-								<span>
-									{#if canOpen(order.orderId)}
-										<a href={resolve('/(app)/despachos/[id]', { id: String(order.orderId) })}>
-											{label}
-										</a>{:else}{label}{/if}{clientAndTime(order)}
-								</span>
-							</li>
-						{/each}
-					</ul>
-				</details>
+		<section id="por-dia">
+			<h2 class="section-title">Por día</h2>
+			<p class="progress meta">{daysDone.done} de {daysDone.all} listos</p>
+			{#each days as day (day.date)}
+				<h3 class="day-title">{formatShortDay(day.date)}</h3>
+				<ul class="lines">
+					{#each day.products as product (product.key)}
+						{@render line(product.name, product.qty, isDayTicked(ticks, day.date, product), () =>
+							save(toggleDay(ticks, report, { date: day.date, key: product.key }))
+						)}
+					{/each}
+				</ul>
 			{/each}
-		</div>
+		</section>
 	{/if}
 </Screen>
 
 <style>
 	p,
 	h2,
+	h3,
 	ul {
 		padding: 0;
 		margin: 0;
@@ -163,86 +158,90 @@
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: var(--space-5);
-		max-width: 360px;
-		margin: var(--space-7) 0 var(--space-8);
+		margin: var(--space-5) 0 var(--space-6);
 	}
 
 	.jump__link {
-		display: flex;
-		align-items: center;
 		justify-content: center;
 		min-height: var(--tap-min);
 		font-weight: var(--weight-semibold);
-		text-decoration: none;
 	}
 
-	#totales,
-	#por-dia {
+	section {
 		scroll-margin-top: var(--space-7);
 	}
 
 	#por-dia {
-		margin-top: var(--space-8);
+		margin-top: var(--space-10);
 	}
 
-	.totals li,
-	.orders li {
-		display: flex;
+	.section-title {
+		font-size: var(--text-3xl);
+		font-weight: var(--weight-bold);
+	}
+
+	.day-title {
+		padding: var(--space-7) 0 var(--space-3);
+		font-size: var(--text-xl);
+		font-weight: var(--weight-bold);
+	}
+
+	.progress {
+		margin: var(--space-6) 0 var(--space-3);
+		font-weight: var(--weight-semibold);
+	}
+
+	.hint {
+		margin-bottom: var(--space-4);
+		font-size: var(--text-sm);
+	}
+
+	.line {
+		display: grid;
+		grid-template-columns: 24px minmax(0, 1fr) auto;
 		gap: var(--space-4);
-		align-items: baseline;
-		justify-content: space-between;
-	}
-
-	.totals li {
+		align-items: center;
+		width: 100%;
+		min-height: var(--tap-min);
 		padding: var(--space-4) 0;
+		font: inherit;
+		font-size: 16px;
+		color: inherit;
+		text-align: left;
+		cursor: pointer;
+		background: none;
+		border: 0;
 		border-bottom: var(--border-w-hair) solid var(--border-default);
 	}
 
-	.totals__qty {
+	.line__name {
+		overflow-wrap: anywhere;
+	}
+
+	.line__check {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		height: 22px;
+		font-size: var(--text-sm);
+		border: 2px solid var(--border-strong);
+		border-radius: 6px;
+	}
+
+	.line__qty {
 		font-size: var(--text-2xl);
 		font-variant-numeric: tabular-nums;
 	}
 
-	.orders {
-		padding-left: var(--space-7);
-		margin-top: var(--space-3);
-		font-size: var(--text-sm);
-	}
-
-	.orders a {
-		display: inline-block;
-		padding-block: var(--space-3);
-		margin-block: calc(-1 * var(--space-3));
-	}
-
-	.day {
-		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.day__summary {
-		display: flex;
-		gap: var(--space-3);
-		align-items: baseline;
-		min-height: 48px;
-		padding: var(--space-5) 0;
-		font-size: var(--text-md);
-		font-weight: var(--weight-bold);
-		cursor: pointer;
-	}
-
-	.day__orders-title {
-		margin: var(--space-7) 0 0;
-		font-size: var(--text-sm);
-		font-weight: var(--weight-semibold);
+	.is-ticked .line__name,
+	.is-ticked .line__qty {
 		color: var(--text-secondary);
+		text-decoration: line-through;
 	}
 
-	.day .orders {
-		padding: 0 0 var(--space-7);
-	}
-
-	.day .orders li {
-		align-items: center;
-		min-height: var(--tap-min);
+	.is-ticked .line__check {
+		color: var(--surface-card);
+		background: var(--border-strong);
 	}
 </style>

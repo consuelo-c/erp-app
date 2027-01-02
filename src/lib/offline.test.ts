@@ -9,6 +9,8 @@ import {
 	fetchJson,
 	lineMark,
 	PRODUCTS_TO_READY_CACHE_KEY,
+	TO_READY_TICKS_KEY,
+	readToReadyTicks,
 	readChecklist,
 	readDispatchCache,
 	readDispatchFilters,
@@ -83,6 +85,7 @@ test("logging out clears the ticks, the filters and Alistar's copy with Despacho
 		[CHECKLIST_KEY, checklists],
 		[DISPATCH_FILTERS_KEY, '{"directions":["PICKUPS"],"movers":["CLIENT"]}'],
 		[PRODUCTS_TO_READY_CACHE_KEY, JSON.stringify(toReady)],
+		[TO_READY_TICKS_KEY, '{"range":"a..b","ticks":[]}'],
 		[OPEN_GROUPS_KEY, '["Dinero"]']
 	]);
 	vi.stubGlobal('localStorage', { removeItem: (key: string) => storage.delete(key) });
@@ -195,4 +198,12 @@ test('filters with an unknown direction or mover fall back to showing everything
 test('a checklist with a non-string line is none', () => {
 	const raw = JSON.stringify({ 1043: { status: 'CONFIRMED', lines: ['7:20', 9] } });
 	expect(readChecklist(raw, '1043', 'CONFIRMED')).toEqual([]);
+});
+
+test('Alistar ticks come back only for the range they were made in', () => {
+	const raw = JSON.stringify({ range: '2026-11-23..2026-11-29', ticks: ['total|3|120'] });
+	expect(readToReadyTicks(raw, '2026-11-23', '2026-11-29')).toEqual(['total|3|120']);
+	expect(readToReadyTicks(raw, '2026-11-30', '2026-12-06')).toEqual([]);
+	expect(readToReadyTicks('{"range":', '2026-11-23', '2026-11-29')).toEqual([]);
+	expect(readToReadyTicks(null, '2026-11-23', '2026-11-29')).toEqual([]);
 });
