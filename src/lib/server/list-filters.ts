@@ -13,7 +13,7 @@ const LISTS = [
 	'personal',
 	'logins',
 	'inventario',
-	'entregas',
+	'efectivo',
 	'auditoria'
 ] as const;
 

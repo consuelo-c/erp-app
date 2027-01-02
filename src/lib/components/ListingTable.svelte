@@ -27,6 +27,7 @@
 		actions?: Snippet<[Row]>;
 		actionsLabel?: string;
 		panel?: Snippet<[Row]>;
+		footer?: Snippet;
 		onopen?: (row: Row) => void;
 		canOpen?: (row: Row) => boolean;
 		rowClass?: (row: Row) => string | false;
@@ -43,6 +44,7 @@
 		actions,
 		actionsLabel = 'Acciones',
 		panel,
+		footer,
 		onopen,
 		canOpen = () => true,
 		rowClass
@@ -124,6 +126,9 @@
 			{/if}
 		{/each}
 	</tbody>
+	{#if footer}
+		<tfoot>{@render footer()}</tfoot>
+	{/if}
 </table>
 
 <style>
@@ -158,6 +163,24 @@
 	td.main {
 		overflow-wrap: anywhere;
 		white-space: normal;
+	}
+
+	tfoot :global(th),
+	tfoot :global(td) {
+		padding: var(--space-4);
+		font-weight: var(--weight-bold);
+		white-space: nowrap;
+		border-top: var(--border-w-strong) solid var(--border-strong);
+	}
+
+	tfoot :global(th) {
+		position: static;
+		background: none;
+		border-bottom: 0;
+	}
+
+	tfoot :global(.end) {
+		text-align: right;
 	}
 
 	tbody tr {

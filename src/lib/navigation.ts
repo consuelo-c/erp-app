@@ -57,12 +57,7 @@ const MENU: MenuParent[] = [
 				policy: 'receivables'
 			},
 			{ label: 'Caja', href: resolve('/(app)/caja'), policy: 'readsCashBook' },
-			{ label: 'Efectivo por entregar', href: resolve('/(app)/efectivo'), policy: 'readsCashTab' },
-			{
-				label: 'Entregas de efectivo',
-				href: resolve('/(app)/entregas-de-efectivo'),
-				policy: 'managesCash'
-			}
+			{ label: 'Efectivo', href: resolve('/(app)/efectivo'), policy: 'readsCashTab' }
 		]
 	},
 	{

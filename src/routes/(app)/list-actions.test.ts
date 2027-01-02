@@ -58,15 +58,48 @@ test('Personal: «Nuevo empleado» in the header even with no employees', () => 
 	);
 });
 
-test('Efectivo: «Registrar entrega» in the header', () => {
+function efectivoMenu(allows: {
+	mine: string | null;
+	receive: string | null;
+	count: string | null;
+}) {
 	const data = {
-		holding: { people: [], depositsToReturn: 0, allows: { record: null, count: null } }
+		handovers: [],
+		count: 0,
+		pageCount: 1,
+		totals: { amount: 0, depositsAmount: 0, total: 0 },
+		depositsToReturn: 0,
+		people: [],
+		allows,
+		filters: { from: '2026-12-01', to: '2026-12-13', page: 1 }
 	};
-	expectHeaderAction(
-		html(EfectivoPage as never, data),
-		'\\/efectivo\\/recibir',
-		'Registrar entrega'
+	return html(EfectivoPage as never, data);
+}
+
+test('Efectivo: the «…» menu always shows its three entries, disabled with the reason under each', () => {
+	const manager = efectivoMenu({
+		mine: 'Usted es la caja: no tiene efectivo por entregar',
+		receive: null,
+		count: null
+	});
+	for (const label of ['Mi efectivo', 'Recibir efectivo', 'Cuadre']) {
+		expect(manager).toContain(label);
+	}
+	expect(manager).toMatch(
+		/disabled[^>]*>[\s\S]*?Mi efectivo[\s\S]*?Usted es la caja: no tiene efectivo por entregar/
 	);
+	expect(manager).toContain('href="/efectivo/recibir"');
+	expect(manager).toContain('href="/efectivo/cuadre"');
+	const driver = efectivoMenu({
+		mine: null,
+		receive: 'Un conductor no recibe entregas',
+		count: 'Tu rol no permite hacerlo'
+	});
+	expect(driver).toContain('Un conductor no recibe entregas');
+	expect(driver).toContain('Tu rol no permite hacerlo');
+	expect(driver).toContain('href="/efectivo/mi-efectivo"');
+	expect(driver).not.toContain('href="/efectivo/cuadre"');
+	expect(driver).not.toContain('href="/efectivo/recibir"');
 });
 
 test('Etiquetas: «Nueva etiqueta» is a button in the header, none at the bottom', () => {

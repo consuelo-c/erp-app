@@ -2,12 +2,13 @@ import { z } from 'zod';
 import { addDays, getTodaysDate, getWeekStart } from '#lib/datetime.ts';
 import { CASH_CONCEPT_LABELS } from '#lib/labels.ts';
 import type { LatestCuadre } from '#lib/latest-cuadre.ts';
+import type { SortDirection } from '#lib/list-sort.ts';
 import { parsePesos } from '#lib/payroll.ts';
 import { holdsAnyRole, POLICIES, type Role } from '#lib/roles.ts';
 import { hasAnyRole, refusedFor, requireRole, type Actor } from '../actor';
 import { auditedInsert, type Row } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { optional, PAGE_SIZE, paginate } from '../query';
+import { optional, orderBySql, PAGE_SIZE, paginate, sortFields } from '../query';
 import {
 	employeeHasTab,
 	hasActiveCashEnvelope,
@@ -140,9 +141,6 @@ async function sumDepositsToReturn(db: D1Database): Promise<number> {
 		.first<{ total: number }>();
 	return row!.total;
 }
-
-const LAST_HANDOVER_DATE_SQL = `(select max(handover_date) from cash_handovers
-	where cash_handovers.employee_id = employees.id and not ${IS_COUNT_SQL})`;
 
 export type StatementAnchor =
 	{ kind: 'HANDOVER'; date: string; counterpart: string | null } | { kind: 'COUNT'; date: string };
@@ -393,19 +391,26 @@ async function buildStatement(
 	};
 }
 
+const HANDOVER_SORTS = ['date', 'from', 'to', 'amount', 'deposits', 'total'] as const;
+
 const handoverListSchema = z.object({
 	from: optional(z.iso.date()),
 	to: optional(z.iso.date()),
 	person: optional(z.coerce.number().int().positive()),
+	...sortFields(HANDOVER_SORTS),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
 export type DateRange = { from: string; to: string };
 
+export type HandoverSort = (typeof HANDOVER_SORTS)[number];
+
 export type HandoverListFilters = {
 	from: string;
 	to: string;
 	person: number | undefined;
+	sort: HandoverSort | undefined;
+	direction: SortDirection | undefined;
 	page: number;
 };
 
@@ -416,10 +421,14 @@ export type HandoverListRow = {
 	giverId: number;
 	receiver: string | null;
 	receiverId: number | null;
+	isCount: boolean;
 	amount: number;
 	depositsAmount: number;
 	orderIds: number[];
 	note: string | null;
+	difference: number | null;
+	recordedBy: string;
+	recordedAt: number | null;
 };
 
 export type HandoverTotals = { amount: number; depositsAmount: number; total: number };
@@ -429,6 +438,8 @@ export type HandoverList = {
 	count: number;
 	pageCount: number;
 	totals: HandoverTotals;
+	depositsToReturn: number;
+	allows: { mine: string | null; receive: string | null; count: string | null };
 	filters: HandoverListFilters;
 };
 
@@ -437,28 +448,34 @@ function handoverListWeek(date: string): DateRange {
 	return { from: weekStart, to: addDays(weekStart, 6) };
 }
 
-function handoverListFilters(input: unknown): HandoverListFilters {
+function handoverListFilters(input: unknown, canFilterPerson: boolean): HandoverListFilters {
 	const parsed = handoverListSchema.parse(input ?? {});
 	const week = handoverListWeek(getTodaysDate());
 	return {
 		from: parsed.from ?? week.from,
 		to: parsed.to ?? week.to,
-		person: parsed.person,
+		person: canFilterPerson ? parsed.person : undefined,
+		sort: parsed.sort,
+		direction: parsed.direction,
 		page: parsed.page
 	};
 }
 
-function handoverListWhere({ from, to, person }: HandoverListFilters) {
-	const range = {
-		sql: `handover_date between ? and ? and not ${IS_COUNT_SQL}`,
-		params: [from, to] as unknown[]
-	};
-	if (undefined === person) {
-		return range;
+function personScope(actor: Actor, person: number | undefined) {
+	if (hasAnyRole(actor, POLICIES.managesCash)) {
+		return undefined === person
+			? null
+			: { sql: `(employee_id = ? or ${RECEIVER_SQL} = ?)`, params: [person, person] };
 	}
+	const own = actor.employeeId ?? 0;
+	return { sql: `(employee_id = ? or ${RECEIVER_SQL} = ?)`, params: [own, own] };
+}
+
+function handoverListWhere({ from, to, person }: HandoverListFilters, actor: Actor) {
+	const scope = personScope(actor, person);
 	return {
-		sql: `${range.sql} and (employee_id = ? or ${RECEIVER_SQL} = ?)`,
-		params: [...range.params, person, person]
+		sql: `handover_date between ? and ?${null === scope ? '' : ` and ${scope.sql}`}`,
+		params: [from, to, ...(scope?.params ?? [])] as unknown[]
 	};
 }
 
@@ -472,19 +489,31 @@ type HandoverQueryRow = {
 	amount: number;
 	attributes: string;
 	note: string | null;
+	created_by: string;
+	created_at: number;
+	recorder_name: string | null;
 };
 
-function readHandoverDeposits(
-	attributes: string
-): Pick<HandoverListRow, 'depositsAmount' | 'orderIds'> {
-	const { deposits } = handoverAttributesSchema.parse(JSON.parse(attributes));
+function readHandoverAttributes(attributes: string): Pick<
+	HandoverListRow,
+	'depositsAmount' | 'orderIds' | 'isCount' | 'difference'
+> & {
+	counted: number;
+} {
+	const { deposits, kind, counted, difference } = handoverAttributesSchema.parse(
+		JSON.parse(attributes)
+	);
 	return {
 		depositsAmount: sumAmounts(deposits),
-		orderIds: deposits.map((deposit) => deposit.order_id)
+		orderIds: deposits.map((deposit) => deposit.order_id),
+		isCount: 'COUNT' === kind,
+		difference: difference ?? null,
+		counted: counted ?? 0
 	};
 }
 
 function toHandoverListRow(row: HandoverQueryRow): HandoverListRow {
+	const { counted, ...attributes } = readHandoverAttributes(row.attributes);
 	return {
 		id: row.id,
 		handoverDate: row.handover_date,
@@ -492,10 +521,69 @@ function toHandoverListRow(row: HandoverQueryRow): HandoverListRow {
 		giverId: row.employee_id,
 		receiver: row.receiver,
 		receiverId: row.receiver_id,
-		amount: row.amount,
-		...readHandoverDeposits(row.attributes),
-		note: row.note
+		...attributes,
+		amount: attributes.isCount ? counted : row.amount,
+		note: row.note,
+		recordedBy: 'system' === row.created_by ? 'Sistema' : (row.recorder_name ?? row.created_by),
+		recordedAt: row.created_at
 	};
+}
+
+const COUNTED_SQL = `coalesce(json_extract(cash_handovers.attributes, '$.counted'), 0)`;
+const SHOWN_AMOUNT_SQL = `(case when ${IS_COUNT_SQL} then ${COUNTED_SQL} else cash_handovers.amount end)`;
+
+const HANDOVER_SORT_SQL = {
+	columns: {
+		date: 'cash_handovers.handover_date',
+		from: employeeNameSql('cash_handovers.employee_id'),
+		to: `(case when ${IS_COUNT_SQL} then 'Cuadre' else coalesce(${employeeNameSql(RECEIVER_SQL)}, 'Caja') end)`,
+		amount: SHOWN_AMOUNT_SQL,
+		deposits: DEPOSITS_AMOUNT_SQL,
+		total: `(${SHOWN_AMOUNT_SQL} + ${DEPOSITS_AMOUNT_SQL})`
+	},
+	latestFirst: 'date',
+	idSql: 'cash_handovers.id'
+} as const;
+
+function handoverOrderSql(filters: HandoverListFilters): string {
+	const leavesCountsLast = 'deposits' === filters.sort || 'total' === filters.sort;
+	const order = orderBySql(filters, HANDOVER_SORT_SQL);
+	return leavesCountsLast ? `${IS_COUNT_SQL} asc, ${order}` : order;
+}
+
+function handoverAllows(actor: Actor): HandoverList['allows'] {
+	return {
+		mine: hasAnyRole(actor, POLICIES.managesCash)
+			? 'Usted es la caja: no tiene efectivo por entregar'
+			: null,
+		receive: hasAnyRole(actor, POLICIES.receivesHandovers)
+			? null
+			: 'Un conductor no recibe entregas',
+		count: refusedFor(actor, POLICIES.countsCash, null)
+	};
+}
+
+async function readHandoverPage(
+	db: D1Database,
+	query: { filters: HandoverListFilters; where: { sql: string; params: unknown[] }; offset: number }
+): Promise<HandoverListRow[]> {
+	const { filters, where, offset } = query;
+	const { results } = await db
+		.prepare(
+			`select id, handover_date, amount, attributes, note, employee_id, created_by, created_at,
+				${RECEIVER_SQL} as receiver_id,
+				${employeeNameSql('cash_handovers.employee_id')} as giver,
+				${employeeNameSql(RECEIVER_SQL)} as receiver,
+				(select contacts.full_name from users
+					join employees on employees.id = users.employee_id
+					join contacts on contacts.id = employees.contact_id
+					where users.username = cash_handovers.created_by) as recorder_name
+			from cash_handovers where ${where.sql}
+			order by ${handoverOrderSql(filters)} limit ? offset ?`
+		)
+		.bind(...where.params, PAGE_SIZE, offset)
+		.all<HandoverQueryRow>();
+	return results.map(toHandoverListRow);
 }
 
 export async function listHandovers(
@@ -503,27 +591,21 @@ export async function listHandovers(
 	input: unknown,
 	actor: Actor | null
 ): Promise<HandoverList> {
-	requireRole(actor, POLICIES.managesCash);
-	const applied = handoverListFilters(input);
-	const where = handoverListWhere(applied);
-	const { count, totals } = await sumHandoverList(db, where);
+	requireRole(actor, POLICIES.readsCashTab);
+	const applied = handoverListFilters(input, hasAnyRole(actor, POLICIES.managesCash));
+	const where = handoverListWhere(applied, actor);
+	const [{ count, totals }, depositsToReturn] = await Promise.all([
+		sumHandoverList(db, where),
+		sumDepositsToReturn(db)
+	]);
 	const { page, pageCount, offset } = paginate(count, applied.page, PAGE_SIZE);
-	const { results } = await db
-		.prepare(
-			`select id, handover_date, amount, attributes, note, employee_id,
-				${RECEIVER_SQL} as receiver_id,
-				${employeeNameSql('cash_handovers.employee_id')} as giver,
-				${employeeNameSql(RECEIVER_SQL)} as receiver
-			from cash_handovers where ${where.sql}
-			order by handover_date desc, id desc limit ? offset ?`
-		)
-		.bind(...where.params, PAGE_SIZE, offset)
-		.all<HandoverQueryRow>();
 	return {
-		handovers: results.map(toHandoverListRow),
+		handovers: await readHandoverPage(db, { filters: applied, where, offset }),
 		count,
 		pageCount,
 		totals,
+		depositsToReturn,
+		allows: handoverAllows(actor),
 		filters: { ...applied, page }
 	};
 }
@@ -534,8 +616,10 @@ async function sumHandoverList(
 ): Promise<{ count: number; totals: HandoverTotals }> {
 	const sums = await db
 		.prepare(
-			`select count(*) as count, coalesce(sum(amount), 0) as amount,
-				coalesce(sum(${DEPOSITS_AMOUNT_SQL}), 0) as deposits_amount
+			`select count(*) as count,
+				coalesce(sum(case when ${IS_COUNT_SQL} then 0 else amount end), 0) as amount,
+				coalesce(sum(case when ${IS_COUNT_SQL} then 0 else ${DEPOSITS_AMOUNT_SQL} end), 0)
+					as deposits_amount
 			from cash_handovers where ${where.sql}`
 		)
 		.bind(...where.params)
@@ -556,13 +640,12 @@ type EmployeeRow = {
 	roles: string | null;
 	active: number | null;
 	balance: number;
-	last_handover_date: string | null;
 };
 
 type PersonHolding = { row: EmployeeRow; balance: number };
 
 const EMPLOYEES_SQL = `select employees.id, contacts.full_name, users.roles, users.active,
-	${balanceSql('employees.id')} as balance, ${LAST_HANDOVER_DATE_SQL} as last_handover_date
+	${balanceSql('employees.id')} as balance
 	from employees join contacts on contacts.id = employees.contact_id
 	left join users on users.employee_id = employees.id`;
 
@@ -642,45 +725,6 @@ export async function listHandoverPeople(
 	const people = [...givers, ...receivers].map(({ employeeId, name }) => ({ employeeId, name }));
 	const byId = new Map(people.map((person) => [person.employeeId, person]));
 	return [...byId.values()].sort((first, second) => first.name.localeCompare(second.name, 'es'));
-}
-
-export type HoldingRow = PersonWithTab & { lastHandoverDate: string | null };
-
-export type HoldingTable = {
-	depositsToReturn: number;
-	people: HoldingRow[];
-	allows: { record: string | null; count: string | null };
-};
-
-function toHoldingRow(person: PersonHolding): HoldingRow {
-	return { ...toPersonWithTab(person), lastHandoverDate: person.row.last_handover_date };
-}
-
-export async function listHoldingPeople(
-	db: D1Database,
-	actor: Actor | null
-): Promise<HoldingTable> {
-	requireRole(actor, POLICIES.readsCashTab);
-	const [holdings, depositsToReturn] = await Promise.all([
-		readTableRows(db, actor),
-		sumDepositsToReturn(db)
-	]);
-	return {
-		depositsToReturn,
-		people: holdings.map(toHoldingRow),
-		allows: {
-			record: refusedFor(actor, POLICIES.receivesHandovers, null),
-			count: refusedFor(actor, POLICIES.countsCash, null)
-		}
-	};
-}
-
-async function readTableRows(db: D1Database, actor: Actor): Promise<PersonHolding[]> {
-	if (hasAnyRole(actor, POLICIES.managesCash)) {
-		return readHoldingPeople(db);
-	}
-	const own = null === actor.employeeId ? null : await readPersonHolding(db, actor.employeeId);
-	return null === own ? [] : [own];
 }
 
 async function readGivers(db: D1Database, actor: Actor): Promise<PersonHolding[]> {
