@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Badge, { ORDER_STATUS_TONES } from '#lib/components/Badge.svelte';
-	import Card from '#lib/components/Card.svelte';
+	import LabelledIcon from '#lib/components/LabelledIcon.svelte';
+	import ListingCard from '#lib/components/ListingCard.svelte';
+	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
 	import HelpCallout from '#lib/components/HelpCallout.svelte';
 	import LabelledNotesMark from '#lib/components/LabelledNotesMark.svelte';
 	import Chip from '#lib/components/Chip.svelte';
@@ -11,16 +13,45 @@
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
-	import SortHeader from '#lib/components/SortHeader.svelte';
 	import { formatLongDay, formatShortDay } from '#lib/datetime.ts';
-	import { readTripTime } from '#lib/franja.ts';
+	import {
+		FRANJA_LABELS,
+		franjaOfTime,
+		readTripTime,
+		readTripTimeKind,
+		type Franja
+	} from '#lib/franja.ts';
 	import { formatListCount, formatPesos } from '#lib/format.ts';
 	import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS } from '#lib/labels.ts';
 	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
-	import type { OrderSummary } from '#lib/server/services/orders.ts';
+	import type { DeliveryMethod, OrderSummary } from '#lib/server/services/orders.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	const COLUMNS: ListingColumn[] = [
+		{ key: 'id', label: '#', sort: 'id' },
+		{ key: 'client', label: 'Cliente', main: true },
+		{ key: 'date', label: 'Evento', sort: 'date' },
+		{ key: 'status', label: 'Estado', sort: 'status', badges: true },
+		{ key: 'delivery', label: 'Entrega' },
+		{ key: 'method', label: 'Método' },
+		{ key: 'total', label: 'Total', end: true },
+		{ key: 'balance', label: 'Saldo', end: true }
+	];
+
+	const METHOD_ICONS = {
+		COMPANY_DELIVERY: 'truck',
+		CLIENT_PICKUP: 'store',
+		EXTERNAL_CARRIER: 'package'
+	} as const satisfies Record<DeliveryMethod, string>;
+
+	const FRANJA_ICONS = { MORNING: 'sun', AFTERNOON: 'sunset' } as const satisfies Record<
+		Franja,
+		string
+	>;
+
+	const openHref = (id: number) => resolve('/(app)/pedidos/[id]', { id: String(id) });
 
 	const filters = $derived(data.filters);
 	const sort = $derived(getActiveSort(filters));
@@ -43,7 +74,7 @@
 	<title>Pedidos · Banquetes Consuelo C</title>
 </svelte:head>
 
-{#snippet badges(order: OrderSummary)}
+{#snippet statusBadges(order: OrderSummary)}
 	<span class="badges">
 		<Badge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Badge>
 		{#if order.hasIncident}
@@ -51,6 +82,38 @@
 		{/if}
 		{#if order.hasNotes}<LabelledNotesMark />{/if}
 	</span>
+{/snippet}
+
+{#snippet method(order: OrderSummary)}
+	<LabelledIcon
+		name={METHOD_ICONS[order.deliveryMethod]}
+		label={DELIVERY_METHOD_LABELS[order.deliveryMethod]}
+	/>
+{/snippet}
+
+{#snippet delivery(order: OrderSummary)}
+	{@const trip = { time: order.deliveryTime, driver_set: order.isDeliveryTimeSet || undefined }}
+	{@const franja = 'FRANJA' === readTripTimeKind(trip) ? franjaOfTime(order.deliveryTime) : null}
+	{formatShortDay(order.deliveryDate)} ·
+	{#if null !== franja}
+		<LabelledIcon name={FRANJA_ICONS[franja]} label={FRANJA_LABELS[franja]} />
+	{:else}
+		{readTripTime(trip).text}
+	{/if}
+{/snippet}
+
+{#snippet balance(order: OrderSummary, isCard: boolean)}
+	{#if null !== order.receivableId}
+		<span class="secondary">CC Nº {order.receivableId}</span>
+	{:else if order.balanceDue < 0}
+		<span class="credit">
+			{`${isCard ? 'Saldo a favor' : 'A favor'} ${formatPesos(-order.balanceDue)}`}
+		</span>
+	{:else if 0 === order.balanceDue}
+		<span class="secondary">Pagado</span>
+	{:else}
+		<span class="secondary">{isCard ? 'Saldo ' : ''}{formatPesos(order.balanceDue)}</span>
+	{/if}
 {/snippet}
 
 <Screen>
@@ -94,84 +157,54 @@
 				/>
 			{/snippet}
 		</ListSearchForm>
-		<ListCount>{countLabel}</ListCount>
 
 		{#if 0 === data.orders.length}
 			<div class="none">
 				<p>Ningún pedido coincide con estos filtros.</p>
 			</div>
 		{:else}
-			<div class="phone-only">
-				{#each data.orders as order (order.id)}
-					<Card href={resolve('/(app)/pedidos/[id]', { id: String(order.id) })}>
-						{#snippet head()}
-							<b class="figure">#{order.id}</b>
-							{@render badges(order)}
-						{/snippet}
-						<p class="meta">{order.clientName} · {formatLongDay(order.eventDate)}</p>
-						<p class="meta">{DELIVERY_METHOD_LABELS[order.deliveryMethod]}</p>
-						<div class="card__amounts">
-							<span class="card__amount">{formatPesos(order.orderTotal)}</span>
-							{#if null !== order.receivableId}
-								<span class="meta">CC Nº {order.receivableId}</span>
-							{:else if order.balanceDue < 0}
-								<span class="meta credit">Saldo a favor {formatPesos(-order.balanceDue)}</span>
-							{:else if 0 === order.balanceDue}
-								<span class="meta">Pagado</span>
-							{:else}
-								<span class="meta">Saldo {formatPesos(order.balanceDue)}</span>
-							{/if}
+			{#each data.orders as order (order.id)}
+				<ListingCard href={openHref(order.id)}>
+					{#snippet badges()}{@render statusBadges(order)}{/snippet}
+					#{order.id} · {order.clientName}
+					{#snippet secondary()}
+						<div>{formatLongDay(order.eventDate)}</div>
+						<div class="delivery">
+							{@render method(order)}
+							{@render delivery(order)}
 						</div>
-					</Card>
-				{/each}
-			</div>
-
-			<table class="table desktop-only">
-				<thead>
-					<tr>
-						<SortHeader label="#" column="id" active={sort} />
-						<th>Cliente</th>
-						<SortHeader label="Evento" column="date" active={sort} />
-						<SortHeader label="Estado" column="status" active={sort} />
-						<th>Entrega</th>
-						<th>Método de entrega</th>
-						<th class="num">Total</th>
-						<th class="num">Saldo</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.orders as order (order.id)}
-						<tr>
-							<td>
-								<a class="row-link" href={resolve('/(app)/pedidos/[id]', { id: String(order.id) })}>
-									<b class="figure">{order.id}</b>
-								</a>
-							</td>
-							<td>{order.clientName}</td>
-							<td class="nowrap">{formatLongDay(order.eventDate)}</td>
-							<td>{@render badges(order)}</td>
-							<td class="nowrap">
-								{formatShortDay(order.deliveryDate)} · {readTripTime({
-									time: order.deliveryTime,
-									driver_set: order.isDeliveryTimeSet || undefined
-								}).text}
-							</td>
-							<td>{DELIVERY_METHOD_LABELS[order.deliveryMethod]}</td>
-							<td class="num nowrap"><b class="figure">{formatPesos(order.orderTotal)}</b></td>
-							{#if null !== order.receivableId}
-								<td class="num nowrap secondary">CC Nº {order.receivableId}</td>
-							{:else if order.balanceDue < 0}
-								<td class="num nowrap credit">A favor {formatPesos(-order.balanceDue)}</td>
-							{:else if 0 === order.balanceDue}
-								<td class="num nowrap secondary">Pagado</td>
-							{:else}
-								<td class="num nowrap secondary">{formatPesos(order.balanceDue)}</td>
-							{/if}
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-
+						<div>{@render balance(order, true)}</div>
+					{/snippet}
+					{#snippet amount()}{formatPesos(order.orderTotal)}{/snippet}
+				</ListingCard>
+			{/each}
+			<ListingTable
+				columns={COLUMNS}
+				rows={data.orders}
+				rowKey={(order) => order.id}
+				active={sort}
+				href={(order) => openHref(order.id)}
+			>
+				{#snippet cell(order, column)}
+					{#if 'id' === column.key}
+						<b class="figure">{order.id}</b>
+					{:else if 'client' === column.key}
+						{order.clientName}
+					{:else if 'date' === column.key}
+						{formatLongDay(order.eventDate)}
+					{:else if 'delivery' === column.key}
+						{@render delivery(order)}
+					{:else if 'method' === column.key}
+						{@render method(order)}
+					{:else if 'total' === column.key}
+						<b class="figure">{formatPesos(order.orderTotal)}</b>
+					{:else}
+						{@render balance(order, false)}
+					{/if}
+				{/snippet}
+				{#snippet badges(order)}{@render statusBadges(order)}{/snippet}
+			</ListingTable>
+			<ListCount>{countLabel}</ListCount>
 			<Pagination current={filters.page} count={data.pageCount} />
 		{/if}
 	{/if}
@@ -182,26 +215,16 @@
 		margin: 0;
 	}
 
-	.desktop-only {
-		display: none;
-	}
-
 	.badges {
 		display: flex;
-		flex: 0 1 auto;
 		flex-wrap: wrap;
 		gap: var(--space-3);
 	}
 
-	.card__amounts {
+	.delivery {
 		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-	}
-
-	.card__amount {
-		font: var(--type-amount);
-		font-variant-numeric: lining-nums tabular-nums;
+		gap: var(--space-3);
+		align-items: center;
 	}
 
 	.empty,
@@ -214,72 +237,11 @@
 		text-align: center;
 	}
 
-	.table {
-		width: 100%;
-		font-size: var(--text-md);
-		border-collapse: collapse;
-	}
-
-	.table :global(th) {
-		padding: var(--space-3) var(--space-4);
-		font-size: var(--text-label);
-		font-weight: var(--weight-bold);
-		line-height: 1.5;
-		color: var(--text-secondary);
-		text-align: left;
-		background: var(--surface-subtle);
-		border-bottom: var(--border-w-strong) solid var(--border-strong);
-	}
-
-	.table td {
-		padding: var(--space-4);
-		vertical-align: middle;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.table .num {
-		font-variant-numeric: tabular-nums;
-		text-align: right;
-	}
-
 	.secondary {
 		color: var(--text-secondary);
 	}
 
 	.credit {
 		color: var(--message-success-fg);
-	}
-
-	.nowrap {
-		white-space: nowrap;
-	}
-
-	.table tbody tr {
-		position: relative;
-	}
-
-	.row-link {
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.row-link::after {
-		position: absolute;
-		inset: 0;
-		content: '';
-	}
-
-	@container (width >= 1024px) {
-		.phone-only {
-			display: none;
-		}
-
-		.desktop-only {
-			display: block;
-		}
-
-		.table.desktop-only {
-			display: table;
-		}
 	}
 </style>
