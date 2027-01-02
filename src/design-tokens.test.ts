@@ -344,6 +344,13 @@ test('popups, modals, sheets and drawers share the float shadow', () => {
 	}
 });
 
+test('a disabled menu row strikes its label and leaves its reason readable', () => {
+	const menu = read('src/lib/components/ActionMenu.svelte');
+	expect(menu).toMatch(/\.action-menu__text \{[^}]*display: inline-flex/);
+	expect(menu).toMatch(/:disabled \.action-menu__label \{[^}]*text-decoration: line-through/);
+	expect(menu).toMatch(/\.action-menu__reason \{[^}]*color: var\(--text-secondary\)/);
+});
+
 test('HelpCallout takes the info pair', () => {
 	const style = read('src/lib/components/HelpCallout.svelte');
 	expect(style).toContain('background: var(--message-info-bg)');
@@ -354,13 +361,16 @@ test('every table header on screen is on sand, and the printouts stay as they ar
 	const rules = sources('src')
 		.filter((path) => '.svelte' === extname(path))
 		.flatMap((path) =>
-			[...read(path).matchAll(/\.table(?: :global\(th\)| th) \{[^}]*\}/g)].map(([rule]) => ({
-				path,
-				rule
-			}))
+			[...read(path).matchAll(/\.(?:listing-)?table(?: :global\(th\)| th) \{[^}]*\}/g)].map(
+				([rule]) => ({
+					path,
+					rule
+				})
+			)
 		);
 	const offenders = rules.filter(({ rule }) => !rule.includes('background: var(--surface-subtle)'));
-	expect(rules.length).toBeGreaterThan(5);
+	expect(rules.map(({ path }) => path)).toContain('src/lib/components/ListingTable.svelte');
+	expect(rules).toHaveLength(7);
 	expect(offenders).toEqual([]);
 });
 

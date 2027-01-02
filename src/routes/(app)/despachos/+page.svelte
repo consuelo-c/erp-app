@@ -430,7 +430,7 @@
 	}
 
 	.trip__spacer {
-		height: var(--tap-min);
+		height: calc(var(--tap-min) + var(--space-4));
 	}
 
 	.trip__reach {
@@ -456,9 +456,17 @@
 
 	.badges {
 		display: flex;
-		flex: none;
+		flex: 0 1 auto;
+		flex-wrap: wrap;
 		gap: var(--space-3);
 		align-items: center;
+		justify-content: flex-end;
+		min-width: 0;
+	}
+
+	.row__id {
+		flex: none;
+		white-space: nowrap;
 	}
 
 	.row__id,

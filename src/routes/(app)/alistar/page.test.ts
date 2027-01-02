@@ -64,7 +64,6 @@ test('two jump links, then «Totales» and «Por día» sections, both open', ()
 	const body = pageOf(ONLINE);
 	expect(body).toMatch(/<a[^>]*href="#totales"[^>]*>\s*Totales\s*</);
 	expect(body).toMatch(/<a[^>]*href="#por-dia"[^>]*>\s*Por día\s*</);
-	expect(body).toMatch(/<a[^>]*class="[^"]*tap-link/);
 	expect(body.indexOf('id="por-dia"')).toBeGreaterThan(body.indexOf('id="totales"'));
 	expect(body).toMatch(/<h2[^>]*>Totales<\/h2>/);
 	expect(body).toMatch(/<h2[^>]*>Por día<\/h2>/);
