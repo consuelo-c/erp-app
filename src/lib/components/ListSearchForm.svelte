@@ -211,6 +211,12 @@
 		gap: var(--control-gap);
 	}
 
+	@media (width <= 359px) {
+		.search-form > .search-form__row--dates {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
 	.search-form > .search-form__row--fields {
 		display: flex;
 		flex-wrap: wrap;

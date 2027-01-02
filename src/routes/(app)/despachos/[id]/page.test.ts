@@ -286,7 +286,7 @@ test('the phone’s copy shows the thread, with «Agregar nota» and «Cambiar»
 	const body = withoutComments(renderPage(data));
 	expect(body).toContain('Faltan copas');
 	expect(body).toMatch(
-		/<button[^>]*disabled[^>]*>\s*<svg[^]*?<\/svg>\s*(<span[^>]*>)?\s*Agregar nota/
+		/<button[^>]*disabled[^>]*>\s*<svg[^]*?<\/svg>\s*(<span[^>]*>\s*)*Agregar nota/
 	);
 	expect(body).toMatch(/<button[^>]*disabled[^>]*>\s*Cambiar/);
 });

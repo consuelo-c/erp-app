@@ -138,7 +138,7 @@
 								<IconComponent name={action.icon} />
 								{#if action.disabled && action.reason}
 									<span class="action-menu__text">
-										{action.label}
+										<span class="action-menu__label">{action.label}</span>
 										<small class="action-menu__reason">{action.reason}</small>
 									</span>
 								{:else}
@@ -230,14 +230,19 @@
 		border: var(--border-w-hair) dashed var(--disabled-border);
 	}
 
+	.action-menu__row:disabled .action-menu__label {
+		text-decoration: line-through;
+	}
+
 	.action-menu__text {
-		display: flex;
+		display: inline-flex;
 		flex-direction: column;
 	}
 
 	.action-menu__reason {
 		max-width: 260px;
 		font-size: var(--text-sm);
+		color: var(--text-secondary);
 		white-space: normal;
 	}
 
