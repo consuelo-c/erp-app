@@ -39,7 +39,7 @@ test("a driver's statement shows with no action button", async () => {
 	});
 	const body = await open(driver);
 	expect(body).toContain('Mi efectivo');
-	expect(body).toContain('Su efectivo');
+	expect(body).toContain('Mi efectivo');
 	expect(body).toContain('$680.000');
 	expect(body).not.toContain('Registrar entrega');
 	expect(body).not.toContain('<form');

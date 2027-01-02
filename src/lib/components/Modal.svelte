@@ -16,6 +16,7 @@
 	function syncOpen(dialog: HTMLDialogElement) {
 		if (open && !dialog.open) {
 			dialog.showModal();
+			dialog.focus();
 		}
 		if (!open && dialog.open) {
 			dialog.close();
@@ -26,6 +27,7 @@
 <dialog
 	class="modal"
 	autofocus
+	tabindex="-1"
 	aria-labelledby={titleId}
 	{@attach syncOpen}
 	onclose={() => (open = false)}

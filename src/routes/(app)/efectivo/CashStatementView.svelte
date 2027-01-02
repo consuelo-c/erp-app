@@ -34,7 +34,7 @@
 	}
 </script>
 
-<h2 class="section-title">{statement.isOwn ? 'Su efectivo' : `Efectivo de ${name}`}</h2>
+<h2 class="section-title">{statement.isOwn ? 'Mi efectivo' : `Efectivo de ${name}`}</h2>
 <p class="meta anchor">
 	{#if null === statement.anchor}
 		{subject} nunca ha entregado efectivo.

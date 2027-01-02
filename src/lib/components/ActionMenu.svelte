@@ -136,10 +136,12 @@
 								onclick={() => choose(action)}
 							>
 								<IconComponent name={action.icon} />
-								{#if action.disabled && action.reason}
+								{#if action.disabled}
 									<span class="action-menu__text">
 										<span class="action-menu__label">{action.label}</span>
-										<small class="action-menu__reason">{action.reason}</small>
+										{#if action.reason}
+											<small class="action-menu__reason">{action.reason}</small>
+										{/if}
 									</span>
 								{:else}
 									{action.label}
@@ -224,7 +226,6 @@
 
 	.action-menu__row:disabled {
 		color: var(--disabled-fg);
-		text-decoration: line-through;
 		cursor: not-allowed;
 		background: var(--disabled-bg);
 		border: var(--border-w-hair) dashed var(--disabled-border);
