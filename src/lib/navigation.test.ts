@@ -25,7 +25,7 @@ test('ADMIN sees the whole tree, in its order, each parent with its icon', () =>
 	expect(outline(menu)).toEqual([
 		'Operación: Despachos, Pedidos, Cotizaciones, Alistar',
 		'Inventario: Productos, Conteos',
-		'Dinero: Cuentas de cobro, Caja, Efectivo por entregar, Entregas de efectivo',
+		'Dinero: Cuentas de cobro, Caja, Efectivo',
 		'Horas: Mi semana, Por empleado, Equipo',
 		'Personas: Personal, Nómina, Contactos',
 		'Reportes: Pérdidas y ganancias, Subalquiler, Auditoría',
@@ -55,8 +55,7 @@ test('every page sits under a parent, at the route it opens; Ayuda is not in the
 		'Conteos /inventario',
 		'Cuentas de cobro /cuentas-de-cobro',
 		'Caja /caja',
-		'Efectivo por entregar /efectivo',
-		'Entregas de efectivo /entregas-de-efectivo',
+		'Efectivo /efectivo',
 		'Mi semana /horas',
 		'Por empleado /horas/empleado',
 		'Equipo /horas/equipo',
@@ -86,7 +85,7 @@ test('each role sees only what it opens; a parent with nothing to open is hidden
 	expect(outline(getMenu(['SALES']))).toEqual([
 		'Operación: Despachos, Pedidos, Cotizaciones, Alistar',
 		'Inventario: Productos, Conteos',
-		'Dinero: Cuentas de cobro, Caja, Efectivo por entregar',
+		'Dinero: Cuentas de cobro, Caja, Efectivo',
 		'Horas: Mi semana',
 		'Personas: Contactos',
 		'Reportes: Subalquiler'
@@ -99,7 +98,7 @@ test('each role sees only what it opens; a parent with nothing to open is hidden
 	expect(outline(getMenu(['DRIVER']))).toEqual([
 		'Operación: Despachos, Alistar',
 		'Inventario: Conteos',
-		'Dinero: Efectivo por entregar',
+		'Dinero: Efectivo',
 		'Horas: Mi semana'
 	]);
 	expect(outline(getMenu([]))).toEqual(['Operación: Despachos', 'Horas: Mi semana']);
@@ -129,8 +128,7 @@ test('the most specific path is the current page', () => {
 	expect(findCurrentHref(menu, '/nomina/7/comprobante')).toBe('/nomina');
 	expect(findCurrentHref(menu, '/pedidos/9')).toBe('/pedidos');
 	expect(findCurrentHref(menu, '/alistar')).toBe('/alistar');
-	expect(findCurrentHref(menu, '/entregas-de-efectivo')).toBe('/entregas-de-efectivo');
-	expect(findCurrentHref(menu, '/efectivo/7')).toBe('/efectivo');
+	expect(findCurrentHref(menu, '/efectivo/recibir')).toBe('/efectivo');
 	expect(findCurrentHref(menu, '/')).toBeUndefined();
 	expect(findCurrentHref(menu, '/ayuda')).toBeUndefined();
 	expect(findCurrentHref(getMenu(['SALES']), '/caja')).toBe('/caja');
@@ -182,7 +180,7 @@ test('the parent holding the current page is the one whose pages list it', () =>
 	const parentOf = (pathname: string) =>
 		findCurrentParent(menu, findCurrentHref(menu, pathname))?.label;
 	expect(parentOf('/caja/registrar')).toBe('Dinero');
-	expect(parentOf('/entregas-de-efectivo')).toBe('Dinero');
+	expect(parentOf('/efectivo/recibir')).toBe('Dinero');
 	expect(parentOf('/productos/12')).toBe('Inventario');
 	expect(parentOf('/pedidos')).toBe('Operación');
 	expect(parentOf('/alistar')).toBe('Operación');
@@ -207,8 +205,7 @@ test('the no-permission screen is titled by the menu page that holds the path', 
 	expect(findPageLabel('/configuracion/ayuda')).toBe('Editar ayuda');
 	expect(findPageLabel('/configuracion')).toBe('Empresa');
 	expect(findPageLabel('/alistar')).toBe('Alistar');
-	expect(findPageLabel('/entregas-de-efectivo')).toBe('Entregas de efectivo');
-	expect(findPageLabel('/efectivo/7')).toBe('Efectivo por entregar');
+	expect(findPageLabel('/efectivo/recibir')).toBe('Efectivo');
 	expect(findPageLabel('/reportes/auditoria')).toBe('Auditoría');
 	expect(findPageLabel('/logins/2')).toBe('Logins');
 	expect(findPageLabel('/')).toBeUndefined();

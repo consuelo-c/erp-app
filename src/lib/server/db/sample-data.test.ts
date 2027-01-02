@@ -10,7 +10,7 @@ import { createMemoryD1 } from './memory-d1';
 import { MANAGER } from './fixture';
 import { openWeek } from '../services/payroll';
 import { getCashBook, movementSchema } from '../services/cash';
-import { getCashStatement, listHandovers, listHoldingPeople } from '../services/cash-handovers';
+import { getCashStatement, listHandovers } from '../services/cash-handovers';
 import { SETTING_SCHEMAS } from '../setting-schemas';
 import { checkDigitOf, contactAttributesSchema, isAutoDocument } from '../services/contacts';
 import { employeeAttributesSchema } from '../services/employees';
@@ -632,29 +632,13 @@ test('a second run keeps an order taken out of Nº 4794', () => {
 	expect(order?.receivable_id).toBeNull();
 });
 
-test('twenty-two entregas fill one page of October, and Luis and Natalia still hold some cash', async () => {
+test('twenty-two entregas fill one page of October, and 250.000 of deposits are still to return', async () => {
 	const db = openSeededD1();
 	const list = await listHandovers(db, { from: '2026-10-01', to: '2026-10-31' }, MANAGER);
 	expect(list).toMatchObject({ count: 22, pageCount: 1 });
 	expect(list.totals).toEqual({ amount: 1_715_000, depositsAmount: 400_000, total: 2_115_000 });
 	expect(list.handovers.filter((handover) => null === handover.receiver)).toHaveLength(1);
-	const holding = await listHoldingPeople(db, MANAGER);
-	expect(holding).toEqual({
-		depositsToReturn: 250_000,
-		people: [
-			expect.objectContaining({
-				name: 'Luis Alberto Mejía',
-				balance: 120_400,
-				lastHandoverDate: '2026-10-14'
-			}),
-			expect.objectContaining({
-				name: 'Natalia Cardona',
-				balance: 160_000,
-				lastHandoverDate: '2026-10-15'
-			})
-		],
-		allows: { record: null, count: null }
-	});
+	expect(list.depositsToReturn).toBe(250_000);
 });
 
 test("Natalia's envelope opens on her last entrega, then her two December deposits", async () => {

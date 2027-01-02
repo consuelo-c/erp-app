@@ -18,3 +18,12 @@ test('a state reason greys the item with the reason', () => {
 test('a role refusal hides the item', () => {
 	expect(allowedAction(action, ROLE_REFUSED)).toBe(false);
 });
+
+test('a role refusal greys the item with its reason when the caller asks to show it', () => {
+	expect(allowedAction(action, ROLE_REFUSED, { showRefused: true })).toEqual({
+		...action,
+		disabled: true,
+		reason: ROLE_REFUSED
+	});
+	expect(allowedAction(action, null, { showRefused: true })).toBe(action);
+});

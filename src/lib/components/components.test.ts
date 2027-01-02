@@ -430,12 +430,7 @@ test('AccordionMenu opens only the parent holding the current page, its pages th
 	const { body } = render(AccordionMenu, { props: { menu, currentHref: '/caja' } });
 	const expandedStates = getButtons(body).map((tag) => tag.match(/aria-expanded="(\w+)"/)?.[1]);
 	expect(expandedStates).toEqual(menu.map(({ label }) => ('Dinero' === label ? 'true' : 'false')));
-	expect(getLinkHrefs(body)).toEqual([
-		'/cuentas-de-cobro',
-		'/caja',
-		'/efectivo',
-		'/entregas-de-efectivo'
-	]);
+	expect(getLinkHrefs(body)).toEqual(['/cuentas-de-cobro', '/caja', '/efectivo']);
 	expect(body.match(/aria-current="page"/g)).toHaveLength(1);
 	expect(body).toMatch(/<a [^>]*href="\/caja"[^>]*aria-current="page"/);
 });

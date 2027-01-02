@@ -14,7 +14,6 @@ import {
 	getPersonWithTab,
 	listHandoverPeople,
 	listHandovers,
-	listHoldingPeople,
 	listPeopleWithTab,
 	listReceivers,
 	recordCount,
@@ -141,7 +140,7 @@ test("Depósitos por devolver: every order's cash deposit not yet given back, le
 		bank_account: 'Bancolombia 123'
 	});
 	await collect(driver, returned, { concept: 'DEPOSIT_REFUND', amount: '300.000' });
-	expect((await listHoldingPeople(db, MANAGER)).depositsToReturn).toBe(500000);
+	expect((await listHandovers(db, {}, MANAGER)).depositsToReturn).toBe(500000);
 });
 
 test('a person who never handed over nor had a cuadre opens at $0, and every line adds up to Tiene', async () => {
@@ -626,7 +625,6 @@ test('a person whose only cash was counted already holds nothing new: a late bac
 	await count(driver, '0');
 	await collect(driver, await onTheRoad(), { amount: '10.000', movement_date: '2026-11-19' });
 	expect(await tieneOf(driver)).toBe(0);
-	expect((await listHoldingPeople(db, MANAGER)).people).toEqual([]);
 });
 
 test('a new cuadre compares the count with the same Tiene, and stored differences stay', async () => {
@@ -665,20 +663,14 @@ test('a cuadre with no difference writes no movement, only the marker', async ()
 	});
 });
 
-test('a cuadre is neither an entrega given nor received: not in the report, nor the last entrega, nor Tiene', async () => {
+test('a cuadre is neither an entrega given nor received: in the list, but not in the totals, nor Tiene', async () => {
 	await collect(driver, await onTheRoad());
 	await addHandover({ person: driver, amount: 100000, date: '2026-11-18' });
 	await count(driver, '580.000');
 	expect(await tieneOf(driver)).toBe(580000);
-	expect((await listHandovers(db, {}, MANAGER)).handovers).toHaveLength(1);
-	expect((await listHoldingPeople(db, MANAGER)).people).toEqual([
-		{
-			employeeId: driver.employeeId,
-			name: 'Carlos Ospina',
-			balance: 580000,
-			lastHandoverDate: '2026-11-18'
-		}
-	]);
+	const list = await listHandovers(db, {}, MANAGER);
+	expect(list.handovers).toHaveLength(2);
+	expect(list.totals).toEqual({ amount: 100000, depositsAmount: 0, total: 100000 });
 });
 
 test('only the drawer records a cuadre, of someone with a tab, with a counted amount', async () => {
@@ -695,47 +687,6 @@ test('only the drawer records a cuadre, of someone with a tab, with a counted am
 		ok: false,
 		errors: { counted: 'Escribe el efectivo contado' }
 	});
-});
-
-test('the summary lists those holding cash now, by name, with their last entrega, those at zero hidden', async () => {
-	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
-	await fixture.employee({ roles: ['DRIVER'], full_name: 'Diego Arango' });
-	await depositCollected(seller);
-	await collect(driver, await onTheRoad(), { movement_date: '2026-11-01' });
-	await addHandover({ person: driver, amount: 80000, date: '2026-11-02' });
-	expect(await listHoldingPeople(db, MANAGER)).toEqual({
-		depositsToReturn: 300000,
-		people: [
-			{
-				employeeId: seller.employeeId,
-				name: 'Ana Restrepo',
-				balance: 300000,
-				lastHandoverDate: null
-			},
-			{
-				employeeId: driver.employeeId,
-				name: 'Carlos Ospina',
-				balance: 600000,
-				lastHandoverDate: '2026-11-02'
-			}
-		],
-		allows: { record: null, count: null }
-	});
-});
-
-test('a driver or Sales rep reads only their own row on the summary, even at $0; the warehouse none', async () => {
-	const seller = await fixture.employee({ roles: ['SALES'], full_name: 'Ana Restrepo' });
-	const warehouse = await fixture.employee({ roles: ['WAREHOUSE'] });
-	await depositCollected(seller);
-	expect(await listHoldingPeople(db, driver)).toMatchObject({
-		people: [{ employeeId: driver.employeeId, balance: 0 }],
-		allows: { record: ROLE_REFUSED }
-	});
-	expect(await listHoldingPeople(db, seller)).toMatchObject({
-		people: [{ employeeId: seller.employeeId, balance: 300000 }],
-		allows: { record: null, count: ROLE_REFUSED }
-	});
-	expect(await statusOf(listHoldingPeople(db, warehouse))).toBe(403);
 });
 
 test("the entregas list's «Persona» names every giver and receiver once", async () => {
@@ -767,15 +718,17 @@ test('the entregas list starts on the current Monday–Sunday week, newest first
 			receiverId: expect.any(Number),
 			amount: 10000,
 			depositsAmount: 0,
+			isCount: false,
 			orderIds: [],
-			note: 'El 2026-11-22'
+			note: 'El 2026-11-22',
+			difference: null,
+			recordedBy: expect.any(String),
+			recordedAt: expect.any(Number)
 		},
 		expect.objectContaining({ id: 2, handoverDate: '2026-11-16' })
 	]);
-	expect(await statusOf(listHandovers(db, {}, driver))).toBe(403);
-	expect(await statusOf(listHandovers(db, {}, await fixture.employee({ roles: ['SALES'] })))).toBe(
-		403
-	);
+	const warehouse = await fixture.employee({ roles: ['WAREHOUSE'] });
+	expect(await statusOf(listHandovers(db, {}, warehouse))).toBe(403);
 });
 
 test('Persona matches the giver or the receiver; Desde and Hasta narrow the range', async () => {
@@ -920,16 +873,6 @@ async function addHolders(): Promise<void> {
 		await addHandover({ person: holder, amount: 10000, date: '2026-11-19' });
 	}
 }
-
-test('the summary reads in as many statements for one holder as for three', async () => {
-	await collect(driver, await onTheRoad());
-	await addHandover({ person: driver, amount: 80000, date: '2026-11-18' });
-	const read = () => listHoldingPeople(db, MANAGER);
-	const forOne = await countStatements(db, read);
-	await addHolders();
-	expect((await read()).people).toHaveLength(3);
-	expect(await countStatements(db, read)).toBe(forOne);
-});
 
 test('the people with a tab read in as many statements for one as for three', async () => {
 	await collect(driver, await onTheRoad());
