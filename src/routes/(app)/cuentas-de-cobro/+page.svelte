@@ -10,9 +10,10 @@
 	import ListCount from '#lib/components/ListCount.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
-	import SortHeader from '#lib/components/SortHeader.svelte';
+	import ListingCard from '#lib/components/ListingCard.svelte';
+	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
 	import { formatLongDay, formatPeriod } from '#lib/datetime.ts';
-	import { formatPesos } from '#lib/format.ts';
+	import { formatListCount, formatPesos } from '#lib/format.ts';
 	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import type { ReceivableSummary } from '#lib/server/services/receivables.ts';
 	import type { PageProps } from './$types';
@@ -31,10 +32,24 @@
 		].filter((piece) => 'string' === typeof piece)
 	);
 	const isFiltered = $derived(0 < applied.length);
-	const countLabel = $derived.by(() => {
-		const count = `${data.total} ${1 === data.total ? 'cuenta de cobro' : 'cuentas de cobro'}`;
-		return 1 < data.pageCount ? `${count} · página ${filters.page} de ${data.pageCount}` : count;
-	});
+	const COLUMNS: ListingColumn[] = [
+		{ key: 'id', label: 'Nº', sort: 'id' },
+		{ key: 'client', label: 'Cliente', main: true },
+		{ key: 'date', label: 'Fecha del servicio', sort: 'date' },
+		{ key: 'total', label: 'Total', end: true },
+		{ key: 'balance', label: 'Saldo', end: true },
+		{ key: 'status', label: 'Estado', badges: true }
+	];
+
+	const openHref = (receivable: ReceivableSummary) =>
+		resolve('/(app)/cuentas-de-cobro/[id]', { id: String(receivable.id) });
+
+	const countLabel = $derived(
+		formatListCount(data.total, ['cuenta de cobro', 'cuentas de cobro'], {
+			page: filters.page,
+			pageCount: data.pageCount
+		})
+	);
 	const isEmpty = $derived(!isFiltered && 0 === data.receivables.length);
 
 	function statusOf(receivable: ReceivableSummary): {
@@ -66,12 +81,14 @@
 
 {#snippet status(receivable: ReceivableSummary)}
 	{@const state = statusOf(receivable)}
-	<Badge tone={state.tone}>{state.label}</Badge>
-	{#if receivable.isInAccounting}
-		<span class="lock" role="img" aria-label="En contabilidad" title="En contabilidad">
-			<Icon name="lock" />
-		</span>
-	{/if}
+	<span class="badges">
+		<Badge tone={state.tone}>{state.label}</Badge>
+		{#if receivable.isInAccounting}
+			<span class="lock" role="img" aria-label="En contabilidad" title="En contabilidad">
+				<Icon name="lock" />
+			</span>
+		{/if}
+	</span>
 {/snippet}
 
 {#snippet balance(receivable: ReceivableSummary, isLabelled: boolean)}
@@ -122,71 +139,46 @@
 				</Field>
 			{/snippet}
 		</ListSearchForm>
-		<ListCount>
-			{[countLabel, ...applied].join(' · ')}
-		</ListCount>
 
 		{#if 0 === data.receivables.length}
 			<div class="none">
 				<p>Ninguna cuenta de cobro coincide con estos filtros.</p>
 			</div>
 		{:else}
-			<ul class="phone-only phone-rows">
-				{#each data.receivables as receivable (receivable.id)}
-					<li>
-						<a
-							class="phone-row"
-							href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(receivable.id) })}
-						>
-							<span class="phone-row__main">
-								<b>{receivable.clientName}</b>
-								<span class="meta">
-									Nº {receivable.id} · {formatLongDay(receivable.serviceDate)} · Total {formatPesos(
-										receivable.total
-									)}
-								</span>
-								<span class="row__status">
-									{@render status(receivable)}
-								</span>
-							</span>
-							<span class="phone-row__amount">{@render balance(receivable, true)}</span>
-						</a>
-					</li>
-				{/each}
-			</ul>
-
-			<table class="table desktop-only">
-				<thead>
-					<tr>
-						<SortHeader label="Nº" column="id" active={sort} isNumeric />
-						<th>Cliente</th>
-						<SortHeader label="Fecha del servicio" column="date" active={sort} />
-						<th class="num">Total</th>
-						<th class="num">Saldo</th>
-						<th>Estado</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.receivables as receivable (receivable.id)}
-						<tr>
-							<td class="num">
-								<a
-									class="row-link"
-									href={resolve('/(app)/cuentas-de-cobro/[id]', { id: String(receivable.id) })}
-								>
-									<b>{receivable.id}</b>
-								</a>
-							</td>
-							<td>{receivable.clientName}</td>
-							<td class="nowrap">{formatLongDay(receivable.serviceDate)}</td>
-							<td class="num nowrap"><b class="figure">{formatPesos(receivable.total)}</b></td>
-							<td class="num nowrap">{@render balance(receivable, false)}</td>
-							<td>{@render status(receivable)}</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-
+			{#each data.receivables as receivable (receivable.id)}
+				<ListingCard href={openHref(receivable)}>
+					{#snippet badges()}{@render status(receivable)}{/snippet}
+					{receivable.clientName}
+					{#snippet secondary()}
+						<div>Nº {receivable.id} · {formatLongDay(receivable.serviceDate)}</div>
+						<div>Total {formatPesos(receivable.total)}</div>
+					{/snippet}
+					{#snippet amount()}{@render balance(receivable, true)}{/snippet}
+				</ListingCard>
+			{/each}
+			<ListingTable
+				columns={COLUMNS}
+				rows={data.receivables}
+				rowKey={(receivable) => receivable.id}
+				active={sort}
+				href={openHref}
+			>
+				{#snippet cell(receivable, column)}
+					{#if 'id' === column.key}
+						<b class="figure">{receivable.id}</b>
+					{:else if 'client' === column.key}
+						{receivable.clientName}
+					{:else if 'date' === column.key}
+						{formatLongDay(receivable.serviceDate)}
+					{:else if 'total' === column.key}
+						<b class="figure">{formatPesos(receivable.total)}</b>
+					{:else}
+						{@render balance(receivable, false)}
+					{/if}
+				{/snippet}
+				{#snippet badges(receivable)}{@render status(receivable)}{/snippet}
+			</ListingTable>
+			<ListCount>{[countLabel, ...applied].join(' · ')}</ListCount>
 			<Pagination current={filters.page} count={data.pageCount} />
 		{/if}
 	{/if}
@@ -197,12 +189,9 @@
 		margin: 0;
 	}
 
-	.desktop-only {
-		display: none;
-	}
-
-	.row__status {
+	.badges {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-3);
 		align-items: center;
 	}
@@ -226,68 +215,7 @@
 		gap: var(--space-3);
 	}
 
-	.table {
-		width: 100%;
-		font-size: var(--text-md);
-		border-collapse: collapse;
-	}
-
-	.table :global(th) {
-		padding: var(--space-3) var(--space-4);
-		font-size: var(--text-label);
-		font-weight: var(--weight-bold);
-		line-height: 1.5;
-		color: var(--text-secondary);
-		text-align: left;
-		background: var(--surface-subtle);
-		border-bottom: var(--border-w-strong) solid var(--border-strong);
-	}
-
-	.table td {
-		padding: var(--space-4);
-		vertical-align: middle;
-		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.table .num {
-		font-variant-numeric: tabular-nums;
-		text-align: right;
-	}
-
 	.credit {
 		color: var(--message-success-fg);
-	}
-
-	.nowrap {
-		white-space: nowrap;
-	}
-
-	.table tbody tr {
-		position: relative;
-	}
-
-	.row-link {
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.row-link::after {
-		position: absolute;
-		inset: 0;
-		content: '';
-	}
-
-	@container (width >= 1024px) {
-		.phone-only {
-			display: none;
-		}
-
-		.desktop-only {
-			display: block;
-		}
-
-		.table.desktop-only {
-			display: table;
-		}
 	}
 </style>
