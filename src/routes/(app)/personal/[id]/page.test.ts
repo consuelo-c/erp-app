@@ -240,3 +240,27 @@ test('a refused deactivation shows its message and leaves the contract terminate
 	expect(html).toContain('No puedes desactivar tu propio login');
 	expect((await getEmployee(db, id, own))?.isEmployed).toBe(false);
 });
+
+test('a refused «Terminar contrato» keeps the date that was typed and shows the refusal', async () => {
+	const id = await hired();
+	const refused = (await actions.end(eventFor(id, { end: '1990-01-01' }) as never)) as {
+		status: number;
+		data: object;
+	};
+	expect(refused.status).toBe(400);
+	const html = await screenOf(id, refused.data);
+	expect(html).toContain('La fecha de retiro no puede ser anterior al ingreso');
+	expect(html).toMatch(/<input[^>]*name="end"[^>]*value="1990-01-01"/);
+});
+
+test('a refused «Reingresar» keeps the date that was typed and shows the refusal', async () => {
+	const id = await hired();
+	const refused = (await actions.rehire(eventFor(id, { start: '2030-01-01' }) as never)) as {
+		status: number;
+		data: object;
+	};
+	expect(refused.status).toBe(400);
+	const html = await screenOf(id, refused.data);
+	expect(html).toContain('Este empleado ya está trabajando');
+	expect(html).toMatch(/<input[^>]*name="start"[^>]*value="2030-01-01"/);
+});

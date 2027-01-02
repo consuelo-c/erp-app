@@ -8,7 +8,6 @@
 		dayProgress,
 		isDayTicked,
 		isTotalTicked,
-		keepCurrentTicks,
 		toggleDay,
 		toggleTotal,
 		totalsProgress
@@ -33,11 +32,12 @@
 			.filter((day) => 0 < day.products.length)
 	);
 
-	let ticks = $derived(keepCurrentTicks(new Set(loadToReadyTicks(report.from, report.to)), report));
+	let ticks = $derived(new Set(loadToReadyTicks(report)));
+
+	$effect(() => saveToReadyTicks(report.from, report.to, [...ticks]));
 
 	function save(next: Set<string>) {
 		ticks = next;
-		saveToReadyTicks(report.from, report.to, [...next]);
 	}
 
 	const totalsDone = $derived(totalsProgress(ticks, report));
@@ -198,14 +198,14 @@
 
 	.line {
 		display: grid;
-		grid-template-columns: 24px minmax(0, 1fr) auto;
+		grid-template-columns: var(--space-12) minmax(0, 1fr) auto;
 		gap: var(--space-4);
 		align-items: center;
 		width: 100%;
 		min-height: var(--tap-min);
 		padding: var(--space-4) 0;
 		font: inherit;
-		font-size: 16px;
+		font-size: var(--text-base);
 		color: inherit;
 		text-align: left;
 		cursor: pointer;
@@ -222,8 +222,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 22px;
-		height: 22px;
+		width: var(--space-11);
+		height: var(--space-11);
 		font-size: var(--text-sm);
 		border: 2px solid var(--border-strong);
 		border-radius: 6px;

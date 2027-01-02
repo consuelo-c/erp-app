@@ -5,6 +5,7 @@ import {
 	MOVER_FILTERS,
 	type DispatchFilters
 } from './dispatch';
+import { keepCurrentTicks, type TickReport } from './alistar-ticks';
 import type { DispatchDay } from './server/services/dispatch';
 import type { DespachosAllows, OrderDetail } from './server/services/orders';
 import type { ProductsToReady } from './server/services/reports';
@@ -267,17 +268,29 @@ export function readToReadyTicks(raw: string | null, from: string, to: string): 
 	}
 }
 
-export function loadToReadyTicks(from: string, to: string): string[] {
+export function loadToReadyTicks(report: TickReport & { from: string; to: string }): string[] {
 	try {
-		return readToReadyTicks(localStorage.getItem(TO_READY_TICKS_KEY), from, to);
+		return currentToReadyTicks(localStorage.getItem(TO_READY_TICKS_KEY), report);
 	} catch {
 		return [];
 	}
 }
 
+export function packToReadyTicks(from: string, to: string, ticks: string[]): string {
+	return JSON.stringify({ range: `${from}..${to}`, ticks });
+}
+
+export function currentToReadyTicks(
+	raw: string | null,
+	report: TickReport & { from: string; to: string }
+): string[] {
+	const saved = new Set(readToReadyTicks(raw, report.from, report.to));
+	return [...keepCurrentTicks(saved, report)];
+}
+
 export function saveToReadyTicks(from: string, to: string, ticks: string[]): void {
 	try {
-		localStorage.setItem(TO_READY_TICKS_KEY, JSON.stringify({ range: `${from}..${to}`, ticks }));
+		localStorage.setItem(TO_READY_TICKS_KEY, packToReadyTicks(from, to, ticks));
 		// eslint-disable-next-line no-empty -- localStorage may be blocked, full or missing
 	} catch {}
 }

@@ -92,9 +92,9 @@
 		const isTermination = '?/end' === action.search;
 		const offersLoginDeactivation = null === employee.allows.deactivateLogin;
 		return async ({ result, update }) => {
-			await update();
+			await update({ reset: 'success' === result.type });
 			loginOpen = isTermination && 'success' === result.type && offersLoginDeactivation;
-			if ('failure' !== result.type) {
+			if ('success' === result.type) {
 				endOpen = false;
 				rehireOpen = false;
 			}
