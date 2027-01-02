@@ -147,10 +147,13 @@ test('an edit ignores total_quantity, which stays out of the EDITED event', asyn
 	expect(JSON.parse(String(events()[1].after))).toEqual({ rental_price: 9000 });
 });
 
-test('Inactivo deactivates the product, which stays in the list', async () => {
+test('Inactivo deactivates the product, which leaves Activos and shows under Inactivos', async () => {
 	const id = await product(chair);
 	await updateProduct(db, { ...chair, id, active: 'off' }, MANAGER);
-	expect((await listProducts(db, {}, MANAGER)).products).toMatchObject([{ id, isActive: false }]);
+	expect((await listProducts(db, {}, MANAGER)).products).toEqual([]);
+	expect((await listProducts(db, { status: 'inactivos' }, MANAGER)).products).toMatchObject([
+		{ id, isActive: false }
+	]);
 });
 
 test('the picker lists each group once, with its category', async () => {
@@ -227,11 +230,11 @@ test('the price per day must be above zero; the total quantity may be zero', asy
 	expect((await product({ ...chair, total_quantity: '0' })) > 0).toBe(true);
 });
 
-test('SALES lists products but cannot open, create or edit one', async () => {
+test('SALES lists and reads products but cannot create or edit one', async () => {
 	const id = await product(chair);
 	expect((await listProducts(db, {}, SALES)).products).toHaveLength(1);
+	expect(await getProduct(db, id, SALES)).toMatchObject({ id, name: 'Silla Tiffany' });
 	const refusals = await Promise.all([
-		getProduct(db, id, SALES).catch((caught: unknown) => caught),
 		createProduct(db, chair, SALES).catch((caught: unknown) => caught),
 		updateProduct(db, { ...chair, id }, SALES).catch((caught: unknown) => caught)
 	]);

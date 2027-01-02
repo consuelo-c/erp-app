@@ -19,6 +19,7 @@
 		changeMessage?: string;
 		isOffline?: boolean;
 		recordId?: number;
+		isReadOnly?: boolean;
 	}
 
 	let {
@@ -27,7 +28,8 @@
 		addMessage,
 		changeMessage,
 		isOffline = false,
-		recordId
+		recordId,
+		isReadOnly = false
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -77,7 +79,7 @@
 					<p class="notes__text">{note.text}</p>
 					<p class="timeline__meta">
 						{note.author} · {formatInstant(note.createdAt)}{#if null !== note.editedAt}
-							· editada {formatInstant(note.editedAt)}{/if}{#if note.canChange}
+							· editada {formatInstant(note.editedAt)}{/if}{#if note.canChange && !isReadOnly}
 							·
 							<Button
 								type="button"
@@ -109,31 +111,35 @@
 	</Field>
 {/snippet}
 
-<Modal
-	bind:open={isAddOpen}
-	title="Agregar nota"
-	body="La ve todo el equipo, nunca el cliente. No se puede borrar."
->
-	<form
-		id={addFormId}
-		method="POST"
-		action="?/agregarNota"
-		novalidate
-		use:enhance={add.submit(closeOnSuccess(() => (isAddOpen = false)))}
+{#if !isReadOnly}
+	<Modal
+		bind:open={isAddOpen}
+		title="Agregar nota"
+		body="La ve todo el equipo, nunca el cliente. No se puede borrar."
 	>
-		<FormBanner message={add.errors.banner} />
-		{#if undefined !== recordId}
-			<input type="hidden" name="id" value={recordId} />
-		{/if}
-		{@render noteField(`${addFormId}-text`, add.errors)}
-	</form>
-	{#snippet actions()}
-		<Button type="button" variant="outlined" onclick={() => (isAddOpen = false)}>Cancelar</Button>
-		<Button type="submit" form={addFormId} size="md" disabled={'' === text.trim()}>Guardar</Button>
-	{/snippet}
-</Modal>
+		<form
+			id={addFormId}
+			method="POST"
+			action="?/agregarNota"
+			novalidate
+			use:enhance={add.submit(closeOnSuccess(() => (isAddOpen = false)))}
+		>
+			<FormBanner message={add.errors.banner} />
+			{#if undefined !== recordId}
+				<input type="hidden" name="id" value={recordId} />
+			{/if}
+			{@render noteField(`${addFormId}-text`, add.errors)}
+		</form>
+		{#snippet actions()}
+			<Button type="button" variant="outlined" onclick={() => (isAddOpen = false)}>Cancelar</Button>
+			<Button type="submit" form={addFormId} size="md" disabled={'' === text.trim()}>
+				Guardar
+			</Button>
+		{/snippet}
+	</Modal>
+{/if}
 
-{#if changing}
+{#if changing && !isReadOnly}
 	<Modal
 		bind:open={isChangeOpen}
 		title="Cambiar nota"

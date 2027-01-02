@@ -6,9 +6,11 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import Field from '#lib/components/Field.svelte';
-	import Icon from '#lib/components/Icon.svelte';
+	import Badge from '#lib/components/Badge.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
+	import ListingCard from '#lib/components/ListingCard.svelte';
+	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
@@ -17,17 +19,32 @@
 	import { formatCivilDate, getInstantDate } from '#lib/datetime.ts';
 	import type { Refused } from '#lib/form-errors.svelte.ts';
 	import { formatInteger, formatListCount } from '#lib/format.ts';
-	import { CATEGORY_ICONS, CATEGORY_LABELS } from '#lib/labels.ts';
-	import type { CountSheetProduct } from '#lib/server/services/inventory.ts';
+	import { CATEGORY_LABELS } from '#lib/labels.ts';
+	import type { CountSheetProduct, CountSheetRow } from '#lib/server/services/inventory.ts';
 	import CountPopup from './CountPopup.svelte';
 	import ReviewPopup from './ReviewPopup.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
+	const COLUMNS: ListingColumn[] = [
+		{ key: 'name', label: 'Producto', sort: 'name', main: true },
+		{ key: 'badges', label: 'Etiquetas', badges: true },
+		{ key: 'stock', label: 'En sistema', sort: 'stock', end: true },
+		{ key: 'quantity', label: 'Cantidad', sort: 'quantity', end: true },
+		{ key: 'counter', label: 'Contó' },
+		{ key: 'sentAt', label: 'Contado' },
+		{ key: 'note', label: 'Notas' }
+	];
+
 	const products = $derived(data.products);
 
 	const filters = $derived(data.filters);
+	const sort = $derived(
+		undefined === filters.sort
+			? { column: 'name', direction: 'asc' as const }
+			: { column: filters.sort, direction: filters.direction ?? ('asc' as const) }
+	);
 	const isFiltered = $derived('' !== filters.search || undefined !== filters.category);
 	const isEmpty = $derived(!isFiltered && 0 === products.length);
 
@@ -92,8 +109,8 @@
 		}
 	}
 
-	function isTappable(tap: string): boolean {
-		return 'none' !== tap;
+	function isTappable(product: CountSheetRow): boolean {
+		return 'none' !== product.tap;
 	}
 
 	function flash(productId: number) {
@@ -125,19 +142,21 @@
 			pageCount: data.pageCount
 		})
 	);
-
-	const noneText = $derived.by(() => {
-		const { search, category } = filters;
-		const among = category ? ` en ${CATEGORY_LABELS[category]}` : '';
-		return '' === search
-			? `Aún no hay productos${among}.`
-			: `Nada coincide con «${search}»${among}.`;
-	});
 </script>
 
 <svelte:head>
 	<title>Conteos · Banquetes Consuelo C</title>
 </svelte:head>
+
+{#snippet badgeList(product: CountSheetRow)}
+	{#if product.pending}
+		<Badge tone="warning">
+			Conteo pendiente: {formatInteger(product.pending.quantity)} por {product.pending.counter}
+		</Badge>
+	{:else if product.isRejected}
+		<Badge tone="error">Conteo rechazado</Badge>
+	{/if}
+{/snippet}
 
 <Screen>
 	{#snippet header()}
@@ -146,7 +165,7 @@
 
 	{#if isEmpty}
 		<div class="empty">
-			<p><strong>Aún no hay productos</strong></p>
+			<p class="meta">Aún no hay productos.</p>
 		</div>
 	{:else}
 		{#if loadFailed}
@@ -175,74 +194,55 @@
 
 		{#if 0 === products.length}
 			<div class="none">
-				<p class="meta">{noneText}</p>
+				<p class="meta">Ningún producto coincide con estos filtros.</p>
 			</div>
 		{:else}
-			<div class="scroll">
-				<table class="table">
-					<thead>
-						<tr>
-							<th class="sticky">Producto</th>
-							<th class="num">En sistema</th>
-							<th class="num">Cantidad</th>
-							<th>Contó</th>
-							<th>Contado</th>
-							<th>Notas</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each products as product (product.id)}
-							{@const category = CATEGORY_LABELS[product.category]}
-							{@const count = product.approved}
-							<tr
-								class={[
-									'row',
-									'none' !== product.tap && 'row--tap',
-									flashed === product.id && 'row--flash'
-								]}
-								data-tap={'none' === product.tap ? undefined : product.tap}
-								tabindex={isTappable(product.tap) ? 0 : undefined}
-								role={isTappable(product.tap) ? 'button' : undefined}
-								onclick={isTappable(product.tap) ? () => openCount(product.id) : undefined}
-								onkeydown={isTappable(product.tap)
-									? (event) => {
-											if ('Enter' === event.key || ' ' === event.key) {
-												event.preventDefault();
-												openCount(product.id);
-											}
-										}
-									: undefined}
-							>
-								<td class="sticky">
-									<span class="name">
-										<span class="hint" title={category}>
-											<Icon name={CATEGORY_ICONS[product.category]} />
-											<span class="visually-hidden">{category}</span>
-										</span>
-										{catalogName(product)}
-									</span>
-									{#if product.pending}
-										<span class="flag flag--pending">
-											⚠ Conteo pendiente: {formatInteger(product.pending.quantity)} por {product
-												.pending.counter}
-										</span>
-									{:else if product.isRejected}
-										<span class="flag flag--rejected">✕ Conteo rechazado</span>
-									{/if}
-								</td>
-								<td class="num">{formatInteger(product.stock)}</td>
-								<td class="num">{count ? formatInteger(count.quantity) : '—'}</td>
-								<td>{count?.counter ?? '—'}</td>
-								<td>{count ? formatCivilDate(getInstantDate(count.sentAt)) : '—'}</td>
-								<td class="notes">{count ? (count.note ?? '') : '—'}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-			<div class="below-table">
-				<ListCount>{countLabel}</ListCount>
-			</div>
+			{#each products as product (product.id)}
+				{@const count = product.approved}
+				<ListingCard onopen={isTappable(product) ? () => openCount(product.id) : undefined}>
+					{#snippet badges()}{@render badgeList(product)}{/snippet}
+					{catalogName(product)}
+					{#snippet secondary()}
+						<div>En sistema {formatInteger(product.stock)}</div>
+						{#if count}
+							<div>
+								Cantidad {formatInteger(count.quantity)} · {count.counter} · {formatCivilDate(
+									getInstantDate(count.sentAt)
+								)}
+							</div>
+							{#if count.note}<div>{count.note}</div>{/if}
+						{/if}
+					{/snippet}
+				</ListingCard>
+			{/each}
+			<ListingTable
+				columns={COLUMNS}
+				rows={products}
+				rowKey={(product) => product.id}
+				active={sort}
+				onopen={(product) => openCount(product.id)}
+				canOpen={isTappable}
+				rowClass={(product) => flashed === product.id && 'row--flash'}
+			>
+				{#snippet cell(product, column)}
+					{@const count = product.approved}
+					{#if 'name' === column.key}
+						{catalogName(product)}
+					{:else if 'stock' === column.key}
+						{formatInteger(product.stock)}
+					{:else if 'quantity' === column.key}
+						{count ? formatInteger(count.quantity) : '—'}
+					{:else if 'counter' === column.key}
+						{count?.counter ?? '—'}
+					{:else if 'sentAt' === column.key}
+						{count ? formatCivilDate(getInstantDate(count.sentAt)) : '—'}
+					{:else}
+						<span class="notes">{count ? (count.note ?? '') : '—'}</span>
+					{/if}
+				{/snippet}
+				{#snippet badges(product)}{@render badgeList(product)}{/snippet}
+			</ListingTable>
+			<ListCount>{countLabel}</ListCount>
 			<Pagination current={filters.page} count={data.pageCount} />
 		{/if}
 	{/if}
@@ -292,90 +292,16 @@
 		text-align: center;
 	}
 
-	.scroll {
-		overflow-x: auto;
-	}
-
-	.below-table {
-		--list-count-margin: var(--space-4) 0 var(--space-10);
-	}
-
-	.table {
-		width: 100%;
-		font-size: var(--text-md);
-		white-space: nowrap;
-		border-collapse: collapse;
-	}
-
-	.table th {
-		padding: var(--space-3) var(--space-4);
-		font-size: var(--text-label);
-		font-weight: var(--weight-bold);
-		color: var(--text-secondary);
-		text-align: left;
-		background: var(--surface-subtle);
-		border-bottom: var(--border-w-strong) solid var(--border-strong);
-	}
-
-	.table td {
-		height: 48px;
-		padding: var(--space-3) var(--space-4);
-		background: var(--surface-page);
-		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.num {
-		font-variant-numeric: tabular-nums;
-		text-align: right;
-	}
-
-	.sticky {
-		position: sticky;
-		left: 0;
-		z-index: 1;
-		max-width: 52vw;
-		white-space: normal;
-		box-shadow: 1px 0 0 var(--border-default);
-	}
-
-	.name {
-		display: flex;
-		gap: var(--space-3);
-		align-items: center;
-		font-weight: var(--weight-semibold);
-	}
-
-	.hint {
-		display: inline-flex;
-	}
-
-	.flag {
-		display: block;
-		margin-top: var(--space-1);
-		font-size: var(--text-label);
-		font-weight: var(--weight-semibold);
-	}
-
-	.flag--pending {
-		color: var(--message-warning-fg);
-	}
-
-	.flag--rejected {
-		color: var(--message-error-fg);
-	}
-
 	.notes {
+		display: inline-block;
 		max-width: 220px;
 		overflow: hidden;
 		text-overflow: ellipsis;
+		vertical-align: bottom;
 		color: var(--text-secondary);
 	}
 
-	.row--tap {
-		cursor: pointer;
-	}
-
-	.row--flash td {
+	:global(tr.row--flash td) {
 		animation: flash 1.6s ease-out;
 	}
 
@@ -383,14 +309,5 @@
 		from {
 			background: var(--message-warning-bg);
 		}
-	}
-
-	.visually-hidden {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		white-space: nowrap;
-		clip-path: inset(50%);
 	}
 </style>

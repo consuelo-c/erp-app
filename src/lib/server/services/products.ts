@@ -3,9 +3,9 @@ import { POLICIES } from '#lib/roles.ts';
 import { requireRole, type Actor } from '../actor';
 import { auditedInsert, auditedUpdate } from '../audit';
 import { invalid, messageRefusal, refusal, type Refusal, type SaveResult } from '../result';
-import { sortCatalog } from '#lib/catalog.ts';
+import { sortByName, sortByNumber } from '#lib/catalog.ts';
 import { fold } from '#lib/format.ts';
-import { pageOfList } from '../query';
+import { pageOfList, sortFields } from '../query';
 import { firstNoteStatements, hasNotesSql, readNotes, type Note } from './notes';
 import { openingStock } from './stock';
 
@@ -232,9 +232,13 @@ async function batchUnlessDuplicateVariant(
 	}
 }
 
+export const PRODUCT_STATUSES = ['activos', 'inactivos', 'todos'] as const;
+
 const listSchema = z.object({
 	search: z.string().trim().catch(''),
 	category: z.enum(CATEGORIES).optional().catch(undefined),
+	status: z.enum(PRODUCT_STATUSES).catch('activos'),
+	...sortFields(['name', 'price', 'stock']),
 	page: z.coerce.number().int().min(1).catch(1)
 });
 
@@ -260,7 +264,7 @@ export function matchesSearch(
 
 async function readProducts(
 	db: D1Database,
-	filters: Pick<ProductFilters, 'search' | 'category'>
+	filters: Pick<ProductFilters, 'search' | 'category' | 'status'>
 ): Promise<ListedProduct[]> {
 	const { results } = await db
 		.prepare(SELECT_LISTED_PRODUCT)
@@ -271,7 +275,21 @@ async function readProducts(
 			hasNotes: 1 === row.has_notes
 		}))
 		.filter(({ category }) => undefined === filters.category || category === filters.category)
+		.filter(
+			(product) => 'todos' === filters.status || product.isActive === ('activos' === filters.status)
+		)
 		.filter((product) => matchesSearch(product, filters.search));
+}
+
+function sortProducts(products: ListedProduct[], filters: ProductFilters): ListedProduct[] {
+	const direction = filters.direction ?? 'asc';
+	if ('price' === filters.sort) {
+		return sortByNumber(products, direction, (product) => product.rentalPrice);
+	}
+	if ('stock' === filters.sort) {
+		return sortByNumber(products, direction, (product) => product.totalQuantity);
+	}
+	return sortByName(products, direction);
 }
 
 export async function listProducts(
@@ -281,7 +299,7 @@ export async function listProducts(
 ): Promise<ProductList> {
 	requireRole(actor, POLICIES.products);
 	const parsed = listSchema.parse(input ?? {});
-	const matching = sortCatalog(await readProducts(db, parsed));
+	const matching = sortProducts(await readProducts(db, parsed), parsed);
 	const { items, total, page, pageCount } = pageOfList(matching, parsed.page);
 	return { products: items, total, pageCount, filters: { ...parsed, page } };
 }
@@ -306,7 +324,7 @@ export async function getProduct(
 	id: number,
 	actor: Actor | null
 ): Promise<ProductDetail | null> {
-	requireRole(actor, POLICIES.manageProducts);
+	requireRole(actor, POLICIES.products);
 	const [row, notes] = await Promise.all([
 		findRow(db, id),
 		readNotes(db, { subject: 'PRODUCT', id }, actor)
@@ -401,7 +419,7 @@ export async function listCatalogProducts(
 	actor: Actor | null
 ): Promise<CatalogProduct[]> {
 	requireRole(actor, POLICIES.products);
-	const products = await readProducts(db, { search: '' });
+	const products = await readProducts(db, { search: '', status: 'todos' });
 	return products
 		.sort((first, second) => first.name.localeCompare(second.name, 'es'))
 		.filter((product) => product.isActive)

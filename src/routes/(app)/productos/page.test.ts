@@ -34,50 +34,56 @@ function listOf(products: ListedProduct[], canEdit: boolean): string {
 	return withoutComments(render(Page, { props: { data } as never }).body);
 }
 
-const PAGE_LINK =
-	/<a target="_blank" rel="noopener" href="https:\/\/consueloc\.com\/producto\/silla-tiffany-dorada\/" class="icon-btn[^"]*" aria-label="Abrir página" title="Abrir página">/;
+const PAGE_HREF = 'href="https://consueloc.com/producto/silla-tiffany-dorada/"';
 
-test('a product with a page gets the external-link icon after its name, for every role', () => {
+function columnsOf(body: string): string[] {
+	return [...body.matchAll(/<th[^>]*>(?:<a[^>]*>)?([^<]+)/g)].map(([, text]) => text.trim());
+}
+
+test('the table reads Categoría | Producto | Etiquetas | Precio/día | Inventario | Abrir página', () => {
+	expect(columnsOf(listOf([product], true))).toEqual([
+		'Categoría',
+		'Producto',
+		'Etiquetas',
+		'Precio/día',
+		'Inventario',
+		'Abrir página'
+	]);
+});
+
+test('for every role a row opens the product, and the category is an icon with its label', () => {
 	for (const canEdit of [true, false]) {
 		const body = listOf([product], canEdit);
-		expect(body).toMatch(PAGE_LINK);
-		expect(body).toContain('/icons.svg#external-link');
-		const [name, link, badge] = [
-			body.indexOf('Silla Tiffany dorada<'),
-			body.search(PAGE_LINK),
-			body.indexOf('Inactivo</')
-		];
-		expect(name < link && link < badge).toBe(true);
+		expect(body).toMatch(/<a class="row-link[^"]*" href="\/productos\/7">Silla Tiffany dorada/);
+		expect(body).toContain('/icons.svg#chair');
+		expect(body).toMatch(/role="img" aria-label="Sillas y mesas"/);
 	}
 });
 
-test('for ADMIN and MANAGER the icon sits above the row link, so it opens only the page', () => {
-	const body = listOf([product], true);
-	expect(body).toMatch(/class="table__link[^"]*" href="\/productos\/7"/);
-	expect(body).toMatch(/<span class="page-link[^"]*">\s*<a target="_blank"/);
+test('a product with a page gets «Abrir página» on its row and an icon button on its card', () => {
+	const body = listOf([product], false);
+	const [card, table] = body.split('<table');
+	expect(table).toMatch(new RegExp(`class="pill[^"]*" ${PAGE_HREF}`));
+	expect(table).toContain('Abrir página</a>');
+	expect(card).toMatch(new RegExp(`${PAGE_HREF} class="icon-btn[^"]*" aria-label="Abrir página"`));
+	expect(card).not.toContain('$8.000');
 });
 
-test('a product without a page gets no icon', () => {
-	expect(listOf([{ ...product, websiteUrl: null }], true)).not.toContain('external-link');
+test('a product without a page has no link, and its card shows Precio/día on the right edge', () => {
+	const body = listOf([{ ...product, websiteUrl: null }], true);
+	const [card, table] = body.split('<table');
+	expect(body).not.toContain('external-link');
+	expect(card).toMatch(/listing-card__action[^>]*><span class="price[^"]*">\$8\.000</);
+	expect(table).not.toContain('pill');
 });
 
-test('no row renders the info icon or «Inventario actualizado el»', () => {
-	for (const canEdit of [true, false]) {
-		const body = listOf([product], canEdit);
-		expect(body).not.toContain('/icons.svg#info');
-		expect(body).not.toContain('Inventario actualizado el');
-	}
-});
-
-test('each row keeps its category as screen-reader text', () => {
-	expect(listOf([product], false)).toMatch(/visually-hidden[^>]*>Sillas y mesas</);
-});
-
-test('«Tiene notas» marks only a product with a nota', () => {
-	expect(listOf([{ ...product, hasNotes: true }], false)).toMatch(
-		/role="img" aria-label="Tiene notas"/
-	);
-	expect(listOf([product], false)).not.toContain('Tiene notas');
+test('«Inactivo» is a badge and «Tiene notas» a mark, both only when they apply', () => {
+	const marked = listOf([{ ...product, hasNotes: true }], false);
+	expect(marked).toContain('Inactivo</');
+	expect(marked).toMatch(/role="img" aria-label="Tiene notas"/);
+	const plain = listOf([{ ...product, isActive: true }], false);
+	expect(plain).not.toContain('Inactivo</');
+	expect(plain).not.toContain('Tiene notas');
 });
 
 test('one GET form: the labelled text and Categoría, «Buscar» last, no search as you type', () => {
@@ -86,7 +92,7 @@ test('one GET form: the labelled text and Categoría, «Buscar» last, no search
 	expect(html).toMatch(/<form class="search-form[^"]*" method="GET"/);
 	expect(html.match(/<form/g)).toHaveLength(1);
 	expect(searchFormLayout(html)).toEqual({
-		rows: [['Nombre o variante', 'Categoría']],
+		rows: [['Nombre o variante', 'Categoría', 'Estado']],
 		endsWithSubmit: true
 	});
 	expect(html).toMatch(/name="texto"[^>]*value="silla"/);
@@ -138,5 +144,53 @@ test('a search and a Categoría match a product on any page', async () => {
 	const linens = await pageOf('?categoria=LINENS');
 	expect(linens.data.products).toHaveLength(10);
 	expect(linens.html).toContain('10 productos');
-	expect(linens.html).not.toContain('página');
+	expect(linens.html).not.toContain('página 1');
+});
+
+test('Estado starts on Activos; Inactivos and Todos show the other products', async () => {
+	const fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
+	await fixture.product({ name: 'Activa única' });
+	await fixture.product({ name: 'Retirada única', active: 'off' });
+	const names = async (search: string) =>
+		(await pageOf(search)).data.products.map(({ name }) => name);
+	expect(await names('')).toEqual(['Activa única']);
+	expect((await pageOf('')).data.filters.status).toBe('activos');
+	expect(await names('?estado=inactivos')).toEqual(['Retirada única']);
+	expect(await names('?estado=todos')).toEqual(['Activa única', 'Retirada única']);
+	expect(await names('?estado=cualquiera')).toEqual(['Activa única']);
+	expect((await pageOf('?estado=inactivos')).html).toMatch(/<option value="inactivos" selected/);
+});
+
+test('products come in name order A–Z, and the headings sort by price and inventory', async () => {
+	const fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
+	await fixture.product({ name: 'Zeta', rental_price: '1.000', total_quantity: '5' });
+	await fixture.product({
+		name: 'Alfa',
+		category: 'DECOR',
+		rental_price: '3.000',
+		total_quantity: '9'
+	});
+	await fixture.product({ name: 'Beta', rental_price: '2.000', total_quantity: '1' });
+	const names = async (search: string) =>
+		(await pageOf(search)).data.products.map(({ name }) => name);
+	expect(await names('')).toEqual(['Alfa', 'Beta', 'Zeta']);
+	expect(await names('?orden=price&dir=desc')).toEqual(['Alfa', 'Beta', 'Zeta']);
+	expect(await names('?orden=stock&dir=asc')).toEqual(['Beta', 'Zeta', 'Alfa']);
+	expect(await names('?orden=name&dir=desc')).toEqual(['Zeta', 'Beta', 'Alfa']);
+});
+
+test('no product at all shows «Aún no hay productos.» with no filter form', async () => {
+	const fixture = createFixture();
+	useTestEnvironment({ DB: fixture.db });
+	const { html } = await pageOf('');
+	expect(html).toContain('Aún no hay productos.');
+	expect(html).not.toContain('<form');
+});
+
+test('filters that leave nothing show «Ningún producto coincide con estos filtros.»', async () => {
+	const { html } = await pageOf('?estado=inactivos');
+	expect(html).toContain('Ningún producto coincide con estos filtros.');
+	expect(html).toContain('<form');
 });

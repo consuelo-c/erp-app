@@ -84,14 +84,76 @@ test('saving the form still redirects to Productos', async () => {
 	expect(isRedirect(saved) && saved.location).toBe('/productos?guardado');
 });
 
-test("SALES, WAREHOUSE and DRIVER may not read or add a product's notas", async () => {
+test('WAREHOUSE and DRIVER may not read a product, and nobody but the manager adds a nota', async () => {
 	const id = await fixture.product();
 	for (const user of [SALES, WAREHOUSE, DRIVER]) {
 		const added = Promise.resolve().then(() =>
 			actions.agregarNota(eventFor(id, { text: 'Nota' }, user) as never)
 		);
 		expect(isHttpError(await added.catch((thrown: unknown) => thrown), 403)).toBe(true);
+	}
+	for (const user of [WAREHOUSE, DRIVER]) {
 		const read = Promise.resolve().then(() => load(eventFor(id, {}, user) as never));
 		expect(isHttpError(await read.catch((thrown: unknown) => thrown), 403)).toBe(true);
 	}
+});
+
+test('a Sales rep reads the product as a plain list with its notas, and no form or button', async () => {
+	const id = await fixture.product({
+		name: 'Silla Tiffany',
+		rental_price: '8.000',
+		total_quantity: '120',
+		replacement_cost: '45.000',
+		website_url: 'https://consueloc.com/producto/silla/',
+		description: 'Dorada'
+	});
+	await actions.agregarNota(eventFor(id, { text: 'Lote despicado' }) as never);
+	const data = await load(eventFor(id, {}, SALES) as never);
+	const html = withoutComments(render(Page, { props: { data, form: null } as never }).body);
+	for (const label of [
+		'Nombre',
+		'Categoría',
+		'Variante',
+		'Descripción',
+		'Página',
+		'Precio por día',
+		'Cantidad total',
+		'Costo de reposición',
+		'Estado'
+	]) {
+		expect(html).toContain(`<span>${label}</span>`);
+	}
+	expect(html).toContain('Silla Tiffany');
+	expect(html).toContain('$8.000');
+	expect(html).toContain('$45.000');
+	expect(html).toMatch(/<a class="link[^"]*" href="https:\/\/consueloc\.com\/producto\/silla\/"/);
+	expect(html).toContain('Activo');
+	expect(html).toContain('Lote despicado');
+	expect(html).not.toContain('<form');
+	expect(html).not.toContain('<button');
+	expect(html).not.toContain('Guardar');
+	expect(html).not.toContain('Agregar nota');
+	expect(html).not.toContain('Cambiar');
+});
+
+test('a Sales rep’s save and nota actions are still refused', async () => {
+	const id = await fixture.product();
+	const calls = [
+		() => actions.guardar(eventFor(id, { name: 'Otra' }, SALES) as never),
+		() => actions.agregarNota(eventFor(id, { text: 'Nota' }, SALES) as never),
+		() => actions.cambiarNota(eventFor(id, { text: 'Nota', note_id: '1' }, SALES) as never)
+	];
+	for (const call of calls) {
+		const refused = await Promise.resolve()
+			.then(call)
+			.catch((thrown: unknown) => thrown);
+		expect(isHttpError(refused, 403)).toBe(true);
+	}
+});
+
+test('the manager still gets the product form', async () => {
+	const id = await fixture.product({ name: 'Silla Tiffany' });
+	const html = await screenOf(id);
+	expect(html).toContain('value="Silla Tiffany"');
+	expect(html).toContain('Guardar cambios');
 });

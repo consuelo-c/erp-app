@@ -25,6 +25,9 @@
 		actions?: Snippet<[Row]>;
 		actionsLabel?: string;
 		panel?: Snippet<[Row]>;
+		onopen?: (row: Row) => void;
+		canOpen?: (row: Row) => boolean;
+		rowClass?: (row: Row) => string | false;
 	}
 
 	let {
@@ -37,7 +40,10 @@
 		badges,
 		actions,
 		actionsLabel = 'Acciones',
-		panel
+		panel,
+		onopen,
+		canOpen = () => true,
+		rowClass
 	}: Props = $props();
 
 	let openKey = $state<string | number | null>(null);
@@ -61,7 +67,7 @@
 		{#each rows as row (rowKey(row))}
 			{@const key = rowKey(row)}
 			{@const link = href?.(row)}
-			<tr>
+			<tr class={[rowClass?.(row)]}>
 				{#each columns as column (column.key)}
 					<td class={[column.main && 'main', column.badges && 'col-badges', column.end && 'end']}>
 						{#if column.badges}
@@ -69,6 +75,10 @@
 						{:else if column.main && link}
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page resolves it -->
 							<a class="row-link" href={link}>{@render cell(row, column)}</a>
+						{:else if column.main && onopen && canOpen(row)}
+							<button type="button" class="row-link" onclick={() => onopen(row)}>
+								{@render cell(row, column)}
+							</button>
 						{:else if column.main && panel}
 							<button
 								type="button"
