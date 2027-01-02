@@ -23,7 +23,13 @@
 	}
 </script>
 
-<dialog class="modal" aria-labelledby={titleId} {@attach syncOpen} onclose={() => (open = false)}>
+<dialog
+	class="modal"
+	autofocus
+	aria-labelledby={titleId}
+	{@attach syncOpen}
+	onclose={() => (open = false)}
+>
 	<h2 class="modal__title" id={titleId}>{title}</h2>
 	<p class="modal__body">
 		{#if 'string' === typeof body}{body}{:else}{@render body()}{/if}

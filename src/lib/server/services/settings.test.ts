@@ -475,6 +475,15 @@ test('Bre-B saves a png or svg data URL and a trimmed llave, with events; empty 
 	]);
 });
 
+test('Bre-B saved with no changes writes nothing, adds no event and succeeds', async () => {
+	await updateBreB(db, { qr: PNG_URL, key: '@consuelo' }, ADMIN);
+	const events = readEvents().length;
+	const before = readValue('BREB_QR');
+	expect(await updateBreB(db, { qr: PNG_URL, key: '@consuelo' }, ADMIN)).toEqual({ ok: true });
+	expect(readEvents()).toHaveLength(events);
+	expect(readValue('BREB_QR')).toEqual(before);
+});
+
 test('Bre-B refuses a wrong type, an over-200 KB image and a llave over 50 characters, saving nothing', async () => {
 	const jpeg = `data:image/jpeg;base64,${Buffer.from('x').toString('base64')}`;
 	const html = `data:text/html;base64,${Buffer.from('<script>').toString('base64')}`;

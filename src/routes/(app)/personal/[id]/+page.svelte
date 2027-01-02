@@ -94,9 +94,7 @@
 		return async ({ result, update }) => {
 			await update();
 			loginOpen = isTermination && 'success' === result.type && offersLoginDeactivation;
-			const marksField =
-				'failure' === result.type && 0 < Object.keys(result.data?.errors ?? {}).length;
-			if (!marksField) {
+			if ('failure' !== result.type) {
 				endOpen = false;
 				rehireOpen = false;
 			}
