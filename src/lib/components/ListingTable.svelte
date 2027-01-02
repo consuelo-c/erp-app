@@ -6,12 +6,14 @@
 		main?: boolean;
 		badges?: boolean;
 		end?: boolean;
+		info?: boolean;
 	};
 </script>
 
 <script lang="ts" generics="Row">
 	import type { Snippet } from 'svelte';
 	import type { ActiveSort } from '#lib/list-sort.ts';
+	import Icon from './Icon.svelte';
 	import SortHeader from './SortHeader.svelte';
 
 	interface Props {
@@ -57,7 +59,9 @@
 				{#if column.sort}
 					<SortHeader label={column.label} column={column.sort} {active} />
 				{:else}
-					<th class={[column.end && 'end', column.badges && 'col-badges']}>{column.label}</th>
+					<th class={[(column.end || column.info) && 'end', column.badges && 'col-badges']}>
+						{column.label}
+					</th>
 				{/if}
 			{/each}
 			{#if actions}<th class="end">{actionsLabel}</th>{/if}
@@ -69,8 +73,24 @@
 			{@const link = href?.(row)}
 			<tr class={[rowClass?.(row)]}>
 				{#each columns as column (column.key)}
-					<td class={[column.main && 'main', column.badges && 'col-badges', column.end && 'end']}>
-						{#if column.badges}
+					<td
+						class={[
+							column.main && 'main',
+							column.badges && 'col-badges',
+							(column.end || column.info) && 'end'
+						]}
+					>
+						{#if column.info}
+							<button
+								type="button"
+								class="info"
+								aria-expanded={openKey === key}
+								aria-label="Más información"
+								onclick={() => (openKey = openKey === key ? null : key)}
+							>
+								<Icon name="info" />
+							</button>
+						{:else if column.badges}
 							<span class="badges">{@render badges?.(row)}</span>
 						{:else if column.main && link}
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page resolves it -->
@@ -182,6 +202,25 @@
 		display: inline-flex;
 		gap: var(--space-3);
 		justify-content: flex-end;
+	}
+
+	.info {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		color: var(--text-secondary);
+		cursor: pointer;
+		background: var(--surface-card);
+		border: var(--border-w) solid var(--border-default);
+		border-radius: var(--radius-round);
+	}
+
+	.info[aria-expanded='true'] {
+		color: var(--text-body);
+		border-color: var(--border-strong);
 	}
 
 	.row-link {

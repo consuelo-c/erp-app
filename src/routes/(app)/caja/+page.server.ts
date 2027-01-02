@@ -1,3 +1,4 @@
+import { DIRECTION_PARAM, SORT_PARAM } from '#lib/list-sort.ts';
 import { POLICIES } from '#lib/roles.ts';
 import { hasAnyRole, requireRole } from '#lib/server/actor.ts';
 import { restoreFilters, saveFilters } from '#lib/server/list-filters.ts';
@@ -15,6 +16,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		concepts: params.getAll('concepto'),
 		text: params.get('texto'),
 		method: params.get('metodo'),
+		sort: params.get(SORT_PARAM),
+		direction: params.get(DIRECTION_PARAM),
 		page: params.get('pagina') ?? undefined
 	};
 	const book = await getCashBook(getDb(), input, locals.user);

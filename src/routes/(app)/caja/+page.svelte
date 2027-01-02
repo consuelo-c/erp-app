@@ -6,21 +6,28 @@
 	import NotesMark from '#lib/components/NotesMark.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ListCount from '#lib/components/ListCount.svelte';
+	import ListingCard from '#lib/components/ListingCard.svelte';
+	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ListAction from '#lib/components/ListAction.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import { formatInstantTime, formatLongDay, formatPeriod } from '#lib/datetime.ts';
+	import { formatCivilDate, formatPeriod } from '#lib/datetime.ts';
+	import { getActiveSort, getSortParameters } from '#lib/list-sort.ts';
 	import {
 		formatBalance,
+		formatListCount,
 		formatPesos,
 		formatReceiptNumber,
 		formatSignedPesos
 	} from '#lib/format.ts';
 	import { CASH_CONCEPT_LABELS, PAYMENT_METHOD_LABELS } from '#lib/labels.ts';
 	import { PAYMENT_METHODS } from '#lib/payment-methods.ts';
+	import CashMovementDetails from './CashMovementDetails.svelte';
 	import type { CashBookRow } from '#lib/server/services/cash.ts';
 	import type { PageProps } from './$types';
+
+	const DESCRIPTION_LENGTH = 30;
 
 	let { data }: PageProps = $props();
 
@@ -28,22 +35,28 @@
 	const conceptField = $derived(data.book.conceptField);
 	const entries = $derived(data.book.entries);
 	const totals = $derived(data.book.totals);
-	const byDay = $derived(
-		Object.entries(Object.groupBy(entries, (entry) => entry.movementDate)) as [
-			string,
-			CashBookRow[]
-		][]
-	);
+	const sort = $derived(getActiveSort(filters));
+
+	const COLUMNS: ListingColumn[] = [
+		{ key: 'date', label: 'Fecha', sort: 'date' },
+		{ key: 'concept', label: 'Concepto', sort: 'concept', main: true },
+		{ key: 'description', label: 'Descripción' },
+		{ key: 'receipt', label: 'Recibo/Comprobante', sort: 'receipt' },
+		{ key: 'badges', label: 'Etiquetas', badges: true },
+		{ key: 'amount', label: 'Monto', sort: 'amount', end: true },
+		{ key: 'info', label: 'ⓘ', info: true }
+	];
 
 	const methodLabel = $derived(
 		filters.method ? PAYMENT_METHOD_LABELS[filters.method] : 'Todos los métodos'
 	);
 	const period = $derived(formatPeriod(filters.from, filters.to));
-	const countLabel = $derived.by(() => {
-		const count = `${data.book.total} ${1 === data.book.total ? 'movimiento' : 'movimientos'}`;
-		const pages = data.book.pageCount;
-		return 1 < pages ? `${count} · página ${filters.page} de ${pages}` : count;
-	});
+	const countLabel = $derived(
+		formatListCount(data.book.total, ['movimiento', 'movimientos'], {
+			page: filters.page,
+			pageCount: data.book.pageCount
+		})
+	);
 
 	function link(entry: CashBookRow): string {
 		if (null !== entry.receivableId) {
@@ -69,6 +82,20 @@
 		return parts.filter(Boolean).join(' · ');
 	}
 
+	function short(text: string): string {
+		return DESCRIPTION_LENGTH < text.length
+			? `${text.slice(0, DESCRIPTION_LENGTH).trimEnd()}…`
+			: text;
+	}
+
+	function receipt(entry: CashBookRow): string {
+		return `${0 < entry.amount ? 'Recibo' : 'Comprobante'} ${formatReceiptNumber(entry.receiptNumber)}`;
+	}
+
+	function openHref(entry: CashBookRow): string {
+		return resolve('/(app)/caja/[id]', { id: String(entry.id) });
+	}
+
 	function summary(entry: CashBookRow): string {
 		if (null === entry.weekNumber && null === entry.orderId && null === entry.receivableId) {
 			return joined(entry.description, entry.payee);
@@ -80,6 +107,15 @@
 <svelte:head>
 	<title>Caja · Banquetes Consuelo C</title>
 </svelte:head>
+
+{#snippet badgeList(entry: CashBookRow)}
+	{#if entry.isReversed}<Badge tone="warning">Corregido</Badge>{/if}
+	{#if entry.hasNotes}<NotesMark />{/if}
+{/snippet}
+
+{#snippet amountOf(entry: CashBookRow)}
+	<b class={0 < entry.amount ? 'income' : 'expense'}>{formatSignedPesos(entry.amount)}</b>
+{/snippet}
 
 <Screen>
 	{#snippet header()}
@@ -95,6 +131,7 @@
 	<ListSearchForm
 		fieldNames={['metodo', 'concepto']}
 		clearHref="{resolve('/(app)/caja')}?limpiar"
+		kept={getSortParameters(filters)}
 		dates={{ from: filters.from, to: filters.to, isRequired: true }}
 		text={{ label: 'Nombre o descripción', placeholder: 'Ej. Almacén Éxito', value: filters.text }}
 	>
@@ -138,40 +175,49 @@
 	{/if}
 
 	{#if 0 === entries.length}
-		<div class="empty">
-			<p class="meta">Ningún movimiento coincide con la búsqueda.</p>
+		<div class="none">
+			<p class="meta">Ningún movimiento coincide con estos filtros.</p>
 		</div>
 	{:else}
-		{#each byDay as [day, dayEntries] (day)}
-			<h2 class="day">{formatLongDay(day)}</h2>
-			<ul class="phone-rows">
-				{#each dayEntries as entry (entry.id)}
-					<li>
-						<a class="phone-row" href={resolve('/(app)/caja/[id]', { id: String(entry.id) })}>
-							<span class="phone-row__main">
-								<span class="row__title">
-									<b>{title(entry)}</b>
-									{#if entry.isReversed}<Badge tone="warning">Corregido</Badge>{/if}
-									{#if entry.hasNotes}<NotesMark />{/if}
-								</span>
-								{#if summary(entry)}<span class="meta">{summary(entry)}</span>{/if}
-								<span class="meta">
-									{joined(
-										formatInstantTime(entry.recordedAt),
-										`${0 < entry.amount ? 'Recibo' : 'Comprobante'} ${formatReceiptNumber(entry.receiptNumber)}`,
-										PAYMENT_METHOD_LABELS[entry.method],
-										`Registró ${entry.recordedBy}`
-									)}
-								</span>
-							</span>
-							<b class={['phone-row__amount', 0 < entry.amount ? 'income' : 'expense']}>
-								{formatSignedPesos(entry.amount)}
-							</b>
-						</a>
-					</li>
-				{/each}
-			</ul>
+		{#each entries as entry (entry.id)}
+			<ListingCard href={openHref(entry)}>
+				{#snippet badges()}{@render badgeList(entry)}{/snippet}
+				{title(entry)}
+				{#snippet secondary()}
+					<div>{formatCivilDate(entry.movementDate)} · {receipt(entry)}</div>
+					{#if summary(entry)}<div>{short(summary(entry))}</div>{/if}
+				{/snippet}
+				{#snippet amount()}{@render amountOf(entry)}{/snippet}
+				{#snippet details()}
+					<CashMovementDetails {entry} description={summary(entry)} />
+				{/snippet}
+			</ListingCard>
 		{/each}
+		<ListingTable
+			columns={COLUMNS}
+			rows={entries}
+			rowKey={(entry) => entry.id}
+			active={sort}
+			href={openHref}
+		>
+			{#snippet cell(entry, column)}
+				{#if 'date' === column.key}
+					{formatCivilDate(entry.movementDate)}
+				{:else if 'concept' === column.key}
+					<b>{title(entry)}</b>
+				{:else if 'description' === column.key}
+					{short(summary(entry))}
+				{:else if 'receipt' === column.key}
+					{receipt(entry)}
+				{:else}
+					{@render amountOf(entry)}
+				{/if}
+			{/snippet}
+			{#snippet badges(entry)}{@render badgeList(entry)}{/snippet}
+			{#snippet panel(entry)}
+				<CashMovementDetails {entry} description={summary(entry)} />
+			{/snippet}
+		</ListingTable>
 
 		<Pagination current={filters.page} count={data.book.pageCount} />
 	{/if}
@@ -182,23 +228,11 @@
 		margin: 0;
 	}
 
-	.day {
-		margin: var(--space-9) 0 var(--space-2);
-		font-size: var(--text-md);
-		color: var(--text-secondary);
-	}
-
-	.row__title {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		align-items: center;
-	}
-
 	.stat-grid {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
 		gap: var(--space-4);
+		margin-bottom: var(--space-8);
 	}
 
 	.stat {
@@ -228,12 +262,12 @@
 		color: var(--expense);
 	}
 
-	.empty {
+	.none {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-8);
 		align-items: center;
-		margin-top: var(--space-12);
+		padding: var(--space-14) 0 var(--space-12);
 		text-align: center;
 	}
 </style>

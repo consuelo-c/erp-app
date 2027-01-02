@@ -1,15 +1,21 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { formatListCount } from '#lib/format.ts';
 	import { withVolver } from '#lib/navigation.ts';
 	import Field from '#lib/components/Field.svelte';
+	import ListCount from '#lib/components/ListCount.svelte';
+	import ListingCard from '#lib/components/ListingCard.svelte';
+	import ListingTable, { type ListingColumn } from '#lib/components/ListingTable.svelte';
 	import ListSearchForm from '#lib/components/ListSearchForm.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
+	import PillLink from '#lib/components/PillLink.svelte';
 	import Screen from '#lib/components/Screen.svelte';
 	import ScreenHeader from '#lib/components/ScreenHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { formatInstantTime, formatLongDay, formatPeriod, getInstantDate } from '#lib/datetime.ts';
-	import { EVENT_ACTION_LABELS, EVENT_ENTITY_TYPE_LABELS, eventValueLabel } from '#lib/labels.ts';
+	import { EVENT_ACTION_LABELS, EVENT_ENTITY_TYPE_LABELS } from '#lib/labels.ts';
+	import AuditDetails from './AuditDetails.svelte';
 	import type { AuditEvent } from '#lib/server/services/reports.ts';
 	import type { PageProps } from './$types';
 
@@ -17,10 +23,27 @@
 
 	const filters = $derived(data.filters);
 
-	const ACCESS_ACTIONS = new Set(['LOGIN', 'LOGIN_FAILED', 'LOGOUT']);
+	const COLUMNS: ListingColumn[] = [
+		{ key: 'date', label: 'Fecha', main: true },
+		{ key: 'user', label: 'Usuario' },
+		{ key: 'action', label: 'Acción' },
+		{ key: 'entity', label: 'Registro' }
+	];
+
+	const isFiltered = $derived(
+		undefined !== filters.from ||
+			undefined !== filters.to ||
+			undefined !== filters.username ||
+			undefined !== filters.entityType ||
+			undefined !== filters.action
+	);
+	const isEmpty = $derived(!isFiltered && 0 === data.events.length);
 
 	const countLabel = $derived(
-		`${data.total} ${1 === data.total ? 'registro' : 'registros'} · página ${filters.page} de ${data.pageCount}`
+		formatListCount(data.total, ['registro', 'registros'], {
+			page: filters.page,
+			pageCount: data.pageCount
+		})
 	);
 	const period = $derived(describePeriod(filters.from, filters.to));
 	const registroOptions = Object.entries(EVENT_ENTITY_TYPE_LABELS).filter(
@@ -85,63 +108,14 @@
 	</Field>
 {/snippet}
 
-{#snippet row(event: AuditEvent)}
-	<details class="event">
-		<summary class="event__summary">
-			<span class="event__when">{formatWhen(event.createdAt)}</span>
-			<span class="event__user">{event.username}</span>
-			<span class="event__what">
-				<b>{entityLabel(event.entityType)}</b> · {actionLabel(event.action)}
-			</span>
-			<span class="event__link">
-				{#if event.link}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the service builds it with resolve() -->
-					<a class="tap-link" href={withVolver(event.link.href, page.url)}>
-						{event.link.label === event.username ? 'Ver registro' : event.link.label}
-					</a>
-				{:else}
-					<span class="meta">sin página</span>
-				{/if}
-			</span>
-		</summary>
-		<div class="event__body">
-			{#if 0 < event.changes.length}
-				<table class="event__changes">
-					<tbody>
-						{#each event.changes as change (change.column)}
-							<tr>
-								<td><code>{change.column}</code></td>
-								<td>
-									<code>{eventValueLabel(event.entityType, change.column, change.before)}</code>
-								</td>
-								<td aria-hidden="true">→</td>
-								<td>
-									<code>{eventValueLabel(event.entityType, change.column, change.after)}</code>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			{/if}
-			{#if event.reason || ACCESS_ACTIONS.has(event.action)}
-				<ul class="detail-list">
-					{#if event.reason}
-						<li class="detail-list__row--plain"><span>Motivo</span><span>{event.reason}</span></li>
-					{/if}
-					{#if ACCESS_ACTIONS.has(event.action)}
-						<li class="detail-list__row--plain">
-							<span>IP</span><span><code>{event.ip ?? '—'}</code></span>
-						</li>
-						<li class="detail-list__row--plain">
-							<span>Navegador</span><span class="event__agent">
-								<code>{event.userAgent ?? '—'}</code>
-							</span>
-						</li>
-					{/if}
-				</ul>
-			{/if}
-		</div>
-	</details>
+{#snippet viewLink(event: AuditEvent)}
+	{#if event.link}
+		<PillLink href={withVolver(event.link.href, page.url)}>
+			{event.link.label === event.username ? 'Ver registro' : event.link.label}
+		</PillLink>
+	{:else}
+		<span class="meta">sin página</span>
+	{/if}
 {/snippet}
 
 <Screen>
@@ -149,49 +123,64 @@
 		<ScreenHeader title="Auditoría" />
 	{/snippet}
 
-	<ListSearchForm
-		fieldNames={['usuario', 'registro', 'accion']}
-		{clearHref}
-		dates={{ from: filters.from, to: filters.to }}
-		{fields}
-	/>
-
-	{#if 0 === data.events.length}
+	{#if isEmpty}
 		<div class="none">
-			<p class="meta">
-				Ningún registro coincide con los filtros{period ? ` (${period})` : ''}.
-			</p>
+			<p>Aún no hay registros.</p>
 		</div>
 	{:else}
-		<div class="count">
-			<p class="meta phone-only">{[period, countLabel].filter(Boolean).join(' · ')}</p>
-			<p class="meta desktop-only">{countLabel}</p>
-		</div>
+		<ListSearchForm
+			fieldNames={['usuario', 'registro', 'accion']}
+			{clearHref}
+			dates={{ from: filters.from, to: filters.to }}
+			{fields}
+		/>
 
-		<div class="events">
+		{#if 0 === data.events.length}
+			<div class="none">
+				<p class="meta">Ningún registro coincide con estos filtros.</p>
+			</div>
+		{:else}
 			{#each data.events as event (event.id)}
-				{@render row(event)}
+				<ListingCard>
+					{formatWhen(event.createdAt)}
+					{#snippet secondary()}
+						<div>{event.username}</div>
+						<div>{actionLabel(event.action)} · {entityLabel(event.entityType)}</div>
+					{/snippet}
+					{#snippet action()}{@render viewLink(event)}{/snippet}
+					{#snippet details()}<AuditDetails {event} />{/snippet}
+				</ListingCard>
 			{/each}
-		</div>
-
-		<Pagination current={filters.page} count={data.pageCount} />
+			<ListingTable
+				columns={COLUMNS}
+				rows={data.events}
+				rowKey={(event) => event.id}
+				active={{ column: 'date', direction: 'desc' }}
+				actionsLabel="Ver registro"
+			>
+				{#snippet cell(event, column)}
+					{#if 'date' === column.key}
+						{formatWhen(event.createdAt)}
+					{:else if 'user' === column.key}
+						{event.username}
+					{:else if 'action' === column.key}
+						{actionLabel(event.action)}
+					{:else}
+						<b>{entityLabel(event.entityType)}</b>
+					{/if}
+				{/snippet}
+				{#snippet actions(event)}{@render viewLink(event)}{/snippet}
+				{#snippet panel(event)}<AuditDetails {event} />{/snippet}
+			</ListingTable>
+			<ListCount>{[period, countLabel].filter(Boolean).join(' · ')}</ListCount>
+			<Pagination current={filters.page} count={data.pageCount} />
+		{/if}
 	{/if}
 </Screen>
 
 <style>
 	p {
 		margin: 0;
-	}
-
-	.desktop-only {
-		display: none;
-	}
-
-	.count {
-		display: flex;
-		gap: var(--space-7);
-		align-items: center;
-		margin: 0 0 var(--space-4);
 	}
 
 	.none {
@@ -201,98 +190,5 @@
 		align-items: center;
 		padding: var(--space-14) 0 var(--space-12);
 		text-align: center;
-	}
-
-	.events {
-		border-top: var(--border-w-strong) solid var(--border-strong);
-	}
-
-	.event {
-		border-bottom: var(--border-w-hair) solid var(--border-default);
-	}
-
-	.event__summary {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		gap: var(--space-2) var(--space-6);
-		align-items: baseline;
-		padding: var(--space-6) var(--space-2);
-		font-size: var(--text-base);
-		cursor: pointer;
-		list-style: none;
-	}
-
-	.event__summary::-webkit-details-marker {
-		display: none;
-	}
-
-	.event__when {
-		grid-column: 1 / -1;
-		font-size: var(--text-sm);
-		color: var(--text-secondary);
-	}
-
-	.event__user {
-		display: none;
-	}
-
-	.event__link {
-		text-align: right;
-	}
-
-	.event__body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-6);
-		padding: 0 var(--space-2) var(--space-7);
-		font-size: var(--text-label);
-	}
-
-	.event__changes {
-		border-collapse: collapse;
-	}
-
-	.event__changes td {
-		padding: var(--space-1) var(--space-6) var(--space-1) 0;
-		vertical-align: top;
-	}
-
-	.event code {
-		padding: 1px 5px;
-		font-family: var(--font-mono);
-		overflow-wrap: anywhere;
-		background: var(--surface-subtle);
-		border-radius: var(--radius-sm);
-	}
-
-	.event__agent {
-		max-width: 420px;
-	}
-
-	@container (width >= 1024px) {
-		.phone-only {
-			display: none;
-		}
-
-		.desktop-only {
-			display: block;
-		}
-
-		.event__summary {
-			grid-template-columns: 230px 120px minmax(0, 1fr) 200px;
-			font-size: var(--text-md);
-		}
-
-		.event__when {
-			grid-column: auto;
-		}
-
-		.event__user {
-			display: inline;
-		}
-
-		.event__body {
-			font-size: var(--text-sm);
-		}
 	}
 </style>
